@@ -18,8 +18,9 @@ em `privado/`, que só o `openssl` lê). Sem a chave, ele não sobe: `--sem-ci` 
 o ensaio com um repositório local no papel do GitHub.
 
 As senhas do NATS são geradas a cada subida. O `.env` chega pelo ambiente (`--env-file`), para a
-mente que chama o modelo; o supervisor não o lê. A chave do App fica em `privado/`, que cada
-worktree vê por um link.
+mente que chama o modelo; o supervisor não o lê. A chave do App fica em `privado/`, e os programas
+fixados (o `nats-server` e as mãos de fora, ADR-0093) em `.tools/`; cada worktree vê as duas pastas
+por um link.
 """
 
 import argparse
@@ -36,6 +37,10 @@ from campsverso_supervisor.cycle import CiCheck, Settings, Supervisor
 from campsverso_supervisor.releases import GitReleases
 from campsverso_supervisor.stack import DirVault, ProcessStacks, StackConfig, reap
 from campsverso_supervisor.state import Journal
+
+# O que fica fora do git e vale para todas as versões: a chave do App e os programas fixados, como o
+# Codex das mãos do Kenji, que a mente procura no `.tools/bin` da worktree viva (ADR-0093).
+LINKS = ("privado", ".tools")
 
 
 def _parse(argv: Sequence[str]) -> argparse.Namespace:
@@ -96,7 +101,7 @@ def compose(args: argparse.Namespace, ci: CiCheck | None = None) -> Supervisor:
         mind=args.mind,
         smoke_seconds=args.smoke,
     )
-    releases = GitReleases(repo, links={"privado": repo / "privado"}, offline=args.offline)
+    releases = GitReleases(repo, links={name: repo / name for name in LINKS}, offline=args.offline)
 
     def now() -> datetime:
         return datetime.now().astimezone()

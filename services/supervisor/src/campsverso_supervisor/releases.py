@@ -2,8 +2,9 @@
 
 O supervisor só lê o `origin/main`: nunca mescla, nunca empurra. As duas worktrees do escritório
 vivo (`a` e `b`) saem do repositório de trabalho, presas num commit, sem ramo: ninguém edita ali
-por engano. Cada uma ganha os links para o que fica fora do git e vale para todas as versões (a
-pasta `privado/`, com a chave do App e a lista de palavras proibidas).
+por engano. Cada uma ganha os links para o que fica fora do git e vale para todas as versões: a
+pasta `privado/`, com a chave do App e a lista de palavras proibidas, e a `.tools/`, com os
+programas fixados.
 
 Preparar uma worktree é o que o `make setup` e o `make ui-build` fazem: as dependências Python e
 TypeScript, pelos arquivos de trava, e a tela compilada. Com `offline`, nada vem da rede.
