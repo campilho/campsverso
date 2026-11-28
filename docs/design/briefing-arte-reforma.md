@@ -7,8 +7,8 @@ A continuação do [briefing-tela-4.md](briefing-tela-4.md), pedida pelo usuári
 | 1 | A placa da versão no canto de cima à direita, acima da TV | pronto para entrar (§1) |
 | 2 | A porta de entrada de verdade, na altura do banheiro, fechada e animada | pronto para entrar (§2) |
 | 3 | A janela com São Paulo: a Berrini e a Ponte Estaiada | pronto para entrar (§3) |
-| 4 | Uma sala de reuniões no lugar do sofá e dos pufes | a **D**, pedida em 29/11 depois das três primeiras; espera o OK do usuário (§7) |
-| 5 | Divisórias e porta na copa | **a 1, escolhida** em 29/11 (§7) |
+| 4 | Uma sala de reuniões no lugar do sofá e dos pufes | a **planta nova** de 29/11, com a sala D maior; espera o OK do usuário (§7) |
+| 5 | Divisórias e porta na copa | **a 1, escolhida** em 29/11, maior na planta nova (§7) |
 
 **Onde ver:**
 - **O canvas,** página 8, "a reforma do escritório". Os quadros são estáticos: as imagens da sala montada pela prévia.
@@ -159,11 +159,13 @@ As duas aparecem com a sala A em cima.
 | `capacho` | 32 × 32 | 1 | no corredor |
 | `janela_sp_dia` e `janela_sp_noite` | 32 × 64 | 5 | a Berrini e a Ponte Estaiada (§3) |
 | `poltrona` | 32 × 64 | 4 | de costas, de frente e virada para a direita e para a esquerda; couro vinho |
-| `flipchart` | 32 × 64 | 3 | em branco, com o quadro dos pedidos, com um gráfico |
+| `flipchart` | 32 × 64 | 10 | em branco, o kanban, barras, o burndown, a pizza, os tópicos, a arquitetura, o git, o rascunho de tela e o checklist da sprint (29/11); só rabiscos, nada de texto de verdade |
 | `mesa_reuniao` | 64 × 64, pegada 2 × 1 | 4 | arrumada; em reunião (os papéis, o notebook e os cafezinhos), com o viva-voz no meio; com o retroprojetor, desligado e ligado (o vidro acende, o led âmbar é emissivo) |
 | `tela_projecao` | 64 × 64, dois tiles da parede do fundo | 3 | recolhida, aberta e com o slide (o trapézio mais largo em cima) |
 | `sofa_dois` | 64 × 64, pegada 2 × 1 | 1 | o sofá de dois lugares, de costas, no mesmo verde; vai na frente de quem senta |
 | `mesinha_abajur` | 32 × 64 | 2 | a mesinha de canto com o abajur, apagado e aceso |
+| `movel_tv_pequeno` | 64 × 64, pegada 2 × 1 | 7 | o móvel da TV para a sala de TV de dois tiles: a mesma TV de tubo, o videogame e os cartuchos, sem as caixas de som; os quadros do móvel grande |
+| `placa_versao_larga` | 128 × 64 | 1 | a placa da versão com 120 px; o texto em x 12, y 14, com 104 px |
 | `divisoria_alta` | 32 × 96 | 16 | o autotile da divisória dos cubículos (a mesma máscara: N=1, L=2, S=4, O=8), com a faixa de vidro em cima. O vidro é transparente, só com o caixilho e um brilho |
 | `porta_divisoria` | 32 × 96 | 3 | a porta da divisória alta num trecho leste-oeste |
 | `porta_lado` | 32 × 96 | 2 | a porta num trecho norte-sul: fechada (a folha vista de cima, entre os batentes); aberta (a folha de frente, dentro da sala) |
@@ -182,72 +184,122 @@ As de §4 e §5 entram só depois da escolha.
 
 ---
 
-## 7. A escolha (29/11): a sala D e a copa 1
+## 7. A planta nova (29/11)
 
-O usuário escolheu a **copa 1** e pediu uma sala nova, a **D**. A sala D espera o OK dele; a copa 1 e os itens 1 a 3 podem entrar já. A imagem está em `escritorio-arte/previa/reforma/salaD.png`, e o canvas tem a página 9.
+**O estado:** espera o OK do usuário. A sala D da primeira versão ficou apertada. Para caber uma divisória entre a TV e a reunião, a planta inteira se reorganiza:
+- os cubículos encostam na parede da esquerda;
+- o corredor central fica com dois tiles;
+- a sala e a copa ganham uma coluna;
+- as divisórias chegam até as paredes.
 
-### A sala D
+**A copa 1** continua a escolhida, agora maior.
 
-**O espaço** é o de sempre: colunas 13 a 18, linhas 2 a 5. A divisória é a alta, na coluna 12 (linhas 2 a 6) e na linha 6 (colunas 12 a 18). A porta da divisória fica em (16, 6), entre as duas partes.
+**Onde ver:** a imagem está em `escritorio-arte/previa/reforma/planta.png`, e o canvas tem a página 10.
 
-**À esquerda, a reunião,** no esquema da C:
+**O que muda nos itens já prontos:** com a planta nova, a placa da §1 vira a larga, e a janela da §3 vai para as colunas 6 a 10. A arte das duas não muda.
 
-| O quê | Onde | Folha e quadro |
+### A parede do fundo
+
+| Peça | Hoje | Na planta nova |
 |---|---|---|
-| o flip-chart, no canto | (13, 2) | `flipchart` 1 |
-| a tela de projeção, presa na parede onde ficavam os arquivos | colunas 14 e 15, linhas 0 e 1 (como o quadro dos pedidos, uma entidade na parede) | `tela_projecao`: 1 aberta, 2 com o slide quando o retroprojetor está ligado |
-| a mesa de madeira com o retroprojetor | (14, 3) e (15, 3) | `mesa_reuniao` 2 desligado, 3 ligado |
-| uma cadeira de madeira de lado, virada para a mesa | (13, 3) | `cadeira_lado` 0 |
-| duas cadeiras de madeira de costas, viradas para a tela | (14, 4) e (15, 4) | `cadeira_copa_costas`, na frente de quem senta (`sentado`, virado para cima) |
+| o quadro dos pedidos (`quadro-*` no `decor.json`) | colunas 2 a 5 | **1 a 4**: `cards.x` de 64 para **32**; a entidade `quadro` de (3, 1) para **(2, 1)** |
+| o relógio | coluna 12 | **coluna 5**, entre o quadro e a janela, fora da sala |
+| a janela | colunas 7 a 11 | **6 a 10** |
+| a placa da versão | `placa_versao_linha`, em x 416 | **`placa_versao_larga`** (128 × 64), em x **481**, y 0. O texto vai em x 12, y 14, com 104 px; o commit e o dia cabem inteiros |
+| a tela de projeção | não existe | `tela_projecao`, colunas **13 e 14**, linhas 0 e 1: uma entidade na parede, como o quadro |
 
-Só há cadeiras de madeira, nenhuma de escritório.
+### Os cubículos
 
-**À direita, a TV,** como a sala de hoje:
+**As divisórias:** a baixa fica nas linhas 3 e 7 (colunas 1 a 8), e as verticais nas colunas 4 e 8 (linhas 4 e 5, 8 e 9). A parede da esquerda faz o lado de fora, e as divisórias da coluna 1 vão até ela.
 
-| O quê | Onde | Folha e quadro |
+| Entidade | Hoje | Na planta nova |
 |---|---|---|
-| o móvel com a TV e o videogame | colunas 16 a 18, linha 2 (a entidade `tv` vai para (17, 2)) | `movel_tv` |
-| o tapete | colunas 16 a 18, linhas 3 a 5 | `tapete` |
-| o sofá de dois lugares, de costas | (16, 4) e (17, 4); quem senta usa `sofa_tv` e `sofa_jogar` | `sofa_dois` |
-| a mesinha com o abajur | (18, 4) | `mesinha_abajur` |
+| `mesa` (Tiago) | (4, 4) | **(2, 4)** |
+| `bancada` | (8, 4) | **(6, 4)** |
+| `mesa-3` (Kenji) | (4, 8) | **(2, 8)** |
+| `mesa-4` (a vazia, da Lívia) | (8, 8) | **(6, 8)** |
+| `cadeira`, `cadeira-3`, `cadeira-4` | (4, 5), (4, 9), (8, 9) | **(2, 5), (2, 9), (6, 9)** |
+| `lixeira-cubiculo` | (5, 5) | **(3, 5)** |
 
-**Saem da sala** o sofá grande, os três pufes e os arquivos.
+### O corredor central
 
-**Os arquivos** vão para perto do banheiro, embaixo dos cubículos: `arquivo-1` em (5, 11) e `arquivo-2` em (6, 11).
+**O corredor** ocupa as colunas 9 e 10, linhas 2 a 11, e a porta de entrada (9, 13) dá nele. Os devs andam sempre por ele:
+- os cubículos de cima entram pela linha 6;
+- os de baixo, pela linha 10;
+- a frente do quadro é a linha 2.
 
-**O relógio** do `decor.json` vai da coluna 12 para a **13**, dentro da sala.
+**O que fica no corredor:**
 
-**Sentar na cadeira de lado** pede a pose "sentado de lado"; sem ela, essa cadeira fica de enfeite.
-
-### A copa 1
-
-- **A divisória baixa** (terreno 7, a dos cubículos) ocupa a linha 8, colunas 12 a 18, e a coluna 12, linhas 8 a 11.
-- **A meia porta vaivém** (`porta_vaivem`) fica em (13, 8).
-- **O que muda de lugar:**
-
-| Entidade | Hoje | Depois |
+| Entidade | Hoje | Na planta nova |
 |---|---|---|
-| `maquina-cafe` | (13, 9) | (14, 9) |
-| `balcao-copa` (a pia) e `micro-ondas` | (15, 9) e (16, 9), com a folha nas colunas 14 a 16 | (16, 9) e (17, 9), com a folha nas colunas 15 a 17 |
-| `geladeira` | (17, 9) | (18, 9) |
-| `lixeira` | (12, 9) | (18, 10) |
-| `bebedouro` | (18, 9) | **(18, 7)**, no corredor, do lado de fora |
-| `mesa-copa-1` | (13, 11) | (14, 11) |
-| `cadeira-copa-1` e `cadeira-copa-2` | (12, 11) e (14, 11) | (13, 11) e (15, 11) |
-| `planta-3` (a costela-de-adão) | (18, 7) | (11, 11) |
+| `arquivo-1` | (12, 2) | **(9, 4)**, na parede de fora do cubículo da bancada |
+| `arquivo-2` | (13, 2) | **(9, 8)**, na parede de fora do cubículo da Lívia |
+| `planta-2` (a espada-de-são-jorge) | (1, 7) | **(10, 2)** |
+| `planta-1` (a de sempre) | (1, 2) | **(10, 11)**, perto da porta |
 
-A `mesa-copa-2` e as cadeiras 3 e 4 ficam onde estão.
+O caminho continua livre pela coluna que sobra do lado de cada arquivo e de cada vaso.
+
+### A sala: a reunião e a TV
+
+**A divisória alta** fica na coluna 11 (linhas 2 a 6) e na linha 6 (colunas 11 a 18), até a parede da direita. A porta da divisória fica em **(16, 6)**.
+
+**A meia divisória** (a baixa, a dos cubículos) fica na coluna 16, linhas 2 a 4. A passagem entre as duas partes é (16, 5), na frente da porta. Ela é baixa de propósito: uma divisória alta ali subiria pela parede do fundo e cortaria a placa larga.
+
+**A reunião** (colunas 12 a 15):
+
+| O quê | Onde |
+|---|---|
+| a tela de projeção, na parede | colunas 13 e 14 |
+| o flip-chart, no canto da direita | (15, 2); a folha pode variar entre as dez da §6 |
+| a mesa de madeira com o retroprojetor (`mesa_reuniao` 2 ou 3) | (13, 3) e (14, 3) |
+| as cadeiras de madeira de lado (`cadeira_lado`) | (12, 3), virada para a direita, e (15, 3), virada para a esquerda |
+| as cadeiras de madeira de costas (`cadeira_copa_costas`) | (13, 4) e (14, 4) |
+
+**A TV** (colunas 17 e 18):
+- o móvel pequeno (`movel_tv_pequeno`, 64 × 64): a entidade `tv` vai para (17, 2), com a folha cobrindo as colunas 17 e 18;
+- o tapete: colunas 17 e 18, linhas 3 a 5;
+- o sofá de dois lugares (`sofa_dois`), em (17, 4) e (18, 4).
+
+**Saem da sala:** o sofá grande, os três pufes e o móvel grande da TV. A mesinha com o abajur fica guardada na pasta.
+
+**Pendência:** sentar nas cadeiras de lado pede a pose "sentado de lado".
+
+### A copa 1, maior
+
+**As divisórias:** a baixa fica na linha 8 (colunas 11 a 18, até a parede da direita) e na coluna 11 (linhas 8 a 11, até a parede de baixo). A meia porta vaivém fica em **(12, 8)**. Dentro, a copa ocupa as colunas 12 a 18, linhas 9 a 11.
+
+**Quase nada muda de lugar:**
+
+| Entidade | Hoje | Na planta nova |
+|---|---|---|
+| `lixeira` | (12, 9) | **(18, 9)** |
+| `bebedouro` | (18, 9) | **(18, 7)**, no corredor da linha 7, do lado de fora |
+| `planta-3` (a costela-de-adão) | (18, 7) | **(15, 11)**, entre as duas mesinhas |
+
+O café, a pia com o micro-ondas, a geladeira, as mesinhas e as cadeiras ficam onde estão.
+
+**O corredor da linha 7** (colunas 11 a 18) leva da coluna 11 à porta da sala, à da copa e ao bebedouro.
 
 ### O mapa e o resto
 
 - **O terreno:**
-  - a divisória alta precisa de um id novo, que não se anda por cima, desenhado pela `divisoria_alta` com a mesma máscara da baixa;
-  - as portas (16, 6) e (13, 8) são chão, cada uma com a sua entidade;
-  - o tapete (8) sai das colunas 14 e 15 e fica só nas colunas 16 a 18, linhas 3 a 5;
-  - o terreno 5 vai embaixo dos móveis novos e sai dos lugares antigos.
-- **As duas portas** abrem só na tela, como a de entrada: abertas quando alguém está no tile da porta ou a um tile dele, fechadas no resto.
-- **As luminárias:** a `[12.5, 3]`, dos arquivos que saíram, passa para `[14.5, 3.5]`, em cima da mesa de reunião. As outras ficam.
-- **As rotas dos scripts:**
-  - a ida ao café, à geladeira e ao bebedouro e a volta da copa mudam de tile;
-  - o corredor entre a sala e a copa é a linha 7, ligada à coluna 11;
-  - a porta da copa fica em (13, 8), e a da sala em (16, 6).
+  - os cubículos de hoje (colunas 2 a 10) voltam a ser chão, e entram os novos;
+  - a divisória alta precisa de um id novo, que não se anda por cima, com o autotile da `divisoria_alta`;
+  - a meia divisória e a da copa são o terreno 7;
+  - as portas (16, 6) e (12, 8) são chão, cada uma com a sua entidade;
+  - o tapete (8) fica só nas colunas 17 e 18, linhas 3 a 5;
+  - a linha 12 vira parede, como na §2.
+- **As divisórias que chegam numa parede ligam nela:**
+  - **na parede do lado:** a máscara conta a parede como vizinha, e o painel vai até ela;
+  - **na parede de baixo:** a coluna 11 da copa ganha uma célula de desenho na linha 12, só com o vizinho de cima, para encostar na parede.
+- **As luminárias:**
+
+  | Onde | Centros (em tiles) |
+  |---|---|
+  | os cubículos | `[2.5, 4.4]`, `[6.5, 4.4]`, `[2.5, 8.4]` e `[6.5, 8.4]` |
+  | o quadro | `[2.5, 2.6]` |
+  | a reunião | `[13.5, 3.5]` |
+  | a TV | `[17.5, 4]` |
+  | a copa | `[15.5, 10.6]` |
+  | a porta | `[9.5, 10.6]` |
+- **As rotas dos scripts:** a ida ao quadro, à bancada, aos arquivos, ao bebedouro e ao sofá muda de tile. Tudo passa pelo corredor central.

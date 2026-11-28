@@ -3406,7 +3406,7 @@
         32,
         64
       ],
-      "colunas": 3,
+      "colunas": 10,
       "linhas": 1,
       "pegada": [
         1,
@@ -3419,10 +3419,17 @@
       "camada": "normal",
       "quadros": [
         "em branco",
-        "o quadro dos pedidos",
-        "um gráfico"
+        "o kanban",
+        "barras",
+        "burndown",
+        "pizza",
+        "tópicos",
+        "arquitetura",
+        "git",
+        "rascunho de tela",
+        "checklist da sprint"
       ],
-      "nota": "o flip-chart de três pés, com as canetas no apoio"
+      "nota": "o flip-chart de três pés, com as canetas no apoio, e dez folhas de desenvolvimento de software (29/11): em branco, o kanban, barras, o burndown, a pizza, os tópicos, a arquitetura, o git, o rascunho de tela e o checklist da sprint; a tela pode virar a folha de vez em quando"
     },
     "mesa_reuniao": {
       "arquivo": "mesa_reuniao.png",
@@ -3662,6 +3669,68 @@
         "aberta"
       ],
       "nota": "a meia porta vaivém da copa, na divisória baixa (a dos cubículos): duas folhas de ripas, da altura da divisória"
+    },
+    "placa_versao_larga": {
+      "arquivo": "placa_versao_larga.png",
+      "grupo": "parede do fundo",
+      "quadro": [
+        128,
+        64
+      ],
+      "colunas": 1,
+      "linhas": 1,
+      "pegada": [
+        4,
+        1
+      ],
+      "ancora": [
+        64,
+        64
+      ],
+      "camada": "parede",
+      "quadros": [
+        "placa"
+      ],
+      "x": 481,
+      "y": 0,
+      "texto": {
+        "x": 12,
+        "y": 14,
+        "largura": 104,
+        "altura": 12,
+        "cor": "escuro",
+        "formato": "<commit> <dd/mm>"
+      },
+      "nota": "a placa da versão larga (29/11): 120 px de placa, com 104 px para o texto (commit e dia); fica acima da TV, em x = 481 da sala"
+    },
+    "movel_tv_pequeno": {
+      "arquivo": "movel_tv_pequeno.png",
+      "grupo": "sala de reuniões",
+      "quadro": [
+        64,
+        64
+      ],
+      "colunas": 7,
+      "linhas": 1,
+      "pegada": [
+        2,
+        1
+      ],
+      "ancora": [
+        32,
+        64
+      ],
+      "camada": "normal",
+      "quadros": [
+        "desligada",
+        "jogo 1",
+        "jogo 2",
+        "jogo 3",
+        "telejornal 1",
+        "telejornal 2",
+        "telejornal 3"
+      ],
+      "nota": "o móvel pequeno da TV (29/11), para a sala de TV de dois tiles: a mesma TV de tubo, o videogame e os cartuchos, sem as caixas de som"
     }
   }
 }

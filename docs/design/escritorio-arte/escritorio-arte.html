@@ -3188,9 +3188,9 @@ function fundo(cena) {
   for (let l = TAPETE.l0; l <= TAPETE.l1; l++) for (let c = TAPETE.c0; c <= TAPETE.c1; c++)
     ctx.drawImage(quadro('tapete', c === TAPETE.c0 ? 0 : c === TAPETE.c1 ? 2 : 1, l === TAPETE.l0 ? 0 : l === TAPETE.l1 ? 2 : 1).canvas(), c * T, l * T);
   const na = (nome, c, col) => ctx.drawImage(quadro(nome, c).canvas(), col * T, 0);
-  ['comeco', 'meio', 'meio', 'fim'].forEach((t, i) => na('quadro_pedidos', MODULOS.indexOf(t), 2 + i));
+  ['comeco', 'meio', 'meio', 'fim'].forEach((t, i) => na('quadro_pedidos', MODULOS.indexOf(t), (cena.quadroX ?? 2) + i));
   const noite = cena.luz !== 'dia';
-  JANELAS_SP.forEach((t, i) => na(noite ? 'janela_sp_noite' : 'janela_sp_dia', i, 7 + i));     // a Berrini e a Ponte Estaiada (28/11)
+  JANELAS_SP.forEach((t, i) => na(noite ? 'janela_sp_noite' : 'janela_sp_dia', i, (cena.janelaX ?? 7) + i));     // a Berrini e a Ponte Estaiada (28/11)
   ctx.drawImage(quadro('capacho').canvas(), PORTA[0] * T, (PORTA[1] + 1) * T);
   na('relogio', cena.hora % 12, cena.relogio ?? 12);
   return cv;
@@ -3683,7 +3683,9 @@ function poltrona(f) {
   return s.contorno();
 }
 
-// ---- o flip-chart (32 × 64): o cavalete de três pés e o bloco; f 0 em branco, 1 com o quadro dos pedidos, 2 com um gráfico
+// ---- o flip-chart (32 × 64): o cavalete de três pés e o bloco, com dez folhas de desenvolvimento de software
+// (29/11). Nada de texto de verdade: os títulos e as linhas são rabiscos, como de longe.
+const FLIP_FOLHAS = ['em branco', 'o kanban', 'barras', 'burndown', 'pizza', 'tópicos', 'arquitetura', 'git', 'rascunho de tela', 'checklist da sprint'];
 function flipchart(f) {
   const s = new Spr(32, 64);
   s.linha(9, 40, 5, 59, 'grafite', 2).linha(22, 40, 26, 59, 'grafite', 2).vl(16, 40, 56, 'grafiteEsc');   // os pés
@@ -3692,17 +3694,73 @@ function flipchart(f) {
   s.r(6, 10, 20, 29, 'branco').hl(6, 25, 10, 'cremeCl');                       // a folha
   s.r(5, 8, 22, 3, 'grafite').hl(5, 26, 8, 'cinzaEsc');                        // a barra de cima
   for (let y = 33; y <= 37; y += 2) s.hl(7, 24, y, 'cremeCl');                 // as folhas de baixo, viradas
-  if (f === 1) {                                                               // três caixas e as setas: a fazer, fazendo, entregue
-    s.hl(8, 17, 13, 'azulEsc');                                                // o título, rabiscado
-    for (const [x, c] of [[8, 'vermCl'], [14, 'amarelo'], [20, 'verdeCl']]) s.r(x, 17, 4, 5, c);
-    s.hl(12, 13, 19, 'grafite').hl(18, 19, 19, 'grafite');
-    s.hl(8, 22, 25, 'cinza').hl(8, 18, 28, 'cinza').hl(8, 20, 31, 'cinza');
-  } else if (f === 2) {                                                        // um gráfico de barras subindo
-    s.hl(8, 16, 13, 'azulEsc');
-    s.vl(8, 15, 31, 'grafite').hl(8, 23, 31, 'grafite');
-    for (const [x, h, c] of [[10, 4, 'azul'], [13, 7, 'azul'], [16, 10, 'azul'], [19, 14, 'verde']]) s.r(x, 31 - h, 2, h, c);
-    s.linha(10, 25, 21, 16, 'vermCl');
-  } else s.hl(8, 14, 14, 'cremeCl');
+  const titulo = (w, c = 'azulEsc') => s.hl(8, 8 + w, 13, c);
+  switch (FLIP_FOLHAS[f]) {
+    case 'o kanban':                                                           // três colunas com os cartões
+      titulo(7);
+      for (const x of [8, 14, 20]) s.vl(x + 4, 16, 31, 'cinzaCl');
+      for (const [x, y, c] of [[8, 17, 'vermCl'], [8, 21, 'vermCl'], [8, 25, 'amarelo'], [14, 17, 'amarelo'], [14, 21, 'azulCl'], [20, 17, 'verdeCl'], [20, 21, 'verdeCl'], [20, 25, 'verdeCl']]) s.r(x, y, 3, 3, c);
+      break;
+    case 'barras':                                                             // as barras e a linha que sobe
+      titulo(8);
+      s.vl(8, 15, 31, 'grafite').hl(8, 23, 31, 'grafite');
+      for (const [x, h, c] of [[10, 4, 'azul'], [13, 7, 'azul'], [16, 10, 'azul'], [19, 14, 'verde']]) s.r(x, 31 - h, 2, h, c);
+      s.linha(10, 25, 21, 16, 'vermCl');
+      break;
+    case 'burndown':                                                           // o ideal tracejado e o real em degraus
+      titulo(9, 'vermEsc');
+      s.vl(8, 15, 31, 'grafite').hl(8, 23, 31, 'grafite');
+      for (let k = 0; k <= 14; k += 2) s.p(9 + k, 16 + Math.round(k * 14 / 14), 'cinza');
+      s.pts([[9, 16], [10, 16], [11, 17], [12, 17], [12, 18], [13, 18], [14, 18], [15, 21], [16, 21], [17, 22], [18, 25], [19, 25], [20, 27], [21, 29]], 'vermCl');
+      for (const x of [12, 16, 20]) s.p(x, 32, 'grafite');                  // os dias da sprint
+      break;
+    case 'pizza':                                                              // a pizza em quatro fatias e a legenda
+      titulo(6);
+      for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) {
+        if (x * x + y * y > 38) continue;
+        const a = (Math.atan2(y, x) + Math.PI * 2.5) % (Math.PI * 2);
+        s.p(13 + x, 23 + y, a < 2.6 ? 'azul' : a < 4.2 ? 'verde' : a < 5.4 ? 'amarelo' : 'vermCl');
+      }
+      for (const [y, c, w] of [[18, 'azul', 3], [21, 'verde', 4], [24, 'amarelo', 2], [27, 'vermCl', 3]]) s.p(21, y, c).hl(22, 21 + w, y, 'cinza');
+      break;
+    case 'tópicos':                                                            // o título sublinhado e os tópicos
+      titulo(11); s.hl(8, 19, 14, 'azul');
+      for (const [y, w, c] of [[18, 12, 'vermCl'], [21, 9, 'vermCl'], [24, 13, 'vermCl'], [27, 7, 'vermCl'], [30, 10, 'vermCl']]) s.p(8, y, c).hl(10, 10 + w, y, 'cinza');
+      s.hl(12, 16, 22, 'cinzaCl');
+      break;
+    case 'arquitetura':                                                        // o cliente, a API e o banco, com as setas
+      titulo(9);
+      s.r(8, 17, 5, 4, 'azulCl').r(15, 17, 5, 4, 'verdeCl');
+      s.hl(13, 14, 19, 'grafite').p(14, 18, 'grafite').p(14, 20, 'grafite');
+      s.vl(17, 21, 24, 'grafite').pts([[16, 24], [18, 24]], 'grafite');
+      s.r(15, 26, 5, 5, 'amarelo').hl(15, 19, 26, 'amareloCl').hl(15, 19, 30, 'madCl');        // o banco, um cilindro
+      s.r(8, 27, 4, 3, 'cinzaCl').hl(12, 14, 28, 'cinza');
+      break;
+    case 'git':                                                                // o main, o ramo que sai e volta no merge
+      titulo(5);
+      s.hl(8, 23, 19, 'azul');
+      s.linha(12, 19, 14, 24, 'verde').hl(14, 18, 24, 'verde').linha(18, 24, 20, 19, 'verde');
+      for (const x of [9, 12, 20, 23]) s.r(x - 1, 18, 2, 2, 'azulEsc');
+      for (const x of [15, 17]) s.r(x, 23, 2, 2, 'verdeEsc');
+      s.hl(8, 14, 29, 'cinza').hl(8, 11, 31, 'cinza').p(21, 29, 'vermCl');
+      break;
+    case 'rascunho de tela':                                                   // o wireframe: a barra, o menu e os blocos
+      titulo(8);
+      s.r(8, 16, 16, 15, 'cremeCl').hl(8, 23, 16, 'grafite').hl(8, 23, 30, 'grafite').vl(8, 16, 30, 'grafite').vl(23, 16, 30, 'grafite');
+      s.hl(9, 22, 18, 'cinzaCl').vl(12, 19, 29, 'cinzaCl');
+      s.r(14, 20, 8, 4, 'azulCl').r(14, 25, 3, 4, 'cinzaCl').r(18, 25, 4, 4, 'cinzaCl');
+      break;
+    case 'checklist da sprint':                                                // as caixinhas: feito, feito, falhou, a fazer
+      titulo(10);
+      [[17, 'v'], [21, 'v'], [25, 'x'], [29, '']].forEach(([y, m], k) => {
+        s.r(8, y - 1, 3, 3, 'grafite').p(9, y, 'branco');
+        if (m === 'v') s.p(9, y, 'verde').p(10, y - 1, 'verde').p(11, y - 2, 'verde');
+        if (m === 'x') s.p(9, y, 'vermCl');
+        s.hl(13, 13 + [9, 7, 10, 8][k], y, m === 'v' ? 'cinzaCl' : 'cinza');
+      });
+      break;
+    default: s.hl(8, 14, 14, 'cremeCl');
+  }
   return s.contorno();
 }
 
@@ -3924,8 +3982,8 @@ FOLHAS.push(
     quadros: ['de costas', 'de frente', 'virada para a direita', 'virada para a esquerda'],
     nota: 'a poltrona de couro vinho (28/11), no lugar do sofá e dos pufes. De costas, vai na frente de quem senta, como o sofá: as animações sofa_tv e sofa_jogar servem',
     desenha: c => poltrona(c) },
-  { nome: 'flipchart', grupo: 'sala de reuniões', q: [32, 64], col: 3, lin: 1, pegada: [1, 1], ancora: [16, 64], camada: 'normal',
-    quadros: ['em branco', 'o quadro dos pedidos', 'um gráfico'], nota: 'o flip-chart de três pés, com as canetas no apoio', desenha: c => flipchart(c) },
+  { nome: 'flipchart', grupo: 'sala de reuniões', q: [32, 64], col: FLIP_FOLHAS.length, lin: 1, pegada: [1, 1], ancora: [16, 64], camada: 'normal',
+    quadros: FLIP_FOLHAS, nota: 'o flip-chart de três pés, com as canetas no apoio, e dez folhas de desenvolvimento de software (29/11): em branco, o kanban, barras, o burndown, a pizza, os tópicos, a arquitetura, o git, o rascunho de tela e o checklist da sprint; a tela pode virar a folha de vez em quando', desenha: c => flipchart(c) },
   { nome: 'mesa_reuniao', grupo: 'sala de reuniões', q: [64, 64], col: 4, lin: 1, pegada: [2, 1], ancora: [32, 64], camada: 'normal',
     quadros: ['arrumada', 'em reunião', 'com o retroprojetor', 'com o retroprojetor ligado'],
     nota: 'a mesa de reunião para quatro, de madeira: com o viva-voz no meio (0 e 1) ou com o retroprojetor virado para a tela (2 e 3; ligado, o vidro acende e o led âmbar é emissivo)', desenha: c => mesaReuniao(c) },
@@ -4133,6 +4191,176 @@ function quadroVariante(id) {
 }
 window.quadroVariante = quadroVariante;
 window.variantes = () => Object.entries(VARIANTES).map(([id, v]) => ({ id, titulo: v.titulo }));
+
+// =====================================================================
+// A PLANTA NOVA (29/11): os cubículos encostados na parede da esquerda,
+// o corredor central de dois tiles (com os vasos e os arquivos), o quadro,
+// o relógio e a janela uma casa à esquerda, a sala D maior (a reunião e a
+// TV separadas por uma meia divisória), a placa larga e a copa 1 maior.
+// As divisórias chegam até as paredes.
+//
+// As colunas: cubículos 1 a 8 (a parede faz o lado esquerdo; divisórias nas
+// colunas 4 e 8), o corredor 9 e 10, a divisória da sala e da copa na 11 e,
+// dentro, 12 a 18. A sala: linhas 2 a 5, a reunião em 12 a 15, a meia
+// divisória na 16 (linhas 2 a 4, com a passagem na 5), a TV em 17 e 18; a
+// porta em (16, 6). O corredor da linha 7 leva à copa (dentro, 9 a 11).
+// =====================================================================
+
+// ---- a placa da versão larga (128 × 64): a mesma placa, com 120 px de largura, para o commit e o dia
+// caberem inteiros. Fica acima da TV, com a ponta direita a 4 px da parede do lado.
+const PLACA_LARGA = {
+  x: 481, y: 0,
+  texto: { x: 12, y: 14, largura: 104, altura: 12, cor: 'escuro', formato: '<commit> <dd/mm>' },
+};
+function placaLarga() {
+  const s = new Spr(128, 64), p = new Spr(128, 64);
+  const x0 = 4, y0 = 12, x1 = 123, y1 = 28;
+  s.hl(x0 + 1, x1 + 1, y1 + 2, 'begeSomb').vl(x1 + 2, y0 + 2, y1 + 2, 'begeSomb');
+  p.r(x0, y0, x1 - x0 + 1, y1 - y0 + 1, 'cinzaCl');
+  p.hl(x0, x1, y0, 'branco').vl(x0, y0, y1, 'branco').hl(x0, x1, y1, 'cinza').vl(x1, y0, y1, 'cinza');
+  p.hl(x0 + 2, x1 - 2, y0 + 2, 'cinza').hl(x0 + 2, x1 - 2, y1 - 2, 'branco').vl(x0 + 2, y0 + 2, y1 - 2, 'cinza').vl(x1 - 2, y0 + 2, y1 - 2, 'branco');
+  for (const x of [x0 + 4, x1 - 5]) p.r(x, 19, 2, 2, 'cinza').p(x, 19, 'cinzaEsc').p(x + 1, 20, 'branco');
+  p.contorno();
+  return s.cola(p);
+}
+function placaLargaComTexto(linha) {
+  const s = quadro('placa_versao_larga', 0).clone(), tx = PLACA_LARGA.texto;
+  escreve(s, linha, tx.x + Math.max(0, Math.floor((tx.largura - larguraTexto(linha)) / 2)), tx.y, tx.cor);
+  return s;
+}
+FOLHAS.push({ nome: 'placa_versao_larga', grupo: 'parede do fundo', q: [128, 64], col: 1, lin: 1, pegada: [4, 1], ancora: [64, 64], camada: 'parede',
+  quadros: ['placa'], nota: 'a placa da versão larga (29/11): 120 px de placa, com 104 px para o texto (commit e dia); fica acima da TV, em x = 481 da sala',
+  desenha: () => placaLarga(), extra: () => ({ x: PLACA_LARGA.x, y: PLACA_LARGA.y, texto: PLACA_LARGA.texto }) });
+
+// ---- o móvel pequeno da TV (64 × 64, pegada 2 × 1): a mesma TV de tubo, o videogame e os cartuchos, sem as
+// caixas de som. Os quadros são os do móvel grande: 0 desligada, 1 a 3 o jogo, 4 a 6 o telejornal.
+function movelTvPequeno(f) {
+  const s = new Spr(64, 64);
+  s.r(2, 40, 60, 21, 'mad').hl(2, 61, 40, 'madCl').hl(2, 61, 41, 'madCl').hl(2, 61, 60, 'madMEsc');
+  s.r(6, 45, 24, 12, 'madMEsc').r(34, 45, 24, 12, 'madMEsc');                                    // as duas prateleiras
+  s.r(3, 61, 3, 2, 'madMEsc').r(58, 61, 3, 2, 'madMEsc');
+  s.contorno();
+  s.cola(item(20, 9, o => { o.r(1, 2, 18, 6, 'cinzaCl').hl(1, 18, 2, 'branco').hl(4, 13, 4, 'grafite').p(16, 5, 'vermCl').hl(3, 8, 7, 'cinza'); }), 8, 47);   // o console
+  s.cola(item(14, 11, o => { o.r(1, 1, 3, 9, 'grafite').r(5, 2, 3, 8, 'verm').r(9, 1, 2, 9, 'azul').r(11, 3, 2, 7, 'amarelo').hl(1, 3, 3, 'cremeCl').hl(5, 7, 4, 'cremeCl'); }), 39, 45);   // os cartuchos
+  // a TV: a mesma do móvel grande, recortada dele (a TV fica em x 27 a 68 do móvel de 96)
+  const grande = movelTv(f);
+  for (let y = 0; y < 41; y++) for (let x = 27; x < 69; x++) { const c = grande.g(x, y); if (c) s.p(x - 16, y, c); }
+  return s;
+}
+FOLHAS.push({ nome: 'movel_tv_pequeno', grupo: 'sala de reuniões', q: [64, 64], col: 7, lin: 1, pegada: [2, 1], ancora: [32, 64], camada: 'normal',
+  quadros: ['desligada', 'jogo 1', 'jogo 2', 'jogo 3', 'telejornal 1', 'telejornal 2', 'telejornal 3'],
+  nota: 'o móvel pequeno da TV (29/11), para a sala de TV de dois tiles: a mesma TV de tubo, o videogame e os cartuchos, sem as caixas de som', desenha: c => movelTvPequeno(c) });
+
+// ---- a planta
+const PLANTA = {
+  quadroX: 1, relogio: 5, janelaX: 6,
+  cubiculos: { linhas: [3, 7], c0: 1, c1: 8, verticais: [4, 8] },       // a parede da esquerda faz o lado de fora
+  mesas: [[1, 4, 'tiago'], [1, 8, 'kenji'], [5, 8, 'livia']], bancada: [5, 4],
+  cadeiras: [[2, 5], [2, 9], [6, 9]], lixeiraCubiculo: [3, 5],
+  arquivos: [[9, 4], [9, 8]],                                            // no corredor, encostados nos cubículos da bancada e da Lívia
+  vasos: [[10, 2, 1], [10, 11, 0], [15, 11, 2]],                         // a espada-de-são-jorge, a de sempre e a costela-de-adão (na copa)
+  sala: {
+    alta: [{ v: [11, 2, 6] }, { h: [6, 11, 18] }], porta: [16, 6],
+    meia: [{ v: [16, 2, 4] }],                                           // a meia divisória entre a reunião e a TV, com a passagem em (16, 5)
+    tela: [13, 1, 2], flip: [15, 2, 3], mesa: [13, 3, 3], cadeirasCostas: [[13, 4], [14, 4]], cadeirasLado: [[12, 3, 0], [15, 3, 1]],
+    tv: [17, 2, 2], tapete: { c0: 17, c1: 18, l0: 3, l1: 5 }, sofa: [17, 4],
+  },
+  copa: {
+    baixa: [{ h: [8, 11, 18] }, { v: [11, 8, 12] }], porta: [12, 8],
+    pecas: [['maquina_cafe', 0, 13, 9], ['balcao_copa', 0, 14, 9, 3], ['geladeira', 0, 17, 9], ['lixeira', 0, 18, 9],
+      ['mesa_copa', 0, 13, 11], ['mesa_copa', 0, 17, 11],
+      ['cadeira_lado', 0, 12, 11, 1, 0], ['cadeira_lado', 1, 14, 11, 1, 0], ['cadeira_lado', 0, 16, 11, 1, 0], ['cadeira_lado', 1, 18, 11, 1, 0],
+      ['bebedouro', 0, 18, 7]],
+  },
+  atores: { tiago: [2, 5, 'digitando', 0], livia: [6, 9, 'digitando', 0], kenji: [13, 4, 'sentado', 0], gerente: [12, 2, 'parado', 2] },
+};
+
+// as células de uma divisória ({ h: [linha, c0, c1] } ou { v: [coluna, l0, l1] })
+function celulasDe(defs) {
+  const cel = [];
+  for (const d of defs) {
+    if (d.v) { const [c, l0, l1] = d.v; for (let l = l0; l <= l1; l++) cel.push([c, l]); }
+    else { const [l, c0, c1] = d.h; for (let c = c0; c <= c1; c++) cel.push([c, l]); }
+  }
+  return cel;
+}
+// a máscara conta as paredes como vizinhas: a divisória que chega na parede do lado vai até ela; a que
+// chega na parede de baixo (linha 12) ganha uma célula de desenho lá, só com o vizinho de cima
+function mascaraCom(tem, c, l) {
+  const parede = (x, y) => x <= 0 || x >= SALA.L - 1;
+  return (tem(c, l - 1) ? 1 : 0) | (tem(c + 1, l) || parede(c + 1, l) ? 2 : 0) | (tem(c, l + 1) ? 4 : 0) | (tem(c - 1, l) || parede(c - 1, l) ? 8 : 0);
+}
+
+function quadroPlanta(op = {}) {
+  const P = PLANTA, cv = document.createElement('canvas'); cv.width = SALA.L * T; cv.height = SALA.A * T;
+  const ctx = cv.getContext('2d'), noite = op.noite;
+  ELENCO = { gerente: 'gerente_blazer', camps: 'tiago' };
+  const tile = (nome, c, l, col, lin = 0) => ctx.drawImage(quadro(nome, c, lin).canvas(), col * T, l * T);
+  ctx.drawImage(fundo({ luz: noite ? 'luzes' : 'dia', hora: noite ? 7 : 10, relogio: P.relogio, quadroX: P.quadroX, janelaX: P.janelaX }), 0, 0);
+  for (let l = TAPETE.l0; l <= TAPETE.l1; l++) for (let c = TAPETE.c0; c <= TAPETE.c1; c++) { const h = hash(c, l, 99); tile('carpete', h < 0.06 ? 3 : Math.floor(h * 3), l, c); }
+  const tp = P.sala.tapete;
+  for (let l = tp.l0; l <= tp.l1; l++) for (let c = tp.c0; c <= tp.c1; c++) ctx.drawImage(quadro('tapete', c === tp.c0 ? 0 : c === tp.c1 ? 2 : 1, l === tp.l0 ? 0 : l === tp.l1 ? 2 : 1).canvas(), c * T, l * T);
+  const o = [];
+  const poe = (spr, col, lin, larg = 1, ordem = 1) => o.push({ spr, x: col * T + larg * T / 2 - spr.w / 2, y: (lin + 1) * T - spr.h, base: (lin + 1) * T, ordem });
+  const naParede = (spr, x, y) => o.push({ spr, x, y, base: -1, ordem: 0 });
+  // a parede do fundo: a placa larga e a tela de projeção (o quadro, o relógio e a janela vêm do fundo)
+  naParede(placaLargaComTexto(op.placa || '6cbeb48 28/11'), PLACA_LARGA.x, PLACA_LARGA.y);
+  const [tc, tl, tf] = P.sala.tela; naParede(quadro('tela_projecao', tf), tc * T, (tl + 1) * T - 64);
+  // a entrada
+  poe(quadro('porta_entrada', 0), PORTA[0], PORTA[1], 1, 0);
+  poe(quadro('placa_entrada'), PORTA[0] - 1, PORTA[1], 1, 0);
+  poe(quadro('interruptor_alto', noite ? 1 : 0), PORTA[0] + 1, PORTA[1], 1, 0);
+  // as divisórias: os cubículos, a sala (alta e meia) e a copa (baixa), com as portas
+  const divisorias = (defs, folha, portas = []) => {
+    const cel = celulasDe(defs), chaves = new Set(cel.map(p => p.join(','))), tem = (c, l) => chaves.has(c + ',' + l);
+    for (const [c, l] of cel) {
+      if (portas.some(p => p[0] === c && p[1] === l)) continue;
+      const m = l === 12 ? 1 : mascaraCom(tem, c, l);                     // a célula de desenho na parede de baixo
+      poe(quadro(folha, m % 4, m >> 2), c, l);
+    }
+  };
+  const C = P.cubiculos, cub = [];
+  for (const l0 of C.linhas) { cub.push({ h: [l0, C.c0, C.c1] }); for (const c of C.verticais) cub.push({ v: [c, l0 + 1, l0 + 2] }); }
+  divisorias(cub, 'divisoria');
+  divisorias(P.sala.alta, 'divisoria_alta', [P.sala.porta]);
+  poe(quadro('porta_divisoria', 0), ...P.sala.porta);
+  divisorias(P.sala.meia, 'divisoria');
+  divisorias(P.copa.baixa, 'divisoria', [P.copa.porta]);
+  poe(quadro('porta_vaivem', 0), ...P.copa.porta);
+  // os cubículos
+  const sentados = Object.values(P.atores).filter(a => a[2] === 'digitando' || a[2] === 'sentado').map(a => a[0] + ',' + a[1]);
+  const dono = id => P.atores[id] && P.atores[id][2] === 'digitando';
+  for (const [c, l, id] of P.mesas) poe(quadro('mesa_dev', dono(id) && !noite ? 2 : 0), c, l, 3);
+  poe(quadro('bancada', 1), P.bancada[0], P.bancada[1], 3);
+  BANCADA_ROBOS.forEach((rid, k) => { const [ax, ay] = BANCADA_APOIOS[k]; o.push({ spr: quadro('robo_' + rid, 0, MAPA_ROBO.parado[0]), x: P.bancada[0] * T + ax - 16, y: (P.bancada[1] + 1) * T - 64 + ay - 32, base: (P.bancada[1] + 1) * T, ordem: 1 }); });
+  for (const [c, l] of P.cadeiras) {
+    if (sentados.includes(c + ',' + l)) { poe(quadro('cadeira', 0), c, l, 1, 0); poe(quadro('cadeira', 1), c, l, 1, 2); } else poe(quadro('cadeira', 2), c, l);
+  }
+  poe(quadro('lixeira'), ...P.lixeiraCubiculo);
+  for (const [c, l] of P.arquivos) poe(quadro('arquivo', 0), c, l);
+  for (const [c, l, f] of P.vasos) poe(quadro('planta', f), c, l);
+  poe(quadro('banheiro', 0), 1, 13, 4);
+  // a sala de reuniões e a de TV
+  const S = P.sala;
+  poe(quadro('flipchart', S.flip[2]), S.flip[0], S.flip[1]);
+  poe(quadro('mesa_reuniao', S.mesa[2]), S.mesa[0], S.mesa[1], 2);
+  for (const [c, l] of S.cadeirasCostas) poe(quadro('cadeira_copa_costas'), c, l, 1, 2);
+  for (const [c, l, f] of S.cadeirasLado) poe(quadro('cadeira_lado', f), c, l, 1, 0);
+  poe(quadro('movel_tv_pequeno', S.tv[2]), S.tv[0], S.tv[1], 2);
+  poe(quadro('sofa_dois'), S.sofa[0], S.sofa[1], 2, 2);
+  // a copa
+  for (const [nome, f, c, l, larg = 1, ordem = 1] of P.copa.pecas) poe(quadro(nome, f), c, l, larg, ordem);
+  // as pessoas e o vigia
+  for (const [id, a] of Object.entries(op.atores || P.atores)) {
+    const [c, l, anim, dir, f = 0] = a, spr = quadro(ELENCO[id] || id, f, LIN_ANIM(anim, dir));
+    o.push({ spr, x: c * T + T / 2 - 32, y: l * T + T - 64, base: l * T + T, ordem: 1 });
+  }
+  poe(quadro('vigia', 0, LIN_ANIM('parado', 2)), PORTA[0] + 2, 14);
+  o.sort((a, b) => a.base - b.base || a.ordem - b.ordem);
+  for (const ob of o) ob.spr.pinta(ctx, Math.round(ob.x), Math.round(ob.y));
+  return cv.toDataURL('image/png');
+}
+window.quadroPlanta = quadroPlanta;
 
 
 // ------------------------------------------------------------ a página
