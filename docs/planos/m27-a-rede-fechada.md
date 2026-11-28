@@ -1,6 +1,6 @@
 # Plano do M27, complemento — a rede fechada
 
-*Proposto em 26/nov/2026, na reavaliação da arquitetura pedida pelo usuário em 25/nov. **Aprovado em 28/nov/2026, como recomendado,** com a nota do §12. **A ordem mudou no mesmo dia:** a criação começou antes, e a rede fechada entra depois dela e antes do M28 (a emenda da ADR-0095). Fecha o que o plano do M27 prometeu e não entregou ("o DNS no sandbox", §3) e o que a reavaliação achou na porta das mãos. As decisões estão na ADR-0095, que complementa a ADR-0089 e a ADR-0093.*
+*Proposto em 26/nov/2026, na reavaliação da arquitetura pedida pelo usuário em 25/nov. **Aprovado em 28/nov/2026, como recomendado,** com a nota do §12. **A ordem mudou no mesmo dia:** a criação começou antes, e a rede fechada entra depois dela e antes do M28 (a emenda da ADR-0095). **Implementado em 28/nov, à noite:** como ficou está no adendo da ADR-0095. Fecha o que o plano do M27 prometeu e não entregou ("o DNS no sandbox", §3) e o que a reavaliação achou na porta das mãos. As decisões estão na ADR-0095, que complementa a ADR-0089 e a ADR-0093.*
 
 **Em uma frase:** a ADR-0089 diz que as mãos trabalham sem a web. Hoje isso vale por omissão, e não por regra. Este plano troca a omissão pela regra em três lugares: a porta das mãos, o Codex e o cercado.
 

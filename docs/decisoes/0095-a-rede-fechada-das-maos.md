@@ -1,6 +1,6 @@
 # ADR-0095 — A rede fechada das mãos: a alfândega da porta, a medida e o cercado (decisões do complemento do plano do M27)
 
-**Status:** aceita, com a emenda de 28/nov à tarde (a decisão 8) · **Data:** 2026-11-28 · **Marco:** M27
+**Status:** aceita, com a emenda de 28/nov à tarde (a decisão 8) e o adendo de como ficou · **Data:** 2026-11-28 · **Marco:** M27
 **Complementa:** `docs/planos/m27-a-rede-fechada.md`; ADR-0089 (as mãos e a porta das mãos); ADR-0093 (as mãos de fora); ADR-0094 (as trocas controladas: o ensaio é a prova da classe A)
 
 ## Contexto
@@ -57,3 +57,15 @@ O plano foi aprovado em 28/nov, como recomendado. Ao aprovar, o usuário lembrou
 - o M28 não começa sem ela. O marco desta ADR continua o M27.
 
 **O que não muda.** As decisões 1 a 7, a 9 e a 10. As provas pagas da decisão 7 seguem no fim do trabalho, com o ok.
+
+## Adendo: como ficou (28/nov, à noite)
+
+A rede fechada entrou no mesmo dia, depois do merge do PR #6, na ordem do plano (§5).
+- **O ensaio em modo de observação** (`make ensaio-maos`, o alvo permanente da decisão 6): o Claude Code do SDK e o Codex 0.171.0, de verdade, no cercado, diante de um modelo falso em processo. O falso da OpenAI pede ao Codex um comando pelo modo código e o testador pelo `/mcp`. Os dois subiram, rodaram o comando e chamaram o robô. O Claude Code manda as ferramentas sem tipo; o Codex, o `exec` livre e funções, no `tools` e nos `additional_tools`. Nenhum dos dois manda nada que a alfândega recuse. Um pedido de cada, sem os textos longos, ficou nas fixtures (`tests/fixtures/maos`).
+- **A alfândega** (`hands_customs.py`): uma função por língua, chamada em todo `POST`, nas rotas medidas e nas que só passam, antes do teto e da contagem. Os campos de topo negados são o `mcp_servers` e o `container` na Anthropic, o `prompt` na OpenAI e o `cachedContent` no Gemini; o conteúdo por URL é negado nas três. A recusa é um 403 no formato da língua, e a sessão acaba com o motivo (`a porta recusou …`) e o aviso `hands.gate_blocked`.
+- **A medida:** os três leitores contam as ferramentas do provedor (o `server_tool_use` da Anthropic, o `tool_usage` da OpenAI, o `groundingMetadata`, o `urlContextMetadata` e o código do Gemini), e o `llm.call.completed.v1` leva o `provider_tools`. Com uma contagem acima de zero, a porta recusa o resto da sessão (`hands.provider_tool_used`).
+- **O Codex por escrito:** `web_search = "disabled"` no `config.toml` da sessão.
+- **O cercado:** sem a regra dos soquetes locais e com o `(deny lsopen)`, nos dois perfis. A sonda (`test_hands_fence.py`) roda um script dentro de cada perfil: no das mãos, o DNS, a conexão para fora, o `mDNSResponder`, outro soquete local e o `open` falham, e a porta abre; no do testador, nada abre. Os Apple Events não foram ensaiados, para não abrir no Mac do usuário os pedidos de permissão do sistema: vão para o `futuro.md`, com a máquina virtual do M28.
+- **O ensaio de novo,** com a alfândega e o cercado novos: os dois passaram, e a saída de erro do Codex veio limpa. Nenhum harness precisou de um soquete local.
+- **As provas pagas** (decisão 7), com o ok do usuário: o Claude Code com o Opus 5.5 passou com 7 respostas, por US$ 0,043; o Codex com o GPT-6.2 Astra, com 12 respostas, por US$ 0,337.
+
