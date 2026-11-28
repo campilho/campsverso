@@ -87,6 +87,11 @@ def find_files(root: Path, words: Sequence[str]) -> list[str]:
     for dirpath, dirnames, filenames in os.walk(root):
         # Poda antes de descer: nem entra em node_modules, .venv, data/ etc.
         here = Path(dirpath).relative_to(root)
+        # Outra cópia do repositório dentro desta (um worktree tem um arquivo `.git`; um clone,
+        # a pasta) não é o projeto, e o `data/` e o `privado/` dela não ficam na raiz para a barra.
+        if here.parts and (".git" in filenames or ".git" in dirnames):
+            dirnames[:] = []
+            continue
         dirnames[:] = [
             d for d in dirnames if d not in _SKIP_DIRS and _allowed((here / d).as_posix())
         ]

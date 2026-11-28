@@ -101,6 +101,24 @@ def test_find_files_prunes_heavy_and_forbidden_dirs(tmp_path: Path) -> None:
     assert briefing.find_files(tmp_path, ["robo"]) == ["src/robo.py"]
 
 
+def test_find_files_skips_another_checkout_inside_the_tree(tmp_path: Path) -> None:
+    # A raiz é um repositório e é varrida; as cópias dentro dela, não.
+    (tmp_path / ".git").mkdir()
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "robo.py").write_text("x", encoding="utf-8")
+    # Um worktree tem um arquivo `.git`, e o `data/` dele não fica na raiz.
+    worktree = tmp_path / ".claude" / "worktrees" / "copia"
+    (worktree / "data" / "robo").mkdir(parents=True)
+    (worktree / ".git").write_text("gitdir: /outro/lugar\n", encoding="utf-8")
+    (worktree / "robo.py").write_text("x", encoding="utf-8")
+    (worktree / "data" / "robo" / "robo.py").write_text("x", encoding="utf-8")
+    # Um clone tem a pasta `.git`.
+    clone = tmp_path / "fora" / "clone"
+    (clone / ".git").mkdir(parents=True)
+    (clone / "robo.py").write_text("x", encoding="utf-8")
+    assert briefing.find_files(tmp_path, ["robo"]) == ["src/robo.py"]
+
+
 def test_main_refuses_forbidden_inputs(tmp_path: Path) -> None:
     forbidden = REPO_ROOT / "data" / "pedido_x.md"
     assert briefing._read_input(str(forbidden)) is None
