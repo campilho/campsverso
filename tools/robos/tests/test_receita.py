@@ -36,12 +36,32 @@ def test_project_pin_changed(clone: Path, capsys: pytest.CaptureFixture[str]) ->
     assert "python: a versão esperada é 9.99" in capsys.readouterr().out
 
 
+def test_sdk_version_used_as_cli_version(clone: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    file = clone / receita.RECIPE
+    recipe = yaml.safe_load(file.read_text())
+    recipe["instalar"]["claude-code"] = "0.2.187"
+    file.write_text(yaml.safe_dump(recipe))
+    assert receita.main() == 1
+    assert "claude-code: a versão esperada é 2.1.330" in capsys.readouterr().out
+
+
+def test_installed_sdk_differs_from_lock(clone: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    for name in ("uv.lock", "libs/adapters/pyproject.toml"):
+        file = clone / name
+        file.write_text(file.read_text().replace("0.2.187", "0.2.188"))
+    assert receita.main() == 1
+    assert "o uv.lock fixa 0.2.188, mas está instalado 0.2.187" in capsys.readouterr().out
+
+
 def test_copy_project_file(clone: Path) -> None:
     file = clone / receita.RECIPE
     recipe = yaml.safe_load(file.read_text())
     recipe["copiar"] = [".python-version"]
     file.write_text(yaml.safe_dump(recipe))
-    assert receita.main() == 0
+    receita.check(Path("."))
+    link = clone / "atalho"
+    link.symlink_to(clone, target_is_directory=True)
+    receita.check(link)
 
 
 @pytest.mark.parametrize("path", [".env", ".ENV", "privado/chave", "~/.ssh/id_ed25519", "data/"])

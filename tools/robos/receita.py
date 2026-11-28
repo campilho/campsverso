@@ -4,6 +4,7 @@ import json
 import re
 import sys
 import tomllib
+from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
 
 import yaml
@@ -35,6 +36,15 @@ def _pins(root: Path) -> dict[str, str]:
         dependencies = tomllib.load(stream)["project"]["dependencies"]
     if f"claude-agent-sdk=={sdk}" not in dependencies:
         raise ValueError("claude-agent-sdk diverge entre libs/adapters/pyproject.toml e uv.lock")
+    installed = distribution("claude-agent-sdk")
+    if installed.version != sdk:
+        raise ValueError(
+            f"claude-agent-sdk: o uv.lock fixa {sdk}, mas está instalado {installed.version}"
+        )
+    cli_file = installed.locate_file("claude_agent_sdk/_cli_version.py")
+    cli = re.search(r"""^__cli_version__\s*=\s*["']([^"']+)["']""", cli_file.read_text(), re.M)
+    if cli is None:
+        raise ValueError("claude-agent-sdk: falta __cli_version__ em _cli_version.py")
 
     makefile = (root / "Makefile").read_text()
     versions = dict(re.findall(r"^(\w+)_VERSION[ \t]*:=[ \t]*(\S+)", makefile, re.MULTILINE))
@@ -45,7 +55,7 @@ def _pins(root: Path) -> dict[str, str]:
         "nats-server": versions["NATS"],
         "codex": versions["CODEX"],
         "agy": versions["AGY"],
-        "claude-code": sdk,
+        "claude-code": cli[1],
     }
 
 
@@ -61,7 +71,7 @@ def check(root: Path) -> None:
             for part in map(str.casefold, path.parts)
         ):
             raise ValueError(f"copiar contém caminho proibido: {name}")
-        source = root / path
+        source = root.resolve() / path
         if source.resolve() != source or not source.is_file():
             raise ValueError(f"copiar requer um arquivo do repositório: {name}")
 
@@ -79,7 +89,14 @@ def check(root: Path) -> None:
 def main() -> int:
     try:
         check(Path.cwd())
-    except (OSError, ValueError, KeyError, TypeError, yaml.YAMLError) as error:
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        PackageNotFoundError,
+        yaml.YAMLError,
+    ) as error:
         print(f"receita inválida: {error}")
         return 1
     print("Receita conferida.")
