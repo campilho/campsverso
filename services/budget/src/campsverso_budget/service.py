@@ -111,13 +111,21 @@ class BudgetService:
     async def _on_world(self, batch: Sequence[tuple[str, Envelope]]) -> None:
         for _, envelope in batch:
             if envelope["type"] in SESSION_STARTED:
+                self._mark(envelope)
                 data = envelope["data"]
                 # O v2 leva o passo em milissegundos, num tick menor que o segundo (ADR-0081).
                 ms = data.get("tick_ms")
                 self._tick_ms = int(ms) if ms is not None else int(data["tick_seconds"]) * 1000
-                if self.ledger.tick_ms != self._tick_ms:
-                    self.ledger.tick_ms = self._tick_ms
-                    self._save()
+                self.ledger.tick_ms = self._tick_ms
+                self._save()
+
+    def _mark(self, envelope: Envelope) -> None:
+        """Guarda o último instante do mundo que a guarda viu, para o fato de um comando."""
+        self.ledger.at = {
+            "tick": int(envelope["tick"]),
+            "simtime": str(envelope["simtime"]),
+            "cartridge": str(envelope["cartridge"]),
+        }
 
     def _day(self, tick: int) -> int:
         return tick // (86_400_000 // self._tick_ms) + 1
@@ -125,7 +133,10 @@ class BudgetService:
     async def _on_llm(self, batch: Sequence[tuple[str, Envelope]]) -> None:
         try:
             for _, envelope in batch:
-                if envelope["type"] != COMPLETED or not envelope["data"].get("charged"):
+                if envelope["type"] != COMPLETED:
+                    continue
+                self._mark(envelope)
+                if not envelope["data"].get("charged"):
                     continue
                 data = envelope["data"]
                 day = self._day(int(envelope["tick"]))
@@ -182,11 +193,13 @@ class BudgetService:
     async def _on_set(self, batch: Sequence[tuple[str, Envelope]]) -> None:
         """Os tetos novos do operador (ADR-0080). O contrato já foi conferido no gateway; aqui, o
         livro-caixa muda, vai para o arquivo e o fato sai, com um sinal de vida logo atrás."""
-        try:
-            changed = False
-            for _, envelope in batch:
-                if envelope["type"] != SET:
-                    continue
+        changed = False
+        for _, envelope in batch:
+            if envelope["type"] != SET:
+                continue
+            # Um comando que a guarda não consegue aplicar vira um erro no log, e não uma queda: o
+            # comando sem confirmação voltava a cada subida, e a guarda caía de novo (28/nov).
+            try:
                 data = envelope["data"]
                 self.ledger.set_limits(self.ledger.limits.changed(data))
                 self._save()
@@ -196,13 +209,13 @@ class BudgetService:
                     envelope,
                     "system/budget",
                 )
-                self._telemetry.info("budget.limits_changed", **self.ledger.limits.export())
-                changed = True
-            if changed and self._pulse_seconds is not None:
-                await self.announce_pulse(self._pulse_seconds)
-        except Exception as error:
-            self.failure = error
-            raise
+            except Exception as error:
+                self._telemetry.error("budget.set_failed", error=repr(error))
+                continue
+            self._telemetry.info("budget.limits_changed", **self.ledger.limits.export())
+            changed = True
+        if changed and self._pulse_seconds is not None:
+            await self.announce_pulse(self._pulse_seconds)
 
     async def announce_pulse(self, pulse_seconds: float) -> None:
         """O sinal de vida (ADR-0080), como o pulso do kernel (ADR-0051): num assunto que nenhum
@@ -228,6 +241,12 @@ class BudgetService:
         self, event_type: str, data: Mapping[str, Any], cause: Mapping[str, Any], actor: str
     ) -> None:
         info = CONTRACT_TYPES[event_type]
+        # O comando da tela não traz o passo nem a hora do mundo: valem os do último fato visto.
+        at: Mapping[str, Any] = self.ledger.at or {
+            "tick": 0,
+            "simtime": self._clock.now().isoformat(timespec="seconds"),
+            "cartridge": cause.get("cartridge", ""),
+        }
         envelope: dict[str, Any] = {
             "specversion": "1.0",
             "id": self._ids.new_id(),
@@ -237,9 +256,9 @@ class BudgetService:
             "datacontenttype": "application/json",
             "dataschema": info.dataschema,
             "worldid": self._worldid,
-            "cartridge": cause["cartridge"],
-            "tick": cause["tick"],
-            "simtime": cause["simtime"],
+            "cartridge": cause.get("cartridge", at["cartridge"]),
+            "tick": cause.get("tick", at["tick"]),
+            "simtime": cause.get("simtime", at["simtime"]),
             "seq": self._seq,
             "actor": actor,
             "provenance": "simulated",

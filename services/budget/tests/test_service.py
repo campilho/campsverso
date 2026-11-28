@@ -256,7 +256,11 @@ async def test_o_operador_sobe_o_teto_com_o_mundo_vivo_e_a_guarda_da_sinal_de_vi
     command["source"], command["actor"] = "/gateway/teste", "human/operador"
     command["type"], command["dataschema"] = SET, "contracts://commands/ops/budget.set.v1"
     command["data"] = {"usd_per_sim_day": 2.0, "usd_per_ticket": 1.0, "reason": "o testador"}
+    # Como a tela manda, pelo gateway: sem o passo nem a hora do mundo. Até 28/nov, a guarda caía
+    # aqui, e o comando sem confirmação a derrubava de novo a cada subida.
+    del command["tick"], command["simtime"]
     await pipeline.bus.publish(subject(SET, WORLD), command)
+    assert guard.failure is None
     (changed,) = pipeline.of_type("ops.budget.limits_changed.v1")
     assert changed == {
         "usd_per_sim_day": 2.0,
@@ -265,8 +269,10 @@ async def test_o_operador_sobe_o_teto_com_o_mundo_vivo_e_a_guarda_da_sinal_de_vi
         "reason": "o testador",
     }
     assert [
-        e["causationid"] for _, e in pipeline.inner.published if e["type"] == LIMITS_CHANGED
-    ] == [command["id"]]
+        (e["causationid"], e["tick"], e["simtime"])
+        for _, e in pipeline.inner.published
+        if e["type"] == LIMITS_CHANGED
+    ] == [(command["id"], 10, "2026-10-10T06:10:00-03:00")]  # o instante da última chamada vista
     assert pulses[-1]["type"] == PULSE
     assert pulses[-1]["exceeded"] == []
     assert pulses[-1]["limits"]["usd_per_ticket"] == 1.0

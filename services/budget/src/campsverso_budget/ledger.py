@@ -82,6 +82,10 @@ class BudgetLedger:
         # e a guarda pode subir sem ele (28/nov).
         tick_ms = raw.get("tick_ms")
         self.tick_ms: int | None = None if tick_ms is None else int(tick_ms)
+        # O último instante do mundo que a guarda viu: o comando da tela não traz o passo, e o fato
+        # que ele causa precisa de um (28/nov).
+        at = raw.get("at")
+        self.at: dict[str, Any] | None = None if at is None else dict(at)
 
     def export(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -94,6 +98,8 @@ class BudgetLedger:
         }
         if self.tick_ms is not None:
             out["tick_ms"] = self.tick_ms
+        if self.at is not None:
+            out["at"] = self.at
         if self.limits_changed:
             out["limits"] = self.limits.export()
         return out
