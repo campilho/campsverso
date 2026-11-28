@@ -1,11 +1,15 @@
 """O revisor de outra família de novo, à mão, num PR do dev (ADR-0083, parte 3 do M25).
 
-    make revisar PR=N [DADOS=../campsverso-vivo/dados]
+    make revisar PR=N [DADOS=../campsverso-vivo/dados] [MODELO=google/gemini-4-neon]
 
 É uma raiz de composição, como o `main.py`. Ela lê o estado do publicador (só lê: quem escreve nele
 é o serviço que está rodando), acha o pedido e a última entrega publicada no PR, revisa com os
 modelos do mundo, na mesma fita, e comenta no PR pelo App. Serve para quando a revisão automática
 falhou nos dois modelos, ou para ver de novo um PR que o dev refez.
+
+`--model` escolhe um dos revisores do mundo, só ele: com dois devs de famílias diferentes
+(ADR-0093), o revisor de outra família depende do dev. O do Kenji, que programa com o GPT-6.2
+Astra, é o Gemini, e não o Astra, o primeiro da lista (28/nov).
 """
 
 import argparse
@@ -33,11 +37,24 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--pr", type=int, required=True, help="o número do PR")
     parser.add_argument("--env", type=Path, default=Path("config/env/local.yaml"))
     parser.add_argument(
-        "--world", type=Path, default=Path("config/worlds/office-campsverso-02.yaml")
+        "--world", type=Path, default=Path("config/worlds/office-campsverso-03.yaml")
     )
     parser.add_argument("--data-dir", type=Path, help="a pasta de dados do mundo (o vivo)")
     parser.add_argument("--dry-run", action="store_true", help="imprime o comentário, sem postar")
+    parser.add_argument(
+        "--model", help="um dos revisores do mundo, só ele (padrão: todos, na ordem)"
+    )
     return parser.parse_args(argv)
+
+
+def choose(models: Sequence[str], wanted: str | None) -> tuple[str, ...]:
+    """Os revisores desta revisão: os do mundo, na ordem, ou só o escolhido, que precisa ser um
+    deles (o preço e a rota já estão no ambiente)."""
+    if wanted is None:
+        return tuple(models)
+    if wanted not in models:
+        raise ValueError(f"{wanted} não é um revisor do mundo ({', '.join(models)})")
+    return (wanted,)
 
 
 def find(saved: Mapping[str, Any], pull_request: int) -> tuple[str, Mapping[str, Any]] | None:
@@ -73,7 +90,12 @@ async def run(args: argparse.Namespace) -> int:
     diff = DiskBlobStore(deliveries).get(str(item["ref"])).decode("utf-8")
     clock = SystemWallClock()
     tape = data_dir / "codehost" / world.worldid / "revisor.jsonl"
-    built = reviewer_for(settings.reviewers, env, tape, clock, telemetry, Path.cwd())
+    try:
+        models = choose(settings.reviewers, args.model)
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 2
+    built = reviewer_for(models, env, tape, clock, telemetry, Path.cwd())
     if built is None:
         return 2
     reviewer, ports = built

@@ -181,9 +181,9 @@ arena-humano: ## a partida de um humano no sandbox como corrida da arena: make a
 	@test -n "$(SANDBOX)" || { echo "uso: make arena-humano SANDBOX=data/sandbox/<pasta> [PASTA=data/arena/<rodada>]"; exit 1; }
 	$(PY) python -m campsverso_tools.arena_humano $(SANDBOX) $(if $(PASTA),--arena $(PASTA),) $(if $(NOME),--name $(NOME),)
 
-revisar: ## o revisor de outra família de novo num PR do dev (ADR-0083, parte 3): make revisar PR=N; chama a API; DADOS= a pasta de dados (padrão: a do escritório vivo, ../campsverso-vivo/dados); SECO=1 imprime o comentário sem postar
-	@test -n "$(PR)" || { echo "uso: make revisar PR=N [DADOS=pasta] [SECO=1]"; exit 1; }
-	uv run --locked --env-file .env python -m campsverso_codehost.revisar --pr $(PR) --data-dir $(or $(DADOS),../campsverso-vivo/dados) $(if $(SECO),--dry-run,)
+revisar: ## o revisor de outra família de novo num PR do dev (ADR-0083, parte 3): make revisar PR=N; chama a API; DADOS= a pasta de dados (padrão: a do escritório vivo, ../campsverso-vivo/dados); SECO=1 imprime o comentário sem postar; MODELO= escolhe um dos revisores do mundo (o do Kenji é o google/gemini-4-neon)
+	@test -n "$(PR)" || { echo "uso: make revisar PR=N [DADOS=pasta] [SECO=1] [MODELO=modelo]"; exit 1; }
+	uv run --locked --env-file .env python -m campsverso_codehost.revisar --pr $(PR) --data-dir $(or $(DADOS),../campsverso-vivo/dados) $(if $(SECO),--dry-run,) $(if $(MODELO),--model $(MODELO),)
 
 revisor-calibrar: ## a calibração do revisor (ADR-0083, parte 3): os casos de tests/fixtures/revisor nos dois modelos, numa fita, com teto de US$ 1 (TETO=); chama a API; o relatório em docs/arena/revisor-calibracao.md
 	uv run --locked --env-file .env python -m campsverso_tools.revisor calibrar --teto $(or $(TETO),1)
