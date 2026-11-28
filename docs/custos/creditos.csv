@@ -16,3 +16,4 @@ data,provedor,movimento,usd,brl,iof_brl,saldo_usd,nota
 2026-11-08,Anthropic,saldo,,,,195.07,"97,44 comprados e 97,62 do crédito do plano, com a rodada do procedimento rodando"
 2026-11-22,OpenRouter,saldo,,,,69.67,"informado pelo usuário em 22/nov, à noite, antes do M27"
 2026-11-22,Anthropic,saldo,,,,72.97,"na Claude Platform, informado pelo usuário em 22/nov, à noite, depois do M26 e do bloco das telas"
+2026-11-28,OpenRouter,saldo,,,,-0.04,"informado pelo usuário: zerou no laço de 24/nov (US$ 30,4 do GPT-6.2 Astra no painel); o 69,67 de 22/nov era, ao que tudo indica, o que restava do limite semanal da chave (100), e não o saldo"
