@@ -1,0 +1,17 @@
+# Máquina do dev do M28. As versões são texto, inclusive a série do Python.
+instalar:
+  python: '3.14'  # .python-version; o uv escolhe o patch da série
+  uv: '0.13.0'  # Instalador oficial da Astral, conforme docs/diario/2026-10-11.md (sem pin no projeto)
+  node: '24.21.0'  # package.json, devEngines.runtime
+  pnpm: '12.11.2'  # package.json, packageManager
+  nats-server: '2.14.8'  # Makefile, NATS_VERSION
+  claude-code: '2.1.330'  # __cli_version__ do claude-agent-sdk 0.2.187 fixado no uv.lock
+  codex: '0.171.0'  # Makefile, CODEX_VERSION
+  agy: '1.5.14'  # Makefile, AGY_VERSION
+copiar: []
+excluir:
+  - .env
+  - privado/
+  - data/
+  - ~/.ssh
+  - login do usuário
