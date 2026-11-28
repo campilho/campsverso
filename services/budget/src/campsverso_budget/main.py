@@ -79,12 +79,13 @@ async def run(args: argparse.Namespace) -> int:
         asyncio.get_running_loop().add_signal_handler(signum, stop.set)
     try:
         await service.start()
+        # Os tetos que valem: os do livro, quando o operador os mudou pela tela (28/nov: o log
+        # mostrava os 40 do arquivo do mundo, e valiam os 70 do livro).
         telemetry.info(
             "budget.running",
             worldid=world.worldid,
-            usd_per_sim_day=world.budget.usd_per_sim_day,
-            usd_total=world.budget.usd_total,
-            usd_per_ticket=world.budget.usd_per_ticket,
+            **service.ledger.limits.export(),
+            limits_changed=service.ledger.limits_changed,
             on_exceeded=world.budget.on_exceeded,
             spent_usd=service.ledger.total,
         )
