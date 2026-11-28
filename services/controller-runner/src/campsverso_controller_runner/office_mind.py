@@ -11,8 +11,11 @@ graça. Para o kernel é um controlador só, `llm`.
   com o patch, o kernel não espera o tempo simulado do pedido (ADR-0080).
 - **Fora do mundo vivo** (os testes e a fita, `background=False`): o mundo espera a sessão e a
   revisão, que rodam dentro da decisão; assim a mesma fita reproduz o mesmo dia.
-- **Quem fala com o dev** recebe a resposta do modelo, numa chamada curta, com o que ele está
-  fazendo.
+- **O gerente, quando fala com o dev,** recebe a resposta do modelo, numa chamada curta, com o que
+  ele está fazendo. O dev nunca responde a outro dev: na terça, 24/nov, o Tiago e o Kenji se
+  responderam por seis horas (a emenda de 28/nov da ADR-0093). E um fusível segura qualquer laço
+  que sobrar: no máximo `REPLIES_PER_HOUR` respostas do modelo por hora do mundo, e, depois de uma
+  falha do modelo, a rotina responde por `REPLY_PAUSE_SECONDS`.
 
 Se o modelo falha na conversa, a rotina responde. Uma sessão que não chega ao `pronto` vira uma
 fala com o motivo, e o pedido fica em "fazendo": o dev não recomeça sozinho.
@@ -33,7 +36,9 @@ voltas, os passos, o custo e o tempo.
 import asyncio
 import contextlib
 import time
+from collections import deque
 from collections.abc import Awaitable, Callable, Mapping, Sequence
+from datetime import datetime, timedelta
 from typing import Any, cast
 
 from campsverso_controller_runner.hands import ApiHands, BenchRobot, OfficeHandsWorld
@@ -75,6 +80,9 @@ OFF_LINE = "Fiquei sem bateria: não consigo mais programar hoje."
 WORK_BLOCK_SECONDS = 60
 THINK_SECONDS = 60
 SAY_MAX = 280
+MANAGER = "gerente"  # o papel de quem o dev responde com o modelo (a emenda de 28/nov da ADR-0093)
+REPLIES_PER_HOUR = 20  # o fusível da conversa: as respostas do modelo numa hora do mundo
+REPLY_PAUSE_SECONDS = 600  # depois de uma falha do modelo na conversa, a rotina responde
 REVIEW_WAIT_SECONDS = 120.0  # quanto a sessão de um pedido espera a revisão da manhã acabar
 
 
@@ -84,6 +92,33 @@ def _me(view: Mapping[str, Any]) -> str:
 
 def _entities(view: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     return list(cast(Sequence[Mapping[str, Any]], view.get("entities") or ()))
+
+
+def heard_from_manager(view: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """O que o gerente disse com este dev, ou perto dele. O que outro dev diz não pede resposta:
+    dois devs que se respondem não param mais (a emenda de 28/nov da ADR-0093)."""
+    mine = _me(view)
+    managers = {
+        str(e["entity_id"])
+        for e in _entities(view)
+        if e.get("kind") == "avatar"
+        and cast(Mapping[str, Any], e.get("attributes") or {}).get("papel") == MANAGER
+    }
+    return [
+        h
+        for h in cast(Sequence[Mapping[str, Any]], view.get("heard") or ())
+        if h["avatar_id"] != mine
+        and h.get("listener_id") in (None, mine)
+        and str(h["avatar_id"]) in managers
+    ]
+
+
+def _sim_now(view: Mapping[str, Any]) -> datetime | None:
+    raw = cast(Mapping[str, Any], view.get("clock") or {}).get("sim_time")
+    try:
+        return datetime.fromisoformat(str(raw)) if raw else None
+    except ValueError:
+        return None
 
 
 def doing_ticket(view: Mapping[str, Any]) -> Mapping[str, Any] | None:
@@ -244,6 +279,11 @@ class OfficeMind:
         self.sessions = 0
         self.replies = 0
         self.gave_up = False
+        # O fusível da conversa: quando o modelo respondeu, na hora do mundo, e até quando a rotina
+        # responde depois de uma falha.
+        self._reply_times: deque[datetime] = deque()
+        self._reply_paused_until: datetime | None = None
+        self._fuse_warned = False
         # O orçamento (ADR-0080, decisão 15): o teto do dia ou do total desliga a mente, e a rotina
         # conduz o dev; o de um pedido para a sessão dele. Sem sinal da guarda, a mente desliga.
         self.off = False
@@ -323,13 +363,8 @@ class OfficeMind:
             proposal.pop("workshop", None)
             return proposal
         await self._maybe_review()
-        mine = _me(view)
-        heard = [
-            h
-            for h in cast(Sequence[Mapping[str, Any]], view.get("heard") or ())
-            if h["avatar_id"] != mine and h.get("listener_id") in (None, mine)
-        ]
-        if heard:
+        heard = heard_from_manager(view)
+        if heard and self._may_reply(_sim_now(view)):
             reply = await self._reply(view, heard)
             if reply is not None:
                 return reply
@@ -594,6 +629,23 @@ class OfficeMind:
 
     # ------------------------------------------------------------- a conversa
 
+    def _may_reply(self, now: datetime | None) -> bool:
+        """O fusível: a rotina responde quando o modelo já respondeu `REPLIES_PER_HOUR` vezes na
+        última hora do mundo, ou na pausa depois de uma falha."""
+        if now is None:
+            return True
+        if self._reply_paused_until is not None and now < self._reply_paused_until:
+            return False
+        while self._reply_times and now - self._reply_times[0] >= timedelta(hours=1):
+            self._reply_times.popleft()
+        if len(self._reply_times) < REPLIES_PER_HOUR:
+            self._fuse_warned = False
+            return True
+        if not self._fuse_warned:
+            self._fuse_warned = True
+            self._warn("mind.reply_fuse", replies=len(self._reply_times), per_hour=REPLIES_PER_HOUR)
+        return False
+
     async def _reply(
         self, view: Mapping[str, Any], heard: Sequence[Mapping[str, Any]]
     ) -> dict[str, Any] | None:
@@ -625,10 +677,15 @@ class OfficeMind:
             avatar_id=self._avatar,
             ticket_id=None if ticket is None else str(ticket["entity_id"]),
         )
+        now = _sim_now(view)
+        if now is not None:
+            self._reply_times.append(now)
         try:
             response = await self._port.complete(request)
         except ModelCallError as error:
-            self._warn("mind.reply_failed", kind=error.kind)
+            if now is not None:
+                self._reply_paused_until = now + timedelta(seconds=REPLY_PAUSE_SECONDS)
+            self._warn("mind.reply_failed", kind=error.kind, pause_seconds=REPLY_PAUSE_SECONDS)
             return None
         text = " ".join(response.text().split())
         # O que ele combinou e vai fazer (ADR-0093, decisão 10): o desejo que a rotina cumpre.

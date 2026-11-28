@@ -13,7 +13,12 @@ import yaml
 from campsverso_adapters import MemoryBlobStore, MemoryTelemetry, SqliteMemory
 from campsverso_adapters.workshop_local import LocalWorkshop
 from campsverso_adapters.workshop_review import review
-from campsverso_controller_runner.office_mind import OfficeMind, actions_now
+from campsverso_controller_runner.office_mind import (
+    REPLIES_PER_HOUR,
+    REPLY_PAUSE_SECONDS,
+    OfficeMind,
+    actions_now,
+)
 from campsverso_controller_runner.runner import load_mind
 from campsverso_controller_runner.workshop import WorkshopSession
 from campsverso_mind import Memory, MemorySettings, Mind
@@ -101,6 +106,22 @@ class Routine:
         return {"action": "wait", "params": {"seconds": 60}, "intent": "rotina: esperar"}
 
 
+SPEAKERS: list[dict[str, Any]] = [
+    {
+        "entity_id": "gerente",
+        "kind": "avatar",
+        "position": {"x": 3, "y": 2},
+        "attributes": {"papel": "gerente"},
+    },
+    {
+        "entity_id": "kenji",
+        "kind": "avatar",
+        "position": {"x": 4, "y": 9},
+        "attributes": {"papel": "dev"},
+    },
+]
+
+
 def _use(name: str, **given: Any) -> dict[str, Any]:
     return {"type": "tool_use", "id": f"t-{name}", "name": name, "input": given}
 
@@ -134,6 +155,7 @@ def _snapshot(
     }
     if heard:
         view["heard"] = heard
+        view["entities"].extend(SPEAKERS)  # quem fala: o gerente e o outro dev, na sala
     return {
         "avatar_id": "tiago",
         "decision": {"reason": "action_completed"},
@@ -315,6 +337,63 @@ async def test_quem_fala_com_o_dev_recebe_a_resposta_do_modelo(repo: Path, tmp_p
     fallback = await mind.decide(_snapshot(heard=heard, estado="a_fazer"))
     assert fallback is not None
     assert fallback["action"] == "wait"  # o modelo caiu: a rotina decide
+
+
+async def test_o_dev_nunca_responde_a_outro_dev_com_o_modelo(repo: Path, tmp_path: Path) -> None:
+    # Na terça, 24/nov, o Tiago e o Kenji se responderam por seis horas, uma fala a cada 1,5 s,
+    # até o teto total desligar as mentes (a emenda de 28/nov da ADR-0093).
+    port = Scripted([{"type": "text", "text": "Combinado."}])
+    mind, _, _ = _mind(port, repo, tmp_path)
+    heard = [{"tick": 4, "avatar_id": "kenji", "text": "Até já, Tiago!", "listener_id": "tiago"}]
+    proposal = await mind.decide(_snapshot(heard=heard, estado="a_fazer"))
+    assert port.requests == []  # nenhuma chamada ao modelo
+    assert proposal is not None
+    assert proposal["action"] == "wait"
+    to_all = [{"tick": 4, "avatar_id": "kenji", "text": "Hora do almoço.", "listener_id": None}]
+    await mind.decide(_snapshot(heard=to_all, estado="a_fazer"))
+    assert port.requests == []
+
+
+def _at(hhmm: str, heard: list[dict[str, Any]]) -> dict[str, Any]:
+    delivery = _snapshot(heard=heard, estado="a_fazer")
+    delivery["view"]["clock"]["sim_time"] = f"2026-11-16T{hhmm}:00-03:00"
+    return delivery
+
+
+async def test_o_fusivel_da_conversa_segura_as_respostas_numa_hora(
+    repo: Path, tmp_path: Path
+) -> None:
+    port = Scripted(*[[{"type": "text", "text": "Sim."}]] * (REPLIES_PER_HOUR + 1))
+    telemetry = MemoryTelemetry()
+    mind, _, _ = _mind(port, repo, tmp_path, telemetry=telemetry)
+    asked = [{"tick": 4, "avatar_id": "gerente", "text": "Tudo certo?", "listener_id": "tiago"}]
+    for minute in range(REPLIES_PER_HOUR):
+        reply = await mind.decide(_at(f"10:{minute:02d}", asked))
+        assert reply is not None
+        assert reply["params"]["text"] == "Sim."
+    blown = await mind.decide(_at("10:30", asked))
+    assert blown is not None
+    assert blown["action"] == "wait"
+    assert len(port.requests) == REPLIES_PER_HOUR
+    assert "mind.reply_fuse" in telemetry.events("warning")
+    back = await mind.decide(_at("11:00", asked))  # uma hora depois da primeira resposta
+    assert back is not None
+    assert back["params"]["text"] == "Sim."
+
+
+async def test_depois_de_uma_falha_a_rotina_responde_por_um_tempo(
+    repo: Path, tmp_path: Path
+) -> None:
+    port = Scripted(ModelCallError("auth", "sem crédito"), [{"type": "text", "text": "Voltei."}])
+    mind, _, _ = _mind(port, repo, tmp_path)
+    asked = [{"tick": 4, "avatar_id": "gerente", "text": "Tudo certo?", "listener_id": "tiago"}]
+    await mind.decide(_at("10:00", asked))
+    for hhmm in ("10:01", "10:05", "10:09"):
+        await mind.decide(_at(hhmm, asked))
+    assert len(port.requests) == 1  # na pausa, nenhuma chamada
+    reply = await mind.decide(_at(f"10:{REPLY_PAUSE_SECONDS // 60:02d}", asked))
+    assert reply is not None
+    assert reply["params"]["text"] == "Voltei."
 
 
 async def test_a_sessao_que_nao_chega_ao_pronto_vira_uma_fala(repo: Path, tmp_path: Path) -> None:

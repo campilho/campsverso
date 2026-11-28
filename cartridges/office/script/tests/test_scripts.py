@@ -103,6 +103,22 @@ def _dev() -> DevScript:
     return script
 
 
+def test_o_dev_nao_responde_a_outro_dev() -> None:
+    # A emenda de 28/nov da ADR-0093: dois devs que se respondem não param mais.
+    heard = [{"tick": 5, "avatar_id": "kenji", "text": "Até já!", "listener_id": "camps"}]
+    view = _view(heard=heard, tickets=[_ticket(1, "a_fazer")])
+    view["entities"].append(
+        {
+            "entity_id": "kenji",
+            "kind": "avatar",
+            "position": {"x": 4, "y": 9},
+            "attributes": {"papel": "dev"},
+        }
+    )
+    proposal = _dev().decide(view)
+    assert proposal["action"] != "say"
+
+
 def test_o_dev_responde_a_quem_falou_com_ele_antes_de_tudo() -> None:
     heard = [{"tick": 5, "avatar_id": "gerente", "text": "Tudo certo?", "listener_id": "camps"}]
     proposal = _dev().decide(_view(heard=heard, tickets=[_ticket(1, "a_fazer")]))

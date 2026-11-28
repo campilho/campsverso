@@ -141,6 +141,15 @@ def heard_from_others(view: View) -> list[Mapping[str, Any]]:
     ]
 
 
+def heard_from_manager(view: View) -> list[Mapping[str, Any]]:
+    """O que o gerente disse com este avatar, ou perto dele. O dev só responde ao gerente, nunca a
+    outro dev: dois devs que se respondem não param mais (a emenda de 28/nov da ADR-0093)."""
+    managers = {
+        str(e["entity_id"]) for e in entities(view, "avatar") if attrs(e).get("papel") == "gerente"
+    }
+    return [h for h in heard_from_others(view) if str(h["avatar_id"]) in managers]
+
+
 # ---------------------------------------------------------------------------------- o dev
 
 
@@ -364,7 +373,7 @@ class DevScript:
 
     def decide(self, view: View) -> Proposal:
         mine, here = me(view), position(view)
-        speech = heard_from_others(view)
+        speech = heard_from_manager(view)
         manager = next(
             (e for e in entities(view, "avatar") if attrs(e).get("papel") == "gerente"), None
         )
