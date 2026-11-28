@@ -35,7 +35,7 @@ from campsverso_adapters.hands_fence import (
     sandbox_profile,
     workspace_python,
 )
-from campsverso_adapters.hands_gate import Dialect, HandsGate, Tape
+from campsverso_adapters.hands_gate import Dialect, HandsGate, Tape, network_warnings
 from campsverso_ports import (
     CallMeter,
     HandsJob,
@@ -434,11 +434,14 @@ class ProcessHands:
                     errors=err,
                 )
         self.finished(stream)
+        network = network_warnings(gate, self._warn)
         # A falha que vem da nossa parada é a própria parada.
         if stream.failed is not None and outcome.stopped is None:
             self._warn(f"hands.{self.harness}_failed", {"error": stream.failed[:500]})
         if outcome.stopped is not None:
             reason = outcome.stopped
+        elif network is not None:  # a rede fechada parou a sessão (ADR-0095)
+            reason = network
         elif refusal.reason is not None:
             reason = refusal.reason
         elif stream.failed is not None:

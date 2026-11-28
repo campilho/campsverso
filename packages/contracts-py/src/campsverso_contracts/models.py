@@ -1761,6 +1761,11 @@ class Advisor(BaseModel):
     cost_usd: Annotated[float, Field(ge=0.0)]
 
 
+ProviderToolsAdditionalProperty = TypeAliasType(
+    "ProviderToolsAdditionalProperty", Annotated[int, Field(ge=1)]
+)
+
+
 class LlmCallCompletedV1(BaseModel):
     """
     Uma chamada de modelo terminou (ADR-0058): quem chamou, qual modelo, tokens, custo e latência. Nunca leva o prompt nem a resposta. Publicado pelo decorador da porta, não pelo adaptador.
@@ -1844,6 +1849,13 @@ class LlmCallCompletedV1(BaseModel):
     ] = None
     """
     Quem chamou o modelo, quando não foi a nossa porta de modelo (ADR-0089): o harness de fora que trabalhou pelo dev, como claude_code, pela porta das mãos. Sem o campo, a chamada foi nossa.
+    """
+    provider_tools: Annotated[
+        dict[str, ProviderToolsAdditionalProperty] | None,
+        Field(max_length=32, min_length=1),
+    ] = None
+    """
+    As ferramentas do provedor que a resposta declarou ter usado, do nome à contagem, só as acima de zero (ADR-0095, decisão 3): as pesquisas na web, as páginas lidas, o código rodado no laboratório. Sem preço por enquanto. Numa chamada das mãos, com nenhuma permitida, o campo quer dizer que a alfândega da porta falhou, e a sessão para. Sem o campo, nenhuma.
     """
 
 

@@ -81,6 +81,9 @@ class ModelResponse:
     served_by: str | None = None  # quem atendeu, quando a porta é um roteador (ADR-0074)
     attempts: int = 1  # as tentativas até a resposta, quando o adaptador repete (ADR-0074)
     fallback: bool = False  # o flex se esgotou e o provedor normal respondeu (decisão 31)
+    # As ferramentas do provedor que a resposta declarou ter usado, do nome à contagem, só as
+    # acima de zero: a medida da rede fechada das mãos (ADR-0095, decisão 3).
+    provider_tools: Mapping[str, int] | None = None
 
     def tool_uses(self) -> list[Mapping[str, Any]]:
         return [block for block in self.content if block.get("type") == "tool_use"]

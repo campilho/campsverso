@@ -1,0 +1,45 @@
+{
+  "specversion": "1.0",
+  "id": "01a12d2b-6c61-7c00-8e10-5a6b7c8d9e95",
+  "source": "/controller-runner/llm/kenji",
+  "type": "campsverso.llm.call.completed.v1",
+  "time": "2026-11-28T19:10:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts://events/llm/call.completed.v1",
+  "worldid": "office-campsverso-03",
+  "cartridge": "office_campsverso",
+  "tick": 1288800,
+  "simtime": "2026-11-28T16:10:00-03:00",
+  "seq": 212,
+  "provenance": "simulated",
+  "visibility": "observer",
+  "actor": "system/controller-runner",
+  "data": {
+    "controller": {
+      "type": "llm",
+      "id": "llm/kenji"
+    },
+    "purpose": "workshop",
+    "avatar_id": "kenji",
+    "ticket_id": "pedido-1",
+    "provider": "openai",
+    "model": "openai/gpt-6.2-astra",
+    "request_id": "resp_020cf9c250491fc2016b04f2d7195487",
+    "prompt_sha256": "7d3e7d3e7d3e7d3e7d3e7d3e7d3e7d3e7d3e7d3e7d3e7d3e7d3e7d3e7d3e7d3e",
+    "latency_ms": 6120,
+    "usage": {
+      "input_tokens": 1840,
+      "output_tokens": 220,
+      "cache_read_input_tokens": 18400,
+      "cache_creation_input_tokens": 0
+    },
+    "cost_usd": 0.0231,
+    "charged": true,
+    "stop_reason": "completed",
+    "response_model": "gpt-6.2-astra",
+    "harness": "codex",
+    "provider_tools": {
+      "web_search": 2
+    }
+  }
+}

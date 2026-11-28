@@ -42,7 +42,7 @@ NATS_ROLES := KERNEL ARCHIVER PERCEPTION CONTROLLER GATEWAY OPERATOR BUDGET MIND
 .PHONY: help setup contracts check check-rapido lint fmt types test arch contracts-check compat escritorio aplicar \
         up stop run ui ui-build sandbox jogar escritorio-aqui soak replay metrics ui-e2e mapa-visual mapa-variantes arte-escritorio sessoes tools secrets fita corrida \
         arena arena-report arena-humano assistir juiz conformidade maos maos-relatorio revisar revisor-calibrar \
-        tools-maos
+        tools-maos ensaio-maos
 
 help: ## lista os alvos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-16s %s\n", $$1, $$2}'
@@ -144,6 +144,9 @@ maos: ## a comparação das mãos (ADR-0089, decisão 10): três pedidos de rob�
 
 maos-relatorio: ## a tabela da comparação das mãos em docs/arena/m26-as-maos.md, lida dos fatos de cada corrida (PASTA=data/maos/<data>; o padrão é a de hoje); DESTINO=docs/arena/m27-os-sistemas.md escreve a do M27; não chama a API
 	uv run --locked python -m campsverso_testkit.maos --relatorio $(if $(PASTA),--out $(PASTA),) $(if $(DESTINO),--destino $(DESTINO),)
+
+ensaio-maos: ## o ensaio das mãos (ADR-0095, decisão 6): o Claude Code e o Codex de verdade, no cercado, diante de um modelo falso local; confere que sobem, rodam comandos e chamam os robôs, e que a alfândega da porta deixa passar o pedido de cada um; sem custo e sem a API; a cada troca de versão de um harness e antes de cada prova paga; SO=codex escolhe; PASTA= escolhe a pasta (padrão: data/maos/ensaio-<data-hora>)
+	uv run --locked python -m campsverso_testkit.ensaio $(if $(SO),--so $(SO),) $(if $(PASTA),--out $(PASTA),)
 
 conformidade: ## a prova de conformidade do escritório (ADR-0077, decisão 11): dois pedidos curtos num repositório de exemplo, para cada modelo; chama a API. MODELOS=claude-sonnet-5-5,claude-opus-5-5 escolhe; MAOS=claude_code faz a prova pelo Claude Code (ADR-0089), com o Opus 5.5; MAOS=codex pelo Codex, com o GPT-6.2 Astra e a OPENAI_API_KEY; MAOS=antigravity pelo Antigravity, com o Gemini 4 Neon e a GEMINI_API_KEY (ADR-0093)
 	uv run --locked --env-file .env python -m campsverso_testkit.conformidade $(if $(MODELOS),--modelos $(MODELOS),) $(if $(MAOS),--maos $(MAOS),)

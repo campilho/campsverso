@@ -101,6 +101,9 @@ def codex_config(gate_url: str, model: str, effort: str | None) -> str:
         f"model_provider = {quoted(PROVIDER)}",
         'approval_policy = "never"',
         'sandbox_mode = "danger-full-access"',
+        # A pesquisa na web desligada por escrito (ADR-0095): o Codex 0.171 não a oferece com o
+        # nosso provedor, mas por ser esta versão, e não por uma regra nossa.
+        'web_search = "disabled"',
     ]
     if effort is not None and effort in EFFORTS:
         lines.append(f"model_reasoning_effort = {quoted(EFFORTS[effort])}")

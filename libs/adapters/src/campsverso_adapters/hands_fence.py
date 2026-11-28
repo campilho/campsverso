@@ -6,7 +6,11 @@ perfil é o mesmo para o Claude Code, o Codex e o Antigravity:
 - escrita só no espaço;
 - leitura negada na casa do usuário, menos o espaço e o que o harness e o Python do espaço precisam
   ler;
-- rede só para a porta das mãos, em `127.0.0.1`.
+- rede só para a porta das mãos, em `127.0.0.1`: nenhum soquete local, nem o do DNS (ADR-0095);
+- nenhum programa de fora aberto pelo `open` (`lsopen`), que rodaria sem o cercado e com os logins
+  do usuário (o ensaio de 26/nov abriu a Calculadora).
+
+O perfil fica no mínimo: o isolamento de verdade vem com o computador do dev, no M28.
 """
 
 import os
@@ -24,14 +28,17 @@ def sandbox_profile(space: Path, port_hint: str, home: Path, readable: Sequence[
     da casa do usuário fechado, menos o que o harness e o Python do espaço precisam ler.
 
     O nome dos arquivos continua visível (o `stat`); o conteúdo e a listagem, não. O `/dev/ptmx`
-    abre um terminal novo (o `agy` roda cada comando num), sem tocar nos que já existem."""
+    abre um terminal novo (o `agy` roda cada comando num), sem tocar nos que já existem.
+
+    Sem `(remote unix-socket)`: a regra abria todos os soquetes locais da máquina (o do DNS, o do
+    agente de SSH do usuário), e o Claude Code e o Codex rodam sem nenhum (o ensaio, ADR-0095)."""
     allowed = " ".join(f'(subpath "{p}")' for p in (space, *readable))
     return (
         "(version 1)\n"
         "(allow default)\n"
         "(deny network*)\n"
         f'(allow network-outbound (remote ip "localhost:{port_hint}"))\n'
-        "(allow network-outbound (remote unix-socket))\n"
+        "(deny lsopen)\n"
         "(deny file-write*)\n"
         f'(allow file-write* (subpath "{space}") (literal "/dev/null") (literal "/dev/tty")'
         ' (literal "/dev/ptmx") (subpath "/dev/fd") (regex #"^/dev/ttys"))\n'

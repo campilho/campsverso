@@ -17,13 +17,14 @@ do M27, parte 1) confere o que ele manda de fato, e a fita guarda a resposta com
 
 import contextlib
 import json
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from typing import Any, cast
 
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
+from campsverso_adapters import hands_customs
 from campsverso_adapters.hands_gate import Reader, Route_
 from campsverso_ports import ModelUsage
 
@@ -82,6 +83,7 @@ class ResponsesReader:
     request_id: str | None = None
     usage: dict[str, int] = field(default_factory=dict[str, int])
     items: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
+    provider: dict[str, int] = field(default_factory=dict[str, int])
     _pending: bytes = b""
 
     def _response(self, response: Mapping[str, Any]) -> None:
@@ -99,6 +101,16 @@ class ResponsesReader:
                 "cached_tokens": _int(details.get("cached_tokens")),
                 "output_tokens": _int(usage.get("output_tokens")),
             }
+        # O uso das ferramentas do provedor (ADR-0095): `tool_usage.web_search.num_requests`, e os
+        # tokens das que contam por tokens (`image_gen`). Vem com zero em toda resposta do Codex.
+        used = response.get("tool_usage")
+        if isinstance(used, Mapping):
+            for name, raw in cast(Mapping[str, Any], used).items():
+                if isinstance(raw, Mapping):
+                    tool = cast(Mapping[str, Any], raw)
+                    count = _int(tool.get("num_requests", tool.get("total_tokens")))
+                    if count > 0:
+                        self.provider[str(name)] = count
         output = response.get("output")
         if isinstance(output, list) and output and not self.items:
             self.items = [
@@ -168,6 +180,10 @@ class ResponsesReader:
             output_tokens=self.usage.get("output_tokens", 0),
             cache_read_input_tokens=cached,
         )
+
+    @property
+    def provider_tools(self) -> Mapping[str, int]:
+        return dict(self.provider)
 
     @property
     def complete(self) -> bool:
@@ -334,6 +350,9 @@ class OpenAIDialect:
     def slim(self, text: str) -> str:
         return slim_responses(text)
 
+    def forbidden(self, body: Mapping[str, Any], allowed: Collection[str]) -> list[str]:
+        return hands_customs.openai(body, allowed)
+
 
 # ------------------------------------------------------------------ o Gemini
 
@@ -350,6 +369,7 @@ class GeminiReader:
     request_id: str | None = None
     usage: dict[str, int] = field(default_factory=dict[str, int])
     parts: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
+    provider: dict[str, int] = field(default_factory=dict[str, int])
     _pending: bytes = b""
     _raw: list[bytes] = field(default_factory=list[bytes])
     _seen: bool = False
@@ -369,6 +389,7 @@ class GeminiReader:
             reason = candidate.get("finishReason")
             if isinstance(reason, str) and reason:
                 self.stop_reason = reason
+            self._grounding(candidate)
         meta = data.get("usageMetadata")
         if isinstance(meta, Mapping):
             meta = cast(Mapping[str, Any], meta)
@@ -379,6 +400,23 @@ class GeminiReader:
                 "output": _int(meta.get("candidatesTokenCount"))
                 + _int(meta.get("thoughtsTokenCount")),
             }
+
+    def _grounding(self, candidate: Mapping[str, Any]) -> None:
+        """O uso das ferramentas do Google (ADR-0095): as pesquisas (`webSearchQueries`), as páginas
+        lidas (`urlContextMetadata`) e o código rodado lá (`executableCode`)."""
+        grounding = candidate.get("groundingMetadata")
+        if isinstance(grounding, Mapping):
+            queries = cast(Mapping[str, Any], grounding).get("webSearchQueries")
+            if isinstance(queries, list) and queries:
+                self.provider["google_search"] = len(cast(list[Any], queries))
+        context = candidate.get("urlContextMetadata")
+        if isinstance(context, Mapping):
+            urls = cast(Mapping[str, Any], context).get("urlMetadata")
+            if isinstance(urls, list) and urls:
+                self.provider["url_context"] = len(cast(list[Any], urls))
+        code = sum(1 for p in self.parts if "executableCode" in p)
+        if code:
+            self.provider["code_execution"] = code
 
     def feed(self, chunk: bytes) -> None:
         self._raw.append(chunk)
@@ -432,6 +470,10 @@ class GeminiReader:
             output_tokens=self.usage.get("output", 0),
             cache_read_input_tokens=cached,
         )
+
+    @property
+    def provider_tools(self) -> Mapping[str, int]:
+        return dict(self.provider)
 
     @property
     def complete(self) -> bool:
@@ -520,3 +562,6 @@ class GeminiDialect:
 
     def slim(self, text: str) -> str:
         return text
+
+    def forbidden(self, body: Mapping[str, Any], allowed: Collection[str]) -> list[str]:
+        return hands_customs.gemini(body, allowed)

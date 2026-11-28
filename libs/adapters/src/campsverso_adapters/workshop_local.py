@@ -50,12 +50,14 @@ def steady(output: str) -> str:
     return _TOOK.sub("", output)
 
 
-def _sandbox_profile(workspace: Path, temp: Path) -> str:
-    """O perfil do `sandbox-exec`: tudo, menos a rede e a escrita fora do espaço."""
+def robot_sandbox_profile(workspace: Path, temp: Path) -> str:
+    """O perfil do `sandbox-exec`: tudo, menos a rede, a escrita fora do espaço e abrir um programa
+    de fora pelo `open`, que rodaria sem o cercado (ADR-0095): o testador roda o código do dev."""
     return (
         "(version 1)\n"
         "(allow default)\n"
         "(deny network*)\n"
+        "(deny lsopen)\n"
         "(deny file-write*)\n"
         f'(allow file-write* (subpath "{workspace}") (subpath "{temp}")'
         ' (literal "/dev/null") (literal "/dev/tty") (subpath "/dev/fd"))\n'
@@ -299,7 +301,12 @@ class LocalWorkspace:
             "--maxfail=20",
         ]
         if self._sandbox:
-            command = ["/usr/bin/sandbox-exec", "-p", _sandbox_profile(self._root, temp), *command]
+            command = [
+                "/usr/bin/sandbox-exec",
+                "-p",
+                robot_sandbox_profile(self._root, temp),
+                *command,
+            ]
         code, out = await _run(command, self._root, env, self._test_seconds)
         if code == -1:
             text = f"os testes passaram de {int(self._test_seconds)} s e foram parados"
@@ -346,7 +353,12 @@ class LocalWorkspace:
         }
         command = [str(self._python), "-m", module, *given]
         if self._sandbox:
-            command = ["/usr/bin/sandbox-exec", "-p", _sandbox_profile(self._root, temp), *command]
+            command = [
+                "/usr/bin/sandbox-exec",
+                "-p",
+                robot_sandbox_profile(self._root, temp),
+                *command,
+            ]
         code, out = await _run(command, self._root, env, self._test_seconds)
         if code == -1:
             text = f"o robô passou de {int(self._test_seconds)} s e foi parado"

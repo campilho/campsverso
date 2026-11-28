@@ -138,6 +138,21 @@
     "harness": {
       "$ref": "contracts://common/defs.v1#/$defs/token",
       "description": "Quem chamou o modelo, quando não foi a nossa porta de modelo (ADR-0089): o harness de fora que trabalhou pelo dev, como claude_code, pela porta das mãos. Sem o campo, a chamada foi nossa."
+    },
+    "provider_tools": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 32,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9_.:-]*$",
+        "maxLength": 64
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "description": "As ferramentas do provedor que a resposta declarou ter usado, do nome à contagem, só as acima de zero (ADR-0095, decisão 3): as pesquisas na web, as páginas lidas, o código rodado no laboratório. Sem preço por enquanto. Numa chamada das mãos, com nenhuma permitida, o campo quer dizer que a alfândega da porta falhou, e a sessão para. Sem o campo, nenhuma."
     }
   }
 }

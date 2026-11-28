@@ -55,7 +55,7 @@ from claude_agent_sdk import (
 )
 
 from campsverso_adapters.hands_fence import sandbox_profile
-from campsverso_adapters.hands_gate import ANTHROPIC, HandsGate, Tape
+from campsverso_adapters.hands_gate import ANTHROPIC, HandsGate, Tape, network_warnings
 from campsverso_adapters.hands_world_tools import (
     NOTE,
     ROBOT,
@@ -474,19 +474,28 @@ class ClaudeCodeHands:
                 stopped = stopped or "o Claude Code falhou"
             measured = round(gate.cost_usd, 8)
             refused = gate.refused
+            network = network_warnings(gate, self._warn)
         estimate = None if final is None else final.total_cost_usd
         if estimate and measured and abs(estimate - measured) > 0.25 * max(estimate, measured):
             self._warn("hands.cost_mismatch", {"estimate_usd": estimate, "measured_usd": measured})
         if final is None:
             # Parado pelo mundo, na porta ou entre um passo e outro: o motivo do nosso harness.
-            reason = "parada" if refused else (stopped or "sem resposta final")
+            reason = "parada" if refused else (stopped or network or "sem resposta final")
             return HandsResult(False, "", 0, steps, reason, measured)
         reason = REASONS.get(final.subtype, final.subtype)
         if refused:
             reason = "parada"
         elif stopped is not None:
             reason = stopped
-        done = final.subtype == "success" and not final.is_error and stopped is None and not refused
+        elif network is not None:  # a rede fechada parou a sessão (ADR-0095)
+            reason = network
+        done = (
+            final.subtype == "success"
+            and not final.is_error
+            and stopped is None
+            and not refused
+            and network is None
+        )
         summary = (final.result or last_text or "").strip()
         return HandsResult(done, summary[:MAX_RESULT], final.num_turns, steps, reason, measured)
 

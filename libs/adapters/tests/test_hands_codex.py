@@ -251,6 +251,25 @@ def test_a_porta_recusa_a_chamada_acima_do_teto_da_sessao(space: Space, kit: Kit
     assert result.cost_usd == pytest.approx(PER_CALL)
 
 
+def test_a_alfandega_recusa_a_pesquisa_e_a_sessao_acaba_com_o_motivo(
+    space: Space, kit: Kit
+) -> None:
+    """A rede fechada (ADR-0095): o pedido com a pesquisa da OpenAI não sai da porta, a sessão
+    acaba com o motivo, e o aviso diz o que foi recusado."""
+    warnings: list[tuple[str, Mapping[str, Any]]] = []
+
+    def warn(event: str, fields: Mapping[str, Any]) -> None:
+        warnings.append((event, fields))
+
+    hands = _hands(kit, "--chama-porta", "1", "--pede-pesquisa", "1", warn=warn)
+    result = _run(hands, space, World())
+    assert not result.done
+    assert result.reason == "a porta recusou a ferramenta do provedor web_search"
+    assert kit.meter.calls == []
+    assert kit.provider.seen == []
+    assert ("hands.gate_blocked", {"blocked": ["a ferramenta do provedor web_search"]}) in warnings
+
+
 def test_a_porta_recusa_quando_o_mundo_pede_para_parar(space: Space, kit: Kit) -> None:
     result = _run(_hands(kit, "--chama-porta", "1"), space, World(stop_after=0))
     assert result.reason == "parada"
@@ -301,6 +320,8 @@ def test_o_config_da_sessao_aponta_o_provedor_para_a_porta() -> None:
     assert (config["model"], config["model_reasoning_effort"]) == (MODEL, "xhigh")
     # A cerca é a nossa: o sandbox e as aprovações do Codex ficam desligados.
     assert (config["sandbox_mode"], config["approval_policy"]) == ("danger-full-access", "never")
+    # A pesquisa na web desligada por escrito (ADR-0095).
+    assert config["web_search"] == "disabled"
     assert "model_reasoning_effort" not in tomllib.loads(codex_config("http://x", MODEL, None))
     # As ferramentas do mundo no /mcp da mesma porta, com a chave da sessão (ADR-0093, decisão 18).
     world = config["mcp_servers"]["oficina"]

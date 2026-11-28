@@ -10,7 +10,7 @@ import httpx2
 import pytest
 
 from campsverso_adapters.hands_gate import HandsGate, Tape, UsageReader, sse_of
-from campsverso_adapters.model_fake_http import FakeModel, text, use
+from campsverso_adapters.model_fake_http import USAGE, FakeModel, text, use
 from campsverso_ports import ModelRequest, ModelResponse
 
 KEY = "chave-de-verdade"
@@ -201,3 +201,62 @@ def test_a_resposta_inteira_volta_igual_do_streaming_em_pedacos() -> None:
     assert list(reader.content) == message["content"]
     assert reader.as_message()["usage"] == {"input_tokens": 10, "output_tokens": 7}
     assert reader.stop_reason == "tool_use"
+
+
+# ------------------------------------------------------------------ a rede fechada (ADR-0095)
+
+SEARCH = {"type": "web_search_20260209", "name": "web_search"}
+
+
+async def _count(gate: HandsGate, body: Mapping[str, Any]) -> httpx2.Response:
+    async with httpx2.AsyncClient(base_url=gate.url, timeout=10) as client:
+        return await client.post(
+            "/v1/messages/count_tokens",
+            content=json.dumps(body),
+            headers={"x-api-key": gate.token, "content-type": "application/json"},
+        )
+
+
+async def test_a_alfandega_recusa_sem_chamar_o_modelo_nem_contar_a_chamada() -> None:
+    fake, meter = FakeModel([text("ok")]), Meter()
+    async with _gate(fake, meter) as gate:
+        searching = await _post(gate, {**_body(), "tools": [*_body()["tools"], SEARCH]})
+        remote = {**_body(), "mcp_servers": [{"type": "url", "url": "https://mcp.fora.test"}]}
+        counting = await _count(gate, remote)
+        plain = await _post(gate, _body(stream=False))
+    assert searching.status_code == counting.status_code == 403
+    error = searching.json()["error"]
+    assert error["type"] == "permission_error"
+    assert "a ferramenta do provedor web_search_20260209" in error["message"]
+    assert plain.status_code == 200  # o pedido limpo segue: a recusa é só daquele
+    assert len(fake.seen) == 1
+    assert gate.calls == len(meter.calls) == 1
+    assert gate.blocked == ["a ferramenta do provedor web_search_20260209", "o campo mcp_servers"]
+    assert gate.network_reason() == "a porta recusou a ferramenta do provedor web_search_20260209"
+
+
+async def test_a_ferramenta_do_provedor_usada_vai_na_medida_e_para_a_sessao() -> None:
+    usage = {**USAGE, "server_tool_use": {"web_search_requests": 2, "web_fetch_requests": 0}}
+    fake, meter = FakeModel([text("ok"), text("de novo")], usage=usage), Meter()
+    async with _gate(fake, meter) as gate:
+        first = await _post(gate, _body(stream=False))
+        second = await _post(gate, _body(stream=False))
+    assert first.status_code == 200
+    ((_, response, _),) = meter.calls
+    assert response.provider_tools == {"web_search_requests": 2}
+    assert second.status_code == 403
+    assert "o laboratório usou web_search_requests" in second.json()["error"]["message"]
+    assert len(fake.seen) == 1
+    assert gate.provider_used == {"web_search_requests": 2}
+    assert gate.network_reason() == "o laboratório usou ferramentas do provedor"
+
+
+async def test_com_a_ferramenta_permitida_a_porta_deixa_passar_e_nao_para() -> None:
+    """O ponto de encaixe do pesquisador (o plano dele): a porta dele permite a pesquisa."""
+    usage = {**USAGE, "server_tool_use": {"web_search_requests": 1}}
+    fake, meter = FakeModel([text("ok"), text("ok")], usage=usage), Meter()
+    async with _gate(fake, meter, provider_tools={"web_search_20260209"}) as gate:
+        body = {**_body(stream=False), "tools": [*_body()["tools"], SEARCH]}
+        responses = [await _post(gate, body), await _post(gate, body)]
+    assert [r.status_code for r in responses] == [200, 200]
+    assert gate.network_reason() is None

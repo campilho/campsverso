@@ -1363,6 +1363,12 @@ export interface LlmCallCompletedV1 {
   stop_reason: Token;
   effort?: "low" | "medium" | "high" | "xhigh" | "max";
   harness?: Token;
+  /**
+   * As ferramentas do provedor que a resposta declarou ter usado, do nome à contagem, só as acima de zero (ADR-0095, decisão 3): as pesquisas na web, as páginas lidas, o código rodado no laboratório. Sem preço por enquanto. Numa chamada das mãos, com nenhuma permitida, o campo quer dizer que a alfândega da porta falhou, e a sessão para. Sem o campo, nenhuma.
+   */
+  provider_tools?: {
+    [k: string]: number | undefined;
+  };
 }
 /**
  * Uma chamada de modelo falhou (ADR-0058): o erro classificado, se vale repetir, e a latência até a falha.

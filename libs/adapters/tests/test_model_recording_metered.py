@@ -291,3 +291,18 @@ async def test_conselheiro_sem_preco_e_recusado_antes_de_gastar() -> None:
         await _metered(inner, ValidatingBus(InMemoryBus())).complete(_advised())
     assert (caught.value.kind, inner.calls) == ("bad_request", 0)
     assert "claude-opus-4-8" in caught.value.message
+
+
+async def test_as_ferramentas_do_provedor_vao_no_evento_da_chamada_das_maos() -> None:
+    """A rede fechada (ADR-0095, decisão 3): o que o laboratório disse ter usado vai no evento,
+    e o contrato o confere; sem nenhuma, o campo não vai."""
+    inner_bus = InMemoryBus()
+    metered = _metered(FakeModel(), ValidatingBus(inner_bus))
+    work = replace(_request(), purpose="workshop", ticket_id="pedido-7")
+    base = ModelResponse(content=[], stop_reason="end_turn", usage=USAGE, model="x", latency_ms=1)
+    await metered.observed(work, base, harness="claude_code")
+    used = replace(base, provider_tools={"web_search_requests": 2})
+    await metered.observed(work, used, harness="claude_code")
+    plain, searched = (e["data"] for _, e in inner_bus.published)
+    assert "provider_tools" not in plain
+    assert searched["provider_tools"] == {"web_search_requests": 2}

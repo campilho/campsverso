@@ -179,6 +179,8 @@ class MeteredModel:
             data["advisor"] = advised
         if harness is not None:
             data["harness"] = harness
+        if response.provider_tools:  # a rede fechada das mãos (ADR-0095, decisão 3)
+            data["provider_tools"] = dict(response.provider_tools)
         await self._publish(COMPLETED, request, response.latency_ms, data)
         return cost
 

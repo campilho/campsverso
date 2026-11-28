@@ -11,6 +11,8 @@ As opções vêm antes do `exec` que o conector acrescenta:
 - `--chama-porta 1`: antes de cada item novo, chama o modelo como o Codex chama, pelo provedor do
   `config.toml` da casa (`CODEX_HOME`): o `POST /responses` em streaming, com a chave da variável
   do provedor. Uma recusa da porta vira um `turn.failed`, e o falso sai com 1;
+- `--pede-pesquisa 1`: com o `--chama-porta`, o pedido leva a pesquisa na web da OpenAI, que a
+  alfândega da porta recusa (ADR-0095);
 - `--exemplo ARQUIVO`: imprime este exemplo no lugar do `exemplo.jsonl`;
 - `--escreve-fora ARQUIVO`: tenta escrever ali, e segue se o cercado negar.
 
@@ -56,12 +58,18 @@ def _emit(line: str) -> None:
     sys.stdout.flush()
 
 
-def _call_gate() -> str | None:
+def _call_gate(search: bool = False) -> str | None:
     """Uma chamada ao modelo pelo provedor da sessão; o erro da porta, se houver."""
     home = Path(os.environ["CODEX_HOME"])
     config = tomllib.loads((home / "config.toml").read_text(encoding="utf-8"))
     provider = config["model_providers"][config["model_provider"]]
-    body = {"model": config["model"], "input": [{"role": "user", "content": "x"}], "stream": True}
+    body: dict[str, Any] = {
+        "model": config["model"],
+        "input": [{"role": "user", "content": "x"}],
+        "stream": True,
+    }
+    if search:
+        body["tools"] = [{"type": "web_search"}]
     request = urllib.request.Request(
         str(provider["base_url"]).rstrip("/") + "/responses",
         data=json.dumps(body).encode(),
@@ -116,7 +124,7 @@ def main(argv: list[str]) -> int:
         ident = str(item.get("id") or "")
         if calls and ident and ident not in seen:
             seen.add(ident)
-            refused = _call_gate()
+            refused = _call_gate("--pede-pesquisa" in options)
             if refused is not None:
                 _emit(json.dumps({"type": "turn.failed", "error": {"message": refused}}))
                 return 1

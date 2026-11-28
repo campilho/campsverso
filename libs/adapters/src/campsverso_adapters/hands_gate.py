@@ -11,6 +11,12 @@ Gemini, que o Antigravity usa (`hands_dialects.py`). A porta:
 - **mede** cada resposta pelo `CallMeter`, com o mesmo evento da porta de modelo, e a guarda soma
   por pedido e por dia como sempre;
 - **recusa** a chamada seguinte quando o teto do pedido ou do dia estourou (`refuse`);
+- **recusa o pedido que mande o laboratório sair à rede** em nome do dev, pela alfândega
+  (`hands_customs.py`; ADR-0095): as ferramentas do provedor, o servidor MCP remoto, o conteúdo
+  por URL. Recusa e nunca reescreve, e a recusa não conta como chamada nem gasta o teto;
+- **conta as ferramentas do provedor** que a resposta declarar (`provider_tools` no evento da
+  medida); com nenhuma permitida, uma contagem acima de zero quer dizer que a alfândega falhou, e a
+  porta recusa o resto da sessão;
 - **grava a fita**, de que os testes respondem, na ordem, sem a API;
 - **serve as ferramentas do mundo** no `/mcp` (chamar um robô, anotar), às mãos que as pedem por MCP
   (o Codex), com a mesma chave da sessão (`hands_world_tools.py`; ADR-0093, decisão 18).
@@ -24,7 +30,7 @@ import json
 import secrets
 import socket
 import time
-from collections.abc import AsyncIterator, Callable, Generator, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Collection, Generator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, Protocol, cast
@@ -36,6 +42,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
+from campsverso_adapters import hands_customs
 from campsverso_adapters.hands_world_tools import mcp_answer
 from campsverso_ports import CallMeter, HandsWorld, ModelRequest, ModelResponse, ModelUsage
 
@@ -94,6 +101,12 @@ class Reader(Protocol):
     def tokens(self) -> ModelUsage: ...
 
     @property
+    def provider_tools(self) -> Mapping[str, int]:
+        """As ferramentas do provedor que a resposta declarou ter usado, do nome à contagem, só as
+        acima de zero (ADR-0095, decisão 3)."""
+        ...
+
+    @property
     def complete(self) -> bool: ...
 
 
@@ -141,6 +154,11 @@ class Dialect(Protocol):
         (o mesmo texto, nos dialetos que não ecoam nada)."""
         ...
 
+    def forbidden(self, body: Mapping[str, Any], allowed: Collection[str]) -> list[str]:
+        """O que o pedido tem de proibido, pela alfândega da língua (ADR-0095); vazio quando
+        passa."""
+        ...
+
 
 TOOL_BLOCKS = ("tool_use", "server_tool_use", "mcp_tool_use")
 
@@ -155,6 +173,7 @@ class UsageReader:
     request_id: str | None = None
     usage: dict[str, int] = field(default_factory=dict[str, int])
     blocks: dict[int, dict[str, Any]] = field(default_factory=dict[int, dict[str, Any]])
+    provider: dict[str, int] = field(default_factory=dict[str, int])
     _partial: dict[int, list[str]] = field(default_factory=dict[int, list[str]])
     _pending: bytes = b""
 
@@ -168,6 +187,9 @@ class UsageReader:
             value = usage.get(key)
             if isinstance(value, int):
                 self.usage[key] = value
+        # As ferramentas do servidor (`web_search_requests`, `web_fetch_requests`…), somadas na
+        # mensagem toda: o último número vale.
+        self.provider.update(hands_customs.counted(usage.get("server_tool_use")))
 
     def _delta(self, index: int, delta: Mapping[str, Any]) -> None:
         block = self.blocks.get(index)
@@ -258,6 +280,10 @@ class UsageReader:
             cache_read_input_tokens=self.usage.get("cache_read_input_tokens", 0),
             cache_creation_input_tokens=self.usage.get("cache_creation_input_tokens", 0),
         )
+
+    @property
+    def provider_tools(self) -> Mapping[str, int]:
+        return dict(self.provider)
 
     @property
     def complete(self) -> bool:
@@ -397,6 +423,9 @@ class AnthropicDialect:
     def stub(self, path: str) -> Response:
         return JSONResponse({"input_tokens": 0})
 
+    def forbidden(self, body: Mapping[str, Any], allowed: Collection[str]) -> list[str]:
+        return hands_customs.anthropic(body, allowed)
+
     def slim(self, text: str) -> str:
         return text
 
@@ -503,6 +532,20 @@ class Tape:
         return None if entry is None else cast(dict[str, Any], entry.get("message"))
 
 
+type Warn = Callable[[str, Mapping[str, Any]], None]
+
+
+def network_warnings(gate: HandsGate, warn: Warn) -> str | None:
+    """Os avisos da rede fechada no fim de uma sessão (ADR-0095): o que a alfândega recusou
+    (`hands.gate_blocked`) e as ferramentas que o laboratório disse ter usado
+    (`hands.provider_tool_used`). Devolve o motivo do fim, quando a rede fechada parou a sessão."""
+    if gate.blocked:
+        warn("hands.gate_blocked", {"blocked": gate.blocked[:5]})
+    if gate.provider_used:
+        warn("hands.provider_tool_used", {"tools": dict(gate.provider_used)})
+    return gate.network_reason()
+
+
 class _QuietServer(uvicorn.Server):
     """O uvicorn sem mexer nos sinais do processo: quem para a porta é quem a abriu."""
 
@@ -528,6 +571,7 @@ class HandsGate:
         tape: Tape | None = None,
         dialect: Dialect | None = None,
         world: HandsWorld | None = None,
+        provider_tools: Collection[str] = (),
     ) -> None:
         self._meter = meter
         self._world = world
@@ -545,6 +589,11 @@ class HandsGate:
         self.calls = 0
         self.refused = 0
         self.cost_usd = 0.0
+        # A alfândega (ADR-0095): as ferramentas do provedor permitidas (vazio por padrão: o ponto
+        # de encaixe do pesquisador), o que ela recusou e o que o laboratório disse ter usado.
+        self._provider_tools = frozenset(provider_tools)
+        self.blocked: list[str] = []
+        self.provider_used: dict[str, int] = {}
         self._client: httpx2.AsyncClient | None = None
         self._server: _QuietServer | None = None
         self._task: asyncio.Task[None] | None = None
@@ -617,12 +666,18 @@ class HandsGate:
         if route is None:
             return dialect.error(404, "not_found", f"a porta das mãos não serve {path}")
         raw = await request.body()
+        try:
+            parsed: object = json.loads(raw or b"{}")
+        except ValueError:
+            if route == "call":
+                return dialect.error(400, "bad_request", "o corpo não é JSON")
+            parsed = {}
+        body = cast(dict[str, Any], parsed) if isinstance(parsed, dict) else {}
+        stop = self._customs(body)
+        if stop is not None:
+            return stop
         if route == "pass":
             return await self._pass(request, raw)
-        try:
-            body = cast(dict[str, Any], json.loads(raw or b"{}"))
-        except ValueError:
-            return dialect.error(400, "bad_request", "o corpo não é JSON")
         model = dialect.priced(dialect.model(path, body))
         try:
             self._meter.assert_priced(model)
@@ -640,6 +695,29 @@ class HandsGate:
         if stream:
             return await self._stream(request, raw, body, model)
         return await self._once(request, raw, body, model)
+
+    def _customs(self, body: Mapping[str, Any]) -> Response | None:
+        """A alfândega (ADR-0095): recusa o pedido que mande o laboratório sair à rede, e o resto
+        da sessão depois que o laboratório disse ter usado uma ferramenta dele. Antes do teto e da
+        contagem: a recusa não conta como chamada."""
+        if self.provider_used:
+            used = ", ".join(sorted(self.provider_used))
+            message = f"a porta das mãos parou a sessão: o laboratório usou {used} (ADR-0095)"
+            return self._dialect.error(403, "refused", message)
+        problems = self._dialect.forbidden(body, self._provider_tools)
+        if not problems:
+            return None
+        self.blocked += [p for p in problems if p not in self.blocked]
+        message = f"a porta das mãos recusou: {'; '.join(problems)} (a rede fechada, ADR-0095)"
+        return self._dialect.error(403, "refused", message)
+
+    def network_reason(self) -> str | None:
+        """O motivo do fim da sessão quando a rede fechada a parou; None quando não parou."""
+        if self.provider_used:
+            return "o laboratório usou ferramentas do provedor"
+        if self.blocked:
+            return f"a porta recusou {self.blocked[0]}"[:80]
+        return None
 
     async def _pass(self, request: Request, raw: bytes) -> Response:
         """O que não custa nem vira evento (contar os tokens, a lista dos modelos): repassa; na
@@ -804,5 +882,8 @@ class HandsGate:
             latency_ms=round((time.monotonic() - started) * 1000),
             request_id=reader.request_id,
             replayed=replayed,
+            provider_tools=dict(reader.provider_tools) or None,
         )
         self.cost_usd += await self._meter.observed(request, response, harness=self._harness)
+        if reader.provider_tools and not self._provider_tools:
+            self.provider_used.update(reader.provider_tools)

@@ -412,3 +412,37 @@ async def test_a_fita_grava_a_resposta_como_veio_e_a_devolve_igual_noutro_espaco
     assert response.replayed
     assert response.usage.input_tokens == 600
     assert over.status_code == 400  # a fita acabou
+
+
+# ------------------------------------------------------------------ a rede fechada (ADR-0095)
+
+
+def test_a_responses_conta_as_ferramentas_da_openai_acima_de_zero() -> None:
+    """O `tool_usage` vem com zero em toda resposta do Codex; só o que passa de zero conta."""
+    zero = {"web_search": {"num_requests": 0}, "image_gen": {"total_tokens": 0}}
+    reader = ResponsesReader()
+    reader.message({"status": "completed", "tool_usage": zero})
+    assert reader.provider_tools == {}
+    used = {"web_search": {"num_requests": 3}, "image_gen": {"total_tokens": 0}}
+    reader.message({"status": "completed", "tool_usage": used})
+    assert reader.provider_tools == {"web_search": 3}
+
+
+def test_o_gemini_conta_as_pesquisas_as_paginas_e_o_codigo_do_google() -> None:
+    reader = GeminiReader()
+    reader.message(
+        {
+            "candidates": [
+                {
+                    "content": {"parts": [{"text": "x"}, {"executableCode": {"code": "1+1"}}]},
+                    "finishReason": "STOP",
+                    "groundingMetadata": {"webSearchQueries": ["a", "b"]},
+                    "urlContextMetadata": {"urlMetadata": [{"retrievedUrl": "https://x.test"}]},
+                }
+            ]
+        }
+    )
+    assert reader.provider_tools == {"google_search": 2, "url_context": 1, "code_execution": 1}
+    plain = GeminiReader()
+    plain.message({"candidates": [{"content": {"parts": [{"text": "x"}]}, "finishReason": "STOP"}]})
+    assert plain.provider_tools == {}
