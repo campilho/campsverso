@@ -1,6 +1,6 @@
 # Plano do M27, complemento — a rede fechada
 
-*Proposto em 26/nov/2026, na reavaliação da arquitetura pedida pelo usuário em 25/nov. **Aprovado em 28/nov/2026, como recomendado,** com a nota do §12. Fecha o que o plano do M27 prometeu e não entregou ("o DNS no sandbox", §3) e o que a reavaliação achou na porta das mãos. As decisões estão na ADR-0095, que complementa a ADR-0089 e a ADR-0093.*
+*Proposto em 26/nov/2026, na reavaliação da arquitetura pedida pelo usuário em 25/nov. **Aprovado em 28/nov/2026, como recomendado,** com a nota do §12. **A ordem mudou no mesmo dia:** a criação começou antes, e a rede fechada entra depois dela e antes do M28 (a emenda da ADR-0095). Fecha o que o plano do M27 prometeu e não entregou ("o DNS no sandbox", §3) e o que a reavaliação achou na porta das mãos. As decisões estão na ADR-0095, que complementa a ADR-0089 e a ADR-0093.*
 
 **Em uma frase:** a ADR-0089 diz que as mãos trabalham sem a web. Hoje isso vale por omissão, e não por regra. Este plano troca a omissão pela regra em três lugares: a porta das mãos, o Codex e o cercado.
 
@@ -106,6 +106,8 @@ Onde: uma função `forbidden(body)` no `Dialect` (`hands_gate.py`, `hands_diale
 
 **Antes da criação do M27.** A receita do computador sai de um "Para todos" ao vivo, com o Tiago e o Kenji trabalhando. É melhor que eles já trabalhem com a rede fechada.
 
+*Não se cumpriu: a criação começou em 28/nov à tarde, antes de este plano ser implementado. Pela emenda da ADR-0095, a rede fechada entra depois da criação e antes do M28.*
+
 ## 6. Contratos
 
 - `llm.call.completed.v1`: o campo opcional `provider_tools`.
@@ -149,7 +151,7 @@ Aprovadas em 28/nov, todas como recomendado (ADR-0095).
 5. **`(deny lsopen)` nos dois perfis agora; o perfil com `(deny default)` fica para o M28.** *Recomendação: sim.*
 6. **O `make ensaio-maos` como alvo permanente,** rodado a cada troca de versão de um harness e antes de cada prova paga. *Recomendação: sim.*
 7. **As duas provas de conformidade pagas no fim,** menos de US$ 1, com o ok. *Recomendação: sim.*
-8. **Antes da criação do M27.** *Recomendação: sim.*
+8. **Antes da criação do M27.** *Recomendação: sim.* Trocada no mesmo dia pela emenda da ADR-0095: depois da criação e antes do M28.
 9. **O registro na ADR-0095,** que complementa a ADR-0089 e a ADR-0093. *Recomendação: sim.*
 
 ## 12. A nota da aprovação: o que o M28 muda

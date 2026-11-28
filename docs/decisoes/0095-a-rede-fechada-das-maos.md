@@ -1,6 +1,6 @@
 # ADR-0095 — A rede fechada das mãos: a alfândega da porta, a medida e o cercado (decisões do complemento do plano do M27)
 
-**Status:** aceita · **Data:** 2026-11-28 · **Marco:** M27
+**Status:** aceita, com a emenda de 28/nov à tarde (a decisão 8) · **Data:** 2026-11-28 · **Marco:** M27
 **Complementa:** `docs/planos/m27-a-rede-fechada.md`; ADR-0089 (as mãos e a porta das mãos); ADR-0093 (as mãos de fora); ADR-0094 (as trocas controladas: o ensaio é a prova da classe A)
 
 ## Contexto
@@ -25,7 +25,7 @@ O plano foi aprovado em 28/nov, como recomendado. Ao aprovar, o usuário lembrou
 5. **`(deny lsopen)` nos dois perfis agora,** o das mãos e o do testador. O perfil com `(deny default)` fica para o M28.
 6. **O `make ensaio-maos` é um alvo permanente,** sem custo: cada harness de verdade, no cercado, diante de um modelo falso local que grava o pedido. Roda a cada troca de versão de um harness e antes de cada prova paga.
 7. **As duas provas de conformidade pagas no fim,** por menos de US$ 1, com o ok do usuário.
-8. **Antes da criação do M27,** para o Tiago e o Kenji já trabalharem com a rede fechada.
+8. **Antes da criação do M27,** para o Tiago e o Kenji já trabalharem com a rede fechada. *Não se cumpriu, e a emenda no fim desta ADR troca a ordem: depois da criação e antes do M28.*
 9. **O registro nesta ADR.**
 10. **O cercado do macOS fica no mínimo,** porque é provisório (a nota da aprovação):
     - continuam valendo com a máquina virtual a alfândega, a medida, a linha do Codex e o ensaio;
@@ -41,3 +41,19 @@ O plano foi aprovado em 28/nov, como recomendado. Ao aprovar, o usuário lembrou
 - **A troca de versão de um harness ganha a prova dela:** o ensaio é o que a ADR-0094 pede para a classe A.
 - **Para o plano do M28:** uma máquina virtual não alcança o `127.0.0.1` do Mac. A porta das mãos vai precisar escutar no endereço da rede interna da máquina virtual, e nunca em todas as interfaces. Será a primeira porta do projeto fora do `127.0.0.1`, e a chave da sessão continua sendo o que a protege.
 - **Fica mais difícil:** um harness que mande de boa-fé um campo novo é recusado, e o escritório para até a lista ser revista. O ensaio existe para pegar isso antes.
+
+## Emenda de 28/nov, à tarde: a rede fechada entra depois da criação
+
+**O que aconteceu.** A decisão 8 pedia a rede fechada antes da criação do M27. A criação começou no mesmo dia, antes de qualquer parte do plano ser implementada. O escritório vivo abriu dois PRs com "A receita do computador do dev": o #6, do Kenji, às 16:38 UTC, e o #7, do Tiago, às 16:43 UTC. A ordem escrita não se cumpriu.
+
+**Com que rede os dois trabalharam.** A mesma de todos os pedidos desde o M26, sem a web por omissão:
+- **As mãos do Tiago** (o Claude Code) têm sete ferramentas e as duas do mundo, e nenhuma delas é de web.
+- **O Codex 0.171 do Kenji** não oferece a pesquisa.
+- **Nenhuma das brechas do contexto estava fechada.** A medida que mostraria uma saída à rede pelo laboratório é parte deste plano, então os fatos da criação não provam que ela não aconteceu.
+
+**A decisão 8, de novo.** A rede fechada entra **depois da criação e antes do M28:**
+- a criação segue com a rede como está, sem parar o escritório no meio;
+- o trabalho começa quando a criação terminar, com os PRs dela mesclados ou fechados;
+- o M28 não começa sem ela. O marco desta ADR continua o M27.
+
+**O que não muda.** As decisões 1 a 7, a 9 e a 10. As provas pagas da decisão 7 seguem no fim do trabalho, com o ok.
