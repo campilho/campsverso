@@ -1915,7 +1915,7 @@ function selo(nome) {
 // ---- a placa da versão numa linha só (21/11): comprida, da altura do relógio e alinhada com
 // ele, sem a luz (o estado vai na barra de cima da tela). Substitui a placa_versao.
 const PLACA_LINHA = {
-  posicao: [13, 1],                                   // o tile da esquerda, na linha de baixo da parede (as colunas 13 a 15)
+  posicao: [16, 1], dx: 2,                            // 28/11: no canto de cima à direita, acima da TV, encostada na parede do lado (x = 16 × 32 + 2 = 514 px)
   texto: { x: 13, y: 14, largura: 70, altura: 12, cor: 'escuro', formato: '<commit> <dd/mm>' },
 };
 function placaLinha() {
@@ -2802,7 +2802,7 @@ const FOLHAS = [
   { nome: 'placa_versao_linha', grupo: 'parede do fundo', q: [96, 64], col: 1, lin: 1, pegada: [3, 1], ancora: [48, 64], camada: 'parede',
     quadros: ['placa'], desenha: () => placaLinha(),
     nota: 'a placa da versão numa linha só (21/11), no lugar da placa_versao: da altura do relógio e alinhada com ele, nas colunas 13 a 15; sem a luz, porque o estado vai na barra de cima da tela. A tela escreve o commit curto e o dia, separados por um espaço (ex.: 89f4167 21/11), centrados no retângulo texto.',
-    extra: () => ({ posicao: PLACA_LINHA.posicao, texto: PLACA_LINHA.texto }) },
+    extra: () => ({ posicao: PLACA_LINHA.posicao, x: PLACA_LINHA.posicao[0] * T + (PLACA_LINHA.dx || 0), y: 0, texto: PLACA_LINHA.texto }) },
   { nome: 'mesa_dev', grupo: 'móveis', q: [96, 64], col: 7, lin: 1, pegada: [3, 1], ancora: [48, 64], camada: 'normal',
     quadros: ['apagada', 'tela 1', 'tela 2', 'tela 3', 'lendo', 'testes verdes', 'testes vermelhos'],
     nota: 'os quadros 4 a 6 são o último passo do dev na oficina', desenha: c => mesaDev(c) },
@@ -2977,13 +2977,13 @@ const ESCURO = {
   ledVerm: 'ledVerm', ledCiano: 'ledCiano', ledAmbar: 'ledAmbar',
 };
 const EMISSIVAS = new Set(['telaTexto', 'telaBrilho', 'ledVerm', 'ledCiano', 'ledAmbar']);     // as telas acesas e as luzes dos robôs e da placa
-const LUMINARIAS = [[4.5, 4.4], [8.5, 4.4], [4.5, 8.4], [8.5, 8.4], [3.5, 2.6], [12.5, 3], [16.5, 4.5], [15.5, 10.6], [9.5, 11.6]];   // em tiles
+const LUMINARIAS = [[4.5, 4.4], [8.5, 4.4], [4.5, 8.4], [8.5, 8.4], [3.5, 2.6], [12.5, 3], [16.5, 4.5], [15.5, 10.6], [9.5, 10.6]];   // 28/11: a da porta sobe uma linha (a linha 12 virou parede)   // em tiles
 const LUZ = { luminaria: 72, luminariaBorda: 14, lanterna: [40, 54, 68, 82] };
 // Os retângulos da luz, em px da sala (20 × 16): a janela sempre acesa (a cidade lá fora) e, na
 // penumbra no mínimo, o corredor e as faces que dão para ele (a parede de baixo e o banheiro).
 const LUZ_RET = {
   aceso: [{ x: 7 * T, y: 8, w: 5 * T, h: 40 }],
-  penumbra: [{ x: 0, y: 13 * T + 10, w: SALA.L * T, h: (SALA.A - 13) * T - 10 }, { x: T, y: 11 * T + 37, w: 4 * T, h: 37 }],
+  penumbra: [{ x: 0, y: 12 * T + 6, w: SALA.L * T, h: (SALA.A - 12) * T - 6 }, { x: T, y: 11 * T + 37, w: 4 * T, h: 37 }],
 };
 const dentro = (r, x, y) => r.some(q => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
 const RGB_DE = Object.fromEntries(Object.entries(PALETA).map(([k, h]) => [k, [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))]));
@@ -3005,7 +3005,8 @@ function ilumina(ctx, fase, lanterna) {
       const d = lanterna ? Math.hypot(x - lanterna[0], (y - lanterna[1]) * 1.15) : 1e9, [r0, r1, r2, r3] = LUZ.lanterna;
       nivel = d < r0 ? 0 : d < r1 ? xadrez : d < r2 ? 1 : d < r3 ? 1 + xadrez : 2;
     }
-    if (nivel > 1 && dentro(LUZ_RET.penumbra, x, y)) nivel = 1;
+    // a face que dá para o corredor fica na luz fraca do prédio: as luminárias de dentro não a alcançam (28/11)
+    if (dentro(LUZ_RET.penumbra, x, y) && (nivel > 1 || fase === 'luzes')) nivel = 1;
     if (!nivel) continue;
     const [r, g, b] = RGB_DE[(nivel === 1 ? PENUMBRA : ESCURO)[nome]];
     px[i] = r; px[i + 1] = g; px[i + 2] = b;
@@ -3174,9 +3175,11 @@ function fundo(cena) {
   const tile = (nome, c, l, col, lin = 0) => ctx.drawImage(quadro(nome, c, lin).canvas(), col * T, l * T);
   for (let l = 0; l < SALA.A; l++) for (let c = 0; c < SALA.L; c++) {
     if (l >= 14) tile('corredor', 0, l, c);
-    else if (l === 13) {
-      if (c === 0) tile('parede_lado', 4, l, c); else if (c === 19) tile('parede_lado', 5, l, c);
-      else if (c === PORTA[0]) tile('parede_baixo', 2, l, c); else tile('parede_baixo', 0, l, c);
+    else if (l === 12 || l === 13) {
+      // a parede alta (28/11): a face dá para o corredor, na altura do banheiro; o vão da porta na coluna 9
+      const k = l - 12;
+      if (c === 0) tile('parede_alta', 2 + k, l, c); else if (c === 19) tile('parede_alta', 4 + k, l, c);
+      else if (c === PORTA[0]) tile('parede_alta', 6 + k, l, c); else tile('parede_alta', k, l, c);
     } else if (c === 0 || c === 19) tile('parede_lado', l === 0 ? (c ? 3 : 2) : (c ? 1 : 0), l, c);
     else if (l <= 1) tile('parede_fundo', l, l, c);
     else if (l === 2) tile('carpete', 4, l, c);
@@ -3187,9 +3190,9 @@ function fundo(cena) {
   const na = (nome, c, col) => ctx.drawImage(quadro(nome, c).canvas(), col * T, 0);
   ['comeco', 'meio', 'meio', 'fim'].forEach((t, i) => na('quadro_pedidos', MODULOS.indexOf(t), 2 + i));
   const noite = cena.luz !== 'dia';
-  ['comeco', 'meioA', 'meioB', 'meioA', 'fim'].forEach((t, i) => na(noite ? 'janela_noite' : 'janela_dia', JANELAS.indexOf(t), 7 + i));
-  ctx.drawImage(quadro('interruptor', noite ? 1 : 0).canvas(), (PORTA[0] + 1) * T, PORTA[1] * T);
-  na('relogio', cena.hora % 12, 12);
+  JANELAS_SP.forEach((t, i) => na(noite ? 'janela_sp_noite' : 'janela_sp_dia', i, 7 + i));     // a Berrini e a Ponte Estaiada (28/11)
+  ctx.drawImage(quadro('capacho').canvas(), PORTA[0] * T, (PORTA[1] + 1) * T);
+  na('relogio', cena.hora % 12, cena.relogio ?? 12);
   return cv;
 }
 
@@ -3215,7 +3218,18 @@ function objetos(cena, t) {
   // a placa da versão, na parede ao lado do relógio, com o commit e a data
   let [, commit, data] = cena.placa ? cena.placa(t) : ['rodando', '7c6b8ac', '20/11'];
   if (PLACA_TEXTO) [commit, data] = PLACA_TEXTO;
-  o.push({ spr: placaLinhaComTexto(commit + ' ' + data), x: PLACA_LINHA.posicao[0] * T, y: (PLACA_LINHA.posicao[1] + 1) * T - 64, base: -1, ordem: 0 });
+  o.push({ spr: placaLinhaComTexto(commit + ' ' + data), x: PLACA_LINHA.posicao[0] * T + (PLACA_LINHA.dx || 0), y: (PLACA_LINHA.posicao[1] + 1) * T - 64, base: -1, ordem: 0 });
+  // a entrada (28/11): a porta abre quando alguém chega a um tile dela; a placa e o interruptor na parede alta
+  let porta = 0;
+  for (const a of Object.values(atores)) {
+    if (!a) continue;
+    const x = a.x / T, y = a.y / T;
+    if (Math.abs(x - PORTA[0]) < 0.5 && y >= 11.75 && y < 14) porta = 2;
+    else if (Math.abs(x - PORTA[0]) < 1.5 && y >= 11 && y <= 15 && porta < 2) porta = 1;
+  }
+  poe(quadro('porta_entrada', porta), PORTA[0], PORTA[1], 1, 0);
+  poe(quadro('placa_entrada'), PORTA[0] - 1, PORTA[1], 1, 0);
+  poe(quadro('interruptor_alto', dia ? 0 : 1), PORTA[0] + 1, PORTA[1], 1, 0);
   // os cubículos
   for (const k of DIV) { const [c, l] = k.split(',').map(Number); poe(quadro('divisoria', mascara(c, l) % 4, mascara(c, l) >> 2), c, l); }
   const digitando = atores.camps && atores.camps.anim === 'digitando';
@@ -3373,6 +3387,658 @@ window.quadroPrevia = (i, op = {}) => {
   return cv.toDataURL('image/png');
 };
 window.cicloPrevia = (id = 'pedido') => CENAS[id].duracao;
+
+// =====================================================================
+// A JANELA COM SÃO PAULO (28/11): a vista de um escritório na Berrini,
+// com a Ponte Estaiada sobre o Pinheiros, a Marginal e as torres de vidro.
+// O panorama tem 160 × 64 e é cortado em cinco módulos de 32 × 64 (começo,
+// meio 1, meio 2, meio 3 e fim), sem repetir nenhum pedaço da cidade.
+// =====================================================================
+const JANELAS_SP = ['comeco', 'meio1', 'meio2', 'meio3', 'fim'];
+const VIDRO = { x0: 8, x1: 151, y0: 10, y1: 44 };            // o vidro, em px do panorama
+
+// uma torre: a face e a aresta da sombra; as janelas em grade; o topo com ou sem coroa
+function torreSP(s, x0, x1, topo, noite, o = {}) {
+  const face = noite ? (o.faceN || 'mar') : o.face, sombra = noite ? 'marEsc' : o.sombra;
+  for (let x = x0; x <= x1; x++) for (let y = topo; y <= 40; y++) s.p(x, y, x >= x1 - (o.larguraSombra || 1) + 1 ? sombra : face);
+  if (o.coroa) {                                                    // um degrau no topo, mais estreito
+    const [c0, c1, alt] = o.coroa;
+    for (let x = x0 + c0; x <= x1 - c1; x++) for (let y = topo - alt; y < topo; y++) s.p(x, y, x === x1 - c1 ? sombra : face);
+  }
+  if (o.antena) { s.vl(o.antena, topo - (o.coroa ? o.coroa[2] : 0) - o.antenaAlt, topo - 1, noite ? 'cinzaEsc' : 'cinza'); if (noite) s.p(o.antena, topo - (o.coroa ? o.coroa[2] : 0) - o.antenaAlt, 'ledVerm'); }
+  if (o.redondo) { s.apaga(x0, topo); s.apaga(x1, topo); }
+  // as janelas: de dia, faixas de vidro; de noite, as acesas
+  const passoY = o.faixas || 2;
+  for (let y = topo + 1; y < 40; y += passoY) for (let x = x0; x < x1; x++) {
+    const h = hash(x, y, x0);
+    if (noite) { if (h < (o.acesas ?? 0.32)) s.p(x, y, h < 0.08 ? 'amareloCl' : 'amarelo'); }
+    else if (o.vertical ? (x - x0) % 2 === 1 : true) { if (o.brilho && h < 0.55) s.p(x, y, o.brilho); }
+  }
+  if (!noite && o.luz) s.vl(x0, topo, 40, o.luz);                 // a aresta que pega o sol
+  if (noite && o.topoAceso) s.hl(x0, x1, topo - (o.coroa ? o.coroa[2] : 0), 'amareloCl');
+}
+
+function panoramaSP(noite) {
+  const s = new Spr(160, 64), { x0, x1, y0, y1 } = VIDRO;
+  // o céu: de dia o azul com a faixa clara no horizonte; de noite o marinho com poucas estrelas
+  s.r(x0, y0, x1 - x0 + 1, y1 - y0 + 1, noite ? 'marEsc' : 'ceu');
+  s.r(x0, 27, x1 - x0 + 1, 12, noite ? 'mar' : 'ceuCl');
+  for (let x = x0; x <= x1; x++) if (hash(x, 26, 3) < 0.5) s.p(x, 26, noite ? 'mar' : 'ceuCl');
+  if (noite) {
+    for (let y = y0 + 1; y < 24; y++) for (let x = x0; x <= x1; x++) if (hash(x, y, 41) < 0.012) s.p(x, y, 'amareloCl');
+    s.disco(141, 14, 2, 'amareloCl').p(142, 13, 'branco');                         // a lua
+  } else {
+    s.r(40, 14, 10, 2, 'branco').r(42, 13, 5, 1, 'branco').hl(41, 49, 16, 'ceuCl');                   // as nuvens
+    s.r(122, 12, 8, 2, 'branco').r(124, 11, 3, 1, 'branco').hl(123, 129, 14, 'ceuCl');
+  }
+  // a cidade longe, no horizonte: blocos baixos e claros
+  for (let x = x0; x <= x1; x++) {
+    const h = Math.floor(hash(Math.floor(x / 4), 1, 77) * 6);
+    for (let y = 33 - h; y <= 40; y++) s.p(x, y, noite ? 'marCl' : 'azulCl');
+    if (noite && hash(x, 33 - h, 5) < 0.25) s.p(x, 35 - h + (x % 2), 'amarelo');
+  }
+  // as torres da Berrini, da esquerda para a direita
+  const vidro = (face, sombra, brilho, extra = {}) => ({ face, sombra, brilho, ...extra });
+  torreSP(s, 9, 15, 20, noite, vidro('azul', 'azulEsc', 'azulCl', { luz: 'ceuCl', antena: 12, antenaAlt: 3 }));
+  torreSP(s, 18, 25, 14, noite, vidro('azulEsc', 'mar', 'azul', { coroa: [2, 2, 3], luz: 'azulCl', topoAceso: true, antena: 21, antenaAlt: 2 }));     // a mais alta, com a coroa
+  torreSP(s, 27, 31, 23, noite, vidro('cinzaCl', 'cinza', 'branco', { faixas: 3, luz: 'branco' }));
+  torreSP(s, 34, 42, 18, noite, vidro('branco', 'cinzaCl', 'cinzaCl', { faixas: 3, vertical: true, larguraSombra: 2 }));                          // a branca
+  torreSP(s, 45, 50, 15, noite, vidro('verde', 'verdeEsc', 'verdeCl', { redondo: true, luz: 'verdeCl', faceN: 'marCl' }));                         // a de vidro verde
+  torreSP(s, 53, 60, 21, noite, vidro('azulCl', 'azul', 'ceuCl', { faixas: 2 }));
+  torreSP(s, 66, 72, 12, noite, vidro('grafite', 'grafiteEsc', 'azul', { coroa: [1, 1, 2], antena: 69, antenaAlt: 1, luz: 'cinzaEsc', acesas: 0.38 }));  // a escura, de antena
+  torreSP(s, 75, 81, 24, noite, vidro('creme', 'begeSomb', 'bege', { faixas: 3, vertical: true }));                                                 // um prédio dos anos 80
+  torreSP(s, 84, 93, 27, noite, vidro('bege', 'begeSomb', 'cremeCl', { faixas: 3, vertical: true, larguraSombra: 2 }));
+  torreSP(s, 133, 139, 19, noite, vidro('azul', 'azulEsc', 'azulCl', { luz: 'ceuCl', antena: 136, antenaAlt: 2 }));
+  torreSP(s, 142, 150, 25, noite, vidro('cinzaCl', 'cinza', 'branco', { faixas: 3 }));
+  // a Ponte Estaiada: o mastro em X (as pernas curtas embaixo, os braços compridos em cima), os estais em
+  // leque e os dois tabuleiros em curva, que passam por baixo do cruzamento
+  const mastro = 'branco', mastroS = noite ? 'cinza' : 'cinzaCl', estai = noite ? 'cinza' : 'cinzaCl';
+  const reta = (xa, ya, xb, yb, c) => s.linha(xa, ya, xb, yb, c);
+  for (const [xa, xb, xt] of [[109, 112, 107], [115, 112, 117]]) {
+    reta(xa, 41, xb, 33, mastro); reta(xa + (xa < 112 ? 1 : -1), 41, xb, 34, mastroS);          // a perna, de 2 px
+    reta(xb, 33, xt, 11, mastro); reta(xb + (xt < 112 ? -1 : 1), 33, xt + (xt < 112 ? -1 : 1), 12, mastroS);   // o braço
+  }
+  for (const [k, y] of [[0, 14], [1, 18], [2, 22], [3, 26]]) {
+    const xl = 107 + Math.round((y - 11) * 5 / 22), xr = 117 - Math.round((y - 11) * 5 / 22);
+    reta(xl - 1, y, 92 + k * 3, 36 + (k > 1 ? 0 : 1), estai);
+    reta(xr + 1, y, 132 - k * 3, 36 + (k > 1 ? 0 : 1), estai);
+  }
+  s.p(107, 10, mastro).p(117, 10, mastro);
+  if (noite) s.pts([[107, 10], [117, 10]], 'ledVerm');
+  // os tabuleiros: duas curvas que passam pelo pé do X
+  for (let x = 94; x <= 131; x++) {
+    const d = (x - 112) / 19, y = Math.round(35 + 2.4 * d * d);
+    s.hl(x, x, y, noite ? 'cinzaCl' : 'cinza').p(x, y + 1, noite ? 'marCl' : 'grafite');
+    if (noite && hash(x, 3, 9) < 0.2) s.p(x, y, x < 112 ? 'amareloCl' : 'vermCl');
+  }
+  for (let x = 98; x <= 127; x++) { const y = 38 - Math.round(Math.abs(x - 112) / 9); s.p(x, y, noite ? 'cinza' : 'cinzaCl'); }
+  // a Marginal Pinheiros: as pistas com os carros e o rio embaixo, com as árvores da margem
+  s.r(x0, 40, x1 - x0 + 1, 2, noite ? 'grafiteEsc' : 'cinzaEsc');
+  for (let x = x0; x <= x1; x += 4) s.p(x, 41, noite ? 'grafite' : 'cinzaCl');
+  for (let x = x0; x <= x1; x++) {
+    const h = hash(x, 40, 13);
+    if (h < 0.09) s.p(x, 40, noite ? 'amareloCl' : ['vermCl', 'branco', 'amarelo', 'azulEsc'][Math.floor(h * 44) % 4]);
+    else if (h > 0.93) s.p(x, 41, noite ? 'vermCl' : ['branco', 'verm', 'cinza'][Math.floor(h * 31) % 3]);
+  }
+  s.r(x0, 42, x1 - x0 + 1, 3, noite ? 'marEsc' : 'verdeEsc');
+  for (let x = x0; x <= x1; x++) {
+    if (hash(x, 43, 21) < 0.18) s.p(x, 43, noite ? 'mar' : 'verde');
+    if (noite && hash(x, 44, 22) < 0.1) s.p(x, 44, 'amarelo');           // os reflexos no rio
+  }
+  for (const [x, w] of [[12, 4], [30, 3], [57, 5], [86, 3], [137, 4]]) for (let i = 0; i < w; i++) s.p(x + i, 39 - (i % 2), noite ? 'verdeEsc' : 'verde');
+  return s;
+}
+
+// um módulo da janela: o pedaço do panorama e o caixilho, como na janela de antes
+function janelaSP(tipo, noite) {
+  const k = JANELAS_SP.indexOf(tipo), pano = panoramaSP(noite), s = new Spr(T, 64);
+  const ini = tipo === 'comeco', fim = tipo === 'fim';
+  const g0 = ini ? 8 : 2, g1 = fim ? 23 : 31;
+  for (let y = 10; y <= 44; y++) for (let x = g0; x <= g1; x++) { const c = pano.g(k * T + x, y); if (c) s.p(x, y, c); }
+  if (!noite) s.pts([[g0 + 3, 34], [g0 + 4, 33], [g0 + 5, 32]], 'ceuCl');            // o reflexo no vidro
+  const cx = (a, b) => { s.r(a, 8, b - a + 1, 2, 'branco').r(a, 45, b - a + 1, 2, 'cinzaCl'); };
+  cx(ini ? 4 : 0, fim ? 27 : 31);
+  if (ini) s.r(4, 8, 4, 39, 'branco').vl(7, 10, 44, 'cinzaCl');
+  else s.r(0, 8, 2, 39, 'branco').vl(1, 10, 44, 'cinzaCl');
+  if (fim) s.r(24, 8, 4, 39, 'branco').vl(24, 10, 44, 'cinzaCl');
+  const p0 = ini ? 2 : 0, p1 = fim ? 29 : 31;
+  s.r(p0, 47, p1 - p0 + 1, 2, 'cremeCl').hl(p0, p1, 49, 'begeSomb');
+  const a = ini ? 3 : 0, b = fim ? 28 : 31;
+  s.hl(a, b, 7, 'contorno').hl(p0, p1, 50, 'contorno');
+  if (ini) s.vl(3, 7, 46, 'contorno').vl(1, 47, 50, 'contorno').hl(1, 3, 46, 'contorno');
+  if (fim) s.vl(28, 7, 46, 'contorno').vl(30, 47, 50, 'contorno').hl(28, 30, 46, 'contorno');
+  s.hl(g0, g1, 9, 'cinzaCl');
+  return s;
+}
+
+FOLHAS.push(
+  { nome: 'janela_sp_dia', grupo: 'parede do fundo', q: [32, 64], col: 5, lin: 1, pegada: null, ancora: [16, 64], camada: 'parede',
+    quadros: JANELAS_SP, nota: 'a vista da Berrini (28/11): as torres de vidro, a Ponte Estaiada sobre o Pinheiros e a Marginal; cinco módulos sem repetição, nas colunas 7 a 11 da parede',
+    desenha: c => janelaSP(JANELAS_SP[c], false) },
+  { nome: 'janela_sp_noite', grupo: 'parede do fundo', q: [32, 64], col: 5, lin: 1, pegada: null, ancora: [16, 64], camada: 'parede',
+    quadros: JANELAS_SP, nota: 'a mesma vista à noite: as janelas acesas, a ponte iluminada, os faróis na Marginal e as luzes vermelhas no topo das antenas (emissivas)',
+    desenha: c => janelaSP(JANELAS_SP[c], true) },
+);
+
+// =====================================================================
+// A ENTRADA (28/11): a parede de baixo sobe para a altura do banheiro,
+// com a porta de verdade, fechada, que abre quando alguém passa; a placa
+// do Campsverso ao lado, o interruptor na altura da mão e o capacho.
+// A parede ocupa as linhas 12 e 13: a face dá para o corredor, como a do
+// banheiro, e a linha 12 deixa de ser chão (menos o vão da porta).
+// =====================================================================
+
+// ---- a parede alta: o topo (a espessura vista de cima) e a face, com os mesmos frisos do banheiro
+function paredeAltaCima() {
+  const s = new Spr(T, T).r(0, 6, T, 26, 'creme');
+  s.hl(0, 31, 0, 'contorno').hl(0, 31, 1, 'begeSomb').r(0, 2, T, 3, 'begeEsc').hl(0, 31, 5, 'contorno').hl(0, 31, 6, 'begeSomb');
+  return s;
+}
+function paredeAltaBaixo() {
+  const s = new Spr(T, T).r(0, 0, T, 2, 'creme');
+  s.hl(0, 31, 2, 'cremeCl').hl(0, 31, 3, 'begeSomb').r(0, 4, T, 19, 'bege');
+  for (let x = 4; x < T; x += 8) s.vl(x, 5, 21, 'begeSomb');                       // as juntas do lambri
+  s.hl(0, 31, 23, 'madCl').r(0, 24, T, 5, 'mad').hl(0, 31, 29, 'madEsc').hl(0, 31, 30, 'madMEsc').hl(0, 31, 31, 'contorno');
+  return s;
+}
+// os cantos: o topo da parede do lado desce até a espessura e vira para dentro
+function cantoAlto(baixo) {
+  const s = baixo ? paredeAltaBaixo() : paredeAltaCima();
+  s.r(0, 0, 22, T, 'escuro').vl(22, 0, 31, 'contorno');
+  if (!baixo) s.r(23, 0, 7, 5, 'begeEsc').vl(23, 0, 5, 'begeSomb').vl(30, 0, 1, 'madEsc').vl(31, 0, 1, 'contorno');
+  return s;
+}
+// o vão da porta: o carpete da sala lá dentro, com a soleira; o batente e a folha vêm da porta
+function vaoCima() {
+  const s = paredeAltaCima();
+  for (let y = 7; y < T; y++) for (let x = 4; x < 28; x++) s.p(x, y, hash(x, y, 5) < 0.12 ? 'carpEsc' : 'carp');
+  return s;
+}
+function vaoBaixo() {
+  const s = paredeAltaBaixo();
+  for (let y = 0; y < 29; y++) for (let x = 4; x < 28; x++) s.p(x, y, hash(x, y + 32, 5) < 0.12 ? 'carpEsc' : 'carp');
+  s.hl(4, 27, 29, 'madCl').hl(4, 27, 30, 'madEsc');                                 // a soleira
+  return s;
+}
+
+// ---- a porta de entrada (32 × 64, na coluna 9, linhas 12 e 13): f 0 fechada, 1 abrindo, 2 aberta.
+// Abre para dentro, com a dobradiça à esquerda; aberta, o vão é transparente e mostra quem passa.
+function portaEntrada(f) {
+  // a coluna inteira da parede, com o furo do vão: quem está do lado de dentro só aparece pelo vão
+  const s = new Spr(T, 64).cola(paredeAltaCima(), 0, 0).cola(paredeAltaBaixo(), 0, 32);
+  for (let y = 14; y <= 62; y++) for (let x = 6; x <= 25; x++) s.apaga(x, y);
+  // o batente e a verga, de madeira escura, como as portas do banheiro
+  s.r(3, 11, 26, 3, 'madEsc').hl(3, 28, 11, 'mad').hl(3, 28, 10, 'contorno');
+  for (const x0 of [3, 26]) s.r(x0, 11, 3, 52, 'madEsc').vl(x0 + 1, 12, 62, 'mad').vl(x0, 10, 62, 'contorno').vl(x0 + 2, 14, 62, 'contorno');
+  s.vl(28, 10, 62, 'contorno');
+  const x0 = 6, x1 = 25, y0 = 14, y1 = 62;
+  if (f === 0) {
+    s.r(x0, y0, x1 - x0 + 1, y1 - y0 + 1, 'mad').vl(x0, y0, y1, 'madCl').hl(x0, x1, y0, 'madCl');
+    // o visor de vidro canelado, com a marca do Campsverso, e a almofada de baixo
+    s.r(x0 + 4, y0 + 5, 12, 14, 'madEsc').r(x0 + 5, y0 + 6, 10, 12, 'azulCl');
+    for (let x = x0 + 5; x <= x0 + 14; x += 2) s.vl(x, y0 + 6, y0 + 17, 'ceuCl');
+    s.r(x0 + 7, y0 + 9, 6, 5, 'grafiteEsc').r(x0 + 8, y0 + 10, 4, 3, 'telaFundo').p(x0 + 9, y0 + 11, 'telaTexto').hl(x0 + 9, x0 + 10, y0 + 14, 'grafiteEsc');
+    s.r(x0 + 4, y0 + 24, 12, 18, 'madEsc').r(x0 + 5, y0 + 25, 10, 16, 'mad').vl(x0 + 5, y0 + 25, y0 + 40, 'madCl');
+    s.r(x1 - 3, y0 + 22, 2, 3, 'amarelo').p(x1 - 3, y0 + 22, 'amareloCl').p(x1 - 4, y0 + 23, 'amarelo');   // a maçaneta
+    s.p(x1 - 3, y0 + 26, 'madMEsc');                                                                         // a fechadura
+  } else if (f === 1) {
+    // a folha girando para dentro: estreita, em perspectiva, e mais escura (vira de costas para a luz)
+    for (let y = y0; y <= y1; y++) { const w = 11; for (let x = x0; x < x0 + w; x++) s.p(x, y, x === x0 ? 'madCl' : 'madEsc'); }
+    s.r(x0 + 2, y0 + 5, 6, 14, 'madMEsc').r(x0 + 3, y0 + 6, 4, 12, 'azul');
+    s.vl(x0 + 10, y0, y1, 'madMEsc').r(x0 + 9, y0 + 22, 1, 3, 'amarelo');
+    s.hl(x0 + 11, x1, y0, 'contorno');
+  } else {
+    // aberta: a folha encostada do lado de dentro, de quina, e o vão livre
+    s.r(x0, y0, 3, y1 - y0 + 1, 'madEsc').vl(x0, y0, y1, 'mad').vl(x0 + 3, y0, y1, 'contorno').p(x0 + 2, y0 + 22, 'amarelo');
+    s.hl(x0 + 4, x1, y0, 'contorno');
+  }
+  return s;
+}
+
+// ---- a placa do Campsverso, à esquerda da porta (32 × 64, na coluna 8): o monitor verde e o nome
+function placaEntrada() {
+  const s = new Spr(T, 64), x0 = 5, y0 = 16;
+  s.r(x0, y0, 22, 12, 'grafiteEsc').hl(x0, x0 + 21, y0, 'grafite').vl(x0, y0, y0 + 11, 'grafite');
+  s.r(x0 + 2, y0 + 2, 7, 6, 'creme').r(x0 + 3, y0 + 3, 5, 4, 'telaFundo').pts([[x0 + 4, y0 + 4], [x0 + 5, y0 + 5]], 'telaTexto').hl(x0 + 4, x0 + 6, y0 + 9, 'creme');
+  for (const [y, w] of [[y0 + 3, 9], [y0 + 6, 7]]) s.hl(x0 + 11, x0 + 10 + w, y, 'cremeCl');
+  s.contorno();
+  s.hl(x0 + 1, x0 + 23, y0 + 13, 'begeSomb').vl(x0 + 23, y0 + 1, y0 + 13, 'begeSomb');           // a sombra na parede
+  return s;
+}
+
+// ---- o interruptor na parede alta (32 × 64, coluna 10): o espelho na altura da mão
+function interruptorAlto(aceso) {
+  const s = new Spr(T, 64), b = interruptor(aceso);
+  return s.cola(b, 0, 9);              // o espelho do interruptor de antes, 9 px acima: y 20 a 30 da folha
+}
+
+// ---- o capacho no corredor, na frente da porta (32 × 32)
+function capacho() {
+  const s = new Spr(T, T);
+  s.r(5, 18, 22, 10, 'madEsc');
+  for (let y = 19; y < 27; y++) for (let x = 6; x < 26; x++) if ((x + y) % 3 === 0) s.p(x, y, 'madMEsc'); else if (hash(x, y, 8) < 0.2) s.p(x, y, 'mad');
+  s.hl(6, 25, 19, 'mad');
+  return s.contorno();
+}
+
+FOLHAS.push(
+  { nome: 'parede_alta', grupo: 'chão e paredes', q: [32, 32], col: 8, lin: 1, pegada: [1, 1], ancora: [16, 32], camada: 'chao',
+    quadros: ['cima (linha 12)', 'baixo (linha 13)', 'canto esq cima', 'canto esq baixo', 'canto dir cima', 'canto dir baixo', 'vão da porta cima', 'vão da porta baixo'],
+    nota: 'a parede de baixo na altura do banheiro (28/11): a face ocupa as linhas 12 e 13 e dá para o corredor; os frisos, o lambri e o rodapé batem com os do banheiro. A linha 12 vira parede, menos o vão da porta',
+    desenha: c => [paredeAltaCima, paredeAltaBaixo, () => cantoAlto(false), () => cantoAlto(true), () => cantoAlto(false).espelha(), () => cantoAlto(true).espelha(), vaoCima, vaoBaixo][c]() },
+  { nome: 'porta_entrada', grupo: 'parede de baixo', q: [32, 64], col: 3, lin: 1, pegada: [1, 1], ancora: [16, 64], camada: 'normal',
+    quadros: ['fechada', 'abrindo', 'aberta'],
+    nota: 'a porta da sala (28/11), na coluna 9: a coluna inteira da parede alta, com o batente, a folha de madeira, o visor canelado e a marca; abre para dentro quando alguém chega a um tile dela e fecha depois que passa. Aberta, o vão é transparente e mostra o carpete do vão (parede_alta 6 e 7) e quem passa; a parede em volta cobre quem está do lado de dentro',
+    desenha: c => portaEntrada(c) },
+  { nome: 'placa_entrada', grupo: 'parede de baixo', q: [32, 64], col: 1, lin: 1, pegada: null, ancora: [16, 64], camada: 'parede',
+    quadros: ['placa'], nota: 'a placa do Campsverso, à esquerda da porta (coluna 8, linhas 12 e 13)', desenha: () => placaEntrada() },
+  { nome: 'interruptor_alto', grupo: 'parede de baixo', q: [32, 64], col: 2, lin: 1, pegada: [1, 1], ancora: [16, 64], camada: 'parede',
+    quadros: ['apagado', 'aceso'], nota: 'o mesmo interruptor, na parede alta: o espelho na altura da mão (y 20 a 30 da folha); substitui a folha interruptor quando a parede subir',
+    desenha: c => interruptorAlto(c === 1) },
+  { nome: 'capacho', grupo: 'parede de baixo', q: [32, 32], col: 1, lin: 1, pegada: null, ancora: [16, 32], camada: 'chao',
+    quadros: ['capacho'], nota: 'o capacho no corredor, na frente da porta (coluna 9, linha 14)', desenha: () => capacho() },
+);
+
+// =====================================================================
+// A SALA DE REUNIÕES E A COPA FECHADA (28/11): as peças novas
+// - as poltronas (no lugar do sofá e dos pufes), o flip-chart e a mesa de
+//   reunião com o viva-voz;
+// - a divisória alta, igual à dos cubículos com uma faixa de vidro em cima,
+//   para fechar as salas, e as portas: a da divisória alta, a de lado e a
+//   meia porta vaivém da copa, na divisória baixa;
+// - a cadeira da copa de costas e a mesa comprida da copa, com a toalha xadrez.
+// =====================================================================
+
+// ---- a poltrona de couro vinho (32 × 64): f 0 de costas (virada para a TV), 1 de frente, 2 virada para a direita
+// De costas, ela vai na frente de quem senta (como o sofá): a mesma animação do sofá serve.
+function poltrona(f) {
+  if (f === 3) return poltrona(2).espelha();
+  const s = new Spr(32, 64);
+  if (f === 0) {
+    s.r(3, 30, 26, 24, 'vermEsc');                                            // os braços e a base
+    s.r(6, 20, 20, 26, 'verm').apaga(6, 20).apaga(25, 20);                     // o encosto, alto, de cantos redondos
+    s.hl(7, 24, 20, 'vermCl').hl(6, 25, 21, 'vermCl');
+    for (const x of [11, 16, 21]) s.vl(x, 23, 44, 'vermEsc');                  // o capitonê
+    for (const [x, y] of [[11, 27], [16, 27], [21, 27], [11, 36], [16, 36], [21, 36]]) s.p(x, y, 'cabEsc');
+    for (const x0 of [3, 25]) s.r(x0, 30, 4, 22, 'verm').hl(x0, x0 + 3, 30, 'vermCl');   // os braços, vistos de trás
+    s.r(4, 52, 24, 3, 'cabEsc').r(5, 55, 2, 3, 'madMEsc').r(25, 55, 2, 3, 'madMEsc');
+  } else if (f === 1) {
+    s.r(6, 20, 20, 16, 'verm').apaga(6, 20).apaga(25, 20).hl(7, 24, 20, 'vermCl');          // o encosto, atrás
+    for (const [x, y] of [[11, 26], [16, 26], [21, 26]]) s.p(x, y, 'vermEsc');
+    s.r(7, 36, 18, 9, 'vermCl').hl(7, 24, 36, 'amareloCl').apaga(7, 36).apaga(24, 36);       // o assento, com o brilho do couro
+    s.hl(8, 23, 36, 'vermCl').hl(7, 24, 44, 'verm');
+    s.r(7, 45, 18, 8, 'verm').hl(7, 24, 52, 'vermEsc');                       // a frente do assento
+    for (const x0 of [2, 24]) s.r(x0, 30, 6, 24, 'verm').hl(x0, x0 + 5, 30, 'vermCl').vl(x0 === 2 ? 2 : 29, 31, 53, 'vermEsc');
+    s.r(4, 54, 2, 3, 'madMEsc').r(26, 54, 2, 3, 'madMEsc');
+  } else {
+    s.r(5, 18, 8, 34, 'verm').hl(6, 11, 18, 'vermCl').vl(5, 19, 51, 'vermCl').vl(12, 19, 51, 'vermEsc');   // o encosto, de lado
+    s.r(12, 38, 14, 7, 'vermCl').hl(12, 25, 38, 'amareloCl').hl(12, 25, 44, 'verm');                       // o assento
+    s.r(10, 32, 18, 6, 'verm').hl(10, 27, 32, 'vermCl').r(26, 32, 3, 22, 'verm').vl(28, 33, 53, 'vermEsc'); // o braço, de perfil
+    s.r(5, 45, 23, 9, 'vermEsc').hl(5, 27, 45, 'verm');
+    s.r(6, 54, 2, 3, 'madMEsc').r(25, 54, 2, 3, 'madMEsc');
+  }
+  // o couro é vinho: um tom abaixo do vermelho da paleta, com o brilho no vermelho
+  const VINHO = { verm: 'vermEsc', vermCl: 'verm', vermEsc: 'cabEsc', amareloCl: 'vermCl' };
+  s.px = s.px.map(c => (c && VINHO[c]) || c);
+  return s.contorno();
+}
+
+// ---- o flip-chart (32 × 64): o cavalete de três pés e o bloco; f 0 em branco, 1 com o quadro dos pedidos, 2 com um gráfico
+function flipchart(f) {
+  const s = new Spr(32, 64);
+  s.linha(9, 40, 5, 59, 'grafite', 2).linha(22, 40, 26, 59, 'grafite', 2).vl(16, 40, 56, 'grafiteEsc');   // os pés
+  s.r(8, 39, 16, 2, 'grafiteEsc');                                             // o apoio do bloco, com as canetas
+  s.p(10, 38, 'verm').p(12, 38, 'azul').p(14, 38, 'verde');
+  s.r(6, 10, 20, 29, 'branco').hl(6, 25, 10, 'cremeCl');                       // a folha
+  s.r(5, 8, 22, 3, 'grafite').hl(5, 26, 8, 'cinzaEsc');                        // a barra de cima
+  for (let y = 33; y <= 37; y += 2) s.hl(7, 24, y, 'cremeCl');                 // as folhas de baixo, viradas
+  if (f === 1) {                                                               // três caixas e as setas: a fazer, fazendo, entregue
+    s.hl(8, 17, 13, 'azulEsc');                                                // o título, rabiscado
+    for (const [x, c] of [[8, 'vermCl'], [14, 'amarelo'], [20, 'verdeCl']]) s.r(x, 17, 4, 5, c);
+    s.hl(12, 13, 19, 'grafite').hl(18, 19, 19, 'grafite');
+    s.hl(8, 22, 25, 'cinza').hl(8, 18, 28, 'cinza').hl(8, 20, 31, 'cinza');
+  } else if (f === 2) {                                                        // um gráfico de barras subindo
+    s.hl(8, 16, 13, 'azulEsc');
+    s.vl(8, 15, 31, 'grafite').hl(8, 23, 31, 'grafite');
+    for (const [x, h, c] of [[10, 4, 'azul'], [13, 7, 'azul'], [16, 10, 'azul'], [19, 14, 'verde']]) s.r(x, 31 - h, 2, h, c);
+    s.linha(10, 25, 21, 16, 'vermCl');
+  } else s.hl(8, 14, 14, 'cremeCl');
+  return s.contorno();
+}
+
+// ---- a mesa de reunião (64 × 64, pegada 2 × 1): o tampo de madeira, o viva-voz no meio;
+// f 0 arrumada, 1 em reunião (os papéis, o notebook aberto e as xícaras)
+function mesaReuniao(f) {
+  const s = new Spr(64, 64);
+  s.r(2, 30, 60, 15, 'madCl').hl(3, 60, 30, 'cremeCl');                         // o tampo
+  for (let y = 33; y < 44; y += 3) for (let x = 4; x < 60; x++) if (hash(x, y, 3) < 0.35) s.p(x, y, 'mad');
+  s.r(2, 45, 60, 4, 'mad').hl(2, 61, 48, 'madEsc');                              // a borda
+  for (const x of [5, 56]) s.r(x, 49, 3, 10, 'madEsc').vl(x, 49, 58, 'mad');      // os pés
+  s.r(30, 49, 4, 6, 'madMEsc');                                                  // a caixa da tomada, embaixo
+  s.contorno();
+  s.cola(item(14, 8, o => { o.r(1, 2, 12, 5, 'grafite').r(4, 1, 6, 2, 'grafite').hl(2, 11, 2, 'cinzaEsc').p(6, 4, 'ledVerm').p(4, 4, 'cinzaEsc').p(9, 4, 'cinzaEsc'); }), 25, 33);   // o viva-voz
+  if (f === 1) {
+    s.cola(item(12, 8, o => { o.r(1, 1, 10, 6, 'branco').hl(2, 8, 3, 'cinzaCl').hl(2, 6, 5, 'cinzaCl'); }), 6, 33);          // os papéis
+    s.cola(item(14, 12, o => { o.r(1, 1, 12, 7, 'cinzaEsc').r(2, 2, 10, 5, 'telaFundo').hl(3, 7, 3, 'telaTexto').hl(3, 9, 5, 'telaTexto').r(1, 8, 12, 3, 'cinzaCl'); }), 44, 30);   // o notebook
+    for (const x of [18, 41]) s.cola(item(5, 6, o => o.r(1, 1, 3, 4, 'branco').p(2, 1, 'cabEsc')), x, 36);                   // os cafezinhos
+  }
+  return s;
+}
+
+// ---- a cadeira da copa de costas (32 × 64): para quem senta virado para o norte
+function cadeiraCopaCostas() {
+  const s = new Spr(32, 64);
+  s.r(9, 28, 14, 3, 'mad').hl(9, 22, 28, 'madCl');                              // a travessa de cima do encosto
+  for (const x of [9, 13, 18, 22]) s.vl(x, 31, 45, 'mad');                       // as ripas
+  s.vl(9, 31, 45, 'madCl');
+  s.r(8, 44, 16, 4, 'madEsc').hl(8, 23, 44, 'mad');                              // o assento, por trás
+  for (const x of [9, 22]) s.vl(x, 48, 58, 'madEsc');
+  return s.contorno();
+}
+
+// ---- a mesa comprida da copa (64 × 64, pegada 2 × 1): a toalha xadrez vermelha e branca, a fruteira
+function mesaCopaGrande() {
+  const s = new Spr(64, 64);
+  for (let y = 30; y <= 46; y++) for (let x = 3; x <= 60; x++) s.p(x, y, ((Math.floor(x / 4) + Math.floor(y / 3)) % 2) ? 'branco' : 'vermCl');
+  for (let x = 3; x <= 60; x++) s.p(x, 46, ((Math.floor(x / 4)) % 2) ? 'cinzaCl' : 'verm');                         // a barra da toalha, caindo
+  s.r(3, 47, 58, 2, 'verm');
+  for (const x of [7, 54]) s.r(x, 49, 3, 10, 'madEsc');
+  s.contorno();
+  s.cola(item(14, 9, o => { o.r(1, 4, 12, 4, 'cremeCl').hl(1, 12, 7, 'begeSomb').disco(4, 3, 2, 'verm').disco(8, 3, 2, 'amarelo').disco(11, 4, 1, 'verdeCl'); }), 25, 32);   // a fruteira
+  return s;
+}
+
+// ---- a divisória alta: a dos cubículos com uma faixa de vidro em cima (32 × 96, autotile pela mesma máscara).
+// O vidro é transparente: só o caixilho e um brilho, para quem está do outro lado aparecer.
+function divisoriaAlta(m) {
+  const N = m & 1, E = m & 2, S = m & 4, W = m & 8, ew = E || W;
+  const s = new Spr(32, 96);
+  const faixa = (x0, x1) => {
+    s.r(x0, 18, x1 - x0 + 1, 4, 'creme').hl(x0, x1, 18, 'cremeCl').hl(x0, x1, 21, 'begeSomb');                       // o perfil de cima
+    s.r(x0, 50, x1 - x0 + 1, 4, 'creme').hl(x0, x1, 50, 'cremeCl').hl(x0, x1, 53, 'begeSomb');                       // o peitoril do vidro
+    s.r(x0, 54, x1 - x0 + 1, 24, 'bege');
+    for (let y = 55; y < 78; y++) for (let x = x0; x <= x1; x++) if ((x + y * 3) % 7 === 0 && y % 2) s.p(x, y, 'begeSomb');
+    s.hl(x0, x1, 54, 'begeSomb').hl(x0, x1, 65, 'begeSomb').hl(x0, x1, 66, 'creme');
+    s.r(x0, 78, x1 - x0 + 1, 4, 'begeEsc').hl(x0, x1, 78, 'begeSomb');
+  };
+  const topo = (y0, y1, lados) => {
+    s.r(14, y0, 4, y1 - y0 + 1, 'creme').vl(14, y0, y1, 'cremeCl').vl(17, y0, y1, 'begeSomb');
+    if (lados) s.vl(13, y0, y1, 'contorno').vl(18, y0, y1, 'contorno');
+  };
+  if (E) faixa(14, 31);
+  if (W) faixa(0, 17);
+  if (!ew && !S) {                                                             // a ponta: a face sul do poste, inteira
+    s.r(14, 18, 4, 4, 'creme').hl(14, 17, 18, 'cremeCl');
+    s.r(14, 22, 4, 28, 'cinzaCl').vl(14, 22, 49, 'branco').vl(17, 22, 49, 'cinza');
+    s.r(14, 50, 4, 28, 'bege').hl(14, 17, 50, 'creme').r(14, 78, 4, 4, 'begeEsc');
+  }
+  if (!ew && S) s.r(14, 18, 4, 4, 'creme');
+  if (N) topo(4, ew ? 17 : 18, false);
+  if (S) topo(ew ? 22 : 18, 36, ew);
+  const antes = s.px.slice();
+  s.contorno();
+  for (let x = 13; x <= 18; x++) {
+    if (N) for (let y = 0; y < 4; y++) s.px[y * 32 + x] = antes[y * 32 + x];
+    if (S && !ew) for (let y = 37; y < 96; y++) if (!antes[y * 32 + x]) s.px[y * 32 + x] = null;
+  }
+  // no vidro: os montantes de alumínio nas pontas de cada painel e um brilho em diagonal
+  if (ew) {
+    const a = W ? 0 : 14, b = E ? 31 : 17;
+    for (const x of [a, b]) if (x === 0 || x === 31 || !(N || S)) s.vl(x, 22, 49, 'cinzaCl');
+    if (hash(m, 1, 2) < 2) s.pts([[a + 4, 30], [a + 5, 29], [a + 6, 28], [a + 4, 33], [a + 5, 32]], 'cremeCl');
+    s.hl(a, b, 22, 'cinza');
+  }
+  return s;
+}
+
+// ---- a porta da divisória alta (32 × 96), num trecho leste-oeste: f 0 fechada, 1 abrindo, 2 aberta.
+// A folha é do mesmo laminado, com o visor estreito e o puxador de alumínio; aberta, o vão é transparente.
+function portaDivisoria(f) {
+  const s = new Spr(32, 96);
+  s.r(0, 18, 32, 4, 'creme').hl(0, 31, 18, 'cremeCl').hl(0, 31, 21, 'begeSomb');        // o perfil de cima segue sobre a porta
+  for (const x0 of [2, 27]) s.r(x0, 22, 3, 60, 'cinzaCl').vl(x0, 22, 81, 'branco').vl(x0 + 2, 22, 81, 'cinza');   // os batentes de alumínio
+  const x0 = 5, x1 = 26, y0 = 24, y1 = 81;
+  s.hl(x0, x1, 22, 'cinza').hl(x0, x1, 23, 'cinzaCl');
+  if (f === 0) {
+    s.r(x0, y0, x1 - x0 + 1, y1 - y0 + 1, 'bege').vl(x0, y0, y1, 'creme').hl(x0, x1, y0, 'creme');
+    for (let y = y0 + 1; y < y1; y++) for (let x = x0 + 1; x < x1; x++) if ((x + y * 3) % 7 === 0 && y % 2) s.p(x, y, 'begeSomb');
+    s.r(x0 + 4, y0 + 4, 3, 20, 'azulCl').vl(x0 + 4, y0 + 4, y0 + 23, 'ceuCl').vl(x0 + 7, y0 + 4, y0 + 23, 'begeSomb');   // o visor
+    s.r(x1 - 4, y0 + 26, 2, 7, 'cinzaCl').vl(x1 - 4, y0 + 26, y0 + 32, 'branco').p(x1 - 3, y0 + 33, 'cinza');           // o puxador
+    s.r(x0, y1 - 3, x1 - x0 + 1, 3, 'begeEsc');                                   // o rodapé da folha
+  } else if (f === 1) {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x < x0 + 10; x++) s.p(x, y, x === x0 ? 'creme' : 'begeSomb');
+    s.r(x0 + 2, y0 + 4, 2, 20, 'azul').vl(x0 + 9, y0, y1, 'begeEsc').r(x0 + 8, y0 + 26, 1, 6, 'cinzaCl');
+  } else {
+    s.r(x0, y0, 3, y1 - y0 + 1, 'begeSomb').vl(x0, y0, y1, 'creme').p(x0 + 2, y0 + 28, 'cinzaCl');
+  }
+  return s.contorno();
+}
+
+// ---- a meia porta vaivém da copa (32 × 64), na divisória baixa: duas folhas de ripas, da altura da divisória.
+// f 0 fechada, 1 abrindo (as folhas giram e mostram o vão no meio), 2 aberta (encostadas nos batentes)
+function portaVaivem(f) {
+  const s = new Spr(32, 64);
+  for (const x0 of [0, 28]) s.r(x0, 14, 4, 36, 'creme').hl(x0, x0 + 3, 14, 'cremeCl').vl(x0 + 3, 15, 49, 'begeSomb');   // os postes, como os da divisória
+  const folha = (a, b) => {
+    s.r(a, 22, b - a + 1, 22, 'madCl').hl(a, b, 22, 'amareloCl');
+    for (let y = 25; y < 42; y += 3) s.hl(a + 1, b - 1, y, 'mad');
+    s.hl(a, b, 43, 'madEsc');
+  };
+  if (f === 0) { folha(4, 15); folha(16, 27); s.vl(15, 22, 43, 'madEsc'); }
+  else if (f === 1) { folha(4, 10); folha(21, 27); s.vl(10, 22, 43, 'madEsc').vl(21, 22, 43, 'madEsc'); }
+  else { s.r(4, 22, 2, 22, 'mad').r(26, 22, 2, 22, 'mad'); }
+  return s.contorno();
+}
+
+// ---- a porta de lado (32 × 96), num trecho norte-sul da divisória alta: f 0 fechada (o perfil de cima com a
+// folha de madeira embutida), 1 aberta (a folha girou para dentro da sala, de frente para quem olha)
+function portaLado(f) {
+  const s = new Spr(32, 96);
+  s.r(14, 4, 4, 33, 'creme').vl(14, 4, 36, 'cremeCl').vl(17, 4, 36, 'begeSomb');           // o perfil de cima, contínuo
+  // os batentes: duas abas curtas de alumínio, uma em cada ponta do vão, para o vão se ler como porta
+  for (const y of [7, 32]) s.r(11, y, 10, 2, 'cinzaCl').hl(11, 20, y, 'branco');
+  if (f === 0) {
+    s.r(14, 9, 4, 23, 'mad').vl(14, 9, 31, 'madCl').vl(17, 9, 31, 'madEsc');               // a folha fechada, vista de cima
+    s.r(18, 19, 2, 2, 'amarelo');                                                           // a maçaneta, para dentro da sala
+  } else {
+    s.r(14, 9, 4, 23, 'carp');                                                              // o vão aberto: o carpete
+    s.r(18, 30, 12, 52, 'bege').vl(18, 30, 81, 'creme').hl(18, 29, 30, 'creme');             // a folha aberta, de frente
+    for (let y = 31; y < 81; y++) for (let x = 19; x < 29; x++) if ((x + y * 3) % 7 === 0 && y % 2) s.p(x, y, 'begeSomb');
+    s.r(20, 34, 2, 18, 'azulCl').r(26, 56, 2, 5, 'cinzaCl');
+    s.r(18, 78, 12, 3, 'begeEsc');
+  }
+  return s.contorno();
+}
+
+FOLHAS.push(
+  { nome: 'poltrona', grupo: 'sala de reuniões', q: [32, 64], col: 4, lin: 1, pegada: [1, 1], ancora: [16, 64], camada: 'normal',
+    quadros: ['de costas', 'de frente', 'virada para a direita', 'virada para a esquerda'],
+    nota: 'a poltrona de couro vinho (28/11), no lugar do sofá e dos pufes. De costas, vai na frente de quem senta, como o sofá: as animações sofa_tv e sofa_jogar servem',
+    desenha: c => poltrona(c) },
+  { nome: 'flipchart', grupo: 'sala de reuniões', q: [32, 64], col: 3, lin: 1, pegada: [1, 1], ancora: [16, 64], camada: 'normal',
+    quadros: ['em branco', 'o quadro dos pedidos', 'um gráfico'], nota: 'o flip-chart de três pés, com as canetas no apoio', desenha: c => flipchart(c) },
+  { nome: 'mesa_reuniao', grupo: 'sala de reuniões', q: [64, 64], col: 2, lin: 1, pegada: [2, 1], ancora: [32, 64], camada: 'normal',
+    quadros: ['arrumada', 'em reunião'], nota: 'a mesa de reunião para quatro, de madeira, com o viva-voz no meio (o led vermelho aceso quando há reunião)', desenha: c => mesaReuniao(c) },
+  { nome: 'cadeira_copa_costas', grupo: 'copa', q: [32, 64], col: 1, lin: 1, pegada: [1, 1], ancora: [16, 64], camada: 'normal',
+    quadros: ['de costas'], nota: 'a cadeira da copa de costas, para quem senta virado para o norte', desenha: () => cadeiraCopaCostas() },
+  { nome: 'mesa_copa_grande', grupo: 'copa', q: [64, 64], col: 1, lin: 1, pegada: [2, 1], ancora: [32, 64], camada: 'normal',
+    quadros: ['com a toalha'], nota: 'a mesa comprida da copa, com a toalha xadrez e a fruteira', desenha: () => mesaCopaGrande() },
+  { nome: 'divisoria_alta', grupo: 'sala de reuniões', q: [32, 96], col: 4, lin: 4, pegada: [1, 1], ancora: [16, 96], camada: 'normal', autotile: 'mask4',
+    nota: 'a divisória alta (28/11): a mesma dos cubículos, com uma faixa de vidro em cima (transparente, só o caixilho e um brilho). Autotile pela mesma máscara (N=1, L=2, S=4, O=8): o quadro é (máscara % 4, máscara >> 2)',
+    desenha: (c, l) => divisoriaAlta(c + 4 * l) },
+  { nome: 'porta_divisoria', grupo: 'sala de reuniões', q: [32, 96], col: 3, lin: 1, pegada: [1, 1], ancora: [16, 96], camada: 'normal',
+    quadros: ['fechada', 'abrindo', 'aberta'], nota: 'a porta da divisória alta, num trecho leste-oeste; abre quando alguém chega a um tile dela', desenha: c => portaDivisoria(c) },
+  { nome: 'porta_lado', grupo: 'sala de reuniões', q: [32, 96], col: 2, lin: 1, pegada: [1, 1], ancora: [16, 96], camada: 'normal',
+    quadros: ['fechada', 'aberta'], nota: 'a porta num trecho norte-sul da divisória alta: fechada, só a folha vista de cima; aberta, a folha gira para dentro da sala e aparece de frente', desenha: c => portaLado(c) },
+  { nome: 'porta_vaivem', grupo: 'copa', q: [32, 64], col: 3, lin: 1, pegada: [1, 1], ancora: [16, 64], camada: 'normal',
+    quadros: ['fechada', 'abrindo', 'aberta'], nota: 'a meia porta vaivém da copa, na divisória baixa (a dos cubículos): duas folhas de ripas, da altura da divisória', desenha: c => portaVaivem(c) },
+);
+
+// =====================================================================
+// AS VARIANTES (28/11): a sala de reuniões no lugar da sala de descompressão
+// (A, B e C) e a copa fechada (1 e 2), montadas como a prévia, num quadro só.
+// Fora da área de cima à direita e da copa, a sala é a de sempre, já com a
+// parede alta, a porta, a vista de São Paulo e a placa no canto.
+//
+// A zona da direita: colunas 12 a 18, linhas 2 a 11. O corredor da coluna
+// 11 liga tudo; a sala de reuniões fica nas colunas 13 a 18, linhas 2 a 5
+// (divisória na coluna 12 e na linha 6); o corredor da linha 7 separa a sala
+// da copa (divisória na linha 8 e na coluna 12; dentro, linhas 9 a 11).
+// =====================================================================
+
+// a copa de hoje e o que a sala de hoje tem na zona da direita
+const COPA_HOJE = [
+  ['lixeira', 0, 12, 9], ['maquina_cafe', 0, 13, 9], ['balcao_copa', 0, 14, 9, 3], ['geladeira', 0, 17, 9], ['bebedouro', 0, 18, 9],
+  ['mesa_copa', 0, 13, 11], ['mesa_copa', 0, 17, 11],
+  ['cadeira_lado', 0, 12, 11, 1, 0], ['cadeira_lado', 1, 14, 11, 1, 0], ['cadeira_lado', 0, 16, 11, 1, 0], ['cadeira_lado', 1, 18, 11, 1, 0],
+  ['planta', 2, 18, 7],
+];
+const SALA_REUNIAO = {        // as linhas e colunas da divisória da sala de reuniões, as mesmas nas três
+  oeste: [12, 2, 6], sul: [6, 12, 18],
+};
+
+const VARIANTES = {
+  hoje: {
+    titulo: 'A sala de hoje, com a parede alta, a porta e a vista nova',
+    tapete: { c0: 14, c1: 18, l0: 3, l1: 6 },
+    pecas: [['arquivo', 0, 12, 2], ['arquivo', 0, 13, 2], ['movel_tv', 0, 15, 2, 3], ['sofa_costas', 0, 15, 5, 3, 2], ['puff', 0, 14, 3], ['puff', 2, 18, 3], ['puff', 1, 18, 5], ...COPA_HOJE],
+    atores: { tiago: [4, 5, 'digitando', 0], kenji: [4, 9, 'digitando', 0], gerente: [9, 13, 'andar', 0, 2] },
+  },
+  salaA: {
+    relogio: 14,
+    titulo: 'A · reunião de frente para a TV',
+    divisoria: { tipo: 'alta', celulas: ['oeste', 'sul'], portas: [['porta_divisoria', 13, 6]] },
+    pecas: [['arquivo', 0, 11, 2], ['arquivo', 0, 11, 3], ['flipchart', 1, 13, 2], ['movel_tv', 4, 15, 2, 3], ['planta', 2, 18, 2],
+      ['mesa_reuniao', 1, 15, 3, 2], ['cadeira_lado', 0, 14, 3, 1, 0], ['cadeira_lado', 1, 17, 3, 1, 0],
+      ['cadeira', 0, 15, 4, 1, 0], ['cadeira', 1, 15, 4, 1, 2], ['cadeira', 0, 16, 4, 1, 0], ['cadeira', 1, 16, 4, 1, 2],
+      ['poltrona', 0, 13, 4, 1, 2], ['poltrona', 0, 18, 4, 1, 2], ...COPA_HOJE.filter(p => !(p[0] === 'planta'))],
+    atores: { tiago: [15, 4, 'sentado', 0], kenji: [16, 4, 'sentado', 0], gerente: [14, 2, 'parado', 2] },
+  },
+  salaB: {
+    relogio: 14,
+    titulo: 'B · sala de estar com o cantinho de reunião',
+    divisoria: { tipo: 'baixa', celulas: ['oeste', 'sul'], vaos: [[13, 6]] },
+    tapete: { c0: 15, c1: 18, l0: 3, l1: 5 },
+    pecas: [['flipchart', 2, 13, 2], ['arquivo', 0, 14, 2], ['arquivo', 0, 15, 2], ['movel_tv', 2, 16, 2, 3],
+      ['mesa_copa', 0, 14, 4], ['cadeira_lado', 0, 13, 4, 1, 0], ['cadeira_lado', 1, 15, 4, 1, 0],
+      ['poltrona', 0, 16, 4, 1, 2], ['poltrona', 0, 18, 4, 1, 2], ...COPA_HOJE],
+    atores: { tiago: [4, 5, 'digitando', 0], kenji: [16, 4, 'sofa_jogar', 0], gerente: [18, 4, 'sofa_jogar', 0] },
+  },
+  salaC: {
+    relogio: 14,
+    titulo: 'C · o canto da conversa e a mesa de frente para a TV',
+    divisoria: { tipo: 'alta', celulas: ['oeste', 'sul'], portas: [['porta_divisoria', 16, 6]] },
+    tapete: { c0: 13, c1: 15, l0: 3, l1: 5 },
+    pecas: [['flipchart', 2, 13, 2], ['arquivo', 0, 14, 2], ['arquivo', 0, 15, 2], ['movel_tv', 5, 16, 2, 3],
+      ['mesa_reuniao', 1, 16, 3, 2], ['cadeira_lado', 0, 15, 3, 1, 0], ['cadeira_lado', 1, 18, 3, 1, 0],
+      ['cadeira', 0, 16, 4, 1, 0], ['cadeira', 1, 16, 4, 1, 2], ['cadeira', 2, 17, 4],
+      ['poltrona', 2, 13, 4], ['mesa_copa', 0, 14, 4], ['poltrona', 3, 15, 4], ...COPA_HOJE],
+    atores: { tiago: [4, 5, 'digitando', 0], kenji: [16, 4, 'sentado', 0], gerente: [14, 3, 'parado', 2] },
+  },
+};
+// a copa 1: como é, com a divisória baixa e a meia porta vaivém; a geladeira na ponta, o bebedouro no corredor
+const COPA_1 = [
+  ['maquina_cafe', 0, 14, 9], ['balcao_copa', 0, 15, 9, 3], ['geladeira', 0, 18, 9], ['lixeira', 0, 18, 10],
+  ['mesa_copa', 0, 14, 11], ['mesa_copa', 0, 17, 11],
+  ['cadeira_lado', 0, 13, 11, 1, 0], ['cadeira_lado', 1, 15, 11, 1, 0], ['cadeira_lado', 0, 16, 11, 1, 0], ['cadeira_lado', 1, 18, 11, 1, 0],
+  ['bebedouro', 0, 18, 7], ['planta', 2, 11, 11],
+];
+// a copa 2: o bloco único com a sala A, do mesmo tamanho; a divisória alta, as portas de lado e a mesa comprida
+const COPA_2 = [
+  ['geladeira', 0, 13, 7], ['maquina_cafe', 0, 14, 7], ['balcao_copa', 0, 15, 7, 3], ['bebedouro', 0, 18, 7],
+  ['mesa_copa_grande', 0, 15, 10, 2], ['cadeira_lado', 0, 14, 10, 1, 0], ['cadeira_lado', 1, 17, 10, 1, 0],
+  ['cadeira_copa_costas', 0, 15, 11, 1, 2], ['cadeira_copa_costas', 0, 16, 11, 1, 2], ['lixeira', 0, 18, 11], ['planta', 2, 13, 11],
+];
+const SALA_A_PECAS = VARIANTES.salaA.pecas.filter(p => !COPA_HOJE.some(q => q === p));
+VARIANTES.copa1 = {
+  relogio: 14,
+  titulo: 'Copa 1 · como é, com a divisória e a meia porta vaivém',
+  divisoria: { tipo: 'alta', celulas: ['oeste', 'sul'], portas: [['porta_divisoria', 13, 6]] },
+  copa: { tipo: 'baixa', celulas: [{ h: [8, 12, 18] }, { v: [12, 8, 11] }], portas: [['porta_vaivem', 13, 8]] },
+  pecas: [...SALA_A_PECAS, ...COPA_1],
+  atores: { tiago: [16, 11, 'comer', 3], kenji: [15, 10, 'parado', 0], gerente: [14, 2, 'parado', 2] },
+};
+VARIANTES.copa2 = {
+  relogio: 14,
+  titulo: 'Copa 2 · o bloco único: a sala em cima, a copa embaixo, as portas de lado',
+  divisoria: { tipo: 'alta', celulas: [{ h: [6, 12, 18] }, { v: [12, 2, 11] }], portasLado: [[12, 4, 0], [12, 9, 1]] },
+  pecas: [...SALA_A_PECAS, ...COPA_2],
+  atores: { tiago: [14, 10, 'comer', 3], kenji: [17, 10, 'comer', 1], gerente: [14, 2, 'parado', 2] },
+};
+
+// as células de uma divisória: 'oeste' e 'sul' da sala de reuniões, { h: [linha, c0, c1] } ou { v: [coluna, l0, l1] }
+function celulasDivisoria(defs) {
+  const cel = [];
+  for (let d of defs) {
+    if (d === 'oeste') d = { v: SALA_REUNIAO.oeste };
+    if (d === 'sul') d = { h: SALA_REUNIAO.sul };
+    if (d.v) { const [c, l0, l1] = d.v; for (let l = l0; l <= l1; l++) cel.push([c, l]); }
+    else { const [l, c0, c1] = d.h; for (let c = c0; c <= c1; c++) cel.push([c, l]); }
+  }
+  return cel;
+}
+
+function quadroVariante(id) {
+  const v = VARIANTES[id], cv = document.createElement('canvas'); cv.width = SALA.L * T; cv.height = SALA.A * T;
+  const ctx = cv.getContext('2d');
+  ELENCO = { gerente: 'gerente_blazer', camps: 'tiago' };
+  // o chão e as paredes, como na prévia, com o tapete de cada variante
+  const tile = (nome, c, l, col, lin = 0) => ctx.drawImage(quadro(nome, c, lin).canvas(), col * T, l * T);
+  const base = fundo({ luz: 'dia', hora: 10, relogio: v.relogio ?? 12 });
+  ctx.drawImage(base, 0, 0);
+  for (let l = TAPETE.l0; l <= TAPETE.l1; l++) for (let c = TAPETE.c0; c <= TAPETE.c1; c++) { const h = hash(c, l, 99); tile('carpete', h < 0.06 ? 3 : Math.floor(h * 3), l, c); }
+  if (v.tapete) { const t = v.tapete; for (let l = t.l0; l <= t.l1; l++) for (let c = t.c0; c <= t.c1; c++) ctx.drawImage(quadro('tapete', c === t.c0 ? 0 : c === t.c1 ? 2 : 1, l === t.l0 ? 0 : l === t.l1 ? 2 : 1).canvas(), c * T, l * T); }
+  const o = [];
+  const poe = (spr, col, lin, larg = 1, ordem = 1) => o.push({ spr, x: col * T + larg * T / 2 - spr.w / 2, y: (lin + 1) * T - spr.h, base: (lin + 1) * T, ordem });
+  // a sala de sempre: a placa, a entrada, os cubículos, a bancada, as plantas da esquerda e o banheiro
+  o.push({ spr: placaLinhaComTexto('6cbeb48 28/11'), x: PLACA_LINHA.posicao[0] * T + (PLACA_LINHA.dx || 0), y: (PLACA_LINHA.posicao[1] + 1) * T - 64, base: -1, ordem: 0 });
+  const g = v.atores.gerente, entrando = g && g[0] === PORTA[0] && g[1] >= 12;
+  poe(quadro('porta_entrada', entrando ? 2 : 0), PORTA[0], PORTA[1], 1, 0);
+  poe(quadro('placa_entrada'), PORTA[0] - 1, PORTA[1], 1, 0);
+  poe(quadro('interruptor_alto', 0), PORTA[0] + 1, PORTA[1], 1, 0);
+  for (const k of DIV) { const [c, l] = k.split(',').map(Number); poe(quadro('divisoria', mascara(c, l) % 4, mascara(c, l) >> 2), c, l); }
+  poe(quadro('mesa_dev', v.atores.tiago && v.atores.tiago[2] === 'digitando' ? 2 : 0), 3, 4, 3);
+  poe(quadro('mesa_dev', v.atores.kenji && v.atores.kenji[2] === 'digitando' ? 3 : 0), 3, 8, 3);
+  poe(quadro('mesa_dev', 0), 7, 8, 3);
+  poe(quadro('bancada', 1), 7, 4, 3);
+  BANCADA_ROBOS.forEach((rid, k) => { const [ax, ay] = BANCADA_APOIOS[k]; o.push({ spr: quadro('robo_' + rid, 0, MAPA_ROBO.parado[0]), x: 7 * T + ax - 16, y: 5 * T - 64 + ay - 32, base: 5 * T, ordem: 1 }); });
+  const sentados = Object.values(v.atores).filter(a => a[2] === 'digitando' || a[2] === 'sentado').map(a => a[0] + ',' + a[1]);
+  for (const [c, l] of [[4, 5], [4, 9], [8, 9]]) {
+    if (sentados.includes(c + ',' + l)) { poe(quadro('cadeira', 0), c, l, 1, 0); poe(quadro('cadeira', 1), c, l, 1, 2); } else poe(quadro('cadeira', 2), c, l);
+  }
+  poe(quadro('lixeira'), 5, 5);
+  poe(quadro('planta', 0), 1, 2); poe(quadro('planta', 1), 1, 7);
+  poe(quadro('banheiro', 0), 1, 13, 4);
+  // a zona da direita
+  for (const [nome, f, c, l, larg = 1, ordem = 1] of v.pecas) poe(quadro(nome, f), c, l, larg, ordem);
+  const divisoria = (d) => {
+    const cel = celulasDivisoria(d.celulas), portas = (d.portas || []).map(p => p[1] + ',' + p[2]), lado = (d.portasLado || []).map(p => p[0] + ',' + p[1]);
+    const vaos = (d.vaos || []).map(p => p.join(','));
+    const todas = new Set(cel.map(p => p.join(',')).filter(k => !vaos.includes(k)));
+    const tem = (c, l) => todas.has(c + ',' + l);
+    for (const k of todas) {
+      const [c, l] = k.split(',').map(Number);
+      if (portas.includes(k) || lado.includes(k)) continue;
+      const m = (tem(c, l - 1) ? 1 : 0) | (tem(c + 1, l) ? 2 : 0) | (tem(c, l + 1) ? 4 : 0) | (tem(c - 1, l) ? 8 : 0);
+      poe(quadro(d.tipo === 'alta' ? 'divisoria_alta' : 'divisoria', m % 4, m >> 2), c, l);
+    }
+    for (const [nome, c, l] of d.portas || []) poe(quadro(nome, 0), c, l);
+    for (const [c, l, f = 0] of d.portasLado || []) poe(quadro('porta_lado', f), c, l);
+  };
+  if (v.divisoria) divisoria(v.divisoria);
+  if (v.copa) divisoria(v.copa);
+  // as pessoas
+  for (const [id, a] of Object.entries(v.atores)) {
+    const [c, l, anim, dir, f = 0] = a, spr = quadro(ELENCO[id] || id, f, LIN_ANIM(anim, dir));
+    o.push({ spr, x: c * T + T / 2 - 32, y: l * T + T - 64, base: l * T + T, ordem: 1 });
+  }
+  if (!v.atores.vigia) poe(quadro('vigia', 0, LIN_ANIM('parado', 2)), PORTA[0] + 2, 14);
+  o.sort((a, b) => a.base - b.base || a.ordem - b.ordem);
+  for (const ob of o) ob.spr.pinta(ctx, Math.round(ob.x), Math.round(ob.y));
+  return cv.toDataURL('image/png');
+}
+window.quadroVariante = quadroVariante;
+window.variantes = () => Object.entries(VARIANTES).map(([id, v]) => ({ id, titulo: v.titulo }));
 
 
 // ------------------------------------------------------------ a página

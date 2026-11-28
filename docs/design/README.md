@@ -185,6 +185,30 @@ O quarto pedido da tela: [briefing-tela-4.md](briefing-tela-4.md).
 - **O interruptor não se perdeu:** o mundo ao vivo volta de um snapshot, e os sistemas `OnSessionStart` não rodam na recuperação. O briefing propõe a correção. A arte do interruptor foi refeita, e a folha de ícones ganhou a lâmpada acesa e a apagada.
 - **Os prints** estão em [escritorio-tela/](escritorio-tela/): `menu`, `comandos`, `creditos` e `janelas`.
 
+## A reforma do escritório (28/11)
+
+O pedido de arte de 28/11, a partir do print da tela rodando: [briefing-arte-reforma.md](briefing-arte-reforma.md).
+
+- **Já pode entrar:**
+  - **A placa da versão** vai para o canto de cima à direita, acima da TV.
+  - **A parede de baixo** sobe para a altura do banheiro, com uma porta de verdade, fechada, que abre quando alguém passa. Ao lado ficam a placa do Campsverso, o interruptor na altura da mão e o capacho.
+  - **A janela** mostra São Paulo: as torres da Berrini, a Ponte Estaiada e a Marginal, de dia e de noite.
+- **Para escolher:**
+  - **A sala de reuniões,** no lugar do sofá e dos pufes, em três variações:
+    - A, reunião de frente para a TV;
+    - B, sala de estar com o cantinho;
+    - C, o canto da conversa.
+  - **A copa fechada,** em duas:
+    - 1, como é, com a divisória baixa e a meia porta vaivém;
+    - 2, o bloco único com a sala, de divisória alta.
+- **As peças novas:**
+  - as poltronas de couro vinho, o flip-chart, a mesa de reunião com o viva-voz e a mesa comprida da copa;
+  - a divisória alta (a dos cubículos com vidro em cima);
+  - quatro portas: a de entrada, a da divisória, a de lado e a vaivém.
+
+  São 16 folhas novas, e nenhuma antiga mudou.
+- **As imagens:** [escritorio-arte/previa/reforma/](escritorio-arte/previa/reforma/) (as seis variações na sala inteira) e [escritorio-arte/previa/entrada.gif](escritorio-arte/previa/entrada.gif) (a porta).
+
 ## O estúdio (depois do escritório)
 
 Duas propostas do Claude Design para o estúdio do podcast, guardadas para quando ele chegar (ADR-0055 o põe depois do escritório, sobre a porta de efeitos externos que o escritório constrói).

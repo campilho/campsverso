@@ -136,9 +136,9 @@
       "penumbra": [
         {
           "x": 0,
-          "y": 426,
+          "y": 390,
           "w": 640,
-          "h": 86
+          "h": 122
         },
         {
           "x": 32,
@@ -296,7 +296,7 @@
         ],
         [
           9.5,
-          11.6
+          10.6
         ]
       ],
       "raioPx": 72,
@@ -694,9 +694,11 @@
         "placa"
       ],
       "posicao": [
-        13,
+        16,
         1
       ],
+      "x": 514,
+      "y": 0,
       "texto": {
         "x": 13,
         "y": 14,
@@ -3203,6 +3205,389 @@
         ]
       },
       "nota": "o busto de cada personagem, de frente, para os chips e a conversa da tela: uma coluna por personagem, a linha 0 parada e a 1 piscando; sem fundo (o chip põe a cor)"
+    },
+    "janela_sp_dia": {
+      "arquivo": "janela_sp_dia.png",
+      "grupo": "parede do fundo",
+      "quadro": [
+        32,
+        64
+      ],
+      "colunas": 5,
+      "linhas": 1,
+      "pegada": null,
+      "ancora": [
+        16,
+        64
+      ],
+      "camada": "parede",
+      "quadros": [
+        "comeco",
+        "meio1",
+        "meio2",
+        "meio3",
+        "fim"
+      ],
+      "nota": "a vista da Berrini (28/11): as torres de vidro, a Ponte Estaiada sobre o Pinheiros e a Marginal; cinco módulos sem repetição, nas colunas 7 a 11 da parede"
+    },
+    "janela_sp_noite": {
+      "arquivo": "janela_sp_noite.png",
+      "grupo": "parede do fundo",
+      "quadro": [
+        32,
+        64
+      ],
+      "colunas": 5,
+      "linhas": 1,
+      "pegada": null,
+      "ancora": [
+        16,
+        64
+      ],
+      "camada": "parede",
+      "quadros": [
+        "comeco",
+        "meio1",
+        "meio2",
+        "meio3",
+        "fim"
+      ],
+      "nota": "a mesma vista à noite: as janelas acesas, a ponte iluminada, os faróis na Marginal e as luzes vermelhas no topo das antenas (emissivas)"
+    },
+    "parede_alta": {
+      "arquivo": "parede_alta.png",
+      "grupo": "chão e paredes",
+      "quadro": [
+        32,
+        32
+      ],
+      "colunas": 8,
+      "linhas": 1,
+      "pegada": [
+        1,
+        1
+      ],
+      "ancora": [
+        16,
+        32
+      ],
+      "camada": "chao",
+      "quadros": [
+        "cima (linha 12)",
+        "baixo (linha 13)",
+        "canto esq cima",
+        "canto esq baixo",
+        "canto dir cima",
+        "canto dir baixo",
+        "vão da porta cima",
+        "vão da porta baixo"
+      ],
+      "nota": "a parede de baixo na altura do banheiro (28/11): a face ocupa as linhas 12 e 13 e dá para o corredor; os frisos, o lambri e o rodapé batem com os do banheiro. A linha 12 vira parede, menos o vão da porta"
+    },
+    "porta_entrada": {
+      "arquivo": "porta_entrada.png",
+      "grupo": "parede de baixo",
+      "quadro": [
+        32,
+        64
+      ],
+      "colunas": 3,
+      "linhas": 1,
+      "pegada": [
+        1,
+        1
+      ],
+      "ancora": [
+        16,
+        64
+      ],
+      "camada": "normal",
+      "quadros": [
+        "fechada",
+        "abrindo",
+        "aberta"
+      ],
+      "nota": "a porta da sala (28/11), na coluna 9: a coluna inteira da parede alta, com o batente, a folha de madeira, o visor canelado e a marca; abre para dentro quando alguém chega a um tile dela e fecha depois que passa. Aberta, o vão é transparente e mostra o carpete do vão (parede_alta 6 e 7) e quem passa; a parede em volta cobre quem está do lado de dentro"
+    },
+    "placa_entrada": {
+      "arquivo": "placa_entrada.png",
+      "grupo": "parede de baixo",
+      "quadro": [
+        32,
+        64
+      ],
+      "colunas": 1,
+      "linhas": 1,
+      "pegada": null,
+      "ancora": [
+        16,
+        64
+      ],
+      "camada": "parede",
+      "quadros": [
+        "placa"
+      ],
+      "nota": "a placa do Campsverso, à esquerda da porta (coluna 8, linhas 12 e 13)"
+    },
+    "interruptor_alto": {
+      "arquivo": "interruptor_alto.png",
+      "grupo": "parede de baixo",
+      "quadro": [
+        32,
+        64
+      ],
+      "colunas": 2,
+      "linhas": 1,
+      "pegada": [
+        1,
+        1
+      ],
+      "ancora": [
+        16,
+        64
+      ],
+      "camada": "parede",
+      "quadros": [
+        "apagado",
+        "aceso"
+      ],
+      "nota": "o mesmo interruptor, na parede alta: o espelho na altura da mão (y 20 a 30 da folha); substitui a folha interruptor quando a parede subir"
+    },
+    "capacho": {
+      "arquivo": "capacho.png",
+      "grupo": "parede de baixo",
+      "quadro": [
+        32,
+        32
+      ],
+      "colunas": 1,
+      "linhas": 1,
+      "pegada": null,
+      "ancora": [
+        16,
+        32
+      ],
+      "camada": "chao",
+      "quadros": [
+        "capacho"
+      ],
+      "nota": "o capacho no corredor, na frente da porta (coluna 9, linha 14)"
+    },
+    "poltrona": {
+      "arquivo": "poltrona.png",
+      "grupo": "sala de reuniões",
+      "quadro": [
+        32,
+        64
+      ],
+      "colunas": 4,
+      "linhas": 1,
+      "pegada": [
+        1,
+        1
+      ],
+      "ancora": [
+        16,
+        64
+      ],
+      "camada": "normal",
+      "quadros": [
+        "de costas",
+        "de frente",
+        "virada para a direita",
+        "virada para a esquerda"
+      ],
+      "nota": "a poltrona de couro vinho (28/11), no lugar do sofá e dos pufes. De costas, vai na frente de quem senta, como o sofá: as animações sofa_tv e sofa_jogar servem"
+    },
+    "flipchart": {
+      "arquivo": "flipchart.png",
+      "grupo": "sala de reuniões",
+      "quadro": [
+        32,
+        64
+      ],
+      "colunas": 3,
+      "linhas": 1,
+      "pegada": [
+        1,
+        1
+      ],
+      "ancora": [
+        16,
+        64
+      ],
+      "camada": "normal",
+      "quadros": [
+        "em branco",
+        "o quadro dos pedidos",
+        "um gráfico"
+      ],
+      "nota": "o flip-chart de três pés, com as canetas no apoio"
+    },
+    "mesa_reuniao": {
+      "arquivo": "mesa_reuniao.png",
+      "grupo": "sala de reuniões",
+      "quadro": [
+        64,
+        64
+      ],
+      "colunas": 2,
+      "linhas": 1,
+      "pegada": [
+        2,
+        1
+      ],
+      "ancora": [
+        32,
+        64
+      ],
+      "camada": "normal",
+      "quadros": [
+        "arrumada",
+        "em reunião"
+      ],
+      "nota": "a mesa de reunião para quatro, de madeira, com o viva-voz no meio (o led vermelho aceso quando há reunião)"
+    },
+    "cadeira_copa_costas": {
+      "arquivo": "cadeira_copa_costas.png",
+      "grupo": "copa",
+      "quadro": [
+        32,
+        64
+      ],
+      "colunas": 1,
+      "linhas": 1,
+      "pegada": [
+        1,
+        1
+      ],
+      "ancora": [
+        16,
+        64
+      ],
+      "camada": "normal",
+      "quadros": [
+        "de costas"
+      ],
+      "nota": "a cadeira da copa de costas, para quem senta virado para o norte"
+    },
+    "mesa_copa_grande": {
+      "arquivo": "mesa_copa_grande.png",
+      "grupo": "copa",
+      "quadro": [
+        64,
+        64
+      ],
+      "colunas": 1,
+      "linhas": 1,
+      "pegada": [
+        2,
+        1
+      ],
+      "ancora": [
+        32,
+        64
+      ],
+      "camada": "normal",
+      "quadros": [
+        "com a toalha"
+      ],
+      "nota": "a mesa comprida da copa, com a toalha xadrez e a fruteira"
+    },
+    "divisoria_alta": {
+      "arquivo": "divisoria_alta.png",
+      "grupo": "sala de reuniões",
+      "quadro": [
+        32,
+        96
+      ],
+      "colunas": 4,
+      "linhas": 4,
+      "pegada": [
+        1,
+        1
+      ],
+      "ancora": [
+        16,
+        96
+      ],
+      "camada": "normal",
+      "autotile": "mask4",
+      "nota": "a divisória alta (28/11): a mesma dos cubículos, com uma faixa de vidro em cima (transparente, só o caixilho e um brilho). Autotile pela mesma máscara (N=1, L=2, S=4, O=8): o quadro é (máscara % 4, máscara >> 2)"
+    },
+    "porta_divisoria": {
+      "arquivo": "porta_divisoria.png",
+      "grupo": "sala de reuniões",
+      "quadro": [
+        32,
+        96
+      ],
+      "colunas": 3,
+      "linhas": 1,
+      "pegada": [
+        1,
+        1
+      ],
+      "ancora": [
+        16,
+        96
+      ],
+      "camada": "normal",
+      "quadros": [
+        "fechada",
+        "abrindo",
+        "aberta"
+      ],
+      "nota": "a porta da divisória alta, num trecho leste-oeste; abre quando alguém chega a um tile dela"
+    },
+    "porta_lado": {
+      "arquivo": "porta_lado.png",
+      "grupo": "sala de reuniões",
+      "quadro": [
+        32,
+        96
+      ],
+      "colunas": 2,
+      "linhas": 1,
+      "pegada": [
+        1,
+        1
+      ],
+      "ancora": [
+        16,
+        96
+      ],
+      "camada": "normal",
+      "quadros": [
+        "fechada",
+        "aberta"
+      ],
+      "nota": "a porta num trecho norte-sul da divisória alta: fechada, só a folha vista de cima; aberta, a folha gira para dentro da sala e aparece de frente"
+    },
+    "porta_vaivem": {
+      "arquivo": "porta_vaivem.png",
+      "grupo": "copa",
+      "quadro": [
+        32,
+        64
+      ],
+      "colunas": 3,
+      "linhas": 1,
+      "pegada": [
+        1,
+        1
+      ],
+      "ancora": [
+        16,
+        64
+      ],
+      "camada": "normal",
+      "quadros": [
+        "fechada",
+        "abrindo",
+        "aberta"
+      ],
+      "nota": "a meia porta vaivém da copa, na divisória baixa (a dos cubículos): duas folhas de ripas, da altura da divisória"
     }
   }
 }
