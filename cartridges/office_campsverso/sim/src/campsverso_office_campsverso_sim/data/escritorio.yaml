@@ -50,6 +50,9 @@ robos:
   - nome: briefing
     modulo: tools.robos.briefing
     descricao: Monta o briefing de uma sessão do Claude Code a partir do pedido e das notas da memória.
+  - nome: receita
+    modulo: tools.robos.receita
+    descricao: Confere as versões e exclusões da receita do computador do dev.
 
 # O elenco (ADR-0077): o dev é sempre um LLM ou um script; o humano entra como o gerente. Desde
 # 22/nov (ADR-0092), o dev é o Tiago, e o gerente se chama Camps: o id dele continua `gerente`, a
