@@ -1,0 +1,47 @@
+# A receita do computador do dev do M28: o que se instala, com a versão, e o que fica de fora.
+# As versões são as que o projeto já fixa; `de_onde` diz o arquivo. Onde o projeto não fixa, o
+# `de_onde` diz de onde a versão vem. O robô `tools.robos.receita` confere esta receita contra o
+# repositório: cada versão igual à fixada e nenhum caminho com segredo no que se instala ou se copia.
+
+instalar:
+  - nome: python
+    versao: "3.14"
+    de_onde: .python-version (e o requires-python do pyproject.toml)
+  - nome: uv
+    versao: a mais nova
+    de_onde: o projeto não fixa o uv; vem do instalador oficial da Astral no dia, como no CI (setup-uv sem versão)
+  - nome: node
+    versao: "24.21.0"
+    de_onde: package.json, devEngines.runtime
+  - nome: pnpm
+    versao: "12.11.2"
+    de_onde: package.json, packageManager
+  - nome: nats-server
+    versao: "2.14.8"
+    de_onde: Makefile, NATS_VERSION (o make tools confere o sha256)
+  - nome: claude-code
+    versao: "0.2.187"
+    de_onde: uv.lock, claude-agent-sdk (o Claude Code vem dentro do SDK, ADR-0089)
+  - nome: codex
+    versao: "0.171.0"
+    de_onde: Makefile, CODEX_VERSION (o make tools-maos confere o sha256)
+  - nome: agy
+    versao: "1.5.14"
+    de_onde: Makefile, AGY_VERSION (o make tools-maos confere o sha512)
+
+# O que se copia para a máquina: só o que está no git.
+copiar:
+  - o clone do repositório (git clone do origin)
+
+# O que nunca vai para a máquina do dev.
+fora:
+  - item: .env
+    motivo: as senhas do NATS e as chaves das APIs
+  - item: privado/
+    motivo: os arquivos privados do gerente, fora do repositório
+  - item: data/
+    motivo: os mundos, os arquivos e as corridas desta máquina
+  - item: ~/.ssh
+    motivo: as chaves do usuário
+  - item: login do usuário
+    motivo: o dev entra com uma conta própria, nunca com a do gerente
