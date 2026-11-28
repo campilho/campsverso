@@ -1,6 +1,6 @@
 # ADR-0094 — A organização, o Oráculo e as trocas controladas de componentes (decisões de 27 e 28/nov)
 
-**Status:** aceita (as decisões 1 a 14); as propostas 15 a 19 esperam a resposta do usuário · **Data:** 2026-11-28 · **Marco:** v0.4, fora dos marcos (nenhum código muda com esta ADR)
+**Status:** aceita, com a emenda de 28/nov (as decisões 15 a 19) · **Data:** 2026-11-28 · **Marco:** v0.4, fora dos marcos (nenhum código muda com esta ADR)
 **Altera:** ADR-0077, a regra 3 das regras do escritório (todo LLM é um avatar humano); ADR-0060, decisão 2 (a memória por avatar e por mundo), na direção
 **Complementa:** ADR-0031 e ADR-0053 (as camadas do cartucho e da arte); ADR-0070 (o oráculo da fazenda); ADR-0083 (o supervisor); ADR-0089 e ADR-0093 (as mãos e as versões fixadas)
 
@@ -87,9 +87,11 @@ Em 25/nov o usuário pediu uma reavaliação da arquitetura. Dois assuntos dela 
 
 Não conferidos: as datas de aposentadoria dos modelos, o Antigravity CLI (1.5.14), o uv (0.13.0), o Node e o Python.
 
-### Em aberto: as propostas de 28/nov, cada uma com a recomendação
+### A emenda de 28/nov: o processo em detalhe
 
-15. **As classes de dependência, e a prova que a troca de cada uma pede.** *Recomendação: quatro classes.*
+Propostas no mesmo dia, depois do levantamento, e aceitas pelo usuário como recomendado.
+
+15. **Quatro classes de dependência, cada uma com a prova que a troca pede:**
 
     | Classe | Exemplos | A prova da troca |
     |---|---|---|
@@ -97,10 +99,10 @@ Não conferidos: as datas de aposentadoria dos modelos, o Antigravity CLI (1.5.1
     | B: roda no mundo | `anthropic`, o nats-server, o FastAPI, o Pydantic, o Phaser | o `make check` completo, o `make ui-e2e` e as fitas |
     | C: só no desenvolvimento | o ruff, o pyright, o pytest, o eslint, o vitest, o gerador dos contratos | o `make check` |
     | D: sem número de versão | os modelos, as APIs dos laboratórios, a OpenRouter, o GitHub | a data de aposentadoria no registro; a fita e a prova de conformidade |
-16. **O registro em `docs/arquitetura/dependencias-externas.md`, com um alvo que o confere.** O `make dependencias` lê o que está fixado, compara com o publicado e com os avisos de segurança, e não troca nada. É um robô: não tem modelo. *Recomendação: sim, na primeira revisão.*
-17. **A idade mínima dentro da ferramenta:** `exclude-newer = "7 days"` no uv e `minimumReleaseAge` no pnpm. A regra dos 7 dias deixa de depender de alguém lembrar. *Recomendação: sim.*
-18. **O canal estável do fornecedor, quando existir.** O Claude Code tem um, perto de uma semana atrás do último, que pula as versões com regressão grave: escolhe-se o SDK cujo CLI não passa dele. *Recomendação: sim.*
-19. **Uma primeira janela pequena, entre o M27 e o M28:** o teto no `anthropic`, a linha do `opentelemetry-api` e a idade mínima na ferramenta. Os saltos grandes esperam a revisão da v0.5. *Recomendação: sim.*
+16. **O registro em `docs/arquitetura/dependencias-externas.md`, com um alvo que o confere.** O `make dependencias` lê o que está fixado, compara com o publicado e com os avisos de segurança, e não troca nada. É um robô: não tem modelo. Nasce na primeira revisão.
+17. **A idade mínima dentro da ferramenta:** `exclude-newer = "7 days"` no uv e `minimumReleaseAge` no pnpm. A regra dos 7 dias deixa de depender de alguém lembrar.
+18. **O canal estável do fornecedor, quando existir.** O Claude Code tem um, perto de uma semana atrás do último, que pula as versões com regressão grave: escolhe-se o SDK cujo CLI não passa dele.
+19. **Uma primeira janela pequena, entre o M27 e o M28:** o teto no `anthropic`, a linha do `opentelemetry-api` e a idade mínima na ferramenta. Os saltos grandes esperam a revisão da v0.5.
 
 ## Consequências
 
