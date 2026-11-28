@@ -28,7 +28,7 @@ from campsverso_adapters import (
     load_env,
     load_world,
 )
-from campsverso_codehost.main import reviewer_for
+from campsverso_codehost.main import dev_models, reviewer_for
 from campsverso_codehost.reviewer import ReviewInput, comment_body
 
 
@@ -55,6 +55,12 @@ def choose(models: Sequence[str], wanted: str | None) -> tuple[str, ...]:
     if wanted not in models:
         raise ValueError(f"{wanted} não é um revisor do mundo ({', '.join(models)})")
     return (wanted,)
+
+
+def dev_model(ticket: Mapping[str, Any], dev: object, models: Mapping[str, str]) -> str | None:
+    """O modelo que escreveu a entrega, como o publicador o vê: o da ficha ou o padrão do dev. Um
+    `--model` da mesma família vale: o comentário diz que a família é a mesma."""
+    return str(ticket.get("model") or "") or models.get(str(dev))
 
 
 def find(saved: Mapping[str, Any], pull_request: int) -> tuple[str, Mapping[str, Any]] | None:
@@ -106,6 +112,7 @@ async def run(args: argparse.Namespace) -> int:
         str(ticket.get("acceptance") or ""),
         diff,
         str(item["head"]),
+        dev_model(ticket, item.get("dev"), dev_models(world.minds)),
     )
     try:
         result = await reviewer.review(given)

@@ -19,6 +19,7 @@ from campsverso_codehost.service import (
     PR_OPENED,
     REPORT,
     RETRY_LIMIT,
+    RETURNED,
     CodeHostService,
     ReviewFn,
 )
@@ -46,6 +47,7 @@ def _service(
     forbidden: Sequence[str] = (),
     reviewer: ReviewFn | None = None,
     state: MemoryBlobStore | None = None,
+    dev_models: Mapping[str, str] | None = None,
 ) -> tuple[CodeHostService, InMemoryBus, MemoryTelemetry]:
     bus, telemetry, deliveries = InMemoryBus(), MemoryTelemetry(), MemoryBlobStore()
     deliveries.put(f"{WORLD}/pedido-001/x.patch", b"diff --git a/docs/a.md b/docs/a.md\n")
@@ -62,6 +64,7 @@ def _service(
         SequentialUuid7Ids(),
         telemetry,
         reviewer=reviewer,
+        dev_models=dev_models,
     )
     return service, bus, telemetry
 
@@ -84,14 +87,23 @@ def _event(kind: str, data: dict[str, Any], seq: int) -> dict[str, Any]:
     return {"id": f"ev-{seq}", "type": kind, "cartridge": "office_campsverso", "data": data}
 
 
-async def _deliver(bus: InMemoryBus, title: str = "Busca no código") -> None:
-    created = {
+async def _deliver(
+    bus: InMemoryBus, title: str = "Busca no código", model: str | None = None
+) -> None:
+    created: dict[str, Any] = {
         "ticket_id": "pedido-001",
         "number": 1,
         "title": title,
         "description": "Uma busca.",
         "acceptance": "Acha o texto.",
     }
+    if model is not None:
+        created |= {"harness": "codex", "model": model}
+    await bus.publish(subject(CREATED, WORLD), _event(CREATED, created, 1))
+    await _redeliver(bus, 2)
+
+
+async def _redeliver(bus: InMemoryBus, seq: int) -> None:
     delivered = {
         "ticket_id": "pedido-001",
         "number": 1,
@@ -104,8 +116,7 @@ async def _deliver(bus: InMemoryBus, title: str = "Busca no código") -> None:
             "removed": 0,
         },
     }
-    await bus.publish(subject(CREATED, WORLD), _event(CREATED, created, 1))
-    await bus.publish(subject(DELIVERED, WORLD), _event(DELIVERED, delivered, 2))
+    await bus.publish(subject(DELIVERED, WORLD), _event(DELIVERED, delivered, seq))
 
 
 def _reports(bus: InMemoryBus) -> list[Mapping[str, Any]]:
@@ -252,6 +263,35 @@ async def test_a_entrega_publicada_entra_na_fila_e_a_revisao_vira_comentario() -
     assert service.reviews == []
     assert "codehost.reviewed" in telemetry.events("info")
     assert service.published["pedido-001"]["pull_request"] == 1
+
+
+async def test_o_revisor_sabe_o_modelo_que_escreveu_a_entrega() -> None:
+    """O revisor de outra família com vários devs (ADR-0083; ADR-0093): o modelo da ficha, quando a
+    prancheta ou a devolução o escolheram, ou o padrão do dev que entregou."""
+    host, reviews = MemoryCodeHost(), Reviews()
+    service, bus, _ = _service(host, reviewer=reviews, dev_models={"camps": "gpt-6.2-astra"})
+    await service.start()
+    await _deliver(bus)
+    await service.review_pending()
+    assert reviews.read[-1].dev_model == "gpt-6.2-astra"
+    returned = {
+        "ticket_id": "pedido-001",
+        "number": 1,
+        "by": "gerente",
+        "comment": "Refaça com o Claude Code.",
+        "harness": "claude_code",
+        "model": "claude-opus-5-5",
+    }
+    await bus.publish(subject(RETURNED, WORLD), _event(RETURNED, returned, 3))
+    await _redeliver(bus, 4)
+    await service.review_pending()
+    assert reviews.read[-1].dev_model == "claude-opus-5-5"
+    chosen, bus2, _ = _service(MemoryCodeHost(), reviewer=reviews, dev_models={})
+    await chosen.start()
+    await _deliver(bus2, model="gpt-6.2-astra")
+    await chosen.review_pending()
+    assert reviews.read[-1].dev_model == "gpt-6.2-astra"
+    assert chosen.published["pedido-001"]["dev"] == "camps"
 
 
 async def test_a_revisao_com_palavra_proibida_nao_sai() -> None:

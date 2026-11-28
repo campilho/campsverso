@@ -23,7 +23,7 @@ import functools
 import os
 import signal
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +33,7 @@ from campsverso_adapters import (
     GitHubCodeHost,
     JsonTelemetry,
     MemoryCodeHost,
+    MindSettings,
     NatsBus,
     RecordingModel,
     SystemWallClock,
@@ -84,6 +85,12 @@ class ReviewerPorts:
     async def aclose(self) -> None:
         for inner in self._inner:
             await inner.aclose()
+
+
+def dev_models(minds: Mapping[str, MindSettings]) -> dict[str, str]:
+    """O modelo padrão das mãos de cada dev: o `hands_model` ou, sem ele, o da mente (ADR-0093,
+    decisão 18). É a família que o revisor evita (ADR-0083)."""
+    return {dev: mind.hands_model or mind.model for dev, mind in minds.items()}
 
 
 def reviewer_for(
@@ -174,6 +181,7 @@ async def run(args: argparse.Namespace) -> int:
         reviewer=None if built is None else built[0].review,
         branch_prefix=settings.branch_prefix,
         branch_by_dev=settings.branch_by_dev,
+        dev_models=dev_models(world.minds),
     )
     reviewing: asyncio.Task[int] | None = None
     try:

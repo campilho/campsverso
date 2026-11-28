@@ -3,6 +3,7 @@ fita. As respostas reais da calibração estão em `tests/fixtures/revisor/calib
 
 import json
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +16,9 @@ from campsverso_codehost.reviewer import (
     Reviewer,
     ReviewInput,
     comment_body,
+    family,
     findings_of,
+    for_dev,
     guide_from,
     parse,
     review_request,
@@ -127,6 +130,45 @@ async def test_o_plano_b_revisa_quando_o_a_falha() -> None:
     assert "antes, `a` falhou (timeout)" in comment
     assert "US$ 0,013" in comment
     assert "servido por Google AI Studio" in comment
+
+
+ASTRA, NEON = "openai/gpt-6.2-astra", "google/gemini-4-neon"
+
+
+def test_a_familia_vem_do_prefixo_da_openrouter_ou_do_nome() -> None:
+    assert family(ASTRA) == family("gpt-6.2-astra") == "openai"
+    assert family(NEON) == family("gemini-4-neon") == "google"
+    assert family("claude-opus-5-5") == "anthropic"
+    assert family("modelo-novo") == "modelo-novo"
+    assert for_dev([ASTRA, NEON], "gpt-6.2-astra") == (NEON, ASTRA)
+    assert for_dev([ASTRA, NEON], "claude-opus-5-5") == (ASTRA, NEON)
+    assert for_dev([ASTRA, NEON], None) == (ASTRA, NEON)
+
+
+async def test_a_entrega_de_um_dev_da_openai_vai_primeiro_a_outra_familia() -> None:
+    """O Kenji programa com o Astra (ADR-0093): o revisor dele é o Gemini; o do Tiago, o Astra."""
+    astra, neon = Scripted(GOOD), Scripted(GOOD)
+    reviewer = _reviewer({ASTRA: astra, NEON: neon}, [ASTRA, NEON])
+    kenji = replace(ITEM, dev_model="gpt-6.2-astra")
+    review = await reviewer.review(kenji)
+    assert review is not None
+    assert review.model == NEON
+    assert astra.requests == []
+    assert "O revisor é de outra família" in comment_body(review, kenji)
+    tiago = await reviewer.review(replace(ITEM, dev_model="claude-opus-5-5"))
+    assert tiago is not None
+    assert tiago.model == ASTRA
+
+
+async def test_sem_outra_familia_a_mesma_revisa_e_o_comentario_diz() -> None:
+    reviewer = _reviewer({ASTRA: Scripted(GOOD), NEON: Scripted(None)}, [ASTRA, NEON])
+    kenji = replace(ITEM, dev_model="gpt-6.2-astra")
+    review = await reviewer.review(kenji)
+    assert review is not None
+    assert (review.model, review.failed) == (ASTRA, ((NEON, "server"),))
+    comment = comment_body(review, kenji)
+    assert "é da mesma família do modelo do dev" in comment
+    assert "de outra família" not in comment
 
 
 async def test_sem_resposta_de_nenhum_nao_ha_revisao() -> None:

@@ -11,6 +11,11 @@ onde tropeçar (o Gemini desistiu no M21 numa chamada com ferramentas). Os model
 plano A revisa; se a chamada falhar, o mesmo pedido vai ao plano B, e o comentário diz quem
 revisou e quem falhou.
 
+Com vários devs (ADR-0093), "outra família" é a do modelo que escreveu a entrega: o Kenji programa
+com o GPT-6.2 Astra, e a revisão dele vai primeiro aos modelos que não são da OpenAI. Os da mesma
+família ficam de reserva, para um mundo sem outra ou com ela fora do ar, e o comentário diz que a
+família é a mesma.
+
 As regras do repositório são as seções do `CLAUDE.md` que valem para um diff (os princípios, as
 convenções e o "nunca faça") e a lista da constituição, o que o dev nunca muda. A lista de
 palavras proibidas nunca vai ao modelo: ela é privada. A revisão do publicador já a conferiu no
@@ -33,6 +38,8 @@ GUIDE_SECTIONS = ("Princípios inegociáveis", "Convenções", "Nunca faça")
 MAX_DIFF_CHARS = 150_000  # uns 40 mil tokens; o resto do diff fica de fora, com um aviso
 MAX_TOKENS = 12_000  # o raciocínio e a revisão
 EFFORT: Effort = "medium"
+# A família de um modelo sem o prefixo da OpenRouter, pelo começo do nome (o das mãos e o da mente).
+NAME_FAMILIES = (("claude", "anthropic"), ("gpt", "openai"), ("gemini", "google"))
 
 _VERDICT_LINE = re.compile(r"^\W*veredito\W*:?\W*(mesclar|conferir|devolver)\b", re.IGNORECASE)
 _FINDING_LINE = re.compile(r"^\s*\d+\.\s+\W*(grave|m[ée]dia|leve)\b", re.IGNORECASE)
@@ -79,6 +86,7 @@ class ReviewInput:
     acceptance: str
     diff: str
     head: str
+    dev_model: str | None = None  # o modelo que escreveu a entrega; None quando não se sabe
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,6 +103,29 @@ class Review:
     prompt_sha256: str
     failed: tuple[tuple[str, str], ...] = ()  # quem falhou antes: (modelo, tipo do erro)
     raw: str = ""  # a resposta inteira, como veio (a calibração a guarda)
+
+
+def family(model: str) -> str:
+    """O laboratório de um modelo: o prefixo da OpenRouter (`openai/gpt-6.2-astra`) ou o começo do
+    nome (`claude-opus-5-5`, `gpt-6.2-astra`); um nome desconhecido é a própria família."""
+    if "/" in model:
+        return model.split("/", 1)[0].lower()
+    name = model.lower()
+    for prefix, lab in NAME_FAMILIES:
+        if name.startswith(prefix):
+            return lab
+    return name
+
+
+def same_family(model: str, dev_model: str | None) -> bool:
+    return dev_model is not None and family(model) == family(dev_model)
+
+
+def for_dev(models: Sequence[str], dev_model: str | None) -> tuple[str, ...]:
+    """Os revisores na ordem do mundo, os de outra família que a do dev primeiro; os da mesma
+    ficam de reserva."""
+    kin = tuple(m for m in models if same_family(m, dev_model))
+    return (*(m for m in models if m not in kin), *kin)
 
 
 def guide_from(claude_md: str, sections: Sequence[str] = GUIDE_SECTIONS) -> str:
@@ -205,9 +236,9 @@ class Reviewer:
         )
 
     async def review(self, item: ReviewInput) -> Review | None:
-        """A revisão do primeiro que responder; None quando todos falham."""
+        """A revisão do primeiro de outra família que responder; None quando todos falham."""
         failed: list[tuple[str, str]] = []
-        for model in self.models:
+        for model in for_dev(self.models, item.dev_model):
             request = self.request(model, item)
             try:
                 response = await self._ports(model).complete(request)
@@ -249,9 +280,14 @@ def comment_body(review: Review, item: ReviewInput) -> str:
         notes.append("resposta reproduzida da fita, sem custo")
     elif review.cost_usd is not None:
         notes.append(_money(review.cost_usd))
+    kin = (
+        "é da mesma família do modelo do dev, porque nenhum de outra respondeu,"
+        if same_family(review.model, item.dev_model)
+        else "é de outra família"
+    )
     footer = (
         "; ".join(notes)
-        + ". O revisor é de outra família e só aconselha: quem decide é o gerente, mesclando ou "
+        + f". O revisor {kin} e só aconselha: quem decide é o gerente, mesclando ou "
         "devolvendo o pedido no quadro (ADR-0083)."
     )
     return "\n".join(

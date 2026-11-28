@@ -26,7 +26,7 @@ comentário passa pela lista de palavras proibidas antes de sair, e não chega a
 
 import json
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import Any, cast
 
 from campsverso_codehost.reviewer import Review, ReviewInput, comment_body
@@ -50,6 +50,7 @@ PR_OPENED = "campsverso.office.ticket.pr_opened.v1"
 PR_UPDATED = "campsverso.office.ticket.pr_updated.v1"
 PR_MERGED = "campsverso.office.ticket.pr_merged.v1"
 PR_CLOSED = "campsverso.office.ticket.pr_closed.v1"
+RETURNED = "campsverso.office.ticket.returned.v2"
 RETRY_LIMIT = 60  # com a volta do vigia de 60 s, uma hora de tentativas
 REPORT = "campsverso.cmd.office.pull_request.report.v1"
 ACTOR = "system/codehost"
@@ -79,6 +80,7 @@ class Ticket:
     title: str
     description: str
     acceptance: str
+    model: str | None = None  # o modelo das mãos que a prancheta ou a devolução escolheram
 
 
 def branch_of(number: int, prefix: str = "dev/", dev: str | None = None) -> str:
@@ -105,6 +107,7 @@ class CodeHostService:
         reviewer: ReviewFn | None = None,
         branch_prefix: str = "dev/",
         branch_by_dev: bool = False,
+        dev_models: Mapping[str, str] | None = None,
     ) -> None:
         self._worldid = worldid
         self._bus = bus
@@ -120,6 +123,9 @@ class CodeHostService:
         self._reviewer = reviewer
         self._branch_prefix = branch_prefix
         self._branch_by_dev = branch_by_dev
+        # O modelo padrão das mãos de cada dev (o arquivo do mundo): sem a escolha da prancheta, é
+        # ele que escreve a entrega, e o revisor é de outra família (ADR-0083; ADR-0093).
+        self._dev_models = dict(dev_models or {})
         self._key = f"{worldid}/codehost.json"
         self.tickets: dict[str, Ticket] = {}
         self.open: dict[str, OpenPullRequest] = {}
@@ -195,7 +201,10 @@ class CodeHostService:
                 str(data["title"]),
                 str(data.get("description") or ""),
                 str(data.get("acceptance") or ""),
+                str(data["model"]) if data.get("model") else None,
             )
+        elif kind == RETURNED and data.get("model") and ticket_id in self.tickets:
+            self.tickets[ticket_id] = replace(self.tickets[ticket_id], model=str(data["model"]))
         elif kind == PR_OPENED:
             self.open[ticket_id] = OpenPullRequest(
                 int(data["pull_request"]),
@@ -231,7 +240,8 @@ class CodeHostService:
                 "codehost.refused", ticket_id=ticket_id, number=number, reasons=reasons
             )
             return
-        dev = str(data.get("by") or "dev") if self._branch_by_dev else None
+        by = str(data["by"]) if data.get("by") else None
+        dev = (by or "dev") if self._branch_by_dev else None
         branch = branch_of(number, self._branch_prefix, dev)
         known = self.open.get(ticket_id)
         try:
@@ -248,7 +258,7 @@ class CodeHostService:
             if known is not None:  # o pedido devolvido e refeito: o PR acompanha o ramo
                 known.head = head
                 await self._report(ticket_id, known.pull_request, "updated", {"head": head}, cause)
-                self._queue_review(ticket_id, known.pull_request, head, str(patch["ref"]))
+                self._queue_review(ticket_id, known.pull_request, head, str(patch["ref"]), by)
                 return
             pull = await self._host.open_pull_request(branch, title, body)
         except CodeHostError as error:
@@ -273,7 +283,7 @@ class CodeHostService:
         )
         opened = {"url": pull.url, "branch": pull.branch, "head": pull.head}
         await self._report(ticket_id, pull.number, "opened", opened, cause)
-        self._queue_review(ticket_id, pull.number, pull.head, str(patch["ref"]))
+        self._queue_review(ticket_id, pull.number, pull.head, str(patch["ref"]), by)
 
     def _has_forbidden(self, text: str) -> bool:
         lowered = text.lower()
@@ -281,15 +291,20 @@ class CodeHostService:
 
     # ------------------------------------------------------------------ o revisor
 
-    def _queue_review(self, ticket_id: str, pull_request: int, head: str, ref: str) -> None:
+    def _queue_review(
+        self, ticket_id: str, pull_request: int, head: str, ref: str, dev: str | None
+    ) -> None:
         """Põe a entrega na fila do revisor; um topo novo do mesmo PR toma o lugar do antigo."""
-        self.published[ticket_id] = {"pull_request": pull_request, "head": head, "ref": ref}
+        item = {"pull_request": pull_request, "head": head, "ref": ref, "dev": dev}
+        self.published[ticket_id] = item
         if self._reviewer is None:
             return
         self.reviews = [r for r in self.reviews if r["pull_request"] != pull_request]
-        self.reviews.append(
-            {"ticket_id": ticket_id, "pull_request": pull_request, "head": head, "ref": ref}
-        )
+        self.reviews.append({"ticket_id": ticket_id, **item})
+
+    def dev_model(self, ticket_id: str, dev: object) -> str | None:
+        """O modelo que escreveu a entrega: o da ficha, ou o padrão do dev que entregou."""
+        return self._ticket(ticket_id).model or self._dev_models.get(str(dev))
 
     async def review_pending(self) -> int:
         """Revisa a fila, um PR por vez, e comenta cada revisão. Devolve quantas saíram da fila.
@@ -316,6 +331,7 @@ class CodeHostService:
                     ticket.acceptance,
                     diff,
                     str(item["head"]),
+                    self.dev_model(str(item["ticket_id"]), item.get("dev")),
                 )
                 result = await self._reviewer(given)
                 if result is not None:
