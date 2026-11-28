@@ -56,6 +56,33 @@ A memória começa limpa em cada corrida, e o teto é o mesmo, US$ 5 por corrida
 
 A primeira corrida do Codex acabou em 11 s, sem passo e sem dizer nada. Com o `PASTA=` relativo, o harness rodava com o diretório no espaço e não achava o perfil do cercado, e a casa dele ficava relativa ao espaço. O motor das mãos de fora e o Claude Code passaram a resolver os dois caminhos, e a saída de erro do harness ficou num `.stderr` ao lado da conversa. A corrida falha (US$ 0,01, só a mente) ficou em `data/maos/falhas/`.
 
+## A criação: o "Para todos" de 28/nov
+
+A comparação ao vivo. O gerente escreveu no escritório vivo (o mundo 03) o pedido da receita do computador do dev, "Para todos" (o plano do M27, §12), e o quadro fez uma ficha para cada dev: o pedido 1 para o Kenji, com o Codex e o Astra, e o pedido 2 para o Tiago, com o Claude Code e o Opus 5.5, os sistemas padrão de cada um. A memória dos dois vinha do mundo 03, desde 24/nov.
+
+| | Kenji (pedido 1, PR #6) | Tiago (pedido 2, PR #7) |
+|---|---|---|
+| Sistema | Codex com o GPT-6.2 Astra | Claude Code com o Opus 5.5 |
+| Primeira entrega | 34 passos, US$ 1,05, 2,9 min de trabalho | 24 passos, US$ 0,53, 7,4 min de trabalho |
+| O patch | 6 arquivos, +175 −1 | 6 arquivos, +290 −2 |
+| As ferramentas | 41 comandos e 15 mudanças de arquivo, nas duas sessões | Bash 16, Write 4, Edit 2, Grep 1, anotar 1 |
+| A revisão automática | o Astra: devolva (1 grave) | o Astra: devolva (2 graves e 4 médias) |
+| O CI do PR | vermelho, só a fita do escritório | vermelho, só a fita do escritório |
+| A devolução | uma, com três ajustes | nenhuma |
+| A segunda entrega | 22 passos, US$ 0,64, 1,5 min; 3 arquivos, +207 | — |
+| O fim | CI verde, mesclado às 15:47 | aberto, como dado |
+
+**O que se vê:**
+- **Os dois erraram a versão do Claude Code do mesmo jeito.** Puseram a do SDK (0.2.187), que é a que o `uv.lock` fixa, e não a do programa que ele traz (2.1.330, no `_cli_version.py` do pacote). Nenhum dos dois abriu o pacote instalado para conferir.
+- **Os dois registraram o robô na bancada do escritório** (o `escritorio.yaml`), sem o pedido pedir. O registro entra no pedido que a mente do dev manda ao modelo, e a fita da manhã do escritório deixou de bater. Nenhum dos dois tinha como ver: o check da oficina deixa de fora os testes de ponta a ponta (`tests/e2e`).
+- **Nenhum dos dois chamou o testador.** O Kenji rodou os testes pelo terminal; o Tiago, pelo Bash.
+- **A entrega do Kenji era mais enxuta e acertava mais no que importava:** a busca por segredos comparava pedaço por pedaço do caminho, e pegava o `privado` sem a barra, que a do Tiago deixava passar.
+- **A volta do Kenji foi rápida e precisa:** os três ajustes da devolução em 66 segundos, com um teste para o erro da versão.
+- **O revisor do Kenji foi da família dele.** O Astra revisou a entrega do Astra, e o comentário dizia "de outra família". Na segunda opinião, pedida à mão, o Gemini achou o `resolve()` que entrou na devolução. O conserto escolhe o revisor pela família do modelo do dev.
+- **O custo da criação foi de uns US$ 2,50:** as três sessões dos devs (US$ 2,22) e as quatro revisões (uns US$ 0,30).
+
+**A lacuna:** no "Para todos", mesclar uma entrega não resolve as outras, e fechar o PR sem mesclar devolve o pedido ao dev. O pedido 2 ficou "entregue", com o PR #7 aberto. A ação de arquivar tem plano próprio (`docs/planos/m27-arquivar-o-pedido.md`).
+
 ## Onde estão os dados
 
 - **Fora do git, em `data/maos/20261122/`:** as corridas 1 a 7 do M26 e as 8 a 10 do M27, cada uma com o resultado, os fatos, o patch, as fitas e a conversa inteira de cada sessão (`maos/pedido-001/codex-*.jsonl`).
