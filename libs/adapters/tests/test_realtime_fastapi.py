@@ -217,3 +217,42 @@ async def test_o_aviso_do_supervisor_entra_por_post_local(server: str) -> None:
     assert NOTICES == [{"kind": "troca", "text": "agora"}]
     assert await asyncio.to_thread(post, {"kind": "outro", "text": "x"}) == 422
     assert await asyncio.to_thread(post, ["não", "é", "objeto"]) == 422
+
+
+async def test_a_pagina_de_um_navegador_nao_manda_o_aviso(server: str) -> None:
+    """O navegador desta máquina chega de 127.0.0.1 como o supervisor, com a página de qualquer
+    site. O aviso não entra com `Origin`, nem sem o tipo JSON, que outro site não manda."""
+
+    def post(headers: Mapping[str, str]) -> int:
+        request = urllib.request.Request(
+            f"http://{server}/aviso",
+            data=json.dumps({"kind": "troca", "text": "de outro site"}).encode(),
+            headers=dict(headers),
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=5) as response:
+                return response.status
+        except urllib.error.HTTPError as error:
+            return error.code
+
+    NOTICES.clear()
+    port = server.split(":")[1]
+    for headers in (
+        # O que a página de outro site consegue mandar: texto simples, com a origem dela.
+        {"Content-Type": "text/plain", "Origin": "https://evil.example"},
+        {"Content-Type": "application/json", "Origin": "https://evil.example"},
+        # Um nome que aponta para 127.0.0.1 (DNS rebinding) e uma página sem origem.
+        {"Content-Type": "application/json", "Origin": f"http://evil.example:{port}"},
+        {"Content-Type": "application/json", "Origin": "null"},
+        # A tela do próprio escritório também não é o supervisor.
+        {"Content-Type": "application/json", "Origin": f"http://127.0.0.1:{port}"},
+        # Sem `Origin`, o tipo ainda separa: um formulário não manda JSON.
+        {"Content-Type": "text/plain"},
+        {"Content-Type": "application/x-www-form-urlencoded"},
+    ):
+        assert await asyncio.to_thread(post, headers) == 403, headers
+    assert NOTICES == []
+    # O supervisor manda JSON, com ou sem o conjunto de caracteres, e sem `Origin`.
+    assert await asyncio.to_thread(post, {"Content-Type": "application/json; charset=utf-8"}) == 200
+    assert len(NOTICES) == 1

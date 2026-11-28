@@ -199,7 +199,17 @@ class FastApiRealtime:
         async def notice(request: Request) -> dict[str, Any]:  # pyright: ignore[reportUnusedFunction]
             # Só da própria máquina: quem avisa é o supervisor, ao lado do gateway.
             client = request.client.host if request.client is not None else ""
-            if self._notice is None or client not in ("127.0.0.1", "::1", "localhost"):
+            # O navegador desta máquina também chega de 127.0.0.1, com a página de qualquer site.
+            # Duas travas o separam do supervisor: o navegador manda `Origin` em todo POST, e a
+            # página de outro site não consegue mandar JSON sem a permissão que o gateway não dá.
+            browser = "origin" in request.headers
+            media = request.headers.get("content-type", "").split(";")[0].strip().lower()
+            if (
+                self._notice is None
+                or client not in ("127.0.0.1", "::1", "localhost")
+                or browser
+                or media != "application/json"
+            ):
                 raise HTTPException(status_code=403, detail="o aviso vem só do supervisor local")
             body = await request.json()
             if not isinstance(body, dict):
