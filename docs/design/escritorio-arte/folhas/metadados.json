@@ -3431,7 +3431,7 @@
         64,
         64
       ],
-      "colunas": 2,
+      "colunas": 4,
       "linhas": 1,
       "pegada": [
         2,
@@ -3444,9 +3444,83 @@
       "camada": "normal",
       "quadros": [
         "arrumada",
-        "em reunião"
+        "em reunião",
+        "com o retroprojetor",
+        "com o retroprojetor ligado"
       ],
-      "nota": "a mesa de reunião para quatro, de madeira, com o viva-voz no meio (o led vermelho aceso quando há reunião)"
+      "nota": "a mesa de reunião para quatro, de madeira: com o viva-voz no meio (0 e 1) ou com o retroprojetor virado para a tela (2 e 3; ligado, o vidro acende e o led âmbar é emissivo)"
+    },
+    "tela_projecao": {
+      "arquivo": "tela_projecao.png",
+      "grupo": "sala de reuniões",
+      "quadro": [
+        64,
+        64
+      ],
+      "colunas": 3,
+      "linhas": 1,
+      "pegada": [
+        2,
+        1
+      ],
+      "ancora": [
+        32,
+        64
+      ],
+      "camada": "parede",
+      "quadros": [
+        "recolhida",
+        "aberta",
+        "com o slide"
+      ],
+      "nota": "a tela de projeção presa na parede do fundo (29/11), dois tiles: o estojo no alto e a lona até perto do lambri; com o slide quando o retroprojetor está ligado"
+    },
+    "sofa_dois": {
+      "arquivo": "sofa_dois.png",
+      "grupo": "sala de reuniões",
+      "quadro": [
+        64,
+        64
+      ],
+      "colunas": 1,
+      "linhas": 1,
+      "pegada": [
+        2,
+        1
+      ],
+      "ancora": [
+        32,
+        64
+      ],
+      "camada": "normal",
+      "quadros": [
+        "de costas"
+      ],
+      "nota": "o sofá de dois lugares, de costas, virado para a TV (29/11): o mesmo verde do sofá grande; vai na frente de quem senta (sofa_tv e sofa_jogar)"
+    },
+    "mesinha_abajur": {
+      "arquivo": "mesinha_abajur.png",
+      "grupo": "sala de reuniões",
+      "quadro": [
+        32,
+        64
+      ],
+      "colunas": 2,
+      "linhas": 1,
+      "pegada": [
+        1,
+        1
+      ],
+      "ancora": [
+        16,
+        64
+      ],
+      "camada": "normal",
+      "quadros": [
+        "apagado",
+        "aceso"
+      ],
+      "nota": "a mesinha de canto com o abajur, ao lado do sofá de dois lugares"
     },
     "cadeira_copa_costas": {
       "arquivo": "cadeira_copa_costas.png",

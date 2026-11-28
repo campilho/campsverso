@@ -3716,12 +3716,81 @@ function mesaReuniao(f) {
   for (const x of [5, 56]) s.r(x, 49, 3, 10, 'madEsc').vl(x, 49, 58, 'mad');      // os pés
   s.r(30, 49, 4, 6, 'madMEsc');                                                  // a caixa da tomada, embaixo
   s.contorno();
-  s.cola(item(14, 8, o => { o.r(1, 2, 12, 5, 'grafite').r(4, 1, 6, 2, 'grafite').hl(2, 11, 2, 'cinzaEsc').p(6, 4, 'ledVerm').p(4, 4, 'cinzaEsc').p(9, 4, 'cinzaEsc'); }), 25, 33);   // o viva-voz
+  if (f < 2) s.cola(item(14, 8, o => { o.r(1, 2, 12, 5, 'grafite').r(4, 1, 6, 2, 'grafite').hl(2, 11, 2, 'cinzaEsc').p(6, 4, 'ledVerm').p(4, 4, 'cinzaEsc').p(9, 4, 'cinzaEsc'); }), 25, 33);   // o viva-voz
+  if (f >= 2) return mesaRetro(s, f === 3);
   if (f === 1) {
     s.cola(item(12, 8, o => { o.r(1, 1, 10, 6, 'branco').hl(2, 8, 3, 'cinzaCl').hl(2, 6, 5, 'cinzaCl'); }), 6, 33);          // os papéis
     s.cola(item(14, 12, o => { o.r(1, 1, 12, 7, 'cinzaEsc').r(2, 2, 10, 5, 'telaFundo').hl(3, 7, 3, 'telaTexto').hl(3, 9, 5, 'telaTexto').r(1, 8, 12, 3, 'cinzaCl'); }), 44, 30);   // o notebook
     for (const x of [18, 41]) s.cola(item(5, 6, o => o.r(1, 1, 3, 4, 'branco').p(2, 1, 'cabEsc')), x, 36);                   // os cafezinhos
   }
+  return s;
+}
+
+// o retroprojetor na mesa (29/11): a caixa com o vidro, o braço e a cabeça com o espelho, virada para a tela;
+// ligado, o vidro acende com a transparência em cima. Os papéis e as transparências ao lado.
+function mesaRetro(s, ligado) {
+  s.cola(item(22, 26, o => {
+    o.r(2, 15, 18, 9, 'cinzaCl').hl(2, 19, 15, 'branco').hl(2, 19, 23, 'cinza').vl(19, 16, 23, 'cinza');      // a caixa
+    o.r(4, 16, 14, 4, ligado ? 'amareloCl' : 'grafite').hl(4, 17, 16, ligado ? 'branco' : 'cinzaEsc');          // o vidro
+    if (ligado) o.hl(6, 13, 18, 'azulCl').hl(6, 10, 19, 'vermCl');                                             // a transparência
+    for (const y of [21, 22]) o.hl(5, 9, y, 'cinza');                                                           // a grade do ventilador
+    o.p(16, 21, ligado ? 'ledAmbar' : 'cinzaEsc');
+    o.r(10, 4, 2, 11, 'grafite').vl(10, 4, 14, 'cinzaEsc');                                                     // o braço
+    o.r(7, 1, 8, 4, 'grafite').hl(7, 14, 1, 'cinzaEsc').r(9, 4, 4, 1, ligado ? 'ceuCl' : 'grafiteEsc');        // a cabeça, com a lente
+  }), 21, 12);
+  s.cola(item(10, 8, o => { o.r(1, 1, 8, 6, 'branco').hl(2, 7, 3, 'cinzaCl').r(2, 5, 3, 1, 'azulCl'); }), 6, 34);   // as transparências
+  s.cola(item(10, 8, o => { o.r(1, 1, 8, 6, 'branco').hl(2, 6, 3, 'cinzaCl').hl(2, 5, 5, 'cinzaCl'); }), 47, 34);  // o bloco
+  s.cola(item(5, 6, o => o.r(1, 1, 3, 4, 'branco').p(2, 1, 'cabEsc')), 41, 36);                                     // o cafezinho
+  return s;
+}
+
+// ---- a tela de projeção na parede (64 × 64, dois tiles da parede do fundo): o estojo no alto e a lona
+// branca puxada até perto do lambri. f 0 recolhida, 1 aberta, 2 com o slide do retroprojetor (o trapézio
+// mais largo em cima, como a luz chega numa tela de verdade)
+function telaProjecao(f) {
+  const s = new Spr(64, 64), p = new Spr(64, 64);
+  p.r(3, 8, 58, 4, 'grafite').hl(3, 60, 8, 'cinzaEsc').r(1, 8, 2, 4, 'grafiteEsc').r(61, 8, 2, 4, 'grafiteEsc');   // o estojo
+  if (f === 0) p.r(30, 12, 4, 2, 'grafiteEsc').p(31, 14, 'cinzaEsc');
+  else {
+    p.r(6, 12, 52, 36, 'branco').vl(6, 12, 47, 'cremeCl').vl(57, 12, 47, 'cinzaCl');                               // a lona
+    p.r(5, 48, 54, 2, 'grafite').r(30, 50, 4, 2, 'grafiteEsc');                                                   // a barra e o puxador
+    if (f === 2) {
+      // o slide: um trapézio claro, com o título, três tópicos e o gráfico de barras
+      for (let y = 15; y <= 44; y++) { const k = Math.round((44 - y) / 10); p.hl(10 - k, 53 + k, y, 'cremeCl'); }
+      p.hl(14, 34, 18, 'azulEsc').hl(14, 26, 19, 'azul');
+      for (const y of [24, 29, 34]) p.p(14, y, 'vermCl').hl(17, 30, y, 'cinza');
+      p.vl(38, 24, 40, 'grafite').hl(38, 50, 40, 'grafite');
+      for (const [x, h, c] of [[40, 5, 'azul'], [43, 8, 'azul'], [46, 12, 'verde']]) p.r(x, 40 - h, 2, h, c);
+    }
+  }
+  p.contorno();
+  if (f > 0) s.vl(60, 13, 49, 'begeSomb').hl(8, 60, 50, 'begeSomb');                                          // a sombra na parede
+  return s.cola(p);
+}
+
+// ---- o sofá de dois lugares, de costas, virado para a TV (64 × 64, pegada 2 × 1): o mesmo verde, menor
+function sofaDois() {
+  const s = new Spr(64, 64);
+  s.r(1, 46, 62, 13, 'verdeEsc').hl(1, 62, 46, 'verde');
+  s.r(4, 28, 56, 19, 'verde').hl(5, 58, 28, 'verdeCl').hl(4, 59, 29, 'verdeCl').apaga(4, 28).apaga(59, 28);
+  s.vl(32, 30, 46, 'verdeEsc');
+  s.pts([[18, 37], [46, 37]], 'verdeEsc');
+  for (const x0 of [1, 54]) { s.r(x0, 34, 9, 23, 'verde').hl(x0 + 1, x0 + 7, 34, 'verdeCl').vl(x0 === 1 ? 1 : 62, 35, 56, 'verdeEsc'); }
+  s.r(4, 59, 3, 3, 'madMEsc').r(57, 59, 3, 3, 'madMEsc');
+  return s.contorno();
+}
+
+// ---- a mesinha de canto com o abajur (32 × 64): f 0 apagado, 1 aceso
+function mesinhaAbajur(f) {
+  const s = new Spr(32, 64);
+  s.r(7, 40, 18, 5, 'madCl').hl(7, 24, 40, 'amareloCl').hl(7, 24, 44, 'mad');                 // o tampo
+  s.r(8, 45, 16, 6, 'mad').r(10, 46, 12, 4, 'madEsc').p(16, 48, 'amarelo');                   // a gaveta
+  s.vl(8, 51, 58, 'madEsc').vl(23, 51, 58, 'madEsc');
+  s.r(14, 33, 4, 7, 'madEsc').r(13, 38, 6, 2, 'madMEsc');                                      // o pé do abajur
+  for (let y = 22; y <= 32; y++) { const k = Math.round((y - 22) / 3); s.hl(12 - k, 19 + k, y, f ? 'amareloCl' : 'cremeCl'); }   // a cúpula
+  s.hl(9, 22, 32, f ? 'amarelo' : 'creme');
+  s.contorno();
+  if (f) s.pts([[16, 34], [10, 35], [22, 35]], 'amareloCl');
   return s;
 }
 
@@ -3857,8 +3926,15 @@ FOLHAS.push(
     desenha: c => poltrona(c) },
   { nome: 'flipchart', grupo: 'sala de reuniões', q: [32, 64], col: 3, lin: 1, pegada: [1, 1], ancora: [16, 64], camada: 'normal',
     quadros: ['em branco', 'o quadro dos pedidos', 'um gráfico'], nota: 'o flip-chart de três pés, com as canetas no apoio', desenha: c => flipchart(c) },
-  { nome: 'mesa_reuniao', grupo: 'sala de reuniões', q: [64, 64], col: 2, lin: 1, pegada: [2, 1], ancora: [32, 64], camada: 'normal',
-    quadros: ['arrumada', 'em reunião'], nota: 'a mesa de reunião para quatro, de madeira, com o viva-voz no meio (o led vermelho aceso quando há reunião)', desenha: c => mesaReuniao(c) },
+  { nome: 'mesa_reuniao', grupo: 'sala de reuniões', q: [64, 64], col: 4, lin: 1, pegada: [2, 1], ancora: [32, 64], camada: 'normal',
+    quadros: ['arrumada', 'em reunião', 'com o retroprojetor', 'com o retroprojetor ligado'],
+    nota: 'a mesa de reunião para quatro, de madeira: com o viva-voz no meio (0 e 1) ou com o retroprojetor virado para a tela (2 e 3; ligado, o vidro acende e o led âmbar é emissivo)', desenha: c => mesaReuniao(c) },
+  { nome: 'tela_projecao', grupo: 'sala de reuniões', q: [64, 64], col: 3, lin: 1, pegada: [2, 1], ancora: [32, 64], camada: 'parede',
+    quadros: ['recolhida', 'aberta', 'com o slide'], nota: 'a tela de projeção presa na parede do fundo (29/11), dois tiles: o estojo no alto e a lona até perto do lambri; com o slide quando o retroprojetor está ligado', desenha: c => telaProjecao(c) },
+  { nome: 'sofa_dois', grupo: 'sala de reuniões', q: [64, 64], col: 1, lin: 1, pegada: [2, 1], ancora: [32, 64], camada: 'normal',
+    quadros: ['de costas'], nota: 'o sofá de dois lugares, de costas, virado para a TV (29/11): o mesmo verde do sofá grande; vai na frente de quem senta (sofa_tv e sofa_jogar)', desenha: () => sofaDois() },
+  { nome: 'mesinha_abajur', grupo: 'sala de reuniões', q: [32, 64], col: 2, lin: 1, pegada: [1, 1], ancora: [16, 64], camada: 'normal',
+    quadros: ['apagado', 'aceso'], nota: 'a mesinha de canto com o abajur, ao lado do sofá de dois lugares', desenha: c => mesinhaAbajur(c) },
   { nome: 'cadeira_copa_costas', grupo: 'copa', q: [32, 64], col: 1, lin: 1, pegada: [1, 1], ancora: [16, 64], camada: 'normal',
     quadros: ['de costas'], nota: 'a cadeira da copa de costas, para quem senta virado para o norte', desenha: () => cadeiraCopaCostas() },
   { nome: 'mesa_copa_grande', grupo: 'copa', q: [64, 64], col: 1, lin: 1, pegada: [2, 1], ancora: [32, 64], camada: 'normal',
@@ -3966,6 +4042,23 @@ VARIANTES.copa2 = {
   atores: { tiago: [14, 10, 'comer', 3], kenji: [17, 10, 'comer', 1], gerente: [14, 2, 'parado', 2] },
 };
 
+// a sala D (29/11): a reunião à esquerda, no esquema da C (a mesa de madeira com o retroprojetor, as cadeiras de
+// madeira, o flip-chart no canto e a tela na parede onde ficavam os arquivos), e a TV à direita, com o tapete
+// e o sofá de dois lugares. Os arquivos saem da sala para perto do banheiro. A copa é a 1, a escolhida.
+VARIANTES.salaD = {
+  relogio: 13,
+  titulo: 'D · a reunião com o retroprojetor e a TV com o sofá, com a copa 1',
+  divisoria: { tipo: 'alta', celulas: ['oeste', 'sul'], portas: [['porta_divisoria', 16, 6]] },
+  copa: { tipo: 'baixa', celulas: [{ h: [8, 12, 18] }, { v: [12, 8, 11] }], portas: [['porta_vaivem', 13, 8]] },
+  tapete: { c0: 16, c1: 18, l0: 3, l1: 5 },
+  parede: [['tela_projecao', 2, 14, 1, 2]],
+  pecas: [['flipchart', 1, 13, 2], ['mesa_reuniao', 3, 14, 3, 2], ['cadeira_lado', 0, 13, 3, 1, 0],
+    ['cadeira_copa_costas', 0, 14, 4, 1, 2], ['cadeira_copa_costas', 0, 15, 4, 1, 2],
+    ['movel_tv', 2, 16, 2, 3], ['sofa_dois', 0, 16, 4, 2, 2], ['mesinha_abajur', 0, 18, 4],
+    ['arquivo', 0, 5, 11], ['arquivo', 0, 6, 11], ...COPA_1],
+  atores: { tiago: [16, 4, 'sofa_jogar', 0], kenji: [15, 4, 'sentado', 0], gerente: [15, 2, 'parado', 2] },
+};
+
 // as células de uma divisória: 'oeste' e 'sul' da sala de reuniões, { h: [linha, c0, c1] } ou { v: [coluna, l0, l1] }
 function celulasDivisoria(defs) {
   const cel = [];
@@ -4009,7 +4102,8 @@ function quadroVariante(id) {
   poe(quadro('lixeira'), 5, 5);
   poe(quadro('planta', 0), 1, 2); poe(quadro('planta', 1), 1, 7);
   poe(quadro('banheiro', 0), 1, 13, 4);
-  // a zona da direita
+  // a zona da direita: primeiro o que vai na parede do fundo, depois o resto
+  for (const [nome, f, c, l, larg = 1] of v.parede || []) { const spr = quadro(nome, f); o.push({ spr, x: c * T + larg * T / 2 - spr.w / 2, y: (l + 1) * T - spr.h, base: -1, ordem: 0 }); }
   for (const [nome, f, c, l, larg = 1, ordem = 1] of v.pecas) poe(quadro(nome, f), c, l, larg, ordem);
   const divisoria = (d) => {
     const cel = celulasDivisoria(d.celulas), portas = (d.portas || []).map(p => p[1] + ',' + p[2]), lado = (d.portasLado || []).map(p => p[0] + ',' + p[1]);

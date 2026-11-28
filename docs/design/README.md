@@ -207,7 +207,12 @@ O pedido de arte de 28/11, a partir do print da tela rodando: [briefing-arte-ref
   - quatro portas: a de entrada, a da divisória, a de lado e a vaivém.
 
   São 16 folhas novas, e nenhuma antiga mudou.
-- **As imagens:** [escritorio-arte/previa/reforma/](escritorio-arte/previa/reforma/) (as seis variações na sala inteira) e [escritorio-arte/previa/entrada.gif](escritorio-arte/previa/entrada.gif) (a porta).
+- **A escolha (29/11):**
+  - **A copa 1** está escolhida.
+  - **A sala D** é nova e espera o OK. A reunião fica à esquerda, com a mesa de madeira, o retroprojetor, a tela na parede, o flip-chart no canto e só cadeiras de madeira. A TV fica à direita, com o tapete, um sofá de dois lugares e a mesinha com o abajur.
+  - **Os arquivos** vão para perto do banheiro.
+  - O briefing, no §7, traz a planta da sala e da copa para implementar.
+- **As imagens:** [escritorio-arte/previa/reforma/](escritorio-arte/previa/reforma/) (as variações na sala inteira, com a `salaD`) e [escritorio-arte/previa/entrada.gif](escritorio-arte/previa/entrada.gif) (a porta).
 
 ## O estúdio (depois do escritório)
 
