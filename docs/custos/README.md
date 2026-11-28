@@ -41,7 +41,9 @@ Tempo e tokens do Claude Code em cada marco (ADR-0051).
 | M23 | 40 | 201 | 926 | 999 | 402,7 | 2.644 |
 | M24 | 86 | 464 | 2072 | 1.818 | 879,9 | 4.545 |
 | M25 | 53 | 366 | 1706 | 1.536 | 897,9 | 4.930 |
-| M26 | 83 | 209 | 1013 | 1.021 | 449,5 | 2.712 |
+| M26 | 83 | 213 | 1034 | 1.037 | 457,1 | 2.741 |
+| telas | 24 | 118 | 607 | 510 | 293,8 | 1.038 |
+| M27 | 46 | 332 | 1318 | 1.381 | 570,0 | 3.593 |
 
 ## Uso do plano Max
 
@@ -99,12 +101,15 @@ dólares comprados (na OpenRouter, a taxa da compra entra no real).
 | 2026-11-07 | Anthropic | assinatura |  | 589.17 | 19.92 |  | a renovação do plano Max |
 | 2026-11-07 | Anthropic | plano | 100.00 |  |  |  | crédito do plano Max, da renovação de 7/nov; vence em 10/12/2026 |
 | 2026-11-08 | Anthropic | saldo |  |  |  | 195.07 | 97,44 comprados e 97,62 do crédito do plano, com a rodada do procedimento rodando |
+| 2026-11-22 | OpenRouter | saldo |  |  |  | 69.67 | informado pelo usuário em 22/nov, à noite, antes do M27 |
+| 2026-11-22 | Anthropic | saldo |  |  |  | 72.97 | na Claude Platform, informado pelo usuário em 22/nov, à noite, depois do M26 e do bloco das telas |
+| 2026-11-28 | OpenRouter | saldo |  |  |  | -0.04 | informado pelo usuário: zerou no laço de 24/nov (US$ 30,4 do GPT-6.2 Astra no painel); o 69,67 de 22/nov era, ao que tudo indica, o que restava do limite semanal da chave (100), e não o saldo |
 
 | Provedor | Entrou (US$) | No cartão (R$) | IOF devolvido (R$) | Líquido (R$) | R$ por US$ | Último saldo (US$) | Gasto (US$) |
 |---|---|---|---|---|---|---|---|
-| Anthropic | 380,00 | 1.055,25 | 35,68 | 1.019,57 | 5,66 | 195,07 | 184,93 |
-| OpenRouter | 100,00 | 604,30 | 20,42 | 583,88 | 5,84 | 57,77 | 42,23 |
-| Total | 480,00 | 1.659,55 | 56,10 | 1.603,45 | 5,73 | 252,84 | 227,16 |
+| Anthropic | 380,00 | 1.055,25 | 35,68 | 1.019,57 | 5,66 | 72,97 | 307,03 |
+| OpenRouter | 100,00 | 604,30 | 20,42 | 583,88 | 5,84 | -0,04 | 100,04 |
+| Total | 480,00 | 1.659,55 | 56,10 | 1.603,45 | 5,73 | 72,93 | 407,07 |
 
 A assinatura do plano, que paga o Claude Code e fica fora da conta da API: 2 pagamentos,
 R$ 1.177,59 no cartão, R$ 39,85 de IOF devolvido, R$ 1.137,74 líquidos.

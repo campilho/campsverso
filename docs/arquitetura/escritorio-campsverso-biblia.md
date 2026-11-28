@@ -72,10 +72,10 @@ Uma entidade `ticket` guardada no quadro, com os atributos:
 | `descricao` | até 1.000 |
 | `aceite` | o teste de aceite, o "pronto quando": até 500 |
 | `tamanho` | P, M ou G: 15, 60 ou 180 minutos de trabalho simulado (no M23, só o dev-script) |
-| `estado` | `a_fazer`, `fazendo`, `entregue` ou `aceito` |
+| `estado` | `a_fazer`, `fazendo`, `entregue`, `aceito` ou `arquivado` (a emenda da ADR-0093 de 28/nov) |
 | `autor`, `dono` | quem escreveu e quem está fazendo |
 | `trabalho` | os segundos de trabalho já feitos |
-| `comentario` | o que o gerente disse ao devolver, até 1.000 caracteres (ADR-0092; eram 280) |
+| `comentario` | o que o gerente disse ao devolver, até 1.000 caracteres (ADR-0092; eram 280), ou o motivo do arquivamento |
 | `maos`, `modelo` | quem programa e com que modelo, escolhidos na prancheta (ADR-0089); sem escolha, valem os do mundo |
 
 ## 6. As ações
@@ -89,6 +89,7 @@ Uma entidade `ticket` guardada no quadro, com os atributos:
 | `deliver` | dev | ao lado da mesa | 6 s | entrega o pedido terminado |
 | `accept_ticket` | gerente | ao lado do quadro | 6 s | aceita o entregue |
 | `return_ticket` | gerente | ao lado do quadro | 10 s | devolve com o comentário, até 1.000 caracteres; o pedido volta a "a fazer" e o trabalho recomeça (o `office.ticket.returned.v2`, ADR-0092) |
+| `archive_ticket` | gerente | ao lado do quadro | 6 s | arquiva um pedido "a fazer" ou "entregue", com o motivo opcional: ele vai à coluna "Arquivado" sem voltar a nenhum dev, e o PR aberto fecha com um comentário (o `office.ticket.archived.v1`, a emenda da ADR-0093 de 28/nov) |
 | `drink` | todos | ao lado do bebedouro | 30 s | uma pausa da rotina, ilustrativa (ADR-0080) |
 | `coffee` | todos | ao lado da máquina de café | 2 min | um café, ilustrativo |
 | `restroom` | todos | ao lado da porta do banheiro, no corredor | 4 min | some atrás da porta, ilustrativo |

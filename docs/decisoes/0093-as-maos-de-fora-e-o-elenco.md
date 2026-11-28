@@ -1,6 +1,6 @@
 # ADR-0093 — As mãos de fora e o elenco: o Codex, o Antigravity, o Kenji e a Lívia (decisões do plano do M27)
 
-**Status:** aceita, com a emenda de 23/nov · **Data:** 2026-11-22 · **Marco:** M27
+**Status:** aceita, com as emendas de 23/nov e de 28/nov e o adendo do fechamento · **Data:** 2026-11-22 · **Marco:** M27
 **Complementa:** `docs/planos/m27-o-codex-e-o-antigravity.md`; ADR-0058 (a porta de modelo); ADR-0077 (o plano macro da v0.4, decisões 8 e 11); ADR-0089 (as mãos e a porta das mãos); ADR-0092 (o Camps e o Tiago)
 
 ## Contexto
@@ -105,4 +105,30 @@ Ao ver o resultado, o usuário pediu três coisas:
     Muda a decisão 1: a tabela passa a ser o padrão de cada dev. O dev continua sendo o modelo da mente (ADR-0077, decisão 8), e o sistema é a ferramenta dele.
 19. **O mundo 03 nasce com o Tiago e o Kenji.** No M28, a Lívia e os computadores vêm com um mundo novo, como em cada troca de elenco. Muda a decisão 9.
 20. **A criação do M27 é a receita do computador, num "Para todos" com dois devs.** A receita já diz o que o `agy` pede: portas locais só dele. Muda a decisão 13.
+
+## Emenda de 28/nov: arquivar o pedido
+
+**O que a criação mostrou.** O primeiro "Para todos" de verdade (a receita do computador) deu dois PRs: o #6, do Kenji, e o #7, do Tiago. O usuário mesclou o #6, e o pedido 2 ficou "entregue", com o #7 aberto e em conflito. Fechar o #7 sem mesclar devolveria o pedido ao Tiago (o vigia relata o fechamento, e o kernel devolve), e ele o refaria. A decisão 8 ligava as fichas pelo grupo, mas não dizia o que acontece com as que perdem.
+
+**A decisão,** aprovada em 28/nov como recomendado (o plano `docs/planos/m27-arquivar-o-pedido.md`):
+1. **O gerente arquiva um pedido "a fazer" ou "entregue",** no quadro (`archive_ticket`). O "fazendo" não se arquiva: as mãos do dev estão numa sessão, e pará-la é outro trabalho.
+2. **O motivo é opcional,** até 1.000 caracteres, como a devolução, e vai ao fato e ao comentário do PR (menos quando tem uma palavra da lista proibida: o PR é público).
+3. **O pedido arquivado vai a uma coluna própria, "Arquivado",** e não some do quadro. A aba dela só aparece quando há um pedido arquivado.
+4. **O publicador fecha o PR, com um comentário, e o ramo fica** como registro da comparação. O kernel marca o PR como fechado ao arquivar, e o relato do fechamento que o vigia mandar depois é recusado: o pedido não volta.
+5. **Um tipo de evento novo,** `campsverso.office.ticket.archived.v1`, e não um `ticket.returned.v3` com um modo: arquivar não é devolver, e ninguém refaz.
+6. **O registro nesta emenda.**
+
+## Adendo: o fechamento (28/nov)
+
+O M27 fecha em 28/nov, com a criação mesclada (o PR #6, a receita do computador, do Kenji). O "Como ficou" está no plano, §18.
+- **O elenco:** o Tiago (Opus 5.5, com o Claude Code) e o Kenji (GPT-6.2 Astra pela OpenRouter, com o Codex), no mundo 03. A Lívia fica para o M28.
+- **A conversa:** depois do laço de 24/nov, o dev só responde ao gerente, com um fusível de 20 respostas por hora do mundo. A conversa entre agentes, sem laço e com modelos baratos para o papo, ficou no `futuro.md`.
+- **O revisor de outra família** passa a ser o de outra família que a do modelo do dev: a entrega do Kenji vai primeiro ao Gemini.
+- **O orçamento:** uns US$ 45 de API, contra o teto de US$ 60:
+  - as provas e a comparação de 23/nov: US$ 1,70;
+  - o escritório vivo no mundo 03, pela guarda: US$ 42,26, dos quais US$ 40 foram o laço de 24/nov e uns US$ 2,25 a criação e as conversas de 28/nov;
+  - as revisões dos PRs #6 e #7: uns US$ 0,30;
+  - as provas pagas da rede fechada: US$ 0,38.
+- **O Claude Code:** 46 turnos e 332 minutos ativos nesta sessão e na do checkout principal (`docs/custos`). O bloco das telas, na noite de 22/nov, ficou à parte: 24 turnos e 118 minutos.
+- **Ficam para o `futuro.md`:** as travas de gasto por hora, dia, semana e mês em todo lugar que gasta, com um desligamento geral; a conversa entre agentes; os serviços Mach e os Apple Events no cercado; a ficha "script" na visão do jogador.
 

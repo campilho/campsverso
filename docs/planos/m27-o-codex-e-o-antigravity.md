@@ -332,6 +332,32 @@ As onze da primeira versão, aprovadas em 22/nov, com o que mudou:
 13. **O tamanho do pedido sai da tela:** a prancheta manda "M", e a faixa da ficha ganha a cor do dev. *Aprovado pelo usuário em 22/nov.*
 14. **O "Para quem" e o "Para todos"** nos campos opcionais `assignee` e `group` do `ticket.created.v1`, com o kernel criando uma ficha por dev no "Para todos". *Aprovado pelo usuário em 22/nov.*
 
+## 18. Como ficou
+
+Feito de 22 a 28/nov, com a emenda de 23/nov (o Kenji só, a Lívia no M28, os sistemas trocáveis) e duas decisões de 28/nov: a rede fechada (ADR-0095) e o arquivar (a emenda da ADR-0093 de 28/nov).
+
+- **A primeira metade, as mãos** (de `c4ff7cd` a `a3833d6`): a porta em três línguas, o Codex e o motor comum dos harnesses de fora, as mãos do Antigravity, a prova com `--maos`, o `make tools-maos` e o ensaio sem custo que achou o modo código do Codex (o pacote completo) e as portas locais do `agy`.
+- **A emenda de 23/nov** (`cc93243`): a Lívia e o Antigravity no M28, no computador do dev; a comparação entre sistemas; o dev e o sistema independentes.
+- **A segunda metade, o elenco** (de `ee38c8d` a `7bb2c01`): o catálogo dos sistemas, qualquer dev com qualquer sistema, as ferramentas do mundo pelo `/mcp` da porta, a prova paga do Codex com o Astra (US$ 0,34), os contratos, o quadro com vários devs, o Kenji, os processos, o mundo 03, o texto entre os passos, a tela com vários devs, a conversa com ações e a comparação entre sistemas (US$ 1,30, `docs/arena/m27-os-sistemas.md`).
+- **O escritório vivo no mundo 03,** desde 24/nov às 07:07 (`7e57fce`), sozinho até 28/nov: quatro dias sem erro, com o Mac dormindo e acordando.
+- **O laço de 24/nov** e os consertos de 28/nov (`47820f7`, `8272de3`, `29e8efa`, `93c4daa`): o Tiago e o Kenji se responderam por seis horas (16.774 chamadas), até o teto total de US$ 40. O dev agora só responde ao gerente, com um fusível; a guarda conta o dia certo; o "Mudar os tetos" não a derruba mais.
+- **A criação** (o PR #6, `3566d31`, mesclado em `97ddd08`): o primeiro "Para todos" de verdade, a receita do computador do dev do M28 (`tools/computador/receita.yaml` e o robô `tools/robos/receita.py`). O Kenji e o Tiago entregaram; os dois erraram a versão do Claude Code do mesmo jeito; o usuário devolveu o pedido do Kenji com três ajustes, refeitos em 66 segundos, e mesclou. A comparação ao vivo está no relatório dos sistemas.
+- **O revisor pela família do dev** (`e8f8e2a`): a entrega do Kenji, escrita pelo Astra, vai primeiro ao Gemini.
+- **A rede fechada** (ADR-0095; `973438d`, `b363dcf`): a alfândega da porta, a medida das ferramentas do provedor, o Codex com a pesquisa desligada, o cercado sem os soquetes locais e com o `(deny lsopen)`, a sonda e o `make ensaio-maos`. As provas pagas passaram, por US$ 0,38.
+- **Arquivar o pedido** (a emenda da ADR-0093 de 28/nov): o gerente arquiva um pedido "a fazer" ou "entregue", que vai à coluna "Arquivado" sem voltar a nenhum dev, e o PR aberto fecha com um comentário. É a saída do pedido 2, o do Tiago, no PR #7.
+- **O que mudou em relação ao plano:**
+  - o elenco: dois devs, e não três;
+  - a criação começou antes da rede fechada, ao contrário da ADR-0095 (a emenda registra);
+  - o arquivar e o revisor pela família, que a criação pediu;
+  - o custo: uns US$ 45, contra o teto de US$ 60, quase todo do laço de 24/nov (US$ 40).
+- **O que se achou no caminho:**
+  - o laço entre os devs, que a conversa permitia e que só apareceu com dois devs de modelo no mesmo mundo;
+  - o dia da guarda de 6 minutos, desde o passo de 250 ms do escritório;
+  - o saldo da OpenRouter, que era menor do que o painel da chave parecia dizer;
+  - o check da oficina sem os testes de ponta a ponta, que deixou os dois devs quebrarem a fita do escritório sem ver;
+  - o revisor da mesma família do dev;
+  - o "Para todos" sem saída para a ficha que perde.
+
 ## Fontes
 
 - [O modo não interativo do Codex](https://learn.chatgpt.com/docs/non-interactive-mode.md) e o repositório [openai/codex](https://github.com/openai/codex), lidos no M26 (`tests/fixtures/codex/README.md`).

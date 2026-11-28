@@ -1,6 +1,6 @@
 # Plano do M27, complemento — arquivar o pedido
 
-*Proposto em 28/nov/2026, depois da criação do M27. Espera a aprovação do usuário. Fecha a lacuna que o primeiro "Para todos" de verdade mostrou (ADR-0093, decisões 6 e 7).*
+*Proposto em 28/nov/2026, depois da criação do M27. **Aprovado no mesmo dia, como recomendado,** e implementado à noite; o registro é a emenda da ADR-0093 de 28/nov. Fecha a lacuna que o primeiro "Para todos" de verdade mostrou (ADR-0093, decisão 8).*
 
 **Em uma frase:** no "Para todos", o gerente mescla uma entrega, e as outras ficam penduradas no quadro, porque fechar o PR sem mesclar devolve o pedido ao dev. Este plano dá ao gerente a ação de arquivar: o pedido sai do quadro sem voltar a ninguém, e o PR dele fecha com um comentário.
 
@@ -41,7 +41,7 @@
 ## 4. A tela
 
 - **Na ficha "entregue" e na "a fazer",** para o gerente: o botão "Arquivar", ao lado de "Aceitar" e "Devolver", com o campo do motivo, como na devolução.
-- **O quadro ganha a quinta coluna, "Arquivado",** depois de "Aceito" (`COLUMNS`, em `panels/office.ts`, e as abas do quadro retrô). A ficha arquivada mostra o motivo e, se houver, o PR fechado.
+- **O quadro ganha a quinta coluna, "Arquivado",** depois de "Aceito" (`COLUMNS`, em `panels/office.ts`, e as abas do quadro retrô). A ficha arquivada mostra o motivo e, se houver, o PR fechado. *Na implementação:* a aba do "Arquivado" só aparece quando há um pedido arquivado, porque cinco abas no painel cortavam as três que começam com "A" no mesmo "A…"; e cada aba ganhou o nome inteiro na dica do mouse.
 - **Os testes no navegador:** arquivar uma ficha entregue, que sai de "Entregue" e aparece em "Arquivado".
 
 ## 5. O dev
