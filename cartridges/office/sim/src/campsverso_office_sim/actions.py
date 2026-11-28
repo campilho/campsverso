@@ -54,6 +54,8 @@ from campsverso_office_sim.systems import (
 
 # Os estados do pedido, no atributo `estado`.
 TODO, DOING, DELIVERED, ACCEPTED = "a_fazer", "fazendo", "entregue", "aceito"
+# O pedido arquivado pelo gerente (a emenda da ADR-0093 de 28/nov): fora do quadro vivo, sem dev.
+ARCHIVED = "arquivado"
 SIZES = ("P", "M", "G")
 
 
@@ -632,6 +634,68 @@ class ReturnTicket(OfficeAction):
         ops.emit("campsverso.office.ticket.returned.v2", returned)
 
 
+@dataclass(frozen=True)
+class ArchiveTicket(OfficeAction):
+    """O gerente arquiva um pedido "a fazer" ou "entregue" (a emenda da ADR-0093 de 28/nov): ele
+    sai do quadro vivo sem voltar a nenhum dev. É a saída da entrega que perdeu num "Para todos",
+    e do pedido que ninguém deve fazer. Um pedido "fazendo" não se arquiva: as mãos do dev estão
+    numa sessão. O motivo é opcional; o PR aberto fica marcado como fechado aqui, e o publicador o
+    fecha no GitHub, com um comentário, sem que o fechamento devolva o pedido."""
+
+    name: str = "archive_ticket"
+    role: ClassVar[str] = MANAGER
+
+    def _found(self, ctx: ActionContext) -> EntityView | Rejection:
+        found = ticket(ctx.view, ctx.params.get("target"))
+        if isinstance(found, Rejection):
+            return found
+        state = found.attributes.get("estado")
+        if state not in (TODO, DELIVERED):
+            number = found.attributes["numero"]
+            words = {
+                DOING: "está em andamento",
+                ACCEPTED: "já foi aceito",
+                ARCHIVED: "já foi arquivado",
+            }
+            why = words.get(str(state), f"está em {state}")
+            return Rejection("wrong_state", f"o pedido {number} {why}")
+        return found
+
+    def _comment(self, ctx: ActionContext) -> str | Rejection:
+        limit = int(section(ctx.view, "ticket")["comment_max"])
+        return text(ctx.params, "comment", limit, required=False)
+
+    def check(self, ctx: ActionContext) -> Rejection | None:
+        board = _at_board(ctx)
+        if isinstance(board, Rejection):
+            return board
+        found = self._found(ctx)
+        if isinstance(found, Rejection):
+            return found
+        comment = self._comment(ctx)
+        return comment if isinstance(comment, Rejection) else None
+
+    def apply(self, ctx: ActionContext, ops: WorldOps) -> None:
+        found, comment = self._found(ctx), self._comment(ctx)
+        assert not isinstance(found, Rejection)
+        assert not isinstance(comment, Rejection)
+        visible: dict[str, Any] = {"estado": ARCHIVED, "comentario": comment or None}
+        archived: dict[str, Any] = {
+            "ticket_id": found.entity_id,
+            "number": int(cast(int, found.attributes["numero"])),
+            "by": ctx.avatar_id,
+        }
+        if comment:
+            archived["comment"] = comment
+        if found.attributes.get("pr_estado") == "aberto":
+            # O relato do fechamento que o vigia mandar depois é recusado (`pr_not_open`): o
+            # pedido arquivado não volta a "a fazer".
+            visible["pr_estado"] = "fechado"
+            archived["pull_request"] = int(cast(int, found.attributes["pr"]))
+        ops.set_attributes(found.entity_id, visible=visible)
+        ops.emit("campsverso.office.ticket.archived.v1", archived)
+
+
 def _dev(ctx: ActionContext) -> str | Rejection:
     """O dev que o gerente convoca ou dispensa: o dado, ou o único dev do elenco."""
     cast_devs = devs(ctx.view)
@@ -832,6 +896,7 @@ ALL_ACTIONS: tuple[OfficeAction, ...] = (
     Deliver(),
     AcceptTicket(),
     ReturnTicket(),
+    ArchiveTicket(),
     SummonDev(),
     DismissDev(),
     GoHome(),

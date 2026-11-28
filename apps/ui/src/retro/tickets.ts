@@ -27,9 +27,13 @@ export interface Tab {
   readonly count: number;
 }
 
-/** As quatro abas, uma por coluna do quadro, com quantos pedidos cada uma tem. */
+/** As abas, uma por coluna do quadro, com quantos pedidos cada uma tem. A do "Arquivado" (a emenda
+ * da ADR-0093 de 28/nov) só aparece quando há um pedido arquivado: as quatro do quadro vivo já
+ * dividem a largura do painel. */
 export function tabsOf(tickets: readonly TicketView[]): Tab[] {
-  return COLUMNS.map(([id, label]) => ({ id, label, count: tickets.filter((t) => t.state === id).length }));
+  return COLUMNS.map(([id, label]) => ({ id, label, count: tickets.filter((t) => t.state === id).length })).filter(
+    (tab) => tab.id !== "arquivado" || tab.count > 0,
+  );
 }
 
 /** A aba para onde as setas levam: a próxima ou a anterior, dando a volta; Home e End, as pontas. */
@@ -132,7 +136,7 @@ export interface SquareCard {
 
 export function squareOf(ticket: TicketView, nameOfDev: (id: string) => string = (id) => id): SquareCard {
   const number = `#${String(ticket.number)}`;
-  const returned = ticket.comment !== undefined && ticket.state !== "aceito";
+  const returned = ticket.comment !== undefined && ticket.state !== "aceito" && ticket.state !== "arquivado";
   const dev = ticket.assignee ?? ticket.owner;
   const to = ticket.group !== undefined ? "para todos" : ticket.assignee === undefined ? undefined : `para ${nameOfDev(ticket.assignee)}`;
   const parts = [`Pedido ${String(ticket.number)}: ${ticket.title}`, to, returned ? "devolvido" : undefined];

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/ticket.archived.v1",
+  "title": "OfficeTicketArchivedV1",
+  "description": "O gerente arquivou um pedido \"a fazer\" ou \"entregue\" (ADR-0093, emenda de 28/nov): ele sai do quadro vivo sem voltar a nenhum dev. É a saída da entrega que perdeu num \"Para todos\", e do pedido que ninguém deve fazer. Com o PR aberto, o publicador o fecha com um comentário, e o fechamento não devolve o pedido.",
+  "x-type": "campsverso.office.ticket.archived.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ticket_id",
+    "number",
+    "by"
+  ],
+  "properties": {
+    "ticket_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O pedido: a entidade no quadro."
+    },
+    "number": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "O número do pedido, na ordem em que foi escrito."
+    },
+    "by": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "Quem arquivou: o gerente."
+    },
+    "comment": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "O motivo, opcional, até 1.000 caracteres, como o comentário da devolução: vai ao comentário do PR."
+    },
+    "pull_request": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "O PR aberto do pedido no repositório de fora, que o publicador fecha; sem o campo, o pedido não tinha PR aberto."
+    }
+  }
+}

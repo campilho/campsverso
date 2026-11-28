@@ -324,6 +324,12 @@ export const CONTRACT_TYPES = {
     producer: "kernel",
     dataschema: "contracts://events/office/ticket.accepted.v1",
   },
+  "campsverso.office.ticket.archived.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/ticket.archived.v1",
+  },
   "campsverso.office.ticket.created.v1": {
     kind: "event",
     visibility: "world",
@@ -681,6 +687,7 @@ export interface PayloadByType {
   "campsverso.office.staff.dismissed.v1": T.OfficeStaffDismissedV1;
   "campsverso.office.staff.summoned.v1": T.OfficeStaffSummonedV1;
   "campsverso.office.ticket.accepted.v1": T.OfficeTicketAcceptedV1;
+  "campsverso.office.ticket.archived.v1": T.OfficeTicketArchivedV1;
   "campsverso.office.ticket.created.v1": T.OfficeTicketCreatedV1;
   "campsverso.office.ticket.delivered.v1": T.OfficeTicketDeliveredV1;
   "campsverso.office.ticket.pr_closed.v1": T.OfficeTicketPrClosedV1;

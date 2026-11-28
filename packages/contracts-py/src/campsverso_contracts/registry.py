@@ -444,6 +444,14 @@ CONTRACT_TYPES: Final[dict[str, ContractType]] = {
             models.OfficeTicketAcceptedV1,
         ),
         ContractType(
+            "campsverso.office.ticket.archived.v1",
+            "event",
+            "world",
+            "kernel",
+            "contracts://events/office/ticket.archived.v1",
+            models.OfficeTicketArchivedV1,
+        ),
+        ContractType(
             "campsverso.office.ticket.created.v1",
             "event",
             "world",

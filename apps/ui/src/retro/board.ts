@@ -102,6 +102,7 @@ export class RetroBoard {
       const selected = tab.id === this.active;
       const node = el("button", { className: "retro-tab" }, el("span", {}, tab.label), el("span", { className: "retro-tab-count" }, String(tab.count)));
       node.type = "button";
+      node.title = tab.label; // o nome inteiro, quando a aba estreita o corta
       node.id = `retro-tab-${tab.id}`;
       node.setAttribute("role", "tab");
       node.setAttribute("aria-label", `${tab.label}, ${String(tab.count)} ${tab.count === 1 ? "pedido" : "pedidos"}`);

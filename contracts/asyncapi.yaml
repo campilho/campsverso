@@ -598,6 +598,17 @@ channels:
     messages:
       OfficeTicketAcceptedV1:
         $ref: '#/components/messages/OfficeTicketAcceptedV1'
+  OfficeTicketArchivedV1:
+    address: campsverso.{worldid}.world.office.ticket.archived.v1
+    title: campsverso.office.ticket.archived.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OfficeTicketArchivedV1:
+        $ref: '#/components/messages/OfficeTicketArchivedV1'
   OfficeTicketCreatedV1:
     address: campsverso.{worldid}.world.office.ticket.created.v1
     title: campsverso.office.ticket.created.v1
@@ -1561,6 +1572,13 @@ operations:
       $ref: '#/channels/OfficeTicketAcceptedV1'
     messages:
     - $ref: '#/channels/OfficeTicketAcceptedV1/messages/OfficeTicketAcceptedV1'
+    x-producer: kernel
+  sendOfficeTicketArchivedV1:
+    action: send
+    channel:
+      $ref: '#/channels/OfficeTicketArchivedV1'
+    messages:
+    - $ref: '#/channels/OfficeTicketArchivedV1/messages/OfficeTicketArchivedV1'
     x-producer: kernel
   sendOfficeTicketCreatedV1:
     action: send
@@ -4240,6 +4258,40 @@ components:
           description: O número do pedido, na ordem em que foi escrito.
         by:
           $ref: '#/components/schemas/EntityId'
+    OfficeTicketArchivedV1:
+      title: OfficeTicketArchivedV1
+      description: 'O gerente arquivou um pedido "a fazer" ou "entregue" (ADR-0093, emenda de 28/nov):
+        ele sai do quadro vivo sem voltar a nenhum dev. É a saída da entrega que perdeu num "Para todos",
+        e do pedido que ninguém deve fazer. Com o PR aberto, o publicador o fecha com um comentário, e
+        o fechamento não devolve o pedido.'
+      type: object
+      additionalProperties: false
+      required:
+      - ticket_id
+      - number
+      - by
+      properties:
+        ticket_id:
+          $ref: '#/components/schemas/EntityId'
+          description: 'O pedido: a entidade no quadro.'
+        number:
+          type: integer
+          minimum: 1
+          description: O número do pedido, na ordem em que foi escrito.
+        by:
+          $ref: '#/components/schemas/EntityId'
+          description: 'Quem arquivou: o gerente.'
+        comment:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: 'O motivo, opcional, até 1.000 caracteres, como o comentário da devolução: vai
+            ao comentário do PR.'
+        pull_request:
+          type: integer
+          minimum: 1
+          description: O PR aberto do pedido no repositório de fora, que o publicador fecha; sem o campo,
+            o pedido não tinha PR aberto.
     OfficeTicketCreatedV1:
       title: OfficeTicketCreatedV1
       description: 'O gerente escreveu um pedido no quadro (ADR-0078): o que o dev deve olhar, escolher
@@ -7569,6 +7621,18 @@ components:
       contentType: application/json
       payload:
         $ref: '#/components/schemas/OfficeTicketAcceptedV1'
+      x-visibility: world
+      x-producer: kernel
+    OfficeTicketArchivedV1:
+      name: campsverso.office.ticket.archived.v1
+      title: OfficeTicketArchivedV1
+      summary: 'O gerente arquivou um pedido "a fazer" ou "entregue" (ADR-0093, emenda de 28/nov): ele
+        sai do quadro vivo sem voltar a nenhum dev. É a saída da entrega que perdeu num "Para todos",
+        e do pedido que ninguém deve fazer. Com o PR aberto, o publicador o fecha com um comentário, e
+        o fechamento não devolve o pedido.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OfficeTicketArchivedV1'
       x-visibility: world
       x-producer: kernel
     OfficeTicketCreatedV1:

@@ -2223,6 +2223,38 @@ class OfficeTicketAcceptedV1(BaseModel):
     """
 
 
+class OfficeTicketArchivedV1(BaseModel):
+    """
+    O gerente arquivou um pedido "a fazer" ou "entregue" (ADR-0093, emenda de 28/nov): ele sai do quadro vivo sem voltar a nenhum dev. É a saída da entrega que perdeu num "Para todos", e do pedido que ninguém deve fazer. Com o PR aberto, o publicador o fecha com um comentário, e o fechamento não devolve o pedido.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    ticket_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O pedido: a entidade no quadro.
+    """
+    number: Annotated[int, Field(ge=1)]
+    """
+    O número do pedido, na ordem em que foi escrito.
+    """
+    by: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
+    """
+    Quem arquivou: o gerente.
+    """
+    comment: Annotated[str | None, Field(max_length=1000, min_length=1)] = None
+    """
+    O motivo, opcional, até 1.000 caracteres, como o comentário da devolução: vai ao comentário do PR.
+    """
+    pull_request: Annotated[int | None, Field(ge=1)] = None
+    """
+    O PR aberto do pedido no repositório de fora, que o publicador fecha; sem o campo, o pedido não tinha PR aberto.
+    """
+
+
 class OfficeTicketCreatedV1(BaseModel):
     """
     O gerente escreveu um pedido no quadro (ADR-0078): o que o dev deve olhar, escolher e fazer, com o teste de aceite, o "pronto quando".

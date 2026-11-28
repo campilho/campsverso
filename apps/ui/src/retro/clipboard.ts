@@ -37,6 +37,8 @@ export interface ClipboardActions {
   write(ticket: NewTicket): void;
   accept(ticketId: string): void;
   giveBack(ticketId: string, comment: string, system?: System): void;
+  /** Arquivar (a emenda da ADR-0093 de 28/nov): o motivo é opcional. */
+  archive(ticketId: string, comment: string): void;
   patch(heading: string, ref: string): void;
 }
 
@@ -575,7 +577,8 @@ export class Clipboard {
       paper.push(el("div", { className: "retro-field" }, label("Quem programa"), text(chosen, "retro-rule")));
     }
     if (ticket.comment !== undefined) {
-      paper.push(el("p", { className: "retro-hand retro-returned" }, `Devolvido: ${ticket.comment}`));
+      const word = ticket.state === "arquivado" ? "Arquivado" : "Devolvido";
+      paper.push(el("p", { className: "retro-hand retro-returned" }, `${word}: ${ticket.comment}`));
     }
     // O PR e o patch num recorte grampeado no papel.
     const staple = this.staple(ticket, number, ctx.art);
@@ -583,8 +586,26 @@ export class Clipboard {
       paper.push(staple);
     }
     const bar: HTMLElement[] = [this.closeButton(), el("span", { className: "retro-clip-spacer" })];
-    if (ctx.manager && ticket.state === "entregue" && underway) {
+    // Arquivar (a emenda da ADR-0093 de 28/nov): a entrega que perdeu num "Para todos", ou o pedido
+    // que ninguém deve fazer. O texto do campo vai como motivo, se houver.
+    const archive = el("button", { className: "retro-button retro-archive" }, "Arquivar");
+    archive.type = "button";
+    archive.addEventListener("click", () => {
+      this.actions.archive(ticket.id, this.comment.value.trim());
+      this.close();
+    });
+    if (ctx.manager && (ticket.state === "entregue" || ticket.state === "a_fazer") && underway) {
       bar.push(el("span", { className: "retro-clip-note" }, "O gerente está indo ao quadro."));
+    } else if (ctx.manager && ticket.state === "a_fazer") {
+      paper.push(
+        el(
+          "div",
+          { className: "retro-field retro-giveback" },
+          el("div", { className: "retro-field-top" }, label("Por que arquivar", "retro-missing-label", "opcional"), this.commentCounter),
+          this.comment,
+        ),
+      );
+      bar.push(archive);
     } else if (ctx.manager && ticket.state === "entregue") {
       // A devolução maior (ADR-0092): o "O que falta" no papel, do tamanho do pedido. A volta pode
       // trocar quem programa (ADR-0093, decisão 12): sem escolha, o sistema de antes.
@@ -592,7 +613,7 @@ export class Clipboard {
         el(
           "div",
           { className: "retro-field retro-giveback" },
-          el("div", { className: "retro-field-top" }, label("O que falta", "retro-missing-label", "para devolver"), this.commentCounter),
+          el("div", { className: "retro-field-top" }, label("O que falta", "retro-missing-label", "para devolver; ou o motivo, para arquivar"), this.commentCounter),
           this.comment,
         ),
       );
@@ -612,7 +633,7 @@ export class Clipboard {
         this.actions.giveBack(ticket.id, comment, swap?.system());
         this.close();
       });
-      bar.push(give);
+      bar.push(archive, give);
       // Com o PR aberto, aceitar é mesclar no GitHub (ADR-0083): o quadro não aceita.
       if (pr?.state === "aberto") {
         bar.push(el("span", { className: "retro-clip-note retro-clip-merge" }, "Aceite mesclando o PR no GitHub: o quadro só acompanha."));

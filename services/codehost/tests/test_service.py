@@ -14,6 +14,7 @@ from campsverso_adapters import (
 )
 from campsverso_codehost.reviewer import Review, ReviewInput
 from campsverso_codehost.service import (
+    ARCHIVED,
     CREATED,
     DELIVERED,
     PR_OPENED,
@@ -393,3 +394,73 @@ async def test_o_pedido_sem_pr_aberto_comeca_da_base_mesmo_com_um_ramo_velho() -
     await _deliver(bus)
     (commit,) = host.branches["dev/pedido-1"]
     assert commit.parent == BASE
+
+
+# ------------------------------------------------------------------ arquivar (ADR-0093, 28/nov)
+
+
+async def test_o_pedido_arquivado_fecha_o_pr_com_o_motivo_e_sai_do_vigia() -> None:
+    host, reviews = MemoryCodeHost(), Reviews()
+    service, bus, _ = _service(host, reviewer=reviews, forbidden=["segredo"])
+    await service.start()
+    await _deliver(bus)
+    opened = {
+        "ticket_id": "pedido-001",
+        "number": 1,
+        "pull_request": 1,
+        "url": "https://github.com/x/y/pull/1",
+        "branch": "dev/pedido-1",
+        "head": host.pulls[1].head,
+    }
+    await bus.publish(subject(PR_OPENED, WORLD), _event(PR_OPENED, opened, 3))
+    assert "pedido-001" in service.open
+    archived = {
+        "ticket_id": "pedido-001",
+        "number": 1,
+        "by": "gerente",
+        "comment": "O Para todos escolheu a outra receita.",
+        "pull_request": 1,
+    }
+    await bus.publish(subject(ARCHIVED, WORLD), _event(ARCHIVED, archived, 4))
+    assert host.pulls[1].state == "closed"
+    (comment,) = host.comments[1]
+    assert comment.startswith("### O pedido 1 foi arquivado")
+    assert "O Para todos escolheu a outra receita." in comment
+    assert "pedido-001" not in service.open
+    assert service.reviews == []  # a revisão que esperava sai da fila
+    assert service.closing == {}
+    assert await service.watch() == 0  # o vigia não relata o fechamento: o kernel recusaria
+
+
+async def test_o_fechamento_que_a_rede_derrubou_sai_numa_volta_seguinte() -> None:
+    host = Flaky()
+    service, bus, telemetry = _service(host, forbidden=["segredo"])
+    await service.start()
+    await _deliver(bus)
+    host.down = True
+    archived = {
+        "ticket_id": "pedido-001",
+        "number": 1,
+        "by": "gerente",
+        "comment": "Tem um segredo aqui.",
+        "pull_request": 1,
+    }
+    await bus.publish(subject(ARCHIVED, WORLD), _event(ARCHIVED, archived, 3))
+    assert host.pulls[1].state == "open"
+    assert "codehost.close_failed" in telemetry.events("warning")
+    host.down = False
+    assert await service.retry_pending() == 1
+    assert host.pulls[1].state == "closed"
+    (comment,) = host.comments[1]
+    assert "segredo" not in comment.lower()  # o PR é público: o motivo fica só no quadro
+
+
+class Flaky(MemoryCodeHost):
+    """O GitHub que cai na hora de fechar."""
+
+    down: bool = False
+
+    async def close_pull_request(self, number: int) -> None:
+        if self.down:
+            raise CodeHostError("502 Bad Gateway")
+        await super().close_pull_request(number)

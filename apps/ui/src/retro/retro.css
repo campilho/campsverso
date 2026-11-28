@@ -2637,6 +2637,11 @@ body.retro:has(.retro-drawer.open) .retro-toasts {
   background: var(--verdeEsc);
 }
 
+/* O arquivado (a emenda da ADR-0093 de 28/nov): fora do quadro vivo, em grafite. */
+.retro-paper-state.arquivado {
+  background: var(--grafite);
+}
+
 /* O carimbo do estado na ficha aberta: uma caixa de 3 px, em Pixelify 16, caixa alta e espaçado. */
 .retro-stamp {
   --carimbo: var(--madMEsc);
@@ -2660,6 +2665,10 @@ body.retro:has(.retro-drawer.open) .retro-toasts {
 
 .retro-stamp.aceito {
   --carimbo: var(--azulEsc);
+}
+
+.retro-stamp.arquivado {
+  --carimbo: var(--grafite);
 }
 
 .retro-paper-when {

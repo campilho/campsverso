@@ -84,6 +84,7 @@ actions:
   tv: { seconds: 600, interrupt: cancel } # ver TV no sofá (ADR-0082)
   videogame: { seconds: 900, interrupt: cancel } # jogar videogame no sofá
   return_ticket: { seconds: 10, interrupt: cancel }
+  archive_ticket: { seconds: 6, interrupt: cancel } # arquivar (a emenda da ADR-0093 de 28/nov)
   # A convocação (a parte 5 do M25): o gerente liga para o dev, ou o dispensa, de onde estiver.
   summon: { seconds: 5, interrupt: cancel }
   dismiss: { seconds: 3, interrupt: cancel }
@@ -112,6 +113,8 @@ labels:
     text: "devolveu o pedido {number}: {comment}"
   - event: campsverso.office.ticket.returned.v1 # os dias de antes da ADR-0092
     text: "devolveu o pedido {number}: {comment}"
+  - event: campsverso.office.ticket.archived.v1 # a emenda da ADR-0093 de 28/nov
+    text: "arquivou o pedido {number}"
   # O PR do dev no GitHub (ADR-0083): o publicador abre, o vigia relata.
   - event: campsverso.office.ticket.pr_opened.v1
     text: "PR #{pull_request} aberto para o pedido {number}"

@@ -36,6 +36,12 @@ async def test_o_github_falso_guarda_os_ramos_e_os_prs() -> None:
     assert (merged.state, merged.ci) == ("merged", "success")
     await host.comment(1, "revisado")
     assert host.comments[1] == ["revisado"]
+    # Arquivar (a emenda da ADR-0093 de 28/nov): fecha o aberto, e o mesclado fica como está.
+    await host.publish_branch("dev/pedido-2", BASE, {"b.md": "b\n"}, "pedido 2")
+    other = await host.open_pull_request("dev/pedido-2", "Pedido 2", "")
+    await host.close_pull_request(other.number)
+    await host.close_pull_request(1)
+    assert [(await host.pull_request(n)).state for n in (1, other.number)] == ["merged", "closed"]
 
 
 def _key(tmp_path: Path) -> Path:
@@ -116,6 +122,7 @@ class FakeApi:
                 },
             ),
             ("POST", f"{repo}/issues/12/comments"): (201, {}),
+            ("PATCH", f"{repo}/pulls/12"): (200, {"state": "closed"}),
         }
         if self.branch_exists:
             routes[("GET", f"{repo}/git/ref/heads/dev/pedido-1")] = (
@@ -299,3 +306,9 @@ async def test_o_github_que_responde_sem_json_ou_cai_vira_codehost_error(tmp_pat
         await host.commit_ci("f" * 40)
     with pytest.raises(CodeHostError, match="não é JSON"):
         await host.commit_ci("a" * 40)
+
+
+async def test_arquivar_fecha_o_pr_pela_api(tmp_path: Path) -> None:
+    api = FakeApi()
+    await _host(api, _key(tmp_path)).close_pull_request(12)
+    assert ("PATCH", "/repos/campilho/campsverso/pulls/12", {"state": "closed"}) in api.calls

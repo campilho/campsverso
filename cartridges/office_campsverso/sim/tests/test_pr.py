@@ -39,8 +39,8 @@ def _act(core: KernelCore, avatar: str, action: str, params: dict[str, Any], who
             break
 
 
-def _delivered() -> KernelCore:
-    """Um pedido escrito pelo gerente e entregue pelo dev-script, às 9 da segunda."""
+def _written() -> KernelCore:
+    """Um pedido escrito pelo gerente, às 9 da segunda, ainda "a fazer"."""
     core = KernelCore(
         build_world("office_campsverso"), WorldConfig("office-teste", 1, MONDAY), (), "test"
     )
@@ -57,6 +57,13 @@ def _delivered() -> KernelCore:
     _act(core, "gerente", "move", {"near": "quadro"}, HUMAN["id"])
     ticket = {"title": "Briefing", "description": "Montar.", "acceptance": "Passa.", "size": "P"}
     _act(core, "gerente", "write_ticket", ticket, HUMAN["id"])
+    core.drain()
+    return core
+
+
+def _delivered() -> KernelCore:
+    """Um pedido escrito pelo gerente e entregue pelo dev-script, às 9 da segunda."""
+    core = _written()
     _act(core, "tiago", "move", {"near": "quadro"}, DEV)
     _act(core, "tiago", "take_ticket", {}, DEV)
     _act(core, "tiago", "move", {"target": {"x": 4, "y": 5}}, DEV)
@@ -163,3 +170,69 @@ def test_o_relato_fica_no_diario_e_o_mesmo_comando_da_o_mesmo_fato() -> None:
     assert [(f.type, dict(f.data)) for f in _opened(first)] == [
         (f.type, dict(f.data)) for f in _opened(second)
     ]
+
+
+# ------------------------------------------------------------------ arquivar (ADR-0093, 28/nov)
+
+
+def _archive(core: KernelCore, **params: Any) -> list[Fact]:
+    _act(core, "gerente", "archive_ticket", {"target": "pedido-001", **params}, HUMAN["id"])
+    return core.drain()
+
+
+def test_arquivar_marca_o_pr_como_fechado_e_o_fechamento_nao_devolve_o_pedido() -> None:
+    """A entrega que perdeu num "Para todos": o pedido sai do quadro vivo, o publicador fecha o
+    PR, e o relato do fechamento que o vigia manda depois é recusado."""
+    core = _delivered()
+    _opened(core)
+    why = "O Para todos escolheu a receita do outro dev."
+    (archived,) = _only(_archive(core, comment=why), "office.ticket.archived")
+    assert archived == {
+        "ticket_id": "pedido-001",
+        "number": 1,
+        "by": "gerente",
+        "comment": why,
+        "pull_request": 12,
+    }
+    attributes = core.world.entity_map["pedido-001"].attributes
+    assert (attributes["estado"], attributes["pr_estado"], attributes["comentario"]) == (
+        "arquivado",
+        "fechado",
+        why,
+    )
+    rejected = _only(_report(core, "closed"), "world.command.rejected")
+    assert rejected[0]["reason"] == "pr_not_open"
+    assert core.world.entity_map["pedido-001"].attributes["estado"] == "arquivado"
+    again = _only(_archive(core), "action.rejected")
+    assert (again[0]["reason"], again[0]["detail"]) == (
+        "wrong_state",
+        "o pedido 1 já foi arquivado",
+    )
+
+
+def test_o_a_fazer_se_arquiva_sem_motivo_e_nenhum_dev_o_pega() -> None:
+    core = _written()
+    too_long = _only(_archive(core, comment="x" * 1001), "action.rejected")
+    assert too_long[0]["reason"] == "invalid_params"  # o limite da devolução, 1.000 caracteres
+    (archived,) = _only(_archive(core, comment="  "), "office.ticket.archived")
+    assert archived == {"ticket_id": "pedido-001", "number": 1, "by": "gerente"}
+    _act(core, "tiago", "move", {"near": "quadro"}, DEV)
+    _act(core, "tiago", "take_ticket", {}, DEV)
+    attributes = core.world.entity_map["pedido-001"].attributes
+    assert (attributes["estado"], attributes["dono"], attributes["comentario"]) == (
+        "arquivado",
+        None,
+        None,
+    )
+
+
+def test_o_pedido_em_andamento_nao_se_arquiva() -> None:
+    core = _written()
+    _act(core, "tiago", "move", {"near": "quadro"}, DEV)
+    _act(core, "tiago", "take_ticket", {}, DEV)
+    core.drain()
+    rejected = _only(_archive(core), "action.rejected")
+    assert (rejected[0]["reason"], rejected[0]["detail"]) == (
+        "wrong_state",
+        "o pedido 1 está em andamento",
+    )

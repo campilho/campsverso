@@ -74,6 +74,11 @@ class MemoryCodeHost:
         self._pull(number)
         self.comments.setdefault(number, []).append(body)
 
+    async def close_pull_request(self, number: int) -> None:
+        pull = self._pull(number)
+        if pull.state == "open":
+            self.pulls[number] = replace(pull, state="closed")
+
     async def commit_ci(self, sha: str) -> CiState | None:
         return self.commit_cis.get(sha)
 

@@ -38,7 +38,12 @@ export interface ScreenView {
   readonly end: string | undefined;
 }
 
-const STATE_WORDS: Readonly<Record<string, string>> = { entregue: "entregue", aceito: "aceito", a_fazer: "de volta em A fazer" };
+const STATE_WORDS: Readonly<Record<string, string>> = {
+  entregue: "entregue",
+  aceito: "aceito",
+  a_fazer: "de volta em A fazer",
+  arquivado: "arquivado",
+};
 
 function money(value: number): string {
   return `US$ ${value.toFixed(2).replace(".", ",")}`;

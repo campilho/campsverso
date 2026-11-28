@@ -36,7 +36,7 @@ export function idle(state: ObserverState, avatarId: string): boolean {
 export const LEISURE: readonly string[] = ["tv", "videogame"];
 /** Os passos do quadro, que não esperam o lazer acabar: escrever, pegar, aceitar ou devolver uma
  * ficha (o plano das telas, fase 6). */
-export const BOARD_STEPS: readonly string[] = ["write_ticket", "take_ticket", "accept_ticket", "return_ticket"];
+export const BOARD_STEPS: readonly string[] = ["write_ticket", "take_ticket", "accept_ticket", "return_ticket", "archive_ticket"];
 
 /** O avatar pode começar o passo: livre, ou no lazer que um passo do quadro interrompe. */
 export function readyFor(step: Step, state: ObserverState, avatarId: string): boolean {

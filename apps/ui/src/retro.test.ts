@@ -227,13 +227,14 @@ describe("o quadro de cortiça (§3.4)", () => {
     ticket(5, "a_fazer"),
   ];
 
-  it("conta os pedidos de cada aba, nas quatro colunas", () => {
+  it("conta os pedidos de cada aba; a do Arquivado só com um arquivado", () => {
     expect(tabsOf(tickets).map((t) => [t.label, t.count])).toEqual([
       ["A fazer", 2],
       ["Fazendo", 1],
       ["Entregue", 1],
       ["Aceito", 1],
     ]);
+    expect(tabsOf([...tickets, ticket(6, "arquivado")]).map((t) => t.label)).toContain("Arquivado");
     expect(tabsOf([]).every((t) => t.count === 0)).toBe(true);
   });
 
@@ -340,6 +341,8 @@ describe("a ficha quadrada e a ficha aberta (briefing-tela-2.md, §7; ADR-0092)"
     expect(back.returned).toBe(true);
     expect(back.label).toBe("Pedido 17: Um relatório da semana no quadro, devolvido");
     expect(squareOf({ ...base, state: "aceito", comment: "Falta o caso vazio." }).returned).toBe(false);
+    // O motivo do arquivamento não é uma devolução (a emenda da ADR-0093 de 28/nov).
+    expect(squareOf({ ...base, state: "arquivado", comment: "O outro dev venceu." }).returned).toBe(false);
   });
 
   it("conta o que falta da devolução, sempre à vista, até 1.000", () => {

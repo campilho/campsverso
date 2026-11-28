@@ -353,6 +353,42 @@ test("a ficha aberta: a devolução de 1.000 caracteres chega inteira ao quadro 
   await expect(page.getByRole("dialog", { name: "Pedido #2" }).locator(".retro-returned")).toHaveText(`Devolvido: ${long}`);
 });
 
+test("arquivar: o pedido a fazer sai do quadro vivo para a coluna Arquivado, com o motivo (ADR-0093, 28/nov)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/?assumir=1");
+  const board = page.locator(".retro-board");
+  await expect(page.getByRole("button", { name: "Soltar o gerente" })).toBeEnabled({ timeout: 45_000 });
+  const understood = page.getByRole("button", { name: "Entendi" });
+  if (await understood.isVisible()) {
+    await understood.click();
+  }
+  await page.getByRole("button", { name: "72×", exact: true }).click();
+  // O Tiago refaz o pedido 2, devolvido no teste de antes: o pedido novo espera em "A fazer".
+  await page.getByRole("button", { name: "Escrever pedido" }).click();
+  const clipboard = page.getByRole("dialog", { name: "Novo pedido" });
+  await clipboard.getByRole("textbox", { name: "Título" }).fill("Um pedido que ninguém vai fazer");
+  await clipboard.getByRole("textbox", { name: "O que fazer" }).fill("Escrito para ser arquivado.");
+  await clipboard.getByRole("button", { name: "Pôr no quadro" }).click();
+  const waiting = board.getByRole("tab", { name: /^A fazer, [1-9]/ });
+  await expect(waiting).toBeVisible({ timeout: 30_000 });
+  await waiting.click();
+  await board.getByRole("button", { name: /^Pedido 3: Um pedido que ninguém vai fazer/ }).click();
+  const card = page.getByRole("dialog", { name: "Pedido #3" });
+  await card.getByRole("textbox", { name: /Por que arquivar/ }).fill("Ficou para depois do M28.");
+  await page.screenshot({ path: `${SHOTS}/escritorio-arquivar.png` });
+  await card.getByRole("button", { name: "Arquivar" }).click();
+  await expect(card).toBeHidden();
+  const archived = board.getByRole("tab", { name: "Arquivado, 1 pedido" });
+  await expect(archived).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".retro-talk").getByRole("log")).toContainText("arquivou o pedido 3", { timeout: 30_000 });
+  await archived.click();
+  await board.getByRole("button", { name: /^Pedido 3: Um pedido que ninguém vai fazer/ }).click();
+  const read = page.getByRole("dialog", { name: "Pedido #3" });
+  await expect(read.locator(".retro-stamp")).toHaveText("ARQUIVADO");
+  await expect(read.locator(".retro-returned")).toHaveText("Arquivado: Ficou para depois do M28.");
+  await expect(read.getByRole("button", { name: "Arquivar" })).toHaveCount(0);
+});
+
 test("o monitor maior: a sala na altura toda, o relógio de 7 segmentos e o pedido no quadro (ADR-0092)", async ({ page }) => {
   // As duas janelas do briefing-tela-2.md, §6, com a escala da sala de cada uma.
   for (const [width, height, scale] of [

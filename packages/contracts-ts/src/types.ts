@@ -1575,6 +1575,28 @@ export interface OfficeTicketAcceptedV1 {
   by: EntityId;
 }
 /**
+ * O gerente arquivou um pedido "a fazer" ou "entregue" (ADR-0093, emenda de 28/nov): ele sai do quadro vivo sem voltar a nenhum dev. É a saída da entrega que perdeu num "Para todos", e do pedido que ninguém deve fazer. Com o PR aberto, o publicador o fecha com um comentário, e o fechamento não devolve o pedido.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeTicketArchivedV1".
+ */
+export interface OfficeTicketArchivedV1 {
+  ticket_id: EntityId;
+  /**
+   * O número do pedido, na ordem em que foi escrito.
+   */
+  number: number;
+  by: EntityId;
+  /**
+   * O motivo, opcional, até 1.000 caracteres, como o comentário da devolução: vai ao comentário do PR.
+   */
+  comment?: string;
+  /**
+   * O PR aberto do pedido no repositório de fora, que o publicador fecha; sem o campo, o pedido não tinha PR aberto.
+   */
+  pull_request?: number;
+}
+/**
  * O gerente escreveu um pedido no quadro (ADR-0078): o que o dev deve olhar, escolher e fazer, com o teste de aceite, o "pronto quando".
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema

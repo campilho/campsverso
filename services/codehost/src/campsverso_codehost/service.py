@@ -51,6 +51,7 @@ PR_UPDATED = "campsverso.office.ticket.pr_updated.v1"
 PR_MERGED = "campsverso.office.ticket.pr_merged.v1"
 PR_CLOSED = "campsverso.office.ticket.pr_closed.v1"
 RETURNED = "campsverso.office.ticket.returned.v2"
+ARCHIVED = "campsverso.office.ticket.archived.v1"
 RETRY_LIMIT = 60  # com a volta do vigia de 60 s, uma hora de tentativas
 REPORT = "campsverso.cmd.office.pull_request.report.v1"
 ACTOR = "system/codehost"
@@ -137,6 +138,9 @@ class CodeHostService:
         self.reviews: list[dict[str, Any]] = []  # a fila do revisor: o PR, o topo e a entrega
         # A última entrega publicada de cada pedido, para revisar de novo à mão (make revisar).
         self.published: dict[str, dict[str, Any]] = {}
+        # Os PRs dos pedidos arquivados que o GitHub ainda não fechou (a emenda da ADR-0093 de
+        # 28/nov): a volta do vigia tenta de novo, como a entrega que a rede derrubou.
+        self.closing: dict[str, dict[str, Any]] = {}
         self._cartridge = ""
         self._load()
         self._consumer: Consumer | None = None
@@ -156,6 +160,7 @@ class CodeHostService:
         self.reviews = list(saved.get("reviews") or [])
         self.published = dict(saved.get("published") or {})
         self.pending = dict(saved.get("pending") or {})
+        self.closing = dict(saved.get("closing") or {})
         self._cartridge = saved["cartridge"]
 
     def _save(self) -> None:
@@ -166,6 +171,7 @@ class CodeHostService:
             "reviews": self.reviews,
             "published": self.published,
             "pending": self.pending,
+            "closing": self.closing,
             "cartridge": self._cartridge,
         }
         self._state.put(self._key, json.dumps(saved, ensure_ascii=False).encode())
@@ -218,6 +224,10 @@ class CodeHostService:
             known.ci = str(data.get("ci") or known.ci)
         elif kind in (PR_MERGED, PR_CLOSED):
             self.open.pop(ticket_id, None)
+        elif kind == ARCHIVED and data.get("pull_request"):
+            await self._archive(
+                ticket_id, int(data["number"]), int(data["pull_request"]), data.get("comment")
+            )
         elif kind == DELIVERED and data.get("patch"):
             self.pending.pop(ticket_id, None)  # a entrega nova toma o lugar da que esperava
             await self._publish(envelope, ticket_id, data)
@@ -374,10 +384,66 @@ class CodeHostService:
             return
         self._telemetry.info("codehost.reviewed", **facts)
 
+    async def _archive(
+        self, ticket_id: str, number: int, pull_request: int, comment: object
+    ) -> None:
+        """O pedido arquivado no quadro: o PR fecha sem mesclar, com um comentário que diz por
+        quê, e sai da vista do vigia e da fila do revisor. O kernel já o marcou como fechado: o
+        relato do fechamento seria recusado."""
+        self.open.pop(ticket_id, None)
+        self.reviews = [r for r in self.reviews if r["pull_request"] != pull_request]
+        why = str(comment).strip() if isinstance(comment, str) else ""
+        if why and self._has_forbidden(why):  # o PR é público: o motivo fica só no quadro
+            why = ""
+        body = "\n".join(
+            [
+                f"### O pedido {number} foi arquivado",
+                "",
+                why or "O gerente arquivou o pedido no quadro do escritório.",
+                "",
+                "---",
+                "",
+                "<sub>O PR fecha sem mesclar, e o ramo fica como registro. Arquivar não devolve o "
+                "pedido ao dev (ADR-0093, emenda de 28/nov).</sub>",
+            ]
+        )
+        self.closing[ticket_id] = {"pull_request": pull_request, "body": body, "attempts": 0}
+        await self._close(ticket_id)
+
+    async def _close(self, ticket_id: str) -> None:
+        item = self.closing[ticket_id]
+        pull_request = int(item["pull_request"])
+        try:
+            if not item.get("commented"):
+                await self._host.comment(pull_request, str(item["body"]))
+                item["commented"] = True
+            await self._host.close_pull_request(pull_request)
+        except CodeHostError as error:
+            item["attempts"] = int(item.get("attempts") or 0) + 1
+            if item["attempts"] >= RETRY_LIMIT:
+                self.closing.pop(ticket_id)
+                self._telemetry.error(
+                    "codehost.close_gave_up", ticket_id=ticket_id, pull_request=pull_request
+                )
+            else:
+                self._telemetry.warning(
+                    "codehost.close_failed", pull_request=pull_request, error=str(error)
+                )
+            return
+        self.closing.pop(ticket_id)
+        self._telemetry.info("codehost.closed", ticket_id=ticket_id, pull_request=pull_request)
+
     async def retry_pending(self) -> int:
-        """Tenta de novo as entregas que o GitHub não recebeu; devolve quantas saíram da espera."""
+        """Tenta de novo as entregas que o GitHub não recebeu, e os PRs dos pedidos arquivados
+        que ele não fechou; devolve quantas saíram da espera."""
+        closing = sorted(self.closing)
+        for ticket_id in closing:
+            await self._close(ticket_id)
+        closed = len(closing) - len(self.closing)
+        if closing:
+            self._save()
         if not self.pending:
-            return 0
+            return closed
         waiting = sorted(self.pending.items())
         self.pending = {}
         for ticket_id, item in waiting:
@@ -385,7 +451,7 @@ class CodeHostService:
             data = cast(Mapping[str, Any], item["data"])
             await self._publish(cause, ticket_id, data, int(item.get("attempts") or 0))
         self._save()
-        return len(waiting) - len(self.pending)
+        return closed + len(waiting) - len(self.pending)
 
     # ------------------------------------------------------------------ o vigia
 

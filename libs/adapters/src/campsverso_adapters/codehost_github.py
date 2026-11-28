@@ -230,6 +230,9 @@ class GitHubCodeHost:
     async def comment(self, number: int, body: str) -> None:
         await self._call("POST", f"/issues/{number}/comments", {"body": body})
 
+    async def close_pull_request(self, number: int) -> None:
+        await self._call("PATCH", f"/pulls/{number}", {"state": "closed"})
+
     async def commit_ci(self, sha: str) -> CiState | None:
         runs = await self._call("GET", f"/commits/{sha}/check-runs")
         return _ci(cast(list[Mapping[str, Any]], runs.get("check_runs") or []))

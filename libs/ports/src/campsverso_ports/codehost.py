@@ -63,6 +63,11 @@ class CodeHostPort(Protocol):
         """Um comentário na conversa do PR (o revisor, na parte 3 do M25)."""
         ...
 
+    async def close_pull_request(self, number: int) -> None:
+        """Fecha o PR sem mesclar: o pedido arquivado pelo gerente (a emenda da ADR-0093 de
+        28/nov). O ramo fica, como o de todo PR fechado."""
+        ...
+
     async def commit_ci(self, sha: str) -> CiState | None:
         """O CI de um commit qualquer, como o de um topo de PR: o supervisor só troca o escritório
         vivo para um commit verde (a parte 5 do M25). None: nenhuma verificação ainda."""

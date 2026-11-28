@@ -1,0 +1,27 @@
+{
+  "expect_error": "payload_schema",
+  "description": "Um arquivamento com o motivo vazio: o `comment` é opcional, e sem motivo o campo não vai (ADR-0093, emenda de 28/nov).",
+  "event": {
+    "specversion": "1.0",
+    "id": "01a12d2b-6c40-7a04-8b14-1a2b3c4d5e99",
+    "source": "/kernel/office-campsverso-03",
+    "type": "campsverso.office.ticket.archived.v1",
+    "time": "2026-11-28T20:00:00Z",
+    "datacontenttype": "application/json",
+    "dataschema": "contracts://events/office/ticket.archived.v1",
+    "worldid": "office-campsverso-03",
+    "cartridge": "office_campsverso",
+    "tick": 18900,
+    "simtime": "2026-11-28T17:00:00-03:00",
+    "seq": 5003,
+    "provenance": "simulated",
+    "visibility": "world",
+    "data": {
+      "ticket_id": "pedido-002",
+      "number": 2,
+      "by": "gerente",
+      "comment": "",
+      "pull_request": 7
+    }
+  }
+}

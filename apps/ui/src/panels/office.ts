@@ -155,6 +155,8 @@ export const COLUMNS: readonly (readonly [string, string])[] = [
   ["fazendo", "Fazendo"],
   ["entregue", "Entregue"],
   ["aceito", "Aceito"],
+  // O pedido arquivado pelo gerente (a emenda da ADR-0093 de 28/nov): fora do quadro vivo.
+  ["arquivado", "Arquivado"],
 ];
 export const TITLE_MAX = 80;
 export const DESCRIPTION_MAX = 1000;
@@ -234,6 +236,8 @@ export interface OfficeActions {
   write(ticket: NewTicket): void;
   accept(ticketId: string): void;
   giveBack(ticketId: string, comment: string, system?: System): void;
+  /** Arquivar (a emenda da ADR-0093 de 28/nov): o motivo é opcional, e vazio não vai. */
+  archive(ticketId: string, comment: string): void;
   speak(text: string): void;
   leave(): void;
   summon(devId: string): void;
@@ -382,7 +386,7 @@ export class OfficePanel {
       ...(ticket.description === "" ? [] : [el("p", {}, ticket.description)]),
       ...(ticket.acceptance === "" ? [] : [el("p", { className: "acceptance" }, `Pronto quando: ${ticket.acceptance}`)]),
       ...(owner === "" ? [] : [el("p", { className: "hint" }, `com ${owner}`)]),
-      ...(ticket.comment === undefined ? [] : [el("p", { className: "comment" }, `Devolvido: ${ticket.comment}`)]),
+      ...(ticket.comment === undefined ? [] : [el("p", { className: "comment" }, `${ticket.state === "arquivado" ? "Arquivado" : "Devolvido"}: ${ticket.comment}`)]),
     );
     const pr = ticket.pr;
     if (pr !== undefined) {
@@ -420,8 +424,16 @@ export class OfficePanel {
             }
             this.actions.giveBack(ticket.id, comment.value.trim());
           }),
+          button("Arquivar", () => { this.actions.archive(ticket.id, comment.value.trim()); }),
         ),
       );
+    } else if (manager && ticket.state === "a_fazer" && !underway) {
+      // Arquivar o pedido que ninguém deve fazer: ele sai do quadro vivo sem ir a um dev.
+      const why = el("input");
+      why.placeholder = "Por que arquivar (opcional)";
+      why.maxLength = COMMENT_MAX;
+      why.addEventListener("keydown", (event) => { event.stopPropagation(); });
+      details.append(el("div", { className: "row" }, why, button("Arquivar", () => { this.actions.archive(ticket.id, why.value.trim()); })));
     }
     return details;
   }
