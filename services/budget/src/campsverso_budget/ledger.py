@@ -78,6 +78,10 @@ class BudgetLedger:
         self.seen: list[str] = [str(i) for i in raw.get("seen", [])]
         last = raw.get("last_day")
         self.last_day: int | None = None if last is None else int(last)
+        # O passo do mundo, guardado: o `session.started` só chega uma vez a cada subida do kernel,
+        # e a guarda pode subir sem ele (28/nov).
+        tick_ms = raw.get("tick_ms")
+        self.tick_ms: int | None = None if tick_ms is None else int(tick_ms)
 
     def export(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -88,6 +92,8 @@ class BudgetLedger:
             "seen": self.seen[-MAX_SEEN:],
             "last_day": self.last_day,
         }
+        if self.tick_ms is not None:
+            out["tick_ms"] = self.tick_ms
         if self.limits_changed:
             out["limits"] = self.limits.export()
         return out

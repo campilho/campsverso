@@ -283,3 +283,36 @@ async def test_o_operador_sobe_o_teto_com_o_mundo_vivo_e_a_guarda_da_sinal_de_vi
         "sent_at",
     }
     await guard.stop()
+
+
+async def test_o_dia_da_guarda_e_o_do_mundo_com_o_passo_de_250_ms() -> None:
+    """A guarda lê o passo no `session.started`, cujo assunto repete o `world`
+    (`campsverso.<mundo>.world.world.session.started.v2`). Até 28/nov, o padrão sem a repetição
+    nunca casou, e a guarda contava um dia a cada 1.440 passos: no escritório, 6 minutos."""
+    pipeline = Pipeline(controller="none", cartridge="office_campsverso")
+    blobs = MemoryBlobStore()
+    world = pipeline.worldid
+    limits = BudgetLimits(usd_per_sim_day=15.0, usd_total=40.0)
+    guard = BudgetService(
+        world, limits, pipeline.bus, blobs, pipeline.clock, pipeline.ids, pipeline.telemetry
+    )
+    await guard.start()
+    await pipeline.start()  # o kernel publica o session.started.v2, com o tick_ms de 250
+    per_day = 86_400_000 // 250
+
+    async def call(seq: int, tick: int) -> None:
+        envelope = _call(pipeline, seq, tick, 0.5)
+        envelope["worldid"], envelope["cartridge"] = world, "office_campsverso"
+        await pipeline.bus.publish(subject(COMPLETED, world), envelope)
+
+    await call(0, 10)
+    await call(1, 1_440 * 3)  # 18 minutos depois: o mesmo dia
+    await call(2, per_day * 2 + 10)  # o terceiro dia
+    assert guard.ledger.by_day == {"1": 1.0, "3": 0.5}
+    assert guard.ledger.tick_ms == 250
+    await guard.stop()
+    # A guarda que sobe de novo, sem o session.started (já confirmado), lembra o passo.
+    again = BudgetService(
+        world, limits, pipeline.bus, blobs, pipeline.clock, pipeline.ids, pipeline.telemetry
+    )
+    assert again.ledger.tick_ms == 250

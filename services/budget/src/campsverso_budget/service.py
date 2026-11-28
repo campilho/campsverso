@@ -70,7 +70,7 @@ class BudgetService:
         self._telemetry = telemetry
         self._key = f"{worldid}/ledger.json"
         self.ledger = self._load(limits)
-        self._tick_ms = DEFAULT_TICK_MS
+        self._tick_ms = self.ledger.tick_ms or DEFAULT_TICK_MS
         self._world: Consumer | None = None
         self._observer: Consumer | None = None
         self._commands: Consumer | None = None
@@ -90,9 +90,14 @@ class BudgetService:
 
     async def start(self) -> None:
         w = self._worldid
-        self._world = await self._bus.consume(
-            f"campsverso.{w}.world.session.started.*", f"budget-{w}-session", self._on_world
-        )
+        # O assunto sai do catálogo: o domínio `world` repete o nível de visibilidade
+        # (`campsverso.<mundo>.world.world.session.started.v2`). O padrão escrito à mão, sem a
+        # repetição, nunca casou, e a guarda contava um dia a cada 1.440 passos, o da fazenda:
+        # no escritório, de 250 ms, um "dia" de 6 minutos, e o teto do dia nunca disparou (28/nov).
+        # Com o filtro novo, outro nome: o NATS não troca o filtro de um durável que já existe.
+        started = subject(SESSION_STARTED[-1], w).rsplit(".", 1)[0] + ".*"
+        self._world = await self._bus.consume(started, f"budget-{w}-world-session", self._on_world)
+        await self._world.caught_up()  # o passo antes da primeira chamada contada
         self._observer = await self._bus.consume(
             f"campsverso.{w}.observer.llm.>", f"budget-{w}-llm", self._on_llm
         )
@@ -110,6 +115,9 @@ class BudgetService:
                 # O v2 leva o passo em milissegundos, num tick menor que o segundo (ADR-0081).
                 ms = data.get("tick_ms")
                 self._tick_ms = int(ms) if ms is not None else int(data["tick_seconds"]) * 1000
+                if self.ledger.tick_ms != self._tick_ms:
+                    self.ledger.tick_ms = self._tick_ms
+                    self._save()
 
     def _day(self, tick: int) -> int:
         return tick // (86_400_000 // self._tick_ms) + 1
