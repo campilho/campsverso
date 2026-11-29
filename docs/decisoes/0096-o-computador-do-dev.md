@@ -107,6 +107,7 @@ O usuário pediu, ao ir dormir, que o M28 avançasse sem consultá-lo, e que ele
     - ligado de novo, no fim.
 
     Desligar quando o dev vai embora ainda falta.
+11. **A memória que passa do mundo 03 para o 04 anda no tempo** (aprovada pelo usuário em 29/nov, de manhã). Na cópia (`make mundo-novo`), o tick de cada lembrança passa a contar do começo do mundo 04, deslocado pela diferença entre os começos dos dois mundos: a data de cada lembrança fica a mesma. O que veio antes do começo do 04 fica com o tick negativo; se a memória não aceitar, fica no tick 0, e a implementação diz qual. *Por quê:* copiadas como estão, as lembranças do 03 teriam ticks que, no 04, caem noutro dia, ou no futuro, e a mente acharia recente o que é velho.
 
 ## Como ficou até aqui (29/nov, de madrugada)
 
