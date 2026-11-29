@@ -15,6 +15,10 @@ esqueleto de cada pedido: os campos de topo, os tipos e os nomes das ferramentas
 conteúdo, sem o texto. É o que a alfândega da porta precisa deixar passar (`hands_customs.py`), e
 o que se confere de novo a cada troca de versão de um harness (ADR-0094, classe A) e antes de cada
 prova paga.
+
+Com `--computador` (ADR-0096), as sessões rodam no computador do dev: um contêiner da imagem da
+receita (`make computador-imagem`), na rede interna, com a porteira até a porta das mãos no Mac. O
+Claude Code e o Codex são os da imagem, e o espaço mora lá dentro.
 """
 
 import argparse
@@ -24,10 +28,11 @@ import subprocess
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, cast
 
 from campsverso_adapters import hands_customs
+from campsverso_adapters.computer_docker import DockerComputer, DockerSettings
 from campsverso_adapters.hands_claude_code import ClaudeCodeHands, bundled_cli
 from campsverso_adapters.hands_codex import CodexHands
 from campsverso_adapters.hands_outside import pinned_program
@@ -40,6 +45,7 @@ from campsverso_adapters.model_fake_http import (
     text,
     use,
 )
+from campsverso_adapters.workshop_machine import MachineWorkspace
 from campsverso_ports import (
     HandsJob,
     HandsLimits,
@@ -120,6 +126,34 @@ def workspace(folder: Path) -> Space:
     return Space(root)
 
 
+IMAGE = "campsverso-computador:atual"
+GATE_PORT = 47819  # a porta das mãos do ensaio no Mac, fora das dos devs do escritório
+PREFIX = "campsverso-ensaio"
+
+
+def computer_settings() -> DockerSettings:
+    return DockerSettings(image=IMAGE, prefix=PREFIX, gate_ports={"ensaio": GATE_PORT})
+
+
+async def machine_workspace(folder: Path, computer: DockerComputer) -> MachineWorkspace:
+    """O mesmo repositório pequeno, lá dentro do computador: o Mac não roda o `git` nele."""
+    inside = computer.home / "ensaio" / "espaco"
+    script = (
+        'rm -rf "$1" && mkdir -p "$1" && cd "$1" && printf "print(%s)\\n" "\'oi\'" > app.py'
+        " && git init -q && git add . && git -c user.name=ensaio -c user.email=ensaio@local"
+        " commit -qm base && git rev-parse HEAD"
+    )
+    ran = await computer.run(["sh", "-c", script, "sh", str(inside)], timeout=120)
+    if not ran.ok:
+        raise FileNotFoundError(f"o espaço não nasceu no computador: {ran.output.strip()}")
+    base = ran.output.strip().splitlines()[-1]
+    local = folder / "mac"
+    local.mkdir(parents=True, exist_ok=True)
+    return MachineWorkspace(
+        computer, inside, local, "pedido-ensaio", base, python=PurePosixPath("python3")
+    )
+
+
 def job(model: str) -> HandsJob:
     return HandsJob(
         ticket_id="pedido-ensaio",
@@ -184,13 +218,20 @@ def scrub(value: object) -> object:
 # ------------------------------------------------------------------ as sessões
 
 
-async def claude_code(folder: Path) -> tuple[HandsResult, World, list[dict[str, Any]], Meter]:
-    space = workspace(folder)
+async def claude_code(
+    folder: Path, computer: DockerComputer | None = None
+) -> tuple[HandsResult, World, list[dict[str, Any]], Meter, Workspace]:
+    space: Workspace = (
+        cast(Workspace, workspace(folder))
+        if computer is None
+        else await machine_workspace(folder, computer)
+    )
+    where = space.root if computer is None else cast(MachineWorkspace, space).inside
     fake = FakeModel(
         [
             said(
                 "Vou escrever o ensaio.txt.",
-                use("Write", file_path=str(space.root / "ensaio.txt"), content="ensaio\n"),
+                use("Write", file_path=str(where / "ensaio.txt"), content="ensaio\n"),
             ),
             use("Bash", command="ls && cat ensaio.txt", description="lista o espaço"),
             use("mcp__oficina__chamar_robo", nome="testador", argumentos=["ensaio.txt"]),
@@ -204,12 +245,12 @@ async def claude_code(folder: Path) -> tuple[HandsResult, World, list[dict[str, 
         home=folder / "maos",
         upstream=UPSTREAM,
         transport=fake.transport(),
-        cli=bundled_cli(),
+        cli=None if computer is not None else bundled_cli(),
     )
     result = await asyncio.wait_for(
-        hands.run(cast(Workspace, space), job("claude-opus-5-5"), world), LIMIT_SECONDS + 30
+        hands.run(space, job("claude-opus-5-5"), world), LIMIT_SECONDS + 30
     )
-    return result, world, fake.seen, meter
+    return result, world, fake.seen, meter, space
 
 
 CODEX_COMMAND = (
@@ -222,11 +263,17 @@ CODEX_ROBOT = (
 )
 
 
-async def codex(folder: Path) -> tuple[HandsResult, World, list[dict[str, Any]], Meter]:
+async def codex(
+    folder: Path, computer: DockerComputer | None = None
+) -> tuple[HandsResult, World, list[dict[str, Any]], Meter, Workspace]:
     command = pinned_program("codex", REPO / ".tools" / "bin")
-    if command is None:
+    if command is None and computer is None:
         raise FileNotFoundError("o Codex não está no .tools/bin: rode `make tools-maos`")
-    space = workspace(folder)
+    space: Workspace = (
+        cast(Workspace, workspace(folder))
+        if computer is None
+        else await machine_workspace(folder, computer)
+    )
     fake = FakeResponses(
         [
             lambda n: exec_call(n, CODEX_COMMAND),
@@ -239,14 +286,14 @@ async def codex(folder: Path) -> tuple[HandsResult, World, list[dict[str, Any]],
         meter,
         api_key="chave-do-ensaio",
         home=folder / "maos",
-        command=command,
+        command=command or ("codex",),
         upstream=UPSTREAM,
         transport=fake.transport(),
     )
     result = await asyncio.wait_for(
-        hands.run(cast(Workspace, space), job("gpt-6.2-astra"), world), LIMIT_SECONDS + 30
+        hands.run(space, job("gpt-6.2-astra"), world), LIMIT_SECONDS + 30
     )
-    return result, world, fake.seen, meter
+    return result, world, fake.seen, meter, space
 
 
 CHECKS: Mapping[str, Callable[[Mapping[str, Any]], list[str]]] = {
@@ -255,13 +302,19 @@ CHECKS: Mapping[str, Callable[[Mapping[str, Any]], list[str]]] = {
 }
 
 
-async def rehearse(harness: str, folder: Path) -> dict[str, Any]:
+async def rehearse(
+    harness: str, folder: Path, computer: DockerComputer | None = None
+) -> dict[str, Any]:
     folder.mkdir(parents=True, exist_ok=True)
     session = claude_code if harness == "claude_code" else codex
-    result, world, seen, meter = await session(folder)
+    result, world, seen, meter, space = await session(folder, computer)
     requests = [s["body"] for s in seen if s["path"].endswith(("/messages", "/responses"))]
     customs = sorted({p for body in requests for p in CHECKS[harness](body)})
-    written = (folder / "espaco" / "ensaio.txt").exists()
+    if isinstance(space, MachineWorkspace):
+        there = await space.computer.run(["test", "-f", str(space.inside / "ensaio.txt")])
+        written = there.ok
+    else:
+        written = (folder / "espaco" / "ensaio.txt").exists()
     if requests:  # o pedido com mais conteúdo, limpo, para as fixtures da alfândega
         largest = max(requests, key=lambda b: len(json.dumps(b)))
         (folder / "pedido.json").write_text(
@@ -303,15 +356,23 @@ def report(outcomes: Sequence[Mapping[str, Any]]) -> str:
     return "\n".join(lines)
 
 
-async def run(harnesses: Sequence[str], out: Path) -> int:
+async def run(harnesses: Sequence[str], out: Path, *, inside: bool = False) -> int:
     outcomes: list[dict[str, Any]] = []
-    for harness in harnesses:
-        print(f"{harness}: a sessão no cercado...", flush=True)
-        try:
-            outcomes.append(await rehearse(harness, out / harness))
-        except (FileNotFoundError, TimeoutError) as error:
-            print(f"{harness}: não rodou: {error}", flush=True)
-            return 2
+    computer = DockerComputer(computer_settings(), "ensaio", "ensaio") if inside else None
+    if computer is not None:
+        await computer.start()
+    try:
+        for harness in harnesses:
+            where = "no computador" if computer is not None else "no cercado"
+            print(f"{harness}: a sessão {where}...", flush=True)
+            try:
+                outcomes.append(await rehearse(harness, out / harness, computer))
+            except (FileNotFoundError, TimeoutError) as error:
+                print(f"{harness}: não rodou: {error}", flush=True)
+                return 2
+    finally:
+        if computer is not None:
+            await computer.remove()
     (out / "ensaio.json").write_text(
         json.dumps(outcomes, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
@@ -323,9 +384,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="campsverso_testkit.ensaio")
     parser.add_argument("--so", help=f"separados por vírgula; padrão: {','.join(HARNESSES)}")
     parser.add_argument("--out", type=Path, help="padrão: data/maos/ensaio-<data-hora>")
+    parser.add_argument(
+        "--computador", action="store_true", help="no computador do dev (ADR-0096), no Docker"
+    )
     args = parser.parse_args(argv)
-    if sys.platform != "darwin":
-        print("o ensaio roda no cercado do macOS (sandbox-exec)")
+    if sys.platform != "darwin" and not args.computador:
+        print("o ensaio roda no cercado do macOS (sandbox-exec), ou com --computador")
         return 2
     chosen = [h.strip() for h in str(args.so or ",".join(HARNESSES)).split(",") if h.strip()]
     unknown = [h for h in chosen if h not in HARNESSES]
@@ -334,7 +398,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     out = (args.out or REPO / "data" / "maos" / f"ensaio-{stamp}").resolve()
-    return asyncio.run(run(chosen, out))
+    return asyncio.run(run(chosen, out, inside=bool(args.computador)))
 
 
 if __name__ == "__main__":
