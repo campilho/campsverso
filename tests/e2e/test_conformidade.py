@@ -4,7 +4,7 @@ nunca chama a API. Confere a contagem, a correção por fora e o veredito."""
 import asyncio
 import sys
 from collections.abc import Callable, Mapping, Sequence
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 import httpx2
@@ -37,6 +37,7 @@ from campsverso_testkit.conformidade import (
     Task,
     TaskResult,
     format_problem,
+    offered,
     outside_hands,
     pinned,
     priced_name,
@@ -191,6 +192,37 @@ def test_os_erros_de_formato() -> None:
         == "ler: os argumentos não são um objeto"
     )
     assert len(TASKS) == 2
+
+
+def test_as_ferramentas_oferecidas_nas_tres_linguas() -> None:
+    """O Gemini agrupa as funções em `functionDeclarations`, com os tipos em maiúsculas: a prova
+    paga do Antigravity de 29/nov contou cada chamada como uma ferramenta que não existe."""
+    gemini = [
+        {
+            "functionDeclarations": [
+                {
+                    "name": "run_command",
+                    "parameters": {
+                        "type": "OBJECT",
+                        "properties": {"CommandLine": {"type": "STRING"}},
+                        "required": ["CommandLine"],
+                    },
+                },
+                {"name": "read_file", "parametersJsonSchema": {"required": ["Path"]}},
+            ]
+        }
+    ]
+    tools = offered(gemini)
+    assert sorted(tools) == ["read_file", "run_command"]
+    assert format_problem(use("run_command", CommandLine="ls"), tools) is None
+    assert format_problem(use("run_command", CommandLine=3), tools) == (
+        "run_command: CommandLine não é texto"
+    )
+    assert format_problem(use("read_file"), tools) == "read_file: falta Path"
+    anthropic = [{"name": "ler", "input_schema": {"required": ["path"]}}]
+    openai = [{"type": "function", "name": "exec", "parameters": {"required": ["cmd"]}}]
+    assert format_problem(use("ler"), offered(anthropic)) == "ler: falta path"
+    assert format_problem(use("exec"), offered(openai)) == "exec: falta cmd"
 
 
 # ---------------------------------------------------------------- as mãos do Claude Code (ADR-0089)
@@ -369,20 +401,13 @@ def test_o_programa_fixado_vem_do_tools_quando_existe(tmp_path: Path) -> None:
     assert pinned("codex", links) == [str((package / "codex").resolve())]
 
 
-async def test_no_computador_o_pedido_mora_la_dentro_e_confere_la(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+async def test_no_computador_o_pedido_mora_la_dentro_e_confere_la(tmp_path: Path) -> None:
     """ADR-0096 (`--computador`): o repositório de exemplo entra no computador por um pacote do
-    git, o pedido é uma worktree lá dentro, e os testes e o teste escondido rodam lá. O computador
-    falso é um processo local no lugar do `docker exec`; o `.venv` dele aponta para o Python destes
-    testes, no lugar do pytest do cache da imagem."""
-    # Um lançador, e não um link: o Python achado por um link não vê o ambiente destes testes.
-    venv = (
-        f"mkdir -p .venv/bin && printf '#!/bin/sh\\nexec %s \"$@\"\\n' '{sys.executable}'"
-        " > .venv/bin/python && chmod +x .venv/bin/python\n"
-    )
-    monkeypatch.setattr(conformidade, "COMPUTER_VENV", venv)
+    git, o pedido é uma worktree lá dentro, e os testes e o teste escondido rodam lá, com o `.venv`
+    do espaço apontando para o ambiente da worktree base. O computador falso é um processo local no
+    lugar do `docker exec`, e o ambiente é o destes testes."""
     computer = FakeComputer(tmp_path / "computador")
+    inside = conformidade.Inside(computer, PurePosixPath(sys.prefix))
     seen: list[Workspace] = []
 
     async def session(
@@ -394,15 +419,14 @@ async def test_no_computador_o_pedido_mora_la_dentro_e_confere_la(
         result.done = True
 
     result = await conformidade.run_task(
-        session, TASKS[0], tmp_path / "rascunho", lambda: False, computer
+        session, TASKS[0], tmp_path / "rascunho", lambda: False, inside
     )
     assert isinstance(seen[0], MachineWorkspace)
-    inside = Path(str(seen[0].inside))
-    assert inside.is_relative_to(tmp_path / "computador")  # mora na casa do computador
-    assert (inside / ".venv" / "bin" / "python").exists()
+    there = Path(str(seen[0].inside))
+    assert there.is_relative_to(tmp_path / "computador")  # mora na casa do computador
+    assert (there / ".venv").resolve() == Path(sys.prefix).resolve()
     assert (result.tests_pass, result.hidden_pass) == (True, True)
     assert sorted(result.files) == sorted(SOLVED)  # o .venv fica fora do patch
-    assert any(c[:2] == ["sh", "-c"] and ".venv" in c[2] for c in computer.commands)
 
 
 SOLVED = {

@@ -49,7 +49,7 @@ import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, cast
 
 from packaging.requirements import Requirement
@@ -60,7 +60,7 @@ from campsverso_adapters.hands_outside import OUTSIDE_KEYS, pinned_program
 from campsverso_adapters.hands_outside import outside_hands as build_outside_hands
 from campsverso_adapters.model_routes import model_port
 from campsverso_adapters.workshop_local import LocalWorkshop, sync_env
-from campsverso_adapters.workshop_machine import UV_SEED, MachineWorkshop, MachineWorkspace
+from campsverso_adapters.workshop_machine import MachineWorkshop, MachineWorkspace
 from campsverso_adapters.workshop_review import review
 from campsverso_controller_runner.office_mind import brief
 from campsverso_controller_runner.runner import load_mind
@@ -119,12 +119,35 @@ COMPUTER_IMAGE = "campsverso-computador:atual"
 COMPUTER_PREFIX = "campsverso-conformidade"
 COMPUTER_AVATAR = "prova"
 COMPUTER_PORT = 47818
-# O Python do espaço lá dentro: um `.venv` com o pytest do cache do uv da imagem, sem rede (o
-# repositório de exemplo não tem o `uv.lock`). O `.venv/` fica fora do patch pelo `exclude`.
-COMPUTER_VENV = UV_SEED + (
-    "uv venv --quiet --offline .venv && "
-    "uv pip install --quiet --offline --python .venv/bin/python pytest\n"
+# O Python dos espaços lá dentro: o repositório de exemplo não tem o `uv.lock`, e o cache da imagem
+# só serve ao `uv sync --frozen` do Campsverso. Uma worktree do próprio Campsverso, aberta uma vez
+# como na oficina do escritório, dá o ambiente com o pytest; o `.venv` de cada espaço aponta para
+# ele, e fica fora do patch pelo `exclude` do repositório.
+COMPUTER_BASE = "base"
+COMPUTER_FRESH = (
+    f'rm -rf "$HOME/oficina/{WORLD}" && '
+    '{ [ ! -d "$HOME/campsverso/.git" ] || git -C "$HOME/campsverso" worktree prune; }'
 )
+COMPUTER_VENV = (
+    'rm -rf .venv && ln -s "$1" .venv && '
+    'printf ".venv\\n" >> "$(git rev-parse --git-common-dir)/info/exclude"'
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Inside:
+    """O computador da prova e o ambiente Python que os espaços dele usam."""
+
+    computer: Computer
+    venv: PurePosixPath
+
+
+async def inside_of(computer: Computer, scratch: Path) -> Inside:
+    """Abre no computador a worktree base, do Campsverso, com o ambiente pelo `uv sync`."""
+    base = await MachineWorkshop(computer, REPO, scratch / "base").open(WORLD, COMPUTER_BASE)
+    return Inside(computer, base.inside / ".venv")
+
+
 NOTED = "anotado: você vai rever isso de manhã"
 
 # O repositório de exemplo, escrito numa pasta temporária a cada prova (fora de `tests/`: o pytest
@@ -227,6 +250,27 @@ class Tally:
         return self.no_action / self.responses if self.responses else 0.0
 
 
+GEMINI_DECLARATIONS = ("functionDeclarations", "function_declarations")
+
+
+def offered(tools: Sequence[Mapping[str, Any]]) -> dict[str, Mapping[str, Any]]:
+    """As ferramentas que o harness ofereceu, pelo nome, com o esquema em `input_schema`, nas três
+    línguas: a da Anthropic (`name`, `input_schema`), a da OpenAI (`name`, `parameters`) e a do
+    Gemini, que agrupa as funções em `functionDeclarations` (`parameters` ou
+    `parametersJsonSchema`; o Antigravity, 29/nov)."""
+    found: dict[str, Mapping[str, Any]] = {}
+    for tool in tools:
+        group = next((tool[k] for k in GEMINI_DECLARATIONS if isinstance(tool.get(k), list)), None)
+        for item in cast(list[Mapping[str, Any]], group) if group is not None else [tool]:
+            schema: Mapping[str, Any] = {}
+            for key in ("input_schema", "parameters", "parametersJsonSchema"):
+                if isinstance(item.get(key), Mapping):
+                    schema = cast(Mapping[str, Any], item[key])
+                    break
+            found[str(item.get("name"))] = {"name": item.get("name"), "input_schema": schema}
+    return found
+
+
 def format_problem(use: Mapping[str, Any], tools: Mapping[str, Mapping[str, Any]]) -> str | None:
     """O que está errado numa chamada de ferramenta: o nome, um argumento que falta ou o tipo."""
     name = str(use.get("name", ""))
@@ -243,7 +287,7 @@ def format_problem(use: Mapping[str, Any], tools: Mapping[str, Mapping[str, Any]
             return f"{name}: falta {key}"
     props = cast(Mapping[str, Mapping[str, Any]], schema.get("properties") or {})
     for key, value in args.items():
-        kind = props.get(key, {}).get("type")
+        kind = str(props.get(key, {}).get("type", "")).lower()  # o Gemini escreve STRING
         if kind == "string" and not isinstance(value, str):
             return f"{name}: {key} não é texto"
         if kind == "integer" and (isinstance(value, bool) or not isinstance(value, int)):
@@ -337,7 +381,7 @@ class ProbeMeter:
         if not request.tools:
             tally.auxiliary += 1
         else:
-            count(tally, response, {str(t.get("name")): t for t in request.tools})
+            count(tally, response, offered(request.tools))
         return spent
 
 
@@ -414,23 +458,25 @@ async def run_task(
     task: Task,
     scratch: Path,
     should_stop: Callable[[], bool],
-    computer: Computer | None = None,
+    inside: Inside | None = None,
 ) -> TaskResult:
     """Um pedido: o espaço novo, a sessão das mãos e a conferência por fora."""
     result = TaskResult(task.title)
     repo = example_repo(scratch / task.ticket_id, task.changes)
     space: Workspace
-    if computer is None:
+    if inside is None:
         workshop = LocalWorkshop(
             repo, scratch / "oficina", python_env=False, python=Path(sys.executable)
         )
         space = await workshop.open(WORLD, task.ticket_id)
     else:
+        computer = inside.computer
         machine = MachineWorkshop(computer, repo, scratch / "oficina", python_env=False)
         opened = await machine.open(WORLD, task.ticket_id)
-        ran = await computer.run(["sh", "-c", COMPUTER_VENV], workdir=opened.inside, timeout=300)
+        venv = ["sh", "-c", COMPUTER_VENV, "sh", str(inside.venv)]
+        ran = await computer.run(venv, workdir=opened.inside, timeout=60)
         if not ran.ok:
-            raise RuntimeError(f"o pytest não entrou no computador: {ran.output.strip()[-300:]}")
+            raise RuntimeError(f"o .venv não entrou no espaço: {ran.output.strip()[-300:]}")
         python = opened.inside / ".venv" / "bin" / "python"  # o mesmo espaço, com o `.venv` dele
         space = MachineWorkspace(
             computer, opened.inside, opened.root, task.ticket_id, opened.base, python=python
@@ -642,7 +688,7 @@ async def prove_hands(
     prices: Mapping[str, ModelPrices],
     out: Path,
     mind: Mind | None = None,
-    computer: Computer | None = None,
+    inside: Inside | None = None,
 ) -> Verdict:
     """Os dois pedidos com um modelo, pelas mãos de fora (ADR-0089): `hands_of` recebe o medidor da
     prova e devolve as mãos, que medem cada chamada por ele."""
@@ -650,7 +696,7 @@ async def prove_hands(
     tally = Tally()
     hands = hands_of(ProbeMeter(tally, prices))
     session = hands_session(hands, mind, model, tally)
-    return await _prove(model, hands.harness, tally, session, out, computer)
+    return await _prove(model, hands.harness, tally, session, out, inside)
 
 
 async def _prove(
@@ -659,7 +705,7 @@ async def _prove(
     tally: Tally,
     session: Session,
     out: Path,
-    computer: Computer | None = None,
+    inside: Inside | None = None,
 ) -> Verdict:
     verdict = Verdict(model, tally, [], harness=harness)
     with tempfile.TemporaryDirectory(prefix="conformidade-") as scratch:
@@ -669,7 +715,7 @@ async def _prove(
             return verdict.stopped
 
         for task in TASKS:
-            verdict.tasks.append(await run_task(session, task, Path(scratch), over, computer))
+            verdict.tasks.append(await run_task(session, task, Path(scratch), over, inside))
     (out / f"{label(model, harness)}.json").write_text(
         json.dumps(verdict.as_dict(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
@@ -761,14 +807,20 @@ async def run(
     computer = prova_computer() if inside else None
     if computer is not None:
         await computer.start()
+        # A casa do computador é um volume que fica de uma prova para a outra (a memória do dev):
+        # cada prova começa com a oficina dela vazia, sem os espaços e o que se escreveu antes.
+        fresh = await computer.run(["sh", "-c", COMPUTER_FRESH], timeout=120)
+        if not fresh.ok:
+            raise RuntimeError(f"a oficina da prova não esvaziou: {fresh.output.strip()[-300:]}")
     try:
-        return await _run(models, out, harness, computer)
+        there = None if computer is None else await inside_of(computer, out / "computador")
+        return await _run(models, out, harness, there)
     finally:
         if computer is not None:
             await computer.remove()
 
 
-async def _run(models: Sequence[str], out: Path, harness: str, computer: Computer | None) -> int:
+async def _run(models: Sequence[str], out: Path, harness: str, inside: Inside | None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     env = load_env(ENV)
     clock = SystemWallClock()
@@ -796,7 +848,7 @@ async def _run(models: Sequence[str], out: Path, harness: str, computer: Compute
                 return 2
             tape_path = out / f"{label(model, harness)}.jsonl"
             hands_of = outside_hands(harness, key, out, tape_path)
-            verdict = await prove_hands(model, hands_of, env.models, out, computer=computer)
+            verdict = await prove_hands(model, hands_of, env.models, out, inside=inside)
         verdicts.append(verdict)
         t = verdict.tally
         print(
