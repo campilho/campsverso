@@ -27,7 +27,7 @@ import re
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any, cast
 
 from campsverso_adapters.hands_dialects import GeminiDialect
@@ -39,7 +39,6 @@ from campsverso_adapters.hands_process import (
     ProcessHands,
     Read,
     Stream,
-    clean_environment,
     first_line,
     relative,
 )
@@ -103,7 +102,7 @@ def _mapping(value: object) -> Mapping[str, Any]:
     return cast(Mapping[str, Any], value) if isinstance(value, Mapping) else {}
 
 
-def _path_of(parameters: Mapping[str, Any], root: Path) -> str | None:
+def _path_of(parameters: Mapping[str, Any], root: PurePath) -> str | None:
     """O caminho de uma ferramenta: o primeiro parâmetro cujo nome termina em `path` ou `file`
     (o `Path` do `read_file`, do `write_file` e do `edit_file`), relativo ao espaço."""
     for name, value in parameters.items():
@@ -112,7 +111,7 @@ def _path_of(parameters: Mapping[str, Any], root: Path) -> str | None:
     return None
 
 
-def step_of(update: Mapping[str, Any], root: Path, ms: int) -> HandsStep:
+def step_of(update: Mapping[str, Any], root: PurePath, ms: int) -> HandsStep:
     """O passo de uma ferramenta que acabou, para a tela: o nome, o comando ou o caminho numa
     linha e, na falha, a mensagem do erro. Falha a ferramenta com erro ou no estado `ERROR`, e o
     comando que sai com código diferente de zero ou que nem roda."""
@@ -147,7 +146,7 @@ class AntigravityStream:
     """O leitor da saída do `agy` em `stream-json`: os passos de ferramenta e as respostas viram
     passos e voltas, e o `result` fecha a sessão."""
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: PurePath) -> None:
         self._root = root
         self._texts: dict[int, str] = {}
         self._began: dict[int, float] = {}
@@ -227,13 +226,17 @@ class AntigravityHands(ProcessHands):
     def priced_model(self, job: HandsJob) -> str:
         return self.dialect().priced(api_model(slug_of(job.model, job.effort)))
 
+    casa = "casa-agy"
+
     def argv(self, root: Path, job: HandsJob) -> list[str]:
+        command = resolve_program(self._command, root, "o Antigravity")
+        return [*command, *self.arguments(str(root), job)]
+
+    def arguments(self, where: str, job: HandsJob) -> list[str]:
         prompt = f"{job.system}\n\n{job.opening}" if job.system else job.opening
         if len(prompt.encode("utf-8")) > MAX_PROMPT_BYTES:
             raise ValueError("o briefing passa do que cabe na linha de comando do Antigravity")
-        command = resolve_program(self._command, root, "o Antigravity")
         return [
-            *command,
             "-p",
             prompt,
             "--output-format",
@@ -246,17 +249,14 @@ class AntigravityHands(ProcessHands):
             f"{max(1, math.ceil(job.limits.max_seconds))}s",
         ]
 
-    def prepare(self, root: Path, gate: HandsGate, job: HandsJob) -> dict[str, str]:
-        environment = clean_environment(root, "casa-agy")
+    def session(
+        self, gate: HandsGate, job: HandsJob, home: str
+    ) -> tuple[dict[str, str], dict[str, str]]:
         # A chave da sessão, que só vale na porta, e o endereço da porta.
-        environment["GEMINI_API_KEY"] = gate.token
-        environment["GOOGLE_GEMINI_BASE_URL"] = gate.url
-        settings = Path(environment["HOME"]) / SETTINGS
-        settings.parent.mkdir(parents=True, exist_ok=True)
-        settings.write_text(json.dumps({"modelProvider": "gemini"}, indent=2), encoding="utf-8")
-        return environment
+        variables = {"GEMINI_API_KEY": gate.token, "GOOGLE_GEMINI_BASE_URL": gate.url}
+        return variables, {str(SETTINGS): json.dumps({"modelProvider": "gemini"}, indent=2)}
 
-    def stream(self, root: Path) -> Stream:
+    def stream(self, root: PurePath) -> Stream:
         return AntigravityStream(root)
 
     def finished(self, stream: Stream) -> None:

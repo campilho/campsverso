@@ -21,21 +21,24 @@ import asyncio
 import contextlib
 import json
 import os
+import posixpath
 import signal
 import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePath, PurePosixPath
 from typing import IO, Any, Literal, Protocol, cast
 
 from campsverso_adapters.hands_fence import (
     SANDBOX_EXEC,
     readable_for,
+    resolve_program,
     sandbox_profile,
     workspace_python,
 )
 from campsverso_adapters.hands_gate import Dialect, HandsGate, Tape, network_warnings
+from campsverso_adapters.workshop_machine import MachineWorkspace
 from campsverso_ports import (
     CallMeter,
     HandsJob,
@@ -135,16 +138,36 @@ def clean_environment(root: Path, casa: str) -> dict[str, str]:
     return {k: v for k, v in environment.items() if not any(m in k.upper() for m in SECRET_MARKERS)}
 
 
-def relative(root: Path, given: str) -> str:
+# O que o comando `docker` do Mac lê para achar o motor (o contexto, a configuração, o soquete).
+DOCKER_VARIABLES = ("DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG")
+
+
+def client_environment() -> dict[str, str]:
+    """O ambiente do `docker exec` que abre a sessão no computador do dev: só o que ele precisa
+    para achar o motor. As variáveis da sessão vão pelo `-e`, para dentro."""
+    environment = {"PATH": os.environ.get("PATH", os.defpath), "HOME": str(Path.home())}
+    environment.update({k: os.environ[k] for k in DOCKER_VARIABLES if k in os.environ})
+    return environment
+
+
+def relative(root: PurePath, given: str) -> str:
     """O caminho relativo ao espaço; o harness pode dar o absoluto. Fora do espaço, fica como
-    veio."""
-    raw = Path(given)
-    if not raw.is_absolute():
+    veio. No computador do dev (ADR-0096), o espaço é um caminho de lá, conferido só pelo nome."""
+    if not isinstance(root, Path):
+        raw = PurePosixPath(given)
+        if not raw.is_absolute():
+            return given
+        target: PurePath = PurePosixPath(posixpath.normpath(given))
+        if target == root or root in target.parents:
+            return str(target.relative_to(root)) or "."
+        return given
+    local = Path(given)
+    if not local.is_absolute():
         return given
     real = root.resolve()
-    target = raw.resolve()
-    if target == real or real in target.parents:
-        return str(target.relative_to(real))
+    resolved = local.resolve()
+    if resolved == real or real in resolved.parents:
+        return str(resolved.relative_to(real))
     return given
 
 
@@ -321,8 +344,11 @@ class ProcessHands:
         readable: Sequence[Path] = (),
         warn: Warn | None = None,
         user_home: Path | None = None,
+        machine_command: Sequence[str] | None = None,
     ) -> None:
         self._meter = meter
+        # O programa lá dentro do computador do dev (ADR-0096): o da imagem, pelo `PATH` de lá.
+        self._machine_command = list(machine_command or (self.program,))
         self._key = api_key
         # Absoluta: o harness roda com o diretório no espaço, e o perfil do cercado e a conversa
         # ficam aqui (uma pasta relativa, como o `PASTA=` da comparação, não era achada; 23/nov).
@@ -347,18 +373,66 @@ class ProcessHands:
         """O nome do modelo na tabela de preços, conferido antes de abrir o harness."""
         return self.dialect().priced(job.model)
 
+    # A pasta da casa do harness, dentro do `.oficina` do espaço.
+    casa = "casa"
+
+    def arguments(self, where: str, job: HandsJob) -> list[str]:
+        """O que vai depois do programa, com o espaço visto pelo harness (`where`)."""
+        raise NotImplementedError
+
     def argv(self, root: Path, job: HandsJob) -> list[str]:
+        """O comando no Mac: o programa achado no `PATH` de quem chama, e os argumentos."""
+        program = resolve_program(self._command, root, f"o {self.title}")
+        return [*program, *self.arguments(str(root), job)]
+
+    def session(
+        self, gate: HandsGate, job: HandsJob, home: str
+    ) -> tuple[dict[str, str], dict[str, str]]:
+        """As variáveis próprias do harness e os arquivos da casa dele (o caminho relativo à casa e
+        o conteúdo): a chave da sessão, o endereço da porta e a configuração do provedor."""
         raise NotImplementedError
 
     def prepare(self, root: Path, gate: HandsGate, job: HandsJob) -> dict[str, str]:
-        """O ambiente da sessão, com a configuração do provedor escrita na casa dela."""
-        raise NotImplementedError
+        """O ambiente da sessão no Mac, com a configuração do provedor escrita na casa dela."""
+        environment = clean_environment(root, self.casa)
+        extra, files = self.session(gate, job, environment["HOME"])
+        for name, content in files.items():
+            target = Path(environment["HOME"]) / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content, encoding="utf-8")
+        environment.update(extra)
+        return environment
+
+    async def prepare_inside(
+        self, space: MachineWorkspace, gate: HandsGate, job: HandsJob
+    ) -> dict[str, str]:
+        """O ambiente da sessão no computador do dev (ADR-0096): a casa e o temporário lá dentro,
+        o `.venv` do espaço à frente do `PATH` de lá, e os arquivos da casa escritos lá dentro."""
+        computer = space.computer
+        local = space.inside / ".oficina"
+        home, tmp = local / self.casa, local / "tmp"
+        await computer.run(["mkdir", "-p", str(home), str(tmp)], timeout=60)
+        found = await computer.run(["sh", "-c", 'printf %s "$PATH"'], timeout=60)
+        base = found.output.strip() if found.ok and found.output.strip() else "/usr/bin:/bin"
+        environment = {
+            "PATH": f"{space.inside / '.venv' / 'bin'}:{base}",
+            "HOME": str(home),
+            "TMPDIR": str(tmp),
+            "LANG": "C.UTF-8",
+            "PYTHONDONTWRITEBYTECODE": "1",
+        }
+        extra, files = self.session(gate, job, str(home))
+        for name, content in files.items():
+            write = ["sh", "-c", 'mkdir -p "$(dirname "$1")" && cat > "$1"', "sh", str(home / name)]
+            await computer.run(write, stdin=content.encode("utf-8"), timeout=60)
+        environment.update(extra)
+        return environment
 
     def briefing(self, job: HandsJob) -> bytes | None:
         """O que vai pela entrada padrão; nada, quando o briefing vai na linha de comando."""
         return None
 
-    def stream(self, root: Path) -> Stream:
+    def stream(self, root: PurePath) -> Stream:
         raise NotImplementedError
 
     def finished(self, stream: Stream) -> None:
@@ -390,8 +464,18 @@ class ProcessHands:
         except LookupError as error:
             raise ValueError(f"o modelo {job.model} não tem preço na tabela") from error
         # O espaço absoluto: a casa do harness, o `--cd` e o cercado valem de qualquer diretório.
+        # No computador do dev (ADR-0096), o harness roda lá dentro, e o `root` é só a pasta do
+        # pedido no Mac, com o que é da sessão.
+        machine = space if isinstance(space, MachineWorkspace) else None
+        if machine is not None:
+            machine.root.mkdir(parents=True, exist_ok=True)  # o `docker exec` roda daqui
         root = space.root.resolve()
-        argv = self.argv(root, job)
+        where: PurePath = root if machine is None else machine.inside
+        argv = (
+            self.argv(root, job)
+            if machine is None
+            else [*self._machine_command, *self.arguments(str(machine.inside), job)]
+        )
         self.sessions += 1
         folder = self._home / job.ticket_id
         folder.mkdir(parents=True, exist_ok=True)
@@ -410,13 +494,22 @@ class ProcessHands:
             tape=tape,
             dialect=self.dialect(),
             world=world,
+            port=0 if machine is None else machine.computer.gate_port,
+            advertised=None if machine is None else machine.computer.gate_url or None,
         )
         refusal.spent = lambda: gate.cost_usd
-        stream = self.stream(root)
+        stream = self.stream(where)
         async with gate:
-            environment = self.prepare(root, gate, job)
-            self.last_environment = dict(environment)
-            fenced = self._fence(folder, root, gate, argv)
+            if machine is None:
+                environment = self.prepare(root, gate, job)
+                self.last_environment = dict(environment)
+                fenced = self._fence(folder, root, gate, argv)
+            else:
+                inside = await self.prepare_inside(machine, gate, job)
+                self.last_environment = dict(inside)
+                fenced = machine.computer.command(argv, workdir=machine.inside, env=inside)
+                # No Mac roda só o `docker exec`: ele precisa achar o motor (o contexto do Docker).
+                environment = client_environment()
             # A saída de erro do harness, ao lado da conversa: a sessão que cai sem dizer nada na
             # saída deixa ali o porquê (a prova de 23/nov).
             with transcript.open("wb") as log, transcript.with_suffix(".stderr").open("wb") as err:
@@ -433,6 +526,10 @@ class ProcessHands:
                     parse=lambda line: parse_line(line, self._warn, self.harness),
                     errors=err,
                 )
+            if machine is not None:
+                # Parar o `docker exec` no Mac não para o harness de lá dentro.
+                with contextlib.suppress(Exception):
+                    await machine.computer.reap()
         self.finished(stream)
         network = network_warnings(gate, self._warn)
         # A falha que vem da nossa parada é a própria parada.

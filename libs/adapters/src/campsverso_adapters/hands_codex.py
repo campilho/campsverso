@@ -24,7 +24,7 @@ import shlex
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any, cast
 
 from campsverso_adapters.hands_dialects import OpenAIDialect
@@ -149,7 +149,7 @@ def shown_command(command: str) -> str:
     return parts[0] if len(parts) == 1 else inner
 
 
-def steps_of(item: Mapping[str, Any], root: Path, ms: int) -> list[HandsStep]:
+def steps_of(item: Mapping[str, Any], root: PurePath, ms: int) -> list[HandsStep]:
     """Os passos de um item concluído: um por mudança de arquivo, um para cada outra ferramenta,
     nenhum para o raciocínio, as mensagens e a lista de tarefas."""
     kind = str(item.get("type") or "")
@@ -204,7 +204,7 @@ class CodexStream:
     """O leitor da saída do `codex exec --json`: os itens viram passos e voltas, e o
     `turn.completed` fecha a sessão com o `usage`."""
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: PurePath) -> None:
         self._root = root
         self._began: dict[str, float] = {}
         self.usage = CodexUsage()
@@ -276,22 +276,26 @@ class CodexHands(ProcessHands):
     def dialect(self) -> Dialect:
         return OpenAIDialect()
 
-    def argv(self, root: Path, job: HandsJob) -> list[str]:
-        command = resolve_command(self._command, root)
-        return [*command, "exec", "--json", "--model", job.model, "--cd", str(root), "-"]
+    casa = "casa-codex"
 
-    def prepare(self, root: Path, gate: HandsGate, job: HandsJob) -> dict[str, str]:
-        environment = clean_environment(root)
-        environment[SESSION_VARIABLE] = gate.token
-        config = Path(environment["CODEX_HOME"]) / "config.toml"
-        config.write_text(codex_config(gate.url, job.model, job.effort), encoding="utf-8")
-        return environment
+    def arguments(self, where: str, job: HandsJob) -> list[str]:
+        return ["exec", "--json", "--model", job.model, "--cd", where, "-"]
+
+    def argv(self, root: Path, job: HandsJob) -> list[str]:
+        return [*resolve_command(self._command, root), *self.arguments(str(root), job)]
+
+    def session(
+        self, gate: HandsGate, job: HandsJob, home: str
+    ) -> tuple[dict[str, str], dict[str, str]]:
+        # A casa do Codex é a da sessão; a chave da sessão só vale na porta.
+        variables = {"CODEX_HOME": home, SESSION_VARIABLE: gate.token}
+        return variables, {"config.toml": codex_config(gate.url, job.model, job.effort)}
 
     def briefing(self, job: HandsJob) -> bytes | None:
         text = f"{job.system}\n\n{job.opening}" if job.system else job.opening
         return text.encode("utf-8")
 
-    def stream(self, root: Path) -> Stream:
+    def stream(self, root: PurePath) -> Stream:
         return CodexStream(root)
 
     def finished(self, stream: Stream) -> None:

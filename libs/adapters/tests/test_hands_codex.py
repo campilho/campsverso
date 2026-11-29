@@ -12,7 +12,7 @@ import time
 import tomllib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, cast
 
 import httpx2
@@ -22,6 +22,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
 
+from campsverso_adapters.computer_fake import FakeComputer
 from campsverso_adapters.hands_codex import (
     SESSION_VARIABLE,
     CodexHands,
@@ -35,6 +36,7 @@ from campsverso_adapters.hands_codex import (
 )
 from campsverso_adapters.hands_fence import readable_for
 from campsverso_adapters.hands_process import GRACE_SECONDS
+from campsverso_adapters.workshop_machine import MachineWorkspace
 from campsverso_ports import (
     HandsJob,
     HandsLimits,
@@ -727,3 +729,31 @@ def test_o_cercado_le_a_instalacao_de_cada_programa_menos_a_casa(tmp_path: Path)
         agy.parent.resolve(),
         tool.parent.resolve(),
     ]
+
+
+# ------------------------------------------------------------------ no computador do dev
+
+
+def test_no_computador_do_dev_a_sessao_roda_la_dentro(tmp_path: Path, kit: Kit) -> None:
+    """ADR-0096: o Codex roda pelo comando do computador (o falso, aqui), com a casa e a
+    configuração escritas lá dentro, e o espaço visto pelo caminho de lá."""
+    computer = FakeComputer(tmp_path / "computador")
+    inside = PurePosixPath(computer.home) / "oficina" / "mundo" / "pedido-2"
+    Path(inside).mkdir(parents=True)
+    machine = MachineWorkspace(
+        computer, inside, tmp_path / "mac", "pedido-2", "0" * 40, python=PurePosixPath("python3")
+    )
+    hands = _hands(kit, machine_command=(sys.executable, str(FAKE), "--chama-porta", "1"))
+    world = World()
+    result = asyncio.run(hands.run(machine, _job(), world))
+    assert result.reason == "pronto"
+    assert [s.path for s in world.steps if s.tool == "file_change"][:2] == [
+        "tools/robos/eco.py",
+        "tools/robos/tests/test_eco.py",
+    ]
+    assert len(kit.meter.calls) == CALLS
+    config = Path(inside) / ".oficina" / "casa-codex" / "config.toml"
+    assert "base_url" in config.read_text(encoding="utf-8")
+    assert hands.last_environment["CODEX_HOME"] == str(inside / ".oficina" / "casa-codex")
+    assert hands.last_environment["PATH"].startswith(str(inside / ".venv" / "bin"))
+    assert KEY not in json.dumps(hands.last_environment)
