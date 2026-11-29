@@ -39,6 +39,27 @@ TIMED_OUT = {124, 137}
 # Quanto esperar a mais, no Mac, pelo `docker exec` de um comando que o `timeout` de dentro parou.
 SLACK_SECONDS = 15.0
 LABEL = "campsverso.computador=1"
+# O que encerra os processos lá dentro: todos, menos o 1, quem roda isto e o `sleep infinity` que
+# segura o contêiner ligado (filho do `init`).
+REAP = """
+import os, signal
+me = os.getpid()
+for name in os.listdir("/proc"):
+    if not name.isdigit() or int(name) in (1, me):
+        continue
+    pid = int(name)
+    try:
+        cmd = open(f"/proc/{pid}/cmdline", "rb").read()
+        ppid = int(open(f"/proc/{pid}/stat").read().rsplit(")", 1)[1].split()[1])
+    except (OSError, ValueError, IndexError):
+        continue
+    if ppid == 1 and cmd == b"sleep\\0infinity\\0":
+        continue
+    try:
+        os.kill(pid, signal.SIGKILL)
+    except OSError:
+        pass
+"""
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,6 +209,9 @@ class DockerComputer:
     def _hardening(self) -> list[str]:
         s = self._settings
         return [
+            # O `init` recolhe os processos órfãos de cada sessão: sem ele, viravam zumbis do
+            # `sleep` e, com o tempo, esgotavam o teto de processos.
+            "--init",
             "--cap-drop",
             "ALL",
             "--security-opt",
@@ -345,8 +369,8 @@ class DockerComputer:
 
     async def reap(self) -> None:
         """Encerra tudo o que o dev deixou rodando lá dentro (um servidor, uma sessão que caiu),
-        menos o próprio computador: o `kill -1` não alcança o processo 1 do contêiner."""
-        await self.run(["sh", "-c", "kill -KILL -1 2>/dev/null; true"], timeout=30)
+        menos o próprio computador: o processo 1 (o `init`) e o `sleep infinity` filho dele."""
+        await self.run(["python3", "-I", "-c", REAP], timeout=30)
 
 
 class DockerComputers:

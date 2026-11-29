@@ -226,3 +226,27 @@ async def test_a_oficina_no_computador_e_a_casa_que_fica(
     assert "return b + a" in (await again.read("tools/soma.py")).text
     with contextlib.suppress(Exception):
         await computer.remove()
+
+
+async def test_o_fim_da_sessao_encerra_o_que_ficou_e_o_computador_continua(
+    settings: DockerSettings,
+) -> None:
+    """Parar o `docker exec` no Mac não para o processo de lá dentro: o `reap` o encerra, e o
+    computador continua ligado (o `init` e o `sleep` que o seguram ficam)."""
+    computer = DockerComputer(settings, "mundo", "tiago")
+    await computer.start()
+    await computer.run(["sh", "-c", "nohup sleep 300 >/dev/null 2>&1 &"], timeout=30)
+    show = (
+        "import os\n"
+        "for n in os.listdir('/proc'):\n"
+        "    if n.isdigit():\n"
+        "        try: print(open(f'/proc/{n}/cmdline','rb').read().replace(b'\\0',b' ').decode())\n"
+        "        except OSError: pass\n"
+    )
+    before = (await computer.run(["python3", "-c", show], timeout=30)).output
+    assert "sleep 300" in before
+    await computer.reap()
+    after = (await computer.run(["python3", "-c", show], timeout=30)).output
+    assert "sleep 300" not in after
+    assert "sleep infinity" in after
+    assert await computer.state() == "ligado"

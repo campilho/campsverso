@@ -41,6 +41,16 @@ from campsverso_ports import Computer, Patch, PatchSummary, ToolResult, Workshop
 
 FILES_SOURCE = inspect.getsource(workshop_files)
 FILES_SECONDS = 60.0
+# A semente do cache do uv (a imagem da receita, tools/computador/Dockerfile): o uv não abre um
+# cache só de leitura, então a casa recebe uma cópia na primeira vez e quando as travas mudam.
+UV_SEED = """
+seed=/opt/campsverso/uv-cache
+mark="${UV_CACHE_DIR:-$HOME/.cache/uv}/.campsverso-travas"
+if [ -d "$seed" ] && ! cmp -s /opt/campsverso/travas.sha256 "$mark"; then
+  mkdir -p "$(dirname "$mark")" && cp -a "$seed/." "$(dirname "$mark")/" &&
+  cp /opt/campsverso/travas.sha256 "$mark"
+fi
+"""
 _NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
 
 
@@ -352,6 +362,7 @@ class MachineWorkshop:
                 "o espaço não nasceu",
             )
             if self._python_env:
+                await self._run(["sh", "-c", UV_SEED], "a semente do cache do uv não entrou")
                 await self._run(
                     ["uv", "sync", "--offline", "--frozen", "--quiet"],
                     "o ambiente Python não subiu (a imagem pode precisar ser reconstruída)",
