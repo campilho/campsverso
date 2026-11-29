@@ -2,6 +2,8 @@
 
 Pedido do usuário em 29/11: uma tela de setup para quem baixa o Campsverso do GitHub e quer subir o próprio escritório. Ela faz parte do gênero `office` e vem antes da tela do escritório que já existe. Fica num endereço próprio: abre sozinha na primeira execução e, depois, só por esse endereço, para editar.
 
+**Quando entra:** depois do fechamento da v0.4, provavelmente na v0.5. Até lá, é desenho.
+
 **É uma proposta de telas, não de código.** O que já existe no repositório aparece com a chave de configuração ao lado. O que não existe está em "Pontos em aberto" (§9), para a sessão que implementar decidir e registrar em ADR.
 
 ## As escolhas do usuário (29/11)
@@ -146,14 +148,22 @@ O editor tem quatro partes:
 ### O trabalho
 
 São quatro colunas:
-1. **A mente:**
-   - a lista dos modelos de provedores com chave, com o provedor embaixo;
+1. **A mente** (a conversa e o plano):
+   - a lista dos modelos, agrupada pela rota: os da Anthropic e os da OpenRouter;
+   - um espaço "em breve", para outros modelos e provedores da porta de modelo;
    - o esforço;
    - a memória, com "Ver o caderno" e "Apagar a memória", que fica desligado num dev novo.
-2. **As mãos:**
-   - a lista: Claude Code, Codex, Antigravity (apagado sem a chave do Google) e o nosso harness;
-   - o aviso: o dev e o sistema são independentes, porque a prancheta escolhe outro em cada pedido;
-   - o teto por pedido, com o do escritório como referência.
+2. **As mãos** (quem programa):
+   - **Elas não dependem da mente.** Cada uma fala a API do próprio laboratório, com a chave dele, e tem o seu próprio modelo:
+     - o Claude Code, com Opus, Sonnet ou Fable;
+     - o Codex, com o GPT-6.2 Astra;
+     - o Antigravity, com o Gemini 4 Neon.
+   - **Nenhuma passa pela OpenRouter** (ADR-0093, decisão 2). A OpenRouter serve só às mentes de outra família e ao revisor.
+   - **Aparecem as mãos dos provedores com chave.** O exemplo tem a chave da OpenAI mas não a do Google, então o Codex está ativo e o Antigravity fica apagado, com "falta a chave".
+   - **O nosso harness** usa o modelo da mente, pela porta de modelo.
+   - **Um espaço "em breve",** para outras mãos.
+   - **O que se escolhe aqui é o padrão:** a prancheta escolhe outro em cada pedido (ADR-0093, decisão 18).
+   - **O teto por pedido,** com o do escritório como referência.
 3. **O lugar:**
    - a mesa, na planta, com a escolhida em amarelo;
    - o horário: o do escritório ou um próprio, com os dias e as horas;
@@ -163,6 +173,7 @@ São quatro colunas:
 
 ### A prévia
 
+**Só a Bia está em edição.** Os outros aparecem para comparar: na sala, com o selo "Bia · editando" sobre ela; nos chips, apagados.
 - **Na sala:** a Bia digitando na mesa 4, com o gerente chegando (2x).
 - **Nos chips:** a barra de baixo da tela, com o retrato e o selo LLM.
 - **A receita:** o `elenco/bia.json`.
@@ -263,3 +274,13 @@ Todas estão desenhadas nas animações da folha da Bia e no retrato. Ainda falt
 5. **A folha a partir da receita:** o motor de arte é JS e roda no navegador. A proposta é o editor desenhar a folha e o retrato na hora e o backend só guardá-los. A outra saída é rodar o motor no Node, no "Instalando".
 6. **O horário por dev e o fuso:** são campos novos (`cast[].schedule` e o fuso do mundo). O kernel continua sem ler o relógio de parede (princípio 4).
 7. **Os textos:** os rótulos vão no `locale/` do gênero, e a tela em inglês chega com o `en.json`.
+
+## 10. Os próximos passos do desenho
+
+1. **Fechar o instalador:**
+   - o passo 8, o acesso e os dados, como passo do assistente;
+   - o passo 9, a revisão;
+   - os estados de erro: um requisito que falta, uma chave inválida, a porta ocupada, uma falha no "Instalando" com "Tentar de novo";
+   - a página do convite, onde o gerente convidado cria a conta.
+2. **O painel:** as abas O elenco e O mundo. Mudar o elenco cria um mundo novo, e essa troca precisa de uma confirmação clara.
+3. **A rodada 2 da biblioteca de avatares** (§8).
