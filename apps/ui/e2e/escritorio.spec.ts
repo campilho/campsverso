@@ -7,8 +7,8 @@ import { SHOTS, tile } from "./tela.ts";
 
 test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a entrega", async ({ page }) => {
   // O tamanho saiu da tela (ADR-0093, decisão 11): o pedido é "M", e o dev-script trabalha 60
-  // minutos do mundo, uns 50 s a 72×.
-  test.setTimeout(180_000);
+  // minutos do mundo, uns 50 s a 72×. Mais os até 120 s do testador.
+  test.setTimeout(300_000);
   await page.goto("/?assumir=1");
   const hud = page.locator(".hud");
   await expect(hud).toContainText("human/camps-browser", { timeout: 45_000 }); // o gerente é do humano
@@ -142,7 +142,9 @@ test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a
   const look = (id: string): Promise<string | undefined> =>
     page.evaluate((who) => (window as unknown as { campsverso: { look(id: string): string | undefined } }).campsverso.look(who), id);
   await expect.poll(() => look("robo-testador"), { intervals: [100], timeout: 90_000 }).toBe("trabalhando");
-  await expect.poll(() => look("robo-testador"), { timeout: 30_000 }).toBe("passou");
+  // O testador tem 120 s (TEST_SECONDS da oficina): 30 s não bastavam numa máquina lenta (o CI de
+  // 29/nov, e um Mac com o antivírus ocupado), e o teste falhava sem defeito nenhum.
+  await expect.poll(() => look("robo-testador"), { timeout: 120_000 }).toBe("passou");
   await page.screenshot({ path: `${SHOTS}/escritorio-bancada.png` });
   const delivered = board.getByRole("tab", { name: "Entregue, 1 pedido" });
   await expect(delivered).toBeVisible({ timeout: 90_000 });
