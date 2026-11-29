@@ -2,6 +2,10 @@ version = 1
 revision = 5
 requires-python = ">=3.14"
 
+[options]
+exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for backwards compatibility when using relative exclude-newer values.
+exclude-newer-span = "P7D"
+
 [manifest]
 members = [
     "campsverso",
@@ -256,7 +260,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "anthropic", specifier = ">=1.15" },
+    { name = "anthropic", specifier = ">=1.15,<2" },
     { name = "campsverso-contracts", editable = "packages/contracts-py" },
     { name = "campsverso-ports", editable = "libs/ports" },
     { name = "claude-agent-sdk", specifier = "==0.2.187" },

@@ -7,3 +7,6 @@ packages:
 # @scarf/scarf só envia telemetria de downloads (vem com @asyncapi/parser): negado.
 allowBuilds:
   "@scarf/scarf": false
+
+# A idade mínima de 7 dias para o que o pnpm resolve, em minutos (ADR-0094, decisão 17).
+minimumReleaseAge: 10080

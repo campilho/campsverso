@@ -59,6 +59,8 @@ dev = [
 
 [tool.uv]
 package = false
+# A idade mínima de 7 dias para o que o uv resolve (ADR-0094, decisão 17).
+exclude-newer = "7 days"
 
 [tool.uv.workspace]
 members = [
