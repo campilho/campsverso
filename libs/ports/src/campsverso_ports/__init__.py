@@ -20,6 +20,14 @@ from campsverso_ports.codehost import (
     PullRequest,
     PullRequestState,
 )
+from campsverso_ports.computer import (
+    COMPUTER_STATES,
+    Computer,
+    ComputerError,
+    ComputerPort,
+    ComputerState,
+    Ran,
+)
 from campsverso_ports.flags import FlagPort, RuleConfig
 from campsverso_ports.hands import (
     HARNESSES,
@@ -95,6 +103,7 @@ from campsverso_ports.workshop import (
 )
 
 __all__ = [
+    "COMPUTER_STATES",
     "HARNESSES",
     "RETRYABLE_ERRORS",
     "TOOLS",
@@ -111,6 +120,10 @@ __all__ = [
     "CodeHostError",
     "CodeHostPort",
     "Commit",
+    "Computer",
+    "ComputerError",
+    "ComputerPort",
+    "ComputerState",
     "ConnectionClosedError",
     "ConnectionHandler",
     "Consumer",
@@ -151,6 +164,7 @@ __all__ = [
     "Planting",
     "PullRequest",
     "PullRequestState",
+    "Ran",
     "RealtimeConnection",
     "RealtimeGateway",
     "Reflection",

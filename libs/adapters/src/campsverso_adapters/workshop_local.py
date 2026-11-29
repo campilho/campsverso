@@ -20,17 +20,13 @@ import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from campsverso_adapters import workshop_files as files
 from campsverso_ports import Patch, PatchSummary, ToolResult, WorkshopError
 
-MAX_NAMES = 200
-MAX_READ_LINES = 300
-MAX_RESULTS = 50
-MAX_WRITE_LINES = 2000
 MAX_TEST_LINES = 60
 MAX_WHOLE_LINES = 400  # a saída inteira de um robô, quando o controlador a lê (o briefing)
 MAX_DIFF_LINES = 400
 TEST_SECONDS = 120.0
-SKIPPED_DIRS = {".git", ".venv", "__pycache__", "node_modules", ".oficina", ".pytest_cache"}
 # O que fica do espaço fora do diff: a casa e o temporário dos testes.
 LOCAL = ".oficina"
 # Os robôs da bancada (o plano do M24, §4): um módulo Python, com poucos argumentos curtos.
@@ -84,9 +80,73 @@ def sync_env(environ: Mapping[str, str]) -> dict[str, str]:
     return env
 
 
-def _one_line(text: str, limit: int = 120) -> str:
-    line = " ".join(text.split())
-    return line if len(line) <= limit else line[: limit - 1] + "…"
+def tests_result(code: int, output: str, path: str, seconds: float) -> ToolResult:
+    """O resultado do `pytest`, a partir da saída já sem os tempos e sem as pastas da máquina:
+    a linha do resumo e as falhas (ou o começo da saída), até 60 linhas."""
+    if code == -1:
+        text = f"os testes passaram de {int(seconds)} s e foram parados"
+        return ToolResult(False, text, "rodando os testes: tempo esgotado", path)
+    lines = output.splitlines()
+    # A linha do resumo do pytest ("1 failed, 2 passed in 0.1s"), a última que aparece; o `-q`
+    # do repositório e um outro somados a escondiam.
+    last = next((line for line in reversed(lines) if _SUMMARY.search(line)), "")
+    counts = {kind: int(n) for n, kind in _SUMMARY.findall(last)}
+    failures = [line for line in lines if line.startswith(("FAILED", "ERROR", "E "))]
+    tail = "\n".join((failures or lines)[:MAX_TEST_LINES])
+    parts = [f"{n} {_PLURAL.get(kind, kind)}" for kind, n in counts.items()]
+    summary = "rodando os testes: " + (", ".join(parts) or f"saída {code}")
+    text = f"{summary}\n{tail}".rstrip()
+    return ToolResult(code == 0, text, summary, path)
+
+
+def robot_refusal(module: str, args: Sequence[str]) -> ToolResult | None:
+    """A recusa de um robô antes de rodar: o módulo que não é um nome Python, ou argumentos
+    demais ou longos demais."""
+    line = f"chamando o robô {module}"
+    if not ROBOT_MODULE.fullmatch(module):
+        return ToolResult(False, f"{module!r} não é um módulo Python", f"{line}: recusado")
+    if len(args) > MAX_ROBOT_ARGS or any(len(a) > MAX_ROBOT_ARG or "\0" in a for a in args):
+        text = f"até {MAX_ROBOT_ARGS} argumentos, de até {MAX_ROBOT_ARG} caracteres"
+        return ToolResult(False, text, f"{line}: recusado")
+    return None
+
+
+def robot_result(module: str, code: int, output: str, whole: bool, seconds: float) -> ToolResult:
+    """O resultado de um robô: a saída inteira até 60 linhas, ou as últimas, onde fica o resumo;
+    com `whole`, as primeiras 400."""
+    line = f"chamando o robô {module}"
+    if code == -1:
+        text = f"o robô passou de {int(seconds)} s e foi parado"
+        return ToolResult(False, text, f"{line}: tempo esgotado")
+    lines = output.splitlines()
+    if whole:
+        shown = lines[:MAX_WHOLE_LINES]
+    else:
+        shown = lines if len(lines) <= MAX_TEST_LINES else lines[-MAX_TEST_LINES:]
+    summary = f"{line}: saída {code}"
+    text = f"{summary}\n" + "\n".join(shown)
+    return ToolResult(code == 0, text.rstrip(), summary)
+
+
+def numstat(base: str, out: str) -> PatchSummary:
+    """O resumo de uma entrega, lido do `git diff --numstat`."""
+    names: list[str] = []
+    added = removed = 0
+    for row in out.splitlines():
+        plus, minus, name = row.split("\t", 2)
+        names.append(name)
+        added += int(plus) if plus.isdigit() else 0
+        removed += int(minus) if minus.isdigit() else 0
+    return PatchSummary(base, tuple(names), added, removed)
+
+
+def diff_result(text: str, summary: PatchSummary) -> ToolResult:
+    """O `ver_mudancas`: o diff até 400 linhas e a linha da tela com as contagens."""
+    lines = text.splitlines()
+    shown = "\n".join(lines[:MAX_DIFF_LINES])
+    more = f"\n... o diff tem {len(lines)} linhas" if len(lines) > MAX_DIFF_LINES else ""
+    counts = f"{len(summary.files)} arquivo(s), +{summary.added} -{summary.removed}"
+    return ToolResult(True, (shown + more) or "nenhuma mudança", f"vendo as mudanças: {counts}")
 
 
 async def _run(
@@ -163,15 +223,7 @@ class LocalWorkspace:
     # ------------------------------------------------------------- os caminhos
 
     def _resolve(self, path: str) -> Path | None:
-        """O caminho dentro do espaço, ou None se ele sai dele (por `..`, absoluto ou por um link
-        simbólico) ou entra no `.git`."""
-        target = (self._root / path).resolve()
-        if target != self._root and self._root not in target.parents:
-            return None
-        relative = target.relative_to(self._root)
-        if relative.parts and relative.parts[0] == ".git":
-            return None
-        return target
+        return files.resolve(self._root, path)
 
     def _relative(self, path: Path) -> str:
         return str(path.relative_to(self._root)) or "."
@@ -182,96 +234,19 @@ class LocalWorkspace:
     # ------------------------------------------------------------- as ferramentas
 
     async def list_files(self, path: str = ".") -> ToolResult:
-        where = self._resolve(path)
-        if where is None:
-            return self._refuse(path)
-        if not where.exists():
-            return ToolResult(
-                False, f"{path}: não existe", f"ver_arquivos {path}: não existe", path
-            )
-        if where.is_file():
-            return ToolResult(True, self._relative(where), f"ver_arquivos {path}", path)
-        names: list[str] = []
-        total = 0
-        for current, dirs, files in os.walk(where):
-            dirs[:] = sorted(d for d in dirs if d not in SKIPPED_DIRS)
-            for name in sorted(files):
-                total += 1
-                if len(names) < MAX_NAMES:
-                    names.append(self._relative(Path(current) / name))
-        more = f"\n... e mais {total - len(names)} arquivo(s)" if total > len(names) else ""
-        summary = f"vendo {path}: {total} arquivo(s)"
-        return ToolResult(True, "\n".join(names) + more, summary, path)
+        return ToolResult(*files.list_files(self._root, path))
 
     async def read(self, path: str, start: int = 1, end: int | None = None) -> ToolResult:
-        where = self._resolve(path)
-        if where is None:
-            return self._refuse(path)
-        if not where.is_file():
-            return ToolResult(False, f"{path}: não é um arquivo", f"lendo {path}: não existe", path)
-        lines = where.read_text(encoding="utf-8", errors="replace").splitlines()
-        first = max(1, start)
-        last = min(len(lines), end if end is not None else len(lines), first + MAX_READ_LINES - 1)
-        body = "\n".join(f"{n:>5}| {lines[n - 1]}" for n in range(first, last + 1))
-        more = f"\n... o arquivo tem {len(lines)} linhas" if last < len(lines) else ""
-        return ToolResult(True, body + more, f"lendo {path} ({first}-{last})", path)
+        return ToolResult(*files.read(self._root, path, start, end))
 
     async def search(self, pattern: str, path: str = ".") -> ToolResult:
-        where = self._resolve(path)
-        if where is None:
-            return self._refuse(path)
-        try:
-            expression = re.compile(pattern)
-        except re.error as error:
-            return ToolResult(False, f"expressão inválida: {error}", "buscando: inválida", path)
-        found: list[str] = []
-        files = [where] if where.is_file() else []
-        if where.is_dir():
-            for current, dirs, names in os.walk(where):
-                dirs[:] = sorted(d for d in dirs if d not in SKIPPED_DIRS)
-                files += [Path(current) / name for name in sorted(names)]
-        for file in files:
-            try:
-                text = file.read_text(encoding="utf-8")
-            except UnicodeDecodeError, OSError:
-                continue
-            for number, line in enumerate(text.splitlines(), start=1):
-                if expression.search(line):
-                    found.append(f"{self._relative(file)}:{number}: {line.strip()[:200]}")
-                    if len(found) >= MAX_RESULTS:
-                        break
-            if len(found) >= MAX_RESULTS:
-                break
-        summary = f"buscando {_one_line(pattern, 40)}: {len(found)} resultado(s)"
-        return ToolResult(True, "\n".join(found) or "nenhum resultado", summary, path)
+        return ToolResult(*files.search(self._root, pattern, path))
 
     async def write(self, path: str, content: str) -> ToolResult:
-        where = self._resolve(path)
-        if where is None or where == self._root:
-            return self._refuse(path)
-        lines = content.count("\n") + (0 if content.endswith("\n") or not content else 1)
-        if lines > MAX_WRITE_LINES:
-            text = f"{path}: {lines} linhas, mais que {MAX_WRITE_LINES}"
-            return ToolResult(False, text, f"escrevendo {path}: grande demais", path)
-        where.parent.mkdir(parents=True, exist_ok=True)
-        where.write_text(content, encoding="utf-8")
-        return ToolResult(True, f"{path}: {lines} linha(s)", f"escrevendo {path}", path)
+        return ToolResult(*files.write(self._root, path, content))
 
     async def edit(self, path: str, old: str, new: str) -> ToolResult:
-        where = self._resolve(path)
-        if where is None:
-            return self._refuse(path)
-        if not where.is_file():
-            return ToolResult(
-                False, f"{path}: não é um arquivo", f"editando {path}: não existe", path
-            )
-        text = where.read_text(encoding="utf-8")
-        count = text.count(old) if old else 0
-        if count != 1:
-            why = "não aparece" if count == 0 else f"aparece {count} vezes"
-            return ToolResult(False, f"{path}: o trecho {why}", f"editando {path}: {why}", path)
-        where.write_text(text.replace(old, new, 1), encoding="utf-8")
-        return ToolResult(True, f"{path}: trocado", f"editando {path}", path)
+        return ToolResult(*files.edit(self._root, path, old, new))
 
     async def run_tests(self, path: str = ".") -> ToolResult:
         where = self._resolve(path)
@@ -308,20 +283,7 @@ class LocalWorkspace:
                 *command,
             ]
         code, out = await _run(command, self._root, env, self._test_seconds)
-        if code == -1:
-            text = f"os testes passaram de {int(self._test_seconds)} s e foram parados"
-            return ToolResult(False, text, "rodando os testes: tempo esgotado", path)
-        lines = self._plain(out).splitlines()
-        # A linha do resumo do pytest ("1 failed, 2 passed in 0.1s"), a última que aparece; o `-q`
-        # do repositório e um outro somados a escondiam.
-        last = next((line for line in reversed(lines) if _SUMMARY.search(line)), "")
-        counts = {kind: int(n) for n, kind in _SUMMARY.findall(last)}
-        failures = [line for line in lines if line.startswith(("FAILED", "ERROR", "E "))]
-        tail = "\n".join((failures or lines)[:MAX_TEST_LINES])
-        parts = [f"{n} {_PLURAL.get(kind, kind)}" for kind, n in counts.items()]
-        summary = "rodando os testes: " + (", ".join(parts) or f"saída {code}")
-        text = f"{summary}\n{tail}".rstrip()
-        return ToolResult(code == 0, text, summary, path)
+        return tests_result(code, self._plain(out), path, self._test_seconds)
 
     async def run_robot(
         self, module: str, args: Sequence[str] = (), *, whole: bool = False
@@ -329,13 +291,10 @@ class LocalWorkspace:
         """Um robô da bancada: `python -m <module> <args>`, no espaço, sem rede e sem escrever
         fora dele, até o limite de tempo dos testes. A saída volta inteira até 60 linhas; mais
         que isso, as últimas, onde fica o resumo. Com `whole`, as primeiras 400."""
-        line = f"chamando o robô {module}"
-        if not ROBOT_MODULE.fullmatch(module):
-            return ToolResult(False, f"{module!r} não é um módulo Python", f"{line}: recusado")
         given = [str(a) for a in args]
-        if len(given) > MAX_ROBOT_ARGS or any(len(a) > MAX_ROBOT_ARG or "\0" in a for a in given):
-            text = f"até {MAX_ROBOT_ARGS} argumentos, de até {MAX_ROBOT_ARG} caracteres"
-            return ToolResult(False, text, f"{line}: recusado")
+        refused = robot_refusal(module, given)
+        if refused is not None:
+            return refused
         home, temp = self._root / LOCAL / "home", self._root / LOCAL / "tmp"
         home.mkdir(parents=True, exist_ok=True)
         temp.mkdir(parents=True, exist_ok=True)
@@ -360,17 +319,7 @@ class LocalWorkspace:
                 *command,
             ]
         code, out = await _run(command, self._root, env, self._test_seconds)
-        if code == -1:
-            text = f"o robô passou de {int(self._test_seconds)} s e foi parado"
-            return ToolResult(False, text, f"{line}: tempo esgotado")
-        lines = self._plain(out).splitlines()
-        if whole:
-            shown = lines[:MAX_WHOLE_LINES]
-        else:
-            shown = lines if len(lines) <= MAX_TEST_LINES else lines[-MAX_TEST_LINES:]
-        summary = f"{line}: saída {code}"
-        text = f"{summary}\n" + "\n".join(shown)
-        return ToolResult(code == 0, text.rstrip(), summary)
+        return robot_result(module, code, self._plain(out), whole, self._test_seconds)
 
     async def _git(self, *args: str) -> str:
         code, out = await _run(["git", "-C", str(self._root), *args], self._root)
@@ -379,14 +328,7 @@ class LocalWorkspace:
         return out
 
     async def diff(self) -> ToolResult:
-        text = await self._full_diff()
-        lines = text.splitlines()
-        shown = "\n".join(lines[:MAX_DIFF_LINES])
-        more = f"\n... o diff tem {len(lines)} linhas" if len(lines) > MAX_DIFF_LINES else ""
-        summary = await self._numstat()
-        counts = f"{len(summary.files)} arquivo(s), +{summary.added} -{summary.removed}"
-        line = f"vendo as mudanças: {counts}"
-        return ToolResult(True, (shown + more) or "nenhuma mudança", line)
+        return diff_result(await self._full_diff(), await self._numstat())
 
     async def _full_diff(self) -> str:
         await self._git("add", "-A", "-N")  # os arquivos novos entram no diff
@@ -394,15 +336,7 @@ class LocalWorkspace:
 
     async def _numstat(self) -> PatchSummary:
         await self._git("add", "-A", "-N")
-        out = await self._git("diff", "--numstat", self._base)
-        files: list[str] = []
-        added = removed = 0
-        for row in out.splitlines():
-            plus, minus, name = row.split("\t", 2)
-            files.append(name)
-            added += int(plus) if plus.isdigit() else 0
-            removed += int(minus) if minus.isdigit() else 0
-        return PatchSummary(self._base, tuple(files), added, removed)
+        return numstat(self._base, await self._git("diff", "--numstat", self._base))
 
     async def patch(self) -> Patch:
         return Patch(await self._full_diff(), await self._numstat())
