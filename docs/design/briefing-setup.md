@@ -15,8 +15,12 @@ Pedido do usuário em 29/11: uma tela de setup para quem baixa o Campsverso do G
 
 ## Onde ver
 
-- **O canvas:** página 11, "o setup do escritório" (14 quadros).
-- **As imagens:** [setup/](setup/), com um `.webp` por quadro, de `00-mapa` a `13-configurar`.
+- **O canvas:**
+  - a página 11, "o setup do escritório", com 14 quadros;
+  - a página 12, "o editor de personagens", com 8 quadros: o editor em detalhe.
+- **As imagens:** [setup/](setup/), com um `.webp` por quadro:
+  - de `00-mapa` a `13-configurar`, o setup;
+  - de `20-editor-mapa` a `27-editor-previa`, o editor.
 - **As peças novas de avatar:** estão em [escritorio-arte/escritorio-arte.html](escritorio-arte/escritorio-arte.html).
   - Os arquivos do motor são `04-personagens.js` e `04b-retratos.js`, mais as amostras do editor em `08-setup.js`.
   - Chame `window.amostrasSetup()` para ver todas.
@@ -79,90 +83,136 @@ As peças estão em `ui/gerador/setup.py` da sessão de arte, como funções peq
 
 | # | Passo | Os campos | Onde vai (hoje) |
 |---|---|---|---|
-| 1 | **Boas-vindas** | a verificação dos requisitos (Python 3.14, uv, Node 24 e pnpm, git, nats-server, a porta 8765, o disco, o Mac acordado); a língua; o aceite das licenças | a conferência pode ser um `make setup` em modo de conferência |
+| 1 | **Boas-vindas** | a verificação dos requisitos (Python 3.14, uv, Node 24 e pnpm, git, nats-server, a porta 8765, o disco, o computador acordado); a língua; o aceite das licenças | a conferência pode ser um `make setup` em modo de conferência |
 | 2 | **O dono** | o nome, o usuário, o e-mail (opcional), a senha duas vezes, a força; "Eu também sou o gerente" | a conta, nova (§9) |
 | 3 | **O escritório** | o nome do escritório; o id do mundo (sai do nome); a semente; a cidade e o país; o fuso; a vista da janela (São Paulo agora, outras cidades depois); o relógio (1× ou 72×) | `worldid`, `seed`, `clock.scale`, `clock.anchor`; o fuso e o nome são novos |
 | 4 | **Os modelos** | um cartão por provedor: a chave, "Testar", os modelos marcados e as mãos, com "Instalar" na versão fixada. São quatro: Anthropic (Claude Code), OpenAI (Codex CLI), Google (Antigravity CLI) e OpenRouter (as mentes de outra família e o revisor). Há ainda um "Outro provedor" tracejado, para os que vierem. | as chaves vão para o `.env` (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`); os modelos, para os `systems`; as mãos, para a instalação fixada do `Makefile` (ADR-0093, decisão 6) |
 | 5 | **O elenco** | "Começar com": o elenco do Campsverso ou o meu; as quatro mesas sobre a planta; um cartão por pessoa (a mente, as mãos, a mesa) com Editar; "+ Novo personagem" abre o editor (§4); a dica com as regras do elenco | o `cast` do cenário e `minds.<dev>` do mundo (`model`, `hands`, `hands_model`, `effort`, `memory`) |
-| 6 | **O expediente** | os dias; o horário; o almoço e onde; a luz; a convocação (a janela, a chegada e o teto); o calendário com os feriados (importar os nacionais, os de SP, os do escritório); os horários de cada dev, por cima do expediente | `office.schedule.*`, `lights.acende`/`apaga`, `on_call.*`, `holidays`; o horário por dev é novo (`cast[].schedule`?) |
-| 7 | **O orçamento e o código** | os tetos por dia, por pedido e no total; no teto, desligar a mente ou pausar o mundo; os robôs da bancada ligados ou não; onde os devs entregam (o depósito ou o PR no GitHub, com o repositório, o prefixo dos ramos, o App, a chave e o revisor); "Testar o acesso" | `budget.*`, `robos`, `workshop`, `codehost.*` |
-| 8 | **O acesso e os dados** | o endereço (só este computador ou a rede de casa) e a porta; assistir sem senha; manter o Mac acordado; atualizar ao mesclar um PR; o backup diário; o telefone do dev (M29, em breve) | novo. O quadro mostra este passo como a aba do painel (§6). |
+| 6 | **O expediente** | uma grade 2 × 2 de cartões do mesmo tamanho. Em cima: o expediente do escritório (os dias, o horário, o almoço e onde, a luz) e os horários de cada dev, por cima do expediente. Embaixo: fora do expediente (a convocação, a janela, a chegada e o teto) e os feriados (o calendário do mês com a legenda, o próximo, importar os nacionais, os de SP e os do escritório). A lista completa dos feriados fica no painel. | `office.schedule.*`, `lights.acende`/`apaga`, `on_call.*`, `holidays`; o horário por dev é novo (`cast[].schedule`?) |
+| 7 | **O orçamento e o código** | os tetos por dia, por pedido e no total, e no teto, desligar a mente ou pausar o mundo, numa linha; onde os devs entregam (o depósito ou o PR no GitHub, com o repositório, o prefixo dos ramos, o App, a chave e o revisor), em duas colunas; "Testar o acesso". **Os robôs saíram por enquanto:** falta pensar a lista longa e o robô fora do ar. | `budget.*`, `workshop`, `codehost.*` |
+| 8 | **O acesso e os dados** | o endereço (só este computador ou a rede local) e a porta; assistir sem senha; manter o computador acordado; atualizar ao mesclar um PR; o backup diário; o telefone do dev (M29, em breve) | novo. O quadro mostra este passo como a aba do painel (§6). |
 | 9 | **A revisão** | o resumo de tudo, com "Alterar" em cada linha, e o que vai ser criado: o `.env`, o `config/worlds/<id>.yaml`, as folhas dos personagens novos e a conta | sem quadro; segue o padrão das seções |
 | — | **Instalando** | a barra listrada que anda; o terminal verde (VT323) com o log, um ✓ por etapa; "Pode fechar a janela: a instalação continua" | — |
-| — | **Pronto** | a planta em 1x; os três endereços com Copiar (o escritório, `/configurar` e o da rede de casa); Abrir o escritório | — |
+| — | **Pronto** | a planta em 1x; os três endereços com Copiar (o escritório, `/configurar` e o da rede local); Abrir o escritório | — |
+
+**Os textos valem para qualquer sistema.** Nada de Mac, Windows ou Linux: "o computador acordado", "a rede local", "este computador". O escritório pode ser de uma pessoa ou de um time pequeno.
 
 ## 4. O editor de personagens
 
-Ele abre do passo 5 e do painel, numa janela de 1300 px com duas abas.
+O detalhe está na página 12 do canvas. O editor abre:
+- do passo 5, em "+ Novo personagem" e em "Editar";
+- do painel, em O elenco;
+- ao duplicar alguém do elenco ou importar uma receita `.json`.
 
-**"Quem é e o trabalho":**
-- **Quem é:**
-  - o nome, o id e a idade;
-  - como se refere a ela (o pronome);
-  - de onde vem;
-  - o papel (dev);
-  - **a história**, num papel pautado com letra de mão (Patrick Hand). Ela vira o cartão de identidade da mente (`<id>.md`, como o `kenji.md`). O aviso embaixo lembra que ali não entra regra do mundo nem dica de regra oculta (princípio 5).
-- **O trabalho:**
-  - a mente e o esforço;
-  - as mãos, só as de provedores com chave;
-  - a mesa;
-  - o teto por pedido;
-  - a memória;
-  - o horário próprio;
-  - se vem quando o gerente entra;
-  - a cor da faixa das fichas dela (ADR-0093, decisão 11).
+É uma janela de 1300 px com quatro abas. A personagem de exemplo é a Bia (`RECEITA_BIA` em `08-setup.js`).
 
-**"A aparência":**
-- **À esquerda, o palco:**
-  - a pessoa andando em 4x sobre o carpete;
-  - as quatro direções;
-  - o retrato 40 × 40 dos chips;
-  - os botões Girar e Sortear;
-  - a dica "A folha".
-- **No meio:** o índice das categorias, que rola até cada seção.
-- **À direita, as seções:**
-  - **o corpo e a pele:** quatro tons;
-  - **o cabelo:** dez penteados e sete cores;
-  - **a roupa de cima:** sete peças, a cor e as listras;
-  - **a roupa de baixo:** três peças, mais a cor;
-  - **os sapatos:** quatro;
-  - **o rosto:** sem barba, barba, bigode, cavanhaque e cílios;
-  - **os acessórios:** quantos quiser.
-- **O selo "novo":** marca as peças desta rodada.
+### Quem é
 
-**A receita:** é o que o editor monta, com os mesmos campos de `PERSONAGENS` no motor de arte. "Exportar a receita" a baixa em JSON. Ao guardar, a folha de 29 linhas e o retrato saem dela.
+São três colunas:
+1. **A identidade:**
+   - o nome e a idade;
+   - o id, com o selo "fixo depois de guardar": é a pasta, o ramo dos PRs e o nome da folha;
+   - como se refere a ela (o pronome);
+   - de onde vem;
+   - o papel;
+   - o jeito em três palavras (etiquetas).
+2. **A história:**
+   - um papel pautado com letra de mão (Patrick Hand) e o contador "N / 2.000";
+   - quatro guias que inserem um começo de parágrafo: como trabalha, do que gosta, como fala, uma mania;
+   - o aviso: nada de regra do mundo nem dica de regra oculta (princípio 5).
+3. **O cartão da mente:** a prévia do `bia.md` em mono. O começo e o fim vêm do escritório (a sala, o gerente, a mesa, a mente e as mãos); o meio é o jeito e a história.
 
-| Categoria | Campos da receita |
+Do gerente e do vigia, o editor muda só o nome e a aparência.
+
+### A aparência
+
+O editor tem quatro partes:
+- **o palco, à esquerda:**
+  - a pessoa andando em 3x sobre o carpete, com as quatro direções;
+  - o retrato 40 × 40;
+  - Girar e Sortear: Sortear muda só a aparência;
+  - Desfazer e Refazer.
+- **o menu dos quatro grupos;**
+- **o grupo aberto;**
+- **o selo "novo",** que marca as peças desta rodada, e os tracejados, que mostram o que vem na rodada 2.
+
+| Grupo | O que tem |
 |---|---|
-| Corpo e pele | `pele` (a rampa de 3 cores) |
-| Cabelo | `penteado`, `cabelo` |
-| Rosto | `barba`, `barbaGris`, `bigode`, `cavanhaque`, `cilios`, `boca` |
-| Roupa de cima | `tronco`, `listras`, `camisaSocial`, `mangaDobrada`, `moletom`, `golaAlta`, `paleto` + `camisa` + `gravata`; o vestido é `saia` com a mesma rampa do `tronco` |
-| Roupa de baixo | `calca`, `saia`, `bermuda`, `cinto`, `fivela` |
-| Sapatos | `sapato` (2 cores) |
-| Acessórios | `oculos` (`true` ou `'escuro'`), `cracha`, `fone`, `brincos` (`'argola'` ou `'ponto'`), `bone` (a rampa; com `penteado: 'bone'`), `mochila` |
+| **O corpo e o rosto** | a pele em quatro tons (clara, média, morena, escura), mostrada no retrato; o corpo, reto agora e com cintura na rodada 2; a altura, média agora e baixa ou alta na rodada 2; o rosto: sem barba, barba, bigode, cavanhaque e cílios; a boca (natural, vermelha, vinho); a barba grisalha, que só vale com barba. A barba e as sobrancelhas seguem a cor do cabelo. |
+| **O cabelo** | os dez penteados em duas linhas; a cor em sete tons com nome (preto, castanho, ruivo, loiro, grisalho, vermelho, azul); o penteado escolhido de frente, de lado e de costas. O boné fica nos acessórios e cobre o penteado. Na rodada 2: cacheado, tranças, rabo baixo, chanel, moicano, coque baixo. |
+| **A roupa** | a roupa de cima (sete peças), com a cor (oito tons com nome) e as listras (três); a roupa de baixo (calça, saia, bermuda), com a cor e o cinto (marrom, preto, sem). O vestido usa a mesma cor em cima e embaixo e esconde a roupa de baixo e o cinto. |
+| **Os sapatos e os acessórios** | os quatro sapatos e a cor do tênis; os oito acessórios, quantos quiser; a cor de cada um que tem cor (a mochila em cinco cores, a armação dos óculos em três). Na rodada 2: chapéu, gorro, relógio, cachecol, bolsa, caneca. |
+
+### O trabalho
+
+São quatro colunas:
+1. **A mente:**
+   - a lista dos modelos de provedores com chave, com o provedor embaixo;
+   - o esforço;
+   - a memória, com "Ver o caderno" e "Apagar a memória", que fica desligado num dev novo.
+2. **As mãos:**
+   - a lista: Claude Code, Codex, Antigravity (apagado sem a chave do Google) e o nosso harness;
+   - o aviso: o dev e o sistema são independentes, porque a prancheta escolhe outro em cada pedido;
+   - o teto por pedido, com o do escritório como referência.
+3. **O lugar:**
+   - a mesa, na planta, com a escolhida em amarelo;
+   - o horário: o do escritório ou um próprio, com os dias e as horas;
+   - "Vem quando o gerente entra";
+   - a faixa das fichas, com uma ficha de exemplo na cor escolhida.
+4. **Testar a conversa:** uma pergunta do gerente e a resposta da mente, com "Perguntar de novo". Cada teste é uma chamada à mente.
+
+### A prévia
+
+- **Na sala:** a Bia digitando na mesa 4, com o gerente chegando (2x).
+- **Nos chips:** a barra de baixo da tela, com o retrato e o selo LLM.
+- **A receita:** o `elenco/bia.json`.
+- **O que guardar cria:**
+  - `bia.json`, a receita;
+  - `bia.png`, a folha de 29 linhas;
+  - `bia-retrato.png`, parado e piscando;
+  - `bia.md`, o cartão da mente.
+- **A folha:** uma linha por animação: andar, parado, usar, sentado (as quatro direções), digitando, beber, comer, carregar e as duas do sofá. Sentada na mesa e no sofá, a mochila fica de lado.
+
+### A receita
+
+A receita usa os mesmos campos de `PERSONAGENS` no motor de arte.
+
+| Grupo | Campos da receita |
+|---|---|
+| O corpo e o rosto | `pele` (a rampa de 3 cores); `barba`, `barbaGris`, `bigode`, `cavanhaque`, `cilios`, `boca` |
+| O cabelo | `penteado`, `cabelo` |
+| A roupa | `tronco`, `listras`, `camisaSocial`, `mangaDobrada`, `moletom`, `golaAlta`, `paleto` + `camisa` + `gravata`; `calca`, `saia`, `bermuda`, `cinto`, `fivela`; o vestido é `saia` com a mesma rampa do `tronco` |
+| Os sapatos e os acessórios | `sapato` (2 cores); `oculos` (`true` ou `'escuro'`), `cracha`, `fone`, `brincos` (`'argola'` ou `'ponto'`), `bone` (a rampa; com `penteado: 'bone'`), `mochila` |
 
 **As peças novas desta rodada:**
 - os penteados `coque`, `longo` (liso comprido) e `careca`;
 - a camiseta com `listras`;
 - o vestido;
-- a `bermuda`;
-- a `mochila`;
+- a `bermuda`, de pé e sentada;
+- a `mochila`, que some na mesa e no sofá;
 - os óculos escuros (`oculos: 'escuro'`);
 - o boné em qualquer cor (`bone`).
 
-Elas estão desenhadas nas vistas de pé (frente, costas, os dois perfis e o andar) e no retrato. Sentado, no sofá e digitando, ficam para conferir na rodada 2. A personagem de exemplo é a Bia (`RECEITA_BIA` em `08-setup.js`).
+Todas estão desenhadas nas animações da folha da Bia e no retrato. Ainda falta conferir cada peça em todas as combinações (rodada 2).
 
-**As regras do editor:**
-- o id único;
+### As regras do editor e quando vale
+
+**As regras:**
+- o id é único e fica fixo depois de guardar;
 - até três devs, porque há quatro mesas e uma é a bancada;
-- a história com um limite de tamanho;
-- mudar o elenco depois cria um mundo novo, e o painel avisa.
+- a história tem até 2.000 caracteres;
+- só aparecem as mentes e as mãos de provedores com chave.
+
+| Selo | O quê |
+|---|---|
+| `agora` | a aparência (a tela recarrega a folha), o nome, a história, a faixa das fichas, o teto por pedido, o horário |
+| `reinicia` | a mente, as mãos, o esforço, a memória |
+| `mundo novo` | um dev novo, ou tirar um dev |
 
 ## 5. O login (`/entrar`)
 
-- **O fundo:** o escritório escurecido (brilho 42%).
-- **A janela:** "Entrar no Campsverso", de 460 px, com o vigia, o nome do escritório e a hora da cidade.
+- **O fundo:** liso. Nada do escritório aparece antes do login.
+- **A janela:** "Entrar no Campsverso", de 440 px, com o nome do escritório, a cidade e a hora.
 - **Os campos:** o usuário e a senha, com "mostrar"; e "Lembrar neste computador por 30 dias".
 - **Os botões:** "Só assistir" e "Entrar ›".
 - **A senha esquecida:** não há e-mail. No computador do escritório, `make senha USUARIO=<usuário>` a troca.
@@ -180,8 +230,8 @@ Elas estão desenhadas nas vistas de pé (frente, costas, os dois perfis e o and
 - **O quadro de exemplo:** mostra a aba "O acesso e os usuários":
   - os usuários, com Tirar e Trocar a senha, e "+ Convidar um gerente";
   - os visitantes, com "Assistir sem senha" e "Mostrar o quadro aos visitantes";
-  - o endereço e a porta;
-  - os dados: o Mac acordado, atualizar ao mesclar, o backup e o telefone.
+  - o endereço (só este computador ou a rede local) e a porta;
+  - os dados: o computador acordado, atualizar ao mesclar, o backup e o telefone.
 
 ## 7. Quando cada mudança vale
 

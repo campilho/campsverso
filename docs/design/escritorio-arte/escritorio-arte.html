@@ -2301,7 +2301,10 @@ function frente(s, d, o) {
   if (o.sentado) {
     for (const [x0, esq] of [[24, true], [33, false]]) {
       s.r(x0, ty + 16, 7, 2, lb).hl(x0, x0 + 6, ty + 16, lc).hl(x0, x0 + 6, ty + 17, ls);        // joelhos
-      for (let y = ty + 18; y <= 58; y++) s.p(x0 + 1, y, esq ? lc : lb).r(x0 + 2, y, 3, 1, lb).p(x0 + 5, y, ls);
+      for (let y = ty + 18; y <= 58; y++) {
+        if (d.bermuda) { const [pc, pb, ps] = d.pele; s.p(x0 + 2, y, esq ? pc : pb).p(x0 + 3, y, pb).p(x0 + 4, y, ps); continue; }   // a bermuda: a canela de fora
+        s.p(x0 + 1, y, esq ? lc : lb).r(x0 + 2, y, 3, 1, lb).p(x0 + 5, y, ls);
+      }
       s.r(x0 + 1, 59, 5, 3, sb).hl(x0 + 1, x0 + 5, 62, ss);
     }
   } else {
@@ -2381,7 +2384,7 @@ function perfil(s, d, o) {
     s.r(30, ty + 13, 6, 3, ls);                                            // perna de trás (quase toda escondida)
     s.r(28, ty + 13, 8, 3, lb).hl(28, 35, ty + 13, d.cinto || lb);
     s.r(21, ty + 13, 12, 4, lb).hl(21, 32, ty + 13, lc).hl(21, 32, ty + 16, ls);   // coxa para a frente
-    for (let y = ty + 17; y <= 58; y++) s.p(21, y, lc).r(22, y, 2, 1, lb).p(24, y, ls);
+    for (let y = ty + 17; y <= 58; y++) { if (d.bermuda) { const [pc, pb, ps] = d.pele; s.p(22, y, pc).p(23, y, ps); } else s.p(21, y, lc).r(22, y, 2, 1, lb).p(24, y, ls); }
     s.r(17, 59, 8, 3, sb).hl(17, 24, 62, ss).r(21, 58, 4, 1, sb);
   } else {
     perna(Math.round(31 + 4 * c), o.liftB, false);
@@ -2424,7 +2427,11 @@ function perfil(s, d, o) {
 
 // Sentado no sofá, de costas para a câmera, de frente para a TV. O encosto do sofá
 // (desenhado depois, na frente) cobre do peito para baixo.
+let SEM_MOCHILA = false;
 function costasSofa(s, d, modo, f) {
+  SEM_MOCHILA = true; try { return costasSofa0(s, d, modo, f); } finally { SEM_MOCHILA = false; }
+}
+function costasSofa0(s, d, modo, f) {
   const [tc, tb, ts] = d.tronco;
   const jogar = modo === 'jogar';
   const dy = jogar ? [0, 1, 0, 1][f] : (f === 1 ? 1 : 0), dx = jogar ? [0, -1, 0, 1][f] : 0;
@@ -2440,6 +2447,9 @@ function costasSofa(s, d, modo, f) {
 // Sentado de costas, na mesa, com as mãos no teclado. O corpo vem encostado na mesa
 // (mais alto no quadro); o encosto da cadeira cobre a parte de baixo das costas.
 function costasMesa(s, d, f) {
+  SEM_MOCHILA = true; try { return costasMesa0(s, d, f); } finally { SEM_MOCHILA = false; }
+}
+function costasMesa0(s, d, f) {
   const [tc, tb, ts] = d.tronco, [pc, pb, ps] = d.pele;
   const ty = 27, hy = 12;
   const braco = (dy) => {
@@ -2601,7 +2611,7 @@ function brincos(s, d, hy, vista) {
 
 function depoisCabeca(s, d, vista, ty, hy) {
   const [tc, tb, ts] = d.tronco;
-  if (d.mochila) {                                                        // a mochila (29/11): nas costas, as alças na frente
+  if (d.mochila && !SEM_MOCHILA) {                                       // a mochila (29/11): nas costas, as alças na frente; fica de lado na mesa e no sofá
     const [mc, mb, ms] = d.mochila;
     if (vista === 'costas') {
       s.r(27, ty + 1, 10, 11, mb).vl(27, ty + 2, ty + 11, mc).vl(36, ty + 2, ty + 11, ms).hl(27, 36, ty + 11, ms);
@@ -4475,8 +4485,9 @@ function quadroPlanta(op = {}) {
   divisorias(P.copa.baixa, 'divisoria', [P.copa.porta]);
   poe(quadro('porta_vaivem', 0), ...P.copa.porta);
   // os cubículos
-  const sentados = Object.values(P.atores).filter(a => a[2] === 'digitando' || a[2] === 'sentado').map(a => a[0] + ',' + a[1]);
-  const dono = id => P.atores[id] && P.atores[id][2] === 'digitando';
+  const atores = op.atores || P.atores;                                  // o setup (29/11) põe a Bia na mesa da Lívia
+  const sentados = Object.values(atores).filter(a => a[2] === 'digitando' || a[2] === 'sentado').map(a => a[0] + ',' + a[1]);
+  const dono = id => atores[(op.donos || {})[id] || id] && atores[(op.donos || {})[id] || id][2] === 'digitando';
   for (const [c, l, id] of P.mesas) poe(quadro('mesa_dev', dono(id) && !noite ? 2 : 0), c, l, 3);
   poe(quadro('bancada', 1), P.bancada[0], P.bancada[1], 3);
   BANCADA_ROBOS.forEach((rid, k) => { const [ax, ay] = BANCADA_APOIOS[k]; o.push({ spr: quadro('robo_' + rid, 0, MAPA_ROBO.parado[0]), x: P.bancada[0] * T + ax - 16, y: (P.bancada[1] + 1) * T - 64 + ay - 32, base: (P.bancada[1] + 1) * T, ordem: 1 }); });
@@ -4499,7 +4510,8 @@ function quadroPlanta(op = {}) {
   for (const [nome, f, c, l, larg = 1, ordem = 1] of P.copa.pecas) poe(quadro(nome, f), c, l, larg, ordem);
   // as pessoas e o vigia
   for (const [id, a] of Object.entries(op.atores || P.atores)) {
-    const [c, l, anim, dir, f = 0] = a, spr = quadro(ELENCO[id] || id, f, LIN_ANIM(anim, dir));
+    const [c, l, anim, dir, f = 0] = a, nome = ELENCO[id] || id;
+    const spr = FOLHAS.some(fl => fl.nome === nome) ? quadro(nome, f, LIN_ANIM(anim, dir)) : humano(id, anim, dir, f);   // quem não tem folha (a receita do editor)
     o.push({ spr, x: c * T + T / 2 - 32, y: l * T + T - 64, base: l * T + T, ordem: 1 });
   }
   poe(quadro('vigia', 0, LIN_ANIM('parado', 2)), PORTA[0] + 2, 14);
@@ -4587,6 +4599,19 @@ function amostrasSetup() {
       return { nome, novo: !!novo, img };
     });
   }
+  // o detalhe do editor: a pele em quatro tons, a folha (uma linha por animação) e a Bia na mesa 4
+  r.peles = [['peleCl', 'pele', 'peleSomb'], ['pele', 'peleSomb', 'cabCl'], ['peleSomb', 'cabCl', 'cab'], ['cabCl', 'cab', 'cabEsc']]
+    .map(pele => comReceita(Object.assign({}, base, { pele }), id => cvDe(retrato(id, false), 2)));
+  const linhas = [['andar', [2], 8], ['parado', [2], 2], ['usar', [2], 6], ['sentado', [0, 1, 2, 3], 1], ['digitando', [0], 4], ['beber', [2], 3], ['comer', [1], 4], ['carregar', [2], 8], ['sofa_tv', [0], 2], ['sofa_jogar', [0], 4]];
+  const cv = document.createElement('canvas'); cv.width = 8 * 64; cv.height = linhas.length * 64;
+  const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+  linhas.forEach(([anim, dirs, n], i) => {
+    let k = 0;
+    for (const dir of dirs) for (let f = 0; f < n; f++) { const e = humano('bia', anim, dir, f); if (e) c.drawImage(e.canvas(), (k++) * 64, i * 64); }
+  });
+  r.folha = cv.toDataURL('image/png');
+  r.folhaLinhas = linhas.map(l => l[0]);
+  r.sala = quadroPlanta({ atores: { tiago: [2, 5, 'digitando', 0], kenji: [2, 9, 'digitando', 0], bia: [6, 9, 'digitando', 0], gerente: [9, 7, 'parado', 1] }, donos: { livia: 'bia' } });
   return r;
 }
 window.amostrasSetup = amostrasSetup;

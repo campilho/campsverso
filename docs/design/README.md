@@ -257,6 +257,17 @@ O pedido de 29/11: a tela de setup, para quem baixa o Campsverso do GitHub e que
   - a mochila, os óculos escuros e o boné em qualquer cor.
 
   Estão em `escritorio-arte.html`, no motor (`04-personagens.js`, `04b-retratos.js`), com as amostras do editor em `08-setup.js`. As folhas que já existiam não mudaram nenhum pixel.
+- **Os ajustes de 29/11, à tarde:**
+  - o login fica sem o vigia e sem nada do escritório atrás;
+  - o expediente vira uma grade 2 × 2 de cartões do mesmo tamanho;
+  - os robôs saem do passo 7, por enquanto;
+  - "rede de casa" vira "rede local";
+  - nenhum texto cita Mac, Windows ou Linux.
+- **O editor de personagens em detalhe (página 12):**
+  - o mapa;
+  - as quatro abas: Quem é, A aparência (o corpo e o rosto, o cabelo, a roupa, os sapatos e os acessórios), O trabalho e A prévia, com a Bia na sala e a folha inteira.
+
+  A bermuda sentada e a mochila, que some na mesa e no sofá, entraram no motor.
 
 ## O estúdio (depois do escritório)
 
