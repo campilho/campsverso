@@ -10,5 +10,6 @@ O histórico da tela, versão a versão e, desde o M28, marco a marco. Cada prin
 | [v0.3.0-arena-ao-vivo.png](v0.3.0-arena-ao-vivo.png) | 14/nov/2026, a v0.3.0 | a arena ao vivo, com as corridas lado a lado |
 | [v0.4-m28-escritorio-reforma.png](v0.4-m28-escritorio-reforma.png) | 29/nov/2026, no M28 | o escritório na planta da reforma (ADR-0097), às 09:45: o Tiago e o Kenji programando, os pedidos no quadro e a conversa |
 | [v0.4-m28-escritorio-noite.png](v0.4-m28-escritorio-noite.png) | 29/nov/2026, no M28 | a mesma sala às 19:20, com as luminárias do temporizador, a janela de São Paulo à noite e o vigia na entrada |
+| [v0.4-m28-tres-devs.png](v0.4-m28-tres-devs.png) | 29/nov/2026, no M28 | os três devs trabalhando, com a Lívia na mesa 4, no sandbox do demo (ADR-0096) |
 
 Do M23 ao M27 não há print guardado aqui. As telas propostas de cada fase estão nas [referências visuais](../design/README.md).
