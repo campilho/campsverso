@@ -1,0 +1,271 @@
+# GERADO por `uv run python -m tools.computador.imagem` a partir de
+# tools/computador/receita.yaml e tools/computador/downloads.yaml. Não edite à mão:
+# mude a receita ou os downloads e gere de novo (o --check, no make check, compara).
+# ADR-0096, decisão 6.
+#
+# A imagem do computador do dev. `make computador-imagem` a constrói, e é o único momento
+# com internet: o contêiner roda sem rede, com a raiz só de leitura (--read-only --tmpfs
+# /tmp), sem capacidades, com no-new-privileges e como o usuário dev (1000:1000). A casa,
+# /home/dev, é um volume do dev, com o repositório e os caches.
+#
+# Sem rede, com o que a imagem traz (o ensaio de 29/nov):
+# - o uv: o cache com tudo o que o uv.lock pede fica em /opt/campsverso/uv-cache, mas
+#   o uv não abre um cache só de leitura (escreve nele até no `uv sync --offline`). É a
+#   semente: quem liga o computador a copia para o UV_CACHE_DIR da casa na primeira vez
+#   e quando /opt/campsverso/travas.sha256 muda (`cp -a /opt/campsverso/uv-cache/. ~/.cache/uv/`);
+#   depois, o `uv sync --offline --frozen` de um clone funciona.
+# - o pnpm: o armazém e os metadados ficam em /opt/campsverso/pnpm-store e em
+#   /opt/campsverso/pnpm-cache, e o pnpm os usa só de leitura, sem cópia:
+#   `pnpm install --frozen-lockfile --frozen-store`. O --frozen-store só vale na linha
+#   de comando; o resto vem do ambiente, no fim deste arquivo.
+# Para conferir num clone se as travas são as dos caches: `sha256sum -c /opt/campsverso/travas.sha256`.
+#
+# A base é o Debian slim, com a glibc que as rodas manylinux pedem, fixado pelo digest
+# do índice (o mesmo FROM serve o arm64 do Mac e o amd64 do CI). O Python não vem da
+# base: vem do uv, como no Mac, e o uv confere o download com o hash que traz dentro
+# dele. Os pacotes do Debian (o git, o make e o ps) vêm da versão da base, sem data
+# fixada.
+#
+# Pendente: o Chromium do Playwright, para os testes da tela que o dev rodar (o plano,
+# §1).
+
+# ---- a base comum: o Debian e os programas que o dev usa (o git, o make e o ps)
+FROM docker.io/library/debian:trixie-20261104-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 AS base
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates git make procps && \
+    rm -rf /var/lib/apt/lists/*
+
+# ---- a construção: baixa cada ferramenta, confere o hash e enche os caches
+FROM base AS build
+# O buildx preenche o TARGETARCH; o construtor antigo do Docker (o comando do Homebrew no
+# Mac, sem o buildx) não, e o dpkg da base dá a mesma resposta.
+ARG TARGETARCH
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends curl unzip && \
+    rm -rf /var/lib/apt/lists/* && \
+    mkdir -p /opt/campsverso/tools/bin
+
+# uv 0.13.0. O hash: o `.sha256` ao lado de cada arquivo na release do GitHub da Astral.
+RUN set -eu; \
+    case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
+      arm64) url=https://github.com/astral-sh/uv/releases/download/0.13.0/uv-aarch64-unknown-linux-gnu.tar.gz; hash=3ccfb6af6e242433eb552f7d9676abd5412c6595c497e990d9c8cb7b5bd4d2c3; check=sha256sum ;; \
+      amd64) url=https://github.com/astral-sh/uv/releases/download/0.13.0/uv-x86_64-unknown-linux-gnu.tar.gz; hash=1468ebd5a5541121837c5a2817b9972ba6090fa6caa3d142620850a47fb75154; check=sha256sum ;; \
+      *) echo "uv: sem download para esta arquitetura" >&2; exit 1 ;; \
+    esac; \
+    f=/tmp/uv.tar.gz; d=/opt/campsverso/tools/uv; \
+    curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$f" "$url"; \
+    echo "$hash  $f" | "$check" -c -; \
+    mkdir -p "$d"; \
+    tar -xzf "$f" -C "$d" --strip-components=1 --no-same-owner; \
+    ln -s "$d/uv" "$d/uvx" /opt/campsverso/tools/bin/; \
+    rm -f "$f"
+
+# node 24.21.0. O hash: o SHASUMS256.txt da release do Node, o mesmo hash do node@runtime do
+# pnpm-lock.yaml.
+RUN set -eu; \
+    case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
+      arm64) url=https://nodejs.org/download/release/v24.21.0/node-v24.21.0-linux-arm64.tar.gz; hash=724282c3b43aec998aa9527380465b45d229e021b58035f5f4f63095eabfe5d5; check=sha256sum ;; \
+      amd64) url=https://nodejs.org/download/release/v24.21.0/node-v24.21.0-linux-x64.tar.gz; hash=6e1db87ef58b8819e5d5402eff1536491b18edd8eb7bee5ef7897876e88dc5ff; check=sha256sum ;; \
+      *) echo "node: sem download para esta arquitetura" >&2; exit 1 ;; \
+    esac; \
+    f=/tmp/node.tar.gz; d=/opt/campsverso/tools/node; \
+    curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$f" "$url"; \
+    echo "$hash  $f" | "$check" -c -; \
+    mkdir -p "$d"; \
+    tar -xzf "$f" -C "$d" --strip-components=1 --no-same-owner; \
+    ln -s "$d/bin/node" "$d/bin/npm" "$d/bin/npx" /opt/campsverso/tools/bin/; \
+    rm -f "$f"
+
+# pnpm 12.11.2. O hash: o programa sozinho do pnpm no registro do npm (o dist.integrity), o mesmo do
+# pnpm-lock.yaml.
+RUN set -eu; \
+    case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
+      arm64) url=https://registry.npmjs.org/@pnpm/exe.linux-arm64/-/exe.linux-arm64-12.11.2.tgz; hash=e9ef190105301570161c71efe457ac5aa7ff9042b4e30ba2b41bf97ff831ce40b40e205f6a2c6bf9ffba25079d7bc485e098b92dc33054525bcc0b5f7e95b112; check=sha512sum ;; \
+      amd64) url=https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-12.11.2.tgz; hash=14aed029edb8018829a49c0ede6a68a18a6d76ebaf206a8a24f8b969cecc7675a48d4cb8e8905f621096d20ae7916282f1839fd31faf1af8ae42a2448f74a941; check=sha512sum ;; \
+      *) echo "pnpm: sem download para esta arquitetura" >&2; exit 1 ;; \
+    esac; \
+    f=/tmp/pnpm.tgz; d=/opt/campsverso/tools/pnpm; \
+    curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$f" "$url"; \
+    echo "$hash  $f" | "$check" -c -; \
+    mkdir -p "$d"; \
+    tar -xzf "$f" -C "$d" --strip-components=1 --no-same-owner package/pnpm; \
+    ln -s "$d/pnpm" /opt/campsverso/tools/bin/; \
+    rm -f "$f"
+
+# nats-server 2.14.8. O hash: o SHA256SUMS da release do GitHub da NATS, como o make tools.
+RUN set -eu; \
+    case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
+      arm64) url=https://github.com/nats-io/nats-server/releases/download/v2.14.8/nats-server-v2.14.8-linux-arm64.tar.gz; hash=0371fa0da81a3f5ea0d64914bb10dbf96c92fea071ff249ee5c1255997fe8be0; check=sha256sum ;; \
+      amd64) url=https://github.com/nats-io/nats-server/releases/download/v2.14.8/nats-server-v2.14.8-linux-amd64.tar.gz; hash=c60504071c86bced5fc1d89410cee2b319a07e01ee64cb14f5934a2238022021; check=sha256sum ;; \
+      *) echo "nats-server: sem download para esta arquitetura" >&2; exit 1 ;; \
+    esac; \
+    f=/tmp/nats-server.tar.gz; d=/opt/campsverso/tools/nats-server; \
+    curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$f" "$url"; \
+    echo "$hash  $f" | "$check" -c -; \
+    mkdir -p "$d"; \
+    tar -xzf "$f" -C "$d" --strip-components=1 --no-same-owner; \
+    ln -s "$d/nats-server" /opt/campsverso/tools/bin/; \
+    rm -f "$f"
+
+# claude-code 2.1.330. O hash: a roda do claude-agent-sdk para Linux, com a URL e o sha256 do
+# uv.lock; o programa vem de claude_agent_sdk/_bundled/claude, o CLI que o SDK traz (a receita o
+# fixa assim).
+RUN set -eu; \
+    case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
+      arm64) url=https://files.pythonhosted.org/packages/1b/c3/7246e569d7cedce306fb7690413995b3ce8a98c560a84fb80887c0db466f/claude_agent_sdk-0.2.187-py3-none-manylinux_2_17_aarch64.whl; hash=3f9f9de8676779af46a0ae49a9dafb9934ea8bd9526a0cd60cc86cde787eee41; check=sha256sum ;; \
+      amd64) url=https://files.pythonhosted.org/packages/22/00/ae35893aecb9637fedab8568584ea7476f8363298a5dfc482f5759c14b2b/claude_agent_sdk-0.2.187-py3-none-manylinux_2_17_x86_64.whl; hash=693132296d1ffca857b5d393e449fd138a89bd08024d9a3e519615ba4040d9c3; check=sha256sum ;; \
+      *) echo "claude-code: sem download para esta arquitetura" >&2; exit 1 ;; \
+    esac; \
+    f=/tmp/claude-agent-sdk.whl; d=/opt/campsverso/tools/claude-code; \
+    curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$f" "$url"; \
+    echo "$hash  $f" | "$check" -c -; \
+    mkdir -p "$d"; \
+    unzip -q -j "$f" claude_agent_sdk/_bundled/claude claude_agent_sdk/_bundled/claude.version -d "$d"; \
+    read -r version _ < "$d/claude.version"; \
+    test "$version" = 2.1.330; \
+    chmod 0755 "$d/claude"; \
+    ln -s "$d/claude" /opt/campsverso/tools/bin/; \
+    rm -f "$f"
+
+# codex 0.171.0. O hash: o digest de cada arquivo na release do GitHub da OpenAI; o pacote completo
+# (o codex-package), com o modo código, como o make tools-maos.
+RUN set -eu; \
+    case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
+      arm64) url=https://github.com/openai/codex/releases/download/rust-v0.171.0/codex-package-aarch64-unknown-linux-musl.tar.gz; hash=d8c43bee6cf11b01eb18b95f4d7961092bc40228180808859e70dabb7784c1c9; check=sha256sum ;; \
+      amd64) url=https://github.com/openai/codex/releases/download/rust-v0.171.0/codex-package-x86_64-unknown-linux-musl.tar.gz; hash=8391d67757496bfd14893eca6cbf0c96994bf2627566ff1f018f70600c9ef6b3; check=sha256sum ;; \
+      *) echo "codex: sem download para esta arquitetura" >&2; exit 1 ;; \
+    esac; \
+    f=/tmp/codex.tar.gz; d=/opt/campsverso/tools/codex; \
+    curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$f" "$url"; \
+    echo "$hash  $f" | "$check" -c -; \
+    mkdir -p "$d"; \
+    tar -xzf "$f" -C "$d" --no-same-owner; \
+    program="$(find "$d" -type f -path '*/bin/codex' -perm -u+x | head -n 1)"; \
+    host="$(find "$d" -type f -path '*/bin/codex-code-mode-host' -perm -u+x | head -n 1)"; \
+    test -n "$program"; test -n "$host"; \
+    ln -s "$program" /opt/campsverso/tools/bin/codex; \
+    rm -f "$f"
+
+# agy 1.5.14. O hash: o build 1.5.14-5302690847260672 do make tools-maos. O do amd64 é o sha512 do
+# Makefile; o do arm64 foi calculado por nós ao baixar em 29/nov (o md5 conferiu com o x-goog-hash
+# do Google), porque o manifesto da 1.5.14 hoje aponta para outro build (1.5.14-5799134742052864).
+RUN set -eu; \
+    case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
+      arm64) url=https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.14-5302690847260672/linux-arm/cli_linux_arm64.tar.gz; hash=c9b29bba475f63a1a80161ae93ba72b221c7a586d9851e4d0061546704bab66d6b2760b25d716d191724fc7564f3246456ee151e28aa37af48dbcd72bdc6c463; check=sha512sum ;; \
+      amd64) url=https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.14-5302690847260672/linux-x64/cli_linux_x64.tar.gz; hash=83311d3f354567612dc16c1ae2ea9b503d6f6833aa4e138d39aa229da3f3bb99b0e4d7cca0bce4796b0060d6a51d8113eb7449ed5dc0e7900bf217107ea5bff9; check=sha512sum ;; \
+      *) echo "agy: sem download para esta arquitetura" >&2; exit 1 ;; \
+    esac; \
+    f=/tmp/agy.tar.gz; d=/opt/campsverso/tools/agy; \
+    curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$f" "$url"; \
+    echo "$hash  $f" | "$check" -c -; \
+    mkdir -p "$d"; \
+    tar -xzf "$f" -C "$d" --no-same-owner; \
+    test -f "$d/antigravity"; \
+    chmod 0755 "$d/antigravity"; \
+    ln -s "$d/antigravity" /opt/campsverso/tools/bin/agy; \
+    rm -f "$f"
+
+ENV PATH=/opt/campsverso/tools/bin:$PATH
+RUN set -eu; \
+    uv --version | grep -qF -- 'uv 0.13.0'; \
+    node --version | grep -qF -- 'v24.21.0'; \
+    pnpm --version | grep -qF -- '12.11.2'; \
+    nats-server --version | grep -qF -- 'v2.14.8'
+
+# O Python 3.14 pelo uv: o uv 0.13.0 escolhe o patch.
+ENV UV_PYTHON_INSTALL_DIR=/opt/campsverso/python \
+    UV_PYTHON_BIN_DIR=/opt/campsverso/tools/bin \
+    UV_PYTHON_PREFERENCE=only-managed \
+    UV_CACHE_DIR=/opt/campsverso/uv-cache
+RUN uv python install 3.14 && \
+    ln -s python3.14 /opt/campsverso/tools/bin/python3 && \
+    ln -s python3.14 /opt/campsverso/tools/bin/python
+
+# Os caches: só as travas e os manifestos do workspace, sem o código. O uv instala tudo
+# menos os pacotes do próprio workspace, que o `uv sync` do dev constrói sem rede.
+WORKDIR /tmp/projeto
+COPY .python-version .python-version
+COPY pyproject.toml pyproject.toml
+COPY uv.lock uv.lock
+COPY package.json package.json
+COPY pnpm-lock.yaml pnpm-lock.yaml
+COPY pnpm-workspace.yaml pnpm-workspace.yaml
+COPY cartridges/farm/mind/pyproject.toml cartridges/farm/mind/pyproject.toml
+COPY cartridges/farm/script/pyproject.toml cartridges/farm/script/pyproject.toml
+COPY cartridges/farm/sim/pyproject.toml cartridges/farm/sim/pyproject.toml
+COPY cartridges/farm_boavista/mind/pyproject.toml cartridges/farm_boavista/mind/pyproject.toml
+COPY cartridges/farm_boavista/sim/pyproject.toml cartridges/farm_boavista/sim/pyproject.toml
+COPY cartridges/farm_camps/mind/pyproject.toml cartridges/farm_camps/mind/pyproject.toml
+COPY cartridges/farm_camps/sim/pyproject.toml cartridges/farm_camps/sim/pyproject.toml
+COPY cartridges/farm_morada_do_sol/mind/pyproject.toml cartridges/farm_morada_do_sol/mind/pyproject.toml
+COPY cartridges/farm_morada_do_sol/sim/pyproject.toml cartridges/farm_morada_do_sol/sim/pyproject.toml
+COPY cartridges/office/mind/pyproject.toml cartridges/office/mind/pyproject.toml
+COPY cartridges/office/script/pyproject.toml cartridges/office/script/pyproject.toml
+COPY cartridges/office/sim/pyproject.toml cartridges/office/sim/pyproject.toml
+COPY cartridges/office_campsverso/mind/pyproject.toml cartridges/office_campsverso/mind/pyproject.toml
+COPY cartridges/office_campsverso/sim/pyproject.toml cartridges/office_campsverso/sim/pyproject.toml
+COPY libs/adapters/pyproject.toml libs/adapters/pyproject.toml
+COPY libs/cartridge-api/pyproject.toml libs/cartridge-api/pyproject.toml
+COPY libs/climate/pyproject.toml libs/climate/pyproject.toml
+COPY libs/economy/pyproject.toml libs/economy/pyproject.toml
+COPY libs/mind/pyproject.toml libs/mind/pyproject.toml
+COPY libs/ports/pyproject.toml libs/ports/pyproject.toml
+COPY libs/world-view/pyproject.toml libs/world-view/pyproject.toml
+COPY packages/contracts-py/pyproject.toml packages/contracts-py/pyproject.toml
+COPY services/archiver/pyproject.toml services/archiver/pyproject.toml
+COPY services/budget/pyproject.toml services/budget/pyproject.toml
+COPY services/codehost/pyproject.toml services/codehost/pyproject.toml
+COPY services/controller-runner/pyproject.toml services/controller-runner/pyproject.toml
+COPY services/gateway/pyproject.toml services/gateway/pyproject.toml
+COPY services/kernel/pyproject.toml services/kernel/pyproject.toml
+COPY services/perception/pyproject.toml services/perception/pyproject.toml
+COPY services/supervisor/pyproject.toml services/supervisor/pyproject.toml
+COPY tests/support/pyproject.toml tests/support/pyproject.toml
+COPY tools/contracts/pyproject.toml tools/contracts/pyproject.toml
+COPY apps/ui/package.json apps/ui/package.json
+COPY packages/contracts-ts/package.json packages/contracts-ts/package.json
+COPY tools/contracts-ts/package.json tools/contracts-ts/package.json
+RUN uv sync --frozen --no-install-workspace && \
+    rm -rf .venv
+RUN pnpm fetch --store-dir /opt/campsverso/pnpm-store --config.cache-dir=/opt/campsverso/pnpm-cache
+
+# ---- o computador
+FROM base
+RUN groupadd --gid 1000 dev && \
+    useradd --uid 1000 --gid 1000 --create-home \
+      --home-dir /home/dev --shell /bin/bash dev
+COPY --from=build /opt/campsverso /opt/campsverso
+COPY tools/computador/bin/ /opt/campsverso/bin/
+# Sem programa de rede: o curl e o unzip ficaram na construção, e o git veio sem o ssh.
+RUN for program in curl wget ssh scp; do \
+      if command -v "$program" >/dev/null; then \
+        echo "$program na imagem" >&2; exit 1; \
+      fi; \
+    done
+# As travas que encheram os caches, no formato do sha256sum.
+RUN printf '%s  %s\n' 15f82c6a0529939e8a53b8163b56f1c286f39749a6bb35fe3716a4c1e5bef8f0 uv.lock \
+      2ece728948cb7112411e247bb3955a56cac7e9d439807a05cc5bcf5f38fb3534 pnpm-lock.yaml > /opt/campsverso/travas.sha256
+# O computador não tem internet: o uv e o pnpm já começam sem rede.
+ENV PATH=/opt/campsverso/bin:/opt/campsverso/tools/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    HOME=/home/dev \
+    LANG=C.UTF-8 \
+    UV_PYTHON_INSTALL_DIR=/opt/campsverso/python \
+    UV_PYTHON_PREFERENCE=only-managed \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_OFFLINE=1 \
+    UV_CACHE_DIR=/home/dev/.cache/uv \
+    pnpm_config_store_dir=/opt/campsverso/pnpm-store \
+    pnpm_config_cache_dir=/opt/campsverso/pnpm-cache \
+    pnpm_config_offline=true
+LABEL org.opencontainers.image.title="campsverso-computador" \
+      org.opencontainers.image.description="O computador do dev do Campsverso (ADR-0096)" \
+      org.opencontainers.image.base.name="docker.io/library/debian:trixie-20261104-slim" \
+      org.opencontainers.image.base.digest="sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2" \
+      campsverso.receita.sha256="a0ea109f097b9ed651eb3de59efa0f3535a38a36d54ecd8e7b71432ee6ca390d" \
+      campsverso.downloads.sha256="33ef8cf9d06e39868dc82d8ddcaacd1463ad1da91c12c0f072de06387841ea36" \
+      campsverso.uv-lock.sha256="15f82c6a0529939e8a53b8163b56f1c286f39749a6bb35fe3716a4c1e5bef8f0" \
+      campsverso.pnpm-lock.sha256="2ece728948cb7112411e247bb3955a56cac7e9d439807a05cc5bcf5f38fb3534"
+USER 1000:1000
+WORKDIR /home/dev
+# Fica ligado até o dev ir embora; o `docker run --init` cuida dos processos órfãos.
+CMD ["sleep", "infinity"]

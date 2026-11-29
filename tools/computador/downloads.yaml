@@ -1,0 +1,83 @@
+# Os downloads da imagem do computador do dev (ADR-0096, decisão 6): a base e cada ferramenta da
+# receita que se baixa, por arquitetura. O linux-arm64 roda no Mac, dentro da máquina do Colima, e o
+# linux-amd64 no CI. A construção confere cada arquivo com o hash antes de usá-lo e para se ele não
+# conferir. O Dockerfile sai daqui: `uv run python -m tools.computador.imagem` (o --check confere).
+#
+# O Python da receita não está aqui: o `uv python install` o baixa e confere sozinho, com o hash de
+# cada Python que vem dentro do próprio uv (fixado abaixo).
+base:
+  # O Debian 13 (trixie) slim, pelo digest do índice, que serve o arm64 e o amd64. A etiqueta com a
+  # data é a mais nova com ao menos 7 dias de publicada em 29/nov (ADR-0094, decisão 12).
+  imagem: docker.io/library/debian:trixie-20261104-slim
+  digest: sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+baixar:
+  uv:
+    versao: '0.13.0'
+    origem: o `.sha256` ao lado de cada arquivo na release do GitHub da Astral
+    linux-arm64:
+      url: https://github.com/astral-sh/uv/releases/download/0.13.0/uv-aarch64-unknown-linux-gnu.tar.gz
+      sha256: 3ccfb6af6e242433eb552f7d9676abd5412c6595c497e990d9c8cb7b5bd4d2c3
+    linux-amd64:
+      url: https://github.com/astral-sh/uv/releases/download/0.13.0/uv-x86_64-unknown-linux-gnu.tar.gz
+      sha256: 1468ebd5a5541121837c5a2817b9972ba6090fa6caa3d142620850a47fb75154
+  node:
+    versao: '24.21.0'
+    origem: o SHASUMS256.txt da release do Node, o mesmo hash do node@runtime do pnpm-lock.yaml
+    linux-arm64:
+      url: https://nodejs.org/download/release/v24.21.0/node-v24.21.0-linux-arm64.tar.gz
+      sha256: 724282c3b43aec998aa9527380465b45d229e021b58035f5f4f63095eabfe5d5
+    linux-amd64:
+      url: https://nodejs.org/download/release/v24.21.0/node-v24.21.0-linux-x64.tar.gz
+      sha256: 6e1db87ef58b8819e5d5402eff1536491b18edd8eb7bee5ef7897876e88dc5ff
+  pnpm:
+    versao: '12.11.2'
+    origem: o programa sozinho do pnpm no registro do npm (o dist.integrity), o mesmo do pnpm-lock.yaml
+    linux-arm64:
+      url: https://registry.npmjs.org/@pnpm/exe.linux-arm64/-/exe.linux-arm64-12.11.2.tgz
+      sha512: e9ef190105301570161c71efe457ac5aa7ff9042b4e30ba2b41bf97ff831ce40b40e205f6a2c6bf9ffba25079d7bc485e098b92dc33054525bcc0b5f7e95b112
+    linux-amd64:
+      url: https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-12.11.2.tgz
+      sha512: 14aed029edb8018829a49c0ede6a68a18a6d76ebaf206a8a24f8b969cecc7675a48d4cb8e8905f621096d20ae7916282f1839fd31faf1af8ae42a2448f74a941
+  nats-server:
+    versao: '2.14.8'
+    origem: o SHA256SUMS da release do GitHub da NATS, como o make tools
+    linux-arm64:
+      url: https://github.com/nats-io/nats-server/releases/download/v2.14.8/nats-server-v2.14.8-linux-arm64.tar.gz
+      sha256: 0371fa0da81a3f5ea0d64914bb10dbf96c92fea071ff249ee5c1255997fe8be0
+    linux-amd64:
+      url: https://github.com/nats-io/nats-server/releases/download/v2.14.8/nats-server-v2.14.8-linux-amd64.tar.gz
+      sha256: c60504071c86bced5fc1d89410cee2b319a07e01ee64cb14f5934a2238022021
+  claude-code:
+    versao: '2.1.330'
+    origem: >-
+      a roda do claude-agent-sdk para Linux, com a URL e o sha256 do uv.lock; o programa vem de
+      claude_agent_sdk/_bundled/claude, o CLI que o SDK traz (a receita o fixa assim)
+    linux-arm64:
+      url: https://files.pythonhosted.org/packages/1b/c3/7246e569d7cedce306fb7690413995b3ce8a98c560a84fb80887c0db466f/claude_agent_sdk-0.2.187-py3-none-manylinux_2_17_aarch64.whl
+      sha256: 3f9f9de8676779af46a0ae49a9dafb9934ea8bd9526a0cd60cc86cde787eee41
+    linux-amd64:
+      url: https://files.pythonhosted.org/packages/22/00/ae35893aecb9637fedab8568584ea7476f8363298a5dfc482f5759c14b2b/claude_agent_sdk-0.2.187-py3-none-manylinux_2_17_x86_64.whl
+      sha256: 693132296d1ffca857b5d393e449fd138a89bd08024d9a3e519615ba4040d9c3
+  codex:
+    versao: '0.171.0'
+    origem: >-
+      o digest de cada arquivo na release do GitHub da OpenAI; o pacote completo (o codex-package), com
+      o modo código, como o make tools-maos
+    linux-arm64:
+      url: https://github.com/openai/codex/releases/download/rust-v0.171.0/codex-package-aarch64-unknown-linux-musl.tar.gz
+      sha256: d8c43bee6cf11b01eb18b95f4d7961092bc40228180808859e70dabb7784c1c9
+    linux-amd64:
+      url: https://github.com/openai/codex/releases/download/rust-v0.171.0/codex-package-x86_64-unknown-linux-musl.tar.gz
+      sha256: 8391d67757496bfd14893eca6cbf0c96994bf2627566ff1f018f70600c9ef6b3
+  agy:
+    versao: '1.5.14'
+    origem: >-
+      o build 1.5.14-5302690847260672 do make tools-maos. O do amd64 é o sha512 do Makefile; o do
+      arm64 foi calculado por nós ao baixar em 29/nov (o md5 conferiu com o x-goog-hash do Google),
+      porque o manifesto da 1.5.14 hoje aponta para outro build (1.5.14-5799134742052864)
+    linux-arm64:
+      url: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.14-5302690847260672/linux-arm/cli_linux_arm64.tar.gz
+      sha512: c9b29bba475f63a1a80161ae93ba72b221c7a586d9851e4d0061546704bab66d6b2760b25d716d191724fc7564f3246456ee151e28aa37af48dbcd72bdc6c463
+    linux-amd64:
+      url: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.14-5302690847260672/linux-x64/cli_linux_x64.tar.gz
+      sha512: 83311d3f354567612dc16c1ae2ea9b503d6f6833aa4e138d39aa229da3f3bb99b0e4d7cca0bce4796b0060d6a51d8113eb7449ed5dc0e7900bf217107ea5bff9
