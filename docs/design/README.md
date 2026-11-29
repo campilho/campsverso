@@ -212,7 +212,7 @@ O pedido de arte de 28/11, a partir do print da tela rodando: [briefing-arte-ref
   - **A sala D** é nova e espera o OK. A reunião fica à esquerda, com a mesa de madeira, o retroprojetor, a tela na parede, o flip-chart no canto e só cadeiras de madeira. A TV fica à direita, com o tapete, um sofá de dois lugares e a mesinha com o abajur.
   - **Os arquivos** vão para perto do banheiro.
   - O briefing, no §7, traz a planta da sala e da copa para implementar.
-- **A planta nova (29/11):** aprovada pelo usuário em 30/11.
+- **A planta nova (29/11):** aprovada pelo usuário em 29/11.
   - **Os cubículos** encostam na parede da esquerda.
   - **O corredor central** fica com dois tiles e recebe os vasos e os arquivos.
   - **Na parede do fundo,** o quadro, o relógio e a janela vão uma casa para a esquerda.
@@ -220,21 +220,43 @@ O pedido de arte de 28/11, a partir do print da tela rodando: [briefing-arte-ref
   - **A placa da versão** cresce.
   - **A copa 1** ganha uma coluna.
   - **As divisórias** chegam até as paredes.
-  - **Os ajustes de 30/11:**
+  - **Os ajustes de 29/11:**
     - os arquivos encostam nos cubículos;
     - o vidro da sala se divide por igual, em quatro painéis;
     - a porta é só da reunião, e a TV fica aberta;
     - as divisórias começam na mesma altura;
     - a da copa passa por trás da parede.
   - **O flip-chart** volta a duas folhas (em branco e com as anotações de canetão azul). Os dez desenhos de desenvolvimento de software foram para a tela de projeção, como slides.
-  - **A segunda rodada de 30/11:**
+  - **A segunda rodada de 29/11:**
     - a reunião vai para a direita, encostada nas paredes do escritório;
     - a TV vai para a esquerda, aberta pela lateral e por baixo;
     - a porta da reunião fica no meio, longe do bebedouro;
     - a placa da versão vai para a face da parede de baixo, do lado do corredor, à direita.
-  - **O fechamento de 30/11:** o relógio vai para a coluna 11, entre a janela e a TV; o móvel da TV anda 16 px para a esquerda e fica centrado no tapete.
+  - **O fechamento de 29/11:** o relógio vai para a coluna 11, entre a janela e a TV; o móvel da TV anda 16 px para a esquerda e fica centrado no tapete.
   - **A imagem** é a `planta.png`.
 - **As imagens:** [escritorio-arte/previa/reforma/](escritorio-arte/previa/reforma/) (as variações na sala inteira, com a `salaD`) e [escritorio-arte/previa/entrada.gif](escritorio-arte/previa/entrada.gif) (a porta).
+
+## O setup do escritório (29/11)
+
+O pedido de 29/11: a tela de setup, para quem baixa o Campsverso do GitHub e quer subir o próprio escritório. O briefing é [briefing-setup.md](briefing-setup.md).
+- **As escolhas do usuário:**
+  - um instalador dos anos 90 na primeira vez, em `/instalar`;
+  - depois, o mesmo conteúdo num painel, em `/configurar`;
+  - o login com três papéis: o dono, o gerente e o visitante;
+  - primeiro as telas; a biblioteca de avatares fica para a rodada 2.
+- **As telas:** 14 quadros na página 11 do canvas, com as imagens em [setup/](setup/):
+  - o mapa;
+  - o login;
+  - os passos do instalador;
+  - o editor de personagens, nas duas abas;
+  - o instalando e o pronto;
+  - o painel.
+- **As peças novas de avatar, de amostra:**
+  - o coque, o liso comprido e a careca;
+  - a camiseta listrada, o vestido e a bermuda;
+  - a mochila, os óculos escuros e o boné em qualquer cor.
+
+  Estão em `escritorio-arte.html`, no motor (`04-personagens.js`, `04b-retratos.js`), com as amostras do editor em `08-setup.js`. As folhas que já existiam não mudaram nenhum pixel.
 
 ## O estúdio (depois do escritório)
 

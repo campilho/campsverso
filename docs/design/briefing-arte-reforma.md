@@ -7,7 +7,7 @@ A continuação do [briefing-tela-4.md](briefing-tela-4.md), pedida pelo usuári
 | 1 | A placa da versão no canto de cima à direita, acima da TV | pronto (§1); na planta nova, vira a larga, na parede de baixo (§7) |
 | 2 | A porta de entrada de verdade, na altura do banheiro, fechada e animada | pronto para entrar (§2) |
 | 3 | A janela com São Paulo: a Berrini e a Ponte Estaiada | pronto para entrar (§3) |
-| 4 | Uma sala de reuniões no lugar do sofá e dos pufes | a **planta nova**, aprovada em 30/11 (§7) |
+| 4 | Uma sala de reuniões no lugar do sofá e dos pufes | a **planta nova**, aprovada em 29/11 (§7) |
 | 5 | Divisórias e porta na copa | **a 1, escolhida** em 29/11, maior na planta nova (§7) |
 
 **Onde ver:**
@@ -159,9 +159,9 @@ As duas aparecem com a sala A em cima.
 | `capacho` | 32 × 32 | 1 | no corredor |
 | `janela_sp_dia` e `janela_sp_noite` | 32 × 64 | 5 | a Berrini e a Ponte Estaiada (§3) |
 | `poltrona` | 32 × 64 | 4 | de costas, de frente e virada para a direita e para a esquerda; couro vinho |
-| `flipchart` | 32 × 64 | 2 | em branco e com as anotações à mão, de canetão azul (30/11) |
+| `flipchart` | 32 × 64 | 2 | em branco e com as anotações à mão, de canetão azul (29/11) |
 | `mesa_reuniao` | 64 × 64, pegada 2 × 1 | 4 | arrumada; em reunião (os papéis, o notebook e os cafezinhos), com o viva-voz no meio; com o retroprojetor, desligado e ligado (o vidro acende, o led âmbar é emissivo) |
-| `tela_projecao` | 64 × 64, dois tiles da parede do fundo | 13 | recolhida, aberta, a luz do retroprojetor em branco e dez slides (30/11): o kanban, barras, o burndown, a pizza, os tópicos, a arquitetura, o git, o rascunho de tela, o checklist da sprint e os tópicos com o gráfico. O slide aparece no trapézio de luz, mais largo em cima; só rabiscos, nada de texto de verdade |
+| `tela_projecao` | 64 × 64, dois tiles da parede do fundo | 13 | recolhida, aberta, a luz do retroprojetor em branco e dez slides (29/11): o kanban, barras, o burndown, a pizza, os tópicos, a arquitetura, o git, o rascunho de tela, o checklist da sprint e os tópicos com o gráfico. O slide aparece no trapézio de luz, mais largo em cima; só rabiscos, nada de texto de verdade |
 | `sofa_dois` | 64 × 64, pegada 2 × 1 | 1 | o sofá de dois lugares, de costas, no mesmo verde; vai na frente de quem senta |
 | `mesinha_abajur` | 32 × 64 | 2 | a mesinha de canto com o abajur, apagado e aceso |
 | `movel_tv_pequeno` | 64 × 64, pegada 2 × 1 | 7 | o móvel da TV para a sala de TV de dois tiles: a mesma TV de tubo, o videogame e os cartuchos, sem as caixas de som; os quadros do móvel grande |
@@ -186,7 +186,7 @@ As de §4 e §5 entram só depois da escolha.
 
 ## 7. A planta nova (29/11)
 
-**O estado:** aprovada pelo usuário em 30/11, pronta para entrar. Antes, ele pediu três rodadas de ajustes, já aplicadas aqui e na imagem (veja o fim desta seção). A sala D da primeira versão ficou apertada. Para caber uma divisória entre a TV e a reunião, a planta inteira se reorganiza:
+**O estado:** aprovada pelo usuário em 29/11, pronta para entrar. Antes, ele pediu três rodadas de ajustes, já aplicadas aqui e na imagem (veja o fim desta seção). A sala D da primeira versão ficou apertada. Para caber uma divisória entre a TV e a reunião, a planta inteira se reorganiza:
 - os cubículos encostam na parede da esquerda;
 - o corredor central fica com dois tiles;
 - a sala e a copa ganham uma coluna;
@@ -246,7 +246,7 @@ As de §4 e §5 entram só depois da escolha.
 
 ### A sala: a reunião e a TV
 
-Desde 30/11, a reunião fica à direita e a TV à esquerda.
+Desde 29/11, a reunião fica à direita e a TV à esquerda.
 
 **A reunião** (colunas 15 a 18, linhas 2 a 5) encosta nas paredes do fundo e do lado. Ela só precisa da divisória alta na coluna 14 (linhas 2 a 6) e na linha 6 (colunas 14 a 18, até a parede da direita).
 
@@ -322,7 +322,7 @@ O café, a pia com o micro-ondas, a geladeira, as mesinhas e as cadeiras ficam o
   | a porta | `[9.5, 10.6]` |
 - **As rotas dos scripts:** a ida ao quadro, à bancada, aos arquivos, ao bebedouro e ao sofá muda de tile. Tudo passa pelo corredor central.
 
-### Os ajustes de 30/11
+### Os ajustes de 29/11
 
 1. **Os arquivos** encostam na lateral dos cubículos (`dx: -18`).
 2. **O vidro da sala** se divide por igual: quatro painéis entre o poste do canto e a porta, em vez de terminar no meio de um painel.
@@ -332,13 +332,13 @@ O café, a pia com o micro-ondas, a geladeira, as mesinhas e as cadeiras ficam o
 6. **A divisória da copa** passa por trás da parede de baixo: a parede fica por cima.
 7. **O flip-chart** fica com duas folhas (em branco e com as anotações de canetão azul). Os desenhos foram para a tela de projeção, com a luz em branco.
 
-### A segunda rodada de 30/11
+### A segunda rodada de 29/11
 
 1. **A reunião e a TV trocam de lugar.** A reunião encosta nas paredes do escritório e perde a divisória lateral; a TV fica aberta, com entrada pela lateral e por baixo.
 2. **A porta da reunião** fica em (16, 6), no meio, e não cai na frente do bebedouro. Entendemos o pedido como sendo esta porta. A de entrada do escritório continua na coluna 9, alinhada com o corredor central.
 3. **A placa da versão** vai para a face da parede de baixo, do lado do corredor, alinhada à direita, embaixo das mesas da copa.
 
-### O fechamento de 30/11
+### O fechamento de 29/11
 
 Com a planta aprovada, o usuário pediu dois últimos ajustes:
 1. **O relógio** sai do vão entre o quadro e a janela e vai para a coluna 11, entre a janela e a TV.

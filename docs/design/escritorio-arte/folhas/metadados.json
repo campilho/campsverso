@@ -3421,7 +3421,7 @@
         "em branco",
         "anotações à mão"
       ],
-      "nota": "o flip-chart de três pés, com os canetões no apoio: em branco e com as anotações à mão, de canetão azul (30/11)"
+      "nota": "o flip-chart de três pés, com os canetões no apoio: em branco e com as anotações à mão, de canetão azul (29/11)"
     },
     "mesa_reuniao": {
       "arquivo": "mesa_reuniao.png",
@@ -3482,7 +3482,7 @@
         "checklist da sprint",
         "tópicos e gráfico"
       ],
-      "nota": "a tela de projeção presa na parede do fundo, dois tiles: o estojo no alto e a lona até perto do lambri. Recolhida, aberta, a luz do retroprojetor em branco e dez slides de desenvolvimento de software (30/11): o kanban, barras, o burndown, a pizza, os tópicos, a arquitetura, o git, o rascunho de tela, o checklist da sprint e os tópicos com o gráfico. Só rabiscos, nada de texto de verdade; com o retroprojetor ligado, a tela pode trocar de slide de vez em quando"
+      "nota": "a tela de projeção presa na parede do fundo, dois tiles: o estojo no alto e a lona até perto do lambri. Recolhida, aberta, a luz do retroprojetor em branco e dez slides de desenvolvimento de software (29/11): o kanban, barras, o burndown, a pizza, os tópicos, a arquitetura, o git, o rascunho de tela, o checklist da sprint e os tópicos com o gráfico. Só rabiscos, nada de texto de verdade; com o retroprojetor ligado, a tela pode trocar de slide de vez em quando"
     },
     "sofa_dois": {
       "arquivo": "sofa_dois.png",
@@ -3596,7 +3596,7 @@
       ],
       "camada": "normal",
       "autotile": "mask4",
-      "nota": "a divisória alta (28/11): a mesma dos cubículos, com uma faixa de vidro em cima, transparente e limpa. Autotile pela mesma máscara (N=1, L=2, S=4, O=8): o quadro é (máscara % 4, máscara >> 2). Os montantes e os brilhos são do trecho inteiro, divididos por igual entre o poste e a porta (30/11); a ponta solta ganha o poste inteiro"
+      "nota": "a divisória alta (28/11): a mesma dos cubículos, com uma faixa de vidro em cima, transparente e limpa. Autotile pela mesma máscara (N=1, L=2, S=4, O=8): o quadro é (máscara % 4, máscara >> 2). Os montantes e os brilhos são do trecho inteiro, divididos por igual entre o poste e a porta (29/11); a ponta solta ganha o poste inteiro"
     },
     "porta_divisoria": {
       "arquivo": "porta_divisoria.png",
@@ -3703,7 +3703,7 @@
         "cor": "escuro",
         "formato": "<commit> <dd/mm>"
       },
-      "nota": "a placa da versão larga (29/11): 120 px de placa, com 104 px para o texto (commit e dia). Desde 30/11, fica na face da parede de baixo, do lado do corredor, alinhada à direita: o quadro em x = 477, y = 383 da sala"
+      "nota": "a placa da versão larga (29/11): 120 px de placa, com 104 px para o texto (commit e dia). Desde 29/11, fica na face da parede de baixo, do lado do corredor, alinhada à direita: o quadro em x = 477, y = 383 da sala"
     },
     "movel_tv_pequeno": {
       "arquivo": "movel_tv_pequeno.png",

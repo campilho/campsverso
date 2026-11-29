@@ -2052,7 +2052,11 @@ function saia(s, d, ty, vista, o) {
 function pernaFrente(s, d, x0, ty, sobe, esq, costas) {
   const [lc, lb, ls] = d.calca, [sb, ss] = d.sapato;
   const yb = 62 - sobe;
-  for (let y = ty + 16; y <= yb - 3; y++) s.p(x0, y, esq ? lc : lb).r(x0 + 1, y, 3, 1, lb).p(x0 + 4, y, ls);
+  for (let y = ty + 16; y <= yb - 3; y++) {
+    if (d.bermuda && y > ty + 21) { const [pc, pb, ps] = d.pele; s.p(x0 + 1, y, esq ? pc : pb).p(x0 + 2, y, pb).p(x0 + 3, y, ps); continue; }   // a bermuda (29/11): a canela de fora
+    s.p(x0, y, esq ? lc : lb).r(x0 + 1, y, 3, 1, lb).p(x0 + 4, y, ls);
+  }
+  if (d.bermuda) s.hl(x0, x0 + 4, ty + 21, ls);
   const sx = esq ? x0 - 1 : x0;
   if (costas) { s.r(x0, yb - 2, 5, 2, sb).hl(x0, x0 + 4, yb, ss); }
   else { s.r(sx, yb - 2, 6, 2, sb).hl(sx, sx + 5, yb, ss).p(esq ? sx + 1 : sx + 4, yb - 2, ss); }
@@ -2083,6 +2087,11 @@ function lanterna(s, x, y) {        // (x, y): o punho, logo abaixo da mão
 function punho(d) { return d.camisa ? d.camisa[0] : 'branco'; }
 function detalheTronco(s, d, ty, vista) {
   const [tc, tb, ts] = d.tronco;
+  if (d.listras) {                                                        // a camiseta listrada (29/11)
+    for (let y = ty + 2; y < ty + 12; y += 3) s.hl(26, 36, y, d.listras);
+    if (vista === 'frente') s.hl(30, 33, ty, d.pele[1]).hl(31, 32, ty + 1, d.pele[2]);
+    return;
+  }
   if (d.paleto) {
     const g = punho(d);
     s.r(25, ty + 12, 14, 2, tb).vl(25, ty + 12, ty + 13, tc).hl(26, 38, ty + 13, ts);          // o paletó cobre o cinto
@@ -2152,10 +2161,11 @@ function cabecaFrente(s, d, hy, o) {
     s.hl(29, 32, hy + 1, cc).hl(26, 27, hy + 2, cc).hl(36, 38, hy + 2, cs).p(33, hy + 3, cs);
     s.pts([[27, hy + 4], [36, hy + 4]], ps);                                   // entradas
   } else if (d.penteado === 'bone') {
-    s.hl(27, 36, hy - 1, 'mar').hl(25, 38, hy, 'mar').r(24, hy + 1, 16, 3, 'mar').hl(24, 39, hy + 4, 'marEsc');
-    s.hl(27, 29, hy, 'marCl').hl(25, 26, hy + 1, 'marCl').vl(39, hy + 1, hy + 3, 'marEsc');
-    s.r(31, hy + 1, 2, 2, 'amarelo').p(31, hy + 1, 'amareloCl');
-    s.hl(23, 40, hy + 5, 'marEsc').hl(25, 38, hy + 6, ps);
+    const [bc, bb, bs] = d.bone || ['marCl', 'mar', 'marEsc'];
+    s.hl(27, 36, hy - 1, bb).hl(25, 38, hy, bb).r(24, hy + 1, 16, 3, bb).hl(24, 39, hy + 4, bs);
+    s.hl(27, 29, hy, bc).hl(25, 26, hy + 1, bc).vl(39, hy + 1, hy + 3, bs);
+    if (!d.bone) s.r(31, hy + 1, 2, 2, 'amarelo').p(31, hy + 1, 'amareloCl');
+    s.hl(23, 40, hy + 5, bs).hl(25, 38, hy + 6, ps);
     s.vl(24, hy + 6, hy + 7, cs).vl(39, hy + 6, hy + 7, cs);
   } else cabeloNovo(s, d, hy, 'frente');
   if (d.barba) {
@@ -2179,6 +2189,7 @@ function cabecaFrente(s, d, hy, o) {
       s.p(x0 + 3, hy + 7, 'ceuCl');
     }
     s.hl(31, 32, hy + 7, a).p(25, hy + 7, a).p(38, hy + 7, a);
+    if (d.oculos === 'escuro') for (const x0 of [26, 33]) s.r(x0 + 1, hy + 7, 3, 2, 'escuro').p(x0 + 3, hy + 7, 'cinza');
   }
 }
 
@@ -2192,8 +2203,9 @@ function cabecaCostas(s, d, hy) {
   if (cabeloNovo(s, d, hy, 'costas')) {
     // os penteados novos se desenham sozinhos
   } else if (d.penteado === 'bone') {
-    forma(hy, hy + 4, 'mar'); s.hl(27, 36, hy - 1, 'mar').hl(27, 29, hy, 'marCl').hl(25, 26, hy + 1, 'marCl').vl(39, hy + 1, hy + 4, 'marEsc');
-    s.r(29, hy + 3, 6, 2, 'marEsc').r(31, hy + 3, 2, 1, cs);
+    const [bc, bb, bs] = d.bone || ['marCl', 'mar', 'marEsc'];
+    forma(hy, hy + 4, bb); s.hl(27, 36, hy - 1, bb).hl(27, 29, hy, bc).hl(25, 26, hy + 1, bc).vl(39, hy + 1, hy + 4, bs);
+    s.r(29, hy + 3, 6, 2, bs).r(31, hy + 3, 2, 1, cs);
     s.r(24, hy + 5, 16, 4, cb).hl(26, 37, hy + 9, cb).hl(24, 39, hy + 5, cs).vl(39, hy + 5, hy + 8, cs).pts([[29, hy + 7], [34, hy + 6]], cs);
     s.hl(27, 36, hy + 10, ps);
   } else {
@@ -2206,7 +2218,7 @@ function cabecaCostas(s, d, hy) {
     s.vl(39, hy + 3, fim, cs).vl(38, hy + 8, fim, cs).hl(26, 37, fim + 1, cs);
     s.pts([[31, hy + 5], [34, hy + 7], [28, hy + 8], [35, hy + 4], [30, hy + 9]], cs);
   }
-  if (!['black', 'franja'].includes(d.penteado)) s.vl(24, hy + 7, hy + 9, pb).p(24, hy + 8, ps).vl(39, hy + 7, hy + 9, ps);       // orelhas
+  if (!['black', 'franja', 'longo'].includes(d.penteado)) s.vl(24, hy + 7, hy + 9, pb).p(24, hy + 8, ps).vl(39, hy + 7, hy + 9, ps);       // orelhas
   brincos(s, d, hy, 'costas');
   if (d.barba) s.vl(24, hy + 10, hy + 13, cs).vl(39, hy + 10, hy + 13, cs).vl(25, hy + 11, hy + 13, cs).vl(38, hy + 11, hy + 13, cs);
   if (d.oculos) s.p(24, hy + 6, 'grafiteEsc').p(39, hy + 6, 'grafiteEsc');
@@ -2234,10 +2246,11 @@ function cabecaPerfil(s, d, hy, o) {             // olhando para a esquerda
     s.r(34, hy + 4, 5, 6, cb).vl(31, hy + 4, hy + 6, cb).hl(35, 37, hy + 10, cs);
     s.hl(29, 32, hy + 1, cc).vl(38, hy + 2, hy + 9, cs).p(28, hy + 3, ps);
   } else if (d.penteado === 'bone') {
-    s.hl(28, 35, hy - 1, 'mar').hl(26, 37, hy, 'mar').r(25, hy + 1, 14, 3, 'mar').hl(25, 38, hy + 4, 'marEsc');
-    s.hl(28, 30, hy, 'marCl').hl(26, 27, hy + 1, 'marCl').vl(38, hy + 1, hy + 3, 'marEsc');
-    s.r(27, hy + 1, 2, 2, 'amarelo').p(27, hy + 1, 'amareloCl');
-    s.hl(20, 30, hy + 5, 'marEsc').hl(25, 31, hy + 6, ps);
+    const [bc, bb, bs] = d.bone || ['marCl', 'mar', 'marEsc'];
+    s.hl(28, 35, hy - 1, bb).hl(26, 37, hy, bb).r(25, hy + 1, 14, 3, bb).hl(25, 38, hy + 4, bs);
+    s.hl(28, 30, hy, bc).hl(26, 27, hy + 1, bc).vl(38, hy + 1, hy + 3, bs);
+    if (!d.bone) s.r(27, hy + 1, 2, 2, 'amarelo').p(27, hy + 1, 'amareloCl');
+    s.hl(20, 30, hy + 5, bs).hl(25, 31, hy + 6, ps);
     s.r(34, hy + 5, 5, 4, cb).vl(38, hy + 5, hy + 8, cs);
   } else cabeloNovo(s, d, hy, 'perfil');
   if (d.barba) {
@@ -2256,6 +2269,7 @@ function cabecaPerfil(s, d, hy, o) {             // olhando para a esquerda
     const a = 'grafiteEsc';
     s.hl(25, 28, hy + 6, a).hl(25, 28, hy + 9, a).vl(25, hy + 6, hy + 9, a).vl(28, hy + 6, hy + 9, a);
     s.p(26, hy + 7, 'ceuCl').hl(29, 32, hy + 7, a);
+    if (d.oculos === 'escuro') s.r(26, hy + 7, 2, 2, 'escuro').p(26, hy + 7, 'cinza');
   }
 }
 
@@ -2347,8 +2361,10 @@ function perfil(s, d, o) {
     const yb = 62 - sobe, y0 = ty + 15, y1 = yb - 4;
     for (let y = y0; y <= y1; y++) {
       const cx = Math.round(31 + (fx - 31) * (y - y0) / Math.max(1, y1 - y0));
+      if (d.bermuda && y > y0 + 6) { const [pc, pb, ps] = d.pele; s.p(cx - 1, y, perto ? pc : pb).p(cx, y, perto ? pb : ps); continue; }
       s.p(cx - 2, y, perto ? lc : lb).p(cx - 1, y, perto ? lb : ls).p(cx, y, perto ? lb : ls).p(cx + 1, y, ls);
     }
+    if (d.bermuda) s.hl(Math.round(31 + (fx - 31) * 6 / Math.max(1, y1 - y0)) - 2, Math.round(31 + (fx - 31) * 6 / Math.max(1, y1 - y0)) + 1, y0 + 6, ls);
     s.r(fx - 2, yb - 3, 4, 1, perto ? sb : ss).r(fx - 4, yb - 2, 6, 2, perto ? sb : ss).hl(fx - 4, fx + 1, yb, ss);
   };
   const braco = (hx, longe) => {
@@ -2388,7 +2404,8 @@ function perfil(s, d, o) {
     s.r(32, ty - 1, 5, 4, tb).hl(32, 36, ty - 1, tc).vl(36, ty, ty + 2, ts).pts([[28, ty + 2], [28, ty + 3], [28, ty + 4]], 'branco').hl(28, 33, ty + 8, ts).hl(27, 36, ty + 12, ts);
   } else if (d.camisaSocial) {
     s.pts([[28, ty], [29, ty + 1]], tc).pts([[28, ty + 4], [28, ty + 7], [28, ty + 10]], 'cinzaCl');
-  } else s.pts([[28, ty + 5], [28, ty + 8]], ts);
+  } else if (d.listras) { for (let y = ty + 2; y < ty + 12; y += 3) s.hl(28, 35, y, d.listras); }
+  else s.pts([[28, ty + 5], [28, ty + 8]], ts);
   if (!o.sentado) perna(Math.round(31 - 4 * c), o.liftA, true);
   saia(s, d, ty, 'perfil', o);
   const alvo = o.usar != null ? USAR_ALVO.perfil[o.usar] : null;
@@ -2503,6 +2520,54 @@ function cabeloNovo(s, d, hy, vista) {
     }
     return true;
   }
+  if (p === 'coque') {                                                    // o coque no alto (29/11)
+    const coque = (cx, cy) => elipse(cx, cy, 3.6, 2.6);
+    if (vista === 'frente') {
+      coque(31.5, hy - 2);
+      s.hl(28, 35, hy, cb).hl(26, 37, hy + 1, cb).hl(25, 38, hy + 2, cb).hl(24, 39, hy + 3, cb).hl(24, 26, hy + 4, cb).hl(37, 39, hy + 4, cb);
+      s.vl(24, hy + 5, hy + 6, cb).vl(39, hy + 5, hy + 6, cs);
+      s.hl(29, 31, hy + 1, cc).hl(26, 28, hy + 2, cc).p(25, hy + 3, cc).hl(37, 38, hy + 2, cs).hl(36, 39, hy + 3, cs).pts([[28, hy + 3], [34, hy + 3]], cs);
+      s.hl(30, 33, hy, cs);                                                 // a sombra do coque
+    } else if (vista === 'costas') {
+      for (let y = hy; y <= hy + 8; y++) { const k = y - hy, [a, b] = { 0: [28, 35], 1: [26, 37], 2: [25, 38] }[k] || [24, 39]; s.hl(a, b, y, cb); }
+      s.hl(26, 37, hy + 9, cs).vl(39, hy + 3, hy + 8, cs).hl(28, 31, hy + 1, cc).hl(26, 27, hy + 2, cc);
+      for (let y = hy + 3; y <= hy + 8; y++) s.pts([[29 + (y % 2), y], [34 - (y % 2), y]], cs);   // o cabelo puxado para cima
+      coque(31.5, hy - 2); s.hl(30, 33, hy, 'vermEsc');
+    } else {
+      s.hl(29, 35, hy, cb).hl(27, 37, hy + 1, cb).hl(26, 38, hy + 2, cb).hl(25, 38, hy + 3, cb).hl(25, 27, hy + 4, cb).hl(31, 38, hy + 4, cb);
+      s.r(34, hy + 5, 5, 3, cb).hl(29, 32, hy + 1, cc).hl(27, 28, hy + 2, cc).vl(38, hy + 3, hy + 7, cs).hl(34, 38, hy + 8, cs);
+      coque(36.5, hy - 1); s.p(34, hy + 1, 'vermEsc');
+    }
+    return true;
+  }
+  if (p === 'longo') {                                                    // o liso comprido, até os ombros (29/11)
+    if (vista === 'frente') {
+      s.hl(28, 35, hy, cb).hl(26, 37, hy + 1, cb).hl(25, 38, hy + 2, cb).hl(24, 39, hy + 3, cb).hl(24, 30, hy + 4, cb).hl(33, 39, hy + 4, cb);
+      for (let y = hy + 5; y <= hy + 19; y++) { const fim = y > hy + 16 ? 1 : 0; s.r(23 + fim, y, 3 - fim, 1, cb).p(25, y, y < hy + 15 ? cs : cb).r(38, y, 3 - fim, 1, cb).p(40 - fim, y, cs).p(38, y, y < hy + 15 ? cs : cb); }
+      s.p(23, hy + 5, cc).vl(24, hy + 6, hy + 17, cc).hl(29, 30, hy + 1, cc).hl(26, 28, hy + 2, cc).p(25, hy + 3, cc).hl(31, 32, hy + 1, cs).vl(31, hy + 2, hy + 4, cs);
+      s.hl(23, 25, hy + 19, cs).hl(38, 40, hy + 19, cs);
+    } else if (vista === 'costas') {
+      for (let y = hy; y <= hy + 19; y++) { const k = y - hy, [a, b] = { 0: [28, 35], 1: [26, 37], 2: [25, 38] }[k] || (k > 16 ? [25, 38] : [24, 39]); s.hl(a, b, y, cb); }
+      s.hl(28, 31, hy + 1, cc).hl(26, 27, hy + 2, cc).vl(25, hy + 3, hy + 12, cc).vl(39, hy + 3, hy + 16, cs).vl(38, hy + 10, hy + 19, cs).hl(25, 38, hy + 19, cs);
+      for (const x of [28, 31, 34]) s.vl(x, hy + 6 + (x % 3), hy + 17, cs);
+      return true;
+    } else {
+      s.hl(29, 35, hy, cb).hl(27, 37, hy + 1, cb).r(25, hy + 2, 14, 3, cb).hl(25, 27, hy + 5, cb);
+      for (let y = hy + 5; y <= hy + 19; y++) s.hl(y > hy + 16 ? 34 : 33, 39, y, cb).p(39, y, cs);
+      s.hl(29, 32, hy + 1, cc).hl(27, 28, hy + 2, cc).p(26, hy + 3, cc).vl(34, hy + 6, hy + 15, cc).hl(34, 39, hy + 19, cs).vl(37, hy + 8, hy + 18, cs);
+    }
+    return true;
+  }
+  if (p === 'careca') {                                                   // a careca (29/11): a cabeça redonda, na pele
+    const [pc, pb, ps] = d.pele;
+    if (vista === 'frente') { s.hl(28, 35, hy + 1, pb).hl(26, 37, hy + 2, pb).hl(28, 30, hy + 1, pc).hl(26, 28, hy + 2, pc).pts([[25, hy + 3], [25, hy + 4]], pc).hl(36, 37, hy + 2, ps).vl(38, hy + 3, hy + 4, ps); }
+    else if (vista === 'costas') {
+      for (let y = hy + 1; y <= hy + 12; y++) { const k = y - hy, [a, b] = { 1: [28, 35], 2: [26, 37] }[k] || [25, 38]; s.hl(a, b, y, pb).p(b, y, ps); }
+      s.hl(28, 30, hy + 1, pc).hl(26, 27, hy + 2, pc).vl(25, hy + 3, hy + 6, pc).hl(27, 36, hy + 12, ps);
+      return true;
+    } else { s.hl(28, 33, hy + 1, pb).hl(26, 35, hy + 2, pb).r(34, hy + 3, 4, 8, pb).vl(37, hy + 3, hy + 10, ps).hl(34, 36, hy + 11, ps).hl(28, 30, hy + 1, pc).p(26, hy + 2, pc); }
+    return true;
+  }
   if (p === 'franja') {
     if (vista === 'frente') {
       s.hl(28, 35, hy, cb).hl(26, 37, hy + 1, cb).r(24, hy + 2, 16, 3, cb).hl(25, 38, hy + 5, cb);
@@ -2536,6 +2601,19 @@ function brincos(s, d, hy, vista) {
 
 function depoisCabeca(s, d, vista, ty, hy) {
   const [tc, tb, ts] = d.tronco;
+  if (d.mochila) {                                                        // a mochila (29/11): nas costas, as alças na frente
+    const [mc, mb, ms] = d.mochila;
+    if (vista === 'costas') {
+      s.r(27, ty + 1, 10, 11, mb).vl(27, ty + 2, ty + 11, mc).vl(36, ty + 2, ty + 11, ms).hl(27, 36, ty + 11, ms);
+      s.r(28, ty + 1, 8, 3, ms).hl(28, 35, ty + 1, mc).hl(28, 35, ty + 4, ms).p(31, ty + 4, 'cinzaCl').p(32, ty + 4, 'cinzaCl');
+      s.r(29, ty + 7, 6, 3, mc).hl(29, 34, ty + 9, ms);
+    } else if (vista === 'frente') {
+      for (const x of [27, 36]) s.vl(x, ty, ty + 7, ms).p(x, ty + 5, 'cinzaCl');
+    } else {
+      s.r(37, ty + 1, 4, 10, mb).vl(37, ty + 1, ty + 10, mc).vl(40, ty + 2, ty + 10, ms).hl(37, 40, ty + 10, ms).p(40, ty + 1, ms).hl(38, 40, ty + 5, ms);
+      s.linha(33, ty, 31, ty + 6, ms);
+    }
+  }
   if (d.golaAlta) {
     if (vista === 'perfil') s.r(29, hy + 14, 6, 3, tb).hl(29, 34, hy + 14, tc).p(34, hy + 15, ts);
     else s.r(28, hy + 14, 8, 3, tb).hl(28, 35, hy + 14, tc).hl(28, 35, hy + 16, ts).vl(35, hy + 14, hy + 16, ts);
@@ -2587,6 +2665,7 @@ function retrato(id, piscando) {
 
   // 1. o cabelo que fica atrás do rosto
   if (d.penteado === 'black') elipse(19.5, 13, 17.5, 13.5);
+  if (d.penteado === 'longo') { for (let y = 6; y <= 33; y++) { const a = y > 30 ? 9 : 8, b = y > 30 ? 30 : 31; s.hl(a, b, y, cb).p(a, y, cc).p(b, y, cs); } }
   if (d.penteado === 'rabo') for (let y = 10; y <= 34; y++) { const x0 = y < 16 ? 28 : y < 28 ? 29 : 28; s.hl(x0, x0 + 3, y, cb).p(x0 + 3, y, cs).p(x0, y, cc); }
 
   // 2. a roupa: os ombros e o peito
@@ -2596,6 +2675,7 @@ function retrato(id, piscando) {
     s.hl(a, b, y, tb).p(a, y, tc).p(a + 1, y, tc).hl(b - 1, b, y, ts);
   }
   s.hl(9, 15, 31, tc).hl(6, 10, 32, tc);                                     // a luz no ombro esquerdo
+  if (d.listras) for (const y of [32, 35, 38]) { const [a, b] = ombro[y] || [4, 35]; s.hl(a + 1, b - 1, y, d.listras); }
   if (d.farda) {
     s.hl(5, 11, 32, 'marEsc').hl(28, 34, 32, 'marEsc');                       // as dragonas
     s.pts([[11, 35], [13, 35], [12, 34], [12, 36], [12, 35]], 'amarelo').p(12, 35, 'amareloCl');   // o distintivo
@@ -2683,10 +2763,11 @@ function retrato(id, piscando) {
     s.r(9, 9, 3, 8, cb).r(28, 9, 3, 8, cs).vl(11, 9, 12, cb).vl(28, 9, 12, cs).pts([[10, 10], [9, 12]], cc);
     s.pts([[13, 9], [26, 9]], ps);                                            // as entradas
   } else if (p === 'bone') {
-    for (let y = 3; y <= 10; y++) { const [a, b] = { 3: [14, 25], 4: [12, 27], 5: [11, 28] }[y] || [10, 29]; s.hl(a, b, y, 'mar'); }
-    s.hl(14, 18, 4, 'marCl').hl(12, 14, 5, 'marCl').vl(29, 6, 10, 'marEsc').vl(28, 7, 10, 'marEsc');
-    s.r(18, 5, 4, 3, 'amarelo').hl(18, 21, 5, 'amareloCl');
-    s.hl(8, 31, 11, 'marEsc').hl(9, 30, 12, 'marEsc').hl(10, 29, 13, ps);      // a aba e a sombra dela
+    const [bc, bb, bs] = d.bone || ['marCl', 'mar', 'marEsc'];
+    for (let y = 3; y <= 10; y++) { const [a, b] = { 3: [14, 25], 4: [12, 27], 5: [11, 28] }[y] || [10, 29]; s.hl(a, b, y, bb); }
+    s.hl(14, 18, 4, bc).hl(12, 14, 5, bc).vl(29, 6, 10, bs).vl(28, 7, 10, bs);
+    if (!d.bone) s.r(18, 5, 4, 3, 'amarelo').hl(18, 21, 5, 'amareloCl');
+    s.hl(8, 31, 11, bs).hl(9, 30, 12, bs).hl(10, 29, 13, ps);      // a aba e a sombra dela
     s.r(10, 13, 2, 3, cb).r(28, 13, 2, 3, cs);
   } else if (p === 'crespo') {
     elipse(19.5, 8, 11.5, 7.5, (x, y) => y >= 10 && x >= 12 && x <= 27 && noRosto(x, y));
@@ -2700,6 +2781,23 @@ function retrato(id, piscando) {
     for (let y = 12; y <= 21; y++) s.hl(10, 11, y, cb).hl(28, 29, y, cs);
     s.hl(14, 19, 4, cc).hl(12, 15, 5, cc).hl(11, 13, 6, cc).vl(10, 7, 14, cc).p(20, 4, cs).vl(20, 5, 7, cs).hl(24, 28, 7, cs);
     s.r(29, 8, 3, 3, 'vermCl').p(31, 10, 'verm');                            // o elástico
+  } else if (p === 'coque') {
+    const linhas = { 3: [14, 25], 4: [12, 27], 5: [11, 28], 6: [10, 29], 7: [10, 29], 8: [10, 29], 9: [10, 29] };
+    for (const [y, [a, b]] of Object.entries(linhas)) s.hl(a, b, +y, cb);
+    s.hl(10, 12, 10, cb).hl(27, 29, 10, cb).vl(10, 11, 13, cb).vl(29, 11, 13, cs);
+    elipse(19.5, 1.7, 3.8, 2.1, null, true); s.hl(17, 22, 3, 'vermEsc').p(16, 3, cs).p(23, 3, cs);
+    s.hl(14, 19, 4, cc).hl(12, 15, 5, cc).hl(11, 13, 6, cc).hl(24, 28, 7, cs).hl(25, 29, 8, cs);
+    for (let y = 5; y <= 9; y++) s.pts([[15 + (y % 2), y], [24 - (y % 2), y]], cs);
+  } else if (p === 'longo') {
+    const linhas = { 3: [14, 25], 4: [12, 27], 5: [11, 28], 6: [10, 29], 7: [10, 29], 8: [10, 29], 9: [10, 29] };
+    for (const [y, [a, b]] of Object.entries(linhas)) s.hl(a, b, +y, cb);
+    s.hl(10, 17, 10, cb).hl(22, 29, 10, cb).hl(10, 13, 11, cb).hl(26, 29, 11, cb);
+    for (let y = 12; y <= 35; y++) { const a = y > 30 ? 9 : 8; s.r(a, y, 4, 1, cb).p(a, y, cc).r(28, y, 4, 1, cb).p(31, y, cs).p(28, y, y < 24 ? cs : cb); }
+    s.hl(14, 18, 4, cc).hl(12, 15, 5, cc).hl(11, 13, 6, cc).vl(19, 3, 9, cs).vl(20, 4, 9, cs).hl(24, 28, 7, cs).vl(9, 10, 20, cc);
+  } else if (p === 'careca') {
+    const cabeca = { 4: [15, 24], 5: [13, 26], 6: [12, 27], 7: [11, 28] };
+    for (const [y, [a, b]] of Object.entries(cabeca)) s.hl(a, b, +y, pb).p(b, +y, ps);
+    s.hl(14, 17, 5, pc).hl(12, 15, 6, pc).p(12, 7, pc).p(11, 8, pc).vl(10, 12, 15, ps).vl(29, 12, 15, ps);
   } else if (p === 'franja') {
     const linhas = { 3: [14, 25], 4: [12, 27], 5: [11, 28] };
     for (let y = 3; y <= 12; y++) { const [a, b] = linhas[y] || [10, 29]; s.hl(a, b, y, cb); }
@@ -2714,6 +2812,7 @@ function retrato(id, piscando) {
     const a = 'grafiteEsc';
     for (const x0 of [12, 21]) { s.hl(x0, x0 + 6, 14, a).hl(x0, x0 + 6, 18, a).vl(x0, 14, 18, a).vl(x0 + 6, 14, 18, a).p(x0 + 5, 15, 'ceuCl'); }
     s.hl(19, 20, 15, a).p(11, 15, a).p(28, 15, a);
+    if (d.oculos === 'escuro') for (const x0 of [12, 21]) s.r(x0 + 1, 15, 5, 3, 'escuro').p(x0 + 4, 15, 'cinza').p(x0 + 5, 16, 'grafite');
   }
   if (d.brincos === 'argola') for (const x of [9, 30]) s.pts([[x, 21], [x - 1, 22], [x + 1, 22], [x - 1, 23], [x + 1, 23], [x - 1, 24], [x + 1, 24], [x, 25]], 'amarelo');
   if (d.brincos === 'ponto') s.pts([[10, 21], [29, 21]], 'amareloCl');
@@ -3684,7 +3783,7 @@ function poltrona(f) {
 }
 
 // ---- o flip-chart (32 × 64): o cavalete de três pés e o bloco; f 0 em branco, 1 com as anotações à mão, de
-// canetão azul (30/11): o título sublinhado, as linhas tremidas, uma palavra circulada e uma seta
+// canetão azul (29/11): o título sublinhado, as linhas tremidas, uma palavra circulada e uma seta
 const FLIP_FOLHAS = ['em branco', 'anotações à mão'];
 function flipchart(f) {
   const s = new Spr(32, 64);
@@ -3747,7 +3846,7 @@ function mesaRetro(s, ligado) {
 
 // ---- a tela de projeção na parede (64 × 64, dois tiles da parede do fundo): o estojo no alto e a lona até
 // perto do lambri. Recolhida, aberta, a luz do retroprojetor em branco e os slides de desenvolvimento de
-// software (30/11): o trapézio claro, mais largo em cima, como a luz chega numa tela de verdade.
+// software (29/11): o trapézio claro, mais largo em cima, como a luz chega numa tela de verdade.
 const TELA_QUADROS = ['recolhida', 'aberta', 'projeção em branco', 'o kanban', 'barras', 'burndown', 'pizza', 'tópicos', 'arquitetura', 'git', 'rascunho de tela', 'checklist da sprint', 'tópicos e gráfico'];
 function slide(p, nome) {
   const eixos = () => p.vl(15, 21, 40, 'grafite').hl(15, 48, 40, 'grafite');
@@ -4008,12 +4107,12 @@ FOLHAS.push(
     nota: 'a poltrona de couro vinho (28/11), no lugar do sofá e dos pufes. De costas, vai na frente de quem senta, como o sofá: as animações sofa_tv e sofa_jogar servem',
     desenha: c => poltrona(c) },
   { nome: 'flipchart', grupo: 'sala de reuniões', q: [32, 64], col: FLIP_FOLHAS.length, lin: 1, pegada: [1, 1], ancora: [16, 64], camada: 'normal',
-    quadros: FLIP_FOLHAS, nota: 'o flip-chart de três pés, com os canetões no apoio: em branco e com as anotações à mão, de canetão azul (30/11)', desenha: c => flipchart(c) },
+    quadros: FLIP_FOLHAS, nota: 'o flip-chart de três pés, com os canetões no apoio: em branco e com as anotações à mão, de canetão azul (29/11)', desenha: c => flipchart(c) },
   { nome: 'mesa_reuniao', grupo: 'sala de reuniões', q: [64, 64], col: 4, lin: 1, pegada: [2, 1], ancora: [32, 64], camada: 'normal',
     quadros: ['arrumada', 'em reunião', 'com o retroprojetor', 'com o retroprojetor ligado'],
     nota: 'a mesa de reunião para quatro, de madeira: com o viva-voz no meio (0 e 1) ou com o retroprojetor virado para a tela (2 e 3; ligado, o vidro acende e o led âmbar é emissivo)', desenha: c => mesaReuniao(c) },
   { nome: 'tela_projecao', grupo: 'sala de reuniões', q: [64, 64], col: TELA_QUADROS.length, lin: 1, pegada: [2, 1], ancora: [32, 64], camada: 'parede',
-    quadros: TELA_QUADROS, nota: 'a tela de projeção presa na parede do fundo, dois tiles: o estojo no alto e a lona até perto do lambri. Recolhida, aberta, a luz do retroprojetor em branco e dez slides de desenvolvimento de software (30/11): o kanban, barras, o burndown, a pizza, os tópicos, a arquitetura, o git, o rascunho de tela, o checklist da sprint e os tópicos com o gráfico. Só rabiscos, nada de texto de verdade; com o retroprojetor ligado, a tela pode trocar de slide de vez em quando', desenha: c => telaProjecao(c) },
+    quadros: TELA_QUADROS, nota: 'a tela de projeção presa na parede do fundo, dois tiles: o estojo no alto e a lona até perto do lambri. Recolhida, aberta, a luz do retroprojetor em branco e dez slides de desenvolvimento de software (29/11): o kanban, barras, o burndown, a pizza, os tópicos, a arquitetura, o git, o rascunho de tela, o checklist da sprint e os tópicos com o gráfico. Só rabiscos, nada de texto de verdade; com o retroprojetor ligado, a tela pode trocar de slide de vez em quando', desenha: c => telaProjecao(c) },
   { nome: 'sofa_dois', grupo: 'sala de reuniões', q: [64, 64], col: 1, lin: 1, pegada: [2, 1], ancora: [32, 64], camada: 'normal',
     quadros: ['de costas'], nota: 'o sofá de dois lugares, de costas, virado para a TV (29/11): o mesmo verde do sofá grande; vai na frente de quem senta (sofa_tv e sofa_jogar)', desenha: () => sofaDois() },
   { nome: 'mesinha_abajur', grupo: 'sala de reuniões', q: [32, 64], col: 2, lin: 1, pegada: [1, 1], ancora: [16, 64], camada: 'normal',
@@ -4023,7 +4122,7 @@ FOLHAS.push(
   { nome: 'mesa_copa_grande', grupo: 'copa', q: [64, 64], col: 1, lin: 1, pegada: [2, 1], ancora: [32, 64], camada: 'normal',
     quadros: ['com a toalha'], nota: 'a mesa comprida da copa, com a toalha xadrez e a fruteira', desenha: () => mesaCopaGrande() },
   { nome: 'divisoria_alta', grupo: 'sala de reuniões', q: [32, 96], col: 4, lin: 4, pegada: [1, 1], ancora: [16, 96], camada: 'normal', autotile: 'mask4',
-    nota: 'a divisória alta (28/11): a mesma dos cubículos, com uma faixa de vidro em cima, transparente e limpa. Autotile pela mesma máscara (N=1, L=2, S=4, O=8): o quadro é (máscara % 4, máscara >> 2). Os montantes e os brilhos são do trecho inteiro, divididos por igual entre o poste e a porta (30/11); a ponta solta ganha o poste inteiro',
+    nota: 'a divisória alta (28/11): a mesma dos cubículos, com uma faixa de vidro em cima, transparente e limpa. Autotile pela mesma máscara (N=1, L=2, S=4, O=8): o quadro é (máscara % 4, máscara >> 2). Os montantes e os brilhos são do trecho inteiro, divididos por igual entre o poste e a porta (29/11); a ponta solta ganha o poste inteiro',
     desenha: (c, l) => divisoriaAlta(c + 4 * l) },
   { nome: 'porta_divisoria', grupo: 'sala de reuniões', q: [32, 96], col: 3, lin: 1, pegada: [1, 1], ancora: [16, 96], camada: 'normal',
     quadros: ['fechada', 'abrindo', 'aberta'], nota: 'a porta da divisória alta, num trecho leste-oeste; abre quando alguém chega a um tile dela', desenha: c => portaDivisoria(c) },
@@ -4226,7 +4325,7 @@ window.variantes = () => Object.entries(VARIANTES).map(([id, v]) => ({ id, titul
 //
 // As colunas: cubículos 1 a 8 (a parede faz o lado esquerdo; divisórias nas
 // colunas 4 e 8), o corredor 9 e 10, a divisória da sala e da copa na 11 e,
-// dentro, 12 a 18. Desde 30/11: a TV em 11 a 13, aberta para o corredor central
+// dentro, 12 a 18. Desde 29/11: a TV em 11 a 13, aberta para o corredor central
 // e para o corredor da linha 7; a reunião em 15 a 18, com a divisória alta na
 // coluna 14 e na linha 6 e a porta em (16, 6). A copa: dentro, linhas 9 a 11.
 // =====================================================================
@@ -4234,7 +4333,7 @@ window.variantes = () => Object.entries(VARIANTES).map(([id, v]) => ({ id, titul
 // ---- a placa da versão larga (128 × 64): a mesma placa, com 120 px de largura, para o commit e o dia
 // caberem inteiros. Fica acima da TV, com a ponta direita a 4 px da parede do lado.
 const PLACA_LARGA = {
-  x: 477, y: 383,                                    // 30/11: na face da parede de baixo, por fora, à direita (a placa em x 481 a 600, y 395 a 411)
+  x: 477, y: 383,                                    // 29/11: na face da parede de baixo, por fora, à direita (a placa em x 481 a 600, y 395 a 411)
   texto: { x: 12, y: 14, largura: 104, altura: 12, cor: 'escuro', formato: '<commit> <dd/mm>' },
 };
 function placaLarga() {
@@ -4254,7 +4353,7 @@ function placaLargaComTexto(linha) {
   return s;
 }
 FOLHAS.push({ nome: 'placa_versao_larga', grupo: 'parede do fundo', q: [128, 64], col: 1, lin: 1, pegada: [4, 1], ancora: [64, 64], camada: 'parede',
-  quadros: ['placa'], nota: 'a placa da versão larga (29/11): 120 px de placa, com 104 px para o texto (commit e dia). Desde 30/11, fica na face da parede de baixo, do lado do corredor, alinhada à direita: o quadro em x = 477, y = 383 da sala',
+  quadros: ['placa'], nota: 'a placa da versão larga (29/11): 120 px de placa, com 104 px para o texto (commit e dia). Desde 29/11, fica na face da parede de baixo, do lado do corredor, alinhada à direita: o quadro em x = 477, y = 383 da sala',
   desenha: () => placaLarga(), extra: () => ({ x: PLACA_LARGA.x, y: PLACA_LARGA.y, texto: PLACA_LARGA.texto }) });
 
 // ---- o móvel pequeno da TV (64 × 64, pegada 2 × 1): a mesma TV de tubo, o videogame e os cartuchos, sem as
@@ -4278,14 +4377,14 @@ FOLHAS.push({ nome: 'movel_tv_pequeno', grupo: 'sala de reuniões', q: [64, 64],
 
 // ---- a planta
 const PLANTA = {
-  quadroX: 1, relogio: 11, janelaX: 6,                                  // 30/11: o relógio entre a janela e a TV
+  quadroX: 1, relogio: 11, janelaX: 6,                                  // 29/11: o relógio entre a janela e a TV
   cubiculos: { linhas: [3, 7], c0: 1, c1: 8, verticais: [4, 8] },       // a parede da esquerda faz o lado de fora
   mesas: [[1, 4, 'tiago'], [1, 8, 'kenji'], [5, 8, 'livia']], bancada: [5, 4],
   cadeiras: [[2, 5], [2, 9], [6, 9]], lixeiraCubiculo: [3, 5],
   arquivos: [[9, 4], [9, 8]], arquivoDx: -18,                            // no corredor, encostados (18 px à esquerda) nos cubículos da bancada e da Lívia
   vasos: [[10, 2, 1], [10, 11, 0], [15, 11, 2]],                         // a espada-de-são-jorge, a de sempre e a costela-de-adão (na copa)
   sala: {
-    // 30/11: a reunião vai para a direita, encostada nas paredes do fundo e do lado; a TV fica à esquerda,
+    // 29/11: a reunião vai para a direita, encostada nas paredes do fundo e do lado; a TV fica à esquerda,
     // aberta para o corredor central e para o corredor da linha 7
     alta: [{ v: [14, 2, 6] }, { h: [6, 14, 18] }], porta: [16, 6],      // a porta no meio da reunião, longe do bebedouro (18, 7)
     meia: [],
@@ -4409,6 +4508,88 @@ function quadroPlanta(op = {}) {
   return cv.toDataURL('image/png');
 }
 window.quadroPlanta = quadroPlanta;
+
+// =====================================================================
+// O SETUP (29/11): as amostras do editor de personagens. O editor monta uma receita, com os mesmos
+// campos de PERSONAGENS (a pele, o cabelo, o penteado, a roupa e os acessórios), e o motor desenha a
+// folha e o retrato a partir dela. As peças novas desta rodada (o coque, o liso comprido, a careca, a
+// camiseta listrada, o vestido, a bermuda, a mochila, os óculos escuros e o boné em qualquer cor)
+// entram em 04-personagens.js e 04b-retratos.js; a biblioteca completa fica para a rodada 2.
+// =====================================================================
+const RECEITA_BIA = {
+  nome: 'Bia', descricao: 'coque castanho, óculos, camiseta listrada, bermuda cáqui, tênis branco e mochila vermelha',
+  pele: ['pele', 'peleSomb', 'cabCl'], cabelo: ['cabCl', 'cab', 'cabEsc'], penteado: 'coque', oculos: true, cilios: true, boca: 'verm', brincos: 'ponto',
+  tronco: ['branco', 'cremeCl', 'creme'], listras: 'mar', calca: ['bege', 'begeSomb', 'begeEsc'], bermuda: true, cinto: 'madMEsc',
+  sapato: ['branco', 'cinzaCl'], mochila: ['vermCl', 'verm', 'vermEsc'], anims: TODAS,
+};
+PERSONAGENS.bia = RECEITA_BIA;
+
+// As opções de cada categoria: o que muda na receita da Bia para mostrar a peça.
+const SEM = { oculos: false, mochila: null, brincos: null, cracha: null, fone: null, barba: false, bigode: false, cavanhaque: false, cilios: false, bone: null };
+const OPCOES_SETUP = {
+  cabelo: [
+    ['curto', { penteado: 'curto' }], ['topete', { penteado: 'topete' }], ['grisalho', { penteado: 'grisalho', cabelo: ['branco', 'cinzaCl', 'cinza'] }],
+    ['crespo', { penteado: 'crespo', cabelo: ['grafite', 'grafiteEsc', 'escuro'] }], ['black', { penteado: 'black', cabelo: ['grafite', 'grafiteEsc', 'escuro'] }],
+    ['rabo de cavalo', { penteado: 'rabo' }], ['liso com franja', { penteado: 'franja' }],
+    ['coque', { penteado: 'coque' }, true], ['liso comprido', { penteado: 'longo' }, true], ['careca', { penteado: 'careca' }, true],
+  ],
+  rosto: [['sem barba', {}], ['barba', { barba: true }], ['bigode', { bigode: true }], ['cavanhaque', { cavanhaque: true }], ['cílios', { cilios: true }]],
+  cima: [
+    ['camiseta', { listras: null }], ['listrada', {}, true], ['camisa social', { listras: null, camisaSocial: true, tronco: ['azulCl', 'azul', 'azulEsc'] }],
+    ['moletom', { listras: null, moletom: true, tronco: ['verdeCl', 'verde', 'verdeEsc'] }], ['gola alta', { listras: null, golaAlta: true, tronco: ['cremeCl', 'creme', 'bege'] }],
+    ['blazer', { listras: null, paleto: true, tronco: ['marCl', 'mar', 'marEsc'], camisa: ['branco', 'cremeCl', 'creme'] }],
+    ['vestido', { listras: null, tronco: ['amareloCl', 'amarelo', 'madCl'], saia: ['amareloCl', 'amarelo', 'madCl'], calca: ['pele', 'peleSomb', 'cabCl'], bermuda: false, cinto: null }, true],
+  ],
+  baixo: [
+    ['calça', { bermuda: false, calca: ['carpCl', 'carp', 'carpEsc'] }], ['saia', { bermuda: false, saia: ['marCl', 'mar', 'marEsc'], calca: ['pele', 'peleSomb', 'cabCl'], cinto: null }],
+    ['bermuda', {}, true],
+  ],
+  pes: [['tênis', {}], ['sapato', { sapato: ['mad', 'madEsc'] }], ['social preto', { sapato: ['escuro', 'contorno'] }], ['sapatilha', { sapato: ['vermEsc', 'escuro'] }]],
+  acessorios: [
+    ['óculos', { oculos: true }], ['óculos escuros', { oculos: 'escuro' }, true], ['crachá', { cracha: ['azul', 'azulEsc'] }],
+    ['fone', { fone: ['vermCl', 'verm', 'escuro'] }], ['argolas', { brincos: 'argola' }], ['brinquinhos', { brincos: 'ponto' }],
+    ['boné', { bone: ['verdeCl', 'verde', 'verdeEsc'], penteado: 'bone' }, true], ['mochila', { mochila: ['vermCl', 'verm', 'vermEsc'] }, true],
+  ],
+};
+
+function comReceita(receita, fn) {
+  const antes = PERSONAGENS._setup; PERSONAGENS._setup = receita;
+  try { return fn('_setup'); } finally { if (antes) PERSONAGENS._setup = antes; else delete PERSONAGENS._setup; }
+}
+function cvDe(spr, z, fundo, w = spr.w, h = spr.h, x0 = 0, y0 = 0) {
+  const cv = document.createElement('canvas'); cv.width = w * z; cv.height = h * z;
+  const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+  if (fundo) { c.fillStyle = fundo; c.fillRect(0, 0, cv.width, cv.height); }
+  c.drawImage(spr.canvas(), x0, y0, w, h, 0, 0, w * z, h * z);
+  return cv.toDataURL('image/png');
+}
+
+// Tudo o que as telas do setup mostram, em data URLs: a Bia em quatro direções, o andar, o retrato e
+// as miniaturas de cada categoria (o retrato para o cabelo, o rosto e os acessórios da cabeça; o corpo
+// para a roupa; os pés para os sapatos; as costas para a mochila).
+function amostrasSetup() {
+  const r = {};
+  const base = Object.assign({}, RECEITA_BIA);
+  r.direcoes = [2, 3, 0, 1].map(dir => cvDe(humano('bia', 'parado', dir, 0), 4));
+  r.andar = [...Array(8).keys()].map(f => cvDe(humano('bia', 'andar', 2, f), 4, '#4b5875'));
+  r.retrato = cvDe(retrato('bia', false), 4);
+  r.elenco = ['tiago', 'kenji', 'livia', 'gerente_blazer', 'vigia', 'bia'].map(id => cvDe(retrato(id, false), 2));
+  r.elencoCorpo = ['tiago', 'kenji', 'livia', 'gerente_blazer', 'vigia', 'bia'].map(id => cvDe(humano(id, 'parado', 2, 0), 2));
+  for (const [cat, lista] of Object.entries(OPCOES_SETUP)) {
+    r[cat] = lista.map(([nome, muda, novo]) => {
+      const rec = Object.assign({}, base, ['cabelo', 'rosto', 'acessorios'].includes(cat) ? SEM : { mochila: null }, muda);
+      if (cat === 'cabelo' && muda.penteado !== 'coque') rec.cilios = true;
+      let img;
+      if (cat === 'cabelo' || cat === 'rosto' || (cat === 'acessorios' && nome !== 'mochila')) img = comReceita(rec, id => cvDe(retrato(id, false), 2));
+      else if (cat === 'pes') img = comReceita(rec, id => cvDe(humano(id, 'parado', 2, 0), 3, null, 24, 12, 20, 52));
+      else if (nome === 'mochila') img = comReceita(rec, id => cvDe(humano(id, 'parado', 0, 0), 2, null, 32, 50, 16, 14));
+      else img = comReceita(rec, id => cvDe(humano(id, 'parado', 2, 0), 2, null, 32, 50, 16, 14));
+      return { nome, novo: !!novo, img };
+    });
+  }
+  return r;
+}
+window.amostrasSetup = amostrasSetup;
 
 
 // ------------------------------------------------------------ a página
