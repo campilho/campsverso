@@ -85,6 +85,7 @@ gateway:  # o WebSocket da UI (ADR-0050); só local, sem login
     farm_morada_do_sol-c: cartridges/farm_morada_do_sol/sim/src/campsverso_farm_morada_do_sol_sim/data/maps/c.tmj
     farm_morada_do_sol-d: cartridges/farm_morada_do_sol/sim/src/campsverso_farm_morada_do_sol_sim/data/maps/d.tmj  # o mapa do M21 (ADR-0074)
     office_campsverso: cartridges/office_campsverso/sim/src/campsverso_office_campsverso_sim/data/map.tmj  # o escritório (ADR-0078)
+    office_campsverso-reforma: cartridges/office_campsverso/sim/src/campsverso_office_campsverso_sim/data/maps/reforma.tmj  # a reforma (ADR-0097)
   ui_dir: apps/ui/dist  # a UI compilada (make ui-build); sem ela, só pelo Vite (make ui)
   art:  # arte dos cartuchos, do gênero ao cenário; a tela junta os manifestos nesta ordem (ADR-0053)
     - {name: farm, dir: cartridges/farm/art, only_for: [farm_camps, farm_boavista, farm_morada_do_sol]}  # as fazendas, e não o escritório

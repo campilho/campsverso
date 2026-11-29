@@ -1,0 +1,161 @@
+{
+  "about": "A decoração da reforma do escritório (ADR-0097; docs/design/briefing-arte-reforma.md, §2, §3 e §7): na parede do fundo, o quadro dos pedidos nas colunas 1 a 4, a janela com São Paulo nas 6 a 10 e o relógio na 11; a parede de baixo na altura do banheiro (linhas 12 e 13, no chão), com o vão da porta na coluna 9 e a placa do Campsverso ao lado; e o capacho no corredor. Desenhada por cima do mapa visual da variante (make mapa-visual).",
+  "pieces": [
+    {
+      "tile": "quadro-comeco",
+      "x": 1,
+      "y": 0
+    },
+    {
+      "tile": "quadro-meio",
+      "x": 2,
+      "y": 0
+    },
+    {
+      "tile": "quadro-meio",
+      "x": 3,
+      "y": 0
+    },
+    {
+      "tile": "quadro-fim",
+      "x": 4,
+      "y": 0
+    },
+    {
+      "tile": "janela-sp-comeco",
+      "x": 6,
+      "y": 0
+    },
+    {
+      "tile": "janela-sp-meio1",
+      "x": 7,
+      "y": 0
+    },
+    {
+      "tile": "janela-sp-meio2",
+      "x": 8,
+      "y": 0
+    },
+    {
+      "tile": "janela-sp-meio3",
+      "x": 9,
+      "y": 0
+    },
+    {
+      "tile": "janela-sp-fim",
+      "x": 10,
+      "y": 0
+    },
+    {
+      "tile": "relogio-10",
+      "x": 11,
+      "y": 0
+    },
+    {
+      "tile": "alta-esq",
+      "x": 0,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 5,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 6,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 7,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 8,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta-vao",
+      "x": 9,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 10,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 11,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 12,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 13,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 14,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 15,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 16,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 17,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 18,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta-dir",
+      "x": 19,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "placa-entrada",
+      "x": 8,
+      "y": 12
+    },
+    {
+      "tile": "capacho",
+      "x": 9,
+      "y": 14
+    }
+  ]
+}

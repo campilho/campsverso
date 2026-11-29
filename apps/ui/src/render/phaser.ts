@@ -11,13 +11,17 @@ import { lightLevels } from "../art/light.ts";
 import {
   EMPTY,
   animationFor,
-  autotileMask,
+  artForMap,
   cardPlacements,
   carryAnimation,
   colorNumber,
+  doorFrame,
   facingOf,
   frameOf,
+  glassMarks,
   inUseFrame,
+  nightLook,
+  propCells,
   roomLight,
   switchLit,
   lookOf,
@@ -89,6 +93,21 @@ interface Bed {
 /** Profundidade pela linha do chão: quem está mais embaixo na tela fica na frente. */
 function depthAt(y: number): number {
   return 10 + y;
+}
+
+/** As coisas que ligam nas divisórias (`joins`), com o tile de cada uma: muda, e elas se refazem. */
+function joinKey(art: ArtManifest, entities: ObserverState["entities"]): string {
+  const kinds = new Set(Object.values(art.tile_props ?? {}).flatMap((prop) => prop.joins ?? []));
+  if (kinds.size === 0) {
+    return "";
+  }
+  const found: string[] = [];
+  for (const entity of Object.values(entities)) {
+    if (entity?.position !== undefined && kinds.has(entity.kind)) {
+      found.push(`${entity.kind}@${String(entity.position.x)},${String(entity.position.y)}`);
+    }
+  }
+  return found.sort().join("|");
 }
 
 /** Quantos quadros cabem numa linha da folha. */
@@ -341,7 +360,8 @@ class AvatarView {
 
 class WorldScene extends Phaser.Scene {
   grid: TileGrid | undefined;
-  art: ArtManifest = EMPTY;
+  art: ArtManifest = EMPTY; // a arte do mapa de agora: a de sempre, com a da variante por cima
+  private base: ArtManifest = EMPTY; // a arte das camadas, como chegou
   frame: Frame | undefined;
   terrainDirty = true;
   created = false; // a cena já rodou o create (a câmera existe)
@@ -369,7 +389,8 @@ class WorldScene extends Phaser.Scene {
   /** O estado da oficina que cada coisa mostrou no último quadro (para os testes no navegador). */
   readonly looks = new Map<string, string>();
   /** As peças sobre os tiles (a divisória, ADR-0082), refeitas quando o terreno muda. */
-  private props: Phaser.GameObjects.Image[] = [];
+  private props: (Phaser.GameObjects.Image | Phaser.GameObjects.Graphics)[] = [];
+  private joinsKey = ""; // as coisas que ligam nas divisórias, desenhadas da última vez
   private readonly avatars = new Map<string, AvatarView>();
   private readonly seen = new Map<string, Point>(); // onde cada avatar aparece agora, em tiles
   /** O que fazem os que estão sentados, pelo tile à frente do assento: a mesa em uso. */
@@ -423,6 +444,12 @@ class WorldScene extends Phaser.Scene {
     this.loadArt();
   }
 
+  /** A arte das camadas; a do mapa de agora sai dela (ADR-0097). */
+  setBase(art: ArtManifest): void {
+    this.base = art;
+    this.art = artForMap(art, this.mapId);
+  }
+
   /** Carrega as folhas e o mapa visual do manifesto que ainda não estão na memória. */
   loadArt(): void {
     if (!this.created) {
@@ -463,15 +490,22 @@ class WorldScene extends Phaser.Scene {
     const { state } = frame;
     const mapId = state.session?.map?.id;
     if (mapId !== this.mapId) {
-      this.mapId = mapId; // uma variante do mapa: o mapa visual dela (ADR-0070)
+      this.mapId = mapId; // uma variante do mapa: o mapa visual dela (ADR-0070) e a arte dela (ADR-0097)
+      this.art = artForMap(this.base, mapId);
       this.loadArt();
       this.terrainDirty = true;
     }
+    // As portas no meio das divisórias ligam nelas (ADR-0097): chegaram, as divisórias se refazem.
+    const joins = joinKey(this.art, state.entities);
+    if (joins !== this.joinsKey) {
+      this.joinsKey = joins;
+      this.drawProps();
+    }
     this.drawAvatars(frame, time);
-    this.drawThings(this.fogged(state), time, frame);
     // A hora do mundo acende as luminárias, apaga a sala, troca a janela e anda o relógio (ADR-0082).
     const minute = minuteOfDay(clockText(state, frame.tick));
     const mode = roomLight(this.art.lights, minute, switchLit(state.entities));
+    this.drawThings(this.fogged(state), time, frame, mode !== "day");
     this.drawNight(mode);
     this.drawDecor(mode, minute);
     this.drawCards(state);
@@ -689,8 +723,8 @@ class WorldScene extends Phaser.Scene {
   /** As peças sobre os tiles de um tipo (ADR-0082): a divisória dos cubículos, com a profundidade
    * da linha dela, como as coisas, para cobrir o pé de quem passa atrás. */
   private drawProps(): void {
-    for (const image of this.props) {
-      image.destroy();
+    for (const object of this.props) {
+      object.destroy();
     }
     this.props = [];
     const grid = this.grid;
@@ -700,15 +734,62 @@ class WorldScene extends Phaser.Scene {
     }
     const typeAt = (x: number, y: number): string =>
       x < 0 || y < 0 || x >= grid.width || y >= grid.height ? "" : tileAt(grid, x, y);
+    // As coisas que ligam nas divisórias (as portas do meio delas, ADR-0097), pelo tile.
+    const joiners = new Map<string, string>();
+    for (const entity of Object.values(this.frame?.state.entities ?? {})) {
+      if (entity?.position !== undefined) {
+        joiners.set(`${String(entity.position.x)},${String(entity.position.y)}`, entity.kind);
+      }
+    }
     for (let y = 0; y < grid.height; y++) {
       for (let x = 0; x < grid.width; x++) {
         const prop = props[typeAt(x, y)];
         if (prop === undefined || !this.textures.exists(prop.sheet)) {
           continue;
         }
-        const frame = prop.autotile === "mask4" ? autotileMask(typeAt, x, y) : (prop.frame ?? 0);
-        const image = this.add.image(x * TILE + TILE / 2, (y + 1) * TILE, prop.sheet, frame);
-        this.props.push(image.setOrigin(0.5, 1).setDepth(depthAt(y)));
+        const kindAt = (cx: number, cy: number): string | undefined => joiners.get(`${String(cx)},${String(cy)}`);
+        for (const cell of propCells(prop, typeAt, kindAt, x, y, TILE)) {
+          const image = this.add.image(cell.x * TILE + TILE / 2, (cell.y + 1) * TILE, prop.sheet, cell.frame);
+          image.setOrigin(0.5, 1).setDepth(depthAt(cell.y));
+          const height = image.frame.height;
+          const top = (cell.y + 1) * TILE - height;
+          if (cell.clipTop !== undefined && cell.clipTop > top) {
+            image.setCrop(0, cell.clipTop - top, image.frame.width, height - (cell.clipTop - top));
+          }
+          if (cell.clipBottom !== undefined) {
+            image.setCrop(0, 0, image.frame.width, Math.max(0, cell.clipBottom - top));
+          }
+          this.props.push(image);
+          if (cell.frieze !== undefined && prop.frieze !== undefined) {
+            // O friso no topo de quem encosta na parede do fundo: o contorno e o creme por baixo.
+            const frieze = this.add.graphics().setDepth(depthAt(cell.y) + 0.01);
+            const left = cell.x * TILE;
+            frieze.fillStyle(colorNumber(prop.frieze[0]), 1).fillRect(left + 13, cell.frieze - 1, 6, 1);
+            frieze.fillStyle(colorNumber(prop.frieze[1]), 1).fillRect(left + 14, cell.frieze, 4, 1);
+            this.props.push(frieze);
+          }
+        }
+      }
+    }
+    // O vidro da divisória alta: os montantes e os brilhos de cada trecho, por cima de quem está na
+    // linha dela, como na prévia.
+    for (const prop of Object.values(props)) {
+      for (const [x0, x1, row] of prop.glass?.segments ?? []) {
+        const glass = prop.glass;
+        if (glass === undefined) {
+          continue;
+        }
+        const marks = glassMarks(x0, x1, row, TILE, glass.height ?? 96);
+        const panes = this.add.graphics().setDepth(depthAt(row) + 0.7);
+        panes.fillStyle(colorNumber(glass.mullion), 1);
+        for (const [x, y] of marks.mullions) {
+          panes.fillRect(x, y, 1, 1);
+        }
+        panes.fillStyle(colorNumber(glass.shine), 1);
+        for (const [x, y] of marks.shines) {
+          panes.fillRect(x, y, 1, 1);
+        }
+        this.props.push(panes);
       }
     }
   }
@@ -864,8 +945,9 @@ class WorldScene extends Phaser.Scene {
     this.fogDrawn = false;
   }
 
-  private drawThings(entities: ObserverState["entities"], time: number, frame: Frame): void {
+  private drawThings(entities: ObserverState["entities"], time: number, frame: Frame, night: boolean): void {
     const seen = new Set<string>();
+    const people = [...this.seen.values()]; // onde cada avatar aparece: as portas abrem com eles
     for (const [id, entity] of Object.entries(entities)) {
       if (entity?.position === undefined || entity.kind === "avatar") {
         continue;
@@ -892,11 +974,14 @@ class WorldScene extends Phaser.Scene {
       } else {
         this.looks.set(id, shop);
       }
+      // Fora do dia, a aparência da noite (o abajur aceso, ADR-0097); a porta abre com quem chega.
+      const { look, loop } = nightLook(kind, lookOf(this.art, entity.kind, entity.attributes), night);
       const busy =
         workshopFrame(kind?.workshop, shop, seconds) ??
         inUseFrame(kind?.in_use, users, seconds, this.doing) ??
-        loopFrame(kind?.loop, seconds);
-      view.show(this, lookOf(this.art, entity.kind, entity.attributes), x, y, busy);
+        loopFrame(loop, seconds) ??
+        (look.door === undefined ? undefined : doorFrame(look.door, { x, y }, people));
+      view.show(this, look, x, y, busy);
     }
     for (const [id, view] of this.things) {
       if (!seen.has(id)) {
@@ -1263,7 +1348,7 @@ export class PhaserRenderer implements WorldRenderer {
   }
 
   setArt(art: ArtManifest): void {
-    this.scene.art = art;
+    this.scene.setBase(art);
     this.scene.terrainDirty = true;
     this.scene.loadArt(); // antes do create, quem carrega é o próprio create
   }

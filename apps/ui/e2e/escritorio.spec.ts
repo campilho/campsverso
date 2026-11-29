@@ -109,7 +109,7 @@ test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a
       type Hook = { drawn(id: string): { x: number; y: number } | undefined };
       return (window as unknown as { campsverso: Hook }).campsverso.drawn("tiago");
     });
-  await expect.poll(dev, { timeout: 20_000 }).toEqual({ x: 4, y: 5 }); // o cubículo de cima (ADR-0082)
+  await expect.poll(dev, { timeout: 20_000 }).toEqual({ x: 2, y: 5 }); // o cubículo de cima (ADR-0097)
 
   // A fala que interrompe (ADR-0080): o dev para o bloco de trabalho e responde ao gerente.
   const said = (): Promise<string[]> =>
@@ -192,8 +192,8 @@ test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a
   // voltava, e o clique esperava até 2 s.
   await page.getByRole("button", { name: "1×", exact: true }).click();
   await expect(hud).toContainText(/(^|\D)1×/, { timeout: 10_000 });
-  // O gerente aceitou ao lado do quadro, na linha 2: para a direita, a linha é livre até os
-  // arquivos, na coluna 12 (a planta da arte nova, ADR-0082).
+  // O gerente aceitou ao lado do quadro, na linha 2: para a direita, a linha é livre até o vaso, na
+  // coluna 10 (a planta da reforma, ADR-0097).
   const before = await drawn("gerente");
   expect(before).toBeDefined();
   const right: number[] = [];
@@ -294,7 +294,7 @@ test("a ficha aberta: a devolução de 1.000 caracteres chega inteira ao quadro 
   // Tiago, o tile de cima da mesa, abre a tela, e não anda. Com o pedido em "Fazendo", um passo novo
   // entra e se digita, e os que já estavam não são redesenhados (§4).
   await expect(board.getByRole("tab", { name: "Fazendo, 1 pedido" })).toBeVisible({ timeout: 60_000 });
-  const monitor = await tile(page, 4, 3);
+  const monitor = await tile(page, 2, 3);
   await page.mouse.move(monitor.x, monitor.y);
   await expect(page.locator(".retro-screen-hover")).toBeVisible();
   const standing = await page.evaluate(() => (window as unknown as { campsverso: { drawn(id: string): unknown } }).campsverso.drawn("gerente"));
@@ -428,7 +428,7 @@ test("as janelas no padrão da tela: o menu colado ao clique, os comandos e os c
   }
   // O menu do sofá (briefing-tela-4.md, §2): colado ao clique, com o rabicho, um ícone por ação, o
   // foco na primeira linha pronta e o contorno da coisa clicada; ↓ anda, e o Esc fecha.
-  const sofa = await tile(page, 16, 5);
+  const sofa = await tile(page, 12, 4); // o sofá de dois lugares da sala de TV (ADR-0097)
   await page.mouse.click(sofa.x, sofa.y, { button: "right" });
   const menu = page.getByRole("menu", { name: "Sofá" });
   await expect(menu).toBeVisible();
@@ -475,7 +475,7 @@ test("as janelas no padrão da tela: o menu colado ao clique, os comandos e os c
 
   // A fila (o plano das telas, fase 6): com o shift, os passos entram na fila; um clique sem o
   // shift troca a fila, e a tela avisa quantos passos saíram.
-  const spots = [await tile(page, 14, 12), await tile(page, 16, 12), await tile(page, 15, 13)];
+  const spots = [await tile(page, 12, 6), await tile(page, 13, 6), await tile(page, 15, 7)];
   await page.keyboard.down("Shift");
   for (const spot of spots.slice(0, 2)) {
     await page.mouse.click(spot.x, spot.y);

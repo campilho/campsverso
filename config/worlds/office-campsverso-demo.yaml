@@ -1,6 +1,6 @@
 # Mundo office-campsverso-demo: o escritório numa segunda-feira de manhã, para ver o dev em
 # qualquer dia (o sandbox o roda a 72×) e para o teste no navegador (ADR-0078). O escritório de
-# verdade é o office-campsverso-02, em tempo real.
+# verdade é o escritório vivo, em tempo real. Desde 29/nov, na planta da reforma (ADR-0097).
 
 worldid: office-campsverso-demo
 cartridge: office_campsverso
@@ -9,6 +9,7 @@ player: gerente
 avatar: tiago  # o avatar do dev-script e da mente: o dev, que nenhum humano assume (ADR-0092)
 devs: [tiago, kenji]  # os devs do dev-script, um runner para cada (ADR-0093)
 seed: 20261116
+map: reforma  # a variante do mapa (data/maps/reforma.tmj do cartucho; ADR-0097); um mundo criado não troca de mapa
 start: "2026-11-16T08:59:00-03:00"  # um minuto antes de o dev chegar
 
 clock:

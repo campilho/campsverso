@@ -2,6 +2,35 @@
   "version": 1,
   "credits": "CREDITS.csv",
   "visual_map": "map-visual.tmj",
+  "visual_maps": { "office_campsverso-reforma": "map-visual-reforma.tmj" },
+  "map_art": {
+    "office_campsverso-reforma": {
+      "about": "A reforma do escritório (ADR-0097; docs/design/briefing-arte-reforma.md, §7): o quadro uma casa à esquerda, a placa larga na face da parede de baixo, as luminárias da planta nova, a porta de entrada que abre, o interruptor na altura da mão, a TV e o sofá da sala de TV e os arquivos encostados nos cubículos.",
+      "cards": { "x": 32 },
+      "plaque": { "sheet": "placa_versao_larga", "x": 477, "y": 383, "frame": 0, "text": { "x": 12, "y": 14, "width": 104 } },
+      "lights": {
+        "lamps": [[2.5, 4.4], [6.5, 4.4], [2.5, 8.4], [6.5, 8.4], [2.5, 2.6], [16.5, 3.5], [12.5, 4], [15.5, 10.6], [9.5, 10.6]],
+        "dim": [
+          { "x": 0, "y": 390, "w": 640, "h": 122 },
+          { "x": 32, "y": 389, "w": 128, "h": 37 }
+        ],
+        "lit": [
+          { "x": 192, "y": 8, "w": 160, "h": 40 }
+        ],
+        "dim_over_lamps": true
+      },
+      "tile_props": {
+        "partition_high": { "glass": { "segments": [[467, 513, 6], [543, 607, 6]], "mullion": "#c9ced4", "shine": "#f4ead0" } }
+      },
+      "kinds": {
+        "door": { "sheet": "porta_entrada", "frame": 0, "door": { "frames": [0, 1, 2], "open": [[0, -1], [0, 0]], "near": [-1, -2, 1, 2] } },
+        "light_switch": { "sheet": "interruptor_alto" },
+        "tv": { "sheet": "movel_tv_pequeno" },
+        "sofa": { "sheet": "sofa_dois", "dx": 16, "front": 0 },
+        "file_cabinet": { "dx": -18 }
+      }
+    }
+  },
   "sheets": {
     "tiago": { "image": "tiago.png", "frame_width": 64, "frame_height": 64 },
     "kenji": { "image": "kenji.png", "frame_width": 64, "frame_height": 64 },

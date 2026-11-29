@@ -63,6 +63,19 @@ FURNITURE = (
     "robo_revisor",
     "robo_publicador",
     "robo_briefing",  # o robô do briefing (M25): a criação do dev, na bancada
+    # A reforma (briefing-arte-reforma.md, §7; ADR-0097): a porta de entrada da parede alta, as
+    # portas de dentro, a divisória alta com o vidro, a sala de reuniões e a sala de TV aberta.
+    "porta_entrada",
+    "porta_divisoria",
+    "porta_vaivem",
+    "divisoria_alta",
+    "mesa_reuniao",
+    "cadeira_copa_costas",
+    "flipchart",
+    "tela_projecao",
+    "movel_tv_pequeno",
+    "sofa_dois",
+    "mesinha_abajur",
 )
 # O elenco do escritório (ADR-0092): o Tiago, o dev; o Camps, o gerente, de blazer; e o vigia. Os
 # retratos são os bustos de 40 x 40 dos chips e da conversa, uma coluna por personagem. As outras
@@ -72,8 +85,16 @@ CHARACTERS = ("tiago", "gerente_blazer", "vigia", "retratos")
 # Soltas: as fichas do quadro, que a tela pendura pelo estado (10 x 10), os selos do PR nelas
 # (6 x 6), a placa da versão na parede numa linha, com o commit e o dia escritos pela tela (96 x
 # 64; a placa de duas linhas do M25 saiu em 21/nov), e o interruptor da luz (ADR-0088), apagado e
-# aceso, redesenhado pelo Claude Design (briefing-tela-4.md, §6) no lugar do que se gerava aqui.
-LOOSE = ("fichas", "selos", "placa_versao_linha", "interruptor")
+# aceso, redesenhado pelo Claude Design (briefing-tela-4.md, §6) no lugar do que se gerava aqui. Na
+# reforma (ADR-0097), a placa larga, na face da parede de baixo, e o interruptor na altura da mão.
+LOOSE = (
+    "fichas",
+    "selos",
+    "placa_versao_linha",
+    "interruptor",
+    "placa_versao_larga",
+    "interruptor_alto",
+)
 # O que fica sobre a cabeça (o pedido de arte de 18/nov): os balões, copiados; os ícones saem de
 # `icons_sheet`, com os dois dos chips; a fonte sai de `font_sheet`, com cada glifo colado à
 # esquerda da célula.
@@ -83,6 +104,21 @@ INTERFACE = ("baloes",)
 # ícones da luz, `acender` e `apagar`, tomaram as duas últimas), e os dos chips vão numa linha a
 # mais, embaixo dela.
 CHIP_ICONS = {"fora": (0, 4), "vigiar": (1, 4)}
+# Os quadros da janela com São Paulo, um panorama só, da esquerda para a direita.
+SP_WINDOW = ("comeco", "meio1", "meio2", "meio3", "fim")
+# A parede de baixo na altura do banheiro (§2), em tiles de 32: cima e baixo de cada coluna, os
+# cantos e o vão da porta, com a soleira.
+# Os nomes seguem as metades das peças do mapa visual (`-t` em cima, `-b` embaixo).
+TALL_WALL = (
+    "alta-t",
+    "alta-b",
+    "alta-esq-t",
+    "alta-esq-b",
+    "alta-dir-t",
+    "alta-dir-b",
+    "alta-vao-t",
+    "alta-vao-b",
+)
 # O que fica na parede do fundo, em módulos de 32 x 64: o nome do tile e o quadro da folha.
 WALL_PIECES = (
     ("quadro-comeco", "quadro_pedidos", 0),
@@ -99,6 +135,11 @@ WALL_PIECES = (
     ("janela-noite-meioB", "janela_noite", 2),
     ("janela-noite-fim", "janela_noite", 3),
     *((f"relogio-{hour}", "relogio", hour) for hour in range(12)),
+    # A reforma: a janela com São Paulo, de dia e de noite, em cinco quadros (a Berrini e a Ponte
+    # Estaiada; §3), e a placa do Campsverso ao lado da porta de entrada (§2).
+    *((f"janela-sp-{name}", "janela_sp_dia", k) for k, name in enumerate(SP_WINDOW)),
+    *((f"janela-sp-noite-{name}", "janela_sp_noite", k) for k, name in enumerate(SP_WINDOW)),
+    ("placa-entrada", "placa_entrada", 0),
 )
 # A marmita aberta na mesinha da copa, no quadro de 32 x 64 dela (a prévia: 8 px da esquerda, 30
 # do alto).
@@ -137,6 +178,9 @@ def tiles() -> list[tuple[str, Img]]:
     for name, source, column in WALL_PIECES:
         tall = frame(source, column, height=2 * T)
         named += [(f"{name}-t", crop(tall, 0, 0, T, T)), (f"{name}-b", crop(tall, 0, T, T, T))]
+    # A reforma (ADR-0097) vem no fim, para o mapa visual de sempre não mudar de número.
+    named += [(name, frame("parede_alta", k)) for k, name in enumerate(TALL_WALL)]
+    named += [("capacho", frame("capacho", 0))]  # no corredor, diante da porta de entrada
     return named
 
 

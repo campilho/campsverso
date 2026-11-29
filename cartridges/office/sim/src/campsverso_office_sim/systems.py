@@ -29,6 +29,7 @@ from campsverso_cartridge_api import (
 )
 from campsverso_office_sim.config import (
     AVATAR,
+    BENCH,
     DEV,
     GUARD,
     LIGHT_SWITCH,
@@ -222,6 +223,9 @@ def bench(ctx: SystemContext, ops: WorldOps) -> None:
         return
     wanted = {str(robot["id"]): robot for robot in declared}
     present = {e.entity_id: e for e in view.entities(ROBOT)}
+    # O apoio conta da bancada do mundo: numa variante do mapa (ADR-0097), ela fica noutro lugar.
+    benches = sorted(view.entities(BENCH), key=lambda e: e.entity_id)
+    where = benches[0].position if benches else None
     for robot_id in sorted(present):
         if robot_id not in wanted and not view.targeted(robot_id):
             ops.despawn(robot_id, "registro")
@@ -229,7 +233,12 @@ def bench(ctx: SystemContext, ops: WorldOps) -> None:
         attributes = cast(dict[str, Any], robot.get("attributes") or {})
         found = present.get(robot_id)
         if found is None:
-            spot = Position(int(robot["x"]), int(robot["y"]))
+            slot = robot.get("slot")
+            spot = (
+                Position(where.x - 1 + int(slot), where.y)
+                if where is not None and slot is not None
+                else Position(int(robot["x"]), int(robot["y"]))
+            )
             name = str(robot.get("name") or robot_id)
             ops.spawn(
                 SpawnDef(robot_id, ROBOT, position=spot, display_name=name, attributes=attributes)

@@ -42,6 +42,20 @@ export interface Look {
   /** Um assento (a cadeira do escritório, ADR-0078): quem para em cima dele senta, olhando para
    * este lado. Numa variante, o lado vem do atributo (a cadeira de lado da copa, ADR-0082). */
   readonly seat?: Facing;
+  /** Uma porta que abre quando alguém chega (`DoorArt`; a reforma do escritório, ADR-0097). */
+  readonly door?: DoorArt;
+}
+
+/** A porta que abre na tela, sem regra (a reforma do escritório, ADR-0097): aberta com alguém num
+ * dos tiles de `open`, abrindo com alguém no retângulo `near`, fechada no resto. Os tiles contam
+ * a partir do tile da porta. */
+export interface DoorArt {
+  /** Os quadros: fechada, abrindo e aberta. */
+  readonly frames: readonly [number, number, number];
+  /** Os tiles (dx, dy) em que a porta fica aberta: o dela e o vão logo acima, na de entrada. */
+  readonly open: readonly (readonly [number, number])[];
+  /** O retângulo em que ela abre: [dx0, dy0, dx1, dy1], com as pontas. */
+  readonly near: readonly [number, number, number, number];
 }
 
 /** Uma coisa que se mexe sempre: a TV com o jogo, as bolhas do bebedouro (ADR-0082). */
@@ -57,6 +71,29 @@ export interface TileProp {
   readonly sheet: string;
   readonly frame?: number;
   readonly autotile?: "mask4";
+  /** O tipo da parede (a reforma, ADR-0097): a divisória que chega numa parede liga nela. Do lado,
+   * o painel vai até ela; na do fundo, o perfil de cima começa em `top` (px do mapa), com um friso;
+   * na de baixo, ganha uma célula na parede só com o vizinho de cima, que a parede cobre. */
+  readonly walls?: string;
+  /** A altura (px do mapa) em que começa a divisória que encosta na parede do fundo. */
+  readonly top?: number;
+  /** As cores do friso no topo dela, ali: o contorno e o creme claro. */
+  readonly frieze?: readonly [string, string];
+  /** Os tipos de coisa que contam como vizinhos na máscara: a porta no meio da divisória. */
+  readonly joins?: readonly string[];
+  /** O vidro da divisória alta: os trechos e as cores dos montantes e dos brilhos (`Glass`). */
+  readonly glass?: Glass;
+}
+
+/** O vidro da divisória alta (ADR-0097): cada trecho, de x0 a x1 (px do mapa) na linha da
+ * divisória, se divide em painéis iguais de uns 29 px, com um montante de 1 px em cada divisa e nas
+ * pontas, e um brilho em cada painel, como na prévia do Claude Design. */
+export interface Glass {
+  readonly segments: readonly (readonly [number, number, number])[];
+  readonly mullion: string;
+  readonly shine: string;
+  /** A altura da folha da divisória, para achar o topo do vidro (padrão 96). */
+  readonly height?: number;
 }
 
 /** Uma coisa que se mexe enquanto alguém sentado de frente para ela faz uma das ações: a tela da
@@ -101,6 +138,9 @@ export interface KindArt extends Look {
   /** Quantos tiles a coisa ocupa para a direita, a partir do tile dela: quem está ao lado de
    * qualquer um deles a usa (o bloco do banheiro, de 4 tiles). */
   readonly width?: number;
+  /** Fora do dia (a luz da sala, ADR-0082), a aparência por cima da de sempre, e o laço dela, ou
+   * nenhum: o abajur aceso, o retroprojetor desligado e a tela recolhida (ADR-0097). */
+  readonly night?: Look & { readonly loop?: Loop };
 }
 
 export interface Animation {
@@ -186,6 +226,10 @@ export interface ArtManifest {
   readonly visual_map?: string;
   /** O mapa visual de cada variante do mapa (ADR-0070), pelo id que vem no `session.started`. */
   readonly visual_maps?: Readonly<Record<string, string>>;
+  /** O que muda na arte com a variante do mapa, pelo id dela, por cima do resto: a reforma do
+   * escritório põe a placa, as luzes e alguns móveis em outro lugar (ADR-0097). Sem caminhos de
+   * arquivo: as folhas ficam em `sheets`, e o mapa visual, em `visual_maps`. */
+  readonly map_art?: Readonly<Record<string, Omit<ArtManifest, "version" | "map_art">>>;
   readonly avatars?: Readonly<Record<string, AvatarArt>>;
   /** O ícone de cada item no inventário do HUD (ADR-0068): um quadro de uma folha. */
   readonly items?: Readonly<Record<string, Look>>;
@@ -298,6 +342,9 @@ export interface Lights {
    * prédio, e as faces da parede de baixo e do banheiro que dão para ele (18/nov: o corredor
    * sempre aceso puxava o olho para fora da sala). A lanterna acende por cima. */
   readonly dim?: readonly { readonly x: number; readonly y: number; readonly w: number; readonly h: number }[];
+  /** As luminárias não alcançam o `dim`: com elas acesas, ele fica na penumbra (a face da parede
+   * alta da reforma, ADR-0097). Sem isto, a poça da luminária acende o que cai nele. */
+  readonly dim_over_lamps?: boolean;
   /** A lanterna: quem a leva no escuro e os raios dos anéis em pixels (aceso, xadrez, penumbra,
    * xadrez), a partir de `lift` pixels acima do meio do tile (a mão). */
   readonly lantern?: { readonly avatar: string; readonly radii: readonly number[]; readonly lift?: number };
@@ -405,6 +452,106 @@ export function rooted(manifest: ArtManifest, root: string): ArtManifest {
 /** O mapa visual do mapa com este id: o da variante, quando há (ADR-0070); senão, o do cenário. */
 export function visualMapFor(manifest: ArtManifest, mapId: string | undefined): string | undefined {
   return (mapId === undefined ? undefined : manifest.visual_maps?.[mapId]) ?? manifest.visual_map;
+}
+
+/** A arte do mapa com este id: a da variante por cima da de sempre (ADR-0097); a mesma sem ela. */
+export function artForMap(manifest: ArtManifest, mapId: string | undefined): ArtManifest {
+  const over = mapId === undefined ? undefined : manifest.map_art?.[mapId];
+  return over === undefined ? manifest : (deepMerge(manifest, over) as ArtManifest);
+}
+
+/** O quadro da porta pelos tiles de quem está na sala (`DoorArt`): aberta, abrindo ou fechada. */
+export function doorFrame(door: DoorArt, at: { readonly x: number; readonly y: number }, people: readonly { readonly x: number; readonly y: number }[]): number {
+  const [closed, opening, open] = door.frames;
+  const [x0, y0, x1, y1] = door.near;
+  let near = false;
+  for (const person of people) {
+    const dx = Math.round(person.x) - at.x;
+    const dy = Math.round(person.y) - at.y;
+    if (door.open.some(([ox, oy]) => ox === dx && oy === dy)) {
+      return open;
+    }
+    near ||= dx >= x0 && dx <= x1 && dy >= y0 && dy <= y1;
+  }
+  return near ? opening : closed;
+}
+
+/** A aparência e o laço de uma coisa agora: fora do dia, os da noite por cima (ADR-0097). */
+export function nightLook(art: KindArt | undefined, look: Resolved, night: boolean): { look: Resolved; loop: Loop | undefined } {
+  const dark = night ? art?.night : undefined;
+  if (dark === undefined) {
+    return { look, loop: art?.loop };
+  }
+  const { loop, ...rest } = dark;
+  return { look: { ...look, ...rest }, loop };
+}
+
+/** Como desenhar a divisória num tile (`TileProp`, ADR-0097): o quadro, o recorte em px do mapa
+ * (`clipTop`: nada acima; `clipBottom`: nada abaixo) e o friso no topo, quando encosta na parede
+ * do fundo. `extra` é a célula de desenho na parede de baixo, só com o vizinho de cima. */
+export interface PropCell {
+  readonly x: number;
+  readonly y: number;
+  readonly frame: number;
+  readonly clipTop?: number;
+  readonly clipBottom?: number;
+  readonly frieze?: number;
+}
+
+/** As células de desenho de uma divisória num tile: a dela e, quando ela encosta na parede de
+ * baixo, a da parede. `kindAt` diz o tipo da coisa num tile, para as que ligam nela (`joins`). */
+export function propCells(
+  prop: TileProp,
+  typeAt: (x: number, y: number) => string,
+  kindAt: (x: number, y: number) => string | undefined,
+  x: number,
+  y: number,
+  tile: number,
+): PropCell[] {
+  const type = typeAt(x, y);
+  if (prop.autotile !== "mask4") {
+    return [{ x, y, frame: prop.frame ?? 0 }];
+  }
+  const joined = (cx: number, cy: number): boolean => prop.joins?.includes(kindAt(cx, cy) ?? "") === true;
+  const same = (cx: number, cy: number): boolean => typeAt(cx, cy) === type || joined(cx, cy);
+  const wall = (cx: number, cy: number): boolean => prop.walls !== undefined && typeAt(cx, cy) === prop.walls;
+  const north = same(x, y - 1) || wall(x, y - 1);
+  const south = same(x, y + 1) || wall(x, y + 1);
+  const mask = (north ? 1 : 0) | (same(x + 1, y) || wall(x + 1, y) ? 2 : 0) | (south ? 4 : 0) | (same(x - 1, y) || wall(x - 1, y) ? 8 : 0);
+  const cell: PropCell = {
+    x,
+    y,
+    frame: mask,
+    ...(wall(x, y - 1) && prop.top !== undefined ? { clipTop: prop.top, frieze: prop.top } : {}),
+  };
+  if (!wall(x, y + 1)) {
+    return [cell];
+  }
+  // Na parede de baixo: a célula da parede, só com o vizinho de cima; a parede cobre o resto.
+  return [cell, { x, y: y + 1, frame: 1, clipBottom: (y + 1) * tile }];
+}
+
+/** Os montantes e os brilhos de um trecho de vidro (`Glass`): os pontos (x, y) em px do mapa, de
+ * cada cor, como o `vidroDoTrecho` da prévia do Claude Design. */
+export function glassMarks(x0: number, x1: number, row: number, tile: number, height = 96): { mullions: [number, number][]; shines: [number, number][] } {
+  const top = (row + 1) * tile - height;
+  const panels = Math.max(1, Math.round((x1 - x0 + 1) / 29));
+  const width = (x1 - x0 + 1) / panels;
+  const mullions: [number, number][] = [];
+  const shines: [number, number][] = [];
+  for (let k = 0; k <= panels; k++) {
+    const x = Math.min(x1, Math.round(x0 + k * width));
+    for (let y = 23; y <= 49; y++) {
+      mullions.push([x, top + y]);
+    }
+  }
+  for (let k = 0; k < panels; k++) {
+    const x = Math.round(x0 + k * width);
+    for (const [dx, dy] of [[4, 30], [5, 29], [6, 28], [4, 33], [5, 32]] as const) {
+      shines.push([x + dx, top + dy]);
+    }
+  }
+  return { mullions, shines };
 }
 
 /** Junta as camadas na ordem: a de cima cobre a de baixo; listas são trocadas, não somadas. */

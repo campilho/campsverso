@@ -46,6 +46,17 @@ FILE_CABINET, PLANT, TV, SOFA, PUFF, RESTROOM = (
     "puff",
     "restroom",
 )
+# A reforma do escritório (ADR-0097): a sala de reuniões e a de TV, as portas de dentro (a da
+# divisória alta e a meia porta da copa) e a mesinha com o abajur. Só enfeitam, como a mobília de
+# cima: as portas abrem e o abajur acende na tela, sem regra.
+INNER_DOOR, MEETING_TABLE, MEETING_CHAIR, PROJECTION_SCREEN, FLIPCHART, LAMP_TABLE = (
+    "inner_door",
+    "meeting_table",
+    "meeting_chair",
+    "projection_screen",
+    "flipchart",
+    "lamp_table",
+)
 # A luz da sala (ADR-0088): o interruptor na parede, com o atributo visível `acesa`. O cenário diz
 # onde ele fica; o temporizador do prédio acende e apaga em horas marcadas.
 LIGHT_SWITCH = "light_switch"

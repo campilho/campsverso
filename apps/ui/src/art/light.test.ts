@@ -60,4 +60,13 @@ describe("a luz da noite do escritório (ADR-0082)", () => {
     expect(at(lightLevels(dim, "dark", W, H), 5, 130)).toBe(DARK); // fora dele, o escuro
     expect(at(lightLevels(dim, "dark", W, H, { x: 100, y: 150 }), 100, 150)).toBe(LIT); // a ronda passa
   });
+
+  it("na reforma, as luminárias não alcançam a face da parede alta, e a lanterna sim (ADR-0097)", () => {
+    const wall = { ...LIGHTS, lit: [], lamps: [[2.5, 4] as const], dim: [{ x: 0, y: 140, w: 200, h: 20 }] };
+    expect(at(lightLevels(wall, "lamps", W, H), 80, 145)).toBe(LIT); // sem o pedido, a poça acende
+    const shaded = { ...wall, dim_over_lamps: true };
+    expect(at(lightLevels(shaded, "lamps", W, H), 80, 145)).toBe(PENUMBRA);
+    expect(at(lightLevels(shaded, "lamps", W, H), 80, 128)).toBe(LIT); // acima da face, a poça segue
+    expect(at(lightLevels(shaded, "dark", W, H, { x: 80, y: 145 }), 80, 145)).toBe(LIT);
+  });
 });

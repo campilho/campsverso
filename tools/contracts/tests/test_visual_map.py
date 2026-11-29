@@ -141,6 +141,72 @@ def test_o_mapa_visual_do_escritorio_combina_com_o_mapa_logico() -> None:
         assert under.startswith("fundo-"), (i % width, i // width, under)
 
 
+def test_a_reforma_do_escritorio_tem_o_mapa_visual_e_a_arte_dela() -> None:
+    """A reforma é uma variante do mapa (ADR-0097): o mapa visual dela sai do mapa lógico dela e da
+    decoração dela, a parede alta vai no chão das linhas 12 e 13, o que fica pendurado vai na parede
+    (do fundo, ou a placa ao lado da porta), e cada coisa nova tem arte, com quadros que existem."""
+    scenario = "office_campsverso"
+    logic = _json(visual_map.logic_map(scenario).parent / "maps" / "reforma.tmj")
+    tileset = _json(visual_map.OFFICE_TILESET)
+    decor = _json(visual_map.decor_file(scenario, "reforma"))
+    assert visual_map.decor_file(scenario, "reforma").name == "decor-reforma.json"
+    out = visual_map.visual_map(scenario).with_name("map-visual-reforma.tmj")
+    assert out.read_text(encoding="utf-8") == render(visual_map.build_office(logic, tileset, decor))
+    types = logical_types(logic)
+    visual = _json(out)
+    names = {t["id"] + 1: t["type"] for t in tileset["tiles"]}
+    ground, over = visual["layers"]
+    width = int(visual["width"])
+    for i, gid in enumerate(ground["data"]):
+        x, y = i % width, i // width
+        if names[gid].startswith("alta-"):  # a parede alta: a parede e o vão da porta
+            assert y in (12, 13), (x, y, names[gid])
+            assert types[y][x] in ("wall", "floor", "door"), (x, y, names[gid])
+            assert (names[gid].startswith("alta-vao")) == (x == 9), (x, y)
+            continue
+        assert names[gid] in visual_map.OFFICE_GROUND[types[y][x]], (x, y, names[gid])
+    for i, gid in enumerate(over["data"]):
+        if not gid:
+            continue
+        x, y, under = i % width, i // width, names[ground["data"][i]]
+        if names[gid] == "capacho":
+            assert under == "corredor", (x, y)
+        else:  # na parede do fundo, ou na parede alta ao lado da porta
+            assert under.startswith(("fundo-", "alta-")), (x, y, under)
+    hung = {names[g].rsplit("-", 1)[0] for g in over["data"] if g}
+    wall = {"quadro-comeco", "janela-sp-comeco", "janela-sp-fim", "relogio-10", "placa-entrada"}
+    assert wall <= hung
+    # A arte: cada tipo do mapa da reforma tem arte, e os quadros das variantes, da noite, das
+    # portas e da arte da variante existem nas folhas.
+    folders = OFFICE_ART
+    manifests = {layer: _json(folder / "art.json") for layer, folder in folders.items()}
+    sheets: dict[str, int] = {}
+    for layer, manifest in manifests.items():
+        for name, sheet in manifest.get("sheets", {}).items():
+            w, h = _png_size(folders[layer] / sheet["image"])
+            sheets[name] = (w // sheet["frame_width"]) * (h // sheet["frame_height"])
+    objects = next(layer for layer in logic["layers"] if layer["type"] == "objectgroup")
+    kinds = manifests["office"]["kinds"]
+    assert {o["type"] for o in objects["objects"]} <= set(kinds)
+    over_kinds = manifests["office_campsverso"]["map_art"]["office_campsverso-reforma"]["kinds"]
+    for kind, art in [*kinds.items(), *over_kinds.items()]:
+        base = {**kinds.get(kind, {}), **art}
+        looks = [base, *({**base, **v["look"]} for v in base.get("variants", []))]
+        for look in looks:
+            if "sheet" not in look:
+                continue
+            frames = [look.get("frame", 0), *look.get("door", {}).get("frames", [])]
+            frames += base.get("night", {}).get("frame", 0), *base.get("loop", {}).get("frames", [])
+            assert max(frames) < sheets[look["sheet"]], (kind, look["sheet"])
+    reform = manifests["office_campsverso"]["map_art"]["office_campsverso-reforma"]
+    assert reform["plaque"]["sheet"] in sheets
+    for x0, x1, row in reform["tile_props"]["partition_high"]["glass"]["segments"]:
+        assert 0 <= x0 < x1 < width * 32  # do poste ou do batente da porta ao próximo
+        assert {types[row][c] for c in range(x0 // 32, x1 // 32 + 1)} >= {"partition_high"}
+    visuals = manifests["office_campsverso"]["visual_maps"]
+    assert (folders["office_campsverso"] / visuals["office_campsverso-reforma"]).is_file()
+
+
 def _corners(tiles: list[tuple[int, int]]) -> set[tuple[int, int]]:
     xs, ys = [x for x, _ in tiles], [y for _, y in tiles]
     return {(x, y) for x in (min(xs), max(xs)) for y in (min(ys), max(ys))}

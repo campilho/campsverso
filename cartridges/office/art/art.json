@@ -56,7 +56,20 @@
     "fichas": { "image": "fichas.png", "frame_width": 10, "frame_height": 10 },
     "selos": { "image": "selos.png", "frame_width": 6, "frame_height": 6 },
     "placa_versao_linha": { "image": "placa_versao_linha.png", "frame_width": 96, "frame_height": 64 },
-    "interruptor": { "image": "interruptor.png", "frame_width": 32, "frame_height": 32 }
+    "interruptor": { "image": "interruptor.png", "frame_width": 32, "frame_height": 32 },
+    "porta_entrada": { "image": "porta_entrada.png", "frame_width": 32, "frame_height": 64 },
+    "porta_divisoria": { "image": "porta_divisoria.png", "frame_width": 32, "frame_height": 96 },
+    "porta_vaivem": { "image": "porta_vaivem.png", "frame_width": 32, "frame_height": 64 },
+    "divisoria_alta": { "image": "divisoria_alta.png", "frame_width": 32, "frame_height": 96 },
+    "mesa_reuniao": { "image": "mesa_reuniao.png", "frame_width": 64, "frame_height": 64 },
+    "cadeira_copa_costas": { "image": "cadeira_copa_costas.png", "frame_width": 32, "frame_height": 64 },
+    "flipchart": { "image": "flipchart.png", "frame_width": 32, "frame_height": 64 },
+    "tela_projecao": { "image": "tela_projecao.png", "frame_width": 64, "frame_height": 64 },
+    "movel_tv_pequeno": { "image": "movel_tv_pequeno.png", "frame_width": 64, "frame_height": 64 },
+    "sofa_dois": { "image": "sofa_dois.png", "frame_width": 64, "frame_height": 64 },
+    "mesinha_abajur": { "image": "mesinha_abajur.png", "frame_width": 32, "frame_height": 64 },
+    "placa_versao_larga": { "image": "placa_versao_larga.png", "frame_width": 128, "frame_height": 64 },
+    "interruptor_alto": { "image": "interruptor_alto.png", "frame_width": 32, "frame_height": 64 }
   },
   "tiles": {
     "wall": { "color": "#cdbb8f" },
@@ -66,10 +79,12 @@
     "furniture": { "color": "#4b5875" },
     "restroom": { "color": "#b07541" },
     "partition": { "color": "#e7d9b4" },
+    "partition_high": { "color": "#e7d9b4" },
     "rug": { "color": "#b07541" }
   },
   "tile_props": {
-    "partition": { "sheet": "divisoria", "autotile": "mask4" }
+    "partition": { "sheet": "divisoria", "autotile": "mask4", "walls": "wall", "top": 36, "frieze": ["#1b1726", "#f4ead0"], "joins": ["inner_door"] },
+    "partition_high": { "sheet": "divisoria_alta", "autotile": "mask4", "walls": "wall", "top": 36, "frieze": ["#1b1726", "#f4ead0"], "joins": ["inner_door"] }
   },
   "kinds": {
     "desk": {
@@ -165,6 +180,33 @@
         { "when": { "cor": "azul" }, "look": { "frame": 2 } }
       ]
     },
+    "inner_door": {
+      "sheet": "porta_divisoria",
+      "frame": 0,
+      "variants": [
+        { "when": { "modelo": "divisoria" }, "look": { "sheet": "porta_divisoria", "door": { "frames": [0, 1, 2], "open": [[0, 0]], "near": [-1, -1, 1, 1] } } },
+        { "when": { "modelo": "vaivem" }, "look": { "sheet": "porta_vaivem", "door": { "frames": [0, 1, 2], "open": [[0, 0]], "near": [-1, -1, 1, 1] } } }
+      ]
+    },
+    "meeting_table": { "sheet": "mesa_reuniao", "frame": 3, "dx": 16, "night": { "frame": 2 } },
+    "meeting_chair": {
+      "sheet": "cadeira_lado",
+      "frame": 0,
+      "variants": [
+        { "when": { "virada": "direita" }, "look": { "frame": 0 } },
+        { "when": { "virada": "esquerda" }, "look": { "frame": 1 } },
+        { "when": { "virada": "costas" }, "look": { "sheet": "cadeira_copa_costas", "frame": 0, "front": 0, "seat": "up" } }
+      ]
+    },
+    "projection_screen": {
+      "sheet": "tela_projecao",
+      "frame": 1,
+      "dx": 16,
+      "loop": { "frames": [3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "fps": 0.04 },
+      "night": { "frame": 0 }
+    },
+    "flipchart": { "sheet": "flipchart", "frame": 1 },
+    "lamp_table": { "sheet": "mesinha_abajur", "frame": 0, "night": { "frame": 1 } },
     "restroom": {
       "sheet": "banheiro",
       "frame": 0,
@@ -178,7 +220,12 @@
       "janela-comeco": "janela-noite-comeco",
       "janela-meioA": "janela-noite-meioA",
       "janela-meioB": "janela-noite-meioB",
-      "janela-fim": "janela-noite-fim"
+      "janela-fim": "janela-noite-fim",
+      "janela-sp-comeco": "janela-sp-noite-comeco",
+      "janela-sp-meio1": "janela-sp-noite-meio1",
+      "janela-sp-meio2": "janela-sp-noite-meio2",
+      "janela-sp-meio3": "janela-sp-noite-meio3",
+      "janela-sp-fim": "janela-sp-noite-fim"
     },
     "clock": "relogio"
   }

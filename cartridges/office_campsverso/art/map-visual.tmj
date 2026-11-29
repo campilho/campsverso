@@ -87,10 +87,10 @@
       "name": "office-terreno",
       "image": "../../office/art/terreno.png",
       "imagewidth": 256,
-      "imageheight": 320,
+      "imageheight": 416,
       "tilewidth": 32,
       "tileheight": 32,
-      "tilecount": 73,
+      "tilecount": 104,
       "columns": 8,
       "margin": 0,
       "spacing": 0,
@@ -386,6 +386,130 @@
         {
           "id": 72,
           "type": "relogio-11-b"
+        },
+        {
+          "id": 73,
+          "type": "janela-sp-comeco-t"
+        },
+        {
+          "id": 74,
+          "type": "janela-sp-comeco-b"
+        },
+        {
+          "id": 75,
+          "type": "janela-sp-meio1-t"
+        },
+        {
+          "id": 76,
+          "type": "janela-sp-meio1-b"
+        },
+        {
+          "id": 77,
+          "type": "janela-sp-meio2-t"
+        },
+        {
+          "id": 78,
+          "type": "janela-sp-meio2-b"
+        },
+        {
+          "id": 79,
+          "type": "janela-sp-meio3-t"
+        },
+        {
+          "id": 80,
+          "type": "janela-sp-meio3-b"
+        },
+        {
+          "id": 81,
+          "type": "janela-sp-fim-t"
+        },
+        {
+          "id": 82,
+          "type": "janela-sp-fim-b"
+        },
+        {
+          "id": 83,
+          "type": "janela-sp-noite-comeco-t"
+        },
+        {
+          "id": 84,
+          "type": "janela-sp-noite-comeco-b"
+        },
+        {
+          "id": 85,
+          "type": "janela-sp-noite-meio1-t"
+        },
+        {
+          "id": 86,
+          "type": "janela-sp-noite-meio1-b"
+        },
+        {
+          "id": 87,
+          "type": "janela-sp-noite-meio2-t"
+        },
+        {
+          "id": 88,
+          "type": "janela-sp-noite-meio2-b"
+        },
+        {
+          "id": 89,
+          "type": "janela-sp-noite-meio3-t"
+        },
+        {
+          "id": 90,
+          "type": "janela-sp-noite-meio3-b"
+        },
+        {
+          "id": 91,
+          "type": "janela-sp-noite-fim-t"
+        },
+        {
+          "id": 92,
+          "type": "janela-sp-noite-fim-b"
+        },
+        {
+          "id": 93,
+          "type": "placa-entrada-t"
+        },
+        {
+          "id": 94,
+          "type": "placa-entrada-b"
+        },
+        {
+          "id": 95,
+          "type": "alta-t"
+        },
+        {
+          "id": 96,
+          "type": "alta-b"
+        },
+        {
+          "id": 97,
+          "type": "alta-esq-t"
+        },
+        {
+          "id": 98,
+          "type": "alta-esq-b"
+        },
+        {
+          "id": 99,
+          "type": "alta-dir-t"
+        },
+        {
+          "id": 100,
+          "type": "alta-dir-b"
+        },
+        {
+          "id": 101,
+          "type": "alta-vao-t"
+        },
+        {
+          "id": 102,
+          "type": "alta-vao-b"
+        },
+        {
+          "id": 103,
+          "type": "capacho"
         }
       ]
     }

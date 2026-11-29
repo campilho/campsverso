@@ -58,9 +58,12 @@ export function lightLevels(
       );
     }
   }
+  // Com as luminárias, a penumbra do `dim` vale por cima delas quando o manifesto pede (a face da
+  // parede alta da reforma, ADR-0097): a luz fraca do prédio; no escuro, a lanterna acende por cima.
+  const shaded = mode === "lamps" && lights.dim_over_lamps === true;
   for (const rect of lights.dim ?? []) {
     eachPixel(rect, width, height, (i) => {
-      if ((levels[i] ?? DARK) > PENUMBRA) {
+      if (shaded || (levels[i] ?? DARK) > PENUMBRA) {
         levels[i] = PENUMBRA;
       }
     });

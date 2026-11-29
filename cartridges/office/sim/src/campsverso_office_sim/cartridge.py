@@ -50,6 +50,14 @@ def _kinds() -> tuple[KindDef, ...]:
         KindDef(config.PUFF, blocking=True, attributes={"cor": None}),
         KindDef(config.ROBOT, attributes={"nome": None, "modulo": None, "descricao": None}),
         KindDef(config.LIGHT_SWITCH, attributes={"acesa": None}),  # na parede (ADR-0088)
+        # A reforma (ADR-0097): a porta de dentro tem o `modelo` (a da divisória ou a vaivém); a
+        # cadeira da reunião, a `virada` (de lado, ou de costas, um assento).
+        KindDef(config.INNER_DOOR, attributes={"modelo": None}),
+        KindDef(config.MEETING_TABLE, blocking=True),
+        KindDef(config.MEETING_CHAIR, attributes={"virada": None}),
+        KindDef(config.PROJECTION_SCREEN),  # na parede do fundo, como o quadro
+        KindDef(config.FLIPCHART, blocking=True),
+        KindDef(config.LAMP_TABLE, blocking=True),
     )
 
 

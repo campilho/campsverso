@@ -3,14 +3,17 @@ import { describe, expect, it } from "vitest";
 import { loadArt } from "./load.ts";
 import {
   animationFor,
+  artForMap,
   autotileMask,
   badgeOf,
   cardPlacements,
   carryAnimation,
   colorNumber,
+  doorFrame,
   facedTile,
   facingOf,
   frameOf,
+  glassMarks,
   inUseFrame,
   lightMode,
   roomLight,
@@ -20,6 +23,8 @@ import {
   loopFrame,
   mergeManifests,
   minuteOfDay,
+  nightLook,
+  propCells,
   rooted,
   seatAt,
   seatFacing,
@@ -474,5 +479,76 @@ describe("as animações e a noite do escritório (ADR-0082)", () => {
   it("a placa escreve o commit curto e o dia dele numa linha", () => {
     expect(plaqueText({ commit: "4b7ab259633452ca529e0e1d9e0244476a96d2ae", date: "2026-11-21T01:38:37-03:00" })).toBe("4b7ab25 21/11");
     expect(plaqueText({ commit: "4b7ab259633452ca529e0e1d9e0244476a96d2ae", date: "" })).toBe("4b7ab25");
+  });
+
+  it("a arte da variante do mapa vale por cima da de sempre, e só nela (ADR-0097)", () => {
+    const art: ArtManifest = {
+      version: 1,
+      plaque: { sheet: "placa", x: 416, y: 0, text: { x: 13, y: 14, width: 70, color: "#26222f" } },
+      kinds: { tv: { sheet: "movel_tv", frame: 0, in_use: { actions: ["tv"], frames: [4] } } },
+      map_art: { "escritorio-reforma": { plaque: { sheet: "larga", x: 477, y: 383, text: { x: 12, y: 14, width: 104, color: "#26222f" } }, kinds: { tv: { sheet: "movel_tv_pequeno" } } } },
+    };
+    expect(artForMap(art, undefined)).toBe(art);
+    expect(artForMap(art, "escritorio")).toBe(art);
+    const reform = artForMap(art, "escritorio-reforma");
+    expect(reform.plaque?.x).toBe(477);
+    expect(reform.plaque?.text.width).toBe(104);
+    expect(reform.kinds?.["tv"]?.sheet).toBe("movel_tv_pequeno");
+    expect(reform.kinds?.["tv"]?.in_use).toEqual({ actions: ["tv"], frames: [4] }); // o resto da TV fica
+  });
+
+  it("a porta abre com alguém nela, abre um pouco com alguém perto e fecha sozinha (ADR-0097)", () => {
+    const door = { frames: [0, 1, 2] as const, open: [[0, -1], [0, 0]] as const, near: [-1, -2, 1, 2] as const };
+    const at = { x: 9, y: 13 };
+    expect(doorFrame(door, at, [])).toBe(0);
+    expect(doorFrame(door, at, [{ x: 11, y: 14 }])).toBe(0); // o vigia no posto
+    expect(doorFrame(door, at, [{ x: 9, y: 14 }])).toBe(1); // no capacho
+    expect(doorFrame(door, at, [{ x: 8.6, y: 11.2 }])).toBe(1); // no meio de um passo, pelo tile mais perto
+    expect(doorFrame(door, at, [{ x: 9, y: 12 }])).toBe(2); // no vão
+    expect(doorFrame(door, at, [{ x: 11, y: 14 }, { x: 9, y: 13 }])).toBe(2);
+  });
+
+  it("de noite, o abajur acende e a tela recolhe, sem o laço dos slides (ADR-0097)", () => {
+    const screen = { sheet: "tela", frame: 1, loop: { frames: [3, 4], fps: 0.04 }, night: { frame: 0 } };
+    const base = { sheet: "tela", frame: 1, badges: [] };
+    expect(nightLook(screen, base, false)).toEqual({ look: base, loop: screen.loop });
+    expect(nightLook(screen, base, true)).toEqual({ look: { ...base, frame: 0 }, loop: undefined });
+    expect(nightLook(undefined, base, true)).toEqual({ look: base, loop: undefined });
+  });
+
+  it("a divisória liga na parede do lado, na porta e na parede do fundo, com o topo cortado (ADR-0097)", () => {
+    // A sala: parede (W) em volta; divisória alta (H) na coluna 3 e na linha 3; a porta em (5, 3).
+    const rows = ["WWWWWWWW", "WWWWWWWW", "W..H...W", "W..HH.HW", "W......W", "WWWWWWWW"];
+    const typeAt = (x: number, y: number): string => {
+      const c = rows[y]?.[x];
+      return c === "W" ? "wall" : c === "H" ? "partition_high" : c === "." ? "floor" : "";
+    };
+    const prop = { sheet: "divisoria_alta", autotile: "mask4" as const, walls: "wall", top: 36, joins: ["inner_door"] };
+    const door = (x: number, y: number): string | undefined => (x === 5 && y === 3 ? "inner_door" : undefined);
+    const cell = (x: number, y: number) => propCells(prop, typeAt, door, x, y, 32);
+    expect(cell(3, 2)).toEqual([{ x: 3, y: 2, frame: 1 | 4, clipTop: 36, frieze: 36 }]); // o fundo em cima
+    expect(cell(4, 3)).toEqual([{ x: 4, y: 3, frame: 2 | 8 }]); // a porta à direita liga
+    expect(cell(6, 3)).toEqual([{ x: 6, y: 3, frame: 2 | 8 }]); // a porta e a parede do lado
+    const plain = { sheet: "divisoria", autotile: "mask4" as const };
+    expect(propCells(plain, typeAt, door, 6, 3, 32)).toEqual([{ x: 6, y: 3, frame: 0 }]); // sem as regras, solta
+  });
+
+  it("a divisória que chega na parede de baixo ganha a célula dela, que a parede cobre", () => {
+    const rows = ["W...W", "W.P.W", "W.P.W", "WWWWW"];
+    const typeAt = (x: number, y: number): string => (rows[y]?.[x] === "W" ? "wall" : rows[y]?.[x] === "P" ? "partition" : "floor");
+    const prop = { sheet: "divisoria", autotile: "mask4" as const, walls: "wall", top: 36 };
+    expect(propCells(prop, typeAt, () => undefined, 2, 2, 32)).toEqual([
+      { x: 2, y: 2, frame: 1 | 4 },
+      { x: 2, y: 3, frame: 1, clipBottom: 96 },
+    ]);
+  });
+
+  it("o vidro se divide em painéis iguais, com os montantes nas pontas e um brilho em cada um", () => {
+    const { mullions, shines } = glassMarks(467, 513, 6, 32);
+    const xs = [...new Set(mullions.map(([x]) => x))];
+    expect(xs).toEqual([467, 491, 513]); // dois painéis de 23,5 px: o mais perto dos 29 da prévia
+    expect(mullions.every(([, y]) => y >= 224 - 96 + 23 && y <= 224 - 96 + 49)).toBe(true);
+    expect(shines).toHaveLength(2 * 5);
+    expect(shines[0]).toEqual([471, 224 - 96 + 30]);
   });
 });

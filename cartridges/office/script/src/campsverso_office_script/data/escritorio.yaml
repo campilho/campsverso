@@ -30,9 +30,11 @@ dev:
 vigia:
   id: script/vigia
   # A ronda: os primeiros minutos de cada hora, passando por estes pontos; o resto, no posto, de
-  # pé no corredor, ao lado da porta (a planta da arte nova, ADR-0082).
+  # pé no corredor, ao lado da porta (a planta da arte nova, ADR-0082). Os pontos são chão nas
+  # duas plantas, a de sempre e a da reforma (ADR-0097): o (11, 2) virou a TV, e a ronda passa
+  # logo abaixo dela, no tapete.
   round_minutes: 10
-  points: [[9, 12], [11, 2], [12, 6], [7, 10], [15, 10]]
+  points: [[9, 12], [11, 3], [12, 6], [7, 10], [15, 10]]
   chair: [11, 14]
   wait_seconds: 120
   look_seconds: 30 # parado em cada ponto da ronda, até a vez do próximo (a cada 2 minutos)

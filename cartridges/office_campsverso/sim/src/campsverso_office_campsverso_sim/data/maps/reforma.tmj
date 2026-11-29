@@ -1,0 +1,1480 @@
+{
+ "type": "map",
+ "version": "1.10",
+ "tiledversion": "1.11.2",
+ "orientation": "orthogonal",
+ "renderorder": "right-down",
+ "infinite": false,
+ "width": 20,
+ "height": 16,
+ "tilewidth": 32,
+ "tileheight": 32,
+ "nextlayerid": 3,
+ "nextobjectid": 43,
+ "properties": [
+  {
+   "name": "source",
+   "type": "string",
+   "value": "A reforma do escritório (a planta aprovada em 29/11/2026; docs/design/briefing-arte-reforma.md, §7): os cubículos encostados na parede da esquerda, o corredor central de dois tiles, a sala de TV aberta, a sala de reuniões com a divisória alta, a copa fechada e a parede de baixo na altura do banheiro."
+  }
+ ],
+ "layers": [
+  {
+   "id": 1,
+   "name": "terrain",
+   "type": "tilelayer",
+   "width": 20,
+   "height": 16,
+   "x": 0,
+   "y": 0,
+   "opacity": 1,
+   "visible": true,
+   "data": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    5,
+    5,
+    5,
+    5,
+    9,
+    2,
+    2,
+    2,
+    5,
+    1,
+    1,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    2,
+    2,
+    8,
+    8,
+    8,
+    9,
+    2,
+    5,
+    5,
+    2,
+    1,
+    1,
+    5,
+    5,
+    5,
+    7,
+    5,
+    5,
+    5,
+    7,
+    5,
+    2,
+    5,
+    5,
+    5,
+    9,
+    2,
+    2,
+    2,
+    2,
+    1,
+    1,
+    2,
+    2,
+    5,
+    7,
+    2,
+    2,
+    2,
+    7,
+    2,
+    2,
+    8,
+    8,
+    8,
+    9,
+    2,
+    2,
+    2,
+    2,
+    1,
+    1,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    9,
+    9,
+    2,
+    9,
+    9,
+    1,
+    1,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    5,
+    1,
+    1,
+    5,
+    5,
+    5,
+    7,
+    5,
+    5,
+    5,
+    7,
+    5,
+    2,
+    7,
+    2,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    1,
+    1,
+    2,
+    2,
+    2,
+    7,
+    2,
+    2,
+    2,
+    7,
+    2,
+    2,
+    7,
+    2,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    1,
+    1,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    7,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    1,
+    1,
+    5,
+    5,
+    5,
+    5,
+    2,
+    2,
+    2,
+    2,
+    2,
+    5,
+    7,
+    2,
+    5,
+    2,
+    5,
+    2,
+    5,
+    2,
+    1,
+    1,
+    5,
+    5,
+    5,
+    5,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    6,
+    6,
+    1,
+    1,
+    1,
+    1,
+    1,
+    3,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "id": 2,
+   "name": "entities",
+   "type": "objectgroup",
+   "draworder": "topdown",
+   "x": 0,
+   "y": 0,
+   "opacity": 1,
+   "visible": true,
+   "objects": [
+    {
+     "id": 1,
+     "name": "quadro",
+     "type": "board",
+     "x": 64,
+     "y": 32,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Quadro dos pedidos"
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "tela",
+     "type": "projection_screen",
+     "x": 512,
+     "y": 32,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Tela de projeção"
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "mesa",
+     "type": "desk",
+     "x": 64,
+     "y": 128,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Mesa do Tiago"
+      },
+      {
+       "name": "blocking",
+       "type": "bool",
+       "value": true
+      },
+      {
+       "name": "dono",
+       "type": "string",
+       "value": "tiago"
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "name": "bancada",
+     "type": "bench",
+     "x": 192,
+     "y": 128,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Bancada dos robôs"
+      },
+      {
+       "name": "blocking",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 5,
+     "name": "mesa-3",
+     "type": "desk",
+     "x": 64,
+     "y": 256,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Mesa do Kenji"
+      },
+      {
+       "name": "blocking",
+       "type": "bool",
+       "value": true
+      },
+      {
+       "name": "dono",
+       "type": "string",
+       "value": "kenji"
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "name": "mesa-4",
+     "type": "desk",
+     "x": 192,
+     "y": 256,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Mesa vazia"
+      },
+      {
+       "name": "blocking",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 7,
+     "name": "cadeira",
+     "type": "chair",
+     "x": 64,
+     "y": 160,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Cadeira"
+      }
+     ]
+    },
+    {
+     "id": 8,
+     "name": "cadeira-3",
+     "type": "chair",
+     "x": 64,
+     "y": 288,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Cadeira"
+      }
+     ]
+    },
+    {
+     "id": 9,
+     "name": "cadeira-4",
+     "type": "chair",
+     "x": 192,
+     "y": 288,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Cadeira"
+      }
+     ]
+    },
+    {
+     "id": 10,
+     "name": "lixeira-cubiculo",
+     "type": "trash",
+     "x": 96,
+     "y": 160,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Lixeira"
+      },
+      {
+       "name": "blocking",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 11,
+     "name": "arquivo-1",
+     "type": "file_cabinet",
+     "x": 288,
+     "y": 128,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Arquivo"
+      },
+      {
+       "name": "blocking",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 12,
+     "name": "arquivo-2",
+     "type": "file_cabinet",
+     "x": 288,
+     "y": 256,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Arquivo"
+      },
+      {
+       "name": "blocking",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 13,
+     "name": "planta-1",
+     "type": "plant",
+     "x": 320,
+     "y": 352,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Planta"
+      },
+      {
+       "name": "blocking",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 14,
+     "name": "planta-2",
+     "type": "plant",
+     "x": 320,
+     "y": 64,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Planta"
+      },
+      {
+       "name": "blocking",
+       "type": "bool",
+       "value": true
+      },
+      {
+       "name": "especie",
+       "type": "string",
+       "value": "espada-de-sao-jorge"
+      }
+     ]
+    },
+    {
+     "id": 15,
+     "name": "tv",
+     "type": "tv",
+     "x": 384,
+     "y": 64,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "TV e videogame"
+      },
+      {
+       "name": "blocking",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 16,
+     "name": "sofa",
+     "type": "sofa",
+     "x": 384,
+     "y": 128,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Sofá"
+      },
+      {
+       "name": "blocking",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 17,
+     "name": "mesinha",
+     "type": "lamp_table",
+     "x": 352,
+     "y": 128,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Mesinha com abajur"
+      },
+      {
+       "name": "blocking",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 18,
+     "name": "flipchart",
+     "type": "flipchart",
+     "x": 576,
+     "y": 64,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Flip-chart"
+      },
+      {
+       "name": "blocking",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 19,
+     "name": "mesa-reuniao",
+     "type": "meeting_table",
+     "x": 512,
+     "y": 96,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Mesa de reunião"
+      },
+      {
+       "name": "blocking",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 20,
+     "name": "cadeira-reuniao-1",
+     "type": "meeting_chair",
+     "x": 480,
+     "y": 96,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Cadeira"
+      },
+      {
+       "name": "virada",
+       "type": "string",
+       "value": "direita"
+      }
+     ]
+    },
+    {
+     "id": 21,
+     "name": "cadeira-reuniao-2",
+     "type": "meeting_chair",
+     "x": 576,
+     "y": 96,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Cadeira"
+      },
+      {
+       "name": "virada",
+       "type": "string",
+       "value": "esquerda"
+      }
+     ]
+    },
+    {
+     "id": 22,
+     "name": "cadeira-reuniao-3",
+     "type": "meeting_chair",
+     "x": 512,
+     "y": 128,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Cadeira"
+      },
+      {
+       "name": "virada",
+       "type": "string",
+       "value": "costas"
+      }
+     ]
+    },
+    {
+     "id": 23,
+     "name": "cadeira-reuniao-4",
+     "type": "meeting_chair",
+     "x": 544,
+     "y": 128,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Cadeira"
+      },
+      {
+       "name": "virada",
+       "type": "string",
+       "value": "costas"
+      }
+     ]
+    },
+    {
+     "id": 24,
+     "name": "porta-reuniao",
+     "type": "inner_door",
+     "x": 512,
+     "y": 192,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Porta da sala de reuniões"
+      },
+      {
+       "name": "modelo",
+       "type": "string",
+       "value": "divisoria"
+      }
+     ]
+    },
+    {
+     "id": 25,
+     "name": "porta-copa",
+     "type": "inner_door",
+     "x": 384,
+     "y": 256,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Porta da copa"
+      },
+      {
+       "name": "modelo",
+       "type": "string",
+       "value": "vaivem"
+      }
+     ]
+    },
+    {
+     "id": 26,
+     "name": "bebedouro",
+     "type": "water_cooler",
+     "x": 576,
+     "y": 224,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Bebedouro"
+      },
+      {
+       "name": "blocking",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 27,
+     "name": "maquina-cafe",
+     "type": "coffee_machine",
+     "x": 416,
+     "y": 288,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Máquina de café"
+      },
+      {
+       "name": "blocking",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 28,
+     "name": "balcao-copa",
+     "type": "copa_counter",
+     "x": 480,
+     "y": 288,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Pia da copa"
+      },
+      {
+       "name": "blocking",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 29,
+     "name": "micro-ondas",
+     "type": "microwave",
+     "x": 512,
+     "y": 288,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Micro-ondas"
+      },
+      {
+       "name": "blocking",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 30,
+     "name": "geladeira",
+     "type": "fridge",
+     "x": 544,
+     "y": 288,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Geladeira"
+      },
+      {
+       "name": "blocking",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 31,
+     "name": "lixeira",
+     "type": "trash",
+     "x": 576,
+     "y": 288,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Lixeira da copa"
+      },
+      {
+       "name": "blocking",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 32,
+     "name": "mesa-copa-1",
+     "type": "copa_table",
+     "x": 416,
+     "y": 352,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Mesinha da copa"
+      },
+      {
+       "name": "blocking",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 33,
+     "name": "mesa-copa-2",
+     "type": "copa_table",
+     "x": 544,
+     "y": 352,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Mesinha da copa"
+      },
+      {
+       "name": "blocking",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 34,
+     "name": "cadeira-copa-1",
+     "type": "copa_chair",
+     "x": 384,
+     "y": 352,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Cadeira da copa"
+      },
+      {
+       "name": "virada",
+       "type": "string",
+       "value": "direita"
+      }
+     ]
+    },
+    {
+     "id": 35,
+     "name": "cadeira-copa-2",
+     "type": "copa_chair",
+     "x": 448,
+     "y": 352,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Cadeira da copa"
+      },
+      {
+       "name": "virada",
+       "type": "string",
+       "value": "esquerda"
+      }
+     ]
+    },
+    {
+     "id": 36,
+     "name": "cadeira-copa-3",
+     "type": "copa_chair",
+     "x": 512,
+     "y": 352,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Cadeira da copa"
+      },
+      {
+       "name": "virada",
+       "type": "string",
+       "value": "direita"
+      }
+     ]
+    },
+    {
+     "id": 37,
+     "name": "cadeira-copa-4",
+     "type": "copa_chair",
+     "x": 576,
+     "y": 352,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Cadeira da copa"
+      },
+      {
+       "name": "virada",
+       "type": "string",
+       "value": "esquerda"
+      }
+     ]
+    },
+    {
+     "id": 38,
+     "name": "planta-3",
+     "type": "plant",
+     "x": 480,
+     "y": 352,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Planta"
+      },
+      {
+       "name": "blocking",
+       "type": "bool",
+       "value": true
+      },
+      {
+       "name": "especie",
+       "type": "string",
+       "value": "costela-de-adao"
+      }
+     ]
+    },
+    {
+     "id": 39,
+     "name": "banheiro",
+     "type": "restroom",
+     "x": 32,
+     "y": 416,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Banheiro"
+      }
+     ]
+    },
+    {
+     "id": 40,
+     "name": "porta-banheiro",
+     "type": "restroom_door",
+     "x": 64,
+     "y": 416,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Banheiro masculino"
+      },
+      {
+       "name": "lado",
+       "type": "string",
+       "value": "masculino"
+      }
+     ]
+    },
+    {
+     "id": 41,
+     "name": "porta-banheiro-f",
+     "type": "restroom_door",
+     "x": 96,
+     "y": 416,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Banheiro feminino"
+      },
+      {
+       "name": "lado",
+       "type": "string",
+       "value": "feminino"
+      }
+     ]
+    },
+    {
+     "id": 42,
+     "name": "porta",
+     "type": "door",
+     "x": 288,
+     "y": 416,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "display_name",
+       "type": "string",
+       "value": "Porta"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "tilesets": [
+  {
+   "firstgid": 1,
+   "name": "office-v0",
+   "tilewidth": 32,
+   "tileheight": 32,
+   "tilecount": 9,
+   "columns": 8,
+   "margin": 0,
+   "spacing": 0,
+   "image": "office-placeholder.png",
+   "imagewidth": 256,
+   "imageheight": 32,
+   "tiles": [
+    {
+     "id": 0,
+     "type": "wall",
+     "properties": [
+      {
+       "name": "passable",
+       "type": "bool",
+       "value": false
+      },
+      {
+       "name": "water",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 1,
+     "type": "floor",
+     "properties": [
+      {
+       "name": "passable",
+       "type": "bool",
+       "value": true
+      },
+      {
+       "name": "water",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "type": "door",
+     "properties": [
+      {
+       "name": "passable",
+       "type": "bool",
+       "value": true
+      },
+      {
+       "name": "water",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "type": "corridor",
+     "properties": [
+      {
+       "name": "passable",
+       "type": "bool",
+       "value": true
+      },
+      {
+       "name": "water",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "type": "furniture",
+     "properties": [
+      {
+       "name": "passable",
+       "type": "bool",
+       "value": false
+      },
+      {
+       "name": "water",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 5,
+     "type": "restroom",
+     "properties": [
+      {
+       "name": "passable",
+       "type": "bool",
+       "value": false
+      },
+      {
+       "name": "water",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "type": "partition",
+     "properties": [
+      {
+       "name": "passable",
+       "type": "bool",
+       "value": false
+      },
+      {
+       "name": "water",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 7,
+     "type": "rug",
+     "properties": [
+      {
+       "name": "passable",
+       "type": "bool",
+       "value": true
+      },
+      {
+       "name": "water",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 8,
+     "type": "partition_high",
+     "properties": [
+      {
+       "name": "passable",
+       "type": "bool",
+       "value": false
+      },
+      {
+       "name": "water",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

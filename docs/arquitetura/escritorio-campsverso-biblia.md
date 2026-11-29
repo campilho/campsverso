@@ -42,6 +42,25 @@ Uma sala de 20 × 14 tiles com as paredes, e o corredor embaixo, em duas linhas 
 | Posto do vigia | (11, 14), no corredor, ao lado da porta | |
 | Entrada | (9, 15) | o tile do corredor por onde todos entram e saem |
 
+### A planta da reforma (ADR-0097)
+
+A variante `reforma` do mapa (`map: reforma`), a planta aprovada em 29/nov (`docs/design/briefing-arte-reforma.md`, §7). Nela nascem os mundos novos: o demo, e o 04 do M28. O mundo 03 fica na planta de cima.
+
+| Coisa | Tile | Tipo |
+|---|---|---|
+| Quadro dos pedidos | (2, 1); o desenho vai das colunas 1 a 4 | `board` |
+| Janela, relógio e tela de projeção | a janela com São Paulo nas colunas 6 a 10, o relógio na 11 e a tela em (16, 1), nas colunas 16 e 17 | o mapa visual e `projection_screen` |
+| Os quatro cubículos | divisórias nas linhas 3 e 7 (colunas 1 a 8) e nas colunas 4 e 8; a parede da esquerda faz o lado de fora | `partition`, abertos para o sul |
+| As mesas e as cadeiras | o Tiago em (2, 4) e (2, 5); a bancada em (6, 4); o Kenji em (2, 8) e (2, 9); a mesa vazia em (6, 8) e (6, 9) | `desk`, `bench` e `chair` |
+| O corredor central | as colunas 9 e 10, das linhas 2 a 11, com os arquivos em (9, 4) e (9, 8) e as plantas em (10, 2) e (10, 11) | `file_cabinet` e `plant` |
+| A sala de TV, aberta | o tapete de (11, 3) a (13, 5); a TV em (12, 2), que bloqueia de 11 a 13; o sofá de dois lugares em (12, 4) e (13, 4); a mesinha com o abajur em (11, 4) | `rug`, `tv`, `sofa` e `lamp_table` |
+| A sala de reuniões | das colunas 15 a 18, linhas 2 a 5, com a divisória alta na coluna 14 e na linha 6 e a porta em (16, 6); a mesa em (16, 3) e (17, 3); o flip-chart em (18, 2); as cadeiras de lado em (15, 3) e (18, 3), de enfeite, e as de costas em (16, 4) e (17, 4), assentos | `partition_high`, `inner_door`, `meeting_table`, `flipchart` e `meeting_chair` |
+| A copa, fechada | a divisória baixa na linha 8 (colunas 11 a 18) e na coluna 11 (linhas 8 a 11), com a meia porta em (12, 8); o café (13, 9), a pia (15, 9), o micro-ondas (16, 9), a geladeira (17, 9) e a lixeira (18, 9); as mesinhas e as cadeiras como na planta de cima; a planta em (15, 11) | `partition`, `inner_door` e a copa de sempre |
+| O bebedouro | (18, 7), no corredor da linha 7, do lado de fora da copa | `water_cooler` |
+| A parede de baixo | as linhas 12 e 13, na altura do banheiro, com o vão da porta em (9, 12); a porta em (9, 13), o interruptor em (10, 13) e o capacho em (9, 14) | `wall`, `door` e `light_switch` |
+
+As portas abrem na tela quando alguém chega; o kernel as vê como chão. O vigia faz a ronda pelos mesmos pontos nas duas plantas.
+
 Andar: 4 tiles por segundo na tela, em qualquer escala; o kernel converte pela escala do momento (ADR-0079). A 1× é um tile por tick de 250 ms; a 72×, andar até o quadro custa uns 2 minutos do mundo. A percepção vê a sala inteira.
 
 ## 4. O elenco

@@ -89,6 +89,44 @@ def robots(raw: object, bench: Position) -> list[SpawnDef]:
     return found
 
 
+def with_robots(tmj: Mapping[str, Any], bench: list[SpawnDef]) -> dict[str, Any]:
+    """O mapa com os robôs da bancada como objetos: o kernel os põe no mundo como as outras coisas
+    do mapa, com o nome e os atributos de texto."""
+    tile = int(tmj["tilewidth"])
+    layers: list[dict[str, Any]] = []
+    for layer in cast(list[Mapping[str, Any]], tmj["layers"]):
+        if layer.get("type") != "objectgroup":
+            layers.append(dict(layer))
+            continue
+        objects = list(cast(list[Mapping[str, Any]], layer.get("objects") or ()))
+        first = max((int(o.get("id", 0)) for o in objects), default=0) + 1
+        for k, robot in enumerate(bench):
+            spot = robot.position or Position(0, 0)
+            properties: list[dict[str, Any]] = [
+                {"name": "display_name", "type": "string", "value": robot.display_name or ""}
+            ]
+            properties += [
+                {"name": key, "type": "string", "value": str(value)}
+                for key, value in robot.attributes.items()
+            ]
+            objects.append(
+                {
+                    "id": first + k,
+                    "name": robot.entity_id,
+                    "type": robot.kind,
+                    "x": spot.x * tile,
+                    "y": spot.y * tile,
+                    "width": tile,
+                    "height": tile,
+                    "rotation": 0,
+                    "visible": True,
+                    "properties": properties,
+                }
+            )
+        layers.append({**layer, "objects": objects})
+    return {**tmj, "layers": layers}
+
+
 @dataclass(frozen=True)
 class OfficeCampsversoCartridge:
     manifest: CartridgeManifest = field(
@@ -96,16 +134,23 @@ class OfficeCampsversoCartridge:
     )
 
     def contribute(self, world: WorldBuilder) -> None:
-        tmj = cast(dict[str, Any], json.loads((DATA / "map.tmj").read_text(encoding="utf-8")))
-        world.set_map(tmj)
         state = cast(
             dict[str, Any], yaml.safe_load((DATA / "escritorio.yaml").read_text(encoding="utf-8"))
         )
+        # Os robôs vão em cada mapa como objetos, sobre a bancada daquele mapa: a variante da
+        # reforma (ADR-0097) tem a bancada em outro lugar, e o mundo escolhe o mapa depois daqui.
+        # Os spawns saem ordenados por id, então o mundo do mapa de sempre nasce igual.
+        tmj = cast(dict[str, Any], json.loads((DATA / "map.tmj").read_text(encoding="utf-8")))
         bench = robots(state.get("robos"), bench_of(tmj))
-        for robot in bench:
-            world.spawn(robot)
+        world.set_map(with_robots(tmj, bench))
+        for variant in sorted((DATA / "maps").glob("*.tmj")):
+            other = cast(dict[str, Any], json.loads(variant.read_text(encoding="utf-8")))
+            world.add_map_variant(
+                variant.stem, with_robots(other, robots(state.get("robos"), bench_of(other)))
+            )
         # O registro também vai aos dados: o sistema da bancada põe no mundo retomado o robô que o
-        # registro ganhou numa versão nova, e tira o que saiu (o briefing do PR #2, 21/nov).
+        # registro ganhou numa versão nova, e tira o que saiu (o briefing do PR #2, 21/nov). O apoio
+        # (`slot`) conta da ponta esquerda da bancada do mundo, em qualquer mapa.
         world.merge_data(
             "office",
             {
@@ -114,10 +159,11 @@ class OfficeCampsversoCartridge:
                         "id": r.entity_id,
                         "x": r.position.x if r.position else 0,
                         "y": r.position.y if r.position else 0,
+                        "slot": slot,
                         "name": r.display_name or r.entity_id,
                         "attributes": dict(r.attributes),
                     }
-                    for r in bench
+                    for slot, r in enumerate(bench)
                 ]
             },
         )

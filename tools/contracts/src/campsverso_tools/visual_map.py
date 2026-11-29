@@ -190,13 +190,14 @@ def _trees(types: Grid, first: int) -> list[int]:
 # junto ao rodapé; o tapete se monta 3 x 3 pelos vizinhos; a divisória é desenhada pela tela por
 # cima do carpete. A parede vira a face do fundo (duas linhas sobre a sala), a moldura do lado
 # vista de cima, os cantos, a face curta que dá para o corredor, ou o vazio fora da sala.
-ROOM = {"floor", "furniture", "door", "partition", "rug"}
+ROOM = {"floor", "furniture", "door", "partition", "partition_high", "rug"}
 CARPET = {"carpete-0", "carpete-1", "carpete-2", "carpete-3", "carpete-sombra"}
 RUG = {f"tapete-{k}" for k in range(9)}
 OFFICE_GROUND = {
     "floor": CARPET,
     "furniture": CARPET | RUG,  # os pufes e o sofá ficam em cima do tapete
     "partition": CARPET,  # a divisória dos cubículos, desenhada pela tela (ADR-0082)
+    "partition_high": CARPET,  # a divisória alta da reforma, com o vidro (ADR-0097)
     "rug": RUG,  # o tapete da sala de descompressão
     "door": {"porta-aberta"},
     "corridor": {"corredor"},
@@ -216,9 +217,13 @@ OFFICE_GROUND = {
 }
 
 
-def decor_file(scenario: str) -> Path:
-    """A decoração do mapa visual do cenário: peças de dois tiles de altura, como a janela."""
-    return REPO / f"cartridges/{scenario}/art/decor.json"
+def decor_file(scenario: str, variant: str | None = None) -> Path:
+    """A decoração do mapa visual do cenário: peças de dois tiles de altura, como a janela. Uma
+    variante do mapa (ADR-0070) tem a dela, `decor-<variante>.json`, quando a parede muda (a
+    reforma do escritório, ADR-0097); sem ela, vale a do cenário."""
+    art = REPO / f"cartridges/{scenario}/art"
+    own = art / f"decor-{variant}.json"
+    return own if variant is not None and own.exists() else art / "decor.json"
 
 
 def _int32(n: int) -> int:
@@ -270,7 +275,7 @@ def _office_ground(types: Grid, x: int, y: int) -> str:
         col = 0 if not rug(x - 1, y) else 2 if not rug(x + 1, y) else 1
         row = 0 if not rug(x, y - 1) else 2 if not rug(x, y + 1) else 1
         return f"tapete-{row * 3 + col}"
-    if kind in ("floor", "furniture", "partition"):
+    if kind in ("floor", "furniture", "partition", "partition_high"):
         if north(x, y - 1) == "fundo-baixo":
             return "carpete-sombra"  # a faixa junto ao rodapé da parede do fundo
         h = noise(x, y, 99)
@@ -304,9 +309,13 @@ def build_office(
     ground = [gid[_office_ground(types, x, y)] for y in range(height) for x in range(width)]
     over = [0] * (width * height)
     for piece in decor.get("pieces", []):
-        x, y = int(piece["x"]), int(piece["y"])
-        for dy, half in ((0, "t"), (1, "b")):
-            over[(y + dy) * width + x] = gid[f"{piece['tile']}-{half}"]
+        # Uma peça de dois tiles (`<nome>-t` e `<nome>-b`) ou de um só (o capacho); a da camada
+        # `ground` troca o chão (a parede alta da reforma), e as outras vão por cima dele.
+        x, y, name = int(piece["x"]), int(piece["y"]), str(piece["tile"])
+        layer = ground if piece.get("layer") == "ground" else over
+        halves = ((0, f"{name}-t"), (1, f"{name}-b")) if f"{name}-t" in gid else ((0, name),)
+        for dy, tile in halves:
+            layer[(y + dy) * width + x] = gid[tile]
     layers = [{"name": "ground", "data": ground}, {"name": "decor", "data": over}]
     tilesets = [{"firstgid": 1, **dict(tileset), "image": OFFICE_TILESET_IMAGE}]
     return _document(width, height, layers, tilesets)
@@ -422,7 +431,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 continue  # o cenário ainda não tem pasta de arte
             logic = json.loads(source.read_text(encoding="utf-8"))
             if scenario in OFFICES:
-                decor = json.loads(decor_file(scenario).read_text(encoding="utf-8"))
+                variant = None if source == logic_map(scenario) else source.stem
+                decor = json.loads(decor_file(scenario, variant).read_text(encoding="utf-8"))
                 text = render(build_office(logic, office, decor))
             else:
                 text = render(build(logic, tileset, trees=scenario in TREE_SCENARIOS))
