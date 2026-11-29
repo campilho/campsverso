@@ -231,6 +231,12 @@ export function terminalOf(state: ObserverState, devId: string, tick: number): T
     { text: `Bem-vindo, ${name}. ${welcome}`, dim: false },
     { text: `${ticket === undefined ? session.ticket_id : `Pedido #${String(ticket.number)} · ${ticket.title}`} · sessão desde ${since}`, dim: false },
   ];
+  // O computador do dev (ADR-0096): em qual a sessão roda e como ele está, quando há um.
+  const computer = state.workshop?.computers?.[devId];
+  if (computer !== undefined) {
+    const running = computer.running === undefined ? "" : ` · ${computer.running}`;
+    boot.push({ text: `Computador: ${computer.computer} · ${computer.state}${running}`, dim: true });
+  }
   const first = session.count - session.steps.length + 1;
   const entries = session.steps.map((step, i) => ({
     key: first + i,

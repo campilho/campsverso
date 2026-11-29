@@ -673,6 +673,10 @@ describe("a tela do dev (ADR-0089)", () => {
     ]);
     expect(empty.prompt).toBe("camps@oficina:~$");
     expect(empty.bar.state).toBe("SEM SESSÃO");
+    // No computador do dev (ADR-0096): uma linha diz em qual computador a sessão roda.
+    const computers = { camps: { computer: "campsverso-office-campsverso-04-camps", state: "trabalhando" as const, tick: 16200, running: "claude_code" } };
+    const inside = terminalOf(state({ ...working, workshop: { ...working.workshop, computers } }), "camps", 16300);
+    expect(inside.boot.at(-1)).toEqual({ text: "Computador: campsverso-office-campsverso-04-camps · trabalhando · claude_code", dim: true });
     setLocale([]);
   });
 
