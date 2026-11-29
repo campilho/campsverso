@@ -19,11 +19,13 @@ Pedido do usuário em 29/11: uma tela de setup para quem baixa o Campsverso do G
 
 - **O canvas:**
   - a página 11, "o setup do escritório", com 23 quadros: o instalador inteiro, os erros, o convite e o painel (o acesso, o elenco, o mundo novo e o mundo);
-  - a página 12, "o editor de personagens", com 8 quadros: o editor em detalhe.
+  - a página 12, "o editor de personagens", com 8 quadros: o editor em detalhe;
+  - a página 13, "a biblioteca de avatares, rodada 2", com 3 quadros: seis pessoas de amostra, o catálogo inteiro e a conferência.
 - **As imagens:** [setup/](setup/), com um `.webp` por quadro:
   - de `00-mapa` a `19-erro-instalando`, o setup;
   - de `30-painel-elenco` a `32-painel-mundo`, o painel;
-  - de `20-editor-mapa` a `27-editor-previa`, o editor.
+  - de `20-editor-mapa` a `27-editor-previa`, o editor;
+  - de `40-biblioteca-elenco` a `42-biblioteca-conferencia`, a biblioteca.
 - **As peças novas de avatar:** estão em [escritorio-arte/escritorio-arte.html](escritorio-arte/escritorio-arte.html).
   - Os arquivos do motor são `04-personagens.js` e `04b-retratos.js`, mais as amostras do editor em `08-setup.js`.
   - Chame `window.amostrasSetup()` para ver todas.
@@ -323,15 +325,33 @@ Levar a memória e os pedidos é uma proposta: o kernel e a mente decidem se dá
 | `reinicia` | os modelos e as chaves, as mãos, a porta e o repositório; uns 10 s, e o dev retoma de onde parou |
 | `mundo novo` | o elenco, o fuso e a semente; o mundo atual vai para o arquivo (como o 02 → 03, ADR-0093) |
 
-## 8. A rodada 2: a biblioteca de avatares
+## 8. A rodada 2: a biblioteca de avatares (29/11)
 
-- **Os corpos:** dois, reto e com cintura, e duas alturas.
-- **Os cabelos:** cacheado, tranças, rabo baixo, chanel, moicano, coque baixo, mais cores.
-- **As roupas de cima:** a camiseta lisa de gola redonda, a camisa xadrez, a regata, a jaqueta jeans, o cardigã e o avental, que pode servir à copa.
-- **As roupas de baixo:** shorts, a saia longa e a jardineira.
-- **Os sapatos:** bota, chinelo e tênis colorido.
-- **Os acessórios:** chapéu, gorro, relógio de pulso, cachecol, bolsa a tiracolo, brincos grandes e a caneca na mão.
-- **As poses:** todas as peças novas em todas as animações, de pé e sentado (a mesa, o sofá, a copa), conferidas uma a uma.
+Feita e conferida. As peças estão no motor de arte (`04-personagens.js`, `04b-retratos.js`) e no editor da página 12. Seis pessoas de amostra vestem todas elas (`AMOSTRAS_R2`, em `08-setup.js`); elas não entram no elenco.
+
+| Grupo | O que entrou | Campos da receita |
+|---|---|---|
+| O corpo | com cintura; as alturas baixa e alta | `corpo: 'cintura'`; `altura: 'baixa' \| 'alta'` |
+| O cabelo | cacheado, tranças com miçangas, rabo baixo, chanel, moicano, coque baixo; as cores acaju e platinado | `penteado: 'cacheado' \| 'trancas' \| 'raboBaixo' \| 'chanel' \| 'moicano' \| 'coqueBaixo'` |
+| A roupa de cima | camiseta de gola redonda, camisa xadrez, regata, jaqueta jeans, cardigã, avental | `camiseta`; `xadrez` (a cor da linha, com `camisaSocial`); `regata`; `jaqueta` e `cardiga` (com `paleto` e `camisa`); `avental` (a rampa) |
+| A roupa de baixo | short, saia longa, jardineira | `bermuda: 'curta'`; `saiaLonga` (com `saia`); `jardineira` (usa a `calca`) |
+| Os sapatos | bota e chinelo; o tênis em qualquer cor | `calcado: 'bota' \| 'chinelo'` (com `sapato`) |
+| Os acessórios | chapéu, gorro, relógio de pulso, cachecol, bolsa a tiracolo, brincos pendentes | `chapeu`, `gorro`, `cachecol`, `bolsa` (as rampas); `relogio`; `brincos: 'pendente'` |
+
+**Como cada peça se comporta:**
+- **A altura:** estica ou encolhe a folha 2 px num corte fixo por animação: na canela de pé, no meio do tronco sentado, nas costas na mesa e no sofá. Os pés e o assento ficam no lugar, então a mesa, a cadeira e o sofá não mudam.
+- **O corpo com cintura:** recorta 4 linhas do tronco dos dois lados, de frente, de costas e nas costas sentadas; de lado, só nas costas.
+- **A regata:** troca a manga pela pele em todos os braços: de pé, sentado, na mesa e no sofá.
+- **O xadrez e as listras:** agora aparecem também nas costas, na mesa e no sofá (antes, as listras sumiam ali).
+- **A mochila e a bolsa:** ficam de lado na mesa e no sofá.
+- **O chapéu e o gorro:** vão por cima de qualquer penteado; o rabo e o coque baixos aparecem por baixo deles. O boné continua sendo um penteado (o do vigia) e pode virar acessório depois.
+- **A saia longa:** cobre a canela de pé e sentada; o pé aparece embaixo.
+- **A bota:** sobe pela canela. **O chinelo:** deixa o pé de fora, também sentado.
+- **No retrato:** todas as peças aparecem, menos a altura, o relógio e os sapatos, que ficam fora do busto.
+
+**A conferência:** as seis pessoas em 13 poses (de pé de três lados, andando, carregando, usando, bebendo, sentadas de frente e de lado, digitando, comendo e no sofá) e todas juntas na sala, cada uma num lugar. **As folhas de hoje não mudaram nenhum pixel:** as peças novas só aparecem com os campos novos.
+
+**Ficou de fora:** a caneca na mão como acessório, porque a animação de beber já a mostra.
 
 ## 9. Pontos em aberto, para a sessão que implementar
 
@@ -350,5 +370,7 @@ Levar a memória e os pedidos é uma proposta: o kernel e a mente decidem se dá
 ## 10. Os próximos passos do desenho
 
 1. **O instalador está fechado** (29/11): os 9 passos, a revisão, o "Instalando" e o "Pronto", os três erros e o convite.
-2. **O painel está fechado nas abas que pedem desenho próprio** (29/11): O acesso e os usuários, O elenco (com a confirmação do mundo novo) e O mundo. As outras abas repetem os passos do instalador, com os selos de quando vale.
-3. **A rodada 2 da biblioteca de avatares** (§8).
+2. **O painel está fechado nas abas que pedem desenho próprio** (29/11): O acesso e os usuários, O elenco (com a confirmação do mundo novo) e O mundo.
+3. **A biblioteca de avatares, rodada 2, está feita** (29/11).
+
+Com isso, o desenho do setup está completo para a v0.5. O que vier depois nasce do uso.

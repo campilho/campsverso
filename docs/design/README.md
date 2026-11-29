@@ -279,6 +279,14 @@ O pedido de 29/11: a tela de setup, para quem baixa o Campsverso do GitHub e que
   - a confirmação do mundo novo: o que acontece, o que vai junto, quando, e digitar o nome do mundo;
   - a aba O mundo: o atual, o agendado, a demonstração e o arquivo.
 
+- **A biblioteca de avatares, rodada 2 (29/11, página 13):**
+  - o corpo com cintura e três alturas;
+  - seis penteados novos e duas cores;
+  - seis roupas de cima, três de baixo, a bota e o chinelo;
+  - seis acessórios.
+
+  Seis pessoas de amostra vestem tudo, em 13 poses e na sala. O editor da página 12 já mostra as peças novas. As folhas de hoje não mudaram nenhum pixel.
+
   O setup entra depois do fechamento da v0.4, provavelmente na v0.5.
 
 ## O estúdio (depois do escritório)
