@@ -121,7 +121,7 @@ campsverso/
     custos/                   # tempo e tokens por marco (make sessoes) e os créditos de API (creditos.csv), só números
     arena/                    # os relatórios da arena (make arena-report), um por data (ADR-0061); o gabarito e os controles do juiz (ADR-0070); a calibração do revisor (ADR-0083)
     versoes/                  # notas de cada versão (v0.1.0, v0.2.0)
-    imagens/                  # um print de cada versão, para o README
+    imagens/                  # um print de cada versão e, desde o M28, de cada marco (o índice no README dela); o mais novo vai na capa
   tests/
     e2e/                      # resistência, determinismo, replay, recuperação
     support/                  # campsverso_testkit: mundos e roteiros para testes (ADR-0040)

@@ -2,7 +2,9 @@
 
 [![check](https://github.com/campilho/campsverso/actions/workflows/check.yml/badge.svg)](https://github.com/campilho/campsverso/actions/workflows/check.yml)
 
-Plataforma de simulação orientada a eventos para agentes autônomos que vivem em mundos 2D. Os avatares podem ser controlados por humanos, por scripts e, a partir da v0.2, por LLMs.
+Plataforma de simulação orientada a eventos para agentes autônomos que vivem em mundos 2D. Os avatares podem ser controlados por humanos, por scripts e, a partir da v0.2, por LLMs. Na v0.4, os LLMs trabalham num escritório e programam o próprio Campsverso: pegam os pedidos do quadro, abrem PRs no GitHub, e o escritório troca sozinho para a versão nova quando o humano mescla.
+
+![O escritório do Campsverso às 09:45 de uma segunda-feira, na planta da reforma: o Tiago e o Kenji programando nos cubículos, os robôs na bancada, o gerente Camps diante do quadro de cortiça e, à direita, o quadro dos pedidos e a conversa em que cada dev avisa o pedido que pegou](docs/imagens/v0.4-m28-escritorio-reforma.png)
 
 Cada mundo é um **cartucho** (fazenda, estúdio, vilarejo…) rodando sobre um **kernel** genérico. O kernel conhece a "física" de um mundo simulado: tempo, espaço, entidades, itens, necessidades, ações e regras. Isso inclui **regras ocultas**, que os agentes precisam descobrir observando o mundo.
 
@@ -71,7 +73,7 @@ A pergunta: **num mundo maior, com estações, encomendas e regras escondidas em
 
 ## Em curso: v0.4.0 — O escritório que constrói a si mesmo
 
-Um escritório de programação com um único dev no começo, cujo trabalho é melhorar o próprio Campsverso: ele recebe tickets de nós, abre PRs, espera o CI, e quando um PR é mesclado o mundo reinicia na versão que ele mesmo escreveu. É o primeiro cartucho com efeitos externos. A ideia está em [ideia-escritorio-que-se-constroi.md](docs/planos/ideia-escritorio-que-se-constroi.md) e a direção na [ADR-0055](docs/decisoes/0055-a-v0-3-e-o-escritorio-que-se-constroi.md); a ordem (o escritório na v0.4, o estúdio na v0.5) está na [ADR-0064](docs/decisoes/0064-a-v0-3-e-a-fazenda-sofisticada.md). O [plano macro](docs/planos/v0.4-macro.md) (ADR-0077) começa direto no escritório, na vista de cima com arte LPC e em tempo real. O dev é sempre um LLM, e o humano entra no mundo como o gerente, para falar com ele e escrever os pedidos no quadro. Não há corridas: cada marco termina com o dev criando uma ferramenta que ele vai usar no marco seguinte, e cada marco lhe dá uma ferramenta nova, da API com o nosso harness ao Claude Code, ao Codex e ao Antigravity, a um computador só dele e a um telefone para falar com a gente.
+Um escritório de programação cujo trabalho é melhorar o próprio Campsverso: os devs recebem pedidos de nós, abrem PRs, esperam o CI, e quando um PR é mesclado o escritório vivo troca sozinho para a versão que eles mesmos escreveram. Hoje são dois devs: o Tiago, com o Claude Opus no Claude Code, e o Kenji, com o GPT-6.2 Astra no Codex. A Lívia, com o Gemini no Antigravity, chega no M28. É o primeiro cartucho com efeitos externos. A ideia está em [ideia-escritorio-que-se-constroi.md](docs/planos/ideia-escritorio-que-se-constroi.md) e a direção na [ADR-0055](docs/decisoes/0055-a-v0-3-e-o-escritorio-que-se-constroi.md); a ordem (o escritório na v0.4, o estúdio na v0.5) está na [ADR-0064](docs/decisoes/0064-a-v0-3-e-a-fazenda-sofisticada.md). O [plano macro](docs/planos/v0.4-macro.md) (ADR-0077) começa direto no escritório, na vista de cima com arte LPC e em tempo real. O dev é sempre um LLM, e o humano entra no mundo como o gerente, para falar com ele e escrever os pedidos no quadro. Não há corridas: cada marco termina com o dev criando uma ferramenta que ele vai usar no marco seguinte, e cada marco lhe dá uma ferramenta nova, da API com o nosso harness ao Claude Code, ao Codex e ao Antigravity, a um computador só dele e a um telefone para falar com a gente.
 
 | Marco | Entrega | Situação |
 |---|---|---|
@@ -80,7 +82,11 @@ Um escritório de programação com um único dev no começo, cujo trabalho é m
 | M25: o ciclo fecha | o PR aberto pelo dev e mesclado só pelo humano, o revisor de outra família, o auto-update do escritório vivo, o briefing como a segunda criação, a convocação fora do expediente, a tela retrô e a luz | concluído em 21/nov/2026 ([plano](docs/planos/m25-o-ciclo-fecha.md), ADR-0083, ADR-0086, ADR-0087, ADR-0088) |
 | M26: o Claude Code | as mãos do dev: o nosso harness ou o Claude Code, escolhidos na prancheta com o modelo; o cercado e a porta das mãos; a comparação das duas mãos; acompanhar o dev pela tela da sessão; e o conector do Codex como a criação | concluído em 22/nov/2026 ([plano](docs/planos/m26-o-claude-code.md), ADR-0089, ADR-0090, ADR-0091) |
 | As telas do Claude Design | o gerente Camps, de blazer, e o dev Tiago; o monitor maior com o relógio de 7 segmentos e os retratos; as fichas quadradas e a ficha aberta; a tela do dev em fósforo verde; o menu, os comandos e os créditos; a fila | feito ([plano](docs/planos/as-telas-do-claude-design.md), ADR-0092) |
-| M27 a M30 | o Codex e o Antigravity, o computador do dev, o telefone e o fechamento | a seguir ([plano macro](docs/planos/v0.4-macro.md)) |
+| M27: o Codex e o Kenji | a porta das mãos em três línguas e o Codex; o Kenji, o segundo dev, e qualquer dev com qualquer sistema; o "Para quem" e o "Para todos" na prancheta; a conversa com ações; a rede fechada das mãos; arquivar o pedido; a comparação entre sistemas; e a receita do computador do dev como a criação, o primeiro "Para todos" de verdade | concluído em 28/nov/2026 ([plano](docs/planos/m27-o-codex-e-o-antigravity.md), ADR-0093, ADR-0095, [a comparação](docs/arena/m27-os-sistemas.md)) |
+| M28: o computador do dev | um computador só de cada dev, um contêiner do Docker sem internet, com o repositório, as ferramentas da receita e as sessões dos harnesses; a reforma do escritório; a Lívia e o Antigravity; o mundo 04 com os três devs; e o telefone sem a linha como a criação | em curso ([plano](docs/planos/m28-o-computador-do-dev.md), ADR-0096, ADR-0097) |
+| M29 e M30 | o telefone, para o dev falar com a gente fora do mundo, e o fechamento | a seguir ([plano macro](docs/planos/v0.4-macro.md)) |
+
+![O escritório reformado às 19:20, com as luminárias acesas pelo temporizador: a janela com São Paulo à noite, o abajur aceso na sala de TV, a sala de reuniões atrás do vidro e o vigia na entrada](docs/imagens/v0.4-m28-escritorio-noite.png)
 
 ## Como funciona
 
@@ -97,6 +103,12 @@ flowchart LR
     nats -- "foto ou delta" --> runner["Controladores<br/>scripts, ajudantes, replay e a mente (LLM)"]
     runner -- "propõe ações" --> nats
     runner -- "pela ModelPort, medida e gravada" --> api[("API da Anthropic<br/>e OpenRouter")]
+    runner -- "as mãos do dev (HandsPort)" --> maos["Mãos<br/>o nosso harness, o Claude Code ou o Codex"]
+    maos -- "docker exec" --> pc[("Computador do dev<br/>um contêiner sem internet")]
+    nats -- "a entrega" --> codehost["Codehost"]
+    codehost -- "abre o PR" --> gh[("GitHub")]
+    gh -- "o PR mesclado e o CI verde" --> supervisor["Supervisor<br/>o escritório vivo"]
+    supervisor -. "testa numa cópia e troca a versão" .-> kernel
     nats -- "tudo" --> arquivador["Arquivador"] --> arquivo[("Arquivo JSONL")]
     nats -- "estado e eventos" --> gateway["Gateway"]
     gateway -- "comandos do humano" --> nats
@@ -110,6 +122,8 @@ flowchart LR
 - **A arena roda o mesmo kernel, a mesma mente e a mesma porta de modelo em processo,** sem barramento: o mundo espera cada resposta do modelo, e cada corrida tem o seu teto de custo (ADR-0061).
 - **A economia e o clima são bibliotecas** (`libs/economy`, `libs/climate`) que cada cartucho escolhe usar; o kernel não as importa (ADR-0069).
 - **Vários avatares:** os ajudantes da Morada do Sol entram e saem do mundo, cada um com o seu script, e cada avatar vê só o que está à volta dele (ADR-0072).
+- **O escritório tem efeitos fora do mundo** (v0.4). A entrega do dev vira um PR no GitHub pelo `codehost`, e só o humano mescla. O `supervisor` testa a versão nova numa cópia, troca o escritório vivo quando o CI fica verde e volta atrás se ela falhar (ADR-0083).
+- **As mãos do dev ficam atrás de uma porta** (ADR-0089): o nosso harness, o Claude Code ou o Codex, com as chaves de API sempre no Mac. Desde o M28, cada dev programa num computador só dele, um contêiner do Docker sem internet, que liga quando o dev chega e desliga quando ele vai embora (ADR-0096).
 
 ## Como começar
 
@@ -123,6 +137,8 @@ make sandbox MUNDO=farm-boavista-01 # o mesmo, na Fazenda Boa Vista
 make sandbox MENTE=camps            # o LLM assume o Camps (precisa de ANTHROPIC_API_KEY no .env)
 make sandbox MUNDO=farm-morada-do-sol-01  # a Fazenda Morada do Sol (v0.3), com a névoa, a noite e a lanterna
 make jogar   # o sandbox de quem joga: começa pausado e a tela do jogador assume o Camps; RETOMAR=data/sandbox/<pasta> continua
+make sandbox MUNDO=office-campsverso-demo  # o escritório a 72×, na planta da reforma: o Tiago e o Kenji com o dev-script
+make escritorio     # o escritório vivo, em tempo real, sob o supervisor; entre como o gerente em http://127.0.0.1:8765/?assumir=1
 make run     # o mundo oficial: NATS, kernel, percepção, fazendeiro-script, arquivador, gateway e guarda de orçamento
 make stop    # derruba o NATS
 make ui      # a UI em modo desenvolvimento (Vite), ligada ao gateway do run ou do sandbox
