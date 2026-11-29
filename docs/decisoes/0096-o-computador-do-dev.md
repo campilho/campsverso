@@ -136,6 +136,8 @@ O usuário aprovou, de manhã, o push do M28 até ali, o mundo 04 na planta da r
     - **O passo da oficina e quem trabalha na mesa** mostram mais e vêm antes.
 
     Os dois quadros saem da ferramenta da arte (`dev_desk`), a partir do quadro com código da folha do Claude Design, que não muda. *Por quê:* é um estado a mais de uma peça que já existe, nas cores dela; um gabinete novo na mesa pediria arte nova, e a sessão do Claude Design já está na v0.5.
+22. **A linha das pessoas no painel do monitor maior encolhe em degraus** até caber: duas linhas de chips compactos, com o nome e o que fazem; depois o que fazem só no ícone; depois os robôs só no rosto. Com os três devs, o gerente e os dois robôs, ela pedia 1.093 px e tinha 501 a 1440 px. *Por quê:* o chip do último dev saía cortado, e a linha rolava escondida.
+23. **Os robôs no Antigravity vêm do `/mcp` da porta das mãos,** como no Codex: o `mcp_config.json` da casa do `agy` aponta o servidor `oficina` para lá, com a chave da sessão no `Authorization`. O `agy` oferece ao modelo uma ferramenta só, o `call_mcp_tool`, com o servidor, a ferramenta e os argumentos. O ensaio grátis no computador chamou o testador, e a bancada viu a chamada. *Por quê:* a Lívia faz a criação do M28 com os outros dois, e o robô dela precisa aparecer na bancada.
 
 ## Como ficou até aqui (29/nov, à noite)
 
@@ -150,7 +152,9 @@ O usuário aprovou, de manhã, o push do M28 até ali, o mundo 04 na planta da r
   - o computador que desliga quando o dev vai embora;
   - a Lívia, o mundo 04 e o `make mundo-novo`;
   - as provas pagas;
-  - o computador da mesa na tela (decisão 21).
+  - o computador da mesa na tela (decisão 21);
+  - a linha das pessoas com os três devs (decisão 22) e os robôs no Antigravity (decisão 23);
+  - o ensaio do nascimento do mundo 04, numa cópia da memória do 03: 23.435 lembranças do Tiago e 23.430 do Kenji, com a data de cada uma igual, e a segunda cópia recusada.
 - **Falta:**
   - o mundo 04 subir, com a memória que passa;
   - o dia do escritório vivo;

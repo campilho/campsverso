@@ -28,6 +28,13 @@ def test_o_pedido_do_codex_gravado_no_ensaio_passa_inteiro() -> None:
     assert openai(body) == []
 
 
+def test_o_pedido_do_antigravity_gravado_no_ensaio_passa_inteiro() -> None:
+    body = _fixture("pedido-antigravity.json")
+    names = {f["name"] for t in body["tools"] for f in t.get("functionDeclarations", [])}
+    assert {"run_command", "call_mcp_tool"} <= names  # os robôs pelo `/mcp` da porta (29/nov)
+    assert gemini(body) == []
+
+
 # ------------------------------------------------------------------ a Anthropic
 
 CUSTOM = {"name": "Bash", "description": "roda", "input_schema": {"type": "object"}}

@@ -1,0 +1,721 @@
+{
+ "contents": [
+  {
+   "parts": [
+    {
+     "text": "…"
+    }
+   ],
+   "role": "user"
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "args": {
+       "CommandLine": "…",
+       "WaitMsBeforeAsync": 0,
+       "toolSummary": "escreve o ensaio.txt e o mostra"
+      },
+      "id": "0f9cee19-0a39-430d-8f39-2200f276892d",
+      "name": "run_command"
+     },
+     "thoughtSignature": "c2tpcF90aG91Z2h0X3NpZ25hdHVyZV92YWxpZGF0b3I="
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "parts": [
+    {
+     "functionResponse": {
+      "id": "0f9cee19-0a39-430d-8f39-2200f276892d",
+      "name": "run_command",
+      "response": {
+       "output": "…"
+      }
+     }
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "args": {
+       "Arguments": {
+        "argumentos": [
+         "ensaio.txt"
+        ],
+        "nome": "testador"
+       },
+       "ServerName": "oficina",
+       "ToolName": "chamar_robo"
+      },
+      "id": "70e669fc-9531-4ac0-b1b1-7fe6d8e2b11f",
+      "name": "call_mcp_tool"
+     },
+     "thoughtSignature": "c2tpcF90aG91Z2h0X3NpZ25hdHVyZV92YWxpZGF0b3I="
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "parts": [
+    {
+     "functionResponse": {
+      "id": "70e669fc-9531-4ac0-b1b1-7fe6d8e2b11f",
+      "name": "call_mcp_tool",
+      "response": {
+       "output": "…"
+      }
+     }
+    }
+   ],
+   "role": "model"
+  }
+ ],
+ "generationConfig": {
+  "maxOutputTokens": 65536,
+  "thinkingConfig": {
+   "includeThoughts": true,
+   "thinkingLevel": "MEDIUM"
+  }
+ },
+ "systemInstruction": {
+  "parts": [
+   {
+    "text": "…"
+   }
+  ],
+  "role": "user"
+ },
+ "tools": [
+  {
+   "functionDeclarations": [
+    {
+     "description": "…",
+     "name": "read_file",
+     "parametersJsonSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+       "ByteOffset": {
+        "description": "…",
+        "type": "integer"
+       },
+       "EndLine": {
+        "description": "…",
+        "type": "integer"
+       },
+       "Path": {
+        "description": "The absolute path of the file to read.",
+        "type": "string"
+       },
+       "StartLine": {
+        "description": "…",
+        "type": "integer"
+       }
+      },
+      "required": [
+       "Path"
+      ],
+      "type": "object"
+     }
+    },
+    {
+     "description": "…",
+     "name": "run_command",
+     "parametersJsonSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+       "CommandLine": {
+        "description": "The exact command line string to execute.",
+        "type": "string"
+       },
+       "IsDaemon": {
+        "description": "…",
+        "type": "boolean"
+       },
+       "WaitMsBeforeAsync": {
+        "description": "…",
+        "type": "integer"
+       },
+       "toolSummary": {
+        "description": "…",
+        "type": "string"
+       }
+      },
+      "required": [
+       "CommandLine",
+       "toolSummary",
+       "WaitMsBeforeAsync"
+      ],
+      "type": "object"
+     }
+    },
+    {
+     "description": "…",
+     "name": "manage_task",
+     "parametersJsonSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+       "Action": {
+        "description": "…",
+        "enum": [
+         "list",
+         "kill",
+         "status",
+         "send_input"
+        ],
+        "type": "string"
+       },
+       "Input": {
+        "description": "…",
+        "type": "string"
+       },
+       "TaskId": {
+        "description": "…",
+        "type": "string"
+       }
+      },
+      "required": [
+       "Action"
+      ],
+      "type": "object"
+     }
+    },
+    {
+     "description": "…",
+     "name": "send_message",
+     "parametersJsonSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+       "Message": {
+        "description": "Content of the message.",
+        "minLength": 1,
+        "type": "string"
+       },
+       "Recipient": {
+        "description": "Conversation ID of the agent to message.",
+        "minLength": 1,
+        "type": "string"
+       }
+      },
+      "required": [
+       "Recipient",
+       "Message"
+      ],
+      "type": "object"
+     }
+    },
+    {
+     "description": "…",
+     "name": "schedule",
+     "parametersJsonSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+       "CronExpression": {
+        "description": "…",
+        "type": "string"
+       },
+       "DurationSeconds": {
+        "description": "…",
+        "type": "integer"
+       },
+       "ExactTiming": {
+        "description": "…",
+        "type": "boolean"
+       },
+       "IsDaemon": {
+        "description": "…",
+        "type": "boolean"
+       },
+       "MaxIterations": {
+        "description": "…",
+        "type": "integer"
+       },
+       "Prompt": {
+        "description": "…",
+        "type": "string"
+       },
+       "TimerCondition": {
+        "description": "…",
+        "type": "string"
+       }
+      },
+      "required": [
+       "Prompt"
+      ],
+      "type": "object"
+     }
+    },
+    {
+     "description": "…",
+     "name": "invoke_subagent",
+     "parametersJsonSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+       "Model": {
+        "description": "…",
+        "enum": [
+         "inherit",
+         "flash_lite",
+         "flash",
+         "pro"
+        ],
+        "type": "string"
+       },
+       "Prompt": {
+        "description": "…",
+        "type": "string"
+       },
+       "Role": {
+        "description": "…",
+        "type": "string"
+       },
+       "TypeName": {
+        "description": "Type name of the subagent to invoke.",
+        "type": "string"
+       },
+       "Workspace": {
+        "description": "…",
+        "type": "string"
+       }
+      },
+      "required": [
+       "TypeName",
+       "Role",
+       "Prompt"
+      ],
+      "type": "object"
+     }
+    },
+    {
+     "description": "…",
+     "name": "define_subagent",
+     "parametersJsonSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+       "Description": {
+        "description": "…",
+        "minLength": 1,
+        "type": "string"
+       },
+       "EnableMCPTools": {
+        "description": "Grant access to MCP tools.",
+        "type": "boolean"
+       },
+       "EnableSubagentTools": {
+        "description": "…",
+        "type": "boolean"
+       },
+       "EnableWriteTools": {
+        "description": "…",
+        "type": "boolean"
+       },
+       "Name": {
+        "description": "Unique name used to invoke the subagent.",
+        "minLength": 1,
+        "type": "string"
+       },
+       "SystemPrompt": {
+        "description": "System prompt for the subagent.",
+        "minLength": 1,
+        "type": "string"
+       }
+      },
+      "required": [
+       "Name",
+       "Description",
+       "SystemPrompt"
+      ],
+      "type": "object"
+     }
+    },
+    {
+     "description": "…",
+     "name": "manage_subagents",
+     "parametersJsonSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+       "Action": {
+        "description": "…",
+        "enum": [
+         "list",
+         "kill",
+         "kill_all"
+        ],
+        "type": "string"
+       },
+       "ConversationIds": {
+        "description": "Subagents to kill. Required for 'kill'.",
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "Action"
+      ],
+      "type": "object"
+     }
+    },
+    {
+     "description": "…",
+     "name": "write_file",
+     "parametersJsonSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+       "Append": {
+        "description": "…",
+        "type": "boolean"
+       },
+       "ArtifactMetadata": {
+        "additionalProperties": false,
+        "description": "…",
+        "properties": {
+         "RequestFeedback": {
+          "description": "…",
+          "type": "boolean"
+         },
+         "Summary": {
+          "description": "…",
+          "type": "string"
+         },
+         "UserFacing": {
+          "description": "…",
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "Summary",
+         "UserFacing",
+         "RequestFeedback"
+        ],
+        "type": "object"
+       },
+       "Content": {
+        "description": "The full contents to write to the file.",
+        "type": "string"
+       },
+       "Overwrite": {
+        "description": "…",
+        "type": "boolean"
+       },
+       "Path": {
+        "description": "The absolute path of the file to create.",
+        "minLength": 1,
+        "type": "string"
+       }
+      },
+      "required": [
+       "Path",
+       "Content"
+      ],
+      "type": "object"
+     }
+    },
+    {
+     "description": "…",
+     "name": "edit_file",
+     "parametersJsonSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+       "ArtifactMetadata": {
+        "additionalProperties": false,
+        "description": "…",
+        "properties": {
+         "RequestFeedback": {
+          "description": "…",
+          "type": "boolean"
+         },
+         "Summary": {
+          "description": "…",
+          "type": "string"
+         },
+         "UserFacing": {
+          "description": "…",
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "Summary",
+         "UserFacing",
+         "RequestFeedback"
+        ],
+        "type": "object"
+       },
+       "Path": {
+        "description": "The absolute path of the file to modify.",
+        "minLength": 1,
+        "type": "string"
+       },
+       "Replacement": {
+        "description": "…",
+        "type": "string"
+       },
+       "Target": {
+        "description": "…",
+        "minLength": 1,
+        "type": "string"
+       }
+      },
+      "required": [
+       "Path",
+       "Target",
+       "Replacement"
+      ],
+      "type": "object"
+     }
+    },
+    {
+     "description": "…",
+     "name": "search_web",
+     "parametersJsonSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+       "domain": {
+        "description": "…",
+        "type": "string"
+       },
+       "query": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "query"
+      ],
+      "type": "object"
+     }
+    },
+    {
+     "description": "…",
+     "name": "run_workflow",
+     "parametersJsonSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+       "Args": {
+        "description": "…",
+        "type": "object"
+       },
+       "Cwd": {
+        "description": "…",
+        "type": "string"
+       },
+       "Description": {
+        "description": "Brief summary of the workflow goal.",
+        "type": "string"
+       },
+       "Script": {
+        "description": "…",
+        "type": "string"
+       },
+       "ScriptPath": {
+        "description": "…",
+        "type": "string"
+       },
+       "WaitMsBeforeAsync": {
+        "description": "…",
+        "type": "integer"
+       }
+      },
+      "type": "object"
+     }
+    },
+    {
+     "description": "…",
+     "name": "swarm",
+     "parametersJsonSchema": {
+      "properties": {
+       "action": {
+        "description": "…",
+        "enum": [
+         "status",
+         "models",
+         "add",
+         "model",
+         "kill",
+         "title"
+        ],
+        "type": "string"
+       },
+       "all": {
+        "description": "…",
+        "type": "boolean"
+       },
+       "brief": {
+        "description": "…",
+        "type": "string"
+       },
+       "fork": {
+        "description": "…",
+        "type": "string"
+       },
+       "model": {
+        "description": "…",
+        "type": "string"
+       },
+       "n": {
+        "description": "…",
+        "minimum": 1,
+        "type": "integer"
+       },
+       "name": {
+        "description": "…",
+        "type": "string"
+       },
+       "tasks": {
+        "description": "…",
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       "title": {
+        "description": "A short title for the swarm, for the UI.",
+        "type": "string"
+       },
+       "workspace": {
+        "description": "…",
+        "enum": [
+         "inherit",
+         "share",
+         "branch"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [
+       "action"
+      ],
+      "type": "object"
+     }
+    },
+    {
+     "description": "…",
+     "name": "ask_question",
+     "parametersJsonSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+       "questions": {
+        "items": {
+         "additionalProperties": false,
+         "properties": {
+          "is_multi_select": {
+           "description": "Whether the user can select several options.",
+           "type": "boolean"
+          },
+          "options": {
+           "description": "…",
+           "items": {
+            "type": "string"
+           },
+           "minItems": 2,
+           "type": "array"
+          },
+          "question": {
+           "description": "…",
+           "minLength": 1,
+           "type": "string"
+          }
+         },
+         "required": [
+          "question",
+          "options"
+         ],
+         "type": "object"
+        },
+        "minItems": 1,
+        "type": "array"
+       }
+      },
+      "required": [
+       "questions"
+      ],
+      "type": "object"
+     }
+    },
+    {
+     "description": "…",
+     "name": "call_mcp_tool",
+     "parametersJsonSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+       "Arguments": {
+        "description": "Arguments to pass to the tool."
+       },
+       "ServerName": {
+        "description": "Name of the MCP server.",
+        "type": "string"
+       },
+       "ToolName": {
+        "description": "Name of the tool to call.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "ServerName",
+       "ToolName",
+       "Arguments"
+      ],
+      "type": "object"
+     }
+    },
+    {
+     "description": "…",
+     "name": "list_resources",
+     "parametersJsonSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+       "ServerName": {
+        "description": "…",
+        "minLength": 1,
+        "type": "string"
+       }
+      },
+      "required": [
+       "ServerName"
+      ],
+      "type": "object"
+     }
+    },
+    {
+     "description": "Retrieves a specified resource's contents.",
+     "name": "read_resource",
+     "parametersJsonSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+       "ServerName": {
+        "description": "Name of the server to read the resource from.",
+        "type": "string"
+       },
+       "Uri": {
+        "description": "Unique identifier for the resource.",
+        "type": "string"
+       }
+      },
+      "type": "object"
+     }
+    }
+   ]
+  }
+ ]
+}

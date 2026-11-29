@@ -32,6 +32,7 @@ Cada linha é um objeto com o campo `event`, que dá o tipo, e o corpo numa chav
 - **A saída das ferramentas de arquivo** não traz o conteúdo: o `read_file` diz `1 lines, 9 bytes`, e o `write_file` e o `edit_file`, nada.
 - **Os tokens:** o `input_tokens` não conta o cache (`cache_read_tokens`), o `output_tokens` já conta o pensamento (`thinking_tokens`), e o `total_tokens` é a entrada mais a saída.
 - **O modelo:** com `--model gemini-4-neon-high`, o `agy` pede o `gemini-4-neon` no `streamGenerateContent` do `GOOGLE_GEMINI_BASE_URL`, com o `thinkingLevel` `HIGH`, e a chave no `x-goog-api-key`. O `--model gemini-4-neon --effort high` dá o mesmo pedido.
+- **Os servidores MCP** (o ensaio de 29/nov, no computador): com o `~/.gemini/config/mcp_config.json`, o modelo passa a ver o `call_mcp_tool` (com o `ServerName`, o `ToolName` e os `Arguments`), o `list_resources` e o `read_resource`, e o passo da chamada se chama `call_mcp_tool`. O servidor de HTTP aceita `url` e `headers`.
 - **O cercado:** o `agy` roda um servidor de linguagem dentro dele, numa porta local que ele mesmo escolhe, e roda cada comando num terminal novo (o `/dev/ptmx`). Ele também tenta mandar telemetria ao Google, que o cercado barra.
 
 ## O que ainda não confere

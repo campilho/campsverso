@@ -6,3 +6,4 @@ O teste da alfândega (`libs/adapters/tests/test_hands_customs.py`) confere que 
 
 - `pedido-claude_code.json`: o Claude Code do SDK fixado no `uv.lock`, na língua da Anthropic.
 - `pedido-codex.json`: o Codex 0.171.0 do `make tools-maos`, na língua da OpenAI (a Responses API), no modo código.
+- `pedido-antigravity.json`: o Antigravity 1.5.14 do `make tools-maos`, no computador do dev (`make ensaio-maos SO=antigravity COMPUTADOR=1`, 29/nov), na língua do Gemini, com o `call_mcp_tool` dos robôs.

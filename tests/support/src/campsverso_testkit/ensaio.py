@@ -71,7 +71,7 @@ from campsverso_ports import (
 REPO = Path(__file__).resolve().parents[4]
 HARNESSES = ("claude_code", "codex")
 INSIDE_ONLY = ("antigravity",)  # os que só rodam no computador do dev (ADR-0096)
-ROBOTLESS = ("antigravity",)  # sem a rota dos robôs: o ensaio não pede o testador
+ROBOTLESS: tuple[str, ...] = ()  # os harnesses sem a rota dos robôs: o ensaio não pede o testador
 UPSTREAM = "http://modelo-falso"
 LIMIT_SECONDS = 240
 
@@ -324,6 +324,14 @@ async def antigravity(
                 CommandLine=AGY_COMMAND,
                 toolSummary="escreve o ensaio.txt e o mostra",
                 WaitMsBeforeAsync=0,
+            ),
+            # Os robôs pelo `/mcp` da porta (o `mcp_config.json` da casa do `agy`): o `agy` dá ao
+            # modelo uma ferramenta só, com o servidor, a ferramenta e os argumentos.
+            gemini_call(
+                "call_mcp_tool",
+                ServerName="oficina",
+                ToolName="chamar_robo",
+                Arguments={"nome": "testador", "argumentos": ["ensaio.txt"]},
             ),
             gemini_text("Pronto: o ensaio.txt está no espaço."),
         ]

@@ -268,6 +268,17 @@ def test_o_ambiente_tem_so_a_chave_da_sessao_e_a_casa_no_espaco(
     assert home.is_relative_to(space.root)
     settings = home / ".gemini" / "antigravity-cli" / "settings.json"
     assert json.loads(settings.read_text(encoding="utf-8")) == {"modelProvider": "gemini"}
+    # As ferramentas do mundo pelo `/mcp` da porta, com a chave da sessão (ADR-0096): o `agy` as
+    # oferece ao modelo pelo `call_mcp_tool` (o ensaio de 29/nov).
+    servers = json.loads((home / ".gemini" / "config" / "mcp_config.json").read_text("utf-8"))
+    assert servers == {
+        "mcpServers": {
+            "oficina": {
+                "url": seen["GOOGLE_GEMINI_BASE_URL"].rstrip("/") + "/mcp",
+                "headers": {"Authorization": f"Bearer {secrets['GEMINI_API_KEY']}"},
+            }
+        }
+    }
 
 
 def test_a_conversa_fica_num_arquivo_fora_do_espaco(space: Space, kit: Kit) -> None:

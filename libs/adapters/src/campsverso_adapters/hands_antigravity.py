@@ -19,6 +19,10 @@ sem interface, o que pediria aprovação seria negado em silêncio, e a cerca é
 
 O `agy` roda um servidor de linguagem dentro dele e conversa com ele por uma porta local que ele
 mesmo escolhe: o cercado precisa deixá-lo abrir e chamar portas locais (o ensaio de 23/nov).
+
+**As ferramentas do mundo** (chamar um robô, anotar) vêm do `/mcp` da porta das mãos, como no
+Codex (ADR-0093, decisão 18): o `mcp_config.json` da casa dele aponta um servidor de HTTP para lá,
+com a chave da sessão no `Authorization` (ADR-0096; o `futuro.md`, 29/nov).
 """
 
 import json
@@ -32,7 +36,7 @@ from typing import Any, cast
 
 from campsverso_adapters.hands_dialects import GeminiDialect
 from campsverso_adapters.hands_fence import resolve_program
-from campsverso_adapters.hands_gate import Dialect, HandsGate
+from campsverso_adapters.hands_gate import MCP_PATH, Dialect, HandsGate
 from campsverso_adapters.hands_process import (
     MAX_SUMMARY,
     Outcome,
@@ -42,6 +46,7 @@ from campsverso_adapters.hands_process import (
     first_line,
     relative,
 )
+from campsverso_adapters.hands_world_tools import SERVER
 from campsverso_ports import HandsJob, HandsStep, note_of
 
 HARNESS = "antigravity"
@@ -51,6 +56,8 @@ SLUG_EFFORTS = {"low": "low", "medium": "medium", "high": "high", "xhigh": "xhig
 # O briefing vai como um argumento: abaixo do limite de um argumento no Linux (128 KiB).
 MAX_PROMPT_BYTES = 120 * 1024
 SETTINGS = Path(".gemini") / "antigravity-cli" / "settings.json"
+# Os servidores MCP do `agy`, na casa dele (a documentação que vem dentro do 1.5.14).
+MCP_CONFIG = Path(".gemini") / "config" / "mcp_config.json"
 # Os estados de um passo que acabou: o `DONE` e, na ferramenta que falha, o `ERROR`.
 ENDED = ("DONE", "ERROR")
 # A saída de um `run_command`: o código de saída, ou o motivo de o comando nem rodar.
@@ -96,6 +103,16 @@ def api_model(slug: str) -> str:
     """O modelo da API por trás de um slug, sem o esforço: o nome da tabela de preços."""
     head, _, tail = slug.rpartition("-")
     return head if head and tail in SLUG_EFFORTS.values() else slug
+
+
+def mcp_config(gate_url: str, token: str) -> str:
+    """O `mcp_config.json` da sessão: as ferramentas do mundo no `/mcp` da porta das mãos, pelo
+    HTTP, com a chave da sessão, que só vale na porta enquanto a sessão dura."""
+    server = {
+        "url": gate_url.rstrip("/") + MCP_PATH,
+        "headers": {"Authorization": f"Bearer {token}"},
+    }
+    return json.dumps({"mcpServers": {SERVER: server}}, indent=2)
 
 
 def _mapping(value: object) -> Mapping[str, Any]:
@@ -254,7 +271,10 @@ class AntigravityHands(ProcessHands):
     ) -> tuple[dict[str, str], dict[str, str]]:
         # A chave da sessão, que só vale na porta, e o endereço da porta.
         variables = {"GEMINI_API_KEY": gate.token, "GOOGLE_GEMINI_BASE_URL": gate.url}
-        return variables, {str(SETTINGS): json.dumps({"modelProvider": "gemini"}, indent=2)}
+        return variables, {
+            str(SETTINGS): json.dumps({"modelProvider": "gemini"}, indent=2),
+            str(MCP_CONFIG): mcp_config(gate.url, gate.token),
+        }
 
     def stream(self, root: PurePath) -> Stream:
         return AntigravityStream(root)
