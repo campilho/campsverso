@@ -18,10 +18,10 @@ Pedido do usuário em 29/11: uma tela de setup para quem baixa o Campsverso do G
 ## Onde ver
 
 - **O canvas:**
-  - a página 11, "o setup do escritório", com 14 quadros;
+  - a página 11, "o setup do escritório", com 20 quadros: o instalador inteiro, os erros e o convite;
   - a página 12, "o editor de personagens", com 8 quadros: o editor em detalhe.
 - **As imagens:** [setup/](setup/), com um `.webp` por quadro:
-  - de `00-mapa` a `13-configurar`, o setup;
+  - de `00-mapa` a `19-erro-instalando`, o setup;
   - de `20-editor-mapa` a `27-editor-previa`, o editor.
 - **As peças novas de avatar:** estão em [escritorio-arte/escritorio-arte.html](escritorio-arte/escritorio-arte.html).
   - Os arquivos do motor são `04-personagens.js` e `04b-retratos.js`, mais as amostras do editor em `08-setup.js`.
@@ -36,6 +36,7 @@ Pedido do usuário em 29/11: uma tela de setup para quem baixa o Campsverso do G
 | `/` | todos | o escritório; o visitante assiste, e para assumir o gerente é preciso entrar |
 | `/entrar` | dono e gerente | usuário e senha, com o botão "Só assistir" |
 | `/configurar` | só o dono | o painel, com as mesmas seções do assistente em abas, mais "Os usuários" e "O mundo" |
+| `/convite/<token>` | o gerente convidado | cria a conta e entra; com o convite vencido ou usado, avisa e oferece "Só assistir" e "Entrar" |
 
 **O fluxo da primeira vez:**
 1. `make escritorio` sobe sem conta de dono.
@@ -92,10 +93,18 @@ As peças estão em `ui/gerador/setup.py` da sessão de arte, como funções peq
 | 5 | **O elenco** | "Começar com": o elenco do Campsverso ou o meu; as quatro mesas sobre a planta; um cartão por pessoa (a mente, as mãos, a mesa) com Editar; "+ Novo personagem" abre o editor (§4); a dica com as regras do elenco | o `cast` do cenário e `minds.<dev>` do mundo (`model`, `hands`, `hands_model`, `effort`, `memory`) |
 | 6 | **O expediente** | uma grade 2 × 2 de cartões do mesmo tamanho. Em cima: o expediente do escritório (os dias, o horário, o almoço e onde, a luz) e os horários de cada dev, por cima do expediente. Embaixo: fora do expediente (a convocação, a janela, a chegada e o teto) e os feriados (o calendário do mês com a legenda, o próximo, importar os nacionais, os de SP e os do escritório). A lista completa dos feriados fica no painel. | `office.schedule.*`, `lights.acende`/`apaga`, `on_call.*`, `holidays`; o horário por dev é novo (`cast[].schedule`?) |
 | 7 | **O orçamento e o código** | os tetos por dia, por pedido e no total, e no teto, desligar a mente ou pausar o mundo, numa linha; onde os devs entregam (o depósito ou o PR no GitHub, com o repositório, o prefixo dos ramos, o App, a chave e o revisor), em duas colunas; "Testar o acesso". **Os robôs saíram por enquanto:** falta pensar a lista longa e o robô fora do ar. | `budget.*`, `workshop`, `codehost.*` |
-| 8 | **O acesso e os dados** | o endereço (só este computador ou a rede local) e a porta; assistir sem senha; manter o computador acordado; atualizar ao mesclar um PR; o backup diário; o telefone do dev (M29, em breve) | novo. O quadro mostra este passo como a aba do painel (§6). |
-| 9 | **A revisão** | o resumo de tudo, com "Alterar" em cada linha, e o que vai ser criado: o `.env`, o `config/worlds/<id>.yaml`, as folhas dos personagens novos e a conta | sem quadro; segue o padrão das seções |
+| 8 | **O acesso e os dados** | uma grade 2 × 2. O endereço: só este computador ou a rede local, e a porta, com o selo "livre". Quem pode ver: assistir sem senha e mostrar o quadro aos visitantes. O computador: mantê-lo acordado e atualizar ao mesclar um PR. Os dados: o backup diário, para onde e quantos guardar; o arquivo dos mundos nunca é apagado. O telefone do dev (M29) fica na dica, como "em breve". | novo |
+| 9 | **A revisão** | à esquerda, o que você escolheu: uma linha por passo, com "Alterar", que volta ao passo e depois traz de volta. À direita, o que vai ser criado: a conta do dono, o `.env`, o mundo e a semente, os downloads com o sha256 e as peças da Bia. Embaixo, "Abrir o escritório" no fim. O botão do rodapé vira "Instalar ›". | — |
 | — | **Instalando** | a barra listrada que anda; o terminal verde (VT323) com o log, um ✓ por etapa; "Pode fechar a janela: a instalação continua" | — |
 | — | **Pronto** | a planta em 1x; os três endereços com Copiar (o escritório, `/configurar` e o da rede local); Abrir o escritório | — |
+
+### Os erros
+
+| Onde | O que mostra | Trava? |
+|---|---|---|
+| **Passo 1, um requisito que falta** | uma caixa vermelha no alto ("Dois requisitos não passaram"); o selo `✗ falta` ou `✗ em uso` na linha, com o que achou ("achado o Node 22.4"); um cartão "O que bloqueia" | sim, quando falta o que roda (Python, uv, Node, git, o disco); a porta em uso não trava, porque se troca no passo 8 |
+| **Passo 4, uma chave recusada** | o cartão do provedor com a borda vermelha, o selo `✗ recusada`, "Testar de novo" e o motivo embaixo da chave (o código 401, copiar inteira, o crédito); as mãos dele esperam a chave; o saldo baixo de outro provedor em amarelo | não: o dev que usaria aquelas mãos programa com o nosso harness; só trava quando nenhum provedor funciona |
+| **Instalando, uma falha** | a barra para em vermelho, em "Parou em: baixar o Codex CLI · 4 de 9"; o log mostra a linha do `✗` em vermelho e diz que nada foi apagado; "Ver o log completo" (`data/instalar/<data>.log`) | o rodapé troca para Cancelar, "Pular o Codex" e "Tentar de novo", que continua de onde parou |
 
 **Os textos valem para qualquer sistema.** Nada de Mac, Windows ou Linux: "o computador acordado", "a rede local", "este computador". O escritório pode ser de uma pessoa ou de um time pequeno.
 
@@ -229,6 +238,14 @@ Todas estão desenhadas nas animações da folha da Bia e no retrato. Ainda falt
 - **A senha esquecida:** não há e-mail. No computador do escritório, `make senha USUARIO=<usuário>` a troca.
 - **As tentativas:** cinco erradas travam o login por 5 minutos.
 
+### O convite (`/convite/<token>`)
+
+- **A janela:** "Convite para o Campsverso", com o nome do escritório e quem convidou ("O Camps convidou você para entrar como gerente").
+- **O que o gerente pode:** assumir o gerente quando ele estiver livre; conversar e escrever, aceitar e devolver pedidos. Ele não abre o `/configurar`.
+- **Os campos:** o nome, o usuário, a senha duas vezes e "Lembrar neste computador", com "Criar a conta e entrar ›".
+- **O rodapé:** o convite vale até uma data e uma vez só; se o dono tirar o gerente, a conta para de entrar.
+- **O convite vencido ou usado:** no mesmo endereço, uma caixa amarela, com "Só assistir" e "Entrar".
+
 ## 6. O painel (`/configurar`)
 
 - **O topo:** a barra mostra o dono (o retrato, o selo "dono"), com "Voltar ao escritório" e "Sair".
@@ -277,10 +294,6 @@ Todas estão desenhadas nas animações da folha da Bia e no retrato. Ainda falt
 
 ## 10. Os próximos passos do desenho
 
-1. **Fechar o instalador:**
-   - o passo 8, o acesso e os dados, como passo do assistente;
-   - o passo 9, a revisão;
-   - os estados de erro: um requisito que falta, uma chave inválida, a porta ocupada, uma falha no "Instalando" com "Tentar de novo";
-   - a página do convite, onde o gerente convidado cria a conta.
+1. **O instalador está fechado** (29/11): os 9 passos, a revisão, o "Instalando" e o "Pronto", os três erros e o convite.
 2. **O painel:** as abas O elenco e O mundo. Mudar o elenco cria um mundo novo, e essa troca precisa de uma confirmação clara.
 3. **A rodada 2 da biblioteca de avatares** (§8).

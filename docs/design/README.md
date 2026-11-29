@@ -268,6 +268,13 @@ O pedido de 29/11: a tela de setup, para quem baixa o Campsverso do GitHub e que
   - as quatro abas: Quem é, A aparência (o corpo e o rosto, o cabelo, a roupa, os sapatos e os acessórios), O trabalho e A prévia, com a Bia na sala e a folha inteira.
 
   A bermuda sentada e a mochila, que some na mesa e no sofá, entraram no motor.
+- **O instalador fechado (29/11):**
+  - o passo 8, o acesso e os dados;
+  - o passo 9, a revisão;
+  - os três erros: o requisito que falta, a chave recusada e a instalação que parou;
+  - o convite do gerente, com o convite vencido.
+
+  O setup entra depois do fechamento da v0.4, provavelmente na v0.5.
 
 ## O estúdio (depois do escritório)
 
