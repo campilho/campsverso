@@ -97,7 +97,8 @@
           "lendo": { "frames": [4] },
           "escrevendo": { "frames": [1, 2, 3], "fps": 3 },
           "verde": { "frames": [5] },
-          "vermelho": { "frames": [6] }
+          "vermelho": { "frames": [6] },
+          "ligado": { "frames": [7, 8], "fps": 1 }
         }
       }
     },

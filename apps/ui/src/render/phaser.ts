@@ -54,7 +54,7 @@ import { overHead } from "../progress.ts";
 import { clockText } from "../simclock.ts";
 import { glyphIndex, glyphRect, textWidth } from "../art/textbox.ts";
 import { tileAt, type TileGrid } from "../tiled.ts";
-import { workshopFrame, workshopState } from "../workshop.ts";
+import { computerLook, workshopFrame, workshopState } from "../workshop.ts";
 import { tileUnder, type WorldRenderer } from "./renderer.ts";
 
 const TILE = 32;
@@ -979,6 +979,7 @@ class WorldScene extends Phaser.Scene {
       const busy =
         workshopFrame(kind?.workshop, shop, seconds) ??
         inUseFrame(kind?.in_use, users, seconds, this.doing) ??
+        workshopFrame(kind?.workshop, computerLook(kind?.workshop, entity.attributes, frame.state), seconds) ??
         loopFrame(loop, seconds) ??
         (look.door === undefined ? undefined : doorFrame(look.door, { x, y }, people));
       view.show(this, look, x, y, busy);

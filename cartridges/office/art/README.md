@@ -5,7 +5,7 @@ O que é de todo escritório, na arte do Claude Design (ADR-0082): pixel art des
 - `art.json`: o manifesto do gênero.
   - A cadeira de escritório é um assento (`seat`), de costas, em duas camadas: a base atrás e o encosto (`front`) por cima de quem senta.
   - A cadeira da copa é um assento de lado, virado para a mesinha pelo atributo `virada`.
-  - A mesa do dev rola o código na tela enquanto alguém faz `work` ao lado dela (`in_use`); a máquina de café serve no `coffee`, o micro-ondas do balcão liga no `microwave`, a geladeira abre no `fridge` e a porta do banheiro abre no `restroom`.
+  - A mesa do dev rola o código na tela enquanto alguém faz `work` ao lado dela (`in_use`), mostra os passos da oficina (`workshop`) e, com o computador do dono ligado (ADR-0096), fica à espera, com o cursor piscando, mesmo sem ninguém; a máquina de café serve no `coffee`, o micro-ondas do balcão liga no `microwave`, a geladeira abre no `fridge` e a porta do banheiro abre no `restroom`.
   - A TV passa o jogo e o bebedouro borbulha sempre (`loop`).
   - A divisória dos cubículos é desenhada sobre cada tile `partition` do mapa lógico (`tile_props`), com o quadro pela máscara dos vizinhos, e cobre o pé de quem passa atrás dela.
   - O quadro dos pedidos, o micro-ondas, a porta da sala e as portas do banheiro usam a folha vazia (`vazio.png`): o mapa visual, o balcão e o bloco do banheiro já os desenham.

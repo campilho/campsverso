@@ -12,6 +12,7 @@ saem, para os cartuchos:
 - as folhas dos móveis, copiadas byte a byte para `cartridges/office/art/`, e uma folha vazia para
   o que o mapa visual ou outra peça já desenha (o quadro na parede, o micro-ondas no balcão); a
   mesinha da copa sai com dois quadros, o segundo com a marmita aberta em cima, para quem come;
+  e a mesa do dev ganha dois quadros, o monitor ligado à espera, com o cursor piscando (ADR-0096);
 - a folha das fichas do quadro dos pedidos, que a tela pendura pelo estado de cada pedido;
 - as folhas dos três personagens e a dos retratos, copiadas para
   `cartridges/office_campsverso/art/`;
@@ -41,8 +42,8 @@ T = 32
 COLUMNS = 8
 TILESET = "office-terreno"
 # Os móveis e as coisas da sala, no gênero; os personagens, no cenário.
+# A mesa do dev sai de `dev_desk`, com os quadros do computador ligado.
 FURNITURE = (
-    "mesa_dev",
     "cadeira",
     "cadeira_lado",
     "divisoria",
@@ -144,6 +145,17 @@ WALL_PIECES = (
 # A marmita aberta na mesinha da copa, no quadro de 32 x 64 dela (a prévia: 8 px da esquerda, 30
 # do alto).
 LUNCHBOX_AT = (8, 30)
+# A mesa do dev (96 x 64 por quadro): o vidro do monitor, de (36, 11) a (58, 28), e as cores da
+# folha. A espera parte do primeiro quadro com código, com a luz de ligado acesa: o vidro fica só
+# com o fósforo verde, um `>` claro e o cursor, que pisca (ADR-0096, o computador ligado sem
+# ninguém).
+DESK_W = 96
+DESK_GLASS = (36, 11, 58, 28)
+PHOSPHOR = (16, 48, 31, 255)
+PHOSPHOR_BRIGHT = (168, 245, 196, 255)
+PHOSPHOR_TEXT = (63, 209, 122, 255)
+PROMPT = ((38, 13), (39, 14), (38, 15))  # o `>`, no alto à esquerda do vidro
+CURSOR = (41, 13, 2, 3)  # x, y, largura, altura
 VOID = (27, 23, 38, 255)  # o contorno da paleta, fora da sala
 
 
@@ -218,6 +230,31 @@ def copa_table() -> Img:
     paste(sheet, table, 0, 0)
     paste(sheet, table, T, 0)
     paste_over(sheet, box, T + LUNCHBOX_AT[0], LUNCHBOX_AT[1])
+    return sheet
+
+
+def dev_desk() -> Img:
+    """A mesa do dev com os sete quadros da folha (apagada, o código rolando em três, lendo, os
+    testes verdes e vermelhos) e mais dois: ligada à espera, com o cursor e sem ele."""
+    source = read_png(SOURCE / "mesa_dev.png")
+    frames = len(source[0]) // DESK_W
+    sheet = blank((frames + 2) * DESK_W, len(source))
+    paste(sheet, source, 0, 0)
+    x0, y0, x1, y1 = DESK_GLASS
+    for extra, cursor in ((0, True), (1, False)):
+        frame = crop(source, DESK_W, 0, DESK_W, len(source))  # o código rolando, o 1
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                if frame[y][x] in (PHOSPHOR_BRIGHT, PHOSPHOR_TEXT):
+                    frame[y][x] = PHOSPHOR
+        for x, y in PROMPT:
+            frame[y][x] = PHOSPHOR_BRIGHT
+        if cursor:
+            cx, cy, width, height = CURSOR
+            for y in range(cy, cy + height):
+                for x in range(cx, cx + width):
+                    frame[y][x] = PHOSPHOR_TEXT
+        paste(sheet, frame, (frames + extra) * DESK_W, 0)
     return sheet
 
 
@@ -355,6 +392,7 @@ def outputs() -> dict[Path, bytes]:
     text = json.dumps(bubbles(), indent=2, ensure_ascii=False) + "\n"
     files[GENRE / "baloes.json"] = text.encode()
     files[GENRE / "mesa_copa.png"] = encode_png(copa_table())
+    files[GENRE / "mesa_dev.png"] = encode_png(dev_desk())
     for name in CHARACTERS:
         files[SCENARIO / f"{name}.png"] = (SOURCE / f"{name}.png").read_bytes()
     return files

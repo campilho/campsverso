@@ -130,23 +130,29 @@ O usuário aprovou, de manhã, o push do M28 até ali, o mundo 04 na planta da r
 
     Antes, o ensaio grátis do `agy` no computador. A conta do dia, com duas rodadas que não valeram, foi de US$ 0,97.
 20. **O fato da oficina vale a partir do mundo já visto:** a projeção carimba cada fato `workshop.*` com o maior tick entre o dele e o do mundo. *Por quê:* o runner carimba a sessão inteira com o tick da decisão, e, com três devs no demo, o "passou" do testador chegava vencido na tela.
+21. **O computador da mesa na tela** (decisão 13) é o monitor da mesa do dev, sem móvel novo:
+    - **Ligado** (ou trabalhando sem um passo valendo), o monitor fica à espera, com o fósforo verde, um `>` e o cursor piscando, mesmo sem o dono sentado.
+    - **Desligado,** ou fora do computador (o cercado do Mac, o demo), fica o monitor apagado de sempre.
+    - **O passo da oficina e quem trabalha na mesa** mostram mais e vêm antes.
 
-## Como ficou até aqui (29/nov, de madrugada)
+    Os dois quadros saem da ferramenta da arte (`dev_desk`), a partir do quadro com código da folha do Claude Design, que não muda. *Por quê:* é um estado a mais de uma peça que já existe, nas cores dela; um gabinete novo na mesa pediria arte nova, e a sessão do Claude Design já está na v0.5.
 
-- **Feito,** em commits locais:
+## Como ficou até aqui (29/nov, à noite)
+
+- **Feito:**
   - a janela pequena;
   - a porta do computador e o adaptador do Docker;
   - a oficina e as três mãos no computador;
   - a imagem da receita e o trabalho do CI dela;
   - a configuração;
   - o fato novo e a projeção;
-  - o `make ensaio-maos COMPUTADOR=1`, que passou com o Claude Code e o Codex de verdade.
-- **Falta:**
-  - desligar o computador quando o dev vai embora;
-  - o computador da mesa na tela;
-  - a Lívia (a arte, a prova paga da mente e o ensaio do `agy`);
-  - o mundo 04, com a memória que passa;
+  - o `make ensaio-maos COMPUTADOR=1`, com o Claude Code e o Codex de verdade, e o do `agy`;
+  - o computador que desliga quando o dev vai embora;
+  - a Lívia, o mundo 04 e o `make mundo-novo`;
   - as provas pagas;
+  - o computador da mesa na tela (decisão 21).
+- **Falta:**
+  - o mundo 04 subir, com a memória que passa;
   - o dia do escritório vivo;
   - a criação.
 

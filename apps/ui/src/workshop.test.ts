@@ -2,7 +2,7 @@ import type { ObserverState } from "@campsverso/contracts";
 import { describe, expect, it } from "vitest";
 
 import type { KindArt, WorkshopArt } from "./art/manifest.ts";
-import { RESULT_SECONDS, STEP_SECONDS, devDesks, screenAt, stepLook, workshopFrame, workshopState } from "./workshop.ts";
+import { RESULT_SECONDS, STEP_SECONDS, computerLook, devDesks, screenAt, stepLook, workshopFrame, workshopState } from "./workshop.ts";
 
 // O escritório: o tick de 250 ms (ADR-0081); 4 ticks por segundo do mundo.
 const TICKS_PER_SECOND = 4;
@@ -35,6 +35,7 @@ const DESK: WorkshopArt = {
     escrevendo: { frames: [1, 2, 3], fps: 3 },
     verde: { frames: [5] },
     vermelho: { frames: [6] },
+    ligado: { frames: [7, 8], fps: 1 },
   },
 };
 const ROBOT: WorkshopArt = {
@@ -71,6 +72,19 @@ describe("o monitor da mesa do dev", () => {
   it("sem a oficina, fica o de sempre", () => {
     expect(workshopState(DESK, "mesa", DONO, state(undefined), 1000, ["camps"])).toBeUndefined();
     expect(workshopFrame(DESK, undefined, 0)).toBeUndefined();
+  });
+  it("o computador ligado deixa o monitor à espera, com o cursor piscando, mesmo sem o dono (ADR-0096)", () => {
+    const computer = (estado: "desligado" | "ligado" | "trabalhando") =>
+      state({ computers: { camps: { computer: "campsverso-office-campsverso-04-camps", state: estado, tick: 900 } } });
+    expect(computerLook(DESK, DONO, computer("ligado"))).toBe("ligado");
+    expect(computerLook(DESK, DONO, computer("trabalhando"))).toBe("ligado");
+    expect(computerLook(DESK, DONO, computer("desligado"))).toBeUndefined();
+    expect(workshopFrame(DESK, "ligado", 0)).toBe(7);
+    expect(workshopFrame(DESK, "ligado", 1)).toBe(8); // o cursor apaga
+    // Sem o computador (o cercado do Mac, o demo), a mesa vazia e o robô, o monitor de sempre.
+    expect(computerLook(DESK, DONO, state({}))).toBeUndefined();
+    expect(computerLook(DESK, {}, computer("ligado"))).toBeUndefined();
+    expect(computerLook(ROBOT, DONO, computer("ligado"))).toBeUndefined();
   });
 });
 

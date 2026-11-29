@@ -86,6 +86,18 @@ export function workshopState(
   return age(state, tick, robot.tick) > limit ? undefined : ROBOT_LOOK[robot.state];
 }
 
+/** O computador do dono da mesa ligado (ADR-0096): o monitor à espera, com o cursor, mesmo sem
+ * ninguém sentado. Vale depois do passo e de quem trabalha na mesa (`in_use`), que mostram mais;
+ * desligado, ou fora do computador (o cercado do Mac), fica o monitor apagado. */
+export function computerLook(art: WorkshopArt | undefined, attributes: Readonly<Record<string, unknown>>, state: ObserverState): string | undefined {
+  const owner = attributes.dono;
+  if (art?.of !== "owner" || typeof owner !== "string") {
+    return undefined;
+  }
+  const computer = state.workshop?.computers?.[owner];
+  return computer === undefined || computer.state === "desligado" ? undefined : "ligado";
+}
+
 /** O quadro do estado da oficina, ou nenhum (fica o de sempre). */
 export function workshopFrame(art: WorkshopArt | undefined, look: string | undefined, seconds: number): number | undefined {
   return look === undefined ? undefined : loopFrame(art?.frames[look], seconds);
