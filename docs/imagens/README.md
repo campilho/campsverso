@@ -8,8 +8,14 @@ O histórico da tela, versão a versão e, desde o M28, marco a marco. Cada prin
 | [v0.2.0-fazenda-boa-vista.png](v0.2.0-fazenda-boa-vista.png) | 21/out/2026, a v0.2.0 | a Fazenda Boa Vista com o Haiku no Camps: a intenção de cada ação e o caderno da noite |
 | [v0.3.0-fazenda-morada-do-sol.png](v0.3.0-fazenda-morada-do-sol.png) | 14/nov/2026, a v0.3.0 | a Morada do Sol no verão, no modo de assistir, com o ano do Opus no mapa d |
 | [v0.3.0-arena-ao-vivo.png](v0.3.0-arena-ao-vivo.png) | 14/nov/2026, a v0.3.0 | a arena ao vivo, com as corridas lado a lado |
+| [v0.4-m23-escritorio.png](v0.4-m23-escritorio.png) | 15/nov/2026, o fim do M23 | o primeiro escritório: a sala de madeira, o Camps como o dev esperando um pedido, o quadro e a visão do jogador de antes da tela retrô |
+| [v0.4-m24-o-dev-pensa.png](v0.4-m24-o-dev-pensa.png) | 20/nov/2026, o fim do M24 | a arte nova do Claude Design: os cubículos, a copa, a sala de TV e o testador, o primeiro robô, na bancada |
+| [v0.4-m25-tela-retro.png](v0.4-m25-tela-retro.png) | 21/nov/2026, o fim do M25 | a tela retrô: a sala num monitor, o quadro de cortiça com abas, a conversa e o briefing, o segundo robô |
+| [v0.4-m26-tela-da-sessao.png](v0.4-m26-tela-da-sessao.png) | 22/nov/2026, o fim do M26 | o primeiro pedido feito pela rotina, com a tela da sessão do dev aberta: os passos, o robô e a entrega |
+| [v0.4-telas-fosforo-verde.png](v0.4-telas-fosforo-verde.png) | 22/nov/2026, as telas do Claude Design | o Tiago, o dev novo, e a tela dele em fósforo verde, com cada passo como um comando |
+| [v0.4-m27-dois-devs.png](v0.4-m27-dois-devs.png) | 28/nov/2026, o fim do M27 | o Tiago e o Kenji trabalhando, cada um com o seu pedido, e o gerente Camps de blazer diante do quadro |
 | [v0.4-m28-escritorio-reforma.png](v0.4-m28-escritorio-reforma.png) | 29/nov/2026, no M28 | o escritório na planta da reforma (ADR-0097), às 09:45: o Tiago e o Kenji programando, os pedidos no quadro e a conversa |
 | [v0.4-m28-escritorio-noite.png](v0.4-m28-escritorio-noite.png) | 29/nov/2026, no M28 | a mesma sala às 19:20, com as luminárias do temporizador, a janela de São Paulo à noite e o vigia na entrada |
 | [v0.4-m28-tres-devs.png](v0.4-m28-tres-devs.png) | 29/nov/2026, no M28 | os três devs trabalhando, com a Lívia na mesa 4, no sandbox do demo (ADR-0096) |
 
-Do M23 ao M27 não há print guardado aqui. As telas propostas de cada fase estão nas [referências visuais](../design/README.md).
+Os prints do M23 ao M27 foram refeitos em 29/nov, a partir do commit de fechamento de cada marco: o escritório demo, a 72×, numa worktree daquele commit, com as dependências do cache local. As telas propostas de cada fase estão nas [referências visuais](../design/README.md).

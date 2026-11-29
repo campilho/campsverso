@@ -86,6 +86,8 @@ Um escritório de programação cujo trabalho é melhorar o próprio Campsverso:
 | M28: o computador do dev | um computador só de cada dev, um contêiner do Docker sem internet, com o repositório, as ferramentas da receita e as sessões dos harnesses; a reforma do escritório; a Lívia e o Antigravity; o mundo 04 com os três devs; e o telefone sem a linha como a criação | em curso ([plano](docs/planos/m28-o-computador-do-dev.md), ADR-0096, ADR-0097) |
 | M29 e M30 | o telefone, para o dev falar com a gente fora do mundo, e o fechamento | a seguir ([plano macro](docs/planos/v0.4-macro.md)) |
 
+A tela de cada marco, do primeiro escritório aos três devs, está nos [prints da evolução](docs/imagens/README.md).
+
 ![Os três devs trabalhando no escritório reformado, às 09:45, no sandbox do demo: o Tiago, o Kenji e a Lívia, a terceira dev do M28, cada um com um pedido em "Fazendo"; o gerente Camps diante do quadro de cortiça, e na conversa a Lívia avisa que pegou o pedido 3](docs/imagens/v0.4-m28-tres-devs.png)
 
 ## Como funciona
