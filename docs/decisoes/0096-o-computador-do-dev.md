@@ -83,3 +83,46 @@ O usuário aprovou o plano revisto em 29/nov, com as 16 decisões como recomenda
   - a chave do Google com limite de gasto;
   - a arte da Lívia;
   - o ok de cada etapa paga.
+
+## Adendo de 29/nov, de madrugada: o que se decidiu no caminho
+
+O usuário pediu, ao ir dormir, que o M28 avançasse sem consultá-lo, e que ele lesse de manhã o que fosse decidido. Estas decisões ficam valendo até ele dizer o contrário:
+
+1. **O repositório do dev é um só, na casa dele (`~/campsverso`), e cada pedido é uma worktree** no commit do Mac. O pacote do git é o `HEAD` do Mac, mandado pela entrada padrão e escrito na casa, e não no `/tmp`. Uma base que o computador já tem não manda pacote. *Por quê:* o commit de base é o mesmo do Mac, e o patch sai contra ele sem tradução.
+2. **As ferramentas de arquivo rodam lá dentro, com o mesmo código da oficina local** (`workshop_files.py`, mandado por `python3 -I -c`). O que vai para dentro do computador só usa a biblioteca padrão, e um teste confere isso. *Por quê:* uma implementação só, e os links simbólicos resolvidos onde eles moram.
+3. **Uma porteira por dev,** ligada só à rede interna dele e à rede de saída, e não uma para todos. *Por quê:* a porteira do Tiago não alcança a rede do Kenji.
+4. **A porta das mãos escuta numa porta fixa por dev,** em `127.0.0.1` no Mac (o Tiago na 47811, o Kenji na 47812 e a Lívia na 47813, no ambiente), e o harness a chama por `http://porteira:8080`. *Por quê:* a porteira repassa para um destino só, e as sessões de um dev não correm ao mesmo tempo.
+5. **O contêiner roda com o `--init`.** O fim da sessão encerra tudo o que ficou rodando, menos o `init` e o `sleep infinity` que segura o computador ligado. *Por quê:* parar o `docker exec` no Mac não para o processo de dentro, e sem o `init` os órfãos viravam zumbis até esgotar o teto de processos.
+6. **O cache do uv vai como semente:** a imagem o traz, e a oficina o copia para a casa na primeira vez e quando as travas mudam. O pnpm lê o armazém da imagem só de leitura. *Por quê:* o uv não abre um cache só de leitura, nem no `--offline`.
+7. **A imagem (o agente da imagem):**
+   - a base é o Debian 13 slim, pelo digest do índice, com o Python pelo uv, como no Mac;
+   - o contexto da construção é um tar com só o que o Dockerfile copia, então o `.env` nunca vai para a máquina do Colima;
+   - o Chromium do Playwright fica para depois;
+   - o `buildx` não foi instalado: seria um download novo, a pedir.
+8. **Uma mudança no `uv.lock`, no `pnpm-lock.yaml` ou nos membros do workspace pede o gerador da imagem de novo** (`uv run python -m tools.computador.imagem`). O `make check` diz quando falta.
+9. **O mundo pede o computador por `computador: true`,** e o ambiente diz a imagem e as portas. Sem a seção no ambiente, o controlador não sobe. O mundo 03 continua no Mac, e o computador começa no mundo 04.
+10. **O estado do computador sai só quando muda:**
+    - ligado, ao abrir o espaço;
+    - trabalhando, com a sessão das mãos ou com um robô;
+    - ligado de novo, no fim.
+
+    Desligar quando o dev vai embora ainda falta.
+
+## Como ficou até aqui (29/nov, de madrugada)
+
+- **Feito,** em commits locais:
+  - a janela pequena;
+  - a porta do computador e o adaptador do Docker;
+  - a oficina e as três mãos no computador;
+  - a imagem da receita e o trabalho do CI dela;
+  - a configuração;
+  - o fato novo e a projeção;
+  - o `make ensaio-maos COMPUTADOR=1`, que passou com o Claude Code e o Codex de verdade.
+- **Falta:**
+  - desligar o computador quando o dev vai embora;
+  - o computador da mesa na tela;
+  - a Lívia (a arte, a prova paga da mente e o ensaio do `agy`);
+  - o mundo 04, com a memória que passa;
+  - as provas pagas;
+  - o dia do escritório vivo;
+  - a criação.

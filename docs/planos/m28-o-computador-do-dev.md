@@ -207,6 +207,10 @@ O pedido sai como um "Para todos", com os três devs, e o gerente mescla uma ent
 15. **O teto do M28 é de US$ 30.** *Recomendo.*
 16. **O registro na ADR-0096.** *Recomendo.*
 
+## 14. Como vai (29/nov, de madrugada)
+
+As decisões tomadas no caminho e o que está feito estão no adendo da ADR-0096. Em uma linha: feitas a janela pequena e as partes 1 a 3 (o ensaio da rede, a imagem da receita, a porta do computador com o adaptador do Docker, a oficina e as três mãos lá dentro), o fato novo da parte 6 e o `make ensaio-maos COMPUTADOR=1`, que passou com o Claude Code e o Codex de verdade; faltam o computador que desliga com o dev, a mesa na tela, a Lívia, o mundo 04, as provas pagas, o dia do escritório vivo e a criação.
+
 ## Fontes
 
 - O motor do Docker: [as redes do tipo bridge e a opção `--internal`](https://docs.docker.com/engine/network/drivers/bridge/) e [o projeto Moby](https://github.com/moby/moby).
