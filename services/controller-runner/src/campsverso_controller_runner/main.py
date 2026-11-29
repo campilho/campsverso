@@ -40,9 +40,11 @@ from campsverso_adapters import (
     model_port,
     read_world_archive,
 )
+from campsverso_adapters.computer_docker import DockerComputers, DockerSettings
 from campsverso_adapters.hands_outside import OUTSIDE_KEYS, outside_hands
 from campsverso_adapters.settings import EnvSettings, MindSettings, WorldSettings
 from campsverso_adapters.workshop_local import LocalWorkshop
+from campsverso_adapters.workshop_machine import MachineWorkshop
 from campsverso_adapters.workshop_review import review
 from campsverso_controller_runner.office_mind import OfficeMind
 from campsverso_controller_runner.replay import ReplayRunner, recorded_proposals
@@ -54,7 +56,7 @@ from campsverso_controller_runner.runner import (
 )
 from campsverso_controller_runner.workshop import WorkshopSession
 from campsverso_mind import LlmController, Memory, MemoryProfile, MemorySettings
-from campsverso_ports import EventBus, Hands, ModelPort, Telemetry
+from campsverso_ports import EventBus, Hands, ModelPort, Telemetry, WorkshopPort
 
 
 def _parse(argv: Sequence[str]) -> argparse.Namespace:
@@ -358,10 +360,35 @@ def _workshop(
     return WorkshopSession(
         world.worldid,
         avatar,
-        LocalWorkshop(Path.cwd(), root),
+        _shop(env, world, avatar, root),
         DiskBlobStore(deliveries),
         lambda diff: review(diff, words),
     )
+
+
+def _shop(env: EnvSettings, world: WorldSettings, avatar: str, root: Path) -> WorkshopPort:
+    """A oficina no Mac, como até o M27, ou no computador do dev (ADR-0096), quando o mundo o pede:
+    um contêiner do dev, com a casa num volume e a rede só até a porta das mãos."""
+    if not world.computer:
+        return LocalWorkshop(Path.cwd(), root)
+    box = env.computer
+    if box is None:
+        raise SystemExit(
+            f"o mundo {world.worldid} pede o computador do dev, e o ambiente não tem a seção"
+            " computador (ADR-0096)"
+        )
+    settings = DockerSettings(
+        image=box.image,
+        gate_host=box.gate_host,
+        add_host=box.add_host,
+        memory=box.memory,
+        cpus=box.cpus,
+        prefix=box.prefix,
+        docker=box.docker,
+        gate_ports=box.gate_ports,
+    )
+    computer = DockerComputers(settings).computer(world.worldid, avatar)
+    return MachineWorkshop(computer, Path.cwd(), root / "computador")
 
 
 def main() -> None:

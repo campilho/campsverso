@@ -176,3 +176,19 @@ def test_o_dev_do_escritorio_e_o_tiago() -> None:
     assert live.worldid == "office-campsverso-02"
     assert (live.minds["tiago"].id, live.minds["tiago"].mind) == ("llm/tiago", "tiago_escritorio")
     assert not (REPO / "config" / "worlds" / "office-campsverso-01.yaml").exists()
+
+
+def test_o_computador_do_dev(tmp_path: Path) -> None:
+    """ADR-0096: o ambiente diz a imagem e a porta das mãos de cada dev; o mundo pede o computador,
+    e o escritório vivo do mundo 03 ainda trabalha no Mac."""
+    env = load_env(REPO / "config" / "env" / "local.yaml", REPO)
+    assert env.computer is not None
+    assert env.computer.image == "campsverso-computador:atual"
+    assert env.computer.gate_ports == {"tiago": 47811, "kenji": 47812, "livia": 47813}
+    assert env.computer.gate_host == "host.lima.internal"
+    assert len(set(env.computer.gate_ports.values())) == len(env.computer.gate_ports)
+    assert not load_world(REPO / "config" / "worlds" / "office-campsverso-03.yaml", REPO).computer
+    world = tmp_path / "mundo.yaml"
+    text = (REPO / "config" / "worlds" / "office-campsverso-teste.yaml").read_text(encoding="utf-8")
+    world.write_text(text + "\ncomputador: true\n", encoding="utf-8")
+    assert load_world(world, REPO).computer

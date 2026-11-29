@@ -89,6 +89,21 @@ class WorkshopSettings:
 
 
 @dataclass(frozen=True, slots=True)
+class ComputerSettings:
+    """Os computadores dos devs (ADR-0096): a imagem que sai da receita, os tetos de cada um, onde
+    a porteira acha a porta das mãos e a porta fixa de cada dev no Mac."""
+
+    image: str
+    gate_ports: Mapping[str, int]
+    gate_host: str = "host.lima.internal"
+    add_host: str | None = None
+    memory: str = "3g"
+    cpus: str = "4"
+    prefix: str = "campsverso"
+    docker: tuple[str, ...] = ("docker",)
+
+
+@dataclass(frozen=True, slots=True)
 class EnvSettings:
     data_dir: Path
     archive_dir: Path
@@ -105,6 +120,7 @@ class EnvSettings:
     # O provedor flex de cada modelo na OpenRouter, pela metade do preço (ADR-0074, decisão 28).
     flex_routes: Mapping[str, str] = field(default_factory=dict[str, str])
     workshop: WorkshopSettings | None = None  # a oficina (ADR-0080); None: data/oficina, sem lista
+    computer: ComputerSettings | None = None  # os computadores dos devs (ADR-0096); None: nenhum
 
 
 type ClockMode = Literal["continuous", "max"]
@@ -201,6 +217,9 @@ class WorldSettings:
     snapshot_events: bool = False
     # O repositório de fora (ADR-0083): a entrega vira um PR. None: as entregas ficam no depósito.
     codehost: CodeHostSettings | None = None
+    # O computador do dev (ADR-0096): a oficina e as mãos moram num contêiner de cada dev, e não no
+    # Mac. Pede a seção `computador` do ambiente.
+    computer: bool = False
 
 
 def _read(path: Path) -> Mapping[str, Any]:
@@ -231,8 +250,24 @@ def load_env(path: Path, root: Path | None = None) -> EnvSettings:
         else data_dir / "entregas",
         forbidden_words=None if forbidden is None else base / str(forbidden),
     )
+    box = cast(Mapping[str, Any] | None, doc.get("computador"))
+    computer = (
+        None
+        if box is None
+        else ComputerSettings(
+            image=str(box["imagem"]),
+            gate_ports={str(k): int(v) for k, v in cast(Mapping[str, Any], box["portas"]).items()},
+            gate_host=str(box.get("host_da_porta", "host.lima.internal")),
+            add_host=None if box.get("add_host") is None else str(box["add_host"]),
+            memory=str(box.get("memoria", "3g")),
+            cpus=str(box.get("nucleos", "4")),
+            prefix=str(box.get("prefixo", "campsverso")),
+            docker=tuple(str(x) for x in cast(list[Any], box.get("docker") or ["docker"])),
+        )
+    )
     return EnvSettings(
         workshop=workshop,
+        computer=computer,
         data_dir=base / str(doc["data_dir"]),
         archive_dir=base / str(archive["dir"]),
         validate_events=bool(doc.get("validate_events", True)),
@@ -349,6 +384,7 @@ def load_world(path: Path, root: Path | None = None) -> WorldSettings:
     return WorldSettings(
         anchor=anchor,
         workshop=bool(doc.get("workshop", False)),
+        computer=bool(doc.get("computador", False)),
         snapshot_events=bool(perception.get("snapshot_events", False)),
         player=str(doc.get("player") or "camps"),
         avatar=avatar,

@@ -66,6 +66,14 @@ workshop:  # a oficina do dev do escritório (ADR-0080): um clone por pedido, e 
   # Sem o arquivo, a revisão confere só a constituição e os testes.
   forbidden_words: privado/palavras-proibidas.txt
 
+computador:  # o computador do dev (ADR-0096): um contêiner por dev no motor do Docker (no Mac, na máquina do Colima)
+  imagem: campsverso-computador:atual  # a imagem da receita: make computador-imagem
+  # A porta das mãos de cada dev no Mac, em 127.0.0.1, para onde a porteira dele repassa.
+  portas: {tiago: 47811, kenji: 47812, livia: 47813}
+  host_da_porta: host.lima.internal  # como a máquina do Colima chega ao 127.0.0.1 do Mac
+  memoria: 3g
+  nucleos: "4"
+
 gateway:  # o WebSocket da UI (ADR-0050); só local, sem login
   host: 127.0.0.1
   port: 8765
