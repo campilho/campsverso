@@ -274,6 +274,11 @@ O pedido de 29/11: a tela de setup, para quem baixa o Campsverso do GitHub e que
   - os três erros: o requisito que falta, a chave recusada e a instalação que parou;
   - o convite do gerente, com o convite vencido.
 
+- **O painel (29/11):**
+  - a aba O elenco, com a troca marcada (sai o Kenji, entra a Lívia);
+  - a confirmação do mundo novo: o que acontece, o que vai junto, quando, e digitar o nome do mundo;
+  - a aba O mundo: o atual, o agendado, a demonstração e o arquivo.
+
   O setup entra depois do fechamento da v0.4, provavelmente na v0.5.
 
 ## O estúdio (depois do escritório)

@@ -18,10 +18,11 @@ Pedido do usuário em 29/11: uma tela de setup para quem baixa o Campsverso do G
 ## Onde ver
 
 - **O canvas:**
-  - a página 11, "o setup do escritório", com 20 quadros: o instalador inteiro, os erros e o convite;
+  - a página 11, "o setup do escritório", com 23 quadros: o instalador inteiro, os erros, o convite e o painel (o acesso, o elenco, o mundo novo e o mundo);
   - a página 12, "o editor de personagens", com 8 quadros: o editor em detalhe.
 - **As imagens:** [setup/](setup/), com um `.webp` por quadro:
   - de `00-mapa` a `19-erro-instalando`, o setup;
+  - de `30-painel-elenco` a `32-painel-mundo`, o painel;
   - de `20-editor-mapa` a `27-editor-previa`, o editor.
 - **As peças novas de avatar:** estão em [escritorio-arte/escritorio-arte.html](escritorio-arte/escritorio-arte.html).
   - Os arquivos do motor são `04-personagens.js` e `04b-retratos.js`, mais as amostras do editor em `08-setup.js`.
@@ -248,18 +249,71 @@ Todas estão desenhadas nas animações da folha da Bia e no retrato. Ainda falt
 
 ## 6. O painel (`/configurar`)
 
-- **O topo:** a barra mostra o dono (o retrato, o selo "dono"), com "Voltar ao escritório" e "Sair".
-- **A janela:** "Configurar · <nome do escritório>", com as abas à esquerda:
-  - O escritório, Os modelos, O orçamento, O elenco, O expediente e O código;
-  - O acesso e os usuários;
-  - O mundo: o mundo atual, criar um novo e o arquivo.
+**A moldura:**
+- **O topo:** o dono (o retrato, o selo "dono"), com "Voltar ao escritório" e "Sair".
+- **A janela:** "Configurar · <nome do escritório>", de 1380 px.
+- **As abas, à esquerda:** O escritório, Os modelos, O orçamento, O elenco, O expediente, O código, O acesso e os usuários, O mundo. Embaixo delas, a legenda dos selos.
+- **O rodapé:** conta as mudanças e diz o que acontece ao salvar, com Desfazer e Salvar.
 - **Os selos:** cada campo tem um selo de quando vale (§7).
-- **O rodapé:** conta as mudanças e avisa quando uma delas reinicia o escritório, com Desfazer e Salvar.
-- **O quadro de exemplo:** mostra a aba "O acesso e os usuários":
-  - os usuários, com Tirar e Trocar a senha, e "+ Convidar um gerente";
-  - os visitantes, com "Assistir sem senha" e "Mostrar o quadro aos visitantes";
-  - o endereço (só este computador ou a rede local) e a porta;
-  - os dados: o computador acordado, atualizar ao mesclar, o backup e o telefone.
+
+### O acesso e os usuários
+
+- os usuários, com Tirar e Trocar a senha, e "+ Convidar um gerente";
+- os visitantes, com "Assistir sem senha" e "Mostrar o quadro aos visitantes";
+- o endereço (só este computador ou a rede local) e a porta;
+- os dados: o computador acordado, atualizar ao mesclar, o backup e o telefone.
+
+### O elenco
+
+**Em cima:**
+- as mesas na planta, com a troca marcada ("mesa 3 · Kenji → Lívia");
+- o mundo atual;
+- a legenda de quando vale.
+
+**Embaixo, um cartão por pessoa:**
+- o que ela faz agora (no pedido #12, no café), a mente e as mãos;
+- as ações Editar, Duplicar e Tirar.
+
+**Uma troca pendente fica marcada até salvar:**
+- quem sai: borda vermelha tracejada, apagado, com "sai no mundo novo" e Desfazer;
+- quem entra: amarelo, com "entra no mundo novo", Editar e Desfazer.
+
+São três devs no máximo: para alguém entrar, alguém sai. Duplicar começa um personagem a partir de outro, e o editor abre em Quem é.
+
+**O rodapé** diz quantas mudanças pedem um mundo novo, e o botão vira "Salvar e criar o mundo novo…".
+
+### A confirmação do mundo novo
+
+Uma janela por cima do painel escurecido, em duas colunas:
+- **Quem sai e quem entra**, com o retrato e o destino ("vai para o arquivo com o mundo 01"; "mesa 3 · Gemini 4 Neon").
+- **O que acontece:**
+  - o mundo atual vai para o arquivo: fica para assistir de novo e nunca é apagado;
+  - o novo começa com a mesma configuração, o quadro no pedido 1 e os ramos em `dev/m02/`;
+  - os PRs abertos continuam no GitHub.
+- **O que está em andamento:**
+  - "Levar os pedidos de A fazer": o que um dev está fazendo volta para A fazer e vai junto;
+  - "Levar a memória" dos devs que ficam: a de quem sai fica no arquivo.
+- **Quando:** "Agora" (o escritório reinicia em uns 30 s) ou "Hoje às 18:00", quando o expediente fechar, para ninguém ser interrompido. O padrão é o fim do expediente.
+- **A confirmação:** digitar o nome do mundo novo; o selo "confere" libera o botão vermelho "Criar o mundo novo às 18:00".
+
+Levar a memória e os pedidos é uma proposta: o kernel e a mente decidem se dá (§9).
+
+### O mundo
+
+- **O mundo atual:**
+  - o id e o selo "no ar";
+  - desde quando, o relógio e a semente;
+  - quatro números: os pedidos aceitos, os abertos, os PRs mesclados e os devs;
+  - a barra do gasto contra o teto total;
+  - Pausar o escritório (`agora`), Reiniciar (`reinicia`) e Exportar o mundo (.zip).
+- **Agendado:** o mundo novo das 18:00, com o que muda e o que vai junto, mais "Cancelar o agendamento" e "Fazer agora".
+- **A demonstração:** um mundo descartável a 72×, que começa numa segunda às 08:59. Ele não vai para o arquivo; é o `office-campsverso-demo` de hoje.
+- **O arquivo:**
+  - **as colunas:** o mundo, de, até, o elenco, os pedidos e o gasto;
+  - **as ações:** "Assistir de novo", que abre a gravação no modo de assistir (ADR-0068), e "Abrir a pasta";
+  - **o que o painel não faz:** apagar ou reescrever nada no arquivo.
+
+  O quadro mostra o arquivo ainda vazio, com o mundo 01 numa linha apagada: "entra aqui às 18:00".
 
 ## 7. Quando cada mudança vale
 
@@ -289,11 +343,12 @@ Todas estão desenhadas nas animações da folha da Bia e no retrato. Ainda falt
 3. **As chaves:** só o backend lê e grava o `.env`. A tela nunca recebe uma chave de volta: só o final (`…7Q2x`) e o resultado do teste.
 4. **O gateway sem mundo:** na primeira execução, ele serve `/instalar` antes de existir kernel ou mundo.
 5. **A folha a partir da receita:** o motor de arte é JS e roda no navegador. A proposta é o editor desenhar a folha e o retrato na hora e o backend só guardá-los. A outra saída é rodar o motor no Node, no "Instalando".
-6. **O horário por dev e o fuso:** são campos novos (`cast[].schedule` e o fuso do mundo). O kernel continua sem ler o relógio de parede (princípio 4).
-7. **Os textos:** os rótulos vão no `locale/` do gênero, e a tela em inglês chega com o `en.json`.
+6. **O mundo novo pelo painel:** levar os pedidos de A fazer e a memória de quem fica, agendar a troca para o fim do expediente e o que acontece com o PR aberto de quem sai.
+7. **O horário por dev e o fuso:** são campos novos (`cast[].schedule` e o fuso do mundo). O kernel continua sem ler o relógio de parede (princípio 4).
+8. **Os textos:** os rótulos vão no `locale/` do gênero, e a tela em inglês chega com o `en.json`.
 
 ## 10. Os próximos passos do desenho
 
 1. **O instalador está fechado** (29/11): os 9 passos, a revisão, o "Instalando" e o "Pronto", os três erros e o convite.
-2. **O painel:** as abas O elenco e O mundo. Mudar o elenco cria um mundo novo, e essa troca precisa de uma confirmação clara.
+2. **O painel está fechado nas abas que pedem desenho próprio** (29/11): O acesso e os usuários, O elenco (com a confirmação do mundo novo) e O mundo. As outras abas repetem os passos do instalador, com os selos de quando vale.
 3. **A rodada 2 da biblioteca de avatares** (§8).
