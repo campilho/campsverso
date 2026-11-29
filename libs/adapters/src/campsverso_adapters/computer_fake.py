@@ -32,6 +32,10 @@ class FakeComputer:
         return PurePosixPath(self._home)
 
     @property
+    def gate_port(self) -> int:
+        return 0
+
+    @property
     def gate_url(self) -> str:
         return ""
 

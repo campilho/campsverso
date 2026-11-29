@@ -510,14 +510,15 @@ class OfficeMind:
             return plain
         memory = self._memory
         notes = "" if memory is None or memory.clock is None else memory.block(memory.clock)
-        try:
-            local = space.root / ".oficina"
-            local.mkdir(parents=True, exist_ok=True)
-            (local / "pedido.md").write_text(brief(ticket) + "\n", encoding="utf-8")
-            (local / "notas.md").write_text(notes + "\n", encoding="utf-8")
-        except OSError as error:
-            self._warn("mind.briefing_failed", ticket=str(ticket["entity_id"]), error=repr(error))
-            return plain
+        # Pelo próprio espaço, e não pela pasta do Mac: no computador do dev (ADR-0096), o espaço
+        # mora lá dentro.
+        for name, content in (("pedido.md", brief(ticket)), ("notas.md", notes)):
+            wrote = await space.write(f".oficina/{name}", content + "\n")
+            if not wrote.ok:
+                self._warn(
+                    "mind.briefing_failed", ticket=str(ticket["entity_id"]), error=wrote.text
+                )
+                return plain
         result = await self._workshop.robot(
             space, robot.entity_id, robot.module, list(BRIEFING_INPUTS), whole=True
         )

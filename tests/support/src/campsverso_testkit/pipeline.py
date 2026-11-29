@@ -21,7 +21,7 @@ import dataclasses
 import functools
 import sys
 from collections.abc import Callable, Mapping, Sequence
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Literal, cast
 
 from campsverso_adapters import (
@@ -41,6 +41,7 @@ from campsverso_adapters import (
     load_world,
 )
 from campsverso_adapters.workshop_local import LocalWorkshop
+from campsverso_adapters.workshop_machine import MachineWorkshop
 from campsverso_adapters.workshop_review import review
 from campsverso_budget.ledger import BudgetLimits
 from campsverso_budget.service import BudgetService
@@ -61,7 +62,16 @@ from campsverso_kernel.service import KernelService
 from campsverso_kernel.version import run_version
 from campsverso_mind import LlmController, Memory, MemoryProfile, MemorySettings
 from campsverso_perception.service import PerceptionService
-from campsverso_ports import CallMeter, Effort, Envelope, Hands, MemoryPort, ModelPort
+from campsverso_ports import (
+    CallMeter,
+    Computer,
+    Effort,
+    Envelope,
+    Hands,
+    MemoryPort,
+    ModelPort,
+    WorkshopPort,
+)
 from campsverso_testkit.farm import WORLD, make_core
 from campsverso_testkit.nats_server import REPO
 
@@ -125,6 +135,7 @@ class Pipeline:
         helper_config: Mapping[str, Mapping[str, Any]] | None = None,
         workshop_root: Path | None = None,
         python_env: bool = False,
+        computer: Computer | None = None,
         devs: Sequence[str] | None = None,
     ) -> None:
         """`memory=True` dá à mente um caderno SQLite em memória (ADR-0060); `False` é o M10;
@@ -156,6 +167,8 @@ class Pipeline:
         office = cartridge.startswith("office")
         self._workshop_root = workshop_root
         self._python_env = python_env
+        # O computador do dev (ADR-0096): com ele, a oficina mora lá dentro, e as mãos também.
+        self._computer = computer
         core = make_core(
             seed,
             river_bonus=river_bonus,
@@ -381,13 +394,25 @@ class Pipeline:
             )
 
     def _workshop(self, worldid: str, repo: Path, avatar: str) -> WorkshopSession:
-        """A oficina de um dev num clone do repositório dado, com as entregas em `deliveries`."""
-        shop = LocalWorkshop(
-            repo,
-            self._workshop_root or repo.parent / "oficina",
-            python_env=self._python_env,
-            python=None if self._python_env else Path(sys.executable),
-        )
+        """A oficina de um dev num clone do repositório dado, com as entregas em `deliveries`; com
+        o computador, no computador do dev."""
+        root = self._workshop_root or repo.parent / "oficina"
+        shop: WorkshopPort
+        if self._computer is not None:
+            shop = MachineWorkshop(
+                self._computer,
+                repo,
+                root,
+                python_env=self._python_env,
+                python=None if self._python_env else PurePosixPath(sys.executable),
+            )
+        else:
+            shop = LocalWorkshop(
+                repo,
+                root,
+                python_env=self._python_env,
+                python=None if self._python_env else Path(sys.executable),
+            )
         return WorkshopSession(
             worldid, avatar, shop, self.deliveries, lambda diff: review(diff, [])
         )

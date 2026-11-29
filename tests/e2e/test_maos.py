@@ -14,6 +14,7 @@ from typing import Any
 import httpx2
 import pytest
 
+from campsverso_adapters.computer_fake import FakeComputer
 from campsverso_adapters.hands_claude_code import ClaudeCodeHands, bundled_cli
 from campsverso_adapters.model_fake_http import FakeModel, text, use
 from campsverso_ports import (
@@ -82,12 +83,16 @@ def _one(pipeline: Pipeline, kind: str) -> dict[str, Any]:
     return found[0]
 
 
-async def test_o_pedido_pelo_claude_code_vira_um_pr(tmp_path: Path) -> None:
+@pytest.mark.parametrize("no_computador", [False, True], ids=["no-mac", "no-computador"])
+async def test_o_pedido_pelo_claude_code_vira_um_pr(tmp_path: Path, no_computador: bool) -> None:
+    """No Mac, como no M26; no computador do dev (ADR-0096), com o computador falso: a oficina e o
+    Claude Code rodam pelos comandos do computador, e o resto do caminho não muda."""
     try:
         cli = bundled_cli()
     except FileNotFoundError:
         pytest.skip("o SDK veio sem o Claude Code nesta plataforma")
     fake = FakeModel(SESSION)
+    computer = FakeComputer(tmp_path / "computador") if no_computador else None
 
     def hands(meter: CallMeter) -> Mapping[str, Hands]:
         return {
@@ -98,6 +103,7 @@ async def test_o_pedido_pelo_claude_code_vira_um_pr(tmp_path: Path) -> None:
                 cli=cli,
                 upstream="http://modelo-falso",
                 transport=httpx2.ASGITransport(app=fake.app()),
+                machine_cli=str(cli),
             )
         }
 
@@ -110,6 +116,7 @@ async def test_o_pedido_pelo_claude_code_vira_um_pr(tmp_path: Path) -> None:
         codehost=True,
         hands=hands,
         helper_config={"gerente": {"tickets": [TICKET]}},
+        computer=computer,
     )
     await pipeline.start()
     end = pipeline.core.tick + pipeline.day * 12 // 24
@@ -154,6 +161,14 @@ async def test_o_pedido_pelo_claude_code_vira_um_pr(tmp_path: Path) -> None:
     assert pipeline.host is not None
     commit = pipeline.host.branches["dev/pedido-1"][-1]
     assert sorted(commit.files) == ["ferramentas/linhas.py", "tests/test_linhas.py"]
+    if computer is not None:
+        # O espaço nasceu lá dentro, por um pacote do git, e o patch saiu pelo git de lá.
+        assert any(c[:2] == ["git", "-C"] and "fetch" in c for c in computer.commands)
+        launcher = next((tmp_path / "maos").rglob("claude.sh")).read_text(encoding="utf-8")
+        assert "computador no computador" not in launcher
+        assert "/usr/bin/env -i" in launcher  # o comando que entra no computador falso
+        inside = Path(computer.home) / "oficina"
+        assert (inside / "office-campsverso-demo").exists() or any(inside.iterdir())
 
 
 # ---------------------------------------------------------------- a comparação (ADR-0089)

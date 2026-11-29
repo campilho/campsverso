@@ -572,8 +572,14 @@ class HandsGate:
         dialect: Dialect | None = None,
         world: HandsWorld | None = None,
         provider_tools: Collection[str] = (),
+        port: int = 0,
+        advertised: str | None = None,
     ) -> None:
         self._meter = meter
+        # No computador do dev (ADR-0096), a porta escuta numa porta fixa por dev, para onde a
+        # porteira repassa, e o harness a chama pelo nome de dentro (`advertised`).
+        self._port = port
+        self._advertised = advertised
         self._world = world
         self._key = api_key
         self._harness = harness
@@ -586,6 +592,7 @@ class HandsGate:
         self._tape = tape
         self.token = f"sessao-{secrets.token_hex(16)}"
         self.url = ""
+        self.local_url = ""
         self.calls = 0
         self.refused = 0
         self.cost_usd = 0.0
@@ -609,7 +616,7 @@ class HandsGate:
         )
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        sock.bind(("127.0.0.1", 0))
+        sock.bind(("127.0.0.1", self._port))
         port = int(sock.getsockname()[1])
         config = uvicorn.Config(
             app, log_level="warning", access_log=False, lifespan="off", timeout_keep_alive=30
@@ -620,7 +627,8 @@ class HandsGate:
             if self._task.done():
                 await self._task  # a porta não subiu: o erro aparece aqui
             await asyncio.sleep(0.01)
-        self.url = f"http://127.0.0.1:{port}"
+        self.local_url = f"http://127.0.0.1:{port}"
+        self.url = self._advertised or self.local_url
         return self
 
     async def __aexit__(self, *exc: object) -> None:

@@ -28,6 +28,7 @@ import contextlib
 import dataclasses
 import json
 import os
+import posixpath
 import re
 import shlex
 import stat
@@ -35,7 +36,7 @@ import sys
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import replace
-from pathlib import Path
+from pathlib import Path, PurePath, PurePosixPath
 from typing import Any, cast
 
 from claude_agent_sdk import (
@@ -64,6 +65,7 @@ from campsverso_adapters.hands_world_tools import (
     call_world_tool,
     world_tools,
 )
+from campsverso_adapters.workshop_machine import MachineWorkspace
 from campsverso_ports import (
     CallMeter,
     HandsJob,
@@ -100,12 +102,19 @@ type Warn = Callable[[str, Mapping[str, Any]], None]
 # ------------------------------------------------------------------ os ganchos
 
 
-def _inside(root: Path, given: str) -> Path | None:
-    """O caminho dentro do espaço, resolvido (com os links), ou nada se ele sai do espaço ou entra
-    no `.git`."""
-    raw = Path(given).expanduser()
-    target = (raw if raw.is_absolute() else root / raw).resolve()
-    real = root.resolve()
+def _inside(root: PurePath, given: str) -> PurePath | None:
+    """O caminho dentro do espaço, ou nada se ele sai do espaço ou entra no `.git`. No Mac,
+    resolvido (com os links); lá dentro do computador do dev (ADR-0096), só pelo nome, porque os
+    links são de lá, e o computador é o cercado."""
+    if not isinstance(root, Path):
+        raw = PurePosixPath(given)
+        joined = raw if raw.is_absolute() else PurePosixPath(root) / raw
+        target: PurePath = PurePosixPath(posixpath.normpath(str(joined)))
+        real: PurePath = root
+    else:
+        local = Path(given).expanduser()
+        target = (local if local.is_absolute() else root / local).resolve()
+        real = root.resolve()
     if target != real and real not in target.parents:
         return None
     if (real / ".git") == target or (real / ".git") in target.parents:
@@ -113,7 +122,16 @@ def _inside(root: Path, given: str) -> Path | None:
     return target
 
 
-def refusal(root: Path, tool_name: str, tool_input: Mapping[str, Any]) -> str | None:
+def _shown(root: PurePath, value: str) -> str:
+    """O caminho relativo ao espaço, para a tela; fora do espaço, como veio."""
+    inside = _inside(root, value)
+    if inside is None:
+        return value
+    real = root.resolve() if isinstance(root, Path) else root
+    return str(inside.relative_to(real))
+
+
+def refusal(root: PurePath, tool_name: str, tool_input: Mapping[str, Any]) -> str | None:
     """Por que a oficina recusa esta ferramenta com estes argumentos, ou nada se ela pode rodar."""
     if tool_name in WORLD_TOOLS or tool_name == "TodoWrite":
         return None
@@ -135,7 +153,7 @@ def refusal(root: Path, tool_name: str, tool_input: Mapping[str, Any]) -> str | 
     if (
         tool_name == "Glob"
         and isinstance(pattern, str)
-        and Path(pattern).is_absolute()
+        and PurePosixPath(pattern).is_absolute()
         and _inside(root, pattern.split("*", 1)[0] or "/") is None
     ):
         return f"o padrão {pattern} fica fora do espaço do pedido"
@@ -166,6 +184,18 @@ def launcher(cli: Path, environment: Mapping[str, str], profile: Path | None) ->
         "#!/bin/sh\n"
         "# O lançador do Claude Code na oficina (ADR-0089): gerado por sessão, fora do espaço.\n"
         f'exec {sandbox}/usr/bin/env -i {fixed} {passed} {shlex.quote(str(cli))} "$@"\n'
+    )
+
+
+def machine_launcher(prefix: list[str], cli: str) -> str:
+    """O script que o SDK abre quando o Claude Code roda no computador do dev (ADR-0096): o comando
+    que entra no computador (`prefix`, com o ambiente da sessão) e as variáveis do SDK, que só
+    passam se existirem. O `PWD` fica: a pasta de lá dentro vem no comando."""
+    passed = " ".join(f'${{{name}+"{name}=${name}"}}' for name in SDK_VARIABLES if name != "PWD")
+    return (
+        "#!/bin/sh\n"
+        "# O lançador do Claude Code no computador do dev (ADR-0096): gerado por sessão.\n"
+        f'exec {shlex.join(prefix)} {passed} {shlex.quote(cli)} "$@"\n'
     )
 
 
@@ -202,7 +232,7 @@ def _result_text(content: object) -> str:
 
 
 def step_of(
-    name: str, given: Mapping[str, Any], content: object, is_error: bool, root: Path, ms: int
+    name: str, given: Mapping[str, Any], content: object, is_error: bool, root: PurePath, ms: int
 ) -> HandsStep:
     """O passo de uma ferramenta usada, para a tela: o nome sem o prefixo do MCP, o que ela fez numa
     linha e o caminho relativo ao espaço."""
@@ -211,8 +241,7 @@ def step_of(
     for key in PATH_KEYS:
         value = given.get(key)
         if isinstance(value, str) and value:
-            inside = _inside(root, value)
-            path = str(inside.relative_to(root.resolve())) if inside is not None else value
+            path = _shown(root, value)
             break
     if short == "Bash":
         what = _first_line(str(given.get("description") or given.get("command") or ""))
@@ -264,11 +293,14 @@ class ClaudeCodeHands:
         tape_mode: str | None = None,
         warn: Warn | None = None,
         user_home: Path | None = None,
+        machine_cli: str = "claude",
     ) -> None:
         self._meter = meter
         self._key = api_key
         self._home = home.resolve()  # o cercado e a conversa, de qualquer diretório
         self._cli = cli
+        # O Claude Code de dentro do computador do dev (ADR-0096): o da imagem, pelo `PATH` de lá.
+        self._machine_cli = machine_cli
         self._sandbox = sys.platform == "darwin" if sandbox is None else sandbox
         self._upstream = upstream
         self._transport = transport
@@ -296,13 +328,16 @@ class ClaudeCodeHands:
         for folder in (tmp, casa):
             folder.mkdir(parents=True, exist_ok=True)
         bins = [str(root / ".venv" / "bin"), "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+        return self._variables(os.pathsep.join(bins), str(casa), str(tmp), gate)
+
+    def _variables(self, path: str, casa: str, tmp: str, gate: HandsGate) -> dict[str, str]:
         return {
-            "PATH": os.pathsep.join(bins),
-            "HOME": str(casa),
-            "TMPDIR": str(tmp),
-            "CLAUDE_CODE_TMPDIR": str(tmp),
+            "PATH": path,
+            "HOME": casa,
+            "TMPDIR": tmp,
+            "CLAUDE_CODE_TMPDIR": tmp,
             # O zsh põe o here-doc em /tmp, que o sandbox fecha; o Opus escreve arquivos assim.
-            "TMPPREFIX": str(tmp / "zsh"),
+            "TMPPREFIX": f"{tmp}/zsh",
             "LANG": "C.UTF-8",
             "ANTHROPIC_API_KEY": gate.token,
             "ANTHROPIC_BASE_URL": gate.url,
@@ -331,6 +366,26 @@ class ClaudeCodeHands:
         script.chmod(stat.S_IRWXU)
         return script
 
+    async def _write_machine_launcher(
+        self, folder: Path, space: MachineWorkspace, gate: HandsGate
+    ) -> Path:
+        """O lançador que entra no computador do dev: a casa e o temporário da sessão lá dentro, o
+        `.venv` do espaço à frente do `PATH` de lá, e a porta das mãos pelo endereço de dentro."""
+        computer = space.computer
+        local = space.inside / ".oficina"
+        tmp, casa = local / "tmp", local / "casa"
+        await computer.run(["mkdir", "-p", str(tmp), str(casa)], timeout=60)
+        found = await computer.run(["sh", "-c", 'printf %s "$PATH"'], timeout=60)
+        base = found.output.strip() if found.ok and found.output.strip() else "/usr/bin:/bin"
+        path = f"{space.inside / '.venv' / 'bin'}:{base}"
+        variables = self._variables(path, str(casa), str(tmp), gate)
+        prefix = computer.command(["/usr/bin/env"], workdir=space.inside, env=variables)
+        folder.mkdir(parents=True, exist_ok=True)
+        script = folder / "claude.sh"
+        script.write_text(machine_launcher(prefix, self._machine_cli), encoding="utf-8")
+        script.chmod(stat.S_IRWXU)
+        return script
+
     def _world_server(self, world: HandsWorld) -> Any:
         """As ferramentas do mundo num servidor MCP do processo, pelo SDK, com a definição comum a
         todas as mãos (`hands_world_tools.py`)."""
@@ -345,8 +400,11 @@ class ClaudeCodeHands:
         return create_sdk_mcp_server(SERVER, tools=[wrapped(s) for s in world_tools(world)])
 
     async def run(self, space: Workspace, job: HandsJob, world: HandsWorld) -> HandsResult:
+        # No computador do dev (ADR-0096), o Claude Code roda lá dentro, e os ganchos conferem os
+        # caminhos de lá; o `root` é só a pasta do pedido no Mac, com o que é da sessão.
+        machine = space if isinstance(space, MachineWorkspace) else None
         root = space.root.resolve()
-        cli = self._cli or bundled_cli()
+        where: PurePath = root if machine is None else machine.inside
         self.sessions += 1
         folder = self._home / job.ticket_id
         transcript = folder / f"sessao-{self.sessions}-{int(time.time())}.jsonl"
@@ -355,7 +413,7 @@ class ClaudeCodeHands:
         async def guard(hook_input: Any, _tool_use_id: str | None, _context: Any) -> HookJSONOutput:
             data = cast(Mapping[str, Any], hook_input)
             why = refusal(
-                root,
+                where,
                 str(data.get("tool_name") or ""),
                 cast(Mapping[str, Any], data.get("tool_input") or {}),
             )
@@ -383,8 +441,14 @@ class ClaudeCodeHands:
             upstream=self._upstream,
             transport=self._transport,
             tape=tape,
+            port=0 if machine is None else machine.computer.gate_port,
+            advertised=None if machine is None else machine.computer.gate_url or None,
         ) as gate:
-            script = self._write_launcher(folder / ".lancador", root, gate, cli)
+            if machine is None:
+                cli = self._cli or bundled_cli()
+                script = self._write_launcher(folder / ".lancador", root, gate, cli)
+            else:
+                script = await self._write_machine_launcher(folder / ".lancador", machine, gate)
             errors: list[str] = []
             options = ClaudeAgentOptions(
                 tools=list(TOOLS),
@@ -455,7 +519,7 @@ class ClaudeCodeHands:
                                                 given,
                                                 block.content,
                                                 bool(block.is_error),
-                                                root,
+                                                where,
                                                 ms,
                                             )
                                             await world.step(replace(step, note=note_of(before)))
@@ -472,6 +536,10 @@ class ClaudeCodeHands:
                     "hands.claude_code_failed", {"error": repr(error)[:500], "stderr": errors[-5:]}
                 )
                 stopped = stopped or "o Claude Code falhou"
+            if machine is not None:
+                # Parar o `docker exec` no Mac não para o Claude Code de lá dentro.
+                with contextlib.suppress(Exception):
+                    await machine.computer.reap()
             measured = round(gate.cost_usd, 8)
             refused = gate.refused
             network = network_warnings(gate, self._warn)

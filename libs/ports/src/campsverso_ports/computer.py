@@ -57,6 +57,17 @@ class Computer(Protocol):
         """A casa do dev, lá dentro: o único lugar que guarda arquivos entre um dia e outro."""
         ...
 
+    @property
+    def gate_port(self) -> int:
+        """A porta fixa da porta das mãos deste dev no Mac, para onde a porteira repassa; 0 quando
+        a porta das mãos escolhe uma (o computador falso)."""
+        ...
+
+    @property
+    def gate_url(self) -> str:
+        """O endereço da porta das mãos visto de dentro; vazio quando é o mesmo do Mac."""
+        ...
+
     async def start(self) -> None:
         """Liga o computador e o que ele precisa (a rede, a porteira); se já ligado, nada muda."""
         ...
