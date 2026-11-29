@@ -141,10 +141,13 @@ async def test_o_lote_em_voo_de_quem_caiu_volta_na_hora_e_em_ordem(
         stdout=asyncio.subprocess.PIPE,
     )
     assert process.stdout is not None
-    async with asyncio.timeout(15):
-        assert (await process.stdout.readline()).strip() == b"recebi"
-    process.kill()
-    await process.wait()
+    try:
+        async with asyncio.timeout(15):
+            assert (await process.stdout.readline()).strip() == b"recebi"
+    finally:  # sem isto, um teste que falha deixa o processo vivo, ligado ao NATS que já morreu
+        if process.returncode is None:
+            process.kill()
+        await process.wait()
     for seq in range(3, 5):
         await kernel.publish("campsverso.w.world.teste.v1", _event(f"v-{seq}", seq))
     back, seen = await _connect(nats, user), Collector()
