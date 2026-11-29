@@ -17,7 +17,7 @@ import { ofName, theName } from "../locale.ts";
 import { summonsOf } from "../panels/office.ts";
 import { Portrait } from "../panels/portrait.ts";
 import { actionIcon } from "./icons.ts";
-import { BIG, roomLayout } from "./layout.ts";
+import { BIG, roomLayout, SHRINK, shrinkSteps, type Shrink } from "./layout.ts";
 import type { Chip, ClockView, Light } from "./model.ts";
 import { SevenSeg } from "./sevenseg.ts";
 
@@ -249,7 +249,12 @@ export class RetroFrame {
     );
     this.phone.addEventListener("change", () => { this.arrange(); });
     this.big.addEventListener("change", () => { this.arrange(); });
-    window.addEventListener("resize", () => { this.scaleRoom(); });
+    window.addEventListener("resize", () => {
+      this.scaleRoom();
+      this.fitChips();
+    });
+    // A fonte que chega depois alarga os nomes: mede de novo.
+    void document.fonts.ready.then(() => { this.fitChips(); });
   }
 
   private arrangement(): Arrangement {
@@ -439,11 +444,33 @@ export class RetroFrame {
     }
     this.shownChips = key;
     this.people.replaceChildren(...chips.map((chip) => this.chip(chip, hosts.has(chip.id) ? this.summonButtons.get(chip.id) : undefined)));
+    this.fitChips();
     this.renderTabs(); // "Pessoas · n"
   }
 
+  /** No monitor maior, a gente que não cabe numa linha (os três devs, o gerente e os robôs; o
+   * `futuro.md`, 29/nov) encolhe aos poucos, até caber: duas linhas de chips compactos, com o
+   * rosto menor, o nome e o que faz (`compact`); o que faz só no ícone, com a frase no `title`
+   * (`tiny`); e os robôs só no rosto (`mini`). Mede com os chips inteiros a cada vez, então a
+   * linha volta a eles quando a tela alarga; se nada couber, a linha rola de lado. */
+  private fitChips(): void {
+    const list = this.people.classList;
+    const wear = (steps: readonly Shrink[]): void => {
+      list.remove(...SHRINK);
+      list.add(...steps);
+    };
+    if (this.arrangement() !== "grande") {
+      wear([]);
+      return;
+    }
+    wear(shrinkSteps((steps) => {
+      wear(steps);
+      return this.people.scrollWidth > this.people.clientWidth + 1;
+    }));
+  }
+
   private chip(chip: Chip, action: HTMLButtonElement | undefined): HTMLElement {
-    const item = el("li", { className: `retro-chip${chip.away ? " away" : ""}${chip.screen === true ? " has-screen" : ""}`, title: chip.title });
+    const item = el("li", { className: `retro-chip${chip.away ? " away" : ""}${chip.screen === true ? " has-screen" : ""}${chip.robot ? " robot" : ""}`, title: chip.title });
     item.append(
       this.face(chip),
       el(

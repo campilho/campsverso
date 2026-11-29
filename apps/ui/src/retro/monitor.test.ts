@@ -2,7 +2,7 @@
  * de 7 segmentos e a escala da sala por tamanho de janela, pela tabela do briefing. */
 import { describe, expect, it } from "vitest";
 
-import { roomLayout } from "./layout.ts";
+import { roomLayout, shrinkSteps, type Shrink } from "./layout.ts";
 import { clockCells, clockLabel, digitCells, SEVENSEG_CELLS } from "./sevenseg.ts";
 
 describe("o relógio de 7 segmentos", () => {
@@ -46,5 +46,23 @@ describe("a escala da sala no monitor maior", () => {
 
   it("numa janela muito baixa, a sala não encolhe além de 0,75x", () => {
     expect(roomLayout(1440, 400).scale).toBe(0.75);
+  });
+});
+
+describe("a linha das pessoas no painel do monitor maior", () => {
+  // As larguras medidas no demo com os três devs, o gerente e os dois robôs (29/nov): a linha
+  // inteira, cada degrau e o espaço a 1440 e a 1180 px.
+  const needs: Readonly<Record<string, number>> = { "": 1093, compact: 524, "compact,tiny": 501, "compact,tiny,mini": 290 };
+  const over = (room: number) => (steps: readonly Shrink[]): boolean => (needs[steps.join(",")] ?? 0) > room;
+
+  it("encolhe só o que precisa para caber", () => {
+    expect(shrinkSteps(over(1200))).toEqual([]);
+    expect(shrinkSteps(over(530))).toEqual(["compact"]);
+    expect(shrinkSteps(over(501))).toEqual(["compact", "tiny"]);
+    expect(shrinkSteps(over(290))).toEqual(["compact", "tiny", "mini"]);
+  });
+
+  it("se nada couber, fica no menor, e a linha rola de lado", () => {
+    expect(shrinkSteps(over(200))).toEqual(["compact", "tiny", "mini"]);
   });
 });

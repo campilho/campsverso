@@ -3149,6 +3149,81 @@ textarea.retro-missing {
     display: none;
   }
 
+  /* Gente demais para a linha (os três devs, o gerente e os robôs): duas linhas de chips
+     compactos, de 28 px, com o rosto em 22 px (o busto recortado, sem borrar), o nome e o que
+     fazem; a etiqueta "script" ou "LLM" fica no title do chip, e o "você" fica. Se nem assim
+     couber (`tiny`), a frase também vai para o title, e fica o ícone; depois (`mini`), os robôs
+     ficam só no rosto. */
+  .retro-panel .retro-people.compact {
+    grid-template-rows: repeat(2, auto);
+    row-gap: 4px;
+    column-gap: 6px;
+    align-content: center;
+  }
+
+  .retro-people.compact .retro-chip {
+    gap: 5px;
+    padding: 1px 6px 1px 1px;
+    border-radius: 5px;
+  }
+
+  .retro-people.compact .retro-face {
+    width: 22px;
+    height: 22px;
+    border-radius: 3px;
+  }
+
+  .retro-people.compact .retro-face canvas,
+  .retro-people.compact .retro-face .portrait-image {
+    margin: -1px 0 0 -9px;
+  }
+
+  .retro-people.compact .retro-robot {
+    margin: -5px 0 0 -5px;
+  }
+
+  .retro-people.compact .retro-chip-text {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .retro-people.compact .retro-chip-name {
+    font-size: 12px;
+  }
+
+  .retro-people.compact .retro-chip-line {
+    font-size: 11px;
+  }
+
+  .retro-people.compact .retro-tag:not(.you),
+  .retro-people.compact .retro-chip-sep,
+  .retro-people.tiny .retro-chip-line > span,
+  .retro-people.mini .retro-chip.robot .retro-chip-text {
+    display: none;
+  }
+
+  .retro-people.mini .retro-chip.robot {
+    padding-right: 1px;
+  }
+
+  .retro-people.compact .retro-chip-action {
+    height: 18px;
+    padding: 0 4px;
+    font-size: 10px;
+  }
+
+  .retro-people.compact .retro-chip-screen {
+    width: 24px;
+    height: 20px;
+    margin-left: 0;
+  }
+
+  .retro-people.compact .retro-chip-screen i {
+    width: 14px;
+    height: 10px;
+  }
+
   .retro-panel .retro-help {
     flex: 0 0 auto;
     width: 32px;

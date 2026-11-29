@@ -413,6 +413,19 @@ test("o monitor maior: a sala na altura toda, o relógio de 7 segmentos e o pedi
     // "Assumir" no painel; o "Escrever pedido" no cabeçalho do quadro.
     await expect(panel.getByRole("img", { name: /^\d{2}:\d{2}$/ })).toBeVisible();
     await expect(panel.locator(".retro-chip").first()).toBeVisible();
+    // Os três devs, o gerente e os robôs cabem na linha, sem chip cortado: os chips encolhem em
+    // degraus (o `futuro.md`, 29/nov; `shrinkSteps`).
+    await expect
+      .poll(async () =>
+        panel.locator(".retro-people").evaluate((list) => {
+          const box = list.getBoundingClientRect();
+          return [...list.children].filter((chip) => {
+            const r = chip.getBoundingClientRect();
+            return r.left < box.left - 1 || r.right > box.right + 1;
+          }).length;
+        }),
+      )
+      .toBe(0);
     await expect(panel.getByRole("button", { name: "Os comandos" })).toBeVisible();
     await expect(panel.getByRole("button", { name: /o gerente$/ })).toBeVisible();
     await expect(page.locator(".retro-board-head").getByRole("button", { name: "Escrever pedido" })).toBeVisible();

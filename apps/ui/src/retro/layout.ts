@@ -37,3 +37,20 @@ export function roomLayout(width: number, height: number): Layout {
   const monitor = ROOM.width * scale + MONITOR_WIDTH;
   return { scale, monitor, right: width - 2 * PAGE - GAP - monitor };
 }
+
+/** Os degraus da linha das pessoas no painel do monitor maior, do chip inteiro ao menor: duas linhas
+ * de chips compactos, com o nome e o que fazem; o que fazem só no ícone; os robôs só no rosto. */
+export const SHRINK = ["compact", "tiny", "mini"] as const;
+export type Shrink = (typeof SHRINK)[number];
+
+/** Os degraus que a linha precisa para caber: o primeiro conjunto, do nenhum ao todos, que
+ * `over` diz que não transborda; se nada couber, todos (e a linha rola de lado). */
+export function shrinkSteps(over: (steps: readonly Shrink[]) => boolean): Shrink[] {
+  for (let count = 0; count < SHRINK.length; count++) {
+    const steps = SHRINK.slice(0, count);
+    if (!over(steps)) {
+      return steps;
+    }
+  }
+  return [...SHRINK];
+}
