@@ -4278,7 +4278,7 @@ FOLHAS.push({ nome: 'movel_tv_pequeno', grupo: 'sala de reuniões', q: [64, 64],
 
 // ---- a planta
 const PLANTA = {
-  quadroX: 1, relogio: 5, janelaX: 6,
+  quadroX: 1, relogio: 11, janelaX: 6,                                  // 30/11: o relógio entre a janela e a TV
   cubiculos: { linhas: [3, 7], c0: 1, c1: 8, verticais: [4, 8] },       // a parede da esquerda faz o lado de fora
   mesas: [[1, 4, 'tiago'], [1, 8, 'kenji'], [5, 8, 'livia']], bancada: [5, 4],
   cadeiras: [[2, 5], [2, 9], [6, 9]], lixeiraCubiculo: [3, 5],
@@ -4291,7 +4291,7 @@ const PLANTA = {
     meia: [],
     vidros: [[467, 513], [543, 607]],                                    // do poste do canto à porta e da porta à parede: dois painéis em cada
     tela: [16, 1, 5], flip: [18, 2, 1], mesa: [16, 3, 3], cadeirasCostas: [[16, 4], [17, 4]], cadeirasLado: [[15, 3, 0], [18, 3, 1]],
-    tv: [12, 2, 2], tapete: { c0: 11, c1: 13, l0: 3, l1: 5 }, sofa: [12, 4], mesinha: [11, 4],
+    tv: [12, 2, 2], tvDx: -16, tapete: { c0: 11, c1: 13, l0: 3, l1: 5 }, sofa: [12, 4], mesinha: [11, 4],   // a TV centrada no tapete: 16 px à esquerda
   },
   copa: {
     baixa: [{ h: [8, 11, 18] }, { v: [11, 8, 12] }], porta: [12, 8],
@@ -4394,7 +4394,7 @@ function quadroPlanta(op = {}) {
   poe(quadro('mesa_reuniao', S.mesa[2]), S.mesa[0], S.mesa[1], 2);
   for (const [c, l] of S.cadeirasCostas) poe(quadro('cadeira_copa_costas'), c, l, 1, 2);
   for (const [c, l, f] of S.cadeirasLado) poe(quadro('cadeira_lado', f), c, l, 1, 0);
-  poe(quadro('movel_tv_pequeno', S.tv[2]), S.tv[0], S.tv[1], 2);
+  poe(quadro('movel_tv_pequeno', S.tv[2]), S.tv[0], S.tv[1], 2); o[o.length - 1].x += S.tvDx || 0;
   poe(quadro('sofa_dois'), S.sofa[0], S.sofa[1], 2, 2);
   // a copa
   for (const [nome, f, c, l, larg = 1, ordem = 1] of P.copa.pecas) poe(quadro(nome, f), c, l, larg, ordem);

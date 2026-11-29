@@ -4,10 +4,10 @@ A continuação do [briefing-tela-4.md](briefing-tela-4.md), pedida pelo usuári
 
 | Item | O quê | Estado |
 |---|---|---|
-| 1 | A placa da versão no canto de cima à direita, acima da TV | pronto para entrar (§1) |
+| 1 | A placa da versão no canto de cima à direita, acima da TV | pronto (§1); na planta nova, vira a larga, na parede de baixo (§7) |
 | 2 | A porta de entrada de verdade, na altura do banheiro, fechada e animada | pronto para entrar (§2) |
 | 3 | A janela com São Paulo: a Berrini e a Ponte Estaiada | pronto para entrar (§3) |
-| 4 | Uma sala de reuniões no lugar do sofá e dos pufes | a **planta nova** de 29/11, com a sala D maior; espera o OK do usuário (§7) |
+| 4 | Uma sala de reuniões no lugar do sofá e dos pufes | a **planta nova**, aprovada em 30/11 (§7) |
 | 5 | Divisórias e porta na copa | **a 1, escolhida** em 29/11, maior na planta nova (§7) |
 
 **Onde ver:**
@@ -186,7 +186,7 @@ As de §4 e §5 entram só depois da escolha.
 
 ## 7. A planta nova (29/11)
 
-**O estado:** espera o OK do usuário. Em 30/11, ele pediu sete ajustes, já aplicados aqui e na imagem (veja o fim desta seção). A sala D da primeira versão ficou apertada. Para caber uma divisória entre a TV e a reunião, a planta inteira se reorganiza:
+**O estado:** aprovada pelo usuário em 30/11, pronta para entrar. Antes, ele pediu três rodadas de ajustes, já aplicadas aqui e na imagem (veja o fim desta seção). A sala D da primeira versão ficou apertada. Para caber uma divisória entre a TV e a reunião, a planta inteira se reorganiza:
 - os cubículos encostam na parede da esquerda;
 - o corredor central fica com dois tiles;
 - a sala e a copa ganham uma coluna;
@@ -203,7 +203,7 @@ As de §4 e §5 entram só depois da escolha.
 | Peça | Hoje | Na planta nova |
 |---|---|---|
 | o quadro dos pedidos (`quadro-*` no `decor.json`) | colunas 2 a 5 | **1 a 4**: `cards.x` de 64 para **32**; a entidade `quadro` de (3, 1) para **(2, 1)** |
-| o relógio | coluna 12 | **coluna 5**, entre o quadro e a janela, fora da sala |
+| o relógio | coluna 12 | **coluna 11** (x 352 a 383), entre a janela e a TV, logo à esquerda do móvel |
 | a janela | colunas 7 a 11 | **6 a 10** |
 | a placa da versão | `placa_versao_linha`, em x 416 | **sai da parede do fundo** (veja a parede de baixo, abaixo) |
 | a tela de projeção | não existe | `tela_projecao`, colunas **16 e 17**, linhas 0 e 1: uma entidade na parede, como o quadro |
@@ -264,7 +264,7 @@ Desde 30/11, a reunião fica à direita e a TV à esquerda.
 
 | O quê | Onde |
 |---|---|
-| o móvel pequeno (`movel_tv_pequeno`) | a entidade `tv` em (12, 2), com a folha nas colunas 12 e 13 |
+| o móvel pequeno (`movel_tv_pequeno`) | a entidade `tv` em (12, 2), com `dx: -16` no `art.json`: a folha vai de x 368 a 431, centrada no tapete (x 352 a 447) |
 | o tapete | colunas 11 a 13, linhas 3 a 5 |
 | o sofá de dois lugares (`sofa_dois`) | (12, 4) e (13, 4) |
 | a mesinha com o abajur (`mesinha_abajur`) | (11, 4); o abajur acende à noite |
@@ -337,3 +337,9 @@ O café, a pia com o micro-ondas, a geladeira, as mesinhas e as cadeiras ficam o
 1. **A reunião e a TV trocam de lugar.** A reunião encosta nas paredes do escritório e perde a divisória lateral; a TV fica aberta, com entrada pela lateral e por baixo.
 2. **A porta da reunião** fica em (16, 6), no meio, e não cai na frente do bebedouro. Entendemos o pedido como sendo esta porta. A de entrada do escritório continua na coluna 9, alinhada com o corredor central.
 3. **A placa da versão** vai para a face da parede de baixo, do lado do corredor, alinhada à direita, embaixo das mesas da copa.
+
+### O fechamento de 30/11
+
+Com a planta aprovada, o usuário pediu dois últimos ajustes:
+1. **O relógio** sai do vão entre o quadro e a janela e vai para a coluna 11, entre a janela e a TV.
+2. **A TV** fica centrada no tapete: o móvel pequeno anda 16 px para a esquerda (`dx: -16`).

@@ -212,7 +212,7 @@ O pedido de arte de 28/11, a partir do print da tela rodando: [briefing-arte-ref
   - **A sala D** é nova e espera o OK. A reunião fica à esquerda, com a mesa de madeira, o retroprojetor, a tela na parede, o flip-chart no canto e só cadeiras de madeira. A TV fica à direita, com o tapete, um sofá de dois lugares e a mesinha com o abajur.
   - **Os arquivos** vão para perto do banheiro.
   - O briefing, no §7, traz a planta da sala e da copa para implementar.
-- **A planta nova (29/11):** ela espera o OK do usuário.
+- **A planta nova (29/11):** aprovada pelo usuário em 30/11.
   - **Os cubículos** encostam na parede da esquerda.
   - **O corredor central** fica com dois tiles e recebe os vasos e os arquivos.
   - **Na parede do fundo,** o quadro, o relógio e a janela vão uma casa para a esquerda.
@@ -232,6 +232,7 @@ O pedido de arte de 28/11, a partir do print da tela rodando: [briefing-arte-ref
     - a TV vai para a esquerda, aberta pela lateral e por baixo;
     - a porta da reunião fica no meio, longe do bebedouro;
     - a placa da versão vai para a face da parede de baixo, do lado do corredor, à direita.
+  - **O fechamento de 30/11:** o relógio vai para a coluna 11, entre a janela e a TV; o móvel da TV anda 16 px para a esquerda e fica centrado no tapete.
   - **A imagem** é a `planta.png`.
 - **As imagens:** [escritorio-arte/previa/reforma/](escritorio-arte/previa/reforma/) (as variações na sala inteira, com a `salaD`) e [escritorio-arte/previa/entrada.gif](escritorio-arte/previa/entrada.gif) (a porta).
 
