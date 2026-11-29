@@ -123,6 +123,13 @@ O usuário aprovou, de manhã, o push do M28 até ali, o mundo 04 na planta da r
     - os tetos são de US$ 20 por dia e US$ 30 no total, o do M28;
     - os ramos ficam em `dev/m04/`.
 17. **A cópia da memória** (decisão 11) está no adaptador da memória (`moved_copy`, que anda as colunas de tick e de dia de cada tabela) e no `make mundo-novo DE= PARA= QUEM=`, que tira o deslocamento dos dois calendários do kernel. Do 03 para o 04 são sete dias, e as lembranças do 03 (de 24/nov em diante) ficam com o tick positivo. *Por quê:* o adaptador conhece as tabelas, e o calendário é o do kernel; nenhum dos dois é reescrito no testkit.
+18. **A prova de conformidade no computador** (`make conformidade MAOS= COMPUTADOR=1`): um computador só da prova, com a oficina esvaziada no começo; o Python dos espaços vem de uma worktree do próprio Campsverso com o `uv sync --offline --frozen`, e o `.venv` de cada espaço aponta para ela. *Por quê:* o cache do uv da imagem só serve ao `uv sync --frozen` do Campsverso, e a casa do computador é um volume que fica entre as provas.
+19. **As provas pagas de 29/nov passaram** (`docs/arena/conformidade-2026-11-29-computador.md`):
+    - a mente da Lívia pelo Gemini 4 Neon, por US$ 0,106;
+    - no computador, o Claude Code por US$ 0,040, o Codex por US$ 0,379 e o Antigravity por US$ 0,190.
+
+    Antes, o ensaio grátis do `agy` no computador. A conta do dia, com duas rodadas que não valeram, foi de US$ 0,97.
+20. **O fato da oficina vale a partir do mundo já visto:** a projeção carimba cada fato `workshop.*` com o maior tick entre o dele e o do mundo. *Por quê:* o runner carimba a sessão inteira com o tick da decisão, e, com três devs no demo, o "passou" do testador chegava vencido na tela.
 
 ## Como ficou até aqui (29/nov, de madrugada)
 
