@@ -604,6 +604,14 @@ CONTRACT_TYPES: Final[dict[str, ContractType]] = {
             models.RulesToggledV1,
         ),
         ContractType(
+            "campsverso.workshop.computer.changed.v1",
+            "event",
+            "observer",
+            "controller",
+            "contracts://events/workshop/computer.changed.v1",
+            models.WorkshopComputerChangedV1,
+        ),
+        ContractType(
             "campsverso.workshop.robot_called.v1",
             "event",
             "observer",

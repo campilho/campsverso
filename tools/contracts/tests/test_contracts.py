@@ -28,7 +28,7 @@ def test_catalogo_tem_77_eventos_e_11_comandos(contracts: catalog.Contracts) -> 
     luz da sala (ADR-0088), e o passo das mãos e o fim da sessão (ADR-0089), e a devolução maior
     (ADR-0092), e o pedido arquivado (a emenda da ADR-0093 de 28/nov)."""
     kinds = [f.kind for f in contracts.by_type.values()]
-    assert kinds.count("event") == 90
+    assert kinds.count("event") == 91
     assert kinds.count("command") == 13
 
 

@@ -3990,6 +3990,48 @@
         }
       }
     },
+    "WorkshopComputerChangedV1": {
+      "title": "WorkshopComputerChangedV1",
+      "description": "O computador do dev mudou de estado (ADR-0096, decisão 13): desligado, ligado sem ninguém, ou trabalhando, com o que roda nele (as mãos de uma sessão ou um robô da bancada). A tela mostra o computador da mesa com o estado. Quem publica é o controlador do dev, e o kernel nunca o vê.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "avatar_id",
+        "computer",
+        "state"
+      ],
+      "properties": {
+        "avatar_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O dev dono do computador."
+        },
+        "computer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$",
+          "description": "O nome estável do computador (o do contêiner)."
+        },
+        "state": {
+          "enum": [
+            "desligado",
+            "ligado",
+            "trabalhando"
+          ],
+          "description": "Desligado; ligado sem ninguém; ou trabalhando, com uma sessão ou um robô rodando."
+        },
+        "running": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "O que roda no computador quando ele trabalha: as mãos da sessão (um harness, como `claude_code`) ou o robô (robo-<nome>)."
+        },
+        "ticket_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O pedido do trabalho, quando ele trabalha."
+        }
+      }
+    },
     "WorkshopRobotCalledV1": {
       "title": "WorkshopRobotCalledV1",
       "description": "O dev chamou um robô da bancada na oficina (o plano do M24, §4; ADR-0080): o robô, uma linha do que ele disse, se deu certo e a duração. Um robô é uma ferramenta, nunca um LLM: um módulo Python do repositório, que roda no espaço de trabalho do dev, sem rede. Como o passo da oficina, quem publica é o controlador, e o kernel nunca o vê; a tela anima o robô na bancada pelo resultado.",
@@ -6210,6 +6252,47 @@
               "description": "A oficina do dev (ADR-0080), projetada dos eventos workshop.*: o último passo de cada dev, que acende o monitor da mesa (lendo, testes verdes ou vermelhos), e a última chamada de cada robô, que o anima na bancada.",
               "additionalProperties": false,
               "properties": {
+                "computers": {
+                  "type": "object",
+                  "description": "Por dev: o computador dele (ADR-0096), do workshop.computer.changed.v1: o nome, o estado e o que roda nele, para o computador da mesa.",
+                  "additionalProperties": {
+                    "type": "object",
+                    "title": "ObserverWorkshopComputer",
+                    "additionalProperties": false,
+                    "required": [
+                      "computer",
+                      "state",
+                      "tick"
+                    ],
+                    "properties": {
+                      "computer": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "state": {
+                        "enum": [
+                          "desligado",
+                          "ligado",
+                          "trabalhando"
+                        ]
+                      },
+                      "tick": {
+                        "$ref": "#/$defs/Tick",
+                        "description": "O tick em que o estado mudou."
+                      },
+                      "running": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80,
+                        "description": "As mãos da sessão ou o robô que roda nele."
+                      },
+                      "ticket_id": {
+                        "$ref": "#/$defs/EntityId"
+                      }
+                    }
+                  }
+                },
                 "steps": {
                   "type": "object",
                   "description": "Por avatar: o último passo dele na oficina.",

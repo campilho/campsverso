@@ -3115,6 +3115,43 @@ class RulesToggledV1(BaseModel):
     """
 
 
+class WorkshopComputerChangedV1(BaseModel):
+    """
+    O computador do dev mudou de estado (ADR-0096, decisão 13): desligado, ligado sem ninguém, ou trabalhando, com o que roda nele (as mãos de uma sessão ou um robô da bancada). A tela mostra o computador da mesa com o estado. Quem publica é o controlador do dev, e o kernel nunca o vê.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    avatar_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O dev dono do computador.
+    """
+    computer: Annotated[
+        str, Field(max_length=120, min_length=1, pattern="^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+    ]
+    """
+    O nome estável do computador (o do contêiner).
+    """
+    state: Literal["desligado", "ligado", "trabalhando"]
+    """
+    Desligado; ligado sem ninguém; ou trabalhando, com uma sessão ou um robô rodando.
+    """
+    running: Annotated[str | None, Field(max_length=80, min_length=1)] = None
+    """
+    O que roda no computador quando ele trabalha: as mãos da sessão (um harness, como `claude_code`) ou o robô (robo-<nome>).
+    """
+    ticket_id: Annotated[
+        str | None,
+        Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId"),
+    ] = None
+    """
+    O pedido do trabalho, quando ele trabalha.
+    """
+
+
 class Arg(RootModel[str]):
     root: Annotated[str, Field(max_length=300)]
 
@@ -4703,6 +4740,29 @@ class ObserverCosts(BaseModel):
     """
 
 
+class ObserverWorkshopComputer(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    computer: Annotated[str, Field(max_length=120, min_length=1)]
+    state: Literal["desligado", "ligado", "trabalhando"]
+    tick: Annotated[int, Field(ge=0, title="Tick")]
+    """
+    O tick em que o estado mudou.
+    """
+    running: Annotated[str | None, Field(max_length=80, min_length=1)] = None
+    """
+    As mãos da sessão ou o robô que roda nele.
+    """
+    ticket_id: Annotated[
+        str | None,
+        Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId"),
+    ] = None
+    """
+    Id legível e estável de uma entidade: camps, plot-e-03, bed.
+    """
+
+
 class ObserverWorkshopStep(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -4841,6 +4901,10 @@ class ObserverWorkshop(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
     )
+    computers: dict[str, ObserverWorkshopComputer] | None = None
+    """
+    Por dev: o computador dele (ADR-0096), do workshop.computer.changed.v1: o nome, o estado e o que roda nele, para o computador da mesa.
+    """
     steps: dict[str, ObserverWorkshopStep] | None = None
     """
     Por avatar: o último passo dele na oficina.

@@ -6,13 +6,15 @@ import json
 import subprocess
 import sys
 from collections.abc import Mapping
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 import pytest
 
 from campsverso_adapters import MemoryBlobStore
+from campsverso_adapters.computer_fake import FakeComputer
 from campsverso_adapters.workshop_local import LocalWorkshop
+from campsverso_adapters.workshop_machine import MachineWorkshop
 from campsverso_adapters.workshop_review import review
 from campsverso_controller_runner.workshop import STEP, WorkshopSession
 
@@ -176,3 +178,53 @@ async def test_a_sessao_fixa_chama_o_robo_e_entrega_mesmo_se_ele_falhar(
     assert called[0]["args"] == ["tools", "tests"]
     tools = [d["tool"] for t, d in events if t == STEP]
     assert tools == ["ler", "escrever", "ver_mudancas", "pronto"]
+
+
+async def test_no_computador_do_dev_a_tela_sabe_quando_ele_liga_e_trabalha(
+    repo: Path, tmp_path: Path
+) -> None:
+    """ADR-0096, decisão 13: a oficina no computador publica o estado dele, só quando muda: ligado
+    ao abrir o espaço, trabalhando com o robô, e ligado de novo; a oficina no Mac, nada."""
+    (repo / "tools").mkdir()
+    (repo / "tools" / "__init__.py").write_text("")
+    (repo / "tools" / "eco.py").write_text("print('eco')\n")
+    subprocess.run([*GIT, "-C", str(repo), "add", "-A"], check=True)
+    subprocess.run([*GIT, "-C", str(repo), "commit", "-q", "-m", "eco"], check=True)
+    events: list[tuple[str, Mapping[str, Any]]] = []
+
+    async def publish(event_type: str, data: Mapping[str, Any]) -> None:
+        events.append((event_type, data))
+
+    computer = FakeComputer(tmp_path / "computador", name="campsverso-office-teste-camps")
+    shop = MachineWorkshop(
+        computer, repo, tmp_path / "mac", python_env=False, python=PurePosixPath(sys.executable)
+    )
+    session = WorkshopSession(
+        "office-teste", "camps", shop, MemoryBlobStore(), lambda diff: review(diff, []), publish
+    )
+    space = await session.begin("pedido-001")
+    await session.begin("pedido-001")  # já ligado: nada de novo
+    result = await session.robot(space, "robo-eco", "tools.eco", [])
+    assert result.ok
+    states = [
+        (d["state"], d.get("running"), d.get("ticket_id"))
+        for t, d in events
+        if t == "campsverso.workshop.computer.changed.v1"
+    ]
+    assert states == [
+        ("ligado", None, None),
+        ("trabalhando", "robo-eco", "pedido-001"),
+        ("ligado", None, None),
+    ]
+    assert {d["computer"] for _, d in events if "computer" in d} == {computer.name}
+    local = WorkshopSession(
+        "office-teste",
+        "camps",
+        LocalWorkshop(repo, tmp_path / "oficina", python_env=False, python=Path(sys.executable)),
+        MemoryBlobStore(),
+        lambda diff: review(diff, []),
+        publish,
+    )
+    before = len(events)
+    await local.begin("pedido-002")
+    assert len(events) == before

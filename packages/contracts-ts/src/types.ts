@@ -2088,6 +2088,28 @@ export interface RulesToggledV1 {
   effective_at_tick: Tick;
 }
 /**
+ * O computador do dev mudou de estado (ADR-0096, decisão 13): desligado, ligado sem ninguém, ou trabalhando, com o que roda nele (as mãos de uma sessão ou um robô da bancada). A tela mostra o computador da mesa com o estado. Quem publica é o controlador do dev, e o kernel nunca o vê.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "WorkshopComputerChangedV1".
+ */
+export interface WorkshopComputerChangedV1 {
+  avatar_id: EntityId;
+  /**
+   * O nome estável do computador (o do contêiner).
+   */
+  computer: string;
+  /**
+   * Desligado; ligado sem ninguém; ou trabalhando, com uma sessão ou um robô rodando.
+   */
+  state: "desligado" | "ligado" | "trabalhando";
+  /**
+   * O que roda no computador quando ele trabalha: as mãos da sessão (um harness, como `claude_code`) ou o robô (robo-<nome>).
+   */
+  running?: string;
+  ticket_id?: EntityId;
+}
+/**
  * O dev chamou um robô da bancada na oficina (o plano do M24, §4; ADR-0080): o robô, uma linha do que ele disse, se deu certo e a duração. Um robô é uma ferramenta, nunca um LLM: um módulo Python do repositório, que roda no espaço de trabalho do dev, sem rede. Como o passo da oficina, quem publica é o controlador, e o kernel nunca o vê; a tela anima o robô na bancada pelo resultado.
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
@@ -3511,6 +3533,12 @@ export interface ObserverGuardLimits {
  */
 export interface ObserverWorkshop {
   /**
+   * Por dev: o computador dele (ADR-0096), do workshop.computer.changed.v1: o nome, o estado e o que roda nele, para o computador da mesa.
+   */
+  computers?: {
+    [k: string]: ObserverWorkshopComputer | undefined;
+  };
+  /**
    * Por avatar: o último passo dele na oficina.
    */
   steps?: {
@@ -3528,6 +3556,16 @@ export interface ObserverWorkshop {
   robots?: {
     [k: string]: ObserverWorkshopRobot | undefined;
   };
+}
+export interface ObserverWorkshopComputer {
+  computer: string;
+  state: "desligado" | "ligado" | "trabalhando";
+  tick: Tick;
+  /**
+   * As mãos da sessão ou o robô que roda nele.
+   */
+  running?: string;
+  ticket_id?: EntityId;
 }
 export interface ObserverWorkshopStep {
   ticket_id: EntityId;

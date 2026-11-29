@@ -714,6 +714,46 @@
           "description": "A oficina do dev (ADR-0080), projetada dos eventos workshop.*: o último passo de cada dev, que acende o monitor da mesa (lendo, testes verdes ou vermelhos), e a última chamada de cada robô, que o anima na bancada.",
           "additionalProperties": false,
           "properties": {
+            "computers": {
+              "type": "object",
+              "description": "Por dev: o computador dele (ADR-0096), do workshop.computer.changed.v1: o nome, o estado e o que roda nele, para o computador da mesa.",
+              "propertyNames": {
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "title": "ObserverWorkshopComputer",
+                "additionalProperties": false,
+                "required": [
+                  "computer",
+                  "state",
+                  "tick"
+                ],
+                "properties": {
+                  "computer": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "state": {
+                    "enum": ["desligado", "ligado", "trabalhando"]
+                  },
+                  "tick": {
+                    "$ref": "contracts://common/defs.v1#/$defs/tick",
+                    "description": "O tick em que o estado mudou."
+                  },
+                  "running": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "As mãos da sessão ou o robô que roda nele."
+                  },
+                  "ticket_id": {
+                    "$ref": "contracts://common/defs.v1#/$defs/entity_id"
+                  }
+                }
+              }
+            },
             "steps": {
               "type": "object",
               "description": "Por avatar: o último passo dele na oficina.",

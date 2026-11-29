@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/workshop/computer.changed.v1",
+  "title": "WorkshopComputerChangedV1",
+  "description": "O computador do dev mudou de estado (ADR-0096, decisão 13): desligado, ligado sem ninguém, ou trabalhando, com o que roda nele (as mãos de uma sessão ou um robô da bancada). A tela mostra o computador da mesa com o estado. Quem publica é o controlador do dev, e o kernel nunca o vê.",
+  "x-type": "campsverso.workshop.computer.changed.v1",
+  "x-visibility": "observer",
+  "x-producer": "controller",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "avatar_id",
+    "computer",
+    "state"
+  ],
+  "properties": {
+    "avatar_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O dev dono do computador."
+    },
+    "computer": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$",
+      "description": "O nome estável do computador (o do contêiner)."
+    },
+    "state": {
+      "enum": ["desligado", "ligado", "trabalhando"],
+      "description": "Desligado; ligado sem ninguém; ou trabalhando, com uma sessão ou um robô rodando."
+    },
+    "running": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "description": "O que roda no computador quando ele trabalha: as mãos da sessão (um harness, como `claude_code`) ou o robô (robo-<nome>)."
+    },
+    "ticket_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O pedido do trabalho, quando ele trabalha."
+    }
+  }
+}

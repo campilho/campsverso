@@ -4,6 +4,11 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
 
 ## Em andamento: v0.4
 
+### M28 (ADR-0096)
+
+- **O computador do dev** (ADR-0096, decisão 13): o tipo novo `campsverso.workshop.computer.changed.v1`, do domínio `workshop`, visibilidade `observer`, produtor `controller`. O computador do dev mudou de estado: `desligado`, `ligado` (sem ninguém) ou `trabalhando`, com o que roda nele, opcional (as mãos da sessão, como `claude_code`, ou o robô, `robo-<nome>`), e o pedido, opcional. Leva também o nome estável do computador (o do contêiner). A tela mostra o computador da mesa com o estado.
+- **O computador na tela** (decisão 13): a sessão da tela (`realtime/welcome.v1`, `state.workshop`) ganha `computers`, opcional: por dev, o nome do computador, o estado, o tick da mudança e, opcionais, o que roda nele e o pedido.
+
 ### M27 (ADR-0093)
 
 - **Arquivar o pedido** (a emenda da ADR-0093 de 28/nov, o plano `m27-arquivar-o-pedido.md`): o tipo novo `campsverso.office.ticket.archived.v1`, do domínio `office`, visibilidade `world`, produtor `kernel`. O gerente arquiva um pedido "a fazer" ou "entregue": ele sai do quadro vivo sem voltar a nenhum dev. Leva o pedido, o número, quem arquivou e, opcionais, o motivo (até 1.000 caracteres, como a devolução) e o PR aberto, que o publicador fecha com um comentário. É a saída da entrega que perdeu num "Para todos".

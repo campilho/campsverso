@@ -467,7 +467,11 @@ class OfficeMind:
                 # (ADR-0089, decisão 8).
                 limits=HandsLimits(max_turns=self._max_steps) if harness == API else HandsLimits(),
             )
-            result = await self._hands[harness].run(space, job, world)
+            await self._workshop.computer("trabalhando", running=harness, ticket_id=ticket_id)
+            try:
+                result = await self._hands[harness].run(space, job, world)
+            finally:
+                await self._workshop.computer("ligado")
             steps = result.turns
             tests = result.tests
             cost = (

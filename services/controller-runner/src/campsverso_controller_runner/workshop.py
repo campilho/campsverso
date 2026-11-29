@@ -32,6 +32,7 @@ SESSION_FINISHED = "campsverso.workshop.session_finished.v1"
 SCRIPT = "script"  # as mãos da sessão fixa da reserva, sem modelo
 ROBOT_STARTED = "campsverso.workshop.robot_started.v1"
 ROBOT_CALLED = "campsverso.workshop.robot_called.v1"
+COMPUTER_CHANGED = "campsverso.workshop.computer.changed.v1"
 MAX_STEPS = 200  # o limite de passos de uma sessão (o plano do M24, §3.4)
 ROBOT_STEP = "chamar_robo"  # o passo de uma sessão fixa que chama um robô (o nome da ferramenta)
 
@@ -89,10 +90,37 @@ class WorkshopSession:
         self._review = review
         self.publish = publish  # quem publica os passos: o runner, que é montado depois
         self.delivered = 0
+        self._computer_state: tuple[str, str | None, str | None] | None = None
 
     async def begin(self, ticket: str) -> Workspace:
-        """Abre o espaço do pedido (ou retoma o que já existe)."""
-        return await self._workshop.open(self._worldid, ticket)
+        """Abre o espaço do pedido (ou retoma o que já existe). No computador do dev (ADR-0096),
+        abrir liga o computador, e a tela fica sabendo."""
+        space = await self._workshop.open(self._worldid, ticket)
+        await self.computer("ligado")
+        return space
+
+    async def computer(
+        self, state: str, *, running: str | None = None, ticket_id: str | None = None
+    ) -> None:
+        """O estado do computador do dev (`workshop.computer.changed.v1`), só quando ele muda e só
+        na oficina que mora num computador."""
+        machine = getattr(self._workshop, "computer", None)
+        if machine is None or self.publish is None:
+            return
+        now = (state, running, ticket_id)
+        if now == self._computer_state:
+            return
+        self._computer_state = now
+        data: dict[str, Any] = {
+            "avatar_id": self._avatar,
+            "computer": str(machine.name)[:120],
+            "state": state,
+        }
+        if running:
+            data["running"] = running[:80]
+        if ticket_id:
+            data["ticket_id"] = ticket_id
+        await self.publish(COMPUTER_CHANGED, data)
 
     async def step(
         self,
@@ -200,7 +228,11 @@ class WorkshopSession:
                 },
             )
         started = time.monotonic()
-        result = await space.run_robot(module, given, whole=whole)
+        await self.computer("trabalhando", running=robot_id, ticket_id=space.ticket_id)
+        try:
+            result = await space.run_robot(module, given, whole=whole)
+        finally:
+            await self.computer("ligado")
         data: dict[str, Any] = {
             "avatar_id": self._avatar,
             "ticket_id": space.ticket_id,

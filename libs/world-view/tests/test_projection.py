@@ -989,3 +989,38 @@ def test_o_custo_das_mentes_vem_das_chamadas_cobradas() -> None:
     p.apply("observer", ev(16, 1800, "ops.budget.exceeded.v2", **ticket))
     assert p.costs["budget"] == {**ticket, "exceeded": True}
     assert Projection(p.export()).costs == p.costs  # sobrevive à gravação do gateway
+
+
+def test_o_computador_de_cada_dev_fica_com_o_estado_e_o_que_roda() -> None:
+    """ADR-0096: o `workshop.computer.changed.v1` guarda, por dev, o computador, o estado e o que
+    roda nele; o seguinte troca o anterior, e a cópia exportada volta igual."""
+    p = started()
+    box = {"avatar_id": "tiago", "computer": "campsverso-office-campsverso-04-tiago"}
+    p.apply("observer", ev(1, 100, "workshop.computer.changed.v1", state="ligado", **box))
+    p.apply(
+        "observer",
+        ev(
+            2,
+            104,
+            "workshop.computer.changed.v1",
+            state="trabalhando",
+            running="claude_code",
+            ticket_id="pedido-001",
+            **box,
+        ),
+    )
+    assert p.workshop["computers"]["tiago"] == {
+        "computer": "campsverso-office-campsverso-04-tiago",
+        "state": "trabalhando",
+        "tick": 104,
+        "running": "claude_code",
+        "ticket_id": "pedido-001",
+    }
+    p.apply("observer", ev(3, 110, "workshop.computer.changed.v1", state="ligado", **box))
+    assert p.workshop["computers"]["tiago"] == {
+        "computer": "campsverso-office-campsverso-04-tiago",
+        "state": "ligado",
+        "tick": 110,
+    }
+    copy = Projection(json.loads(json.dumps(p.export())))
+    assert copy.workshop == p.workshop

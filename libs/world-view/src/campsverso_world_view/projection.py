@@ -701,6 +701,18 @@ class Projection:
     def _on_workshop_robot_started(self, data: Mapping[str, Any]) -> None:
         self._robot(data, "working")
 
+    def _on_workshop_computer_changed(self, data: Mapping[str, Any]) -> None:
+        """O computador de cada dev (ADR-0096): o estado e o que roda nele, para a mesa."""
+        entry: dict[str, Any] = {
+            "computer": str(data["computer"]),
+            "state": str(data["state"]),
+            "tick": self._event_tick,
+        }
+        for key in ("running", "ticket_id"):
+            if data.get(key):
+                entry[key] = str(data[key])
+        self.workshop.setdefault("computers", {})[str(data["avatar_id"])] = entry
+
     def _on_workshop_robot_called(self, data: Mapping[str, Any]) -> None:
         self._robot(data, "passed" if data["ok"] else "failed")
         session = self._session(str(data["avatar_id"]), str(data["ticket_id"]))

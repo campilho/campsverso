@@ -444,6 +444,12 @@ export const CONTRACT_TYPES = {
     producer: "kernel",
     dataschema: "contracts://events/rules/toggled.v1",
   },
+  "campsverso.workshop.computer.changed.v1": {
+    kind: "event",
+    visibility: "observer",
+    producer: "controller",
+    dataschema: "contracts://events/workshop/computer.changed.v1",
+  },
   "campsverso.workshop.robot_called.v1": {
     kind: "event",
     visibility: "observer",
@@ -707,6 +713,7 @@ export interface PayloadByType {
   "campsverso.rules.effect_applied.v1": T.RulesEffectAppliedV1;
   "campsverso.rules.loaded.v1": T.RulesLoadedV1;
   "campsverso.rules.toggled.v1": T.RulesToggledV1;
+  "campsverso.workshop.computer.changed.v1": T.WorkshopComputerChangedV1;
   "campsverso.workshop.robot_called.v1": T.WorkshopRobotCalledV1;
   "campsverso.workshop.robot_started.v1": T.WorkshopRobotStartedV1;
   "campsverso.workshop.session_finished.v1": T.WorkshopSessionFinishedV1;
