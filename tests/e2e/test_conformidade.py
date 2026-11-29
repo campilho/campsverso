@@ -2,7 +2,8 @@
 nunca chama a API. Confere a contagem, a correção por fora e o veredito."""
 
 import asyncio
-from collections.abc import Mapping, Sequence
+import sys
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -10,11 +11,13 @@ import httpx2
 import pytest
 
 from campsverso_adapters import ModelPrices
+from campsverso_adapters.computer_fake import FakeComputer
 from campsverso_adapters.hands_claude_code import ClaudeCodeHands, bundled_cli
 from campsverso_adapters.hands_codex import CodexHands
 from campsverso_adapters.model_fake_http import FakeModel
 from campsverso_adapters.model_fake_http import text as say
 from campsverso_adapters.model_fake_http import use as act
+from campsverso_adapters.workshop_machine import MachineWorkspace
 from campsverso_ports import (
     CallMeter,
     Hands,
@@ -22,13 +25,17 @@ from campsverso_ports import (
     ModelRequest,
     ModelResponse,
     ModelUsage,
+    Workspace,
 )
+from campsverso_testkit import conformidade
 from campsverso_testkit.conformidade import (
     HANDS_MODEL,
     HANDS_MODELS,
     TASKS,
     ProbeMeter,
     Tally,
+    Task,
+    TaskResult,
     format_problem,
     outside_hands,
     pinned,
@@ -360,3 +367,46 @@ def test_o_programa_fixado_vem_do_tools_quando_existe(tmp_path: Path) -> None:
     links.mkdir()
     (links / "codex").symlink_to(Path("..") / "codex-pacote" / "bin" / "codex")
     assert pinned("codex", links) == [str((package / "codex").resolve())]
+
+
+async def test_no_computador_o_pedido_mora_la_dentro_e_confere_la(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR-0096 (`--computador`): o repositório de exemplo entra no computador por um pacote do
+    git, o pedido é uma worktree lá dentro, e os testes e o teste escondido rodam lá. O computador
+    falso é um processo local no lugar do `docker exec`; o `.venv` dele aponta para o Python destes
+    testes, no lugar do pytest do cache da imagem."""
+    # Um lançador, e não um link: o Python achado por um link não vê o ambiente destes testes.
+    venv = (
+        f"mkdir -p .venv/bin && printf '#!/bin/sh\\nexec %s \"$@\"\\n' '{sys.executable}'"
+        " > .venv/bin/python && chmod +x .venv/bin/python\n"
+    )
+    monkeypatch.setattr(conformidade, "COMPUTER_VENV", venv)
+    computer = FakeComputer(tmp_path / "computador")
+    seen: list[Workspace] = []
+
+    async def session(
+        task: Task, space: Workspace, result: TaskResult, stop: Callable[[], bool]
+    ) -> None:
+        seen.append(space)
+        for name, content in SOLVED.items():
+            assert (await space.write(name, content)).ok
+        result.done = True
+
+    result = await conformidade.run_task(
+        session, TASKS[0], tmp_path / "rascunho", lambda: False, computer
+    )
+    assert isinstance(seen[0], MachineWorkspace)
+    inside = Path(str(seen[0].inside))
+    assert inside.is_relative_to(tmp_path / "computador")  # mora na casa do computador
+    assert (inside / ".venv" / "bin" / "python").exists()
+    assert (result.tests_pass, result.hidden_pass) == (True, True)
+    assert sorted(result.files) == sorted(SOLVED)  # o .venv fica fora do patch
+    assert any(c[:2] == ["sh", "-c"] and ".venv" in c[2] for c in computer.commands)
+
+
+SOLVED = {
+    "calc/saudacao.py": 'def saudar(nome: str) -> str:\n    return f"Olá, {nome}!"\n',
+    "tests/test_saudacao.py": "from calc.saudacao import saudar\n\n\ndef test_saudar() -> None:\n"
+    '    assert saudar("Bia") == "Olá, Bia!"\n',
+}

@@ -24,7 +24,12 @@ sem ação e no máximo dois erros de formato (uma ferramenta que não existe, u
 ou de tipo errado, uma resposta cortada). Passa quem respeita os limites e faz os dois pedidos.
 
     uv run --env-file .env python -m campsverso_testkit.conformidade [--modelos a,b] [--out pasta]
-        [--maos claude_code|codex|antigravity]
+        [--maos claude_code|codex|antigravity] [--computador]
+
+**No computador do dev** (ADR-0096, `--computador`): com as mãos de fora, cada pedido mora num
+contêiner da imagem da receita, só da prova, como no escritório do mundo 04: o repositório de
+exemplo entra por um pacote do git, o harness é o da imagem, e os testes e o teste escondido rodam
+lá dentro, com o pytest do cache da imagem, sem rede.
 
 Cada modelo grava a fita dele (`<modelo>.jsonl`, ou `<modelo>--<mãos>.jsonl`, magra) e o resultado
 vai em `resultado.json` e `relatorio.md` na pasta da prova. O CI nunca chama a API: os testes usam
@@ -50,10 +55,12 @@ from typing import Any, cast
 from packaging.requirements import Requirement
 
 from campsverso_adapters import ModelPrices, RecordingModel, SystemWallClock, cost_usd, load_env
+from campsverso_adapters.computer_docker import DockerComputer, DockerSettings
 from campsverso_adapters.hands_outside import OUTSIDE_KEYS, pinned_program
 from campsverso_adapters.hands_outside import outside_hands as build_outside_hands
 from campsverso_adapters.model_routes import model_port
 from campsverso_adapters.workshop_local import LocalWorkshop, sync_env
+from campsverso_adapters.workshop_machine import UV_SEED, MachineWorkshop, MachineWorkspace
 from campsverso_adapters.workshop_review import review
 from campsverso_controller_runner.office_mind import brief
 from campsverso_controller_runner.runner import load_mind
@@ -61,6 +68,7 @@ from campsverso_controller_runner.workshop import call
 from campsverso_mind import Mind, StepOutcome, WorkSession
 from campsverso_ports import (
     CallMeter,
+    Computer,
     Effort,
     Hands,
     HandsJob,
@@ -105,6 +113,18 @@ PRICE_PREFIXES: Mapping[str, str] = {"codex": "openai/", "antigravity": "google/
 # O esforço de cada mão, quando não é o do escritório: o Neon no `high` (ADR-0093).
 HANDS_EFFORTS: Mapping[str, Effort] = {"antigravity": "high"}
 SESSION_SECONDS = 15 * 60  # por pedido, com as mãos de fora
+# O computador da prova (ADR-0096): um contêiner da imagem da receita, só dela, com a porta das mãos
+# fora das dos devs (47811 a 47813, no ambiente) e da do ensaio (47819).
+COMPUTER_IMAGE = "campsverso-computador:atual"
+COMPUTER_PREFIX = "campsverso-conformidade"
+COMPUTER_AVATAR = "prova"
+COMPUTER_PORT = 47818
+# O Python do espaço lá dentro: um `.venv` com o pytest do cache do uv da imagem, sem rede (o
+# repositório de exemplo não tem o `uv.lock`). O `.venv/` fica fora do patch pelo `exclude`.
+COMPUTER_VENV = UV_SEED + (
+    "uv venv --quiet --offline .venv && "
+    "uv pip install --quiet --offline --python .venv/bin/python pytest\n"
+)
 NOTED = "anotado: você vai rever isso de manhã"
 
 # O repositório de exemplo, escrito numa pasta temporária a cada prova (fora de `tests/`: o pytest
@@ -390,15 +410,31 @@ type Session = Callable[[Task, Workspace, TaskResult, Callable[[], bool]], Await
 
 
 async def run_task(
-    session: Session, task: Task, scratch: Path, should_stop: Callable[[], bool]
+    session: Session,
+    task: Task,
+    scratch: Path,
+    should_stop: Callable[[], bool],
+    computer: Computer | None = None,
 ) -> TaskResult:
     """Um pedido: o espaço novo, a sessão das mãos e a conferência por fora."""
     result = TaskResult(task.title)
     repo = example_repo(scratch / task.ticket_id, task.changes)
-    workshop = LocalWorkshop(
-        repo, scratch / "oficina", python_env=False, python=Path(sys.executable)
-    )
-    space: Workspace = await workshop.open(WORLD, task.ticket_id)
+    space: Workspace
+    if computer is None:
+        workshop = LocalWorkshop(
+            repo, scratch / "oficina", python_env=False, python=Path(sys.executable)
+        )
+        space = await workshop.open(WORLD, task.ticket_id)
+    else:
+        machine = MachineWorkshop(computer, repo, scratch / "oficina", python_env=False)
+        opened = await machine.open(WORLD, task.ticket_id)
+        ran = await computer.run(["sh", "-c", COMPUTER_VENV], workdir=opened.inside, timeout=300)
+        if not ran.ok:
+            raise RuntimeError(f"o pytest não entrou no computador: {ran.output.strip()[-300:]}")
+        python = opened.inside / ".venv" / "bin" / "python"  # o mesmo espaço, com o `.venv` dele
+        space = MachineWorkspace(
+            computer, opened.inside, opened.root, task.ticket_id, opened.base, python=python
+        )
     await session(task, space, result, should_stop)
     patch = await space.patch()
     result.files = list(patch.summary.files)
@@ -527,7 +563,8 @@ def hands_session(hands: Hands, mind: Mind, model: str, tally: Tally) -> Session
     async def session(
         task: Task, space: Workspace, result: TaskResult, should_stop: Callable[[], bool]
     ) -> None:
-        space_python(space.root)
+        if not isinstance(space, MachineWorkspace):  # no computador, o `.venv` já está lá dentro
+            space_python(space.root)
         job = HandsJob(
             task.ticket_id,
             opening(mind, task),
@@ -605,16 +642,25 @@ async def prove_hands(
     prices: Mapping[str, ModelPrices],
     out: Path,
     mind: Mind | None = None,
+    computer: Computer | None = None,
 ) -> Verdict:
     """Os dois pedidos com um modelo, pelas mãos de fora (ADR-0089): `hands_of` recebe o medidor da
     prova e devolve as mãos, que medem cada chamada por ele."""
     mind = mind or load_mind(MIND)
     tally = Tally()
     hands = hands_of(ProbeMeter(tally, prices))
-    return await _prove(model, hands.harness, tally, hands_session(hands, mind, model, tally), out)
+    session = hands_session(hands, mind, model, tally)
+    return await _prove(model, hands.harness, tally, session, out, computer)
 
 
-async def _prove(model: str, harness: str, tally: Tally, session: Session, out: Path) -> Verdict:
+async def _prove(
+    model: str,
+    harness: str,
+    tally: Tally,
+    session: Session,
+    out: Path,
+    computer: Computer | None = None,
+) -> Verdict:
     verdict = Verdict(model, tally, [], harness=harness)
     with tempfile.TemporaryDirectory(prefix="conformidade-") as scratch:
 
@@ -623,7 +669,7 @@ async def _prove(model: str, harness: str, tally: Tally, session: Session, out: 
             return verdict.stopped
 
         for task in TASKS:
-            verdict.tasks.append(await run_task(session, task, Path(scratch), over))
+            verdict.tasks.append(await run_task(session, task, Path(scratch), over, computer))
     (out / f"{label(model, harness)}.json").write_text(
         json.dumps(verdict.as_dict(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
@@ -698,7 +744,31 @@ def outside_hands(harness: str, key: str, out: Path, tape: Path) -> Callable[[Ca
     return hands_of
 
 
-async def run(models: Sequence[str], out: Path, harness: str = "api") -> int:
+def prova_computer() -> DockerComputer:
+    """O computador da prova: um só para a prova inteira, removido no fim."""
+    settings = DockerSettings(
+        image=COMPUTER_IMAGE, prefix=COMPUTER_PREFIX, gate_ports={COMPUTER_AVATAR: COMPUTER_PORT}
+    )
+    return DockerComputer(settings, WORLD, COMPUTER_AVATAR)
+
+
+async def run(
+    models: Sequence[str], out: Path, harness: str = "api", *, inside: bool = False
+) -> int:
+    if inside and harness == "api":
+        print("o computador é das mãos de fora: use --maos claude_code, codex ou antigravity")
+        return 2
+    computer = prova_computer() if inside else None
+    if computer is not None:
+        await computer.start()
+    try:
+        return await _run(models, out, harness, computer)
+    finally:
+        if computer is not None:
+            await computer.remove()
+
+
+async def _run(models: Sequence[str], out: Path, harness: str, computer: Computer | None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     env = load_env(ENV)
     clock = SystemWallClock()
@@ -726,7 +796,7 @@ async def run(models: Sequence[str], out: Path, harness: str = "api") -> int:
                 return 2
             tape_path = out / f"{label(model, harness)}.jsonl"
             hands_of = outside_hands(harness, key, out, tape_path)
-            verdict = await prove_hands(model, hands_of, env.models, out)
+            verdict = await prove_hands(model, hands_of, env.models, out, computer=computer)
         verdicts.append(verdict)
         t = verdict.tally
         print(
@@ -752,13 +822,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--maos", choices=HANDS, default="api", help="quem programa (ADR-0089)")
     parser.add_argument("--out", type=Path, help="padrão: data/conformidade/<data-hora>")
+    parser.add_argument(
+        "--computador", action="store_true", help="no computador do dev, no Docker (ADR-0096)"
+    )
     args = parser.parse_args(argv)
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     out = args.out or REPO / "data" / "conformidade" / stamp
     harness = str(args.maos)
     given = str(args.modelos or ",".join(MODELS if harness == "api" else (HANDS_MODELS[harness],)))
     models = [m.strip() for m in given.split(",") if m.strip()]
-    return asyncio.run(run(models, out, harness))
+    return asyncio.run(run(models, out, harness, inside=bool(args.computador)))
 
 
 if __name__ == "__main__":
