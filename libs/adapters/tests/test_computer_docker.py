@@ -172,7 +172,9 @@ async def test_a_rede_do_dev_so_alcanca_a_porta_das_maos(
     outside = _inspect(
         "network", "inspect", "-f", "{{(index .IPAM.Config 0).Gateway}}", f"{settings.prefix}-saida"
     )
-    hosts = [outside, *(["192.168.5.1", "192.168.5.2"] if sys.platform == "darwin" else [])]
+    # O tipo dito: no Linux, o pyright acha o ramo do macOS inalcançável e perde o tipo da lista.
+    mac: list[str] = ["192.168.5.1", "192.168.5.2"] if sys.platform == "darwin" else []
+    hosts = [outside, *mac]
     ran = await tiago.run(
         ["python3", "-I", "-c", PROBE, tiago.gate_url, json.dumps(hosts), str(gate), other],
         timeout=120,
