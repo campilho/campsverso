@@ -3683,84 +3683,27 @@ function poltrona(f) {
   return s.contorno();
 }
 
-// ---- o flip-chart (32 × 64): o cavalete de três pés e o bloco, com dez folhas de desenvolvimento de software
-// (29/11). Nada de texto de verdade: os títulos e as linhas são rabiscos, como de longe.
-const FLIP_FOLHAS = ['em branco', 'o kanban', 'barras', 'burndown', 'pizza', 'tópicos', 'arquitetura', 'git', 'rascunho de tela', 'checklist da sprint'];
+// ---- o flip-chart (32 × 64): o cavalete de três pés e o bloco; f 0 em branco, 1 com as anotações à mão, de
+// canetão azul (30/11): o título sublinhado, as linhas tremidas, uma palavra circulada e uma seta
+const FLIP_FOLHAS = ['em branco', 'anotações à mão'];
 function flipchart(f) {
   const s = new Spr(32, 64);
   s.linha(9, 40, 5, 59, 'grafite', 2).linha(22, 40, 26, 59, 'grafite', 2).vl(16, 40, 56, 'grafiteEsc');   // os pés
-  s.r(8, 39, 16, 2, 'grafiteEsc');                                             // o apoio do bloco, com as canetas
-  s.p(10, 38, 'verm').p(12, 38, 'azul').p(14, 38, 'verde');
+  s.r(8, 39, 16, 2, 'grafiteEsc');                                             // o apoio do bloco, com os canetões
+  s.p(10, 38, 'azul').p(12, 38, 'azulEsc').p(14, 38, 'verm');
   s.r(6, 10, 20, 29, 'branco').hl(6, 25, 10, 'cremeCl');                       // a folha
   s.r(5, 8, 22, 3, 'grafite').hl(5, 26, 8, 'cinzaEsc');                        // a barra de cima
   for (let y = 33; y <= 37; y += 2) s.hl(7, 24, y, 'cremeCl');                 // as folhas de baixo, viradas
-  const titulo = (w, c = 'azulEsc') => s.hl(8, 8 + w, 13, c);
-  switch (FLIP_FOLHAS[f]) {
-    case 'o kanban':                                                           // três colunas com os cartões
-      titulo(7);
-      for (const x of [8, 14, 20]) s.vl(x + 4, 16, 31, 'cinzaCl');
-      for (const [x, y, c] of [[8, 17, 'vermCl'], [8, 21, 'vermCl'], [8, 25, 'amarelo'], [14, 17, 'amarelo'], [14, 21, 'azulCl'], [20, 17, 'verdeCl'], [20, 21, 'verdeCl'], [20, 25, 'verdeCl']]) s.r(x, y, 3, 3, c);
-      break;
-    case 'barras':                                                             // as barras e a linha que sobe
-      titulo(8);
-      s.vl(8, 15, 31, 'grafite').hl(8, 23, 31, 'grafite');
-      for (const [x, h, c] of [[10, 4, 'azul'], [13, 7, 'azul'], [16, 10, 'azul'], [19, 14, 'verde']]) s.r(x, 31 - h, 2, h, c);
-      s.linha(10, 25, 21, 16, 'vermCl');
-      break;
-    case 'burndown':                                                           // o ideal tracejado e o real em degraus
-      titulo(9, 'vermEsc');
-      s.vl(8, 15, 31, 'grafite').hl(8, 23, 31, 'grafite');
-      for (let k = 0; k <= 14; k += 2) s.p(9 + k, 16 + Math.round(k * 14 / 14), 'cinza');
-      s.pts([[9, 16], [10, 16], [11, 17], [12, 17], [12, 18], [13, 18], [14, 18], [15, 21], [16, 21], [17, 22], [18, 25], [19, 25], [20, 27], [21, 29]], 'vermCl');
-      for (const x of [12, 16, 20]) s.p(x, 32, 'grafite');                  // os dias da sprint
-      break;
-    case 'pizza':                                                              // a pizza em quatro fatias e a legenda
-      titulo(6);
-      for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) {
-        if (x * x + y * y > 38) continue;
-        const a = (Math.atan2(y, x) + Math.PI * 2.5) % (Math.PI * 2);
-        s.p(13 + x, 23 + y, a < 2.6 ? 'azul' : a < 4.2 ? 'verde' : a < 5.4 ? 'amarelo' : 'vermCl');
-      }
-      for (const [y, c, w] of [[18, 'azul', 3], [21, 'verde', 4], [24, 'amarelo', 2], [27, 'vermCl', 3]]) s.p(21, y, c).hl(22, 21 + w, y, 'cinza');
-      break;
-    case 'tópicos':                                                            // o título sublinhado e os tópicos
-      titulo(11); s.hl(8, 19, 14, 'azul');
-      for (const [y, w, c] of [[18, 12, 'vermCl'], [21, 9, 'vermCl'], [24, 13, 'vermCl'], [27, 7, 'vermCl'], [30, 10, 'vermCl']]) s.p(8, y, c).hl(10, 10 + w, y, 'cinza');
-      s.hl(12, 16, 22, 'cinzaCl');
-      break;
-    case 'arquitetura':                                                        // o cliente, a API e o banco, com as setas
-      titulo(9);
-      s.r(8, 17, 5, 4, 'azulCl').r(15, 17, 5, 4, 'verdeCl');
-      s.hl(13, 14, 19, 'grafite').p(14, 18, 'grafite').p(14, 20, 'grafite');
-      s.vl(17, 21, 24, 'grafite').pts([[16, 24], [18, 24]], 'grafite');
-      s.r(15, 26, 5, 5, 'amarelo').hl(15, 19, 26, 'amareloCl').hl(15, 19, 30, 'madCl');        // o banco, um cilindro
-      s.r(8, 27, 4, 3, 'cinzaCl').hl(12, 14, 28, 'cinza');
-      break;
-    case 'git':                                                                // o main, o ramo que sai e volta no merge
-      titulo(5);
-      s.hl(8, 23, 19, 'azul');
-      s.linha(12, 19, 14, 24, 'verde').hl(14, 18, 24, 'verde').linha(18, 24, 20, 19, 'verde');
-      for (const x of [9, 12, 20, 23]) s.r(x - 1, 18, 2, 2, 'azulEsc');
-      for (const x of [15, 17]) s.r(x, 23, 2, 2, 'verdeEsc');
-      s.hl(8, 14, 29, 'cinza').hl(8, 11, 31, 'cinza').p(21, 29, 'vermCl');
-      break;
-    case 'rascunho de tela':                                                   // o wireframe: a barra, o menu e os blocos
-      titulo(8);
-      s.r(8, 16, 16, 15, 'cremeCl').hl(8, 23, 16, 'grafite').hl(8, 23, 30, 'grafite').vl(8, 16, 30, 'grafite').vl(23, 16, 30, 'grafite');
-      s.hl(9, 22, 18, 'cinzaCl').vl(12, 19, 29, 'cinzaCl');
-      s.r(14, 20, 8, 4, 'azulCl').r(14, 25, 3, 4, 'cinzaCl').r(18, 25, 4, 4, 'cinzaCl');
-      break;
-    case 'checklist da sprint':                                                // as caixinhas: feito, feito, falhou, a fazer
-      titulo(10);
-      [[17, 'v'], [21, 'v'], [25, 'x'], [29, '']].forEach(([y, m], k) => {
-        s.r(8, y - 1, 3, 3, 'grafite').p(9, y, 'branco');
-        if (m === 'v') s.p(9, y, 'verde').p(10, y - 1, 'verde').p(11, y - 2, 'verde');
-        if (m === 'x') s.p(9, y, 'vermCl');
-        s.hl(13, 13 + [9, 7, 10, 8][k], y, m === 'v' ? 'cinzaCl' : 'cinza');
-      });
-      break;
-    default: s.hl(8, 14, 14, 'cremeCl');
-  }
+  if (f === 1) {
+    const mao = (x0, x1, y, sem) => { for (let x = x0; x <= x1; x++) s.p(x, y + (hash(x, y, sem) < 0.22 ? -1 : 0), 'azul'); };
+    mao(8, 18, 13, 1); s.hl(8, 19, 15, 'azulEsc');                             // o título e o sublinhado
+    mao(10, 21, 18, 2); mao(10, 17, 21, 3); mao(10, 22, 24, 4);
+    for (const y of [18, 21, 24]) s.p(8, y, 'azulEsc');                          // os tracinhos dos tópicos
+    for (let a = 0; a < 24; a++) { const t = a / 24 * Math.PI * 2; s.p(Math.round(13 + Math.cos(t) * 5), Math.round(28 + Math.sin(t) * 2.2), 'azul'); }   // a palavra circulada
+    mao(10, 15, 28, 5);
+    s.linha(19, 28, 23, 26, 'azul').pts([[22, 25], [23, 27]], 'azul');           // a seta
+    mao(18, 23, 31, 6);
+  } else s.hl(8, 14, 14, 'cremeCl');
   return s.contorno();
 }
 
@@ -3802,23 +3745,93 @@ function mesaRetro(s, ligado) {
   return s;
 }
 
-// ---- a tela de projeção na parede (64 × 64, dois tiles da parede do fundo): o estojo no alto e a lona
-// branca puxada até perto do lambri. f 0 recolhida, 1 aberta, 2 com o slide do retroprojetor (o trapézio
-// mais largo em cima, como a luz chega numa tela de verdade)
+// ---- a tela de projeção na parede (64 × 64, dois tiles da parede do fundo): o estojo no alto e a lona até
+// perto do lambri. Recolhida, aberta, a luz do retroprojetor em branco e os slides de desenvolvimento de
+// software (30/11): o trapézio claro, mais largo em cima, como a luz chega numa tela de verdade.
+const TELA_QUADROS = ['recolhida', 'aberta', 'projeção em branco', 'o kanban', 'barras', 'burndown', 'pizza', 'tópicos', 'arquitetura', 'git', 'rascunho de tela', 'checklist da sprint', 'tópicos e gráfico'];
+function slide(p, nome) {
+  const eixos = () => p.vl(15, 21, 40, 'grafite').hl(15, 48, 40, 'grafite');
+  const titulo = (w, c = 'azulEsc') => p.hl(14, 14 + w, 18, c).hl(14, 14 + Math.round(w * 0.6), 19, 'azul');
+  switch (nome) {
+    case 'o kanban':
+      titulo(14);
+      for (const x of [26, 38]) p.vl(x, 22, 41, 'cinzaCl');
+      for (const [x, y, c] of [[16, 23, 'vermCl'], [16, 28, 'vermCl'], [16, 33, 'amarelo'], [28, 23, 'amarelo'], [28, 28, 'azulCl'], [40, 23, 'verdeCl'], [40, 28, 'verdeCl'], [40, 33, 'verdeCl']]) {
+        p.r(x, y, 7, 4, c).hl(x + 1, x + 5, y + 1, 'branco');
+      }
+      break;
+    case 'barras':
+      titulo(12); eixos();
+      for (const [x, h, c] of [[18, 5, 'azul'], [23, 8, 'azul'], [28, 11, 'azul'], [33, 9, 'azul'], [38, 14, 'verde'], [43, 17, 'verde']]) p.r(x, 40 - h, 3, h, c);
+      break;
+    case 'burndown':
+      titulo(13, 'vermEsc'); eixos();
+      for (let k = 0; k <= 32; k += 2) p.p(16 + k, 22 + Math.round(k * 17 / 32), 'cinza');
+      p.pts([[16, 22], [17, 22], [18, 22], [19, 23], [20, 23], [21, 23], [22, 26], [23, 26], [24, 26], [25, 27], [26, 27], [27, 27], [28, 27], [29, 30], [30, 30], [31, 31], [32, 31], [33, 34], [34, 34], [35, 34], [36, 35], [37, 35], [38, 37], [39, 37]], 'vermCl');
+      for (const x of [21, 27, 33, 39, 45]) p.p(x, 41, 'grafite');
+      break;
+    case 'pizza':
+      titulo(10);
+      for (let y = -9; y <= 9; y++) for (let x = -9; x <= 9; x++) {
+        if (x * x + y * y > 86) continue;
+        const a = (Math.atan2(y, x) + Math.PI * 2.5) % (Math.PI * 2);
+        p.p(25 + x, 31 + y, a < 2.6 ? 'azul' : a < 4.2 ? 'verde' : a < 5.4 ? 'amarelo' : 'vermCl');
+      }
+      for (const [y, c, w] of [[24, 'azul', 8], [28, 'verde', 6], [32, 'amarelo', 9], [36, 'vermCl', 5]]) p.r(38, y, 2, 2, c).hl(41, 41 + w, y, 'cinza');
+      break;
+    case 'tópicos':
+      titulo(18); p.hl(14, 33, 20, 'azul');
+      for (const [y, w] of [[24, 22], [28, 17], [32, 25], [36, 13], [40, 20]]) p.r(15, y, 2, 2, 'vermCl').hl(19, 19 + w, y, 'cinza');
+      break;
+    case 'arquitetura':
+      titulo(14);
+      p.r(15, 24, 9, 6, 'azulCl').hl(16, 22, 26, 'branco').r(29, 24, 9, 6, 'verdeCl').hl(30, 36, 26, 'branco');
+      p.hl(24, 28, 27, 'grafite').pts([[27, 26], [27, 28]], 'grafite');                                     // o cliente fala com a API
+      p.vl(33, 30, 33, 'grafite').pts([[32, 33], [34, 33]], 'grafite');
+      p.r(29, 35, 9, 6, 'amarelo').hl(29, 37, 35, 'amareloCl').hl(29, 37, 40, 'madCl');                    // o banco
+      p.r(42, 25, 6, 4, 'cinzaCl').hl(38, 41, 27, 'cinza');                                                // o cache
+      break;
+    case 'git':
+      titulo(8);
+      p.hl(15, 48, 26, 'azul');
+      p.linha(21, 26, 25, 34, 'verde').hl(25, 35, 34, 'verde').linha(35, 34, 39, 26, 'verde');
+      for (const x of [16, 21, 39, 45]) p.r(x - 1, 25, 3, 3, 'azulEsc');
+      for (const x of [27, 32]) p.r(x - 1, 33, 3, 3, 'verdeEsc');
+      p.hl(15, 26, 39, 'cinza').hl(15, 21, 41, 'cinza');
+      break;
+    case 'rascunho de tela':
+      titulo(12);
+      p.r(15, 22, 33, 19, 'branco').hl(15, 47, 22, 'grafite').hl(15, 47, 40, 'grafite').vl(15, 22, 40, 'grafite').vl(47, 22, 40, 'grafite');
+      p.hl(16, 46, 25, 'cinzaCl').vl(22, 26, 39, 'cinzaCl');
+      p.r(25, 28, 20, 5, 'azulCl').r(25, 35, 9, 4, 'cinzaCl').r(36, 35, 9, 4, 'cinzaCl');
+      break;
+    case 'checklist da sprint':
+      titulo(16);
+      [[24, 'v', 20], [28, 'v', 15], [32, 'x', 22], [36, '', 17], [40, '', 12]].forEach(([y, m, w]) => {
+        p.r(15, y - 1, 3, 3, 'grafite').p(16, y, 'branco');
+        if (m === 'v') p.p(16, y, 'verde').p(17, y - 1, 'verde').p(18, y - 2, 'verde');
+        if (m === 'x') p.p(16, y, 'vermCl');
+        p.hl(21, 21 + w, y, m === 'v' ? 'cinzaCl' : 'cinza');
+      });
+      break;
+    case 'tópicos e gráfico':
+      p.hl(14, 34, 18, 'azulEsc').hl(14, 26, 19, 'azul');
+      for (const y of [24, 29, 34]) p.p(14, y, 'vermCl').hl(17, 30, y, 'cinza');
+      p.vl(38, 24, 40, 'grafite').hl(38, 50, 40, 'grafite');
+      for (const [x, h, c] of [[40, 5, 'azul'], [43, 8, 'azul'], [46, 12, 'verde']]) p.r(x, 40 - h, 2, h, c);
+      break;
+  }
+}
 function telaProjecao(f) {
-  const s = new Spr(64, 64), p = new Spr(64, 64);
+  const s = new Spr(64, 64), p = new Spr(64, 64), nome = TELA_QUADROS[f];
   p.r(3, 8, 58, 4, 'grafite').hl(3, 60, 8, 'cinzaEsc').r(1, 8, 2, 4, 'grafiteEsc').r(61, 8, 2, 4, 'grafiteEsc');   // o estojo
   if (f === 0) p.r(30, 12, 4, 2, 'grafiteEsc').p(31, 14, 'cinzaEsc');
   else {
     p.r(6, 12, 52, 36, 'branco').vl(6, 12, 47, 'cremeCl').vl(57, 12, 47, 'cinzaCl');                               // a lona
     p.r(5, 48, 54, 2, 'grafite').r(30, 50, 4, 2, 'grafiteEsc');                                                   // a barra e o puxador
-    if (f === 2) {
-      // o slide: um trapézio claro, com o título, três tópicos e o gráfico de barras
-      for (let y = 15; y <= 44; y++) { const k = Math.round((44 - y) / 10); p.hl(10 - k, 53 + k, y, 'cremeCl'); }
-      p.hl(14, 34, 18, 'azulEsc').hl(14, 26, 19, 'azul');
-      for (const y of [24, 29, 34]) p.p(14, y, 'vermCl').hl(17, 30, y, 'cinza');
-      p.vl(38, 24, 40, 'grafite').hl(38, 50, 40, 'grafite');
-      for (const [x, h, c] of [[40, 5, 'azul'], [43, 8, 'azul'], [46, 12, 'verde']]) p.r(x, 40 - h, 2, h, c);
+    if (f >= 2) {
+      for (let y = 15; y <= 44; y++) { const k = Math.round((44 - y) / 10); p.hl(10 - k, 53 + k, y, 'cremeCl'); }   // a luz
+      slide(p, nome);
     }
   }
   p.contorno();
@@ -3908,14 +3921,26 @@ function divisoriaAlta(m) {
     if (N) for (let y = 0; y < 4; y++) s.px[y * 32 + x] = antes[y * 32 + x];
     if (S && !ew) for (let y = 37; y < 96; y++) if (!antes[y * 32 + x]) s.px[y * 32 + x] = null;
   }
-  // no vidro: os montantes de alumínio nas pontas de cada painel e um brilho em diagonal
-  if (ew) {
-    const a = W ? 0 : 14, b = E ? 31 : 17;
-    for (const x of [a, b]) if (x === 0 || x === 31 || !(N || S)) s.vl(x, 22, 49, 'cinzaCl');
-    if (hash(m, 1, 2) < 2) s.pts([[a + 4, 30], [a + 5, 29], [a + 6, 28], [a + 4, 33], [a + 5, 32]], 'cremeCl');
-    s.hl(a, b, 22, 'cinza');
+  // o vidro fica limpo: os montantes e os brilhos são do trecho inteiro (vidroDoTrecho), divididos por igual.
+  // Na ponta de um trecho leste-oeste que não encontra nada, o poste inteiro, do perfil ao rodapé.
+  if (ew) s.hl(W ? 0 : 14, E ? 31 : 17, 22, 'cinza');
+  if (ew && !(E && W) && !N && !S) {
+    s.r(14, 18, 4, 64, 'creme').vl(14, 18, 81, 'cremeCl').vl(17, 18, 81, 'begeSomb');
+    s.r(14, 22, 4, 28, 'cinzaCl').vl(14, 22, 49, 'branco').r(14, 78, 4, 4, 'begeEsc');
+    s.vl(E ? 13 : 18, 17, 82, 'contorno');
   }
   return s;
+}
+// os montantes e os brilhos de um trecho de vidro, de x0 a x1 (px da sala), na linha da divisória:
+// o trecho se divide em painéis iguais de 26 a 32 px, com um montante de 1 px entre eles e um brilho em cada
+function vidroDoTrecho(ctx, x0, x1, linha) {
+  const y0 = (linha + 1) * T - 96, n = Math.max(1, Math.round((x1 - x0 + 1) / 29)), larg = (x1 - x0 + 1) / n;
+  const px = (x, y, c) => { ctx.fillStyle = PALETA[c]; ctx.fillRect(x, y, 1, 1); };
+  for (let k = 0; k <= n; k++) { const x = Math.min(x1, Math.round(x0 + k * larg)); for (let y = 23; y <= 49; y++) px(x, y0 + y, 'cinzaCl'); }
+  for (let k = 0; k < n; k++) {
+    const x = Math.round(x0 + k * larg);
+    for (const [dx, dy] of [[4, 30], [5, 29], [6, 28], [4, 33], [5, 32]]) px(x + dx, y0 + dy, 'cremeCl');
+  }
 }
 
 // ---- a porta da divisória alta (32 × 96), num trecho leste-oeste: f 0 fechada, 1 abrindo, 2 aberta.
@@ -3983,12 +4008,12 @@ FOLHAS.push(
     nota: 'a poltrona de couro vinho (28/11), no lugar do sofá e dos pufes. De costas, vai na frente de quem senta, como o sofá: as animações sofa_tv e sofa_jogar servem',
     desenha: c => poltrona(c) },
   { nome: 'flipchart', grupo: 'sala de reuniões', q: [32, 64], col: FLIP_FOLHAS.length, lin: 1, pegada: [1, 1], ancora: [16, 64], camada: 'normal',
-    quadros: FLIP_FOLHAS, nota: 'o flip-chart de três pés, com as canetas no apoio, e dez folhas de desenvolvimento de software (29/11): em branco, o kanban, barras, o burndown, a pizza, os tópicos, a arquitetura, o git, o rascunho de tela e o checklist da sprint; a tela pode virar a folha de vez em quando', desenha: c => flipchart(c) },
+    quadros: FLIP_FOLHAS, nota: 'o flip-chart de três pés, com os canetões no apoio: em branco e com as anotações à mão, de canetão azul (30/11)', desenha: c => flipchart(c) },
   { nome: 'mesa_reuniao', grupo: 'sala de reuniões', q: [64, 64], col: 4, lin: 1, pegada: [2, 1], ancora: [32, 64], camada: 'normal',
     quadros: ['arrumada', 'em reunião', 'com o retroprojetor', 'com o retroprojetor ligado'],
     nota: 'a mesa de reunião para quatro, de madeira: com o viva-voz no meio (0 e 1) ou com o retroprojetor virado para a tela (2 e 3; ligado, o vidro acende e o led âmbar é emissivo)', desenha: c => mesaReuniao(c) },
-  { nome: 'tela_projecao', grupo: 'sala de reuniões', q: [64, 64], col: 3, lin: 1, pegada: [2, 1], ancora: [32, 64], camada: 'parede',
-    quadros: ['recolhida', 'aberta', 'com o slide'], nota: 'a tela de projeção presa na parede do fundo (29/11), dois tiles: o estojo no alto e a lona até perto do lambri; com o slide quando o retroprojetor está ligado', desenha: c => telaProjecao(c) },
+  { nome: 'tela_projecao', grupo: 'sala de reuniões', q: [64, 64], col: TELA_QUADROS.length, lin: 1, pegada: [2, 1], ancora: [32, 64], camada: 'parede',
+    quadros: TELA_QUADROS, nota: 'a tela de projeção presa na parede do fundo, dois tiles: o estojo no alto e a lona até perto do lambri. Recolhida, aberta, a luz do retroprojetor em branco e dez slides de desenvolvimento de software (30/11): o kanban, barras, o burndown, a pizza, os tópicos, a arquitetura, o git, o rascunho de tela, o checklist da sprint e os tópicos com o gráfico. Só rabiscos, nada de texto de verdade; com o retroprojetor ligado, a tela pode trocar de slide de vez em quando', desenha: c => telaProjecao(c) },
   { nome: 'sofa_dois', grupo: 'sala de reuniões', q: [64, 64], col: 1, lin: 1, pegada: [2, 1], ancora: [32, 64], camada: 'normal',
     quadros: ['de costas'], nota: 'o sofá de dois lugares, de costas, virado para a TV (29/11): o mesmo verde do sofá grande; vai na frente de quem senta (sofa_tv e sofa_jogar)', desenha: () => sofaDois() },
   { nome: 'mesinha_abajur', grupo: 'sala de reuniões', q: [32, 64], col: 2, lin: 1, pegada: [1, 1], ancora: [16, 64], camada: 'normal',
@@ -3998,7 +4023,7 @@ FOLHAS.push(
   { nome: 'mesa_copa_grande', grupo: 'copa', q: [64, 64], col: 1, lin: 1, pegada: [2, 1], ancora: [32, 64], camada: 'normal',
     quadros: ['com a toalha'], nota: 'a mesa comprida da copa, com a toalha xadrez e a fruteira', desenha: () => mesaCopaGrande() },
   { nome: 'divisoria_alta', grupo: 'sala de reuniões', q: [32, 96], col: 4, lin: 4, pegada: [1, 1], ancora: [16, 96], camada: 'normal', autotile: 'mask4',
-    nota: 'a divisória alta (28/11): a mesma dos cubículos, com uma faixa de vidro em cima (transparente, só o caixilho e um brilho). Autotile pela mesma máscara (N=1, L=2, S=4, O=8): o quadro é (máscara % 4, máscara >> 2)',
+    nota: 'a divisória alta (28/11): a mesma dos cubículos, com uma faixa de vidro em cima, transparente e limpa. Autotile pela mesma máscara (N=1, L=2, S=4, O=8): o quadro é (máscara % 4, máscara >> 2). Os montantes e os brilhos são do trecho inteiro, divididos por igual entre o poste e a porta (30/11); a ponta solta ganha o poste inteiro',
     desenha: (c, l) => divisoriaAlta(c + 4 * l) },
   { nome: 'porta_divisoria', grupo: 'sala de reuniões', q: [32, 96], col: 3, lin: 1, pegada: [1, 1], ancora: [16, 96], camada: 'normal',
     quadros: ['fechada', 'abrindo', 'aberta'], nota: 'a porta da divisória alta, num trecho leste-oeste; abre quando alguém chega a um tile dela', desenha: c => portaDivisoria(c) },
@@ -4201,9 +4226,9 @@ window.variantes = () => Object.entries(VARIANTES).map(([id, v]) => ({ id, titul
 //
 // As colunas: cubículos 1 a 8 (a parede faz o lado esquerdo; divisórias nas
 // colunas 4 e 8), o corredor 9 e 10, a divisória da sala e da copa na 11 e,
-// dentro, 12 a 18. A sala: linhas 2 a 5, a reunião em 12 a 15, a meia
-// divisória na 16 (linhas 2 a 4, com a passagem na 5), a TV em 17 e 18; a
-// porta em (16, 6). O corredor da linha 7 leva à copa (dentro, 9 a 11).
+// dentro, 12 a 18. A sala: linhas 2 a 5, a reunião em 12 a 15 (a porta em
+// (15, 6)), a meia divisória na 16, de ponta a ponta, e a TV em 17 e 18, aberta
+// para o corredor da linha 7, que leva à copa (dentro, 9 a 11).
 // =====================================================================
 
 // ---- a placa da versão larga (128 × 64): a mesma placa, com 120 px de largura, para o commit e o dia
@@ -4257,12 +4282,13 @@ const PLANTA = {
   cubiculos: { linhas: [3, 7], c0: 1, c1: 8, verticais: [4, 8] },       // a parede da esquerda faz o lado de fora
   mesas: [[1, 4, 'tiago'], [1, 8, 'kenji'], [5, 8, 'livia']], bancada: [5, 4],
   cadeiras: [[2, 5], [2, 9], [6, 9]], lixeiraCubiculo: [3, 5],
-  arquivos: [[9, 4], [9, 8]],                                            // no corredor, encostados nos cubículos da bancada e da Lívia
+  arquivos: [[9, 4], [9, 8]], arquivoDx: -18,                            // no corredor, encostados (18 px à esquerda) nos cubículos da bancada e da Lívia
   vasos: [[10, 2, 1], [10, 11, 0], [15, 11, 2]],                         // a espada-de-são-jorge, a de sempre e a costela-de-adão (na copa)
   sala: {
-    alta: [{ v: [11, 2, 6] }, { h: [6, 11, 18] }], porta: [16, 6],
-    meia: [{ v: [16, 2, 4] }],                                           // a meia divisória entre a reunião e a TV, com a passagem em (16, 5)
-    tela: [13, 1, 2], flip: [15, 2, 3], mesa: [13, 3, 3], cadeirasCostas: [[13, 4], [14, 4]], cadeirasLado: [[12, 3, 0], [15, 3, 1]],
+    alta: [{ v: [11, 2, 6] }, { h: [6, 11, 16] }], porta: [15, 6],     // a porta só da reunião; a TV fica aberta, sem divisória na frente (17 e 18)
+    meia: [{ v: [16, 2, 5] }],                                           // a meia divisória separa a reunião da TV de ponta a ponta
+    vidros: [[371, 481], [511, 525]],                                    // os trechos de vidro na linha 6: do poste do canto à porta (4 painéis) e da porta ao poste da ponta
+    tela: [13, 1, 5], flip: [15, 2, 1], mesa: [13, 3, 3], cadeirasCostas: [[13, 4], [14, 4]], cadeirasLado: [[12, 3, 0], [15, 3, 1]],
     tv: [17, 2, 2], tapete: { c0: 17, c1: 18, l0: 3, l1: 5 }, sofa: [17, 4],
   },
   copa: {
@@ -4311,12 +4337,30 @@ function quadroPlanta(op = {}) {
   poe(quadro('placa_entrada'), PORTA[0] - 1, PORTA[1], 1, 0);
   poe(quadro('interruptor_alto', noite ? 1 : 0), PORTA[0] + 1, PORTA[1], 1, 0);
   // as divisórias: os cubículos, a sala (alta e meia) e a copa (baixa), com as portas
+  // as pontas que encostam numa parede: na do fundo, o perfil de cima de todas começa na mesma altura (y 36
+  // da sala), a alta e a baixa; na de baixo, a parede fica na frente e cobre o resto da divisória (y >= 384)
+  const ALTURA_DO_TOPO = 36, PAREDE_DE_BAIXO = 12 * T;
+  const recorta = (spr, topoAbs, de, ate) => {
+    const r = spr.clone();
+    for (let y = 0; y < r.h; y++) { const a = topoAbs + y; if (a < de || a >= ate) for (let x = 0; x < r.w; x++) r.px[y * r.w + x] = null; }
+    return r;
+  };
   const divisorias = (defs, folha, portas = []) => {
     const cel = celulasDe(defs), chaves = new Set(cel.map(p => p.join(','))), tem = (c, l) => chaves.has(c + ',' + l);
     for (const [c, l] of cel) {
       if (portas.some(p => p[0] === c && p[1] === l)) continue;
-      const m = l === 12 ? 1 : mascaraCom(tem, c, l);                     // a célula de desenho na parede de baixo
-      poe(quadro(folha, m % 4, m >> 2), c, l);
+      let m = l === 12 ? 1 : mascaraCom(tem, c, l);                       // a célula de desenho na parede de baixo
+      const naParedeDoFundo = l === 2 && (m & 4) && !(m & 10);
+      if (naParedeDoFundo && folha === 'divisoria') m |= 1;               // a baixa sobe até a altura do topo
+      let spr = quadro(folha, m % 4, m >> 2);
+      const topoAbs = (l + 1) * T - spr.h;
+      if (naParedeDoFundo) {
+        spr = recorta(spr, topoAbs, ALTURA_DO_TOPO, 1e9);                  // a alta desce até a mesma altura
+        const y = ALTURA_DO_TOPO - topoAbs;
+        spr.hl(13, 18, y - 1, 'contorno').hl(14, 17, y, 'cremeCl');
+      }
+      if (l === 12 || (l === 11 && (m & 4))) spr = recorta(spr, topoAbs, -1e9, PAREDE_DE_BAIXO);
+      poe(spr, c, l);
     }
   };
   const C = P.cubiculos, cub = [];
@@ -4324,6 +4368,7 @@ function quadroPlanta(op = {}) {
   divisorias(cub, 'divisoria');
   divisorias(P.sala.alta, 'divisoria_alta', [P.sala.porta]);
   poe(quadro('porta_divisoria', 0), ...P.sala.porta);
+  for (const [x0, x1] of P.sala.vidros) o.push({ spr: { pinta: c => vidroDoTrecho(c, x0, x1, 6) }, x: 0, y: 0, base: 7 * T, ordem: 3 });
   divisorias(P.sala.meia, 'divisoria');
   divisorias(P.copa.baixa, 'divisoria', [P.copa.porta]);
   poe(quadro('porta_vaivem', 0), ...P.copa.porta);
@@ -4337,7 +4382,7 @@ function quadroPlanta(op = {}) {
     if (sentados.includes(c + ',' + l)) { poe(quadro('cadeira', 0), c, l, 1, 0); poe(quadro('cadeira', 1), c, l, 1, 2); } else poe(quadro('cadeira', 2), c, l);
   }
   poe(quadro('lixeira'), ...P.lixeiraCubiculo);
-  for (const [c, l] of P.arquivos) poe(quadro('arquivo', 0), c, l);
+  for (const [c, l] of P.arquivos) { poe(quadro('arquivo', 0), c, l); o[o.length - 1].x += P.arquivoDx; }
   for (const [c, l, f] of P.vasos) poe(quadro('planta', f), c, l);
   poe(quadro('banheiro', 0), 1, 13, 4);
   // a sala de reuniões e a de TV

@@ -3406,7 +3406,7 @@
         32,
         64
       ],
-      "colunas": 10,
+      "colunas": 2,
       "linhas": 1,
       "pegada": [
         1,
@@ -3419,17 +3419,9 @@
       "camada": "normal",
       "quadros": [
         "em branco",
-        "o kanban",
-        "barras",
-        "burndown",
-        "pizza",
-        "tópicos",
-        "arquitetura",
-        "git",
-        "rascunho de tela",
-        "checklist da sprint"
+        "anotações à mão"
       ],
-      "nota": "o flip-chart de três pés, com as canetas no apoio, e dez folhas de desenvolvimento de software (29/11): em branco, o kanban, barras, o burndown, a pizza, os tópicos, a arquitetura, o git, o rascunho de tela e o checklist da sprint; a tela pode virar a folha de vez em quando"
+      "nota": "o flip-chart de três pés, com os canetões no apoio: em branco e com as anotações à mão, de canetão azul (30/11)"
     },
     "mesa_reuniao": {
       "arquivo": "mesa_reuniao.png",
@@ -3464,7 +3456,7 @@
         64,
         64
       ],
-      "colunas": 3,
+      "colunas": 13,
       "linhas": 1,
       "pegada": [
         2,
@@ -3478,9 +3470,19 @@
       "quadros": [
         "recolhida",
         "aberta",
-        "com o slide"
+        "projeção em branco",
+        "o kanban",
+        "barras",
+        "burndown",
+        "pizza",
+        "tópicos",
+        "arquitetura",
+        "git",
+        "rascunho de tela",
+        "checklist da sprint",
+        "tópicos e gráfico"
       ],
-      "nota": "a tela de projeção presa na parede do fundo (29/11), dois tiles: o estojo no alto e a lona até perto do lambri; com o slide quando o retroprojetor está ligado"
+      "nota": "a tela de projeção presa na parede do fundo, dois tiles: o estojo no alto e a lona até perto do lambri. Recolhida, aberta, a luz do retroprojetor em branco e dez slides de desenvolvimento de software (30/11): o kanban, barras, o burndown, a pizza, os tópicos, a arquitetura, o git, o rascunho de tela, o checklist da sprint e os tópicos com o gráfico. Só rabiscos, nada de texto de verdade; com o retroprojetor ligado, a tela pode trocar de slide de vez em quando"
     },
     "sofa_dois": {
       "arquivo": "sofa_dois.png",
@@ -3594,7 +3596,7 @@
       ],
       "camada": "normal",
       "autotile": "mask4",
-      "nota": "a divisória alta (28/11): a mesma dos cubículos, com uma faixa de vidro em cima (transparente, só o caixilho e um brilho). Autotile pela mesma máscara (N=1, L=2, S=4, O=8): o quadro é (máscara % 4, máscara >> 2)"
+      "nota": "a divisória alta (28/11): a mesma dos cubículos, com uma faixa de vidro em cima, transparente e limpa. Autotile pela mesma máscara (N=1, L=2, S=4, O=8): o quadro é (máscara % 4, máscara >> 2). Os montantes e os brilhos são do trecho inteiro, divididos por igual entre o poste e a porta (30/11); a ponta solta ganha o poste inteiro"
     },
     "porta_divisoria": {
       "arquivo": "porta_divisoria.png",
