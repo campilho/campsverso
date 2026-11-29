@@ -1,0 +1,55 @@
+# A imagem cheia do computador do dev (ADR-0096, decisão 6; o plano do M28, §10), num trabalho à
+# parte: só quando a receita, os downloads, o gerador, o Dockerfile ou as travas mudam. Constrói para
+# o linux/amd64 do Ubuntu, com o mesmo `make computador-imagem` do Mac, e não publica a imagem.
+name: computador
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/computador/**"
+      - "uv.lock"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/computador.yml"
+  pull_request:
+    paths:
+      - "tools/computador/**"
+      - "uv.lock"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/computador.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: computador-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  imagem:
+    name: make computador-imagem
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        # Como no check.yml: só assim o GitHub liga o pipefail, e um make que falha dentro de "| tee"
+        # falha o passo.
+        shell: bash
+    steps:
+      # Actions fixadas pelo hash do commit, as mesmas do check.yml; a versão fica no comentário.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          enable-cache: true
+
+      - name: make computador-imagem
+        # Se falhar, o fim da saída vira uma anotação pública, como no check.yml.
+        run: |
+          make computador-imagem 2>&1 | tee computador-imagem.log || {
+            tail -n 80 computador-imagem.log | python3 -c 'import sys; t = sys.stdin.read().replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"); print("::error title=make computador-imagem falhou::" + t)'
+            exit 1
+          }
+
+      - name: O tamanho da imagem
+        run: docker image ls campsverso-computador

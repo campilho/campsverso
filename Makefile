@@ -42,7 +42,7 @@ NATS_ROLES := KERNEL ARCHIVER PERCEPTION CONTROLLER GATEWAY OPERATOR BUDGET MIND
 .PHONY: help setup contracts check check-rapido lint fmt types test arch contracts-check compat escritorio aplicar \
         up stop run ui ui-build sandbox jogar escritorio-aqui soak replay metrics ui-e2e mapa-visual mapa-variantes arte-escritorio sessoes tools secrets fita corrida \
         arena arena-report arena-humano assistir juiz conformidade maos maos-relatorio revisar revisor-calibrar \
-        tools-maos ensaio-maos
+        tools-maos ensaio-maos computador-imagem
 
 help: ## lista os alvos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-16s %s\n", $$1, $$2}'
@@ -321,3 +321,18 @@ $(AGY_DIR)/.pronto:
 	ln -sf "../$${program#.tools/}" .tools/bin/agy; \
 	touch $@; \
 	echo "Antigravity CLI $(AGY_VERSION) em .tools/bin/agy (sem o agy install: nada muda no shell)"
+
+# A imagem do computador do dev (ADR-0096, decisão 6). O contexto da construção é um tar só com o que o
+# Dockerfile copia, e não a pasta do repositório: o docker do Homebrew, sem o buildx, manda o contexto
+# inteiro para a máquina do Colima, e o .env nunca vai junto. Fora do make check: a construção baixa
+# da internet, e é o único momento com rede do computador.
+IMAGEM_COMPUTADOR := campsverso-computador
+
+computador-imagem: ## a imagem do computador do dev (ADR-0096): o robô confere a receita, o gerador confere o Dockerfile e o docker build a constrói, com a etiqueta do hash da receita e a :atual; baixa da internet, fora do make check
+	$(PY) python -m tools.robos.receita
+	$(PY) python -m tools.computador.imagem --check
+	@set -euo pipefail; tag=$$($(PY) python -m tools.computador.imagem --etiqueta); \
+	echo "construindo $$tag"; \
+	$(PY) python -m tools.computador.imagem --contexto - \
+	  | docker build -f tools/computador/Dockerfile -t "$$tag" -t $(IMAGEM_COMPUTADOR):atual -; \
+	echo "imagem $$tag e $(IMAGEM_COMPUTADOR):atual"
