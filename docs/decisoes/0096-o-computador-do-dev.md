@@ -1,0 +1,85 @@
+# ADR-0096 — O computador do dev: um contêiner por dev no motor do Docker, sem internet, e a Lívia no mundo 04 (decisões do plano do M28)
+
+**Status:** aceita · **Data:** 2026-11-29 · **Marco:** M28
+**Complementa:** `docs/planos/m28-o-computador-do-dev.md`; ADR-0077 (o plano macro, §1); ADR-0080 (a oficina); ADR-0089 (as mãos e a porta das mãos); ADR-0093 (o elenco e a Lívia no M28); ADR-0094 (a memória que passa e as trocas controladas); ADR-0095 (a rede fechada das mãos)
+
+## Contexto
+
+O plano macro da v0.4 promete que o dev trabalha um dia inteiro no computador dele, sem tocar no Mac do usuário fora desse computador. Até o M27, o dev trabalha num clone por pedido no Mac. O cerco é o `sandbox-exec`, que só existe no macOS e que a Apple marca como obsoleto há anos. A ADR-0095 deixou o cercado no mínimo porque o M28 traria o computador do dev.
+
+O plano foi proposto em 28/nov, à noite, com a `container` da Apple e o Tart de plano B. Antes de aprovar, o usuário pediu uma revisão do item mais importante, o computador, com três perguntas:
+- a `container` prende o projeto ao macOS?
+- e o Docker, inclusive o Docker Sandboxes?
+- e o VMware e o Parallels?
+
+Depois, sobre o Docker Sandboxes (fechado, com login e muito novo), perguntou pelo Docker padrão e pelo Kubernetes, abertos, estáveis e multiplataforma. A revisão confirmou o que ele apontava. Hoje o projeto roda no Linux, e o CI faz o `make check` num Ubuntu; só o isolamento do dev é do Mac. A `container` faria a peça principal do M28 nascer presa ao macOS 26, e o CI nunca a veria.
+
+**O ensaio da rede, sem custo, na mesma noite:**
+- **As versões:** o Colima 0.10.3, o Lima 2.3.0, o comando `docker` 29.10.1 e o motor 29.5.2.
+- **A máquina do Colima** ligou sem nenhuma pasta do Mac.
+- **A sonda rodou dentro de um contêiner sem privilégios,** com uma porteira e uma porta das mãos falsa em `127.0.0.1`:
+  - não resolveram nem abriram o DNS de fora, a internet, o Mac direto, o outro dev e o soquete do Docker;
+  - a porta das mãos abriu pela porteira.
+- **O furo:** numa rede interna comum, o endereço da máquina do Colima na rede (o SSH dela) abria. Com o modo `isolated` do Docker, nenhum endereço da máquina abre.
+
+O usuário aprovou o plano revisto em 29/nov, com as 16 decisões como recomendadas.
+
+## Decisão
+
+1. **A janela pequena antes do M28,** fora do marco, com os três itens da ADR-0094 (decisão 19):
+   - o teto `anthropic<2`;
+   - o `opentelemetry-api` 1.45.2;
+   - a idade mínima de 7 dias dentro do uv e do pnpm.
+2. **Local primeiro:** um computador por dev no Mac, e a nuvem depois.
+3. **A imagem OCI e o computador atrás de uma porta** (`ComputerPort`): ligar, desligar, rodar um comando, copiar para dentro e ler o estado. Há o adaptador do Docker, que fala com o comando `docker`, e o falso. Trocar de ferramenta é trocar de adaptador.
+4. **O motor do Docker, aberto:** no Mac, dentro da máquina virtual do Colima; no Linux e no CI, nativo.
+   - **Um contêiner por dev, sem privilégios:**
+     - `--cap-drop ALL`, `no-new-privileges` e o usuário `dev`;
+     - a raiz só de leitura;
+     - sem o soquete do Docker e sem nenhuma pasta do Mac.
+   - **O plano B:** uma máquina do Colima por dev (`--profile`), com o mesmo adaptador.
+   - **Ficam fora, pelo motivo:**
+     - a `container` da Apple: só no macOS 26, e a rede sem internet mal documentada;
+     - o Docker Sandboxes: código fechado, login numa conta, telemetria ligada e a versão 0.5x;
+     - o Tart: só no Mac, e a licença Fair Source;
+     - o Lima direto: sem jeito documentado de cortar a internet;
+     - o VMware e o Parallels: de desktop, fechados e só no Mac para nós.
+   - **O Kubernetes vai para o `futuro.md`,** para a nuvem.
+5. **O computador sem internet:**
+   - uma rede interna por dev (`--internal`, com `gateway_mode_ipv4=isolated`);
+   - a porteira como única saída: um contêiner nosso, sem privilégios, que repassa uma porta só para a porta das mãos, sem ler o pedido;
+   - nenhum proxy de pacotes. A imagem traz tudo.
+   - **Onde a porta das mãos escuta:** no Mac, continua em `127.0.0.1`, e a porteira chega a ela pelo `host.lima.internal`. No Linux, escuta só no endereço do host na rede da porteira, nunca em todas as interfaces (ADR-0095).
+6. **A imagem gerada da receita do M27,** com a base fixada pelo hash, cada versão fixada e os hashes de cada download por arquitetura (o Linux ARM no Mac, o Linux x86 no CI), conferida pelo robô da receita. A construção é o único momento com internet.
+7. **O repositório no volume do dev:** um clone por dev, com um ramo por pedido, que entra por um pacote do git (`git bundle` e `docker cp`). O patch sai como texto (`docker exec git diff`). O Mac nunca roda o `git` dentro dele.
+8. **Os robôs rodam no computador de quem os chamou.**
+9. **O cercado do macOS fica de reserva,** para o sandbox de demonstração sem Docker. O escritório vivo exige o computador.
+10. **Os tamanhos:**
+    - o contêiner liga com o dev e para quando ele vai embora, com o teto de 3 GB e 4 núcleos, no arquivo do mundo;
+    - a máquina do Colima, com 8 GB e 6 núcleos, liga com o escritório, e fica na configuração local.
+11. **A Lívia no M28:**
+    - a mente pelo Gemini 4 Neon na OpenRouter, com a prova de conformidade antes;
+    - as mãos pelo Antigravity, com a chave do Google criada pelo usuário com limite de gasto;
+    - o mundo 04 com os três devs.
+
+    A parte da Lívia pode virar um M28b, se os computadores levarem mais que o previsto.
+12. **A memória passa por uma cópia explícita na criação do mundo** (`make mundo-novo`, com a lista de quem continua). A organização fica para o plano dela.
+13. **O fato novo `workshop.computer.changed.v1`,** de visibilidade `observer`, e o computador da mesa com os estados.
+14. **A criação é o telefone sem a linha:** o robô `telefone` e a caixa de saída, num "Para todos" com os três devs. A linha vem no M29.
+15. **O teto do M28 é de US$ 30,** cada etapa paga com o ok do usuário.
+16. **O registro nesta ADR.**
+
+## Consequências
+
+- **Um tipo de evento novo** (`workshop.computer.changed.v1`), e nenhuma mudança nos outros contratos.
+- **O CI passa a testar o computador de verdade:** o Ubuntu do CI já tem o motor do Docker.
+  - A sonda de rede, a porteira, o pacote do git e o patch que sai rodam a cada push, com uma imagem pequena.
+  - A imagem cheia da receita se constrói num trabalho à parte, só quando a receita ou o gerador mudam.
+- **O isolamento entre os devs é o do contêiner,** e não o de uma máquina por dev. Entre o dev e o Mac, a barreira continua sendo uma máquina virtual. O plano B existe sem trocar de ferramenta.
+- **O escritório vivo passa a depender do Colima ligado no Mac.** Ele ocupa uns 840 MB parado, e até 8 GB com os três devs trabalhando.
+- **A mesma imagem segue para a nuvem,** e o Kubernetes entra como mais um adaptador da porta do computador.
+- **O `sudo` saiu do plano:** o Colima e o Docker se instalam pelo Homebrew, sem conta.
+- **O que o usuário faz no caminho:**
+  - a chave do Google com limite de gasto;
+  - a arte da Lívia;
+  - o ok de cada etapa paga.

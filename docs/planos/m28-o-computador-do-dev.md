@@ -1,6 +1,6 @@
 # Plano do M28 — o computador do dev
 
-*Proposto em 28/nov/2026, à noite, depois do fechamento do M27. Revisto na mesma noite com o usuário: a ferramenta passou da `container` da Apple para o motor do Docker, aberto, no Colima (o item 3 do levantamento). Espera a aprovação do usuário. As decisões vão para a ADR-0096.*
+*Proposto em 28/nov/2026, à noite, depois do fechamento do M27. Revisto na mesma noite com o usuário: a ferramenta passou da `container` da Apple para o motor do Docker, aberto, no Colima (o item 3 do levantamento). **Aprovado pelo usuário em 29/nov,** com as 16 decisões como recomendadas; as decisões estão na ADR-0096.*
 
 **Em uma frase:** cada dev ganha um computador só dele, isolado e persistente, onde moram o repositório, as ferramentas da receita e as sessões dos harnesses; a porta das mãos e as chaves ficam no Mac, e a Lívia entra no escritório com o Antigravity dentro do computador dela.
 
