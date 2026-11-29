@@ -1,5 +1,6 @@
 """Os modelos falsos por HTTP, para testar um harness de fora sem a API (ADR-0089): o da Messages
-API, para o Claude Code, e o da Responses API, para o Codex (o ensaio das mãos, ADR-0095).
+API, para o Claude Code, o da Responses API, para o Codex (o ensaio das mãos, ADR-0095), e o do
+Gemini, para o Antigravity (ADR-0096).
 
 Responde, na ordem, os passos de um roteiro: cada passo é um texto final ou o uso de uma ferramenta.
 As chamadas auxiliares de um harness (sem ferramentas, como dar título a uma conversa) recebem um
@@ -196,6 +197,71 @@ class FakeResponses:
                 Route("/v1/responses", self._responses, methods=["POST"]),
                 Route("/v1/models", self._models, methods=["GET"]),
             ]
+        )
+
+    def transport(self) -> httpx2.ASGITransport:
+        return httpx2.ASGITransport(app=self.app())
+
+
+# ------------------------------------------------------------------ o Gemini (o Antigravity)
+
+GEMINI_USAGE = {"promptTokenCount": 1000, "candidatesTokenCount": 50, "totalTokenCount": 1050}
+
+
+def gemini_text(value: str) -> dict[str, Any]:
+    """Um passo do roteiro do Gemini: o texto final."""
+    return {"text": value}
+
+
+def gemini_call(name: str, **args: Any) -> dict[str, Any]:
+    """Um passo do roteiro do Gemini: a chamada de uma ferramenta do harness."""
+    return {"functionCall": {"name": name, "args": args}}
+
+
+@dataclass
+class FakeGemini:
+    """O Gemini falso, para o Antigravity (ADR-0096): grava cada pedido e responde o roteiro, uma
+    parte por resposta, no `generateContent` ou no `streamGenerateContent` (com `alt=sse`, um
+    pedaço só); acabado o roteiro, um texto final. Um pedido sem ferramentas (um título, um resumo)
+    recebe um texto curto e não gasta o roteiro."""
+
+    script: Sequence[Mapping[str, Any]]
+    seen: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
+    _next: int = 0
+
+    async def _generate(self, request: Request) -> Response:
+        body = cast(dict[str, Any], json.loads(await request.body() or b"{}"))
+        self.seen.append({"path": request.url.path, "headers": dict(request.headers), "body": body})
+        model, _, method = request.url.path.rpartition("/")[2].partition(":")
+        if method == "countTokens":
+            return JSONResponse({"totalTokens": 100})
+        if not body.get("tools"):
+            part: Mapping[str, Any] = gemini_text("ok")
+        elif self._next < len(self.script):
+            part = self.script[self._next]
+            self._next += 1
+        else:
+            part = gemini_text("fim do roteiro")
+        answer = {
+            "candidates": [
+                {"content": {"role": "model", "parts": [dict(part)]}, "finishReason": "STOP"}
+            ],
+            "usageMetadata": dict(GEMINI_USAGE),
+            "modelVersion": model or "x",
+            "responseId": f"resp_{len(self.seen):04d}",
+        }
+        if method == "streamGenerateContent":
+            data = f"data: {json.dumps(answer)}\r\n\r\n".encode()
+            return Response(data, media_type="text/event-stream")
+        return JSONResponse(answer)
+
+    @property
+    def used(self) -> int:
+        return self._next
+
+    def app(self) -> Starlette:
+        return Starlette(
+            routes=[Route("/{version}/models/{call:path}", self._generate, methods=["POST"])]
         )
 
     def transport(self) -> httpx2.ASGITransport:

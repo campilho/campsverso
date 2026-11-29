@@ -19,6 +19,12 @@ prova paga.
 Com `--computador` (ADR-0096), as sessões rodam no computador do dev: um contêiner da imagem da
 receita (`make computador-imagem`), na rede interna, com a porteira até a porta das mãos no Mac. O
 Claude Code e o Codex são os da imagem, e o espaço mora lá dentro.
+
+**O Antigravity** (`--so antigravity`, só com `--computador`: o `agy` abre portas locais que o
+cercado do macOS não isola) fala com um Gemini falso, que pede um comando pelo `run_command` (o nome
+e os parâmetros do ensaio de 23/nov, `tests/fixtures/antigravity/README.md`) e responde. O `agy`
+não tem a rota dos robôs: o ensaio dele confere que ele sobe no Linux, roda o comando e escreve, e
+que a alfândega deixa passar o pedido.
 """
 
 import argparse
@@ -33,14 +39,18 @@ from typing import Any, cast
 
 from campsverso_adapters import hands_customs
 from campsverso_adapters.computer_docker import DockerComputer, DockerSettings
+from campsverso_adapters.hands_antigravity import AntigravityHands
 from campsverso_adapters.hands_claude_code import ClaudeCodeHands, bundled_cli
 from campsverso_adapters.hands_codex import CodexHands
 from campsverso_adapters.hands_outside import pinned_program
 from campsverso_adapters.model_fake_http import (
+    FakeGemini,
     FakeModel,
     FakeResponses,
     exec_call,
     final,
+    gemini_call,
+    gemini_text,
     said,
     text,
     use,
@@ -60,6 +70,8 @@ from campsverso_ports import (
 
 REPO = Path(__file__).resolve().parents[4]
 HARNESSES = ("claude_code", "codex")
+INSIDE_ONLY = ("antigravity",)  # os que só rodam no computador do dev (ADR-0096)
+ROBOTLESS = ("antigravity",)  # sem a rota dos robôs: o ensaio não pede o testador
 UPSTREAM = "http://modelo-falso"
 LIMIT_SECONDS = 240
 
@@ -296,19 +308,56 @@ async def codex(
     return result, world, fake.seen, meter, space
 
 
+AGY_COMMAND = "printf 'ensaio\\n' > ensaio.txt && ls && cat ensaio.txt"
+
+
+async def antigravity(
+    folder: Path, computer: DockerComputer | None = None
+) -> tuple[HandsResult, World, list[dict[str, Any]], Meter, Workspace]:
+    if computer is None:
+        raise FileNotFoundError("o Antigravity só roda no computador do dev: use --computador")
+    space = await machine_workspace(folder, computer)
+    fake = FakeGemini(
+        [
+            gemini_call(
+                "run_command",
+                CommandLine=AGY_COMMAND,
+                toolSummary="escreve o ensaio.txt e o mostra",
+                WaitMsBeforeAsync=0,
+            ),
+            gemini_text("Pronto: o ensaio.txt está no espaço."),
+        ]
+    )
+    meter, world = Meter(), World()
+    hands = AntigravityHands(
+        meter,
+        api_key="chave-do-ensaio",
+        home=folder / "maos",
+        upstream=UPSTREAM,
+        transport=fake.transport(),
+    )
+    result = await asyncio.wait_for(
+        hands.run(space, job("gemini-4-neon"), world), LIMIT_SECONDS + 30
+    )
+    return result, world, fake.seen, meter, space
+
+
 CHECKS: Mapping[str, Callable[[Mapping[str, Any]], list[str]]] = {
     "claude_code": hands_customs.anthropic,
     "codex": hands_customs.openai,
+    "antigravity": hands_customs.gemini,
 }
+SESSIONS = {"claude_code": claude_code, "codex": codex, "antigravity": antigravity}
+# Os caminhos dos pedidos ao modelo de cada língua (os auxiliares, como contar tokens, ficam fora).
+CALLS = ("/messages", "/responses", ":generateContent", ":streamGenerateContent")
 
 
 async def rehearse(
     harness: str, folder: Path, computer: DockerComputer | None = None
 ) -> dict[str, Any]:
     folder.mkdir(parents=True, exist_ok=True)
-    session = claude_code if harness == "claude_code" else codex
-    result, world, seen, meter, space = await session(folder, computer)
-    requests = [s["body"] for s in seen if s["path"].endswith(("/messages", "/responses"))]
+    result, world, seen, meter, space = await SESSIONS[harness](folder, computer)
+    requests = [s["body"] for s in seen if s["path"].endswith(CALLS)]
     customs = sorted({p for body in requests for p in CHECKS[harness](body)})
     if isinstance(space, MachineWorkspace):
         there = await space.computer.run(["test", "-f", str(space.inside / "ensaio.txt")])
@@ -331,9 +380,8 @@ async def rehearse(
         "alfandega": customs,
         "pedidos": [skeleton(body) for body in requests],
     }
-    outcome["passou"] = bool(
-        result.done and written and world.robots_called and meter.calls and not customs
-    )
+    robots = bool(world.robots_called) or harness in ROBOTLESS
+    outcome["passou"] = bool(result.done and written and robots and meter.calls and not customs)
     return outcome
 
 
@@ -392,9 +440,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("o ensaio roda no cercado do macOS (sandbox-exec), ou com --computador")
         return 2
     chosen = [h.strip() for h in str(args.so or ",".join(HARNESSES)).split(",") if h.strip()]
-    unknown = [h for h in chosen if h not in HARNESSES]
+    known = (*HARNESSES, *INSIDE_ONLY)
+    unknown = [h for h in chosen if h not in known]
     if unknown:
-        print(f"harness desconhecido: {', '.join(unknown)} (use {', '.join(HARNESSES)})")
+        print(f"harness desconhecido: {', '.join(unknown)} (use {', '.join(known)})")
+        return 2
+    if not args.computador and any(h in INSIDE_ONLY for h in chosen):
+        print(f"{', '.join(INSIDE_ONLY)}: só no computador do dev, com --computador")
         return 2
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     out = (args.out or REPO / "data" / "maos" / f"ensaio-{stamp}").resolve()
