@@ -99,6 +99,18 @@ class WorkshopSession:
         await self.computer("ligado")
         return space
 
+    async def leave(self) -> None:
+        """O dev foi embora (ADR-0096, decisão 10): o computador dele desliga, e a casa fica. Uma
+        falha do motor não derruba o controlador: o computador liga de novo no próximo pedido."""
+        machine = getattr(self._workshop, "computer", None)
+        if machine is None:
+            return
+        try:
+            await machine.stop()
+        except Exception:
+            return
+        await self.computer("desligado")
+
     async def computer(
         self, state: str, *, running: str | None = None, ticket_id: str | None = None
     ) -> None:

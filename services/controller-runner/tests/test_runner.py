@@ -163,3 +163,52 @@ def test_cada_mundo_recebe_o_seu_script_sem_a_lembranca_do_anterior() -> None:
     cast(Any, first).greeted = 1
     assert cast(Any, second).greeted == 0
     assert cast(Any, load_controller("dev")).greeted == 0
+
+
+async def test_o_dev_que_vai_embora_desliga_o_computador(tmp_path: Any) -> None:
+    """ADR-0096, decisão 10: o `avatar.left.v1` do próprio dev, na percepção, desliga o computador
+    dele; o de outro avatar, não."""
+    import subprocess
+    import sys
+    from pathlib import PurePosixPath
+
+    from campsverso_adapters import MemoryBlobStore
+    from campsverso_adapters.computer_fake import FakeComputer
+    from campsverso_adapters.workshop_machine import MachineWorkshop
+    from campsverso_controller_runner.workshop import WorkshopSession
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "README.md").write_text("oi\n")
+    git = ["git", "-c", "user.name=T", "-c", "user.email=t@e", "-c", "commit.gpgsign=false"]
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run([*git, "-C", str(repo), "add", "-A"], check=True)
+    subprocess.run([*git, "-C", str(repo), "commit", "-q", "-m", "base"], check=True)
+    computer = FakeComputer(tmp_path / "computador")
+    shop = MachineWorkshop(
+        computer, repo, tmp_path / "mac", python_env=False, python=PurePosixPath(sys.executable)
+    )
+    session = WorkshopSession("w", "tiago", shop, MemoryBlobStore(), lambda diff: [])
+    bus, ids, script = InMemoryBus(), SequentialUuid7Ids(), Notetaker()
+    runner = ControllerRunner(
+        "w", "tiago", script, bus, ids, FakeWallClock(), MemoryTelemetry(), workshop=session
+    )
+    await runner.start()
+    await session.begin("pedido-001")
+    assert await computer.state() == "ligado"
+
+    def delta(who: str, seq: int) -> dict[str, Any]:
+        seen = {"tick": 9, "type": "campsverso.avatar.left.v1", "data": {"avatar_id": who}}
+        return {
+            "id": ids.new_id(),
+            "type": "campsverso.perception.delivered.v1",
+            "cartridge": "office_campsverso",
+            "seq": seq,
+            "data": {"avatar_id": "tiago", "events": [seen]},
+        }
+
+    # O script recebe só a foto, que também traz o que aconteceu desde a anterior.
+    await bus.publish("campsverso.w.agent.tiago.perception.delivered.v1", delta("kenji", 1))
+    assert await computer.state() == "ligado"
+    await bus.publish("campsverso.w.agent.tiago.perception.delivered.v1", delta("tiago", 2))
+    assert await computer.state() == "desligado"

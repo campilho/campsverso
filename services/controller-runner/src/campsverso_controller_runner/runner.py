@@ -34,6 +34,7 @@ from campsverso_ports import (
 
 DECISION = "campsverso.avatar.decision_requested.v1"
 DELIVERED = "campsverso.perception.delivered.v1"
+LEFT = "campsverso.avatar.left.v1"  # o dev foi embora: o computador desliga (ADR-0096)
 UPDATED = "campsverso.perception.updated.v1"
 PROPOSE = "campsverso.cmd.action.propose.v1"
 POSSESS = "campsverso.cmd.avatar.possess.v1"
@@ -289,10 +290,23 @@ class ControllerRunner:
         try:
             for _, envelope in batch:
                 if envelope["type"] in (DELIVERED, UPDATED):
+                    await self._leaving(envelope)
                     await self._answer(envelope)
         except Exception as error:
             self.failure = error
             raise
+
+    async def _leaving(self, perception: Envelope) -> None:
+        """O dev foi embora (o `avatar.left.v1` dele na percepção): o computador dele desliga
+        (ADR-0096, decisão 10)."""
+        if self._workshop is None:
+            return
+        data = cast(Mapping[str, Any], perception["data"])
+        for seen in cast(list[Mapping[str, Any]], data.get("events") or []):
+            moved = cast(Mapping[str, Any], seen.get("data") or {})
+            if seen.get("type") == LEFT and moved.get("avatar_id") == self._avatar:
+                await self._workshop.leave()
+                return
 
     async def _answer(self, perception: Envelope) -> None:
         data = cast(Mapping[str, Any], perception["data"])

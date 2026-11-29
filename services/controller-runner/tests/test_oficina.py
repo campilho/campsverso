@@ -228,3 +228,23 @@ async def test_no_computador_do_dev_a_tela_sabe_quando_ele_liga_e_trabalha(
     before = len(events)
     await local.begin("pedido-002")
     assert len(events) == before
+
+
+async def test_o_dev_vai_embora_e_o_computador_desliga(repo: Path, tmp_path: Path) -> None:
+    """ADR-0096, decisão 10: o dev foi embora, e o computador dele desliga, com o fato na tela."""
+    events: list[tuple[str, Mapping[str, Any]]] = []
+
+    async def publish(event_type: str, data: Mapping[str, Any]) -> None:
+        events.append((event_type, data))
+
+    computer = FakeComputer(tmp_path / "computador", name="campsverso-office-teste-camps")
+    shop = MachineWorkshop(
+        computer, repo, tmp_path / "mac", python_env=False, python=PurePosixPath(sys.executable)
+    )
+    session = WorkshopSession(
+        "office-teste", "camps", shop, MemoryBlobStore(), lambda diff: review(diff, []), publish
+    )
+    await session.begin("pedido-001")
+    await session.leave()
+    assert await computer.state() == "desligado"
+    assert [d["state"] for _, d in events] == ["ligado", "desligado"]
