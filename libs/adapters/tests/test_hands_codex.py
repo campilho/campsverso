@@ -543,9 +543,11 @@ def _alive(pid: int) -> bool:
 
 
 def test_a_parada_encerra_o_grupo_de_processos(space: Space, kit: Kit, tmp_path: Path) -> None:
+    # Cinco segundos, e não um: num Mac carregado (o antivírus confere cada programa novo), o neto
+    # às vezes nem tinha nascido quando a sessão parava (29/nov), e o teste não provava nada.
     grandchild = tmp_path / "neto.txt"
     result = _run(
-        _hands(kit, "--neto", str(grandchild), "--dorme", "30"), space, World(), max_seconds=1.0
+        _hands(kit, "--neto", str(grandchild), "--dorme", "30"), space, World(), max_seconds=5.0
     )
     assert result.reason == "limite de tempo"
     pid = int(grandchild.read_text(encoding="utf-8"))
