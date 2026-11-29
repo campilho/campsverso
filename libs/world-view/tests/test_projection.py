@@ -608,6 +608,12 @@ def test_a_oficina_acende_o_monitor_e_anima_o_robo() -> None:
     }
     copy = Projection(json.loads(json.dumps(p.export())))
     assert copy.workshop == p.workshop
+    # O fato da oficina vale a partir do mundo já visto (29/nov): o runner carimba a sessão inteira
+    # com o tick da decisão, e o "passou" que chega depois de o mundo andar não nasce vencido.
+    late = Projection(json.loads(json.dumps(p.export())))
+    late.apply("world", ev(1, 7000, "world.clock.paused.v1", reason="x", by="y"))
+    late.apply("observer", ev(14, 114, "workshop.robot_called.v1", ok=True, **called))
+    assert late.workshop["robots"]["robo-testador"]["tick"] == 7000
     # O robô que começou e não terminou (o processo caiu): o passo seguinte do dev o devolve.
     p.apply("observer", ev(14, 120, "workshop.robot_started.v1", **robot))
     p.apply("observer", ev(15, 130, "workshop.step.v1", tool="editar", ok=True, **step))

@@ -193,6 +193,12 @@ class Projection:
         if isinstance(tick, int) and tick >= self.tick:
             self.tick, self.simtime = tick, cast(str | None, envelope.get("simtime"))
         name = str(envelope["type"]).removeprefix("campsverso.").rsplit(".", 1)[0]
+        if name.startswith("workshop."):
+            # O fato da oficina vale a partir do mundo que já se viu (29/nov): o runner carimba
+            # todos os fatos de uma sessão com o tick da decisão, e não lê percepções enquanto ela
+            # roda. A 72x, o "passou" de um robô que levou 24 s chegava com meia hora de idade, já
+            # vencido na tela.
+            self._event_tick = max(self._event_tick, self.tick)
         data = cast(Mapping[str, Any], envelope["data"])
         if str(envelope["type"]) in SESSION_STARTED:
             self._on_world_session_started(data)  # o catálogo precisa estar lá antes de contar
