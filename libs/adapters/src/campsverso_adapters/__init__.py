@@ -12,7 +12,7 @@ from campsverso_adapters.contract_validation import ContractValidator, Problem
 from campsverso_adapters.flags_yaml import YamlFlags
 from campsverso_adapters.git_patch import files_after_patch
 from campsverso_adapters.ids import SequentialUuid7Ids, Uuid7Ids
-from campsverso_adapters.memory_sqlite import SqliteMemory
+from campsverso_adapters.memory_sqlite import SqliteMemory, moved_copy
 from campsverso_adapters.model_anthropic import AnthropicModel
 from campsverso_adapters.model_metered import MeteredModel, ModelPrices, cost_usd
 from campsverso_adapters.model_openrouter import OpenRouterModel
@@ -73,6 +73,7 @@ __all__ = [
     "load_env",
     "load_world",
     "model_port",
+    "moved_copy",
     "read_world_archive",
     "subject_matches",
 ]

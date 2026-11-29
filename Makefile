@@ -39,7 +39,7 @@ NATS_LOG := data/nats/nats-server.log
 NATS_ROLES := KERNEL ARCHIVER PERCEPTION CONTROLLER GATEWAY OPERATOR BUDGET MIND HELPERS CODEHOST
 
 .DEFAULT_GOAL := help
-.PHONY: help setup contracts check check-rapido lint fmt types test arch contracts-check compat escritorio aplicar \
+.PHONY: help setup contracts check check-rapido lint fmt types test arch contracts-check compat escritorio aplicar mundo-novo \
         up stop run ui ui-build sandbox jogar escritorio-aqui soak replay metrics ui-e2e mapa-visual mapa-variantes arte-escritorio sessoes tools secrets fita corrida \
         arena arena-report arena-humano assistir juiz conformidade maos maos-relatorio revisar revisor-calibrar \
         tools-maos ensaio-maos computador-imagem
@@ -126,6 +126,10 @@ escritorio-aqui: up ui-build ## o escritório vivo a partir desta pasta, sem o s
 
 aplicar: ## a entrega do dev num ramo (ADR-0080): make aplicar PEDIDO=1 [MUNDO=office-campsverso-demo DADOS=data/sandbox/<pasta>/data]; confere de novo e cria dev/pedido-N, sem mexer no seu checkout
 	$(PY) python -m campsverso_testkit.aplicar --pedido $(PEDIDO) --world config/worlds/$(or $(MUNDO),office-campsverso-03).yaml $(if $(DADOS),--data-dir $(DADOS),)
+
+mundo-novo: ## a memória de quem continua no mundo novo (ADR-0094; ADR-0096, decisão 12): make mundo-novo DE=office-campsverso-03 PARA=office-campsverso-04 QUEM=tiago,kenji [DADOS=../campsverso-vivo/dados]; antes da primeira subida do mundo novo; o tempo de cada lembrança anda a diferença entre os começos dos dois mundos, e a data fica a mesma
+	@test -n "$(DE)" -a -n "$(PARA)" -a -n "$(QUEM)" || { echo "uso: make mundo-novo DE=<mundo> PARA=<mundo> QUEM=dev,dev [DADOS=pasta]"; exit 1; }
+	$(PY) python -m campsverso_testkit.mundo_novo --de $(DE) --para $(PARA) --quem $(QUEM) $(if $(DADOS),--data-dir $(DADOS),)
 
 ui-build: ## compila a UI em apps/ui/dist, que o gateway serve
 	$(PNPM) -s --filter @campsverso/ui build

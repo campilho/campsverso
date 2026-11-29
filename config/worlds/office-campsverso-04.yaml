@@ -1,0 +1,100 @@
+# Mundo office-campsverso-04: o escritório do Campsverso com três devs, o M28 (ADR-0096).
+# O escritório vivo: roda a 1×, no relógio de São Paulo, e ao subir salta até agora. O humano entra
+# como o gerente, o Camps, pela tela do jogador; os devs são o Tiago, o Kenji e a Lívia, cada um
+# no seu computador (um contêiner do Docker sem internet). Nasce na planta da reforma (ADR-0097).
+# O Tiago e o Kenji trazem a memória do mundo 03 (ADR-0094; ADR-0096, decisões 12 e 11, adendo):
+# `make mundo-novo DE=office-campsverso-03 PARA=office-campsverso-04 QUEM=tiago,kenji`, antes da
+# primeira subida. O mundo 03 fica no arquivo do escritório vivo, como o 02.
+
+worldid: office-campsverso-04
+cartridge: office_campsverso
+script: dev
+player: gerente  # a cadeira do jogador: o humano entra como o gerente (ADR-0077)
+avatar: tiago  # o primeiro dev: o avatar padrão dos comandos que não dizem outro (ADR-0092)
+devs: [tiago, kenji, livia]  # os devs do dev-script, um runner para cada; nenhum humano os assume (ADR-0093)
+seed: 20261130
+map: reforma  # a planta da reforma (ADR-0097); um mundo criado não troca de mapa
+# A segunda-feira da semana em que o mundo nasce: ao subir, a âncora salta até agora. A memória
+# que vem do 03 anda a diferença entre os dois começos, sete dias (ADR-0096, adendo, decisão 11).
+start: "2026-11-23T00:00:00-03:00"
+
+clock:  # estado inicial do relógio; depois, só por comandos
+  mode: continuous
+  scale: 1  # tempo real
+  paused: false
+  anchor: wall  # ao subir, o mundo salta até agora (ADR-0078)
+
+helpers:  # o vigia, que fica sempre que nenhum dev está
+  script: escritorio  # entry point campsverso.controllers (cartridges/office/script)
+  avatars: [vigia]
+
+# Tetos de gasto com modelos (ADR-0058, ADR-0080). No escritório, o teto do dia ou do total desliga
+# a mente e a rotina conduz o dev, sem pausar o mundo; o de um pedido faz a mente largá-lo. O total
+# é o teto do M28 (ADR-0096, decisão 15); o operador os muda com o mundo vivo ("Mudar os tetos").
+budget:
+  usd_per_sim_day: 20.00  # três devs; eram US$ 15 com dois
+  usd_per_ticket: 5.00
+  usd_total: 30.00
+  on_exceeded: mind_off
+
+# A oficina do dev (ADR-0080), agora no computador dele (ADR-0096): o repositório mora no volume do
+# dev, entra por um pacote do git, e o patch sai como texto.
+workshop: true
+computador: true  # pede a seção `computador` do ambiente: a imagem, as portas e os tetos
+
+# O repositório de fora (ADR-0083): a entrega do dev vira um PR, aberto pelo publicador como o
+# GitHub App do dev; o vigia relata o CI, a mesclagem (o aceite) e o fechamento sem mesclar (a
+# devolução). A chave do App fica em privado/, fora do git, e só o openssl a lê.
+codehost:
+  host: github
+  repo: campilho/campsverso
+  app_id: 5854989
+  installation_id: 184174558
+  key: privado/campsverso-dev.2026-11-20.private-key.pem
+  poll_seconds: 60
+  # O revisor é de outra família que a do modelo do dev (28/nov): a entrega da Lívia, pelo Gemini,
+  # vai ao Astra; a do Kenji, pelo Astra, ao Gemini; a do Tiago, ao Astra.
+  reviewers: [openai/gpt-6.2-astra, google/gemini-4-neon]
+  # O quadro do mundo 04 recomeça no pedido 1, e o prefixo do mundo não deixa os ramos colidirem
+  # com os do mundo 03 (dev/m03/<dev>/pedido-N).
+  branch_prefix: dev/m04/
+  branch_by_dev: true
+
+# A foto da percepção leva o que aconteceu desde a entrega anterior (ADR-0080).
+perception:
+  snapshot_events: true
+
+minds:  # as mentes com rotina dos devs: `make escritorio MENTE=tiago_escritorio,kenji_escritorio,livia_escritorio`
+  tiago:
+    id: llm/tiago
+    mind: tiago_escritorio  # entry point do grupo campsverso.minds (cartridges/office_campsverso/mind)
+    model: claude-opus-5-5  # a conversa e o plano: a mente do Tiago
+    hands: claude_code  # o Claude Code com o Opus 5.5 (ADR-0093, decisão 18)
+    effort: medium
+    max_tokens: 8192
+    cassette: {path: data/llm/office-campsverso-04-tiago.jsonl, mode: record}
+    memory: {enabled: true}  # a memória do escritório e a revisão da manhã (o plano do M24, §2.3)
+  kenji:
+    id: llm/kenji
+    mind: kenji_escritorio
+    model: openai/gpt-6.2-astra  # a mente do Kenji, pela OpenRouter (ADR-0093, decisão 3)
+    hands: codex  # o Codex com o GPT-6.2 Astra, pela chave da OpenAI
+    hands_model: gpt-6.2-astra
+    effort: medium
+    max_tokens: 8192
+    cassette: {path: data/llm/office-campsverso-04-kenji.jsonl, mode: record}
+    memory: {enabled: true}
+  livia:
+    id: llm/livia
+    mind: livia_escritorio
+    # A mente da Lívia pelo Gemini 4 Neon, na OpenRouter (ADR-0096, decisão 11), depois da prova de
+    # conformidade da mente: no M21, o Gemini desistiu numa chamada com ferramentas.
+    model: google/gemini-4-neon
+    # O sistema padrão da Lívia: o Antigravity com o Gemini 4 Neon, pela chave do Google
+    # (GEMINI_API_KEY no .env). Sem a chave, o nosso harness com o modelo da mente.
+    hands: antigravity
+    hands_model: gemini-4-neon
+    effort: medium
+    max_tokens: 8192
+    cassette: {path: data/llm/office-campsverso-04-livia.jsonl, mode: record}
+    memory: {enabled: true}  # a Lívia começa sem memória: nasce no mundo 04

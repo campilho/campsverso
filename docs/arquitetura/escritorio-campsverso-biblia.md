@@ -68,12 +68,16 @@ Andar: 4 tiles por segundo na tela, em qualquer escala; o kernel converte pela e
 | Quem | Papel | Controlador padrão | Aceita | Quando está |
 |---|---|---|---|---|
 | Tiago | `dev` | `script/dev` | `llm`, `script`, `replay`: nunca um humano | no expediente, e convocado fora dele (ADR-0086) |
+| Kenji (desde o mundo 03, ADR-0093) | `dev` | `script/dev` | `llm`, `script`, `replay` | no expediente; fora dele, só pelo botão "Convocar" |
+| Lívia (desde o mundo 04, ADR-0096) | `dev` | `script/dev` | `llm`, `script`, `replay` | como o Kenji |
 | Camps, o gerente | `gerente` | `script/gerente-fora` (fora do escritório) | `human`, `script`, `replay` | enquanto alguém o assume; entra pela porta e sai quando é devolvido |
 | Vigia | `vigia` | `script/vigia` | `script`, `replay` | sempre que o dev não está: à noite, no fim de semana e nos feriados (não no almoço, nem com o dev convocado) |
 
 A cadeira do jogador é o gerente (`player: gerente`): a tela do jogador o assume, e o gateway recusa qualquer outro avatar.
 
 **Os nomes** (ADR-0092): desde 22/nov, o dev é o Tiago (id `tiago`), e o gerente se chama Camps, de blazer; o id dele continua `gerente`, a cadeira do jogador. Até então, o dev era o Camps (id `camps`), no mundo `office-campsverso-01`, que ficou no arquivo; o escritório vivo é o `office-campsverso-02`.
+
+**Os três devs** (ADR-0093, ADR-0096): o Kenji, na mesa de baixo, e a Lívia, na mesa ao lado da dele. Um mundo retomado não ganha avatares, então cada um nasce com um mundo novo. O artigo do nome vem do elenco (`article: a`, para a Lívia) e do arquivo da língua: "o pedido 3 é da Lívia", "a Lívia convocada".
 
 **A convocação** (ADR-0086): fora do expediente, entre 08:00 e 23:00, o gerente convoca o dev, só de entrar no escritório (uma vez por visita) ou pelo botão "Convocar" do painel.
 - O dev chega pela porta 2 minutos depois e fica até ser dispensado, até o gerente sair, até 6 horas, até as 23:00 ou até o expediente começar, que o assume.

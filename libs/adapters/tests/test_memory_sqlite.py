@@ -4,7 +4,9 @@ import sqlite3
 from dataclasses import replace
 from pathlib import Path
 
-from campsverso_adapters import SqliteMemory
+import pytest
+
+from campsverso_adapters import SqliteMemory, moved_copy
 from campsverso_ports import (
     BeliefRevision,
     Episode,
@@ -207,3 +209,38 @@ def test_o_terreno_visto_e_a_estacao_do_plantio(tmp_path: Path) -> None:
     reopened.save_planting(replace(before, season="verão", matured_season="outono"))
     (after,) = reopened.plantings()
     assert (after.season, after.matured_season) == ("verão", "outono")
+
+
+def test_a_memoria_passa_para_o_mundo_novo_com_a_data_de_cada_lembranca(tmp_path: Path) -> None:
+    """ADR-0096, adendo, decisão 11: o mundo 04 começa sete dias depois do 03, então cada tick anda
+    sete dias para trás e cada dia, sete; a lembrança de antes do começo fica negativa. A origem não
+    muda, e um destino que já existe é recusado."""
+    week = 7 * 24 * 3600 * 4  # sete dias em ticks de 250 ms
+    old = tmp_path / "03" / "tiago.sqlite"
+    memory = SqliteMemory(old)
+    memory.record(episode(5, "cheguei", 3, day=1))
+    memory.record(episode(week + 40, "abri o PR", 8, day=8))
+    memory.note(Note(week + 50, 8, "o Kenji usa o Codex"))
+    memory.save_reflection(
+        reflection(1, BeliefRevision("O gerente prefere PRs pequenos.", 0.8, (), "new"), tick=90)
+    )
+    memory.save_reflection(reflection(8, tick=week + 900))
+    memory.close()
+
+    new = tmp_path / "04" / "memory" / "tiago.sqlite"
+    counts = moved_copy(old, new, ticks=-week, days=-7)
+    assert (counts["episodes"], counts["reflections"], counts["beliefs"]) == (2, 2, 1)
+    moved = SqliteMemory(new)
+    assert [(e.tick, e.day, e.text) for e in moved.episodes(1)] == [(40, 1, "abri o PR")]
+    assert [(e.tick, e.day) for e in moved.episodes(-6)] == [(5 - week, -6)]
+    assert [(n.tick, n.text) for n in moved.notes(1)] == [(50, "o Kenji usa o Codex")]
+    assert [moved.has_reflection(d) for d in (1, -6, 8)] == [True, True, False]
+    (belief,) = moved.beliefs()
+    assert (belief.first_day, belief.last_day) == (-6, -6)
+    assert moved.episodes(1)[0].sim_time == episode(week + 40, "", 0).sim_time  # a data não muda
+    moved.close()
+    kept = SqliteMemory(old)  # a origem fica como estava
+    assert [e.day for e in kept.episodes(8)] == [8]
+    kept.close()
+    with pytest.raises(FileExistsError):
+        moved_copy(old, new, ticks=0, days=0)

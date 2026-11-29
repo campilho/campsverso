@@ -109,6 +109,21 @@ O usuário pediu, ao ir dormir, que o M28 avançasse sem consultá-lo, e que ele
     Desligar quando o dev vai embora ainda falta.
 11. **A memória que passa do mundo 03 para o 04 anda no tempo** (aprovada pelo usuário em 29/nov, de manhã). Na cópia (`make mundo-novo`), o tick de cada lembrança passa a contar do começo do mundo 04, deslocado pela diferença entre os começos dos dois mundos: a data de cada lembrança fica a mesma. O que veio antes do começo do 04 fica com o tick negativo; se a memória não aceitar, fica no tick 0, e a implementação diz qual. *Por quê:* copiadas como estão, as lembranças do 03 teriam ticks que, no 04, caem noutro dia, ou no futuro, e a mente acharia recente o que é velho.
 
+## Adendo de 29/nov, à tarde: a Lívia e o mundo 04
+
+O usuário aprovou, de manhã, o push do M28 até ali, o mundo 04 na planta da reforma (ADR-0097) e "a parte da Lívia". Decidido no caminho:
+
+12. **A arte da Lívia é a folha que o Claude Design já tinha feito** em 22/nov (`docs/design/escritorio-arte/folhas/livia.png`: rabo de cavalo ruivo, blusa amarela e saia azul-marinho), com o retrato da coluna 6. O `make arte-escritorio` passa a copiar as folhas dos três devs. *Por quê:* a folha saiu do mesmo gerador dos outros, com todas as animações, e estava guardada para "os próximos lugares".
+13. **A Lívia entra no elenco do cenário,** na mesa 4, ao lado da do Kenji, nas duas plantas, e vem como o Kenji: fora do expediente, só pelo botão do chip. Um mundo retomado não ganha avatares, então o mundo 03 segue com dois devs, e ela nasce com o 04. O demo e o mundo de teste passam a ter os três.
+14. **O artigo do nome:** "a Lívia", "da Lívia", "convocada". O elenco diz `article: a`, e o avatar nasce com o atributo `artigo`, que as recusas do kernel usam. A tela lê o artigo do arquivo da língua (`articles` no `pt-BR.json` do cenário), porque a tela do jogador não traz quem está fora da sala. Um teste confere que os dois concordam. Sem o atributo, vale "o": o mundo 03 não muda.
+15. **O Antigravity entra no catálogo dos sistemas** com o Gemini 4 Neon, e a prancheta pode escolhê-lo para qualquer dev. Sem a chave do Google, a mão fica de fora, e o pedido vai ao nosso harness com o modelo da mente, como no Codex.
+16. **O mundo 04** (`config/worlds/office-campsverso-04.yaml`):
+    - nasce na reforma, com os três devs e o computador;
+    - começa na segunda-feira da semana em que o M28 o fez, 23/nov;
+    - os tetos são de US$ 20 por dia e US$ 30 no total, o do M28;
+    - os ramos ficam em `dev/m04/`.
+17. **A cópia da memória** (decisão 11) está no adaptador da memória (`moved_copy`, que anda as colunas de tick e de dia de cada tabela) e no `make mundo-novo DE= PARA= QUEM=`, que tira o deslocamento dos dois calendários do kernel. Do 03 para o 04 são sete dias, e as lembranças do 03 (de 24/nov em diante) ficam com o tick positivo. *Por quê:* o adaptador conhece as tabelas, e o calendário é o do kernel; nenhum dos dois é reescrito no testkit.
+
 ## Como ficou até aqui (29/nov, de madrugada)
 
 - **Feito,** em commits locais:

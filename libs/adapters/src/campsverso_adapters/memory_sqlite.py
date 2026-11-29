@@ -477,5 +477,61 @@ class SqliteMemory:
             for r in rows
         ]
 
+    def shift_time(self, *, ticks: int, days: int) -> dict[str, int]:
+        """Anda o tempo do mundo de toda a memória (`moved_copy`): cada tick mais `ticks`, cada dia
+        mais `days`. Devolve as linhas de cada tabela."""
+        counts: dict[str, int] = {}
+        for table, (tick_columns, day_columns) in _TIMED.items():
+            shifts = [(c, ticks) for c in tick_columns] + [(c, days) for c in day_columns]
+            for column, shift in shifts:
+                if shift == 0:
+                    continue
+                self._db.execute(f"UPDATE {table} SET {column} = {column} + ?", (_AWAY,))
+                self._db.execute(f"UPDATE {table} SET {column} = {column} - ? + ?", (_AWAY, shift))
+            counts[table] = int(self._db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
+        self._db.commit()
+        return counts
+
     def close(self) -> None:
         self._db.close()
+
+
+# A memória que passa de um mundo para outro (ADR-0094; ADR-0096, adendo, decisão 11): as colunas
+# que contam o tempo do mundo, por tabela. As de tick andam em ticks; as de dia, em dias.
+_TIMED: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "episodes": (("tick",), ("day",)),
+    "notes": (("tick",), ("day",)),
+    "places": (("tick",), ("day",)),
+    "reflections": (("tick",), ("day",)),
+    "plantings": (("tick",), ("day", "matured_day", "outcome_day")),
+    "meals": (("tick",), ("day",)),
+    "beliefs": ((), ("first_day", "last_day")),
+    "experiments": ((), ("day", "result_day")),
+}
+# O desvio de passagem: algumas colunas são chave (o dia da reflexão), e o SQLite confere a chave
+# linha a linha. As colunas vão primeiro para longe e voltam já deslocadas, sem cruzar umas com as
+# outras no caminho.
+_AWAY = 1 << 40
+
+
+def moved_copy(source: Path, target: Path, *, ticks: int, days: int) -> dict[str, int]:
+    """Copia a memória de um avatar para um mundo novo, com o tempo do mundo deslocado: `ticks` e
+    `days` são a diferença entre os começos dos dois mundos, então a data de cada lembrança fica a
+    mesma. O que veio antes do começo do mundo novo fica com o tick e o dia negativos (o SQLite os
+    guarda, e a recência conta a distância). A memória de origem não muda; um destino que já existe
+    é recusado. Devolve as linhas de cada tabela."""
+    if target.exists():
+        raise FileExistsError(f"a memória já existe: {target}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    origin = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
+    copy = sqlite3.connect(str(target))
+    try:
+        origin.backup(copy)
+    finally:
+        origin.close()
+        copy.close()
+    store = SqliteMemory(target)  # o esquema de agora, para uma memória antiga
+    try:
+        return store.shift_time(ticks=ticks, days=days)
+    finally:
+        store.close()
