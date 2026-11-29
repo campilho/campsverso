@@ -12,7 +12,7 @@ import type { ObserverState } from "@campsverso/contracts";
 
 import type { ArtManifest } from "../art/manifest.ts";
 import { el } from "../dom.ts";
-import { choiceName, choicesOf } from "../locale.ts";
+import { choiceName, choicesOf, ofName, theName } from "../locale.ts";
 import { pullRequestLine, ticketsOf } from "../panels/office.ts";
 import { faceCell, faceSheet } from "../panels/portrait.ts";
 import { clockText, tickSeconds } from "../simclock.ts";
@@ -88,7 +88,7 @@ export function screenView(state: ObserverState, devId: string, tick: number): S
     parts.push(minutes(finished.duration_ms / 1000));
     end = parts.join(" · ");
   }
-  return { heading: `Tela do ${name}`, title, hands: hands.join(" · "), status, lines, end };
+  return { heading: `Tela ${ofName(devId, name)}`, title, hands: hands.join(" · "), status, lines, end };
 }
 
 // ---------------------------------------------------------------- o terminal, em funções puras
@@ -195,7 +195,7 @@ const BOOT = "Campsverso OS 0.4 (oficina-1) tty1";
 /** O terminal de um dev agora: a entrada, os passos como comandos, o fim e a barra. */
 export function terminalOf(state: ObserverState, devId: string, tick: number): TerminalView {
   const name = state.entities[devId]?.display_name ?? devId.charAt(0).toUpperCase() + devId.slice(1);
-  const heading = `Tela do ${name}`;
+  const heading = `Tela ${ofName(devId, name)}`;
   const plate = plateOf(state, devId);
   const login = [
     { text: BOOT, dim: true },
@@ -212,7 +212,7 @@ export function terminalOf(state: ObserverState, devId: string, tick: number): T
       boot: [
         ...login,
         { text: "Nenhuma sessão na oficina ainda.", dim: false },
-        { text: `A tela acende quando o ${name} sentar para trabalhar num pedido.`, dim: false },
+        { text: `A tela acende quando ${theName(devId, name)} sentar para trabalhar num pedido.`, dim: false },
       ],
       prompt: `${devId}@oficina:~$`,
       entries: [],

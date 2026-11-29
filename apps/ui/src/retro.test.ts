@@ -4,7 +4,7 @@ import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 import { describe, expect, it } from "vitest";
 
 import { bannerOf, type Banner, type Notice } from "./banner.ts";
-import { choicesOf, setLocale } from "./locale.ts";
+import { articleOf, choicesOf, ofName, setLocale, theName } from "./locale.ts";
 import { summonsOf, type TicketView } from "./panels/office.ts";
 import type { Step } from "./queue.ts";
 import { chipsOf, clockView, lightOf, robotLine, summonShort, versionLine } from "./retro/model.ts";
@@ -182,6 +182,19 @@ describe("os chips das pessoas", () => {
     const away = state({ entities: { camps: out } });
     const [gone] = summonsOf(away);
     expect(gone && summonShort(away, gone)).toBe("fora");
+    // A Lívia (ADR-0096), convocada, pelo artigo da língua.
+    setLocale([{ articles: { livia: "a" } }]);
+    const hers = state({ entities: { livia: { ...camps, display_name: "Lívia", attributes: { papel: "dev", ...summon } } } });
+    const [her] = summonsOf(hers);
+    expect(her && summonShort(hers, her)).toBe("convocada até 15:00");
+    setLocale([]);
+  });
+
+  it("o artigo de cada nome: o Kenji, a Lívia, e o da língua por cima do padrão (ADR-0096)", () => {
+    expect([articleOf("livia"), theName("livia", "Lívia"), ofName("kenji", "Kenji")]).toEqual(["o", "o Lívia", "do Kenji"]);
+    setLocale([{ articles: { livia: "a" } }]);
+    expect([articleOf("livia"), theName("livia", "Lívia"), ofName("livia", "Lívia"), ofName("kenji", "Kenji")]).toEqual(["a", "a Lívia", "da Lívia", "do Kenji"]);
+    setLocale([]);
   });
 });
 
@@ -509,6 +522,24 @@ describe("a conversa (§3.5)", () => {
       "Gerente dispensou o Kenji",
       "a convocação do Kenji acabou: o gerente saiu",
     ]);
+    // A Lívia (ADR-0096): o artigo vem da língua, e o particípio concorda com ela.
+    setLocale([{ articles: { livia: "a" } }]);
+    const ended = [
+      ...staff,
+      { event: "campsverso.office.staff.dismissed.v1", where: { reason: "expediente" }, text: "o expediente começou: o dev convocado segue no escritório" },
+    ] as unknown as Parameters<typeof linesOf>[3];
+    const hers = [
+      at("campsverso.office.staff.summoned.v1", { avatar_id: "livia", by: "gerente", origin: "botao" }, 16200, "v1"),
+      at("campsverso.office.staff.dismissed.v1", { avatar_id: "livia", reason: "saida" }, 16230, "v2"),
+      at("campsverso.office.staff.dismissed.v1", { avatar_id: "livia", reason: "expediente" }, 16240, "v3"),
+    ];
+    const lounge = { ...room, entities: { ...room.entities, livia: { kind: "avatar", display_name: "Lívia", attributes: { papel: "dev" } } } } as ObserverState;
+    expect(linesOf(hers, lounge, "gerente", ended).map((l) => (l.kind === "system" ? l.text : ""))).toEqual([
+      "Gerente convocou a Lívia",
+      "a convocação da Lívia acabou: o gerente saiu",
+      "o expediente começou: a Lívia convocada segue no escritório",
+    ]);
+    setLocale([]);
     // A devolução maior (ADR-0092): o v2 conta como o v1 dos dias antigos, com o comentário inteiro.
     const comment = "Falta o caso vazio. ".repeat(50).trim();
     const back = [

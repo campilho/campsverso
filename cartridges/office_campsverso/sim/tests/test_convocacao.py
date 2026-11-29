@@ -132,7 +132,18 @@ def test_dispensado_ele_vai_embora_e_so_o_botao_o_chama_de_novo() -> None:
     assert _present(core, "tiago")
     _propose(core, "summon")  # de novo: já está convocado
     (rejected,) = _only(_minutes(core, 0.1), "action.rejected")
-    assert "já foi convocado" in rejected["detail"]
+    assert rejected["detail"] == "o Tiago já foi convocado"
+    # A Lívia (ADR-0096) vem só pelo botão, e a fala concorda com ela.
+    _propose(core, "summon", "livia")
+    _minutes(core, 0.1)
+    _propose(core, "summon", "livia")
+    (rejected,) = _only(_minutes(core, 0.1), "action.rejected")
+    assert rejected["detail"] == "a Lívia já foi convocada"
+    _propose(core, "dismiss", "livia")
+    _minutes(core, 0.1)
+    _propose(core, "dismiss", "livia")
+    (rejected,) = _only(_minutes(core, 0.1), "action.rejected")
+    assert rejected["detail"] == "a Lívia não está convocada"
 
 
 def test_o_gerente_sai_e_a_convocacao_acaba() -> None:

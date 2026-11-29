@@ -3,7 +3,7 @@
  * sugestões. A menção só escolhe o `to` do `say`; quem decide se a fala vale é o kernel. */
 import type { EnvelopeV1, EventLabel, ObserverState } from "@campsverso/contracts";
 
-import { choiceName } from "../locale.ts";
+import { articleOf, choiceName, ofName, theName } from "../locale.ts";
 import { ticketsOf } from "../panels/office.ts";
 import { clockText } from "../simclock.ts";
 import { describe } from "../timeline.ts";
@@ -49,7 +49,11 @@ function staffLine(state: ObserverState, event: EnvelopeV1, text: string | undef
   if (event.type.endsWith(".dismissed.v1") && data.by === data.avatar_id) {
     return "foi para casa";
   }
-  return text.replace(/\bdo dev\b/g, `do ${dev}`).replace(/\bo dev\b/g, `o ${dev}`);
+  const id = data.avatar_id as string;
+  return text
+    .replace(/\bo dev convocado\b/g, `${theName(id, dev)} convocad${articleOf(id)}`)
+    .replace(/\bdo dev\b/g, ofName(id, dev))
+    .replace(/\bo dev\b/g, theName(id, dev));
 }
 export function peopleOf(state: ObserverState, me: string): Person[] {
   return Object.entries(state.entities)
@@ -74,7 +78,7 @@ function rank(role: string): number {
 
 /** O nome na frase: o dev pelo nome ("o Camps"), os outros pelo papel ("o vigia"). */
 function inLine(person: Person): string {
-  return `o ${person.role === "dev" || person.role === "" ? person.name : person.name.toLowerCase()}`;
+  return person.role === "dev" || person.role === "" ? theName(person.id, person.name) : `o ${person.name.toLowerCase()}`;
 }
 
 /** "o Camps e o vigia", "o Camps", ou ninguém. */

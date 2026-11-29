@@ -26,7 +26,7 @@ import { seatFacing } from "./art/manifest.ts";
 import { Connection, type View } from "./connection.ts";
 import { button, el } from "./dom.ts";
 import { fogKey } from "./fog.ts";
-import { loadLocale } from "./locale.ts";
+import { loadLocale, ofName } from "./locale.ts";
 import { pathFrom, stepsAt } from "./motion.ts";
 import { bannerOf } from "./banner.ts";
 import { CreditsDialog, RetroCredits } from "./panels/credits.ts";
@@ -813,7 +813,7 @@ function hoverScreen(dev: string | undefined, tile: Tile | undefined, state: Obs
   screenHover.style.height = `${String(tilePx * 0.95)}px`;
   screenHover.hidden = false;
   const name = state?.entities[dev]?.display_name ?? dev.charAt(0).toUpperCase() + dev.slice(1);
-  map.element.title = `Ver a tela do ${name}`;
+  map.element.title = `Ver a tela ${ofName(dev, name)}`;
   map.element.classList.add("over-screen");
 }
 

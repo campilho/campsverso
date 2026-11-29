@@ -7,7 +7,7 @@ cartridge: office_campsverso
 script: dev
 player: gerente
 avatar: tiago  # o avatar do dev-script e da mente: o dev, que nenhum humano assume (ADR-0092)
-devs: [tiago, kenji]  # os devs do dev-script, um runner para cada (ADR-0093)
+devs: [tiago, kenji, livia]  # os devs do dev-script, um runner para cada (ADR-0093; a Lívia, ADR-0096)
 seed: 20261116
 map: reforma  # a variante do mapa (data/maps/reforma.tmj do cartucho; ADR-0097); um mundo criado não troca de mapa
 start: "2026-11-16T08:59:00-03:00"  # um minuto antes de o dev chegar

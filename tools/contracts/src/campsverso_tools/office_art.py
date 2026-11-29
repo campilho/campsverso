@@ -77,11 +77,11 @@ FURNITURE = (
     "sofa_dois",
     "mesinha_abajur",
 )
-# O elenco do escritório (ADR-0092): o Tiago, o dev; o Camps, o gerente, de blazer; e o vigia. Os
-# retratos são os bustos de 40 x 40 dos chips e da conversa, uma coluna por personagem. As outras
-# folhas da pasta (o Camps de óculos, o senhor de terno, a camisa do gerente e o elenco novo)
-# ficam lá, guardadas para outros lugares.
-CHARACTERS = ("tiago", "gerente_blazer", "vigia", "retratos")
+# O elenco do escritório (ADR-0092): os devs, o Tiago, o Kenji (ADR-0093) e a Lívia (ADR-0096); o
+# Camps, o gerente, de blazer; e o vigia. Os retratos são os bustos de 40 x 40 dos chips e da
+# conversa, uma coluna por personagem. As outras folhas da pasta (o Camps de óculos, o senhor de
+# terno, a camisa do gerente e a Dandara) ficam lá, guardadas para outros lugares.
+CHARACTERS = ("tiago", "kenji", "livia", "gerente_blazer", "vigia", "retratos")
 # Soltas: as fichas do quadro, que a tela pendura pelo estado (10 x 10), os selos do PR nelas
 # (6 x 6), a placa da versão na parede numa linha, com o commit e o dia escritos pela tela (96 x
 # 64; a placa de duas linhas do M25 saiu em 21/nov), e o interruptor da luz (ADR-0088), apagado e

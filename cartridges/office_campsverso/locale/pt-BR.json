@@ -2,7 +2,11 @@
   "choices": {
     "assignee": {
       "tiago": "Tiago",
-      "kenji": "Kenji"
+      "kenji": "Kenji",
+      "livia": "Lívia"
     }
+  },
+  "articles": {
+    "livia": "a"
   }
 }

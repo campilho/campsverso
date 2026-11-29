@@ -21,12 +21,15 @@ export interface Locale {
   /** As escolhas que a tela oferece (ADR-0089): na prancheta, `hands` (quem programa) e `models`,
    * do id ao nome, na ordem em que aparecem. O kernel confere a escolha; aqui só se mostra. */
   readonly choices?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  /** O artigo de cada nome próprio que não leva "o", pelo id do avatar (ADR-0096): `livia` é "a". */
+  readonly articles?: Readonly<Record<string, string>>;
 }
 
 let names: Record<string, string> = {};
 let attributes: Record<string, string> = {};
 let actions: Record<string, string> = {};
 let choices: Record<string, Readonly<Record<string, string>>> = {};
+let articles: Record<string, string> = {};
 
 /** Junta os arquivos das camadas, na ordem do índice da arte. */
 export function setLocale(layers: readonly Locale[]): void {
@@ -35,6 +38,23 @@ export function setLocale(layers: readonly Locale[]): void {
   actions = Object.assign({}, ...layers.map((l) => l.actions ?? {})) as Record<string, string>;
   // Cada lista inteira: a camada de cima troca a lista, e não junta as opções.
   choices = Object.assign({}, ...layers.map((l) => l.choices ?? {})) as Record<string, Readonly<Record<string, string>>>;
+  articles = Object.assign({}, ...layers.map((l) => l.articles ?? {})) as Record<string, string>;
+}
+
+/** O artigo do nome de um avatar, pelo id: "a" se a língua diz; senão, "o". Serve também de
+ * terminação: "convocado", "convocada". */
+export function articleOf(id: string): "o" | "a" {
+  return articles[id] === "a" ? "a" : "o";
+}
+
+/** O nome com o artigo: "o Kenji", "a Lívia". */
+export function theName(id: string, name: string): string {
+  return `${articleOf(id)} ${name}`;
+}
+
+/** O nome com a preposição: "do Kenji", "da Lívia". */
+export function ofName(id: string, name: string): string {
+  return `d${theName(id, name)}`;
 }
 
 /** As opções de uma escolha, `[id, nome]`, na ordem do arquivo; sem a lista, nenhuma. */

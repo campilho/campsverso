@@ -491,12 +491,17 @@
       {
        "name": "display_name",
        "type": "string",
-       "value": "Mesa vazia"
+       "value": "Mesa da Lívia"
       },
       {
        "name": "blocking",
        "type": "bool",
        "value": true
+      },
+      {
+       "name": "dono",
+       "type": "string",
+       "value": "livia"
       }
      ]
     },

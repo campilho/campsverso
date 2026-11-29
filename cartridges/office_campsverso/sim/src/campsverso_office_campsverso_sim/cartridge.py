@@ -175,13 +175,15 @@ class OfficeCampsversoCartridge:
             avatar_id = str(member["id"])
             if member.get("on_call"):  # o acordo de convocação próprio do dev (a parte 5 do M25)
                 world.merge_data("office", {"agreements": {avatar_id: member["on_call"]}})
+            # O artigo do nome, só quando não é "o" (ADR-0096): as falas do kernel dizem "da Lívia".
+            article = {"artigo": str(member["article"])} if member.get("article") else {}
             # Todos começam fora: o expediente põe o dev e o vigia; o gerente entra ao ser assumido.
             world.spawn(
                 SpawnDef(
                     avatar_id,
                     "avatar",
                     display_name=str(member["name"]),
-                    attributes={"papel": str(member["role"])},
+                    attributes={"papel": str(member["role"]), **article},
                 )
             )
             world.add_avatar(

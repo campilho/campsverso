@@ -64,6 +64,22 @@ def role(view: WorldView, avatar_id: str) -> str | None:
     return None if value is None else str(value)
 
 
+def article(view: WorldView, avatar_id: str) -> str:
+    """O artigo do nome do avatar, "o" ou "a" (ADR-0096): o atributo `artigo`, que o elenco do
+    cenário dá; sem ele, "o". Serve também de terminação: "convocado", "convocada"."""
+    return "a" if view.entity(avatar_id).attributes.get("artigo") == "a" else "o"
+
+
+def the(view: WorldView, avatar_id: str) -> str:
+    """O nome com o artigo, nas falas do kernel: "o Kenji", "a Lívia"."""
+    return f"{article(view, avatar_id)} {view.entity(avatar_id).display_name or avatar_id}"
+
+
+def of(view: WorldView, avatar_id: str) -> str:
+    """O nome com a preposição: "do Kenji", "da Lívia"."""
+    return "d" + the(view, avatar_id)
+
+
 def adjacent(view: WorldView, avatar_id: str, entity: EntityView) -> bool:
     me = view.entity(avatar_id).position
     return me is not None and entity.position is not None and me.chebyshev(entity.position) <= 1
@@ -387,8 +403,7 @@ class TakeTicket(OfficeAction):
             return Rejection("wrong_state", f"o pedido {number} não está a fazer")
         if not open_to(found, ctx.avatar_id):
             owner = str(found.attributes["para"])
-            name = ctx.view.entity(owner).display_name or owner
-            return Rejection("not_allowed", f"o pedido {number} é do {name}")
+            return Rejection("not_allowed", f"o pedido {number} é {of(ctx.view, owner)}")
         return found
 
     def check(self, ctx: ActionContext) -> Rejection | None:
@@ -718,16 +733,16 @@ class SummonDev(OfficeAction):
         if isinstance(dev, Rejection):
             return dev
         rules = on_call(ctx.view, dev)
-        name = ctx.view.entity(dev).display_name or dev
         if not rules.get("enabled"):
-            return Rejection("not_allowed", f"o acordo do {name} não tem convocação")
+            return Rejection("not_allowed", f"o acordo {of(ctx.view, dev)} não tem convocação")
         if office_hours(ctx.view):
-            return Rejection("wrong_state", f"o {name} está no expediente")
+            return Rejection("wrong_state", f"{the(ctx.view, dev)} está no expediente")
         if not in_window(ctx.view, rules):
             start, end = rules.get("window") or ("00:00", "24:00")
             return Rejection("wrong_state", f"a convocação vale das {start} às {end}")
         if summon_of(ctx.view, dev) is not None:
-            return Rejection("wrong_state", f"o {name} já foi convocado")
+            said = f"{the(ctx.view, dev)} já foi convocad{article(ctx.view, dev)}"  # "convocada"
+            return Rejection("wrong_state", said)
         return None
 
     def apply(self, ctx: ActionContext, ops: WorldOps) -> None:
@@ -749,8 +764,8 @@ class DismissDev(OfficeAction):
         if isinstance(dev, Rejection):
             return dev
         if summon_of(ctx.view, dev) is None:
-            name = ctx.view.entity(dev).display_name or dev
-            return Rejection("wrong_state", f"o {name} não está convocado")
+            said = f"{the(ctx.view, dev)} não está convocad{article(ctx.view, dev)}"  # "convocada"
+            return Rejection("wrong_state", said)
         return None
 
     def apply(self, ctx: ActionContext, ops: WorldOps) -> None:

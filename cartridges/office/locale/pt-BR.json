@@ -57,13 +57,15 @@
     "hands": {
       "api": "harness próprio",
       "claude_code": "Claude Code",
-      "codex": "Codex"
+      "codex": "Codex",
+      "antigravity": "Antigravity"
     },
     "models": {
       "claude-opus-5-5": "Opus 5.5",
       "claude-sonnet-5-5": "Sonnet 5.5",
       "claude-fable-5-2": "Fable 5.2",
-      "gpt-6.2-astra": "GPT-6.2 Astra"
+      "gpt-6.2-astra": "GPT-6.2 Astra",
+      "gemini-4-neon": "Gemini 4 Neon"
     },
     "models.api": {
       "claude-opus-5-5": "Opus 5.5",
@@ -77,6 +79,9 @@
     },
     "models.codex": {
       "gpt-6.2-astra": "GPT-6.2 Astra"
+    },
+    "models.antigravity": {
+      "gemini-4-neon": "Gemini 4 Neon"
     }
   }
 }

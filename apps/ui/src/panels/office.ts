@@ -10,7 +10,7 @@
 import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 
 import { button, el } from "../dom.ts";
-import { choicesOf } from "../locale.ts";
+import { articleOf, choicesOf, theName } from "../locale.ts";
 import { clockText } from "../simclock.ts";
 import { DeliveryDialog } from "./delivery.ts";
 
@@ -91,7 +91,7 @@ export function summonLine(state: ObserverState, dev: SummonView): string {
     return `${dev.name} está a caminho: chega às ${at(dev.arrives)}`;
   }
   if (dev.summoned) {
-    return `${dev.name} convocado até as ${at(dev.until)}`;
+    return `${dev.name} convocad${articleOf(dev.id)} até as ${at(dev.until)}`;
   }
   return dev.present ? `${dev.name} está no escritório` : `${dev.name} está fora`;
 }
@@ -357,10 +357,10 @@ export class OfficePanel {
           { className: "row" },
           el("span", { className: "hint" }, lines[i] ?? ""),
           ...(dev.summoned
-            ? [button(`Dispensar o ${dev.name}`, () => { this.actions.dismiss(dev.id); })]
+            ? [button(`Dispensar ${theName(dev.id, dev.name)}`, () => { this.actions.dismiss(dev.id); })]
             : dev.present
               ? []
-              : [button(`Convocar ${dev.id === "" ? dev.name : `o ${dev.name}`}`, () => { this.actions.summon(dev.id); })]),
+              : [button(`Convocar ${dev.id === "" ? dev.name : theName(dev.id, dev.name)}`, () => { this.actions.summon(dev.id); })]),
         ),
       ),
     );

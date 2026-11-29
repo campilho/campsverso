@@ -13,6 +13,7 @@ import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 
 import type { ArtManifest } from "../art/manifest.ts";
 import { el } from "../dom.ts";
+import { ofName, theName } from "../locale.ts";
 import { summonsOf } from "../panels/office.ts";
 import { Portrait } from "../panels/portrait.ts";
 import { actionIcon } from "./icons.ts";
@@ -462,8 +463,8 @@ export class RetroFrame {
       // O monitorzinho do chip do dev abre a tela dele (briefing-tela-3.md, §1), com ou sem sessão.
       const open = el("button", { className: "retro-chip-screen" }, el("i"));
       open.type = "button";
-      open.setAttribute("aria-label", `Ver a tela do ${chip.name}`);
-      open.title = `Ver a tela do ${chip.name}`;
+      open.setAttribute("aria-label", `Ver a tela ${ofName(chip.id, chip.name)}`);
+      open.title = `Ver a tela ${ofName(chip.id, chip.name)}`;
       open.addEventListener("click", () => { this.actions.screen(chip.id); });
       item.append(open);
     }
@@ -530,7 +531,7 @@ export class RetroFrame {
 
   /** "Convocar o Tiago" ou "Dispensar o Tiago"; no chip do monitor maior, só o verbo. */
   private summonAction(summon: Summon, connected: boolean): HTMLButtonElement {
-    const who = summon.id === "" ? summon.name : `o ${summon.name}`; // sem o dev na visão, "o dev"
+    const who = summon.id === "" ? summon.name : theName(summon.id, summon.name); // sem o dev na visão, "o dev"
     const verb = summon.summoned ? "Dispensar" : "Convocar";
     const short = this.summonInChip(summon);
     const node = button(short ? verb : `${verb} ${who}`, short ? "retro-chip-action" : "retro-small", () => {

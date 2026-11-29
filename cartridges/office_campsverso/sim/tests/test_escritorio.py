@@ -96,18 +96,18 @@ def test_o_dia_util_do_dev_e_do_vigia() -> None:
     assert core.world.avatar_map["vigia"].present  # meia-noite de segunda: o plantão
     assert not core.world.avatar_map["tiago"].present
     facts = _until(core, "09:00")
-    # Os dois devs do elenco (ADR-0093) entram pela porta no expediente.
+    # Os três devs do elenco (ADR-0093, ADR-0096) entram pela porta no expediente.
     assert _only(facts, "avatar.entered") == [
         {"avatar_id": dev, "position": {"x": 9, "y": 15}, "reason": "expediente"}
-        for dev in ("kenji", "tiago")
+        for dev in ("kenji", "livia", "tiago")
     ]
     assert _only(facts, "avatar.left")[0]["avatar_id"] == "vigia"
     assert not _only(_until(core, "12:00"), "avatar.left")  # o almoço é na copa (ADR-0080)
     assert core.world.avatar_map["tiago"].present
     assert not core.world.avatar_map["vigia"].present  # o vigia não vem no almoço
     facts = _until(core, "18:00")
-    assert [d["avatar_id"] for d in _only(facts, "avatar.left")] == ["kenji", "tiago"]
-    assert _only(facts, "avatar.left")[1] == {
+    assert [d["avatar_id"] for d in _only(facts, "avatar.left")] == ["kenji", "livia", "tiago"]
+    assert _only(facts, "avatar.left")[2] == {
         "avatar_id": "tiago",
         "reason": "expediente",
         "position": {"x": 9, "y": 15},
@@ -168,12 +168,17 @@ def test_a_prancheta_escolhe_quem_programa_e_o_modelo() -> None:
     # O harness sem o modelo leva o padrão dele, o primeiro da lista.
     codex = _act(core, "gerente", "write_ticket", {"title": "x", "harness": "codex"}, HUMAN["id"])
     assert _only(codex, "office.ticket.created")[0]["model"] == "gpt-6.2-astra"
+    # O Antigravity, o da Lívia (ADR-0096), com o Gemini 4 Neon.
+    gemini = {"title": "x", "harness": "antigravity"}
+    agy = _act(core, "gerente", "write_ticket", gemini, HUMAN["id"])
+    assert _only(agy, "office.ticket.created")[0]["model"] == "gemini-4-neon"
     # Vazio é o padrão do dev; o que o cartucho não oferece, o kernel recusa.
     empty = _act(core, "gerente", "write_ticket", {"title": "x", "harness": ""}, HUMAN["id"])
     assert "harness" not in _only(empty, "office.ticket.created")[0]
     assert "model" not in _only(empty, "office.ticket.created")[0]
     for wrong in (
-        {"harness": "antigravity"},  # o Antigravity entra no M28
+        {"harness": "antigravity", "model": "gpt-6.2-astra"},  # o Antigravity fala só o Gemini
+        {"harness": "cursor"},  # o que o cartucho não oferece
         {"harness": "codex", "model": "claude-opus-5-5"},  # o par não fecha
         {"model": "claude-opus-5-5"},  # o modelo vem com o harness
         {"harness": "claude_code", "model": "gpt-qualquer"},
@@ -209,6 +214,9 @@ def test_o_para_quem_da_tela_e_o_elenco_dos_devs() -> None:
     locale = json.loads((scenario / "locale/pt-BR.json").read_text(encoding="utf-8"))
     assert locale["choices"]["assignee"] == devs
     assert list(locale["choices"]["assignee"]) == list(devs)
+    # O artigo de cada nome (ADR-0096): o do elenco, nas falas do kernel, é o da língua, na tela.
+    articles = {m["id"]: m["article"] for m in cast if m.get("article")}
+    assert locale["articles"] == articles == {"livia": "a"}
 
 
 def test_cada_papel_faz_o_que_e_dele_e_perto_do_lugar_certo() -> None:
@@ -427,7 +435,8 @@ def test_o_pedido_para_um_dev_e_o_para_todos() -> None:
     created = _only(everyone, "office.ticket.created")
     assert [(c["ticket_id"], c["assignee"], c["group"]) for c in created] == [
         ("pedido-002", "kenji", "grupo-002"),
-        ("pedido-003", "tiago", "grupo-002"),
+        ("pedido-003", "livia", "grupo-002"),
+        ("pedido-004", "tiago", "grupo-002"),
     ]
     assert {c["title"] for c in created} == {"b"}
     # O dev pega o dele e o de ninguém, nunca o do outro.
@@ -435,12 +444,20 @@ def test_o_pedido_para_um_dev_e_o_para_todos() -> None:
     other = _act(core, "tiago", "take_ticket", {"target": "pedido-002"}, DEV)
     rejected = _only(other, "action.rejected")[0]
     assert (rejected["reason"], rejected["detail"]) == ("not_allowed", "o pedido 2 é do Kenji")
+    other = _act(core, "tiago", "take_ticket", {"target": "pedido-003"}, DEV)
+    assert _only(other, "action.rejected")[0]["detail"] == "o pedido 3 é da Lívia"  # o artigo dela
     taken = _act(core, "tiago", "take_ticket", {"target": "pedido-001"}, DEV)
     assert _only(taken, "office.ticket.taken")
     # Sem escolher, cada um pega o mais antigo que pode: o Kenji, o 2.
     _act(core, "kenji", "move", {"near": "quadro"}, DEV)
     kenji = _act(core, "kenji", "take_ticket", {}, DEV)
     assert _only(kenji, "office.ticket.taken")[0]["ticket_id"] == "pedido-002"
+    # A Lívia (ADR-0096), o 3; o do Tiago não é dela.
+    _act(core, "livia", "move", {"near": "quadro"}, DEV)
+    other = _act(core, "livia", "take_ticket", {"target": "pedido-004"}, DEV)
+    assert _only(other, "action.rejected")[0]["detail"] == "o pedido 4 é do Tiago"
+    livia = _act(core, "livia", "take_ticket", {}, DEV)
+    assert _only(livia, "office.ticket.taken")[0]["ticket_id"] == "pedido-003"
 
 
 def test_aceitar_de_novo_diz_que_ja_foi_aceito() -> None:

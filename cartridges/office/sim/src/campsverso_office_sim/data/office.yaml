@@ -47,6 +47,7 @@ ticket:
     api: [claude-opus-5-5, claude-sonnet-5-5, claude-fable-5-2]
     claude_code: [claude-opus-5-5, claude-sonnet-5-5, claude-fable-5-2]
     codex: [gpt-6.2-astra]
+    antigravity: [gemini-4-neon] # a Lívia (ADR-0096), pela chave do Google
 
 # O expediente do dev, em dias da semana de 1 (segunda) a 7 (domingo). O cenário dá os números.
 schedule:

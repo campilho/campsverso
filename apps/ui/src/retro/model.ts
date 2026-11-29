@@ -8,7 +8,7 @@ import { summonLine, summonsOf, type SummonView } from "../panels/office.ts";
 import { actionLabel } from "../progress.ts";
 import { tickSeconds } from "../simclock.ts";
 import type { Status } from "../store.ts";
-import { choiceName } from "../locale.ts";
+import { articleOf, choiceName } from "../locale.ts";
 import { RESULT_SECONDS, handsNow, sessionOf } from "../workshop.ts";
 
 /** A luz da barra de cima: verde, âmbar ou vermelha, sempre com o rótulo (nunca só a cor). */
@@ -120,7 +120,8 @@ export function summonShort(state: ObserverState, dev: SummonView): string {
     return time === undefined ? "a caminho" : `a caminho · ${time}`;
   }
   if (dev.summoned) {
-    return time === undefined ? "convocado" : `convocado até ${time}`;
+    const word = `convocad${articleOf(dev.id)}`; // a Lívia, "convocada" (ADR-0096)
+    return time === undefined ? word : `${word} até ${time}`;
   }
   return dev.present ? "" : "fora";
 }

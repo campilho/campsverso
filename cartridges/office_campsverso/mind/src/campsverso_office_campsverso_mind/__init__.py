@@ -1,7 +1,8 @@
-"""As mentes dos devs do escritório (ADR-0080, ADR-0092, ADR-0093): o cartão de identidade de cada
-um, do cenário, por cima da mente do gênero office (ADR-0031). Entry points `campsverso.minds`:
-`tiago_escritorio` e `kenji_escritorio`. O cartão diz quem o dev é, nunca com que sistema ele
-programa: o dev e o sistema são independentes (ADR-0093, decisão 18)."""
+"""As mentes dos devs do escritório (ADR-0080, ADR-0092, ADR-0093, ADR-0096): o cartão de identidade
+de cada um, do cenário, por cima da mente do gênero office (ADR-0031). Entry points
+`campsverso.minds`: `tiago_escritorio`, `kenji_escritorio` e `livia_escritorio`. O cartão diz quem
+o dev é, nunca com que sistema ele programa: o dev e o sistema são independentes (ADR-0093, decisão
+18)."""
 
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from campsverso_mind import Mind
 DATA = Path(__file__).parent / "data"
 CARD = DATA / "tiago.md"
 KENJI_CARD = DATA / "kenji.md"
+LIVIA_CARD = DATA / "livia.md"
 
 
 def load(card: Path = CARD) -> Mind:
@@ -19,5 +21,6 @@ def load(card: Path = CARD) -> Mind:
 
 mind = load()  # entry point campsverso.minds: tiago_escritorio
 kenji = load(KENJI_CARD)  # entry point campsverso.minds: kenji_escritorio
+livia = load(LIVIA_CARD)  # entry point campsverso.minds: livia_escritorio
 
-__all__ = ["CARD", "KENJI_CARD", "kenji", "load", "mind"]
+__all__ = ["CARD", "KENJI_CARD", "LIVIA_CARD", "kenji", "livia", "load", "mind"]
