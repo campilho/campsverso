@@ -1,37 +1,41 @@
 # Plano do M28 — o computador do dev
 
-*Proposto em 28/nov/2026, à noite, depois do fechamento do M27. Espera a aprovação do usuário. As decisões vão para a ADR-0096.*
+*Proposto em 28/nov/2026, à noite, depois do fechamento do M27. Revisto na mesma noite com o usuário: a ferramenta passou da `container` da Apple para o motor do Docker, aberto, no Colima (o item 3 do levantamento). Espera a aprovação do usuário. As decisões vão para a ADR-0096.*
 
-**Em uma frase:** cada dev ganha uma máquina só dele, isolada e persistente, onde moram o repositório, as ferramentas da receita e as sessões dos harnesses; a porta das mãos e as chaves ficam no Mac, e a Lívia entra no escritório com o Antigravity dentro do computador dela.
+**Em uma frase:** cada dev ganha um computador só dele, isolado e persistente, onde moram o repositório, as ferramentas da receita e as sessões dos harnesses; a porta das mãos e as chaves ficam no Mac, e a Lívia entra no escritório com o Antigravity dentro do computador dela.
 
-**Pronto quando** (o plano macro, §1): o dev trabalha um dia inteiro no computador dele, sem tocar no Mac do usuário fora dessa máquina. Na prática:
+**Pronto quando** (o plano macro, §1): o dev trabalha um dia inteiro no computador dele, sem tocar no Mac do usuário fora dele. Na prática:
 - **os três devs** (o Tiago, o Kenji e a Lívia) trabalham um dia de expediente no escritório vivo, no mundo 04, cada um no seu computador;
-- **dentro da máquina:** não há internet, a casa do usuário não existe e as chaves não entram. A única saída é a porta das mãos;
-- **no Mac:** as mãos não abrem nenhum processo fora do `container exec` da máquina do dev;
+- **dentro do computador:** não há internet, a casa do usuário não existe e as chaves não entram. A única saída é a porta das mãos;
+- **no Mac:** as mãos não abrem nenhum processo fora do `docker exec` no computador do dev;
 - **a criação do M28** é feita, revisada e mesclada.
 
 ## O que o levantamento mostrou
 
 Lido em 28/nov, à noite. As fontes estão no fim.
 
-1. **O Mac:** macOS 27.0.1, Apple silicon, 18 GB de memória, 11 núcleos e 196 GB livres. Nenhuma ferramenta de máquina virtual está instalada.
-2. **A ferramenta `container` da Apple** (código aberto, Apache 2.0; a 1.7.1, de 6/nov):
-   - roda cada contêiner Linux numa máquina virtual leve, com o próprio IP;
-   - pede Apple silicon e o macOS 26 ou mais novo;
-   - tem redes isoladas desde o macOS 26: uma máquina numa rede não alcança as das outras;
-   - a rede sem internet (`container network create --internal`) está na referência dos comandos, mas o guia de rede não a explica. Numa discussão de fevereiro, um mantenedor a recomendou, sem DNS, e um usuário disse que ela não funcionou para ele;
-   - o contêiner chega a um serviço do Mac em `127.0.0.1` por um nome (`container system dns create … --localhost`), que pede o `sudo` uma vez;
-   - a máquina parada guarda o disco (`container stop` e `container start`), e há volumes com nome e limites de CPU e de memória.
-3. **O Tart** (macOS e Linux, também no Virtualization.framework) passou para a OpenAI em 2026. A licença é a Fair Source (FSL), livre no uso pessoal. É o plano B.
-4. **O Antigravity CLI tem versão para Linux ARM64,** com instalador próprio e modo sem interface. Há um relato de falha por memória em kernels de 39 bits (Chromebooks), a conferir na máquina.
+1. **O Mac:** macOS 27.0.1, Apple silicon, 18 GB de memória, 11 núcleos e 196 GB livres. Tem o Homebrew e nenhuma ferramenta de máquina virtual ou de contêiner.
+2. **O projeto já roda no Linux.** O CI faz o `make check` num Ubuntu a cada push, e o Makefile fixa o NATS, o Codex e o `agy` para o Mac e para o Linux x86. Só o isolamento do dev é do Mac: o `sandbox-exec` das mãos e do testador só existe no macOS (a Apple o marca como obsoleto há anos), e no Linux as mãos rodam sem cercado, só com o gancho e a rede pela porta (ADR-0089). O escritório vivo só rodou no Mac.
+3. **A ferramenta, revista com o usuário.** O critério: aberta, estável, multiplataforma e sem conta. Quem ficou:
+   - **O motor do Docker** (o projeto Moby, Apache 2.0), estável há mais de dez anos. A rede sem internet (`docker network create --internal`) está documentada há anos: sem rota para fora, e o DNS só resolve os contêineres da própria rede. O Ubuntu do CI já o traz.
+   - **O Colima** (aberto, sobre o Lima, da CNCF) põe o motor do Docker numa máquina virtual do Mac, pelo Virtualization.framework, sem conta e sem `sudo`. Pela rede do Lima, a máquina alcança um serviço do Mac em `127.0.0.1` pelo nome `host.lima.internal`. Com `--profile`, liga mais de uma máquina.
+
+   Quem saiu:
+   - **a `container` da Apple:** só no macOS 26 em Apple silicon, e a rede sem internet mal documentada;
+   - **o Docker Sandboxes (`sbx`):** uma microVM por sandbox e uma rede que serviria, mas o código não é aberto, pede login numa conta Docker, tem a telemetria ligada e está na versão 0.5x, com várias partes experimentais;
+   - **o Tart:** só no Mac, e a licença Fair Source;
+   - **o Lima direto:** aberto e multiplataforma, mas sem jeito documentado de cortar a internet da máquina;
+   - **o VMware Fusion e o Parallels:** virtualizadores de desktop, fechados, só no Mac para nós e fora do CI;
+   - **o Kubernetes:** aberto e estável, mas é um orquestrador de vários computadores, que roda os mesmos contêineres por baixo. Vale para a nuvem, e fica no `futuro.md`.
+4. **O Antigravity CLI tem versão para Linux ARM64,** com instalador próprio e modo sem interface. Há um relato de falha por memória em kernels de 39 bits (Chromebooks), a conferir no computador.
 5. **O que já existe no repositório:**
    - a receita do computador, a criação do M27 (`tools/computador/receita.yaml`), com o robô que a confere;
    - a porta das mãos em três línguas, com a alfândega e a medida (ADR-0095);
    - o `make ensaio-maos`, que põe cada harness de verdade diante de um modelo falso;
    - as mãos do Antigravity, prontas desde o M27, sem sessão de verdade.
 6. **O que espera o M28 nas ADRs:**
-   - a porta das mãos vai escutar onde a máquina a alcance, e nunca em todas as interfaces (ADR-0095);
-   - o perfil do cercado com `(deny default)`, os serviços Mach e os Apple Events ficam com a máquina (ADR-0095 e `futuro.md`);
+   - a porta das mãos vai escutar onde o computador a alcance, e nunca em todas as interfaces (ADR-0095);
+   - o perfil do cercado com `(deny default)`, os serviços Mach e os Apple Events ficam com o computador (ADR-0095 e `futuro.md`);
    - a memória do Tiago e do Kenji deveria passar para o mundo novo (ADR-0094);
    - uma janela pequena de versões antes do M28 (ADR-0094, decisão 19).
 
@@ -44,13 +48,20 @@ Um trabalho próprio, fora do marco, com a prova da classe de cada item:
 
 Os saltos grandes (o SDK do Claude, o Codex e os outros do retrato de 28/nov) esperam a revisão da v0.5. A janela é mais um push, com a troca do escritório vivo pelo supervisor.
 
-## 1. A máquina
+## 1. O computador
 
-- **Uma máquina por dev, local, no Mac.** A nuvem fica para quando o escritório precisar viver com o Mac desligado.
-- **A ferramenta:** a `container` da Apple, se o ensaio confirmar a rede (§3); se não, o Tart.
-- **Persistente:** o disco fica entre um dia e outro. A máquina liga quando o dev senta para trabalhar e desliga quando ele vai embora.
-- **O tamanho:** 3 GB de memória e 4 núcleos por máquina, no arquivo do mundo. Com as três ligadas, 9 GB dos 18.
-- **O que mora nela:**
+- **Um contêiner por dev, local.** No Mac, dentro da máquina virtual do Colima; no Linux e no CI, no motor nativo. A nuvem fica para quando o escritório precisar viver com o Mac desligado.
+- **Atrás de uma porta.** A porta do computador (`ComputerPort`) liga, desliga, roda um comando, copia um arquivo para dentro e lê o estado. O adaptador do Docker fala com o comando `docker`, e o falso roda nos testes de unidade. Trocar de ferramenta (o Podman, o Kubernetes na nuvem) é trocar de adaptador.
+- **As barreiras:**
+  - **entre o dev e o Mac,** a máquina virtual do Colima: ela protege o `.env`, o `privado/` e os seus arquivos;
+  - **entre um dev e outro,** o contêiner: sem privilégios (`--cap-drop ALL`, `no-new-privileges`, o usuário `dev` e não o root), sem o soquete do Docker e sem nenhuma pasta do Mac. Para atravessá-la é preciso uma falha no kernel do Linux.
+- **O plano B, sem trocar de ferramenta:** uma máquina do Colima por dev (`--profile`), se a barreira do contêiner parecer pouca. Custa mais memória, e o ensaio mede quanto.
+- **Persistente, em duas partes:**
+  - **a imagem traz as ferramentas** e não muda entre um dia e outro;
+  - **um volume por dev guarda a casa e o repositório.** Quando a receita muda, o contêiner nasce de novo da imagem nova, com o mesmo volume.
+- **Liga e desliga com o dev:** o contêiner liga quando o dev senta para trabalhar e para quando ele vai embora. A máquina do Colima liga com o escritório.
+- **O tamanho:** a máquina do Colima com 8 GB e 6 núcleos, na configuração local; cada contêiner com o teto de 3 GB e 4 núcleos, no arquivo do mundo. O ensaio confere os números.
+- **O que mora nele:**
   - um clone do repositório, um só por dev, com um ramo por pedido. Hoje é um clone novo por pedido;
   - as ferramentas da receita (o Python, o `uv`, o Node, o `pnpm`, o `nats-server`, o Claude Code, o Codex e o `agy`);
   - a casa do dev, com o cache das ferramentas.
@@ -59,26 +70,36 @@ Os saltos grandes (o SDK do Claude, o Codex e os outros do retrato de 28/nov) es
 
 ## 2. A imagem sai da receita
 
-- **Um gerador lê a receita** e escreve o arquivo de construção da imagem, com cada versão fixada e o hash de cada download.
+- **Um gerador lê a receita** e escreve o Dockerfile da imagem (OCI), com a imagem de base fixada pelo hash e cada versão fixada.
+- **Os hashes de cada download, por arquitetura,** ficam num arquivo ao lado da receita: o Mac roda o Linux ARM na máquina do Colima, e o CI, o Linux x86. Hoje o Makefile só fixa o Mac e o Linux x86.
 - **O robô da receita confere** a receita antes de cada construção, como já faz no CI.
-- **A construção é o único momento com internet,** numa rede própria, fora do escritório. A máquina do dev nasce dessa imagem.
+- **A construção é o único momento com internet,** numa rede normal, fora do escritório. O computador do dev nasce dessa imagem.
 - **A imagem muda quando a receita muda.** A troca de versão de uma ferramenta passa a ser uma mudança na receita, com a prova da classe dela (ADR-0094).
+- **A mesma imagem serve no Mac, no Linux e, um dia, na nuvem.**
 
 ## 3. A rede
 
-- **A máquina fica numa rede sem internet** (`--internal`). A única saída é a porta das mãos.
-- **A porta continua em `127.0.0.1`.** A máquina a alcança pelo nome mapeado (o `sudo` uma vez, pelo usuário). Se o mapeamento não alcançar uma rede interna, a porta escuta só no endereço do Mac nessa rede, nunca em todas as interfaces (ADR-0095).
+- **Uma rede interna por dev** (`--internal`): sem rota para fora, e o DNS só resolve os contêineres dela. O Tiago não alcança o Kenji.
+- **A porteira é a única saída.** Um contêiner pequeno e nosso, ligado às redes internas e a uma rede normal, que repassa uma porta só para a porta das mãos. Não é um proxy: não lê o pedido, não escolhe o destino e não guarda nada. A alfândega e a medida continuam na porta das mãos.
+- **A porta das mãos continua em `127.0.0.1` no Mac.** A porteira a alcança pelo `host.lima.internal`, sem `sudo`. No Linux (o CI e, um dia, a nuvem), a porta escuta só no endereço do host na rede da porteira, nunca em todas as interfaces (ADR-0095).
 - **Sem DNS de fora e sem proxy de pacotes.** A imagem traz o que o projeto usa, e o `uv sync` roda sem rede. Uma dependência nova é uma mudança na receita, pedida ao gerente.
-- **A alfândega e a medida continuam na porta,** como no M27. A rede fechada passa a ter duas camadas: a máquina sem internet e a porta que recusa o pedido que mande o laboratório sair.
-- **O ensaio, antes de tudo:** a rede interna, o nome da porta, o DNS que não resolve, a conexão para fora que não abre e a porta que abre. Se a `container` falhar em algum deles, o Tart com a rede restrita dele.
+- **A rede fechada passa a ter duas camadas:** o computador sem internet e a porta que recusa o pedido que mande o laboratório sair.
+- **O ensaio, antes de tudo,** com a sonda do cercado (ADR-0095) dentro do contêiner:
+  - o DNS de fora não resolve, e a conexão para fora não abre;
+  - a porta das mãos abre, pela porteira;
+  - o Mac direto (`host.lima.internal`) não abre;
+  - o endereço da máquina do Colima na rede interna não abre. Se abrir, a opção do Docker que tira esse endereço da rede, ou uma regra de firewall na máquina;
+  - o contêiner do outro dev não abre.
 
-## 4. As mãos e os robôs dentro da máquina
+## 4. As mãos e os robôs dentro do computador
 
-- **O harness roda dentro, pelo `container exec`.** O Claude Code, o Codex e o `agy` falam com a porta das mãos no Mac, com a chave da sessão, como hoje. A chave de verdade nunca entra.
-- **O nosso harness também:** ler, escrever e buscar passam a ser comandos na máquina.
-- **O repositório fica no disco da máquina, e não numa pasta do Mac.** O Mac nunca roda o `git` dentro dele, porque um `.git/config` plantado roda comandos de quem o lê. O patch sai pelo `container exec git diff`, como texto, e a revisão da oficina o confere como hoje.
-- **Os robôs rodam no computador de quem os chamou.** O testador roda o código do dev; dentro da máquina, isso deixa de depender do `sandbox-exec`.
-- **O cercado do macOS fica para os testes e o CI,** no Linux sem máquina e no sandbox de demonstração. O escritório vivo exige o computador.
+- **O harness roda dentro, pelo `docker exec`.** O Claude Code, o Codex e o `agy` falam com a porta das mãos pela porteira, com a chave da sessão, como hoje. A chave de verdade nunca entra.
+- **O nosso harness também:** ler, escrever e buscar passam a ser comandos no computador.
+- **O repositório fica no volume do dev, e não numa pasta do Mac.**
+  - **Entra por um pacote do git** (`git bundle`), copiado com o `docker cp`. Atualizar é um pacote novo e um `git fetch` dentro.
+  - **O Mac nunca roda o `git` dentro dele,** porque um `.git/config` plantado roda comandos de quem o lê. O patch sai pelo `docker exec git diff`, como texto, e a revisão da oficina o confere como hoje.
+- **Os robôs rodam no computador de quem os chamou.** O testador roda o código do dev; dentro do computador, isso deixa de depender do `sandbox-exec`.
+- **O cercado do macOS fica de reserva,** para o sandbox de demonstração sem Docker. O escritório vivo exige o computador.
 
 ## 5. A Lívia e o Antigravity
 
@@ -111,13 +132,17 @@ O pedido sai como um "Para todos", com os três devs, e o gerente mescla uma ent
 ## 9. Ordem do trabalho
 
 0. **A janela pequena,** fora do marco: um push, com a troca do escritório vivo.
-1. **O ensaio das máquinas, sem custo.** Os downloads precisam do seu ok, um por um: a `container` (o instalador da Apple pede a sua senha) e a imagem de base do Ubuntu. Com eles: a rede interna, o nome da porta e a sonda dentro da máquina. Depois, o `make ensaio-maos --computador`, com o Claude Code e o Codex de verdade diante do modelo falso. O ensaio decide entre a `container` e o Tart.
-2. **A imagem pela receita:** o gerador, o robô antes, a construção e o robô de novo dentro da máquina.
-3. **O adaptador do computador:** a oficina e as mãos pelo `container exec`, os robôs dentro e o patch que sai como texto.
-4. **As provas pagas nas máquinas,** com o ok: o Claude Code e o Codex, como no M27 (uns US$ 0,40).
+1. **O ensaio do computador, sem custo.** Os downloads têm o ok do usuário (28/nov): o Colima, o Lima e o Docker (só o comando) pelo Homebrew, a imagem da máquina que o Colima baixa ao ligar e uma imagem de base fixada. Com eles:
+   - a sonda de rede dentro do contêiner (§3), com a porteira e uma porta falsa no Mac;
+   - o contêiner sem privilégios, com o Claude Code, o Codex e o `agy` rodando dentro;
+   - o `make ensaio-maos --computador`, com o Claude Code e o Codex de verdade diante do modelo falso;
+   - a memória de uma máquina com dois e com três contêineres, contra uma máquina por dev.
+2. **A imagem pela receita:** o gerador, os hashes por arquitetura, o robô antes, a construção e o robô de novo dentro do computador.
+3. **A porta do computador e o adaptador do Docker:** a oficina e as mãos pelo `docker exec`, o repositório pelo pacote do git, os robôs dentro e o patch que sai como texto.
+4. **As provas pagas nos computadores,** com o ok: o Claude Code e o Codex, como no M27 (uns US$ 0,40).
 5. **A Lívia:**
    - a prova da mente, com o Gemini 4 Neon pela OpenRouter;
-   - o Antigravity na máquina dela, com o ensaio grátis e a prova paga;
+   - o Antigravity no computador dela, com o ensaio grátis e a prova paga;
    - a arte, o elenco e o mundo 04, com a memória que passa.
 6. **A tela:** o computador da mesa e o fato novo.
 7. **O escritório vivo no mundo 04 por um dia,** a criação e o fechamento.
@@ -126,11 +151,12 @@ O pedido sai como um "Para todos", com os três devs, e o gerente mescla uma ent
 
 - **Unidade:**
   - o gerador da imagem pela receita;
-  - o adaptador do computador, contra uma máquina falsa (um processo local no lugar do `container exec`);
-  - o patch que sai como texto, sem o `git` do Mac no repositório da máquina;
+  - a porta do computador, contra o falso (um processo local no lugar do `docker exec`);
+  - o patch que sai como texto, sem o `git` do Mac no repositório do computador;
   - a cópia da memória entre mundos;
   - o fato novo e o estado do computador na tela.
-- **Na máquina de verdade, só no Mac** (como a sonda do cercado): a sonda de rede dentro da máquina e o ensaio das mãos.
+- **No Docker de verdade, no Mac e no CI:** o Ubuntu do CI já tem o motor, então a sonda de rede, a porteira, o pacote do git e o patch que sai rodam a cada push. No CI vai uma imagem pequena (a base, o Python e o `git`). A imagem cheia da receita se constrói num trabalho à parte, só quando a receita ou o gerador mudam.
+- **Só no Mac:** o ensaio das mãos de verdade no computador.
 - **De ponta a ponta:** o escritório com o computador falso no CI e um dia do mundo 04 no sandbox.
 - **No navegador:** o computador da mesa com os estados.
 - **O mundo intacto:** o `make check`, o `make ui-e2e`, as fitas e os soaks.
@@ -138,43 +164,50 @@ O pedido sai como um "Para todos", com os três devs, e o gerente mescla uma ent
 ## 11. Custo
 
 - **API:**
-  - as provas nas máquinas: uns US$ 0,40;
+  - as provas nos computadores: uns US$ 0,40;
   - a prova da mente da Lívia e a do Antigravity: uns US$ 1;
   - a criação com os três devs e um dia do escritório vivo: uns US$ 10 a 20.
 - **O teto proposto do M28 é de US$ 30,** cada etapa paga com o seu ok.
 - **A chave do Google,** criada por você com limite de gasto, como as outras (as travas de gasto do `futuro.md` ainda não existem).
-- **A memória do Mac:** 9 GB com as três máquinas ligadas.
+- **A memória do Mac:** a máquina do Colima com 8 GB, ligada com o escritório.
+- **O CI:** a imagem cheia só se constrói quando a receita muda; os outros pushes usam a pequena.
 
 ## 12. Riscos
 
-- **A `container` é nova e a rede interna mal documentada.** *A resposta:* o ensaio antes de tudo, e o Tart de plano B.
-- **O nome da porta pede o `sudo`.** *A resposta:* você roda uma vez, com o comando escrito no plano da parte 1. O Claude Code nunca usa a sua senha.
-- **A memória do Mac.** *A resposta:* a máquina só liga com o dev trabalhando, e o tamanho fica no arquivo do mundo.
-- **O Antigravity no Linux ARM.** *A resposta:* o ensaio dele na máquina da Lívia, antes da prova paga.
+- **O contêiner na máquina dividida isola menos que uma máquina por dev.** *A resposta:* o contêiner sem privilégios e uma rede interna por dev; se parecer pouco, o plano B, uma máquina do Colima por dev, com o mesmo adaptador.
+- **A porteira é código nosso no caminho.** *A resposta:* pequena, só repassa uma porta para um destino, e a sonda a prova no Mac e no CI.
+- **O endereço da máquina do Colima na rede interna.** *A resposta:* a sonda o testa; se abrir, a opção do Docker que o tira da rede, ou uma regra de firewall na máquina.
+- **O Colima é uma camada fina e de uma equipe pequena.** *A resposta:* por baixo estão o Lima (CNCF) e o motor do Docker; trocar o Colima pelo Podman ou pelo Docker Desktop muda só o contexto do comando `docker`.
+- **A imagem cheia no CI é lenta.** *A resposta:* um trabalho à parte, só quando a receita muda.
+- **A memória do Mac.** *A resposta:* os contêineres têm teto, e os tamanhos ficam na configuração e no arquivo do mundo.
+- **O Antigravity no Linux ARM.** *A resposta:* o ensaio dele no computador da Lívia, antes da prova paga.
 - **O Gemini com ferramentas pela OpenRouter.** *A resposta:* a prova da mente antes do elenco; se falhar, a mente da Lívia por outra rota, a decidir com você.
-- **O escopo:** é o maior marco da v0.4. *A resposta:* a parte da Lívia (5) pode virar um M28b, se as máquinas (1 a 4) levarem mais que o previsto.
+- **O escopo:** é o maior marco da v0.4. *A resposta:* a parte da Lívia (5) pode virar um M28b, se os computadores (1 a 4) levarem mais que o previsto.
 
 ## 13. Decisões (com a recomendação)
 
 1. **A janela pequena antes do M28,** com os três itens da ADR-0094, decisão 19. *Recomendo.*
-2. **Local primeiro:** uma máquina por dev no Mac, e a nuvem depois. *Recomendo.*
-3. **A `container` da Apple, com o Tart de plano B,** decidido pelo ensaio. *Recomendo.*
-4. **A máquina sem internet,** com a porta das mãos como única saída, sem proxy de pacotes; a imagem traz tudo. *Recomendo.*
-5. **A imagem gerada da receita,** conferida pelo robô do M27. *Recomendo.*
-6. **O repositório no disco da máquina,** um clone por dev, e o patch que sai como texto, sem o `git` do Mac nele. *Recomendo.*
-7. **Os robôs no computador de quem chamou.** *Recomendo.*
-8. **O cercado do macOS só para os testes e o CI;** o escritório vivo exige o computador. *Recomendo.*
-9. **A máquina liga com o dev e desliga quando ele vai embora,** com 3 GB e 4 núcleos. *Recomendo.*
-10. **A Lívia no M28,** com a prova da mente antes e o mundo 04 com os três. *Recomendo,* com o M28b de válvula.
-11. **A memória passa por uma cópia explícita na criação do mundo.** A organização fica para o plano dela. *Recomendo.*
-12. **O fato novo `workshop.computer.changed.v1`** e o computador da mesa com os estados. *Recomendo.*
-13. **A criação é o telefone sem a linha** (o robô `telefone` e a caixa de saída), num "Para todos" com os três. *Recomendo.*
-14. **O teto do M28 é de US$ 30.** *Recomendo.*
-15. **O registro na ADR-0096.** *Recomendo.*
+2. **Local primeiro:** um computador por dev no Mac, e a nuvem depois. *Recomendo.*
+3. **A imagem OCI e o computador atrás de uma porta** (`ComputerPort`), com o adaptador do Docker e o falso. *Recomendo.*
+4. **O motor do Docker, aberto:** no Mac, dentro da máquina do Colima; no Linux e no CI, nativo. Um contêiner sem privilégios por dev, e o plano B de uma máquina do Colima por dev. Ficam fora, com o motivo na ADR: a `container` da Apple, o Docker Sandboxes, o Tart, o Lima direto, o VMware e o Parallels. O Kubernetes vai para o `futuro.md`, para a nuvem. *Recomendo.*
+5. **O computador sem internet:** uma rede interna por dev, a porteira como única saída e nenhum proxy de pacotes; a imagem traz tudo. *Recomendo.*
+6. **A imagem gerada da receita,** com os hashes por arquitetura, conferida pelo robô do M27. *Recomendo.*
+7. **O repositório no volume do dev,** um clone por dev que entra por um pacote do git, e o patch que sai como texto, sem o `git` do Mac nele. *Recomendo.*
+8. **Os robôs no computador de quem chamou.** *Recomendo.*
+9. **O cercado do macOS de reserva,** para o sandbox sem Docker; o escritório vivo exige o computador. *Recomendo.*
+10. **O contêiner liga com o dev e para quando ele vai embora,** com o teto de 3 GB e 4 núcleos; a máquina do Colima, com 8 GB e 6 núcleos, liga com o escritório. *Recomendo.*
+11. **A Lívia no M28,** com a prova da mente antes e o mundo 04 com os três. *Recomendo,* com o M28b de válvula.
+12. **A memória passa por uma cópia explícita na criação do mundo.** A organização fica para o plano dela. *Recomendo.*
+13. **O fato novo `workshop.computer.changed.v1`** e o computador da mesa com os estados. *Recomendo.*
+14. **A criação é o telefone sem a linha** (o robô `telefone` e a caixa de saída), num "Para todos" com os três. *Recomendo.*
+15. **O teto do M28 é de US$ 30.** *Recomendo.*
+16. **O registro na ADR-0096.** *Recomendo.*
 
 ## Fontes
 
-- [A ferramenta `container` da Apple](https://github.com/apple/container): o README, o [guia de rede](https://github.com/apple/container/blob/main/docs/networking.md), a [integração com o Mac](https://github.com/apple/container/blob/main/docs/host-integration.md), a [referência dos comandos](https://github.com/apple/container/blob/main/docs/command-reference.md), a [versão 1.7.1](https://github.com/apple/container/releases/latest) e a [discussão #1170](https://github.com/apple/container/discussions/1170), sobre a rede sem internet.
-- [O Tart](https://www.scaleway.com/en/docs/tutorials/run-manage-linux-vm-on-apple-silicon-tart/) e [a nota sobre a OpenAI e a licença](https://computingforgeeks.com/install-tart-macos-linux-vms-apple-silicon/) (fontes secundárias; a licença a conferir no repositório).
+- O motor do Docker: [as redes do tipo bridge e a opção `--internal`](https://docs.docker.com/engine/network/drivers/bridge/) e [o projeto Moby](https://github.com/moby/moby).
+- [O Colima](https://github.com/abiosoft/colima) e o Lima: [a rede, com o `host.lima.internal` que chega ao `127.0.0.1` do Mac](https://lima-vm.io/docs/config/network/user/), [a versão 2.3](https://cncf.io/blog/2026/11/08/lima-v2-3-native-on-windows-vmnet-on-linux-and-menu-tui), [o Lima no GitHub Actions](https://lima-vm.io/docs/examples/gha/) e [os agentes dentro do Lima](https://lima-vm.io/docs/config/ai/inside/).
+- Os que saíram: [a `container` da Apple](https://github.com/apple/container) e a [discussão #1170](https://github.com/apple/container/discussions/1170), sobre a rede sem internet; o [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/), com [a instalação](https://docs.docker.com/ai/sandboxes/install/) e [as regras de rede](https://docs.docker.com/ai/governance/local/network-rules/); [o Tart](https://www.scaleway.com/en/docs/tutorials/run-manage-linux-vm-on-apple-silicon-tart/); [o VMware grátis](https://www.computerworld.com/article/3604503/vmware-makes-workstation-and-fusion-free-for-everyone.html) e [os planos do Parallels](https://parallels.com/products/desktop/buy/).
+- Para a nuvem: [o agent-sandbox do Kubernetes](https://agent-sandbox.sigs.k8s.io/docs/use-cases/examples/docker-sbx/).
 - [O Antigravity CLI no Linux ARM](https://learn.arm.com/install-guides/antigravity/) e [o relato da falha por memória](https://discuss.ai.google.dev/t/solution-to-tcmalloc-memory-size-error-when-it-is-installed-antigravity-cli-in-chromebook-with-linux-arm-64/166801).
 - O plano macro da v0.4 (§1, §4, §5 e §6), a ADR-0093 (as decisões 15 e 19), a ADR-0094 (a decisão 19 e as consequências), a ADR-0095 (a decisão 10 e o adendo) e o `futuro.md`.
