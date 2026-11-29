@@ -275,7 +275,7 @@ test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a
 });
 
 test("a ficha aberta: a devolução de 1.000 caracteres chega inteira ao quadro e ao dev (ADR-0092)", async ({ page }) => {
-  test.setTimeout(240_000); // o pedido "M" do dev-script, uns 50 s a 72× (ADR-0093, decisão 11)
+  test.setTimeout(300_000); // o pedido "M" do dev-script, uns 50 s a 72× (ADR-0093, decisão 11), e um almoço
   await page.goto("/?assumir=1");
   const board = page.locator(".retro-board");
   await expect(page.getByRole("button", { name: "Soltar o gerente" })).toBeEnabled({ timeout: 45_000 });
@@ -292,8 +292,9 @@ test("a ficha aberta: a devolução de 1.000 caracteres chega inteira ao quadro 
   await clipboard.getByRole("button", { name: "Pôr no quadro" }).click();
   // A tela do dev pelo computador da sala (briefing-tela-3.md, §1): o clique no monitor da mesa do
   // Tiago, o tile de cima da mesa, abre a tela, e não anda. Com o pedido em "Fazendo", um passo novo
-  // entra e se digita, e os que já estavam não são redesenhados (§4).
-  await expect(board.getByRole("tab", { name: "Fazendo, 1 pedido" })).toBeVisible({ timeout: 60_000 });
+  // entra e se digita, e os que já estavam não são redesenhados (§4). O pedido que chega perto do
+  // meio-dia espera o almoço do dev: uns 70 minutos do mundo, mais de 60 s a 72× (29/nov).
+  await expect(board.getByRole("tab", { name: "Fazendo, 1 pedido" })).toBeVisible({ timeout: 120_000 });
   const monitor = await tile(page, 2, 3);
   await page.mouse.move(monitor.x, monitor.y);
   await expect(page.locator(".retro-screen-hover")).toBeVisible();
