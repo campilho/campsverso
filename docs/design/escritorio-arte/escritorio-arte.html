@@ -4226,15 +4226,15 @@ window.variantes = () => Object.entries(VARIANTES).map(([id, v]) => ({ id, titul
 //
 // As colunas: cubículos 1 a 8 (a parede faz o lado esquerdo; divisórias nas
 // colunas 4 e 8), o corredor 9 e 10, a divisória da sala e da copa na 11 e,
-// dentro, 12 a 18. A sala: linhas 2 a 5, a reunião em 12 a 15 (a porta em
-// (15, 6)), a meia divisória na 16, de ponta a ponta, e a TV em 17 e 18, aberta
-// para o corredor da linha 7, que leva à copa (dentro, 9 a 11).
+// dentro, 12 a 18. Desde 30/11: a TV em 11 a 13, aberta para o corredor central
+// e para o corredor da linha 7; a reunião em 15 a 18, com a divisória alta na
+// coluna 14 e na linha 6 e a porta em (16, 6). A copa: dentro, linhas 9 a 11.
 // =====================================================================
 
 // ---- a placa da versão larga (128 × 64): a mesma placa, com 120 px de largura, para o commit e o dia
 // caberem inteiros. Fica acima da TV, com a ponta direita a 4 px da parede do lado.
 const PLACA_LARGA = {
-  x: 481, y: 0,
+  x: 477, y: 383,                                    // 30/11: na face da parede de baixo, por fora, à direita (a placa em x 481 a 600, y 395 a 411)
   texto: { x: 12, y: 14, largura: 104, altura: 12, cor: 'escuro', formato: '<commit> <dd/mm>' },
 };
 function placaLarga() {
@@ -4254,7 +4254,7 @@ function placaLargaComTexto(linha) {
   return s;
 }
 FOLHAS.push({ nome: 'placa_versao_larga', grupo: 'parede do fundo', q: [128, 64], col: 1, lin: 1, pegada: [4, 1], ancora: [64, 64], camada: 'parede',
-  quadros: ['placa'], nota: 'a placa da versão larga (29/11): 120 px de placa, com 104 px para o texto (commit e dia); fica acima da TV, em x = 481 da sala',
+  quadros: ['placa'], nota: 'a placa da versão larga (29/11): 120 px de placa, com 104 px para o texto (commit e dia). Desde 30/11, fica na face da parede de baixo, do lado do corredor, alinhada à direita: o quadro em x = 477, y = 383 da sala',
   desenha: () => placaLarga(), extra: () => ({ x: PLACA_LARGA.x, y: PLACA_LARGA.y, texto: PLACA_LARGA.texto }) });
 
 // ---- o móvel pequeno da TV (64 × 64, pegada 2 × 1): a mesma TV de tubo, o videogame e os cartuchos, sem as
@@ -4285,11 +4285,13 @@ const PLANTA = {
   arquivos: [[9, 4], [9, 8]], arquivoDx: -18,                            // no corredor, encostados (18 px à esquerda) nos cubículos da bancada e da Lívia
   vasos: [[10, 2, 1], [10, 11, 0], [15, 11, 2]],                         // a espada-de-são-jorge, a de sempre e a costela-de-adão (na copa)
   sala: {
-    alta: [{ v: [11, 2, 6] }, { h: [6, 11, 16] }], porta: [15, 6],     // a porta só da reunião; a TV fica aberta, sem divisória na frente (17 e 18)
-    meia: [{ v: [16, 2, 5] }],                                           // a meia divisória separa a reunião da TV de ponta a ponta
-    vidros: [[371, 481], [511, 525]],                                    // os trechos de vidro na linha 6: do poste do canto à porta (4 painéis) e da porta ao poste da ponta
-    tela: [13, 1, 5], flip: [15, 2, 1], mesa: [13, 3, 3], cadeirasCostas: [[13, 4], [14, 4]], cadeirasLado: [[12, 3, 0], [15, 3, 1]],
-    tv: [17, 2, 2], tapete: { c0: 17, c1: 18, l0: 3, l1: 5 }, sofa: [17, 4],
+    // 30/11: a reunião vai para a direita, encostada nas paredes do fundo e do lado; a TV fica à esquerda,
+    // aberta para o corredor central e para o corredor da linha 7
+    alta: [{ v: [14, 2, 6] }, { h: [6, 14, 18] }], porta: [16, 6],      // a porta no meio da reunião, longe do bebedouro (18, 7)
+    meia: [],
+    vidros: [[467, 513], [543, 607]],                                    // do poste do canto à porta e da porta à parede: dois painéis em cada
+    tela: [16, 1, 5], flip: [18, 2, 1], mesa: [16, 3, 3], cadeirasCostas: [[16, 4], [17, 4]], cadeirasLado: [[15, 3, 0], [18, 3, 1]],
+    tv: [12, 2, 2], tapete: { c0: 11, c1: 13, l0: 3, l1: 5 }, sofa: [12, 4], mesinha: [11, 4],
   },
   copa: {
     baixa: [{ h: [8, 11, 18] }, { v: [11, 8, 12] }], porta: [12, 8],
@@ -4298,7 +4300,7 @@ const PLANTA = {
       ['cadeira_lado', 0, 12, 11, 1, 0], ['cadeira_lado', 1, 14, 11, 1, 0], ['cadeira_lado', 0, 16, 11, 1, 0], ['cadeira_lado', 1, 18, 11, 1, 0],
       ['bebedouro', 0, 18, 7]],
   },
-  atores: { tiago: [2, 5, 'digitando', 0], livia: [6, 9, 'digitando', 0], kenji: [13, 4, 'sentado', 0], gerente: [12, 2, 'parado', 2] },
+  atores: { tiago: [2, 5, 'digitando', 0], livia: [12, 4, 'sofa_tv', 0], kenji: [16, 4, 'sentado', 0], gerente: [15, 2, 'parado', 2] },
 };
 
 // as células de uma divisória ({ h: [linha, c0, c1] } ou { v: [coluna, l0, l1] })
@@ -4370,6 +4372,7 @@ function quadroPlanta(op = {}) {
   poe(quadro('porta_divisoria', 0), ...P.sala.porta);
   for (const [x0, x1] of P.sala.vidros) o.push({ spr: { pinta: c => vidroDoTrecho(c, x0, x1, 6) }, x: 0, y: 0, base: 7 * T, ordem: 3 });
   divisorias(P.sala.meia, 'divisoria');
+  if (P.sala.mesinha) poe(quadro('mesinha_abajur', noite ? 1 : 0), ...P.sala.mesinha);
   divisorias(P.copa.baixa, 'divisoria', [P.copa.porta]);
   poe(quadro('porta_vaivem', 0), ...P.copa.porta);
   // os cubículos

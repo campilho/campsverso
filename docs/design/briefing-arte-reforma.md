@@ -205,8 +205,13 @@ As de §4 e §5 entram só depois da escolha.
 | o quadro dos pedidos (`quadro-*` no `decor.json`) | colunas 2 a 5 | **1 a 4**: `cards.x` de 64 para **32**; a entidade `quadro` de (3, 1) para **(2, 1)** |
 | o relógio | coluna 12 | **coluna 5**, entre o quadro e a janela, fora da sala |
 | a janela | colunas 7 a 11 | **6 a 10** |
-| a placa da versão | `placa_versao_linha`, em x 416 | **`placa_versao_larga`** (128 × 64), em x **481**, y 0. O texto vai em x 12, y 14, com 104 px; o commit e o dia cabem inteiros |
-| a tela de projeção | não existe | `tela_projecao`, colunas **13 e 14**, linhas 0 e 1: uma entidade na parede, como o quadro |
+| a placa da versão | `placa_versao_linha`, em x 416 | **sai da parede do fundo** (veja a parede de baixo, abaixo) |
+| a tela de projeção | não existe | `tela_projecao`, colunas **16 e 17**, linhas 0 e 1: uma entidade na parede, como o quadro |
+
+**A placa da versão na parede de baixo:** é a `placa_versao_larga` (128 × 64). Fica na face da parede de baixo, do lado do corredor, onde ficam o vigia e a porta, alinhada à direita, embaixo das mesas da copa.
+- O quadro fica em x **477**, y **383**: a placa ocupa x 481 a 600 e y 395 a 411, acima do friso do lambri.
+- O texto vai em x 12, y 14 do quadro, com 104 px; o commit e o dia cabem inteiros.
+- À noite, ela fica na penumbra do corredor, como a parede.
 
 ### Os cubículos
 
@@ -241,32 +246,32 @@ As de §4 e §5 entram só depois da escolha.
 
 ### A sala: a reunião e a TV
 
-**A divisória alta** fica na coluna 11 (linhas 2 a 6) e na linha 6 (colunas 11 a 16). Em (16, 6), ela termina num poste inteiro.
+Desde 30/11, a reunião fica à direita e a TV à esquerda.
 
-**A porta** (`porta_divisoria`) é só da reunião, em **(15, 6)**.
+**A reunião** (colunas 15 a 18, linhas 2 a 5) encosta nas paredes do fundo e do lado. Ela só precisa da divisória alta na coluna 14 (linhas 2 a 6) e na linha 6 (colunas 14 a 18, até a parede da direita).
 
-**A TV fica aberta:** em (17, 6) e (18, 6) não há divisória nem porta, e a sala dá direto para o corredor da linha 7.
-
-**A meia divisória** (a baixa, a dos cubículos) separa as duas de ponta a ponta: coluna 16, linhas 2 a 5, até o poste da alta. Ela é baixa de propósito: uma divisória alta ali subiria pela parede do fundo e cortaria a placa larga.
-
-**A reunião** (colunas 12 a 15):
+**A porta** (`porta_divisoria`) fica em **(16, 6)**, no meio, longe do bebedouro (18, 7).
 
 | O quê | Onde |
 |---|---|
-| a tela de projeção, na parede | colunas 13 e 14; com o retroprojetor ligado, mostra um dos dez slides e pode trocar de vez em quando |
-| o flip-chart, no canto da direita | (15, 2), com as anotações de canetão azul |
-| a mesa de madeira com o retroprojetor (`mesa_reuniao` 2 ou 3) | (13, 3) e (14, 3) |
-| as cadeiras de madeira de lado (`cadeira_lado`) | (12, 3), virada para a direita, e (15, 3), virada para a esquerda |
-| as cadeiras de madeira de costas (`cadeira_copa_costas`) | (13, 4) e (14, 4) |
+| a tela de projeção, na parede | colunas 16 e 17; com o retroprojetor ligado, mostra um dos dez slides e pode trocar de vez em quando |
+| o flip-chart, no canto da direita | (18, 2), com as anotações de canetão azul |
+| a mesa de madeira com o retroprojetor (`mesa_reuniao` 2 ou 3) | (16, 3) e (17, 3) |
+| as cadeiras de madeira de lado (`cadeira_lado`) | (15, 3), virada para a direita, e (18, 3), virada para a esquerda |
+| as cadeiras de madeira de costas (`cadeira_copa_costas`) | (16, 4) e (17, 4) |
 
-**A TV** (colunas 17 e 18):
-- o móvel pequeno (`movel_tv_pequeno`, 64 × 64): a entidade `tv` vai para (17, 2), com a folha cobrindo as colunas 17 e 18;
-- o tapete: colunas 17 e 18, linhas 3 a 5;
-- o sofá de dois lugares (`sofa_dois`), em (17, 4) e (18, 4).
+**A TV** (colunas 11 a 13, linhas 2 a 5) não tem divisória nenhuma. Entra-se pela lateral, vindo do corredor central, e por baixo, vindo do corredor da linha 7.
 
-**Para sentar no sofá:** o avatar entra pela frente aberta da TV, anda pela linha 5, atrás do sofá, e senta, como no sofá de hoje (`sofa_tv` e `sofa_jogar`).
+| O quê | Onde |
+|---|---|
+| o móvel pequeno (`movel_tv_pequeno`) | a entidade `tv` em (12, 2), com a folha nas colunas 12 e 13 |
+| o tapete | colunas 11 a 13, linhas 3 a 5 |
+| o sofá de dois lugares (`sofa_dois`) | (12, 4) e (13, 4) |
+| a mesinha com o abajur (`mesinha_abajur`) | (11, 4); o abajur acende à noite |
 
-**Saem da sala:** o sofá grande, os três pufes e o móvel grande da TV. A mesinha com o abajur fica guardada na pasta.
+**Para sentar no sofá,** o avatar chega por trás, pelas linhas 5 e 6, ou pelo lado, como no sofá de hoje (`sofa_tv` e `sofa_jogar`).
+
+**Saem da sala:** o sofá grande, os três pufes, o móvel grande da TV e a meia divisória (a TV ficou aberta).
 
 **Pendência:** sentar nas cadeiras de lado pede a pose "sentado de lado".
 
@@ -291,28 +296,28 @@ O café, a pia com o micro-ondas, a geladeira, as mesinhas e as cadeiras ficam o
 - **O terreno:**
   - os cubículos de hoje (colunas 2 a 10) voltam a ser chão, e entram os novos;
   - a divisória alta precisa de um id novo, que não se anda por cima, com o autotile da `divisoria_alta`;
-  - a meia divisória e a da copa são o terreno 7;
+  - a divisória da copa é o terreno 7;
   - as portas (16, 6) e (12, 8) são chão, cada uma com a sua entidade;
-  - o tapete (8) fica só nas colunas 17 e 18, linhas 3 a 5;
+  - o tapete (8) fica nas colunas 11 a 13, linhas 3 a 5, a sala de TV;
   - a linha 12 vira parede, como na §2.
 - **As divisórias que chegam numa parede ligam nela:**
   - **na parede do lado:** a máscara conta a parede como vizinha, e o painel vai até ela;
-  - **na parede do fundo:** o perfil de cima de todas começa em y = 36 da sala, a alta e a baixa juntas. A baixa ganha o vizinho de cima; da alta, corta-se o que fica acima de 36, com um friso no topo;
+  - **na parede do fundo:** o perfil de cima de todas começa em y = 36 da sala (a coluna 14 da sala). A baixa ganha o vizinho de cima; da alta, corta-se o que fica acima de 36, com um friso no topo;
   - **na parede de baixo:** a coluna 11 da copa ganha uma célula de desenho na linha 12, só com o vizinho de cima. O que passa de y = 384 (o topo da parede) não é desenhado: a parede fica por cima da divisória.
 - **O vidro da divisória alta, por trecho:**
   - **Os trechos:** cada trecho de vidro vai de um poste (ou de um batente de porta) ao próximo.
   - **Os painéis:** o trecho se divide em painéis iguais, de 26 a 32 px.
   - **Os montantes:** um montante de 1 px em `cinzaCl`, do topo do vidro ao peitoril (y 23 a 49 da folha), em cada divisa e nas duas pontas.
   - **Os brilhos:** um em cada painel, em `cremeCl`: os pontos (4, 30), (5, 29), (6, 28), (4, 33) e (5, 32), contados do começo do painel.
-  - **Na sala:** são dois trechos na linha 6. O primeiro vai de x 371 a 481 (do poste do canto ao batente da porta, quatro painéis); o segundo, de 511 a 525 (da porta ao poste da ponta, um painel).
+  - **Na sala:** são dois trechos na linha 6, de dois painéis cada. O primeiro vai de x 467 a 513 (do poste do canto ao batente da porta); o segundo, de 543 a 607 (da porta à parede da direita).
 - **As luminárias:**
 
   | Onde | Centros (em tiles) |
   |---|---|
   | os cubículos | `[2.5, 4.4]`, `[6.5, 4.4]`, `[2.5, 8.4]` e `[6.5, 8.4]` |
   | o quadro | `[2.5, 2.6]` |
-  | a reunião | `[13.5, 3.5]` |
-  | a TV | `[17.5, 4]` |
+  | a reunião | `[16.5, 3.5]` |
+  | a TV | `[12.5, 4]` |
   | a copa | `[15.5, 10.6]` |
   | a porta | `[9.5, 10.6]` |
 - **As rotas dos scripts:** a ida ao quadro, à bancada, aos arquivos, ao bebedouro e ao sofá muda de tile. Tudo passa pelo corredor central.
@@ -326,3 +331,9 @@ O café, a pia com o micro-ondas, a geladeira, as mesinhas e as cadeiras ficam o
 5. **As divisórias da sala,** a alta da esquerda e a meia da direita, começam na mesma altura da parede do fundo (y 36).
 6. **A divisória da copa** passa por trás da parede de baixo: a parede fica por cima.
 7. **O flip-chart** fica com duas folhas (em branco e com as anotações de canetão azul). Os desenhos foram para a tela de projeção, com a luz em branco.
+
+### A segunda rodada de 30/11
+
+1. **A reunião e a TV trocam de lugar.** A reunião encosta nas paredes do escritório e perde a divisória lateral; a TV fica aberta, com entrada pela lateral e por baixo.
+2. **A porta da reunião** fica em (16, 6), no meio, e não cai na frente do bebedouro. Entendemos o pedido como sendo esta porta. A de entrada do escritório continua na coluna 9, alinhada com o corredor central.
+3. **A placa da versão** vai para a face da parede de baixo, do lado do corredor, alinhada à direita, embaixo das mesas da copa.

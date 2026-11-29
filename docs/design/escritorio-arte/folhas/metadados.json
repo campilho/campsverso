@@ -3693,8 +3693,8 @@
       "quadros": [
         "placa"
       ],
-      "x": 481,
-      "y": 0,
+      "x": 477,
+      "y": 383,
       "texto": {
         "x": 12,
         "y": 14,
@@ -3703,7 +3703,7 @@
         "cor": "escuro",
         "formato": "<commit> <dd/mm>"
       },
-      "nota": "a placa da versão larga (29/11): 120 px de placa, com 104 px para o texto (commit e dia); fica acima da TV, em x = 481 da sala"
+      "nota": "a placa da versão larga (29/11): 120 px de placa, com 104 px para o texto (commit e dia). Desde 30/11, fica na face da parede de baixo, do lado do corredor, alinhada à direita: o quadro em x = 477, y = 383 da sala"
     },
     "movel_tv_pequeno": {
       "arquivo": "movel_tv_pequeno.png",

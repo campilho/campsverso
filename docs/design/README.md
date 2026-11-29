@@ -227,6 +227,11 @@ O pedido de arte de 28/11, a partir do print da tela rodando: [briefing-arte-ref
     - as divisórias começam na mesma altura;
     - a da copa passa por trás da parede.
   - **O flip-chart** volta a duas folhas (em branco e com as anotações de canetão azul). Os dez desenhos de desenvolvimento de software foram para a tela de projeção, como slides.
+  - **A segunda rodada de 30/11:**
+    - a reunião vai para a direita, encostada nas paredes do escritório;
+    - a TV vai para a esquerda, aberta pela lateral e por baixo;
+    - a porta da reunião fica no meio, longe do bebedouro;
+    - a placa da versão vai para a face da parede de baixo, do lado do corredor, à direita.
   - **A imagem** é a `planta.png`.
 - **As imagens:** [escritorio-arte/previa/reforma/](escritorio-arte/previa/reforma/) (as variações na sala inteira, com a `salaD`) e [escritorio-arte/previa/entrada.gif](escritorio-arte/previa/entrada.gif) (a porta).
 
