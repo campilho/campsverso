@@ -126,3 +126,5 @@ O usuário pediu, ao ir dormir, que o M28 avançasse sem consultá-lo, e que ele
   - as provas pagas;
   - o dia do escritório vivo;
   - a criação.
+
+**O CI, na mesma madrugada:** o uv do CI passou a seguir a versão da receita, a 0.13.0, pelo `required-version` do `pyproject` (`fa5f64a`). Sem ela, o `setup-uv` instalava o mais novo, e o teste do escritório no navegador quebrou só lá depois da janela pequena. Trocar o uv vira um trabalho próprio, na janela (ADR-0094).
