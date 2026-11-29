@@ -59,6 +59,10 @@ dev = [
 
 [tool.uv]
 package = false
+# O uv da receita do computador (tools/computador/receita.yaml), aqui e no CI: o setup-uv do CI lê
+# esta linha. Sem ela, o CI instalava o uv mais novo (o 0.13.10 em 29/nov), uma troca de versão
+# fora da janela (ADR-0094), e o teste do escritório no navegador quebrou só lá.
+required-version = "==0.13.0"
 # A idade mínima de 7 dias para o que o uv resolve (ADR-0094, decisão 17).
 exclude-newer = "7 days"
 
