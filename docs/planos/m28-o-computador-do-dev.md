@@ -27,13 +27,18 @@ Lido em 28/nov, à noite. As fontes estão no fim.
    - **o Lima direto:** aberto e multiplataforma, mas sem jeito documentado de cortar a internet da máquina;
    - **o VMware Fusion e o Parallels:** virtualizadores de desktop, fechados, só no Mac para nós e fora do CI;
    - **o Kubernetes:** aberto e estável, mas é um orquestrador de vários computadores, que roda os mesmos contêineres por baixo. Vale para a nuvem, e fica no `futuro.md`.
-4. **O Antigravity CLI tem versão para Linux ARM64,** com instalador próprio e modo sem interface. Há um relato de falha por memória em kernels de 39 bits (Chromebooks), a conferir no computador.
-5. **O que já existe no repositório:**
+4. **O ensaio da rede, na mesma noite, sem custo** (o Colima 0.10.3, o Lima 2.3.0 e o Docker 29: o comando 29.10.1 e o motor 29.5.2 dentro da máquina). A máquina do Colima ligou sem nenhuma pasta do Mac (`--mount none`) e sem mexer no `~/.ssh/config`, e ocupa uns 840 MB do Mac parada. Uma sonda rodou dentro do contêiner do Tiago, sem privilégios (o usuário 1000, nenhuma capacidade, a raiz só de leitura), com a porteira e uma porta das mãos falsa em `127.0.0.1` no Mac:
+   - o DNS de fora não resolve, e a conexão para fora não abre;
+   - a porta das mãos abre pela porteira, que chega ao Mac pelo `host.lima.internal`;
+   - o Mac direto não abre, nem o contêiner do Kenji, nem o soquete do Docker;
+   - **o furo:** numa rede interna comum, o dev alcançava o SSH da máquina do Colima pelo endereço dela na rede. Com a opção `gateway_mode_ipv4=isolated` do Docker, a rede fica sem o endereço da máquina, e nenhum endereço dela abre.
+5. **O Antigravity CLI tem versão para Linux ARM64,** com instalador próprio e modo sem interface. Há um relato de falha por memória em kernels de 39 bits (Chromebooks), a conferir no computador.
+6. **O que já existe no repositório:**
    - a receita do computador, a criação do M27 (`tools/computador/receita.yaml`), com o robô que a confere;
    - a porta das mãos em três línguas, com a alfândega e a medida (ADR-0095);
    - o `make ensaio-maos`, que põe cada harness de verdade diante de um modelo falso;
    - as mãos do Antigravity, prontas desde o M27, sem sessão de verdade.
-6. **O que espera o M28 nas ADRs:**
+7. **O que espera o M28 nas ADRs:**
    - a porta das mãos vai escutar onde o computador a alcance, e nunca em todas as interfaces (ADR-0095);
    - o perfil do cercado com `(deny default)`, os serviços Mach e os Apple Events ficam com o computador (ADR-0095 e `futuro.md`);
    - a memória do Tiago e do Kenji deveria passar para o mundo novo (ADR-0094);
@@ -79,17 +84,17 @@ Os saltos grandes (o SDK do Claude, o Codex e os outros do retrato de 28/nov) es
 
 ## 3. A rede
 
-- **Uma rede interna por dev** (`--internal`): sem rota para fora, e o DNS só resolve os contêineres dela. O Tiago não alcança o Kenji.
-- **A porteira é a única saída.** Um contêiner pequeno e nosso, ligado às redes internas e a uma rede normal, que repassa uma porta só para a porta das mãos. Não é um proxy: não lê o pedido, não escolhe o destino e não guarda nada. A alfândega e a medida continuam na porta das mãos.
+- **Uma rede interna por dev** (`--internal`, com `gateway_mode_ipv4=isolated`): sem rota para fora, sem o endereço da máquina do Colima, e o DNS só resolve os contêineres dela. O Tiago não alcança o Kenji.
+- **A porteira é a única saída.** Um contêiner pequeno e nosso, sem privilégios, ligado às redes internas (com o nome `porteira`) e a uma rede normal, que repassa uma porta só para a porta das mãos. Não é um proxy: não lê o pedido, não escolhe o destino e não guarda nada. A alfândega e a medida continuam na porta das mãos.
 - **A porta das mãos continua em `127.0.0.1` no Mac.** A porteira a alcança pelo `host.lima.internal`, sem `sudo`. No Linux (o CI e, um dia, a nuvem), a porta escuta só no endereço do host na rede da porteira, nunca em todas as interfaces (ADR-0095).
 - **Sem DNS de fora e sem proxy de pacotes.** A imagem traz o que o projeto usa, e o `uv sync` roda sem rede. Uma dependência nova é uma mudança na receita, pedida ao gerente.
 - **A rede fechada passa a ter duas camadas:** o computador sem internet e a porta que recusa o pedido que mande o laboratório sair.
-- **O ensaio, antes de tudo,** com a sonda do cercado (ADR-0095) dentro do contêiner:
+- **A sonda vira teste** (o ensaio de 28/nov, item 4 do levantamento), no Mac e no CI:
   - o DNS de fora não resolve, e a conexão para fora não abre;
   - a porta das mãos abre, pela porteira;
   - o Mac direto (`host.lima.internal`) não abre;
-  - o endereço da máquina do Colima na rede interna não abre. Se abrir, a opção do Docker que tira esse endereço da rede, ou uma regra de firewall na máquina;
-  - o contêiner do outro dev não abre.
+  - nenhum endereço da máquina do Colima (ou do host, no Linux) abre;
+  - o contêiner do outro dev e o soquete do Docker não abrem.
 
 ## 4. As mãos e os robôs dentro do computador
 
@@ -132,9 +137,8 @@ O pedido sai como um "Para todos", com os três devs, e o gerente mescla uma ent
 ## 9. Ordem do trabalho
 
 0. **A janela pequena,** fora do marco: um push, com a troca do escritório vivo.
-1. **O ensaio do computador, sem custo.** Os downloads têm o ok do usuário (28/nov): o Colima, o Lima e o Docker (só o comando) pelo Homebrew, a imagem da máquina que o Colima baixa ao ligar e uma imagem de base fixada. Com eles:
-   - a sonda de rede dentro do contêiner (§3), com a porteira e uma porta falsa no Mac;
-   - o contêiner sem privilégios, com o Claude Code, o Codex e o `agy` rodando dentro;
+1. **O ensaio do computador, sem custo.** Os downloads têm o ok do usuário (28/nov): o Colima, o Lima e o Docker (só o comando) pelo Homebrew, a imagem da máquina que o Colima baixa ao ligar e a imagem de base. A rede já foi ensaiada (o item 4 do levantamento). Falta:
+   - o contêiner sem privilégios e com a raiz só de leitura, com o Claude Code, o Codex e o `agy` rodando dentro;
    - o `make ensaio-maos --computador`, com o Claude Code e o Codex de verdade diante do modelo falso;
    - a memória de uma máquina com dois e com três contêineres, contra uma máquina por dev.
 2. **A imagem pela receita:** o gerador, os hashes por arquitetura, o robô antes, a construção e o robô de novo dentro do computador.
@@ -176,7 +180,7 @@ O pedido sai como um "Para todos", com os três devs, e o gerente mescla uma ent
 
 - **O contêiner na máquina dividida isola menos que uma máquina por dev.** *A resposta:* o contêiner sem privilégios e uma rede interna por dev; se parecer pouco, o plano B, uma máquina do Colima por dev, com o mesmo adaptador.
 - **A porteira é código nosso no caminho.** *A resposta:* pequena, só repassa uma porta para um destino, e a sonda a prova no Mac e no CI.
-- **O endereço da máquina do Colima na rede interna.** *A resposta:* a sonda o testa; se abrir, a opção do Docker que o tira da rede, ou uma regra de firewall na máquina.
+- **O endereço da máquina do Colima na rede interna.** *A resposta:* o ensaio achou o furo, e a opção `isolated` do Docker o fechou; a sonda o confere a cada push.
 - **O Colima é uma camada fina e de uma equipe pequena.** *A resposta:* por baixo estão o Lima (CNCF) e o motor do Docker; trocar o Colima pelo Podman ou pelo Docker Desktop muda só o contexto do comando `docker`.
 - **A imagem cheia no CI é lenta.** *A resposta:* um trabalho à parte, só quando a receita muda.
 - **A memória do Mac.** *A resposta:* os contêineres têm teto, e os tamanhos ficam na configuração e no arquivo do mundo.
