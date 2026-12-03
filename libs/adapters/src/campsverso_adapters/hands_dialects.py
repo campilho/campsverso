@@ -388,7 +388,8 @@ class GeminiReader:
                     self.parts.append(dict(cast(Mapping[str, Any], part)))
             reason = candidate.get("finishReason")
             if isinstance(reason, str) and reason:
-                self.stop_reason = reason
+                # O Gemini diz "STOP" e "MAX_TOKENS"; o contrato da chamada quer minúsculas.
+                self.stop_reason = reason.lower()
             self._grounding(candidate)
         meta = data.get("usageMetadata")
         if isinstance(meta, Mapping):

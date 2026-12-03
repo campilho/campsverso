@@ -14,6 +14,14 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
 
+from campsverso_adapters import (
+    FakeWallClock,
+    InMemoryBus,
+    MeteredModel,
+    ModelPrices,
+    SequentialUuid7Ids,
+    ValidatingBus,
+)
 from campsverso_adapters.hands_dialects import (
     GeminiDialect,
     GeminiReader,
@@ -332,7 +340,37 @@ async def test_o_antigravity_chama_pela_porta_e_a_chave_nunca_vai_na_url() -> No
         {"type": "text", "text": "Vou ler o arquivo."},
         {"type": "tool_use", "name": "read_file", "input": {"path": "README.md"}},
     )
-    assert response.stop_reason == "STOP"
+    # O "STOP" do Gemini vira minúscula: o contrato do llm.call.completed recusa maiúsculas, e o
+    # evento recusado deixava a chamada sem medida (o dia vivo de 3/dez).
+    assert response.stop_reason == "stop"
+
+
+async def test_a_chamada_do_gemini_medida_passa_pelo_contrato_do_barramento() -> None:
+    """O medidor de verdade sobre o barramento que confere os contratos: o que a porta leu do
+    Gemini vira um llm.call.completed aceito, com o custo."""
+    upstream, meter = Upstream(_sse(GEMINI_CHUNKS, named=False)), Meter()
+    async with _gate(upstream, meter, GeminiDialect()) as gate:
+        await _gemini(gate)
+    ((request, response, harness),) = meter.calls
+    inner_bus = InMemoryBus()
+
+    class _Provider:
+        provider = "openrouter"  # o observed só lê o nome do provedor; não chama o modelo
+
+    inner: Any = _Provider()
+    metered = MeteredModel(
+        inner,
+        bus=ValidatingBus(inner_bus),
+        worldid="office-campsverso-04",
+        cartridge="office_campsverso",
+        controller={"type": "llm", "id": "llm/livia"},
+        prices={"google/gemini-4-neon": ModelPrices(3.0, 15.0, 0.3, 0.0)},
+        clock=FakeWallClock(),
+        ids=SequentialUuid7Ids(),
+    )
+    assert await metered.observed(request, response, harness=harness) > 0
+    ((_, event),) = inner_bus.published
+    assert event["data"]["stop_reason"] == "stop"
 
 
 async def test_o_streaming_do_gemini_sem_sse_vem_em_lista_e_tambem_e_medido() -> None:
