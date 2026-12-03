@@ -1,6 +1,12 @@
 # Plano do M29 — o telefone
 
-*Proposto em 29/nov/2026, à noite, com o M28 ainda aberto: faltam o mundo 04, o dia do escritório vivo e a criação, o robô `telefone`. O usuário pediu, viajando, a pesquisa dos canais com os prós e os contras, as travas contra um laço como o de 24/nov, e a resposta a uma pergunta: quem usa o telefone, todos os devs ou só o gerente. **À espera da aprovação.***
+*Proposto em 29/nov/2026, à noite, com o M28 ainda aberto: faltam o mundo 04, o dia do escritório vivo e a criação, o robô `telefone`. O usuário pediu, viajando, a pesquisa dos canais com os prós e os contras, as travas contra um laço como o de 24/nov, e a resposta a uma pergunta: quem usa o telefone, todos os devs ou só o gerente.*
+
+***Aprovado em 2/dez/2026** (ADR-0098), com quatro ajustes do usuário, já no texto:*
+1. ***o Signal, o Slack e o Matrix** saem do roteiro (decisão 2);*
+2. ***só o gerente telefona,** e o `futuro.md` registra que, depois, qualquer avatar ou robô do mundo pode usar a linha (decisão 3);*
+3. ***o usuário chama o gerente pelo telefone para abrir o escritório,** e com ele vêm os devs, pela convocação da ADR-0086 (decisão 12, nova);*
+4. ***toda trava atingida fica registrada,** com um relatório para o usuário (decisão 7).*
 
 **Em uma frase:** o escritório ganha uma linha de Telegram até o celular do usuário. A linha fica na mesa do gerente: o dev levanta a mão no mundo, o gerente leva a pergunta ao telefone quando o usuário não está, e a resposta volta ao dev, que segue com ela. Tudo com cotas, um fusível e um botão de parar no próprio telefone.
 
@@ -8,6 +14,8 @@
 - **no escritório vivo,** com o usuário fora do mundo, um dev levanta a mão num pedido. A pergunta chega ao Telegram do usuário, que responde por um botão ou em texto. O dev segue com a resposta, e a tela mostra tudo;
 - **o teste do laço passa:** um "usuário" falso responde na hora a tudo, com três devs e o gerente, por horas do mundo no modo máximo. O número de mensagens fica abaixo das cotas, e o fusível abre uma vez, com um aviso só;
 - **o `/parar` do telefone** desliga as mentes do escritório, e o `/religar` as volta;
+- **o `/abrir` do telefone,** fora do expediente, traz o gerente e os devs, e o `/fechar` os manda embora;
+- **o `make travas`** mostra, por dia, cada trava que disparou no teste do laço e no dia do escritório vivo;
 - **o alarme chega ao telefone:** o teto de gasto, o fusível aberto e a troca recusada pelo supervisor.
 
 ## O que o levantamento mostrou
@@ -89,7 +97,7 @@ Lido em 29/nov, à noite. As fontes estão no fim.
 - **O ntfy** é aberto e simples, mas só manda. Os botões dele chamam um endereço, que o celular precisa alcançar. Pode ser um alarme de reserva, sem conversa.
 - **O SMS** custa por mensagem, pede o registro do remetente nas operadoras e um webhook para receber. Fora.
 
-**Recomendação:** o Telegram agora, atrás de uma porta (`PhonePort`). O e-mail vem em seguida, para o resumo do dia. O WhatsApp entra com o escritório na nuvem. O Signal, o Slack e o Matrix ficam no `futuro.md`, cada um com o motivo.
+**Recomendação:** o Telegram agora, atrás de uma porta (`PhonePort`). O e-mail vem em seguida, para o resumo do dia. O WhatsApp entra com o escritório na nuvem. O Signal, o Slack e o Matrix não entram no roteiro: o usuário os tirou na aprovação (2/dez), e ficam só neste levantamento.
 
 ## 1. Quem usa o telefone
 
@@ -118,10 +126,14 @@ Lido em 29/nov, à noite. As fontes estão no fim.
 
 **Recomendação: (b) no M29, com o gerente-telefonista como um script, e (c) como a segunda parte do marco, só depois que o teste do laço passar com (b).** O script não pensa: leva a pergunta como o dev a escreveu e traz a resposta como o usuário a deu. Sem um modelo no gerente, não há conversa entre agentes. É o mesmo desenho do (c), sem o risco, e o (c) entra trocando o controlador do gerente, sem mudar a linha.
 
+**Na aprovação (2/dez), o usuário confirmou: só o gerente telefona.** No futuro, qualquer avatar ou robô do mundo pode usar a linha (um robô que avisa que o CI quebrou, um vigia que viu algo estranho), e isso fica no `futuro.md`. Para não fechar essa porta:
+- **a linha não sabe quem é o gerente.** Quem pode telefonar é uma lista nos dados do mundo (`phone.callers: [gerente]`), e a central confere o avatar de cada mensagem contra ela;
+- abrir a linha a outro avatar é mudar a lista e dar a ele as cotas dele, sem mudar a central nem a porta.
+
 **O que muda no gerente:**
 - **Ele fica no escritório quando o usuário sai,** enquanto houver pelo menos um dev, sentado à mesa dele. O controlador passa do `script/gerente-fora` a um `script/gerente-telefonista`. Ele não escreve pedido, não aceita, não devolve, não arquiva e não convoca: só leva e traz.
 - **Quando o usuário entra,** pela tela ou pelo `?assumir=1`, assume o gerente como hoje. As mãos levantadas aparecem na fila do painel, e quem responde é ele.
-- **A convocação** passa a acabar quando o humano sai, e não quando o avatar do gerente sai da sala. É a mesma regra de hoje, com a mesma hora (ADR-0086).
+- **A convocação** passa a acabar quando quem a abriu sai, e não quando o avatar do gerente sai da sala: o humano, se ele abriu pela tela; o telefone, pelo `/fechar`. As outras saídas continuam as da ADR-0086: a dispensa, o teto de 6 horas, o fim da janela das 23:00 e o expediente que começa.
 - **No (c),** o elenco do gerente passa a aceitar `llm` só fora da cadeira do jogador, e a mente dele não tem as ações de decidir: aceitar, devolver, arquivar e mesclar continuam do humano.
 
 **E o usuário, o que pode fazer pelo telefone:**
@@ -129,8 +141,22 @@ Lido em 29/nov, à noite. As fontes estão no fim.
 - **pedir o estado,** com o `/estado`: quem está, os pedidos, as mãos e o gasto do dia, montado pela linha, sem modelo;
 - **parar e religar,** com o `/parar` (as mentes de todos os devs desligam, e a rotina conduz, como no teto de gasto) e o `/religar`;
 - **silenciar,** com o `/quieto <horas>`: só os alarmes passam;
+- **abrir e fechar o escritório,** com o `/abrir` e o `/fechar` (o quadro abaixo);
 - **mandar um recado** sem pergunta ligada: no (b), ele fica na fila do painel e na conversa, como "Camps (telefone)", e nenhuma mente acorda com ele. No (c), o gerente o lê como dado.
 - **Escrever um pedido pelo telefone** fica para depois do (c): é trabalho e gasto criados de longe, e pede a regra própria.
+
+**Abrir o escritório pelo telefone** (a pergunta do usuário na aprovação, 2/dez). Fora do expediente, o usuário chama o gerente pelo Telegram, e com ele vêm os devs. Quase tudo já existe:
+- **o `/abrir`** (ou `/abrir tiago,livia`) põe o gerente-telefonista na sala, sentado à mesa dele. A central propõe a entrada como um comando do gerente, e o kernel a valida como valida a do humano;
+- **os devs vêm pela convocação da ADR-0086:** o cenário já faz o dev vir sozinho quando o gerente entra, depois do deslocamento de 2 minutos. Com nomes, só esses são chamados;
+- **eles trabalham no que está no quadro.** O `/abrir` não cria pedido nem trabalho novo; um quadro vazio é uma visita curta;
+- **o `/fechar`** tira o gerente, e a convocação acaba. As saídas da ADR-0086 continuam valendo: o teto de 6 horas, o fim da janela das 23:00 e o expediente, que assume quem está;
+- **as travas:**
+  - uma abertura de cada vez: com o escritório aberto, um segundo `/abrir` responde "já está aberto";
+  - no máximo duas aberturas por dia;
+  - só na janela da convocação, das 08:00 às 23:00;
+  - os tetos de gasto valem como sempre, e a resposta ao `/abrir` diz quanto do teto do dia sobra;
+- **no expediente,** o `/abrir` só responde quem está: os devs já estão lá, e o gerente-telefonista também.
+- **O escritório desligado não ouve o telefone.** A central roda dentro dele, e com o Mac, o supervisor ou a pilha fora do ar, o `/abrir` fica sem resposta. Subir o escritório de longe pede alguém de fora que o vigie, e isso fica no `futuro.md` (o escritório caiu sozinho em 2/dez, junto com a aba do terminal do supervisor).
 
 ## 2. A mão levantada
 
@@ -204,6 +230,24 @@ As travas do telefone atacam os três, em camadas. Todas são código determinis
 7. **O gasto:** cada resposta acorda uma mente, uma chamada paga. A resposta conta no fusível de respostas do dev (20 por hora do mundo), e a guarda de gasto vale como sempre.
 8. **O botão de parar no bolso:** o `/parar` desliga as mentes de todos, de onde o usuário estiver. Em 24/nov, o usuário não estava na frente do Mac.
 
+**Toda trava atingida fica registrada** (o pedido do usuário na aprovação, 2/dez). Em 24/nov, o laço só apareceu na conta. Agora cada trava que dispara deixa um rastro que dá um relatório:
+- **um fato por disparo,** `campsverso.office.limit.reached.v1`, de visibilidade `observer`: qual trava, o limite, o valor que a atingiu, quem (o dev, a linha ou o escritório), a hora e o que aconteceu depois (recusou, abriu o fusível, desligou a mente);
+- **as travas que ele cobre:**
+  - a mão recusada pela cota do dev, por hora ou por dia;
+  - a cota de mensagens do escritório;
+  - o fusível da linha, o de saída e o de entrada, quando abre e quando o `/religar` o fecha;
+  - a mensagem que falhou depois das três tentativas;
+  - a mensagem barrada pelo robô `telefone` (o tamanho, um segredo, uma palavra proibida), sem o texto barrado;
+  - o `chat_id` de fora ignorado, sem o texto dele;
+  - as travas do `/abrir`;
+  - o `/parar` e o `/quieto`, que não são travas, mas o relatório precisa mostrar quando o usuário puxou o freio;
+- **e as duas que já existem:**
+  - o fusível de respostas do dev (20 por hora do mundo, de 28/nov) hoje só escreve no log (`mind.reply_fuse`), e passa a publicar o mesmo fato;
+  - os tetos de gasto já têm o fato da guarda, e o relatório os lê também;
+- **o relatório, `make travas`:** lê o arquivo do mundo e escreve uma tabela por dia, com cada trava, quantas vezes disparou, a primeira e a última hora, quem e o que aconteceu. Ele pode cobrir um período (`DE=` e `ATE=`) e não chama modelo nenhum;
+- **no dia a dia:** o `/estado` diz as travas do dia, e o resumo das 18:00 (o robô `resumo`, a criação do marco) traz a linha "travas atingidas hoje";
+- **no fechamento do marco,** a tabela do teste do laço e a do dia do escritório vivo vão para o relatório do M29, em `docs/arena/`.
+
 **O teste do laço,** o teste e2e do marco:
 - três devs e o gerente no modo máximo;
 - um usuário falso que responde na hora a tudo e ainda manda um recado a cada resposta;
@@ -226,11 +270,12 @@ A linha também leva o que o sistema precisa contar, sem modelo nenhum:
 - **Os fatos novos do gênero:**
   - `campsverso.office.hand.raised.v1`, `campsverso.office.hand.answered.v1` e `campsverso.office.hand.expired.v1`, de visibilidade `observer`;
   - `campsverso.office.phone.sent.v1` e `campsverso.office.phone.received.v1`: a mensagem mandada ou recebida, sem o texto do usuário quando ele não responde a uma mão;
-  - `campsverso.office.phone.fuse.v1`: o fusível abriu ou fechou.
+  - `campsverso.office.phone.fuse.v1`: o fusível abriu ou fechou;
+  - `campsverso.office.limit.reached.v1`: uma trava disparou (§4), para o relatório.
 - **Os comandos:**
   - `campsverso.cmd.office.raise_hand.v1`, do dev;
   - `campsverso.cmd.office.answer_hand.v1`, do gerente ou da central;
-  - `campsverso.cmd.office.phone.v1`, os comandos do telefone: `parar`, `religar` e `quieto`.
+  - `campsverso.cmd.office.phone.v1`, os comandos do telefone: `parar`, `religar`, `quieto`, `abrir` e `fechar`.
 - **Os alarmes** vêm dos fatos que já existem: o da guarda, o do fusível e o do supervisor.
 - **Os nomes ficam para a implementação,** com o `CHANGELOG`.
 
@@ -243,13 +288,13 @@ Cada marco termina com uma criação que o seguinte usa. Para o M30, o fechament
 
 ## 8. Ordem do trabalho
 
-0. **Fechar o M28** quando o usuário voltar: o mundo 04, o dia do escritório vivo e a criação do robô `telefone`.
+0. **Fechar o M28:** o mundo 04 (subiu em 2/dez, à noite), o dia do escritório vivo e a criação do robô `telefone`.
 1. **A mão levantada,** sem telefone: a ação, os fatos, a ferramenta da mente, a fila do painel e a mãozinha na tela. Já serve com o usuário na sala.
 2. **A porta, o adaptador do Telegram e o falso,** com o pareamento, as cotas, o fusível, o horário e o `update_id`.
 3. **A central** sob o supervisor, com o robô `telefone` antes de mandar.
-4. **O gerente-telefonista** e a convocação que acaba com o humano.
-5. **Os comandos do telefone** (`/estado`, `/parar`, `/religar`, `/quieto`) e os alarmes.
-6. **O teste do laço,** e o soak do escritório com a linha falsa.
+4. **O gerente-telefonista** e a convocação que acaba com quem a abriu.
+5. **Os comandos do telefone** (`/estado`, `/parar`, `/religar`, `/quieto`, `/abrir`, `/fechar`) e os alarmes.
+6. **O registro das travas** (o fato, o fusível do dev publicando-o e o `make travas`), **o teste do laço** e o soak do escritório com a linha falsa.
 7. **O usuário cria o bot** e pareia, e uma conversa de verdade pelo Telegram, com um dev do demo.
 8. **O (c), o gerente de mente,** se a decisão for sim, e o teste do laço com ele.
 9. **O escritório vivo com o telefone por um dia,** a criação e o fechamento.
@@ -265,7 +310,9 @@ Cada marco termina com uma criação que o seguinte usa. Para o M30, o fechament
   - a pergunta que vai e a resposta que volta, com o `InMemoryBus` e com o NATS;
   - **o teste do laço;**
   - o `/parar` e o `/religar`;
-  - a central que cai e volta sem mandar duas vezes nem ler duas vezes.
+  - o `/abrir` fora do expediente, com os devs que chegam pela convocação, o segundo `/abrir` recusado e o `/fechar`;
+  - a central que cai e volta sem mandar duas vezes nem ler duas vezes;
+  - **cada trava do §4 publica o fato dela,** e o `make travas` monta a tabela do teste do laço.
 - **A tela no navegador:** a mãozinha, a fila no painel e a resposta pela tela.
 - **O CI nunca chama o Telegram,** como nunca chama a API.
 
@@ -287,38 +334,42 @@ Cada marco termina com uma criação que o seguinte usa. Para o M30, o fechament
 - **A conta do Telegram do usuário invadida** vira um controle remoto do escritório. *A resposta:* pelo telefone só se responde, se pede o estado e se para. Mesclar, aceitar e as chaves nunca passam por ele.
 - **O robô `telefone`, a criação do M28, pode não sair.** *A resposta:* a régua das criações: nós o fazemos, e a tentativa do dev fica registrada.
 
-## 12. Decisões (com a recomendação)
+## 12. Decisões (aprovadas em 2/dez, com os ajustes do usuário)
 
-1. **O canal: o Telegram,** atrás da `PhonePort`, com um adaptador nosso sobre o cliente HTTP do projeto, sem biblioteca nova. *Recomendação: sim.*
+1. **O canal: o Telegram,** atrás da `PhonePort`, com um adaptador nosso sobre o cliente HTTP do projeto, sem biblioteca nova. *Aprovada.*
 2. **O roteiro dos canais:**
    - o e-mail em seguida, para o resumo do dia e os textos longos;
    - o WhatsApp pela Cloud API, com o escritório na nuvem e depois de ler a política da Meta na fonte;
-   - o Signal, o Slack e o Matrix no `futuro.md`, cada um com o motivo;
    - nunca as bibliotecas não oficiais do WhatsApp.
 
-   *Recomendação: sim.*
-3. **Quem telefona: só o gerente** (b). O dev levanta a mão no mundo, e o gerente leva ao telefone quando o usuário não está. *Recomendação: sim.*
-4. **O gerente fica no escritório sem o humano,** enquanto houver um dev, como telefonista por script, e a convocação acaba quando o humano sai. *Recomendação: sim.*
-5. **O gerente de mente (c) no M29,** depois do teste do laço com o (b), e só com as ações de levar, trazer e responder o que o pedido já diz. *Recomendação: sim, como a segunda parte do marco; se o (b) atrasar, o (c) vai para a v0.5.*
-6. **A mão levantada:** uma por dev; até quatro opções; vence em 4 horas de expediente, com o "se ninguém responder" escrito pelo dev ao levantá-la; e nunca se levanta de novo sozinha. *Recomendação: sim.*
+   *Aprovada, sem o Signal, o Slack e o Matrix, que o usuário tirou do roteiro.*
+3. **Quem telefona: só o gerente** (b). O dev levanta a mão no mundo, e o gerente leva ao telefone quando o usuário não está. A linha não sabe quem é o gerente: quem telefona é uma lista nos dados do mundo. *Aprovada; qualquer avatar ou robô do mundo usar a linha fica no `futuro.md`.*
+4. **O gerente fica no escritório sem o humano,** enquanto houver um dev, como telefonista por script, e a convocação acaba quando quem a abriu sai (o humano, ou o telefone pelo `/fechar`). *Aprovada.*
+5. **O gerente de mente (c) no M29,** depois do teste do laço com o (b), e só com as ações de levar, trazer e responder o que o pedido já diz. *Aprovada, como a segunda parte do marco; se o (b) atrasar, o (c) vai para a v0.5.*
+6. **A mão levantada:** uma por dev; até quatro opções; vence em 4 horas de expediente, com o "se ninguém responder" escrito pelo dev ao levantá-la; e nunca se levanta de novo sozinha. *Aprovada.*
 7. **As travas:**
    - só a pergunta acorda;
    - as cotas: 3 mãos por hora e 8 por dia de cada dev, e 20 mensagens por dia do escritório;
    - o fusível da linha: 6 em 10 minutos, com um alarme só;
    - mandar no máximo uma vez;
-   - só o `chat_id` pareado.
+   - só o `chat_id` pareado;
+   - **toda trava atingida vira um fato** (`office.limit.reached.v1`), o fusível de respostas do dev inclusive, e o `make travas` monta o relatório por dia, a partir do arquivo.
 
-   *Recomendação: sim, com os números revistos depois do primeiro dia.*
-8. **O que o usuário faz pelo telefone:** responder, `/estado`, `/parar`, `/religar`, `/quieto` e recados que nenhuma mente lê. Escrever pedidos pelo telefone fica para depois. *Recomendação: sim.*
-9. **O horário:** das 08:00 às 22:00, e os alarmes sempre. *Recomendação: sim.*
-10. **Os alarmes pela linha:** o teto de gasto, os fusíveis, a troca recusada e a queda. *Recomendação: sim.*
-11. **A criação do M29: o robô `resumo`,** com o resumo do dia às 18:00, usado no M30. *Recomendação: sim.*
+   *Aprovada, com os números revistos depois do primeiro dia e o registro pedido pelo usuário.*
+8. **O que o usuário faz pelo telefone:** responder, `/estado`, `/parar`, `/religar`, `/quieto`, `/abrir`, `/fechar` e recados que nenhuma mente lê. Escrever pedidos pelo telefone fica para depois. *Aprovada.*
+9. **O horário:** das 08:00 às 22:00, e os alarmes sempre. *Aprovada.*
+10. **Os alarmes pela linha:** o teto de gasto, os fusíveis, a troca recusada e a queda. *Aprovada.*
+11. **A criação do M29: o robô `resumo`,** com o resumo do dia às 18:00, usado no M30. *Aprovada.*
+12. **Abrir o escritório pelo telefone** (nova, da aprovação): o `/abrir` põe o gerente-telefonista na sala fora do expediente, e os devs vêm pela convocação da ADR-0086; o `/fechar` acaba com ela. Uma abertura de cada vez, duas por dia, só na janela das 08:00 às 23:00 e com os tetos de gasto de sempre. Subir de longe o escritório desligado fica no `futuro.md`. *Aprovada.*
 
-## O que o usuário faz no Telegram (quando voltar)
+## O que o usuário faz no Telegram
+
+Os passos 1 a 4 já podem ser feitos (o usuário começou em 2/dez). O 5 espera a linha, o passo 2 da ordem do trabalho.
+
 
 1. No Telegram, abrir o **@BotFather** e mandar `/newbot`.
 2. Dar um nome ("Escritório Campsverso") e um usuário que termine em `bot`.
-3. Copiar o token que ele devolve para o `.env`, como `TELEGRAM_BOT_TOKEN=...`. O token é uma senha: fica fora do git e fora das conversas.
+3. Copiar o token que ele devolve para o `.env` do checkout principal (`~/CampsVerso/.env`, de onde o supervisor sobe o escritório), como `TELEGRAM_BOT_TOKEN=...`. O token é uma senha: fica fora do git e fora das conversas, inclusive desta.
 4. Ainda no BotFather, `/setjoingroups` → o bot → `Disable`, para ninguém o pôr num grupo.
 5. Na tela do escritório, "Ligar o telefone" mostra um código. Mandar ao bot `/start <código>`.
 

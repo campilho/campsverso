@@ -156,7 +156,7 @@ O usuário aprovou, de manhã, o push do M28 até ali, o mundo 04 na planta da r
   - a linha das pessoas com os três devs (decisão 22) e os robôs no Antigravity (decisão 23);
   - o ensaio do nascimento do mundo 04, numa cópia da memória do 03: 23.435 lembranças do Tiago e 23.430 do Kenji, com a data de cada uma igual, e a segunda cópia recusada.
 - **Falta:**
-  - o mundo 04 subir, com a memória que passa;
+  - o mundo 04 subir, com a memória que passa. **Feito em 2/dez, à noite:** 23.447 lembranças do Tiago e 23.442 do Kenji, sete dias atrás no tempo do mundo, e o supervisor no mundo 04 com as três mentes;
   - o dia do escritório vivo;
   - a criação.
 
