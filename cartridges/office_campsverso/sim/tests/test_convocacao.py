@@ -213,7 +213,7 @@ def test_a_bancada_segue_o_registro_num_mundo_retomado() -> None:
     saiu do registro."""
     core = _core()
     robots = sorted(e.entity_id for e in core.world.entities("robot"))
-    assert robots == ["robo-briefing", "robo-testador"]
+    assert robots == ["robo-briefing", "robo-telefone", "robo-testador"]
     with core.world.context(cause="teste"):
         core.world.despawn("robo-briefing", "o mundo de antes do PR #2")
         core.world.spawn(SpawnDef("robo-velho", "robot", position=Position(9, 4)))
