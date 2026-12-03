@@ -562,6 +562,7 @@ def test_a_bancada_fica_no_cubiculo_ao_lado_do_dev_com_o_testador() -> None:
     assert {e.entity_id: core.world.position_of(e.entity_id) for e in on_bench} == {
         "robo-testador": Position(7, 4),
         "robo-briefing": Position(8, 4),
+        "robo-telefone": Position(9, 4),
     }
 
 
