@@ -62,7 +62,16 @@ describe("a linha das pessoas no painel do monitor maior", () => {
     expect(shrinkSteps(over(290))).toEqual(["compact", "tiny", "mini"]);
   });
 
+  it("com o terceiro robô (3/dez), os robôs viram um rosto só, com o +N", () => {
+    // Medido no demo com o telefone: a 1.456 px, a linha tem 387 px, e os rostos dos robôs cabem; a
+    // 1.288 px, ela tem 267, os rostos pedem 291, e um rosto só cabe.
+    const three: Readonly<Record<string, number>> = { "": 1255, compact: 692, "compact,tiny": 423, "compact,tiny,mini": 291, "compact,tiny,mini,bench": 267 };
+    const over3 = (room: number) => (steps: readonly Shrink[]): boolean => (three[steps.join(",")] ?? 0) > room;
+    expect(shrinkSteps(over3(387))).toEqual(["compact", "tiny", "mini"]);
+    expect(shrinkSteps(over3(267))).toEqual(["compact", "tiny", "mini", "bench"]);
+  });
+
   it("se nada couber, fica no menor, e a linha rola de lado", () => {
-    expect(shrinkSteps(over(200))).toEqual(["compact", "tiny", "mini"]);
+    expect(shrinkSteps(over(200))).toEqual(["compact", "tiny", "mini", "bench"]);
   });
 });

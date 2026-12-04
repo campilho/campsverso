@@ -555,6 +555,11 @@ body.retro .dot.off {
   background: var(--amarelo);
 }
 
+/* O "+N" dos robôs: só no degrau `bench` da linha das pessoas, no monitor maior. */
+.retro-bench-more {
+  display: none;
+}
+
 .retro-chip-line {
   display: flex;
   align-items: center;
@@ -3149,6 +3154,11 @@ textarea.retro-missing {
     display: none;
   }
 
+  /* O degradê da direita avisa que a linha rola; quando ela cabe, ele só apagava o último chip. */
+  .retro-panel .retro-people.fits {
+    mask-image: none;
+  }
+
   /* Gente demais para a linha (os três devs, o gerente e os robôs): duas linhas de chips
      compactos, de 28 px, com o rosto em 22 px (o busto recortado, sem borrar), o nome e o que
      fazem; a etiqueta "script" ou "LLM" fica no title do chip, e o "você" fica. Se nem assim
@@ -3205,6 +3215,30 @@ textarea.retro-missing {
 
   .retro-people.mini .retro-chip.robot {
     padding-right: 1px;
+  }
+
+  /* Com três robôs ou mais (3/dez), nem só os rostos cabem: fica o primeiro, com o "+N" dos outros
+     no canto do rosto, sem alargar o chip; os nomes ficam no title do "+N" (`bench`). */
+  .retro-people.bench .retro-chip.robot ~ .retro-chip.robot {
+    display: none;
+  }
+
+  .retro-people.bench .retro-chip.robot {
+    position: relative;
+  }
+
+  .retro-people.bench .retro-bench-more {
+    display: block;
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    padding: 0 2px;
+    border-radius: 3px;
+    background: var(--escuro);
+    color: var(--cremeCl);
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 11px;
   }
 
   .retro-people.compact .retro-chip-action {

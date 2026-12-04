@@ -86,6 +86,16 @@ function button(text: string, className: string, onClick: () => void, enabled = 
   return node;
 }
 
+/** O "+N" no canto do rosto do primeiro robô, com os nomes dos outros no `title`: só aparece no
+ * degrau `bench`, quando os outros robôs saem da linha. */
+export function benchMore(others: readonly Chip[]): HTMLElement {
+  const names = new Intl.ListFormat("pt-BR", { type: "conjunction" }).format(others.map((chip) => chip.name));
+  const label = others.length === 1 ? `Mais um robô: ${names}` : `Mais ${String(others.length)} robôs: ${names}`;
+  const badge = el("span", { className: "retro-bench-more", title: label }, `+${String(others.length)}`);
+  badge.setAttribute("aria-label", label);
+  return badge;
+}
+
 export class RetroFrame {
   readonly top: HTMLElement;
   readonly main: HTMLElement;
@@ -443,7 +453,16 @@ export class RetroFrame {
       return;
     }
     this.shownChips = key;
-    this.people.replaceChildren(...chips.map((chip) => this.chip(chip, hosts.has(chip.id) ? this.summonButtons.get(chip.id) : undefined)));
+    const robots = chips.filter((chip) => chip.robot);
+    this.people.replaceChildren(
+      ...chips.map((chip) => {
+        const item = this.chip(chip, hosts.has(chip.id) ? this.summonButtons.get(chip.id) : undefined);
+        if (chip === robots[0] && robots.length > 1) {
+          item.append(benchMore(robots.slice(1)));
+        }
+        return item;
+      }),
+    );
     this.fitChips();
     this.renderTabs(); // "Pessoas · n"
   }
@@ -451,7 +470,8 @@ export class RetroFrame {
   /** No monitor maior, a gente que não cabe numa linha (os três devs, o gerente e os robôs; o
    * `futuro.md`, 29/nov) encolhe aos poucos, até caber: duas linhas de chips compactos, com o
    * rosto menor, o nome e o que faz (`compact`); o que faz só no ícone, com a frase no `title`
-   * (`tiny`); e os robôs só no rosto (`mini`). Mede com os chips inteiros a cada vez, então a
+   * (`tiny`); os robôs só no rosto (`mini`); e, com três robôs ou mais (3/dez), só o primeiro, com
+   * o "+N" dos outros no canto do rosto (`bench`). Mede com os chips inteiros a cada vez, então a
    * linha volta a eles quando a tela alarga; se nada couber, a linha rola de lado. */
   private fitChips(): void {
     const list = this.people.classList;
@@ -459,14 +479,17 @@ export class RetroFrame {
       list.remove(...SHRINK);
       list.add(...steps);
     };
+    const over = (): boolean => this.people.scrollWidth > this.people.clientWidth + 1;
     if (this.arrangement() !== "grande") {
       wear([]);
+      list.remove("fits");
       return;
     }
     wear(shrinkSteps((steps) => {
       wear(steps);
-      return this.people.scrollWidth > this.people.clientWidth + 1;
+      return over();
     }));
+    list.toggle("fits", !over()); // a linha inteira à vista: sem o degradê de quem rola de lado
   }
 
   private chip(chip: Chip, action: HTMLButtonElement | undefined): HTMLElement {

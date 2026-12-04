@@ -414,18 +414,23 @@ test("o monitor maior: a sala na altura toda, o relógio de 7 segmentos e o pedi
     await expect(panel.getByRole("img", { name: /^\d{2}:\d{2}$/ })).toBeVisible();
     await expect(panel.locator(".retro-chip").first()).toBeVisible();
     // Os três devs, o gerente e os robôs cabem na linha, sem chip cortado: os chips encolhem em
-    // degraus (o `futuro.md`, 29/nov; `shrinkSteps`).
+    // degraus (o `futuro.md`, 29/nov; `shrinkSteps`). Os robôs que o último degrau esconde atrás do
+    // "+N" (3/dez) não contam como cortados.
     await expect
       .poll(async () =>
         panel.locator(".retro-people").evaluate((list) => {
           const box = list.getBoundingClientRect();
           return [...list.children].filter((chip) => {
             const r = chip.getBoundingClientRect();
-            return r.left < box.left - 1 || r.right > box.right + 1;
+            return r.width > 0 && (r.left < box.left - 1 || r.right > box.right + 1);
           }).length;
         }),
       )
       .toBe(0);
+    if (width === 1288) {
+      // Na janela menor, com os três robôs, fica o primeiro, com o "+2" e os nomes dos outros.
+      await expect(panel.getByLabel(/^Mais 2 robôs: /)).toBeVisible();
+    }
     await expect(panel.getByRole("button", { name: "Os comandos" })).toBeVisible();
     await expect(panel.getByRole("button", { name: /o gerente$/ })).toBeVisible();
     await expect(page.locator(".retro-board-head").getByRole("button", { name: "Escrever pedido" })).toBeVisible();
