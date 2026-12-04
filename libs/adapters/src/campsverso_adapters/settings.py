@@ -157,6 +157,9 @@ class CodeHostSettings:
     branch_prefix: str = "dev/"
     # O dev no ramo, num escritório com vários devs (ADR-0093): `dev/m03/kenji/pedido-1`.
     branch_by_dev: bool = False
+    # O nome do dev no título do PR e no autor do commit (3/dez), pelo id; sem ele, o id com a
+    # primeira letra maiúscula. O nome com acento, como o da Lívia, vem daqui.
+    names: Mapping[str, str] = field(default_factory=dict[str, str])
 
 
 @dataclass(frozen=True, slots=True)
@@ -438,7 +441,16 @@ def _codehost(raw: Any, base: Path) -> CodeHostSettings | None:
         reviewers=tuple(str(m) for m in cast(list[Any], doc.get("reviewers") or [])),
         branch_prefix=_branch_prefix(str(doc.get("branch_prefix", "dev/"))),
         branch_by_dev=bool(doc.get("branch_by_dev", False)),
+        names=_dev_names(doc.get("names")),
     )
+
+
+def _dev_names(raw: Any) -> dict[str, str]:
+    names = {str(k): str(v).strip() for k, v in cast(Mapping[Any, Any], raw or {}).items()}
+    for dev, name in names.items():
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", dev) or not name:
+            raise ValueError(f"codehost.names inválido: {dev!r}: {name!r} (use id: Nome)")
+    return names
 
 
 def _branch_prefix(prefix: str) -> str:

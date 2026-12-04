@@ -22,6 +22,16 @@ class CodeHostError(Exception):
 
 
 @dataclass(frozen=True, slots=True)
+class CommitAuthor:
+    """Quem assina o commit da entrega: o dev, pelo nome (3/dez). O e-mail não é de ninguém no
+    GitHub (`<id>@campsverso.invalid`), então o commit mostra o nome do dev, e não o do App, que
+    fica como quem fez o commit."""
+
+    name: str
+    email: str
+
+
+@dataclass(frozen=True, slots=True)
 class PullRequest:
     """Um PR como o repositório de fora o mostra agora."""
 
@@ -42,12 +52,13 @@ class CodeHostPort(Protocol):
         message: str,
         *,
         fresh: bool = False,
+        author: CommitAuthor | None = None,
     ) -> str:
         """Um commit com os arquivos mudados contra `base`, no ramo `branch`: cria o ramo sobre a
         base, ou avança o que já existe (o pedido devolvido e refeito, no mesmo PR). Com `fresh`, o
         commit vai sobre a base e reescreve o ramo que já existia: um pedido sem PR aberto começa do
-        `main`, e não da ponta de um ramo velho com o mesmo nome (o PR #3, 21/nov). Devolve o
-        commit novo."""
+        `main`, e não da ponta de um ramo velho com o mesmo nome (o PR #3, 21/nov). Com `author`, o
+        commit leva o nome do dev; sem ele, o do App. Devolve o commit novo."""
         ...
 
     async def open_pull_request(self, branch: str, title: str, body: str) -> PullRequest:

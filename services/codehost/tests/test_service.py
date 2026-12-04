@@ -25,7 +25,7 @@ from campsverso_codehost.service import (
     ReviewFn,
 )
 from campsverso_contracts import subject
-from campsverso_ports import CodeHostError, PullRequest
+from campsverso_ports import CodeHostError, CommitAuthor, PullRequest
 
 WORLD = "office-teste"
 BASE = "b" * 40
@@ -49,6 +49,7 @@ def _service(
     reviewer: ReviewFn | None = None,
     state: MemoryBlobStore | None = None,
     dev_models: Mapping[str, str] | None = None,
+    dev_names: Mapping[str, str] | None = None,
 ) -> tuple[CodeHostService, InMemoryBus, MemoryTelemetry]:
     bus, telemetry, deliveries = InMemoryBus(), MemoryTelemetry(), MemoryBlobStore()
     deliveries.put(f"{WORLD}/pedido-001/x.patch", b"diff --git a/docs/a.md b/docs/a.md\n")
@@ -66,6 +67,7 @@ def _service(
         telemetry,
         reviewer=reviewer,
         dev_models=dev_models,
+        dev_names=dev_names,
     )
     return service, bus, telemetry
 
@@ -89,7 +91,7 @@ def _event(kind: str, data: dict[str, Any], seq: int) -> dict[str, Any]:
 
 
 async def _deliver(
-    bus: InMemoryBus, title: str = "Busca no código", model: str | None = None
+    bus: InMemoryBus, title: str = "Busca no código", model: str | None = None, by: str = "camps"
 ) -> None:
     created: dict[str, Any] = {
         "ticket_id": "pedido-001",
@@ -101,14 +103,14 @@ async def _deliver(
     if model is not None:
         created |= {"harness": "codex", "model": model}
     await bus.publish(subject(CREATED, WORLD), _event(CREATED, created, 1))
-    await _redeliver(bus, 2)
+    await _redeliver(bus, 2, by)
 
 
-async def _redeliver(bus: InMemoryBus, seq: int) -> None:
+async def _redeliver(bus: InMemoryBus, seq: int, by: str = "camps") -> None:
     delivered = {
         "ticket_id": "pedido-001",
         "number": 1,
-        "by": "camps",
+        "by": by,
         "patch": {
             "ref": f"{WORLD}/pedido-001/x.patch",
             "base": BASE,
@@ -129,7 +131,7 @@ async def test_a_entrega_abre_o_pr_e_relata_uma_vez() -> None:
     service, bus, _ = _service(host)
     await service.start()
     await _deliver(bus)
-    assert host.titles[1] == "Pedido 1: Busca no código"
+    assert host.titles[1] == "Pedido 1 · Camps: Busca no código"  # o id, com a maiúscula
     assert "**Aceite:** Acha o texto." in host.bodies[1]
     (report,) = _reports(bus)
     assert report["state"] == "opened"
@@ -156,6 +158,20 @@ async def test_a_entrega_abre_o_pr_e_relata_uma_vez() -> None:
     }
 
 
+async def test_o_titulo_e_o_commit_levam_o_nome_do_dev() -> None:
+    """Todos os PRs saem do mesmo App (3/dez): o nome do dev vai no título, que a lista do GitHub
+    e o celular mostram, e na descrição, e assina o commit, com um e-mail que não é de ninguém."""
+    host = MemoryCodeHost()
+    service, bus, _ = _service(host, dev_names={"livia": "Lívia"})
+    await service.start()
+    await _deliver(bus, by="livia")
+    assert host.titles[1] == "Pedido 1 · Lívia: Busca no código"
+    assert "Entregue por Lívia (`livia`), dev do escritório, na oficina" in host.bodies[1]
+    (commit,) = host.branches["dev/pedido-1"]
+    assert commit.author == CommitAuthor("Lívia", "livia@campsverso.invalid")
+    assert commit.message.startswith("feat: o pedido 1 do escritório\n")
+
+
 class FlakyHost(MemoryCodeHost):
     """O GitHub fora do alcance, enquanto `down` (a queda de rede de 21/nov)."""
 
@@ -169,10 +185,13 @@ class FlakyHost(MemoryCodeHost):
         message: str,
         *,
         fresh: bool = False,
+        author: CommitAuthor | None = None,
     ) -> str:
         if self.down:
             raise CodeHostError("a rede caiu")
-        return await super().publish_branch(branch, base, files, message, fresh=fresh)
+        return await super().publish_branch(
+            branch, base, files, message, fresh=fresh, author=author
+        )
 
 
 async def test_a_entrega_que_a_rede_derrubou_sai_numa_volta_seguinte() -> None:

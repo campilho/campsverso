@@ -10,7 +10,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
-from campsverso_ports import CiState, CodeHostError, PullRequest
+from campsverso_ports import CiState, CodeHostError, CommitAuthor, PullRequest
 
 URL = "https://github.com/exemplo/campsverso/pull/{number}"
 
@@ -21,6 +21,7 @@ class Commit:
     parent: str
     files: dict[str, str | None]
     message: str
+    author: CommitAuthor | None = None
 
 
 @dataclass
@@ -40,6 +41,7 @@ class MemoryCodeHost:
         message: str,
         *,
         fresh: bool = False,
+        author: CommitAuthor | None = None,
     ) -> str:
         if fresh:
             self.branches[branch] = []  # o ramo velho com o mesmo nome sai: começa da base
@@ -47,7 +49,7 @@ class MemoryCodeHost:
         parent = commits[-1].sha if commits else base
         body = json.dumps([branch, parent, dict(sorted(files.items())), message])
         sha = hashlib.sha1(body.encode()).hexdigest()
-        commits.append(Commit(sha, parent, dict(files), message))
+        commits.append(Commit(sha, parent, dict(files), message, author))
         return sha
 
     async def open_pull_request(self, branch: str, title: str, body: str) -> PullRequest:

@@ -59,6 +59,9 @@ codehost:
   # com os do mundo 03 (dev/m03/<dev>/pedido-N).
   branch_prefix: dev/m04/
   branch_by_dev: true
+  # O nome de cada dev no título do PR e no autor do commit (3/dez): os três PRs saem do mesmo App,
+  # e o título é o que a lista do GitHub mostra. Sem a lista, o id com a maiúscula.
+  names: {tiago: Tiago, kenji: Kenji, livia: Lívia}
 
 # A foto da percepção leva o que aconteceu desde a entrega anterior (ADR-0080).
 perception:

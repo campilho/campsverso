@@ -13,7 +13,7 @@ import pytest
 from campsverso_adapters.codehost_github import GitHubApp, GitHubCodeHost
 from campsverso_adapters.codehost_memory import MemoryCodeHost
 from campsverso_adapters.git_patch import files_after_patch
-from campsverso_ports import CodeHostError
+from campsverso_ports import CodeHostError, CommitAuthor
 
 BASE = "a" * 40
 
@@ -178,8 +178,19 @@ async def test_o_commit_vai_pela_api_e_cria_o_ramo_do_dev(tmp_path: Path) -> Non
     ]
     commit = next(b for _, p, b in api.calls if p.endswith("/git/commits"))
     assert commit["parents"] == [BASE]
+    assert "author" not in commit  # sem o dev, o App assina
     ref = next(b for _, p, b in api.calls if p.endswith("/git/refs"))
     assert ref == {"ref": "refs/heads/dev/pedido-1", "sha": "c" * 40}
+
+
+async def test_o_commit_leva_o_nome_do_dev(tmp_path: Path) -> None:
+    """O dev assina o commit (3/dez); o App fica como quem fez o commit."""
+    api = FakeApi()
+    host = _host(api, _key(tmp_path))
+    author = CommitAuthor("Lívia", "livia@campsverso.invalid")
+    await host.publish_branch("dev/pedido-1", BASE, {"a.md": "x\n"}, "msg", author=author)
+    commit = next(b for _, p, b in api.calls if p.endswith("/git/commits"))
+    assert commit["author"] == {"name": "Lívia", "email": "livia@campsverso.invalid"}
 
 
 async def test_o_ramo_que_existe_avanca_sobre_o_topo(tmp_path: Path) -> None:

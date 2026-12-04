@@ -58,7 +58,7 @@ async def test_a_entrega_vira_pr_e_a_mesclagem_aceita(tmp_path: Path) -> None:
     assert sorted(commit.files) == sorted(delivered["patch"]["files"])
     assert commit.parent == delivered["patch"]["base"]
     assert opened["head"] == commit.sha
-    assert host.titles[1].startswith("Pedido 1: ")
+    assert host.titles[1].startswith("Pedido 1 · ")  # o nome do dev, que entregou (3/dez)
     assert "Mesclar aceita o pedido" in host.bodies[1]
     cause = next(e for e in pipeline.envelopes if e["type"] == REPORT)
     assert cause["actor"] == "system/codehost"

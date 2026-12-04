@@ -23,7 +23,7 @@ from typing import Any, cast
 
 import httpx2
 
-from campsverso_ports import CiState, CodeHostError, PullRequest, PullRequestState
+from campsverso_ports import CiState, CodeHostError, CommitAuthor, PullRequest, PullRequestState
 
 API = "https://api.github.com"
 VERSION = "2022-11-28"
@@ -164,6 +164,7 @@ class GitHubCodeHost:
         message: str,
         *,
         fresh: bool = False,
+        author: CommitAuthor | None = None,
     ) -> str:
         base_commit = await self._call("GET", f"/git/commits/{base}")
         tree: list[dict[str, Any]] = []
@@ -182,11 +183,10 @@ class GitHubCodeHost:
         )
         ref = await self._call("GET", f"/git/ref/heads/{branch}", missing=True)
         parent = base if ref is None or fresh else str(ref["object"]["sha"])
-        commit = await self._call(
-            "POST",
-            "/git/commits",
-            {"message": message, "tree": new_tree["sha"], "parents": [parent]},
-        )
+        payload: dict[str, Any] = {"message": message, "tree": new_tree["sha"], "parents": [parent]}
+        if author is not None:  # o dev assina; o App fica como quem fez o commit
+            payload["author"] = {"name": author.name, "email": author.email}
+        commit = await self._call("POST", "/git/commits", payload)
         sha = str(commit["sha"])
         if ref is None:
             await self._call("POST", "/git/refs", {"ref": f"refs/heads/{branch}", "sha": sha})

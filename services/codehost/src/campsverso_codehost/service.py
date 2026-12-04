@@ -35,6 +35,7 @@ from campsverso_ports import (
     BlobStore,
     CodeHostError,
     CodeHostPort,
+    CommitAuthor,
     Consumer,
     Envelope,
     EventBus,
@@ -109,6 +110,7 @@ class CodeHostService:
         branch_prefix: str = "dev/",
         branch_by_dev: bool = False,
         dev_models: Mapping[str, str] | None = None,
+        dev_names: Mapping[str, str] | None = None,
     ) -> None:
         self._worldid = worldid
         self._bus = bus
@@ -127,6 +129,9 @@ class CodeHostService:
         # O modelo padrão das mãos de cada dev (o arquivo do mundo): sem a escolha da prancheta, é
         # ele que escreve a entrega, e o revisor é de outra família (ADR-0083; ADR-0093).
         self._dev_models = dict(dev_models or {})
+        # O nome de cada dev no título do PR e no autor do commit (3/dez): todos os PRs saem do
+        # mesmo App, e o título é o que a lista do GitHub e o celular mostram.
+        self._dev_names = dict(dev_names or {})
         self._key = f"{worldid}/codehost.json"
         self.tickets: dict[str, Ticket] = {}
         self.open: dict[str, OpenPullRequest] = {}
@@ -239,8 +244,13 @@ class CodeHostService:
         patch = cast(Mapping[str, Any], data["patch"])
         ticket = self.tickets.get(ticket_id, Ticket(number, f"pedido {number}", "", ""))
         text = self._deliveries.get(str(patch["ref"])).decode("utf-8")
-        title = f"Pedido {number}: {ticket.title}"
-        body = _body(ticket, str(data.get("by") or "dev"), patch)
+        by = str(data["by"]) if data.get("by") else None
+        name = None if by is None else self._dev_names.get(by) or by.capitalize()
+        title = f"Pedido {number}{'' if name is None else f' · {name}'}: {ticket.title}"
+        body = _body(ticket, by or "dev", name, patch)
+        author = (
+            None if by is None or name is None else CommitAuthor(name, f"{by}@campsverso.invalid")
+        )
         reasons = [*self._review(text)]
         if self._has_forbidden(f"{title}\n{body}"):
             reasons.append("o título ou a descrição tem uma palavra da lista proibida")
@@ -250,7 +260,6 @@ class CodeHostService:
                 "codehost.refused", ticket_id=ticket_id, number=number, reasons=reasons
             )
             return
-        by = str(data["by"]) if data.get("by") else None
         dev = (by or "dev") if self._branch_by_dev else None
         branch = branch_of(number, self._branch_prefix, dev)
         known = self.open.get(ticket_id)
@@ -264,6 +273,7 @@ class CodeHostService:
                 files,
                 _message(number, ticket.title),
                 fresh=known is None,
+                author=author,
             )
             if known is not None:  # o pedido devolvido e refeito: o PR acompanha o ramo
                 known.head = head
@@ -536,7 +546,7 @@ def _message(number: int, title: str) -> str:
     )
 
 
-def _body(ticket: Ticket, by: str, patch: Mapping[str, Any]) -> str:
+def _body(ticket: Ticket, by: str, dev_name: str | None, patch: Mapping[str, Any]) -> str:
     files = [str(f) for f in cast(list[Any], patch.get("files") or [])]
     lines = [f"**Pedido {ticket.number}: {ticket.title}**", ""]
     if ticket.description:
@@ -546,7 +556,12 @@ def _body(ticket: Ticket, by: str, patch: Mapping[str, Any]) -> str:
     lines += [
         "---",
         "",
-        f"Entregue pelo dev do escritório (`{by}`) na oficina, sobre `{str(patch['base'])[:8]}`: "
+        (
+            f"Entregue pelo dev do escritório (`{by}`) na oficina"
+            if dev_name is None
+            else f"Entregue por {dev_name} (`{by}`), dev do escritório, na oficina"
+        )
+        + f", sobre `{str(patch['base'])[:8]}`: "
         f"{len(files)} arquivo(s), +{patch['added']} -{patch['removed']}.",
         "",
         *[f"- `{name}`" for name in files[:50]],

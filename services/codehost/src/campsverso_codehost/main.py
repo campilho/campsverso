@@ -182,6 +182,7 @@ async def run(args: argparse.Namespace) -> int:
         branch_prefix=settings.branch_prefix,
         branch_by_dev=settings.branch_by_dev,
         dev_models=dev_models(world.minds),
+        dev_names=settings.names,
     )
     reviewing: asyncio.Task[int] | None = None
     try:

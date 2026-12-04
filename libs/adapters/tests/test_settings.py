@@ -166,6 +166,23 @@ def test_o_codehost_do_escritorio_vivo_e_o_prefixo_dos_ramos(tmp_path: Path) -> 
         load_world(world)
 
 
+def test_o_nome_de_cada_dev_no_pr(tmp_path: Path) -> None:
+    """O nome no título do PR e no autor do commit (3/dez): o mundo 04 diz o da Lívia, com acento;
+    sem a lista, nenhum nome, e o publicador usa o id com a maiúscula."""
+    live = load_world(REPO / "config" / "worlds" / "office-campsverso-04.yaml", root=REPO).codehost
+    assert live is not None
+    assert live.names == {"tiago": "Tiago", "kenji": "Kenji", "livia": "Lívia"}
+    base = "worldid: lab-01\ncartridge: lab\nseed: 1\nstart: 2026-11-16T00:00:00-03:00\n"
+    world = tmp_path / "mundo.yaml"
+    world.write_text(base + "codehost: {host: memory, repo: a/b}\n", encoding="utf-8")
+    codehost = load_world(world).codehost
+    assert codehost is not None
+    assert codehost.names == {}
+    world.write_text(base + "codehost: {host: memory, repo: a/b, names: {Lívia: x}}\n", "utf-8")
+    with pytest.raises(ValueError, match="names inválido"):
+        load_world(world)
+
+
 def test_o_dev_do_escritorio_e_o_tiago() -> None:
     """ADR-0092: nos mundos do escritório, o script e a mente conduzem o Tiago, e o humano entra
     como o gerente, o Camps; o mundo vivo é o 02."""

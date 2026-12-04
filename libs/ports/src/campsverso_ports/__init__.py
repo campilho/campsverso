@@ -17,6 +17,7 @@ from campsverso_ports.codehost import (
     CiState,
     CodeHostError,
     CodeHostPort,
+    CommitAuthor,
     PullRequest,
     PullRequestState,
 )
@@ -120,6 +121,7 @@ __all__ = [
     "CodeHostError",
     "CodeHostPort",
     "Commit",
+    "CommitAuthor",
     "Computer",
     "ComputerError",
     "ComputerPort",
