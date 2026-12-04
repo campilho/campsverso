@@ -39,8 +39,9 @@ export function roomLayout(width: number, height: number): Layout {
 }
 
 /** Os degraus da linha das pessoas no painel do monitor maior, do chip inteiro ao menor: duas linhas
- * de chips compactos, com o nome e o que fazem; o que fazem só no ícone; os robôs só no rosto. */
-export const SHRINK = ["compact", "tiny", "mini"] as const;
+ * de chips compactos, com o nome e o que fazem; o que fazem só no ícone; os robôs só no rosto; e os
+ * robôs num rosto só, com o "+N" dos outros (`bench`, 3/dez: o terceiro robô, o telefone). */
+export const SHRINK = ["compact", "tiny", "mini", "bench"] as const;
 export type Shrink = (typeof SHRINK)[number];
 
 /** Os degraus que a linha precisa para caber: o primeiro conjunto, do nenhum ao todos, que
