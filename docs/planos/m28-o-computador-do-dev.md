@@ -1,6 +1,6 @@
 # Plano do M28 — o computador do dev
 
-*Proposto em 28/nov/2026, à noite, depois do fechamento do M27. Revisto na mesma noite com o usuário: a ferramenta passou da `container` da Apple para o motor do Docker, aberto, no Colima (o item 3 do levantamento). **Aprovado pelo usuário em 29/nov,** com as 16 decisões como recomendadas; as decisões estão na ADR-0096.*
+*Proposto em 28/nov/2026, à noite, depois do fechamento do M27. Revisto na mesma noite com o usuário: a ferramenta passou da `container` da Apple para o motor do Docker, aberto, no Colima (o item 3 do levantamento). **Aprovado pelo usuário em 29/nov,** com as 16 decisões como recomendadas; as decisões estão na ADR-0096. **Feito em 4/dez** (§15).*
 
 **Em uma frase:** cada dev ganha um computador só dele, isolado e persistente, onde moram o repositório, as ferramentas da receita e as sessões dos harnesses; a porta das mãos e as chaves ficam no Mac, e a Lívia entra no escritório com o Antigravity dentro do computador dela.
 
@@ -210,6 +210,25 @@ O pedido sai como um "Para todos", com os três devs, e o gerente mescla uma ent
 ## 14. Como vai (29/nov, de madrugada)
 
 As decisões tomadas no caminho e o que está feito estão no adendo da ADR-0096. Em uma linha: feitas a janela pequena e as partes 1 a 3 (o ensaio da rede, a imagem da receita, a porta do computador com o adaptador do Docker, a oficina e as três mãos lá dentro), o fato novo da parte 6 e o `make ensaio-maos COMPUTADOR=1`, que passou com o Claude Code e o Codex de verdade; faltam o computador que desliga com o dev, a mesa na tela, a Lívia, o mundo 04, as provas pagas, o dia do escritório vivo e a criação.
+
+## 15. Como ficou (4/dez, o fechamento)
+
+**O M28 está feito.** O "pronto quando" do começo, conferido:
+- **os três devs trabalharam um dia de expediente** no escritório vivo, no mundo 04, cada um no seu computador (3/dez);
+- **dentro do computador,** sem internet, sem a casa do usuário e sem as chaves. A sonda de rede, a porteira, o pacote do git e o patch rodam no CI a cada push, e o `make ensaio-maos COMPUTADOR=1` passou com as três mãos de verdade;
+- **no Mac,** as mãos rodaram só pelo `docker exec`: o mundo 04 pede o computador, e sem ele o controlador não sobe;
+- **a criação,** o robô `telefone`, foi feita pelos três num "Para todos" e revisada. O usuário mesclou o PR #8 do Kenji em 4/dez e arquivou os pedidos da Lívia e do Tiago, o primeiro uso do arquivar.
+
+**O que se decidiu no fim** está no adendo de 3 e 4/dez da ADR-0096:
+- o motivo de parada do Gemini em minúsculas, que derrubou a primeira sessão da Lívia;
+- o quarto degrau da linha das pessoas, para o terceiro robô;
+- o nome do dev no título e no autor do commit de cada PR.
+
+**O custo:** uns US$ 4,31 de API, contra o teto de US$ 30 e a estimativa de US$ 11 a 21 (§11). A criação custou US$ 2,25 nas mãos dos três devs, mais US$ 0,31 do revisor.
+
+**A parte da Lívia não virou um M28b.** Os computadores e a Lívia ficaram prontos no mesmo dia, 29/nov. O que atrasou o fim do marco foi a viagem do usuário, e não o trabalho.
+
+**Fica para o M29,** da revisão do #8: o nome do arquivo na caixa de saída é aleatório, e o robô só diz o primeiro motivo da recusa.
 
 ## Fontes
 

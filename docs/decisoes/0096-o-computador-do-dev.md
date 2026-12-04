@@ -161,3 +161,36 @@ O usuário aprovou, de manhã, o push do M28 até ali, o mundo 04 na planta da r
   - a criação.
 
 **O CI, na mesma madrugada:** o uv do CI passou a seguir a versão da receita, a 0.13.0, pelo `required-version` do `pyproject` (`fa5f64a`). Sem ela, o `setup-uv` instalava o mais novo, e o teste do escritório no navegador quebrou só lá depois da janela pequena. Trocar o uv vira um trabalho próprio, na janela (ADR-0094).
+
+## Adendo de 3 e 4/dez: o dia vivo e o fechamento
+
+Os três devs fizeram a criação no escritório vivo, cada um no seu computador, em 3/dez (`docs/diario/2026-12-03.md`). Decidido no caminho:
+
+24. **O motivo de parada vai ao contrato em minúsculas** (`d60950b`). O Gemini diz `STOP`, e o `llm.call.completed` só aceita minúsculas. *Por quê:* a chamada recusada pelo barramento fica sem medida, fora da guarda e do teto do pedido. Nove chamadas da Lívia passaram assim, uns US$ 0,22, e a sessão dela caiu. O conserto subiu com o ok do usuário no meio do expediente, e ela voltou sozinha.
+25. **O quarto degrau da linha das pessoas, o `bench`** (completa a decisão 22):
+    - os robôs num rosto só, o do primeiro, com o "+N" dos outros no canto e o nome deles ao passar o mouse e para o leitor de tela;
+    - sem o degradê da borda direita quando a linha cabe.
+
+    *Por quê:* com o terceiro robô, o `telefone`, os rostos pediam 291 px na janela de 1.288 px, e havia 267. O degradê, que avisa que a linha rola, apagava o último chip mesmo sem rolagem.
+26. **O nome do dev no PR:**
+    - o título `Pedido N · Nome: …`;
+    - a descrição com o nome e o id;
+    - o dev como autor do commit, com um e-mail do domínio reservado `.invalid` (`<id>@campsverso.invalid`). O App fica como quem fez o commit.
+
+    O nome vem do arquivo do mundo (`codehost.names`). Sem ele, vale o id com a primeira letra maiúscula. A `CodeHostPort` ganhou o autor (`CommitAuthor`) no `publish_branch`. *Por quê:* todos os PRs saíam como `campsverso-dev[bot]`, e o usuário não via de quem era cada um. O evento da entrega já traz o id do dev, então nenhum contrato muda. O e-mail inválido mostra o nome sem ligar o commit a uma conta de verdade.
+
+## Como ficou (4/dez, o fechamento)
+
+- **O "pronto quando" do plano:**
+  - **os três devs trabalharam um dia de expediente** no mundo 04, cada um no seu computador;
+  - **as mãos rodaram só pelo `docker exec`:** o mundo 04 pede o computador, e sem ele o controlador não sobe (decisão 9);
+  - **a criação** foi feita pelos três, revisada pelo revisor de outra família e por nós, e o usuário mesclou o PR #8 do Kenji em 4/dez, às 08:23.
+- **O primeiro uso do arquivar:** o gerente arquivou os pedidos 2 e 3 no quadro, e o publicador fechou o #10 e o #9 com o comentário. Fechar o PR direto no GitHub devolveria o pedido ao dev (ADR-0083). O #7, do mundo 03, que não está mais no ar, foi fechado no GitHub.
+- **O orçamento:** uns US$ 4,31 de API, contra o teto de US$ 30 e a estimativa de US$ 11 a 21 do plano:
+  - as provas pagas de 29/nov: US$ 0,97;
+  - as duas fitas da manhã, cada uma gravada duas vezes por engano: uns US$ 0,11;
+  - o mundo 03 nos dias quietos, de 30/nov a 2/dez: US$ 0,34;
+  - as mentes no mundo 04, de 2 a 4/dez: US$ 0,33;
+  - as mãos na criação: US$ 2,25, com os US$ 0,22 sem medida da Lívia;
+  - o revisor nos três PRs: US$ 0,31.
+- **Fica para o M29,** da revisão do #8: o nome do arquivo na caixa é aleatório, e o robô só diz o primeiro motivo da recusa. O robô vai ser chamado de verdade quando a linha ler a caixa de saída.
