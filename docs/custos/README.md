@@ -44,7 +44,7 @@ Tempo e tokens do Claude Code em cada marco (ADR-0051).
 | M26 | 83 | 213 | 1034 | 1.037 | 457,1 | 2.741 |
 | telas | 24 | 118 | 607 | 510 | 293,8 | 1.038 |
 | M27 | 46 | 332 | 1322 | 1.382 | 572,4 | 3.595 |
-| M28 | 62 | 432 | 1522 | 1.193 | 533,6 | 3.267 |
+| M28 | 66 | 440 | 1571 | 1.236 | 546,4 | 3.338 |
 
 ## Uso do plano Max
 
@@ -76,6 +76,7 @@ Anotado ao fechar cada marco, como o app mostra: a janela de 5 horas e a semana.
 | 2026-11-20 | fim do M24 (tarde; o fechamento no Opus; Fable a 14%) | 30 | 40 |
 | 2026-11-21 | fim do M25 (noite; a tela retrô |  a luz e o fechamento no Opus; semana nova desde 21/nov; Fable a 0%) | 37 | 0 |
 | 2026-11-22 | fim do M26 (noite; o Claude Code e os testes em paralelo; o fechamento no Opus; Fable a 5%) | 46 | 15 |
+| 2026-12-04 | fim do M28 (manhã; o fechamento no Opus; a semana renova no sábado às 23:00) | 2 | 22 |
 
 ## Créditos de API
 
@@ -105,12 +106,15 @@ dólares comprados (na OpenRouter, a taxa da compra entra no real).
 | 2026-11-22 | OpenRouter | saldo |  |  |  | 69.67 | informado pelo usuário em 22/nov, à noite, antes do M27 |
 | 2026-11-22 | Anthropic | saldo |  |  |  | 72.97 | na Claude Platform, informado pelo usuário em 22/nov, à noite, depois do M26 e do bloco das telas |
 | 2026-11-28 | OpenRouter | saldo |  |  |  | -0.04 | informado pelo usuário: zerou no laço de 24/nov (US$ 30,4 do GPT-6.2 Astra no painel); o 69,67 de 22/nov era, ao que tudo indica, o que restava do limite semanal da chave (100), e não o saldo |
+| 2026-11-28 | OpenRouter | compra | 50.00 |  |  | 49.96 | a recarga da tarde, depois do laço; a data é a do histórico da OpenRouter; o valor no cartão ainda não foi informado |
+| 2026-12-04 | Anthropic | saldo |  |  |  | 18.07 | na Claude Platform, informado pelo usuário em 4/dez, no fechamento do M28; o saldo é dividido com outro projeto do usuário, com outra chave, desde 14/nov: nos últimos 30 dias, o Console marca US$ 80,98 na chave do Campsverso e US$ 98,40 na do outro projeto |
+| 2026-12-04 | OpenRouter | saldo |  |  |  | 48.88 | informado pelo usuário em 4/dez, no fechamento do M28 |
 
 | Provedor | Entrou (US$) | No cartão (R$) | IOF devolvido (R$) | Líquido (R$) | R$ por US$ | Último saldo (US$) | Gasto (US$) |
 |---|---|---|---|---|---|---|---|
-| Anthropic | 380,00 | 1.055,25 | 35,68 | 1.019,57 | 5,66 | 72,97 | 307,03 |
-| OpenRouter | 100,00 | 604,30 | 20,42 | 583,88 | 5,84 | -0,04 | 100,04 |
-| Total | 480,00 | 1.659,55 | 56,10 | 1.603,45 | 5,73 | 72,93 | 407,07 |
+| Anthropic | 380,00 | 1.055,25 | 35,68 | 1.019,57 | 5,66 | 18,07 | 361,93 |
+| OpenRouter | 150,00 | 604,30 (faltam 1) | 20,42 | 583,88 | 5,84 | 48,88 | 101,12 |
+| Total | 530,00 | 1.659,55 (faltam 1) | 56,10 | 1.603,45 | 5,73 | 66,95 | 463,05 |
 
 A assinatura do plano, que paga o Claude Code e fica fora da conta da API: 2 pagamentos,
 R$ 1.177,59 no cartão, R$ 39,85 de IOF devolvido, R$ 1.137,74 líquidos.

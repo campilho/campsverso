@@ -42,7 +42,7 @@ O registro de cada sessão de trabalho: o que foi feito, o que deu errado, as de
 | [29/nov/2026](2026-11-29.md) | de madrugada, o M28: a ferramenta revista com o usuário (o motor do Docker no Colima, e não a `container` da Apple; ADR-0096), o ensaio da rede com o furo do SSH fechado pelo modo `isolated`, a janela pequena de versões, a porta do computador, o adaptador do Docker, a oficina e as mãos dentro do computador, a imagem da receita e o primeiro ensaio das mãos lá dentro |
 | [2/dez/2026](2026-12-02.md) | a volta do usuário: o escritório vivo caído sozinho por volta das 17:01, sem parada em ordem; o mundo 04 no ar com os três devs, a memória do Tiago e do Kenji levada pelo `make mundo-novo`; o plano do M29 aprovado com quatro ajustes (ADR-0098) |
 | [3/dez/2026](2026-12-03.md) | o dia vivo do M28: os três devs, cada um no seu computador, fizeram o robô `telefone` num "Para todos" (os PRs #8, #9 e #10); a Lívia parada pelo "STOP" do Gemini e o conserto no meio do expediente; o revisor de outra família e a nossa leitura; o CI dos PRs vermelho pelo terceiro robô; à noite, o #8 do Kenji escolhido, o degrau `bench` e a fita, e o nome do dev no PR |
-| [4/dez/2026](2026-12-04.md) | o fechamento do M28 (o adendo da ADR-0096): o #8 mesclado, o nome do dev no título e no autor do commit, a troca às 08:35, os pedidos 2 e 3 arquivados (arquivar não é fechar no GitHub), e o M28 por uns US$ 4,31 de API e 432 minutos do Claude Code |
+| [4/dez/2026](2026-12-04.md) | o fechamento do M28 (o adendo da ADR-0096): o #8 mesclado, o nome do dev no título e no autor do commit, a troca às 08:35, os pedidos 2 e 3 arquivados (arquivar não é fechar no GitHub), e o M28 por uns US$ 4,31 de API e 439 minutos do Claude Code |
 
 ## A v0.1 em números
 
