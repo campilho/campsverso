@@ -34,6 +34,7 @@ import { CommandsHelp } from "./panels/help.ts";
 import { renderHud } from "./panels/hud.ts";
 import { ActionMenu, type MenuExtras } from "./panels/menu.ts";
 import { OfficePanel, isOffice, ticketsOf, type NewTicket, type System } from "./panels/office.ts";
+import { openHands } from "./hand.ts";
 import { OperatorPanel } from "./panels/operator.ts";
 import { Portrait } from "./panels/portrait.ts";
 import { contentsOf, holdTarget, inControl, menuFor, proposal, refusalText, thingAt, tileMenu, walkTo, type MenuEntry, type Tile } from "./play.ts";
@@ -50,6 +51,7 @@ import { RetroBoard } from "./retro/board.ts";
 import { Clipboard, type ClipboardContext } from "./retro/clipboard.ts";
 import { DevScreen } from "./retro/devscreen.ts";
 import { RetroTalk } from "./retro/conversation.ts";
+import { RaisedHands } from "./retro/raised.ts";
 import { FaceCache } from "./retro/faces.ts";
 import { PHONE, RetroFrame, type Camera } from "./retro/frame.ts";
 import { SystemMessages } from "./retro/messages.ts";
@@ -173,7 +175,8 @@ const icons = new ItemIcons(() => {
 });
 // Para os testes no navegador (Playwright): onde fica, na tela, o centro de um tile; o que o
 // jogador enxerga nele; o ícone de um item; onde a tela desenhou um avatar no último quadro; o que
-// cada avatar falou (a fala que interrompe, ADR-0080); o que a oficina de uma coisa mostra (o robô).
+// cada avatar falou (a fala que interrompe, ADR-0080); o que a oficina de uma coisa mostra (o robô);
+// o que vai sobre a cabeça de um avatar (a mãozinha, o M29).
 const saidBy = new Map<string, string[]>();
 Object.assign(window, {
   campsverso: {
@@ -183,6 +186,7 @@ Object.assign(window, {
     said: (id: string) => saidBy.get(id) ?? [],
     sight: (x: number, y: number) => map.sight?.(x, y),
     look: (id: string) => map.workshopLook?.(id),
+    head: (id: string) => map.headOf?.(id),
     itemIcon: (item: string) => icons.url(item),
   },
 });
@@ -327,6 +331,14 @@ const talk = new RetroTalk(faces, (text, to) => {
   const target = to ?? (state === undefined ? undefined : devOf(state));
   connection.send(PROPOSE, { avatar_id: avatarId(), action: "say", params: { text, ...(target === undefined ? {} : { to: target }) } });
 });
+
+// A fila das mãos levantadas (o M29), no alto da conversa: o gerente responde de onde estiver, sem
+// andar até o dev; o kernel confere a opção e o texto.
+const raised = new RaisedHands(faces, (params) => {
+  connection.send(PROPOSE, { avatar_id: avatarId(), action: "answer_hand", params });
+  dirty = true;
+});
+talk.handsSlot.append(raised.element);
 
 const board = new RetroBoard((ticketId) => {
   if (store.state !== undefined) {
@@ -1225,11 +1237,9 @@ function frame(now: number): void {
         devScreen.update(state, shownTick);
         const lines = linesOf(store.timeline, state, avatarId(), state.session?.labels ?? []);
         talkCount = lines.filter((line) => line.kind === "speech").length;
-        talk.render({
-          manager: run === null && store.status === "open" && inControl(state, avatarId()),
-          lines,
-          people: peopleOf(state, avatarId()),
-        });
+        const manager = run === null && store.status === "open" && inControl(state, avatarId());
+        talk.render({ manager, lines, people: peopleOf(state, avatarId()) });
+        raised.render({ state, hands: openHands(state), manager });
       }
       panel?.render(state, avatarId(), store.welcome?.commands ?? [], store.timeline, store.lastReply);
       dirty = false;

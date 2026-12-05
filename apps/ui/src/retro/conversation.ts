@@ -41,6 +41,8 @@ export class RetroTalk {
   private readonly field = el("input", { className: "retro-talk-field" });
   private readonly sendButton = el("button", { className: "retro-button retro-talk-send" }, "Enviar");
   private readonly at = el("button", { className: "retro-button retro-talk-at" }, "@");
+  /** A fila das mãos levantadas (o M29): a tela a põe aqui, entre o cabeçalho e as falas. */
+  readonly handsSlot = el("div", { className: "retro-talk-raised" });
   private big = false;
   private manager = false;
   private people: readonly Person[] = [];
@@ -86,6 +88,7 @@ export class RetroTalk {
       "section",
       { className: "retro-talk" },
       el("header", { className: "retro-talk-head" }, el("h2", {}, "Conversa"), this.stack, this.who, this.toggle),
+      this.handsSlot,
       this.log,
       el("div", { className: "retro-talk-write" }, this.list, this.at, this.field, this.sendButton),
     );

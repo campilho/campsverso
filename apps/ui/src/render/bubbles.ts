@@ -11,8 +11,11 @@ import type { Bubbles } from "../art/manifest.ts";
 import { drawBox, tint, wrapText } from "../art/textbox.ts";
 import type { Label, Placement } from "../declutter.ts";
 import type { Progress } from "../progress.ts";
+import { handCanvas } from "./handicon.ts";
 
 const FONT = "ui-monospace, monospace";
+/** A textura da mãozinha levantada (o M29). */
+const HAND_KEY = "mao-levantada";
 const NO_WRAP = 1000;
 
 function color(hex: string): number {
@@ -56,6 +59,15 @@ export class BubbleKit {
     const name = action === undefined ? undefined : this.art.icons.actions?.[action];
     const at = name === undefined ? undefined : this.art.icons.frames[name];
     return at === undefined ? undefined : at[1] * this.art.icons.columns + at[0];
+  }
+
+  /** A textura da mãozinha levantada (o M29), feita na primeira vez. */
+  handKey(): string {
+    const { textures } = this.scene;
+    if (!textures.exists(HAND_KEY)) {
+      textures.addCanvas(HAND_KEY, handCanvas())?.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    }
+    return HAND_KEY;
   }
 
   /** Monta uma caixa (a etiqueta ou a fala) numa textura nova; devolve a chave e o bico. */
@@ -111,6 +123,8 @@ export interface HeadInput {
   readonly said: string | undefined;
   /** O texto da etiqueta com o mouse em cima: o nome e o que faz. */
   readonly hover: string | undefined;
+  /** A mão levantada (o M29): a mãozinha no balão, no lugar do ícone da ação, até a resposta. */
+  readonly hand?: boolean;
 }
 
 /** Uma caixa de texto montada: a imagem, a textura e o texto dela. */
@@ -213,11 +227,12 @@ export class HeadView {
     const { view, x, top, progress, said, hover } = input;
     this.tag.setVisible(false);
     this.balloon.setVisible(false);
-    const icon = progress === undefined ? undefined : kit.icon(input.action);
-    const tipText = hover ?? (progress !== undefined && icon === undefined ? progress.label : undefined);
+    const hand = input.hand === true;
+    const icon = progress === undefined || hand ? undefined : kit.icon(input.action);
+    const tipText = hover ?? (progress !== undefined && icon === undefined && !hand ? progress.label : undefined);
     let above = top; // onde a fala pousa: acima do que estiver sobre a cabeça
 
-    const showBubble = hover === undefined && icon !== undefined;
+    const showBubble = hover === undefined && (hand || icon !== undefined);
     const bubble = this.bubbleOf(kit);
     bubble.group.setVisible(showBubble);
     bubble.thread.clear();
@@ -227,15 +242,20 @@ export class HeadView {
       const [dx, dy] = input.atDesk ? (action.at_desk ?? [0, 0]) : [0, 0];
       const [w, h] = [action.rect[2], action.rect[3]];
       bubble.group.setPosition(clampX(view, x + dx, w / 2 + 2), top - 1 + dy);
-      bubble.icon.setFrame(icon);
-      const fraction = progress?.fraction;
+      if (hand) {
+        bubble.icon.setTexture(kit.handKey());
+      } else {
+        bubble.icon.setTexture(kit.art.icons.sheet, icon);
+      }
+      // O fio do progresso é da ação; com a mão, o dev só espera a resposta.
+      const fraction = hand ? undefined : progress?.fraction;
       if (fraction !== undefined) {
         const { x: px, y: py, width, height, track, fill } = action.progress;
         const [ax, ay] = action.anchor;
         bubble.thread.fillStyle(color(track), 1).fillRect(px - ax, py - ay, width, height);
         bubble.thread.fillStyle(color(fill), 1).fillRect(px - ax, py - ay, Math.round(width * fraction), height);
       }
-      this.headline = { text: `icone:${String(icon)}`, object: bubble.group, width: w, height: h };
+      this.headline = { text: hand ? "mao" : `icone:${String(icon)}`, object: bubble.group, width: w, height: h };
       above = bubble.group.y - h;
     }
 
@@ -249,7 +269,7 @@ export class HeadView {
       tip.hide();
     }
     // A ação sem ícone (e o mouse em cima de quem faz algo) guarda a barra embaixo da etiqueta.
-    this.drawBar(x, top, showBubble ? undefined : progress);
+    this.drawBar(x, top, showBubble || hand ? undefined : progress);
 
     const speech = (this.speech ??= new Box(this.scene, 62));
     if (said !== undefined && speech.show(kit, "speech", said)) {

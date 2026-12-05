@@ -556,6 +556,30 @@ describe("a conversa (§3.5)", () => {
     ]);
   });
 
+  it("conta a mão levantada: quem pergunta, quem responde e a mão que vence com o nome do dev (o M29)", () => {
+    const at = (type: string, data: Record<string, unknown>, tick: number, id: string): EnvelopeV1 =>
+      ({ id, type, data, tick, visibility: "world" }) as unknown as EnvelopeV1;
+    const labels = [
+      { event: "campsverso.office.hand.raised.v1", text: "levantou a mão no pedido {ticket_number}: {question}" },
+      { event: "campsverso.office.hand.answered.v1", text: "respondeu a mão do pedido {ticket_number}: {answer}" },
+      { event: "campsverso.office.hand.expired.v1", where: { outcome: "fallback" }, text: "a mão do pedido {ticket_number} venceu: o dev segue pelo que escreveu" },
+      { event: "campsverso.office.hand.expired.v1", where: { outcome: "dropped" }, text: "a mão do pedido {ticket_number} venceu: o dev larga o pedido" },
+    ] as unknown as Parameters<typeof linesOf>[3];
+    const hand = { hand_id: "mao-001", number: 1, avatar_id: "camps", ticket_id: "pedido-001", ticket_number: 1 };
+    const timeline = [
+      at("campsverso.office.hand.raised.v1", { ...hand, question: "Um por dia ou um só?", options: ["um por dia", "um só"] }, 16200, "h1"),
+      at("campsverso.office.hand.answered.v1", { ...hand, by: "gerente", channel: "screen", answer: "um só", option: 2 }, 16230, "h2"),
+      at("campsverso.office.hand.expired.v1", { ...hand, hand_id: "mao-002", number: 2, outcome: "fallback" }, 16260, "h3"),
+      at("campsverso.office.hand.expired.v1", { ...hand, hand_id: "mao-003", number: 3, outcome: "dropped" }, 16290, "h4"),
+    ];
+    expect(linesOf(timeline, room, "gerente", labels).map((l) => (l.kind === "system" ? l.text : ""))).toEqual([
+      "Camps levantou a mão no pedido 1: Um por dia ou um só?",
+      "Gerente respondeu a mão do pedido 1: um só",
+      "A mão do pedido 1 venceu: o Camps segue pelo que escreveu",
+      "A mão do pedido 1 venceu: o Camps larga o pedido",
+    ]);
+  });
+
   it("conta os marcos da sessão do dev: o começo, os testes e o fim, e não cada passo (ADR-0089)", () => {
     setLocale([{ choices: { hands: { claude_code: "Claude Code" }, models: { "claude-opus-5-5": "Opus 5.5" } } }]);
     const at = (type: string, data: Record<string, unknown>, tick: number, id: string): EnvelopeV1 =>

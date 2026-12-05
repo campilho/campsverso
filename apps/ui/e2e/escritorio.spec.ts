@@ -392,6 +392,50 @@ test("arquivar: o pedido a fazer sai do quadro vivo para a coluna Arquivado, com
   await expect(read.getByRole("button", { name: "Arquivar" })).toHaveCount(0);
 });
 
+test("a mão levantada: a mãozinha sobre o dev, a fila na conversa e a resposta pelo botão (o M29)", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.goto("/?assumir=1");
+  await expect(page.getByRole("button", { name: "Soltar o gerente" })).toBeEnabled({ timeout: 45_000 });
+  const understood = page.getByRole("button", { name: "Entendi" });
+  if (await understood.isVisible()) {
+    await understood.click();
+  }
+  await page.getByRole("button", { name: "72×", exact: true }).click();
+  const raised = page.getByRole("region", { name: "Mãos levantadas" });
+  await expect(raised).toBeHidden(); // sem mão aberta, a fila não aparece
+  // O dev-script pergunta quando o pedido traz a linha "Pergunta:" (o demo, sem modelo); o Kenji,
+  // porque o Tiago ainda refaz o pedido 2.
+  await page.getByRole("button", { name: "Escrever pedido" }).click();
+  const clipboard = page.getByRole("dialog", { name: "Novo pedido" });
+  await clipboard.getByRole("textbox", { name: "Título" }).fill("Os recados do dia");
+  await clipboard
+    .getByRole("textbox", { name: "O que fazer" })
+    .fill("Gravar os recados da sala.\nPergunta: um arquivo por dia ou um só? (um por dia / um só)");
+  await clipboard.getByRole("combobox", { name: "Para quem" }).selectOption({ label: "Kenji" });
+  await clipboard.getByRole("button", { name: "Pôr no quadro" }).click();
+  const card = raised.getByRole("article", { name: "O Kenji pergunta no pedido 4" });
+  await expect(card).toBeVisible({ timeout: 180_000 });
+  await expect(card.locator(".retro-raised-question")).toHaveText("um arquivo por dia ou um só?");
+  await expect(card.locator(".retro-raised-fallback")).toHaveText("Se ninguém responder: Sigo por: um por dia.");
+  const log = page.locator(".retro-talk").getByRole("log");
+  await expect(log).toContainText("Kenji levantou a mão no pedido 4: um arquivo por dia ou um só?");
+  // A mãozinha no balão sobre a cabeça dele, no lugar do ícone da ação.
+  const head = (who: string): Promise<string | undefined> =>
+    page.evaluate((id) => (window as unknown as { campsverso: { head(id: string): string | undefined } }).campsverso.head(id), who);
+  await expect.poll(() => head("kenji"), { timeout: 15_000 }).toBe("mao");
+  // A fala "Peguei o pedido 4" (uns 5 s) cobre o balão perto da parede de cima: o retrato espera ela
+  // sumir, e a mão continua levantada (ela só vence em 4 horas do dev na sala).
+  await page.waitForTimeout(6_000);
+  expect(await head("kenji")).toBe("mao");
+  await page.screenshot({ path: `${SHOTS}/escritorio-mao.png` });
+  // O botão responde de onde o gerente estiver: a mão sai da fila, e o dev repete a resposta.
+  await card.getByRole("button", { name: "um só", exact: true }).click();
+  await expect(raised).toBeHidden({ timeout: 30_000 });
+  await expect(log).toContainText("respondeu a mão do pedido 4: um só", { timeout: 30_000 });
+  await expect(log).toContainText("Certo: um só.", { timeout: 60_000 });
+  await expect.poll(() => head("kenji"), { timeout: 15_000 }).not.toBe("mao");
+});
+
 test("o monitor maior: a sala na altura toda, o relógio de 7 segmentos e o pedido no quadro (ADR-0092)", async ({ page }) => {
   // As duas janelas do briefing-tela-2.md, §6, com a escala da sala de cada uma.
   for (const [width, height, scale] of [

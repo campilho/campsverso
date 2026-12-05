@@ -16,10 +16,13 @@ const STEP = "campsverso.workshop.step.v2";
 const FINISHED = "campsverso.workshop.session_finished.v1";
 const TESTS = /pytest|\btests?\b/i;
 // Os fatos que viram uma linha do sistema na conversa: o quadro, o PR, a convocação e os robôs.
-// Os fatos do quadro, da convocação e da luz, em qualquer versão: o `ticket.returned.v2` (ADR-0092)
-// entra como o v1 dos dias antigos.
-const SYSTEM = /^campsverso\.office\.(ticket|staff|light)\.[a-z_]+\.v\d+$/;
+// Os fatos do quadro, da convocação, da luz e da mão levantada (o M29), em qualquer versão: o
+// `ticket.returned.v2` (ADR-0092) entra como o v1 dos dias antigos.
+const SYSTEM = /^campsverso\.office\.(ticket|staff|light|hand)\.[a-z_]+\.v\d+$/;
 const LIGHT = "campsverso.office.light.switched.v1";
+// A mão levantada: quem levantou é o dev do fato, e não um `by`.
+const HAND = /^campsverso\.office\.hand\.[a-z_]+\.v\d+$/;
+const HAND_RAISED = "campsverso.office.hand.raised.v1";
 
 /** Quem está na conversa: os avatares na sala, menos quem joga. */
 export interface Person {
@@ -33,7 +36,8 @@ export interface Person {
 const ROLE_ORDER = ["dev", "vigia", "gerente"];
 
 
-const STAFF = /^campsverso\.office\.staff\.[a-z_]+\.v\d+$/;
+// A convocação e a mão: "o dev" vira o nome dele ("a mão do pedido 2 venceu: o Kenji segue...").
+const STAFF = /^campsverso\.office\.(staff|hand)\.[a-z_]+\.v\d+$/;
 
 /** A convocação com o nome do dev (ADR-0093: com dois devs, "o dev" não diz qual): "dispensou o
  * Kenji"; e a dispensa pelo próprio dev, que foi para casa depois de combinar na conversa. */
@@ -278,9 +282,12 @@ export function linesOf(
     } else if (SYSTEM.test(event.type)) {
       const text = staffLine(state, event, describe(event, labels));
       if (text !== undefined) {
-        // A luz que o temporizador do prédio acende ou apaga não tem quem (ADR-0088).
-        const actor = nameOf(state, data.by ?? data.author) ?? (event.type === LIGHT ? "O temporizador" : undefined);
-        lines.push({ kind: "system", id: event.id, text: actor === undefined ? text : `${actor} ${text}`, time });
+        // A luz que o temporizador do prédio acende ou apaga não tem quem (ADR-0088); a mão vencida
+        // também não, e a frase começa por ela: "A mão do pedido 2 venceu".
+        const who = data.by ?? data.author ?? (event.type === HAND_RAISED ? data.avatar_id : undefined);
+        const actor = nameOf(state, who) ?? (event.type === LIGHT ? "O temporizador" : undefined);
+        const alone = HAND.test(event.type) ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+        lines.push({ kind: "system", id: event.id, text: actor === undefined ? alone : `${actor} ${text}`, time });
       }
     }
   }

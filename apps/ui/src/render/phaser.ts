@@ -48,6 +48,7 @@ import { declutter, type Label, type Placement } from "../declutter.ts";
 import { BubbleKit, HeadView } from "./bubbles.ts";
 import { el } from "../dom.ts";
 import { FogMemory, FogStore, lightHeld, serverCenter, visionRadius, type Sight } from "../fog.ts";
+import { handOf } from "../hand.ts";
 import { MotionClock, type Point } from "../motion.ts";
 import { Balloons } from "../speech.ts";
 import { overHead } from "../progress.ts";
@@ -310,6 +311,8 @@ class AvatarView {
     }
 
     const progress = overHead(state, id, tick);
+    // A mão levantada (o M29): a mãozinha fica sobre a cabeça até a resposta, ou até vencer.
+    const hand = handOf(state, id);
     const above = inBed !== undefined && bed !== undefined ? { cx: bed.cx, top: bed.top - 2 } : undefined;
     // O mouse em cima de quem está na sala: a etiqueta com o nome e o que ele faz (18/nov).
     const shape = drawn ? this.sprite : this.body;
@@ -328,7 +331,14 @@ class AvatarView {
       action: asleep ? "sleep" : action?.action,
       atDesk: seated !== undefined && sofa === undefined && this.facing === "up",
       said,
-      hover: hovered ? (progress === undefined ? who : `${who} – ${progress.label}`) : undefined,
+      hover: hovered
+        ? hand !== undefined
+          ? `${who} – mão levantada no pedido ${String(hand.ticketNumber)}`
+          : progress === undefined
+            ? who
+            : `${who} – ${progress.label}`
+        : undefined,
+      hand: hand !== undefined,
     });
   }
 
@@ -392,6 +402,11 @@ class WorldScene extends Phaser.Scene {
   private props: (Phaser.GameObjects.Image | Phaser.GameObjects.Graphics)[] = [];
   private joinsKey = ""; // as coisas que ligam nas divisórias, desenhadas da última vez
   private readonly avatars = new Map<string, AvatarView>();
+
+  /** O que vai sobre a cabeça de um avatar no último quadro ("mao", "icone:3"...); para os testes. */
+  headOf(id: string): string | undefined {
+    return this.avatars.get(id)?.label(id)?.text;
+  }
   private readonly seen = new Map<string, Point>(); // onde cada avatar aparece agora, em tiles
   /** O que fazem os que estão sentados, pelo tile à frente do assento: a mesa em uso. */
   private readonly using = new Map<string, string[]>();
@@ -1371,6 +1386,10 @@ export class PhaserRenderer implements WorldRenderer {
 
   workshopLook(entityId: string): string | undefined {
     return this.scene.looks.get(entityId);
+  }
+
+  headOf(avatarId: string): string | undefined {
+    return this.scene.headOf(avatarId);
   }
 
   setBuild(build: { readonly commit: string; readonly date: string } | undefined): void {
