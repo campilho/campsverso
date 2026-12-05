@@ -69,6 +69,7 @@ class StackConfig:
     script: str = "dev"
     budget: bool = True
     codehost: bool = True
+    phone: bool = True  # a central do telefone (o M29): só na pilha viva, nunca na fumaça
     mind: str | None = None
     smoke_seconds: float = 50.0
     smoke_scale: float = 72.0
@@ -92,6 +93,7 @@ class ProcessStack:
         label: str,
         scale: float | None = None,
         codehost: bool = True,
+        phone: bool = True,
         mind: str | None = None,
     ) -> None:
         self.slot = slot.resolve()
@@ -102,6 +104,7 @@ class ProcessStack:
         self._label = label
         self._scale = scale
         self._codehost = codehost and config.codehost
+        self._phone = phone and config.phone
         self._mind = mind
         self.processes: dict[str, subprocess.Popen[bytes]] = {}
         self._env: dict[str, str] = {}
@@ -191,6 +194,8 @@ class ProcessStack:
         if self._codehost:
             key = () if self._config.key is None else ("--key", str(self._config.key))
             self._service("codehost", "campsverso_codehost.main", *key)
+        if self._phone:  # a linha do telefone (o M29, ADR-0098); sem o token, ela só espera
+            self._service("phone", "campsverso_phone.main")
         # As mentes dos devs (ADR-0093): uma por processo, pela vírgula de `--mind`.
         minds = mind_names(self._mind)
         for name in minds:
@@ -381,6 +386,7 @@ class ProcessStacks:
             label=label,
             scale=scale,
             codehost=False,  # a fumaça não fala com o GitHub
+            phone=False,  # nem com o telefone: uma central só lê a linha do bot
             mind=None,  # nem chama o modelo
         )
 

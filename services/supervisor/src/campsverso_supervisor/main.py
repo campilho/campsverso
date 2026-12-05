@@ -118,6 +118,7 @@ def compose(args: argparse.Namespace, ci: CiCheck | None = None) -> Supervisor:
         script=world.script,
         budget=world.budget is not None,
         codehost=world.codehost is not None,
+        phone=world.phone is not None,
         mind=args.mind,
         smoke_seconds=args.smoke,
     )

@@ -132,3 +132,53 @@ def test_as_mentes_dos_devs_vem_pela_virgula() -> None:
         "tiago_escritorio",
         "kenji_escritorio",
     ]
+
+
+async def test_a_central_do_telefone_sobe_so_na_pilha_viva(tmp_path: Path) -> None:
+    """O M29: a pilha viva sobe a central; a fumaça (`phone=False`) não, porque duas centrais com o
+    mesmo bot roubariam as respostas uma da outra."""
+    config = StackConfig(
+        world="w.yaml",
+        data=tmp_path,
+        archive=tmp_path,
+        nats_store=tmp_path,
+        logs=tmp_path,
+        nats_bin=tmp_path / "nats-server",
+        nats_port=1,
+        gateway_port=1,
+        environ={},
+        pids=tmp_path / "pids.json",
+    )
+
+    class Recorded(ProcessStack):
+        names: list[str]
+
+        async def start_nats(self) -> None:
+            self.names = []
+
+        async def start_kernel(self) -> None:
+            self.names.append("kernel")
+
+        def _service(self, name: str, module: str, *args: str, world: bool = True) -> None:
+            self.names.append(name)
+
+    seen: dict[str, list[str]] = {}
+    for label, phone in (("vivo", True), ("fumaca", False)):
+        stack = Recorded(
+            tmp_path,
+            config,
+            None,
+            data=tmp_path,
+            archive=tmp_path,
+            nats_store=tmp_path,
+            nats_port=1,
+            gateway_port=1,
+            label=label,
+            codehost=phone,
+            phone=phone,
+        )
+        await stack.start(archiver=False)
+        seen[label] = stack.names
+    assert "phone" in seen["vivo"]
+    assert "phone" not in seen["fumaca"]
+    assert "codehost" not in seen["fumaca"]
