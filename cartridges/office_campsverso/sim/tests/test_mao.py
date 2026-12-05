@@ -1,0 +1,275 @@
+"""A mão levantada (o plano do M29, §2; ADR-0098, decisão 6 e o adendo de 5/dez): o dev pergunta ao
+gerente o que não é dele decidir, e espera no pedido até a resposta, ou até a mão vencer."""
+
+import re
+from collections.abc import Sequence
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+from campsverso_kernel.core import KernelCore, WorldConfig
+from campsverso_kernel.facts import Fact
+from campsverso_kernel.loader import build_world
+
+SAO_PAULO = timezone(timedelta(hours=-3))
+MONDAY = datetime(2026, 11, 16, tzinfo=SAO_PAULO)
+HUMAN = {"type": "human", "id": "human/camps-browser"}
+DEV = "script/dev"
+QUESTION = "O robô grava a mensagem num arquivo novo por dia ou num só?"
+DESK = {"x": 4, "y": 5}  # ao lado da mesa do Tiago, como no teste do PR
+
+
+def _only(facts: Sequence[Fact], event: str) -> list[dict[str, Any]]:
+    wanted = f"campsverso.{event}" if re.search(r"\.v\d+$", event) else f"campsverso.{event}.v1"
+    return [dict(f.data) for f in facts if f.type == wanted]
+
+
+def _act(
+    core: KernelCore, avatar: str, action: str, params: dict[str, Any], who: str
+) -> list[Fact]:
+    core.submit(
+        {
+            "id": f"cmd-{avatar}-{action}-{core.tick}",
+            "type": "campsverso.cmd.action.propose.v1",
+            "controllerid": who,
+            "data": {"avatar_id": avatar, "action": action, "params": params},
+        }
+    )
+    for _ in range(4 * 3600 * 4):
+        core.step()
+        if core.world.avatar_map[avatar].action is None:
+            break
+    return core.drain()
+
+
+def _rejected(facts: Sequence[Fact]) -> dict[str, Any]:
+    (rejected,) = _only(facts, "action.rejected")
+    return rejected
+
+
+def _answer(core: KernelCore, **params: Any) -> list[Fact]:
+    return _act(core, "gerente", "answer_hand", {"target": "mao-001", **params}, HUMAN["id"])
+
+
+def _doing() -> KernelCore:
+    """O Tiago com o pedido 1 em "fazendo", ao lado da mesa, às 9 da segunda; o gerente na sala."""
+    core = KernelCore(
+        build_world("office_campsverso"), WorldConfig("office-teste", 1, MONDAY), (), "test"
+    )
+    core.start()
+    core.advance(core.world.ticks_until("09:00") + 1, jump=True)
+    core.submit(
+        {
+            "id": "cmd-assumir",
+            "type": "campsverso.cmd.avatar.possess.v1",
+            "actor": "human/operator",
+            "data": {"avatar_id": "gerente", "controller": HUMAN},
+        }
+    )
+    _act(core, "gerente", "move", {"near": "quadro"}, HUMAN["id"])
+    ticket = {"title": "Recados", "description": "O robô.", "acceptance": "Passa.", "size": "G"}
+    _act(core, "gerente", "write_ticket", ticket, HUMAN["id"])
+    _act(core, "tiago", "move", {"near": "quadro"}, DEV)
+    _act(core, "tiago", "take_ticket", {}, DEV)
+    _act(core, "tiago", "move", {"target": DESK}, DEV)
+    core.drain()
+    return core
+
+
+def _raise(core: KernelCore, **params: Any) -> list[Fact]:
+    return _act(core, "tiago", "raise_hand", {"question": QUESTION, **params}, DEV)
+
+
+def _attrs(core: KernelCore, entity_id: str) -> dict[str, Any]:
+    return dict(core.world.entity_map[entity_id].attributes)
+
+
+def test_o_dev_levanta_a_mao_no_pedido_que_esta_fazendo() -> None:
+    core = _doing()
+    facts = _raise(core, options=["um por dia", " um  só "], fallback="Faço um por dia.")
+    (raised,) = _only(facts, "office.hand.raised")
+    assert raised == {
+        "hand_id": "mao-001",
+        "number": 1,
+        "avatar_id": "tiago",
+        "ticket_id": "pedido-001",
+        "ticket_number": 1,
+        "question": QUESTION,
+        "options": ["um por dia", "um só"],  # numa linha, sem os espaços de sobra
+        "fallback": "Faço um por dia.",
+    }
+    hand = _attrs(core, "mao-001")
+    assert hand["estado"] == "aberta"
+    assert hand["opcoes"] == "um por dia\num só"
+    ticket = _attrs(core, "pedido-001")
+    assert ticket["mao"] == "mao-001"
+    assert ticket["estado"] == "fazendo"  # o pedido continua com o dev (o adendo de 5/dez)
+    # A contagem do vencimento é oculta: não sai nos fatos.
+    assert "restam" not in hand
+    assert core.world.entity_map["mao-001"].hidden["restam"] == 240
+
+
+def test_com_a_mao_levantada_o_dev_nao_trabalha_nem_entrega() -> None:
+    core = _doing()
+    _raise(core)
+    assert _rejected(_act(core, "tiago", "work", {"seconds": 60}, DEV))["reason"] == "hand_open"
+    assert _rejected(_act(core, "tiago", "deliver", {}, DEV))["reason"] == "hand_open"
+    _answer(core, text="Um por dia.")
+    facts = _act(core, "tiago", "work", {"seconds": 60}, DEV)
+    assert not _only(facts, "action.rejected")
+
+
+def test_uma_mao_aberta_por_dev() -> None:
+    core = _doing()
+    _raise(core)
+    assert _rejected(_raise(core))["reason"] == "hand_open"
+
+
+def test_sem_pedido_em_andamento_nao_ha_mao() -> None:
+    core = _doing()
+    facts = _act(core, "kenji", "raise_hand", {"question": QUESTION}, DEV)
+    assert _rejected(facts)["reason"] == "no_ticket"
+
+
+def test_o_gerente_nao_levanta_a_mao() -> None:
+    core = _doing()
+    facts = _act(core, "gerente", "raise_hand", {"question": QUESTION}, HUMAN["id"])
+    assert _rejected(facts)["reason"] == "not_allowed"
+
+
+def test_a_pergunta_e_as_opcoes_cabem_nos_limites() -> None:
+    core = _doing()
+    for wrong in (
+        {"options": ["só uma"]},
+        {"options": ["a", "b", "c", "d", "e"]},
+        {"options": ["x" * 61, "y"]},
+        {"options": ["igual", "igual"]},
+        {"options": "um, outro"},
+        {"question": " "},
+        {"question": "x" * 1001},
+        {"fallback": "x" * 1001},
+    ):
+        assert _rejected(_raise(core, **wrong))["reason"] == "invalid_params", wrong
+    assert not _only(core.drain(), "office.hand.raised")
+
+
+def test_o_gerente_responde_por_um_botao_e_o_pedido_volta_ao_dev() -> None:
+    core = _doing()
+    _raise(core, options=["um por dia", "um só"])
+    (answered,) = _only(_answer(core, option=2), "office.hand.answered")
+    assert answered == {
+        "hand_id": "mao-001",
+        "number": 1,
+        "avatar_id": "tiago",
+        "ticket_id": "pedido-001",
+        "ticket_number": 1,
+        "by": "gerente",
+        "channel": "screen",
+        "answer": "um só",
+        "option": 2,
+    }
+    hand = _attrs(core, "mao-001")
+    assert (hand["estado"], hand["resposta"], hand["opcao"], hand["por"]) == (
+        "respondida",
+        "um só",
+        2,
+        "gerente",
+    )
+    assert _attrs(core, "pedido-001")["mao"] is None
+    # Respondida, não se responde de novo.
+    assert _rejected(_answer(core, text="Outro."))["reason"] == "wrong_state"
+
+
+def test_o_gerente_responde_em_texto_ou_com_um_comentario_no_botao() -> None:
+    core = _doing()
+    _raise(core)
+    assert _rejected(_answer(core, option=1))["reason"] == "invalid_params"  # sem opções
+    assert _rejected(_answer(core))["reason"] == "invalid_params"  # sem nada
+    (answered,) = _only(_answer(core, text="Um só."), "office.hand.answered")
+    assert answered["answer"] == "Um só."
+    assert "option" not in answered
+    _act(core, "tiago", "raise_hand", {"question": QUESTION, "options": ["sim", "não"]}, DEV)
+    facts = _act(
+        core,
+        "gerente",
+        "answer_hand",
+        {"target": "mao-002", "option": 1, "text": "mas com o dia no nome"},
+        HUMAN["id"],
+    )
+    (answered,) = _only(facts, "office.hand.answered")
+    assert (answered["answer"], answered["option"]) == ("sim: mas com o dia no nome", 1)
+
+
+def test_as_cotas_de_mao_por_hora() -> None:
+    core = _doing()
+    for n in (1, 2, 3):
+        _raise(core)
+        target = f"mao-{n:03d}"
+        _act(core, "gerente", "answer_hand", {"target": target, "text": "Ok."}, HUMAN["id"])
+    rejected = _rejected(_raise(core))
+    assert rejected["reason"] == "quota"
+    assert "anote no pedido e siga" in rejected["detail"]
+
+
+def test_a_mao_vence_depois_de_quatro_horas_do_dev_na_sala() -> None:
+    core = _doing()
+    _raise(core, fallback="Faço um por dia.")
+    core.advance(core.world.ticks_until("12:30"), jump=True)
+    assert not _only(core.drain(), "office.hand.expired")
+    # A hora do almoço não conta: a mão levantada às 09:00 vence às 14:00, e não às 13:00.
+    core.advance(core.world.ticks_until("13:58"), jump=True)
+    assert not _only(core.drain(), "office.hand.expired")
+    core.advance(core.world.ticks_until("14:02"), jump=True)
+    (expired,) = _only(core.drain(), "office.hand.expired")
+    assert expired == {
+        "hand_id": "mao-001",
+        "number": 1,
+        "avatar_id": "tiago",
+        "ticket_id": "pedido-001",
+        "ticket_number": 1,
+        "outcome": "fallback",
+    }
+    assert _attrs(core, "mao-001")["estado"] == "vencida"
+    assert _attrs(core, "pedido-001")["mao"] is None
+    assert _rejected(_answer(core, text="Tarde."))["reason"] == "wrong_state"
+
+
+def test_sem_o_se_ninguem_responder_o_dev_larga_o_pedido() -> None:
+    core = _doing()
+    _raise(core)
+    core.advance(core.world.ticks_until("14:02"), jump=True)
+    (expired,) = _only(core.drain(), "office.hand.expired")
+    assert expired["outcome"] == "dropped"
+
+
+def test_os_fatos_da_mao_cabem_no_contrato() -> None:
+    from campsverso_adapters import ContractValidator
+
+    core = _doing()
+    facts = _raise(core, options=["a", "b"], fallback="Sigo.")
+    facts += _answer(core, option=1, text="com cuidado")
+    _raise(core)
+    core.advance(core.world.ticks_until("14:02"), jump=True)
+    facts += core.drain()
+    validator = ContractValidator()
+    hands = [f for f in facts if ".hand." in f.type]
+    assert {f.type.split(".")[3] for f in hands} == {"raised", "answered", "expired"}
+    for n, fact in enumerate(hands):
+        kind = fact.type.removeprefix("campsverso.office.")
+        envelope = {
+            "specversion": "1.0",
+            "id": f"01a12d2b-6c90-7a00-8b16-1a2b3c4d5e{n:02d}",
+            "source": "/kernel/office-teste",
+            "type": fact.type,
+            "time": "2026-11-16T12:00:00Z",
+            "datacontenttype": "application/json",
+            "dataschema": f"contracts://events/office/{kind}",
+            "worldid": "office-teste",
+            "cartridge": "office_campsverso",
+            "tick": core.tick,
+            "simtime": "2026-11-16T09:00:00-03:00",
+            "seq": n + 1,
+            "provenance": "simulated",
+            "visibility": "world",
+            "data": dict(fact.data),
+        }
+        assert list(validator.validate(envelope)) == [], fact.type

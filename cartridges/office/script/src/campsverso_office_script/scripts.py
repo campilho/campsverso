@@ -424,6 +424,10 @@ class DevScript:
             ):
                 self.announced.add(str(doing["entity_id"]))
                 return say(self._line("took", doing), manager_id, "avisar o pedido que peguei")
+            if attrs(doing).get("mao") is not None:
+                # A mão levantada (o M29): o dev fica no pedido sem trabalhar nele, e não pega
+                # outro, até a resposta ou até a mão vencer (o adendo de 5/dez da ADR-0098).
+                return self.routine.decide(view, chair, int(self.config["wait_seconds"]))
             total = int(self.sizes[str(attrs(doing)["tamanho"])]) * 60
             near_desk = desk is not None and adjacent(here, desk.get("position"))
             if not near_desk:

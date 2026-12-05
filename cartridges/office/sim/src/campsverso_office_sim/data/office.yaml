@@ -90,9 +90,24 @@ actions:
   summon: { seconds: 5, interrupt: cancel }
   dismiss: { seconds: 3, interrupt: cancel }
   go_home: { seconds: 3, interrupt: cancel } # o dev convocado se dispensa (ADR-0093, decisão 10)
+  # A mão levantada (o M29, ADR-0098): o dev pergunta de onde estiver, e o gerente responde pela
+  # fila do painel, sem andar até ele.
+  raise_hand: { seconds: 3, interrupt: cancel }
+  answer_hand: { seconds: 3, interrupt: cancel }
   # A luz da sala (ADR-0088): no interruptor, ao lado da porta.
   light_on: { seconds: 2, interrupt: cancel }
   light_off: { seconds: 2, interrupt: cancel }
+
+# A mão levantada (o M29; ADR-0098, decisões 6 e 7): até quatro opções curtas, que viram os
+# botões; as cotas de cada dev; e o vencimento, em minutos do dev na sala (as 4 horas de expediente:
+# a hora do almoço e a noite não contam). A pergunta e o "se ninguém responder" têm o tamanho da
+# devolução (`ticket.comment_max`).
+hands:
+  options_max: 4
+  option_max: 60
+  per_hour: 3
+  per_day: 8
+  expire_minutes: 240
 
 # O temporizador do prédio (ADR-0088): acende a luz da sala e apaga em horas marcadas. No meio, e
 # depois, quem está na sala acende e apaga no interruptor.
@@ -116,6 +131,17 @@ labels:
     text: "devolveu o pedido {number}: {comment}"
   - event: campsverso.office.ticket.archived.v1 # a emenda da ADR-0093 de 28/nov
     text: "arquivou o pedido {number}"
+  # A mão levantada (o M29, ADR-0098).
+  - event: campsverso.office.hand.raised.v1
+    text: "levantou a mão no pedido {ticket_number}: {question}"
+  - event: campsverso.office.hand.answered.v1
+    text: "respondeu a mão do pedido {ticket_number}: {answer}"
+  - event: campsverso.office.hand.expired.v1
+    where: { outcome: fallback }
+    text: "a mão do pedido {ticket_number} venceu: o dev segue pelo que escreveu"
+  - event: campsverso.office.hand.expired.v1
+    where: { outcome: dropped }
+    text: "a mão do pedido {ticket_number} venceu: o dev larga o pedido"
   # O PR do dev no GitHub (ADR-0083): o publicador abre, o vigia relata.
   - event: campsverso.office.ticket.pr_opened.v1
     text: "PR #{pull_request} aberto para o pedido {number}"

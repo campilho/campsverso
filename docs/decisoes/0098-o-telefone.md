@@ -84,6 +84,6 @@ O passo 1 do plano (a mão sem o telefone) acertou quatro pontos que o plano dei
 
 **As ações vão pelo comando genérico.** O plano listava os comandos `cmd.office.raise_hand.v1` e `cmd.office.answer_hand.v1`. A mão é uma ação do gênero, como as do pedido, e vai pelo `campsverso.cmd.action.propose.v1`, com `raise_hand` (o dev) e `answer_hand` (o gerente, de qualquer lugar da sala, sem andar até o dev). O kernel valida e publica os fatos.
 
-**As 4 horas de expediente são o tempo do dev na sala.** A mão é uma entidade do mundo (`mao-NNN`, sem lugar no mapa, sempre à vista), com um contador de minutos que só desce com o dev presente. O almoço na rua e a noite não contam. A mão vencida sem o "se ninguém responder" faz a mente largar o pedido, como uma sessão que não chega ao fim, e o dev avisa na sala.
+**As 4 horas de expediente são o tempo do dev na sala.** A mão é uma entidade do mundo (`mao-NNN`, sem lugar no mapa, sempre à vista), com um contador de minutos que só desce com o dev na sala, fora da hora do almoço: o almoço (na rua ou na copa) e a noite não contam. A conta fica num atributo oculto, para não publicar um fato a cada minuto. A mão vencida sem o "se ninguém responder" faz a mente largar o pedido, como uma sessão que não chega ao fim, e o dev avisa na sala.
 
 A recusa pela cota chega à próxima sessão do pedido como um aviso: "a sua mão não subiu: … Siga sem a resposta". O fato `office.limit.reached.v1` dessa recusa entra com o registro das travas, no passo 6.

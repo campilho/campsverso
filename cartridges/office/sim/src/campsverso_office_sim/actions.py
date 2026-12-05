@@ -129,6 +129,18 @@ def doing(view: WorldView, avatar_id: str) -> EntityView | None:
     )
 
 
+HAND_OPEN = "hand_open"  # o motivo da recusa com a mão levantada (o M29)
+
+
+def waiting(entity: EntityView) -> Rejection | None:
+    """O pedido com a mão levantada (o M29, `hands.py`): o dev não trabalha nele nem o entrega até
+    a resposta, ou até a mão vencer."""
+    if entity.attributes.get("mao") is None:
+        return None
+    number = entity.attributes["numero"]
+    return Rejection(HAND_OPEN, f"a sua mão está levantada no pedido {number}: espere a resposta")
+
+
 def total_seconds(view: WorldView, entity: EntityView) -> int:
     """O trabalho simulado do pedido, pelo tamanho (no M23, o dev-script; ADR-0078, decisão 11)."""
     sizes = cast(Mapping[str, Any], section(view, "ticket")["sizes"])
@@ -448,6 +460,9 @@ class Work(OfficeAction):
         mine = doing(ctx.view, ctx.avatar_id)
         if mine is None:
             return Rejection("no_ticket", "pegue um pedido no quadro antes")
+        hand = waiting(mine)
+        if hand is not None:
+            return hand
         if self._left(ctx, mine) <= 0:
             return Rejection("done", "o trabalho deste pedido acabou: entregue")
         return None
@@ -508,6 +523,9 @@ class Deliver(OfficeAction):
         mine = doing(ctx.view, ctx.avatar_id)
         if mine is None:
             return Rejection("no_ticket", "não há pedido em andamento")
+        hand = waiting(mine)
+        if hand is not None:
+            return hand
         if _patch(ctx.params.get("patch")) is not None:
             return None  # quem entrega um patch da oficina não precisa do tempo simulado (ADR-0080)
         if int(cast(int, mine.attributes.get("trabalho", 0))) < total_seconds(ctx.view, mine):

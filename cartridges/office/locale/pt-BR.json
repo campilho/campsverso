@@ -22,7 +22,8 @@
     "tv": "TV",
     "sofa": "sofá",
     "puff": "pufe",
-    "light_switch": "interruptor"
+    "light_switch": "interruptor",
+    "hand": "mão levantada"
   },
   "attributes": {
     "estado": "estado",
@@ -51,7 +52,9 @@
     "videogame": "Jogando videogame",
     "light_on": "Acendendo a luz",
     "light_off": "Apagando a luz",
-    "go_home": "Indo para casa"
+    "go_home": "Indo para casa",
+    "raise_hand": "Levantando a mão",
+    "answer_hand": "Respondendo a mão"
   },
   "choices": {
     "hands": {

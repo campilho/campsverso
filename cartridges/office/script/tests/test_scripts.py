@@ -247,6 +247,20 @@ def test_o_dev_avisa_que_vai_almocar_uma_vez_nos_minutos_antes() -> None:
     }  # sem o gerente, para a sala
 
 
+def test_com_a_mao_levantada_o_dev_nao_trabalha_nem_pega_outro_pedido() -> None:
+    """A mão fica no pedido (o M29, o adendo de 5/dez da ADR-0098): a rotina, até a resposta."""
+    dev = _dev()
+    dev.announced.add("pedido-001")  # o aviso do pedido que pegou já foi
+    waiting = _ticket(1, "fazendo", "camps", trabalho=120)
+    waiting["attributes"]["mao"] = "mao-001"
+    tickets = [waiting, _ticket(2, "a_fazer")]
+    proposal = dev.decide(_view(at=(4, 5), tickets=tickets))
+    assert proposal["action"] == "wait"
+    assert proposal["params"] == {"seconds": 60}
+    waiting["attributes"]["mao"] = None  # respondida: volta ao trabalho
+    assert dev.decide(_view(at=(4, 5), tickets=tickets))["action"] == "work"
+
+
 def test_sem_pedido_o_dev_espera_na_mesa() -> None:
     proposal = _dev().decide(_view(at=(4, 5)))
     assert proposal["action"] == "wait"

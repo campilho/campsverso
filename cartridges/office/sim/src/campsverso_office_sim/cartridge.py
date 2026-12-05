@@ -19,6 +19,7 @@ from campsverso_cartridge_api import (
 from campsverso_office_sim import config
 from campsverso_office_sim.actions import ALL_ACTIONS
 from campsverso_office_sim.commands import COMMANDS
+from campsverso_office_sim.hands import HAND_ACTIONS, HAND_SYSTEM
 from campsverso_office_sim.systems import build_systems
 
 INTERRUPTS = ("never", "cancel", "partial")
@@ -58,6 +59,7 @@ def _kinds() -> tuple[KindDef, ...]:
         KindDef(config.PROJECTION_SCREEN),  # na parede do fundo, como o quadro
         KindDef(config.FLIPCHART, blocking=True),
         KindDef(config.LAMP_TABLE, blocking=True),
+        KindDef(config.HAND),  # a mão levantada (o M29): sem lugar no mapa, como uma ficha solta
     )
 
 
@@ -132,11 +134,11 @@ class OfficeCartridge:
         world.merge_data(config.NAMESPACE, data)
         for kind in _kinds():
             world.define_kind(kind)
-        for action in ALL_ACTIONS:
+        for action in (*ALL_ACTIONS, *HAND_ACTIONS):
             if data["actions"][action.name].get("interrupt") not in INTERRUPTS:  # ADR-0052
                 raise ValueError(f"office.yaml: {action.name} precisa de interrupt em {INTERRUPTS}")
             world.add_action(action)
-        for system in build_systems(data):
+        for system in (*build_systems(data), HAND_SYSTEM):
             world.add_system(system)
         for command in COMMANDS:  # o que vem de fora: o PR do dev (ADR-0083, ADR-0084)
             world.add_command(command)
