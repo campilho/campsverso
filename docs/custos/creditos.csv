@@ -17,6 +17,6 @@ data,provedor,movimento,usd,brl,iof_brl,saldo_usd,nota
 2026-11-22,OpenRouter,saldo,,,,69.67,"informado pelo usuário em 22/nov, à noite, antes do M27"
 2026-11-22,Anthropic,saldo,,,,72.97,"na Claude Platform, informado pelo usuário em 22/nov, à noite, depois do M26 e do bloco das telas"
 2026-11-28,OpenRouter,saldo,,,,-0.04,"informado pelo usuário: zerou no laço de 24/nov (US$ 30,4 do GPT-6.2 Astra no painel); o 69,67 de 22/nov era, ao que tudo indica, o que restava do limite semanal da chave (100), e não o saldo"
-2026-11-28,OpenRouter,compra,50.00,,,49.96,"a recarga da tarde, depois do laço; a data é a do histórico da OpenRouter; o valor no cartão ainda não foi informado"
+2026-11-28,OpenRouter,compra,50.00,326.67,11.05,49.96,"a recarga da tarde, depois do laço; a data é a do histórico da OpenRouter; o valor no cartão informado pelo usuário em 5/dez"
 2026-12-04,Anthropic,saldo,,,,18.07,"na Claude Platform, informado pelo usuário em 4/dez, no fechamento do M28; o saldo é dividido com outro projeto do usuário, com outra chave, desde 14/nov: nos últimos 30 dias, o Console marca US$ 80,98 na chave do Campsverso e US$ 98,40 na do outro projeto"
 2026-12-04,OpenRouter,saldo,,,,48.88,"informado pelo usuário em 4/dez, no fechamento do M28"

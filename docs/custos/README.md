@@ -106,15 +106,15 @@ dólares comprados (na OpenRouter, a taxa da compra entra no real).
 | 2026-11-22 | OpenRouter | saldo |  |  |  | 69.67 | informado pelo usuário em 22/nov, à noite, antes do M27 |
 | 2026-11-22 | Anthropic | saldo |  |  |  | 72.97 | na Claude Platform, informado pelo usuário em 22/nov, à noite, depois do M26 e do bloco das telas |
 | 2026-11-28 | OpenRouter | saldo |  |  |  | -0.04 | informado pelo usuário: zerou no laço de 24/nov (US$ 30,4 do GPT-6.2 Astra no painel); o 69,67 de 22/nov era, ao que tudo indica, o que restava do limite semanal da chave (100), e não o saldo |
-| 2026-11-28 | OpenRouter | compra | 50.00 |  |  | 49.96 | a recarga da tarde, depois do laço; a data é a do histórico da OpenRouter; o valor no cartão ainda não foi informado |
+| 2026-11-28 | OpenRouter | compra | 50.00 | 326.67 | 11.05 | 49.96 | a recarga da tarde, depois do laço; a data é a do histórico da OpenRouter; o valor no cartão informado pelo usuário em 5/dez |
 | 2026-12-04 | Anthropic | saldo |  |  |  | 18.07 | na Claude Platform, informado pelo usuário em 4/dez, no fechamento do M28; o saldo é dividido com outro projeto do usuário, com outra chave, desde 14/nov: nos últimos 30 dias, o Console marca US$ 80,98 na chave do Campsverso e US$ 98,40 na do outro projeto |
 | 2026-12-04 | OpenRouter | saldo |  |  |  | 48.88 | informado pelo usuário em 4/dez, no fechamento do M28 |
 
 | Provedor | Entrou (US$) | No cartão (R$) | IOF devolvido (R$) | Líquido (R$) | R$ por US$ | Último saldo (US$) | Gasto (US$) |
 |---|---|---|---|---|---|---|---|
 | Anthropic | 380,00 | 1.055,25 | 35,68 | 1.019,57 | 5,66 | 18,07 | 361,93 |
-| OpenRouter | 150,00 | 604,30 (faltam 1) | 20,42 | 583,88 | 5,84 | 48,88 | 101,12 |
-| Total | 530,00 | 1.659,55 (faltam 1) | 56,10 | 1.603,45 | 5,73 | 66,95 | 463,05 |
+| OpenRouter | 150,00 | 930,97 | 31,47 | 899,50 | 6,00 | 48,88 | 101,12 |
+| Total | 530,00 | 1.986,22 | 67,15 | 1.919,07 | 5,82 | 66,95 | 463,05 |
 
 A assinatura do plano, que paga o Claude Code e fica fora da conta da API: 2 pagamentos,
 R$ 1.177,59 no cartão, R$ 39,85 de IOF devolvido, R$ 1.137,74 líquidos.
