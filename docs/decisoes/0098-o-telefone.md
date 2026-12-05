@@ -108,3 +108,21 @@ O passo 2 do plano (a porta, o adaptador do Telegram e o falso, com o pareamento
 **O pareamento é um código de 8 letras e números sem os que se confundem** (sem 0, O, 1 e I), com cerca de 10¹² combinações. Ele vale 10 minutos e uma vez só, e 5 chutes errados o queimam. O `/start` sem código, o botão "Começar" do Telegram, não conta como chute. A comparação é em tempo constante.
 
 **O relógio de São Paulo é o `-03:00` fixo,** como no resto do escritório: o Brasil não tem horário de verão desde 2019. Se ele voltar, a troca fica num lugar só.
+
+## Adendo (5/dez): a central
+
+O passo 3 do plano (a central sob o supervisor, com o robô `telefone` antes de mandar) acertou sete pontos.
+
+**A resposta do telefone é um comando de fora, `campsverso.cmd.office.hand.answer.v1`.** A central não é o controlador de nenhum avatar, então não propõe a ação `answer_hand`. Ela manda um comando do cartucho, como o vigia do GitHub manda o relato do PR: a mão, e a opção do botão ou o texto que o usuário escreveu citando a pergunta. O kernel confere como confere a resposta da tela (a mão aberta, a opção entre as dela, o texto no limite) e responde em nome do gerente do elenco, com o canal `phone`. A recusa sai no `world.command.rejected`, e o replay refaz o comando sem perguntar ao telefone. O produtor novo dos contratos é `phone`.
+
+**A central lê só os fatos das mãos,** em `world`, com um consumidor durável (`phone-<mundo>-hands`). Ao subir, ela alcança o stream antes de mandar a primeira mensagem: uma mão levantada e respondida enquanto ela estava fora entra e sai da fila sem tocar o celular. A mão respondida na tela, ou vencida, cancela a mensagem que ainda não saiu, ou tira os botões da que saiu; um toque atrasado o kernel recusa.
+
+**O robô `telefone` desta versão confere cada mão antes da fila.** Ele roda como um processo, com o Python da pasta e um ambiente mínimo (o caminho, uma casa vazia e a língua): nenhum segredo do `.env` chega a ele, e as ferramentas continuam fora do sistema. A mão recusada fica só na tela, e o registro guarda o motivo, sem o texto.
+
+**A mensagem** é "<nome> pergunta no pedido <n>:", a pergunta e "Se ninguém responder:" com o plano do dev, em até 1.000 caracteres, a régua do robô: o plano encurta primeiro, e a pergunta guarda 600. Os botões levam `mao-NNN:<opção>`. O nome vem do `codehost.names` do mundo, e a seção `phone` pode trocar algum. O link do PR fica para quando o fato da mão o trouxer: a central não lê o estado do mundo.
+
+**Até a tela mostrar o código (o passo 7),** ele fica num arquivo só do dono, `<dados>/phone/<mundo>/pareamento.txt`, trocado quando vence e apagado no pareamento. O código nunca vai ao registro.
+
+**Só uma central lê o bot.** Ela roda só na pilha viva do supervisor, e não na fumaça, no Procfile nem no sandbox: duas centrais com o mesmo token roubariam as respostas uma da outra. O mundo liga a linha pela seção `phone` (só o mundo 04, por enquanto), e sem o `TELEGRAM_BOT_TOKEN` a central só espera. O usuário `phone` do NATS publica só o comando da resposta e lê `world`; não lê `agent` nem `internal`, e não publica fatos.
+
+**Ficam para os passos seguintes:** a lista de quem telefona (`phone.callers`), que entra com o gerente-telefonista (passo 4), e os fatos da linha (`phone.sent`, `phone.received`, `phone.fuse`), que entram com os alarmes e o registro das travas (passos 5 e 6). Por enquanto, a central conta o que faz no registro dela.
