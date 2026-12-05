@@ -290,6 +290,14 @@ O pedido de 29/11: a tela de setup, para quem baixa o Campsverso do GitHub e que
   O setup entra depois do fechamento da v0.4, provavelmente na v0.5.
 
 - **A revisão de 05/12:** o instalador mais enxuto, em 8 passos. Os passos sem artigo, a Conta no lugar do dono (o papel vira proprietário), o Escritório com o expediente e os feriados (sem o id, a semente e o relógio), os Modelos com o interruptor e o Google, o Orçamento sem o revisor e a Revisão só com o resumo. O Elenco escolhe entre os personagens prontos: o editor fica só na página 12, para uma versão depois. O simulador do caminho feliz, para mostrar, é [setup/simulador-instalador.html](setup/simulador-instalador.html): um arquivo só, sem rede, com a instalação animada.
+- **O editor revisto (05/12, página 12, para o instalador 2.0):**
+  - as abas e os grupos sem artigo, e "Salvar" no rodapé;
+  - um card "em breve" no fim de cada lista;
+  - o cabelo sem o coque dos três lados;
+  - o Trabalho com a Mente e as Mãos lado a lado, sem a mesa, o horário e o "vem quando o gerente entra";
+  - a Prévia leve: a sala, os chips e as dez animações.
+
+  A demonstração que funciona é [setup/demo-editor-personagens.html](setup/demo-editor-personagens.html): o motor de arte redesenha a pessoa a cada escolha. Nada é salvo.
 
 ## O editor de mapas (05/12)
 

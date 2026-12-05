@@ -42,13 +42,13 @@ O usuário pediu o instalador mais simples, antes de começar a v0.5:
 - **O editor de personagens sai da página 11:** fica só na página 12. Uma primeira versão do instalador pode vir sem ele.
 - **Os erros:** a requisição, a chave recusada (com o interruptor e o Google) e a instalação parada seguem as mudanças.
 
-Onde as tabelas abaixo disserem outra coisa, vale esta lista. A página 12, o editor em detalhe, ainda mostra o horário próprio do dev na aba O trabalho: sai quando o editor for revisto.
+Onde as tabelas abaixo disserem outra coisa, vale esta lista. O editor de personagens, na página 12, foi revisto no mesmo dia, para o instalador 2.0 (§4).
 
 ## Onde ver
 
 - **O canvas:**
   - a página 11, "o setup do escritório", com 20 quadros: o instalador inteiro, os erros, o convite e o painel (o acesso, o elenco, o mundo novo e o mundo);
-  - a página 12, "o editor de personagens", com 8 quadros: o editor em detalhe;
+  - a página 12, "o editor de personagens (instalador 2.0)", com 8 quadros: o editor em detalhe;
   - a página 13, "a biblioteca de avatares, rodada 2", com 3 quadros: seis pessoas de amostra, o catálogo inteiro e a conferência.
 - **As imagens:** [setup/](setup/), com um `.webp` por quadro:
   - de `00-mapa` a `19-erro-instalando`, o setup (sem os números 07 a 09, que saíram em 05/12; o `03-dono` é a Conta);
@@ -56,6 +56,7 @@ Onde as tabelas abaixo disserem outra coisa, vale esta lista. A página 12, o ed
   - de `20-editor-mapa` a `27-editor-previa`, o editor;
   - de `40-biblioteca-elenco` a `42-biblioteca-conferencia`, a biblioteca.
 - **O simulador:** [setup/simulador-instalador.html](setup/simulador-instalador.html), o caminho feliz clicável: a capa, os 8 passos, o Instalando com a barra de 0 a 100% e o log verde, o Pronto, o escritório, o login, o painel (acesso, elenco, mundo novo, mundo) e o convite. Nada é instalado; as setas e o roteiro no canto navegam.
+- **A demonstração do editor:** [setup/demo-editor-personagens.html](setup/demo-editor-personagens.html), o editor de personagens funcionando: cada escolha redesenha a pessoa. Nada é salvo (§4).
 - **As peças novas de avatar:** estão em [escritorio-arte/escritorio-arte.html](escritorio-arte/escritorio-arte.html).
   - Os arquivos do motor são `04-personagens.js` e `04b-retratos.js`, mais as amostras do editor em `08-setup.js`.
   - Chame `window.amostrasSetup()` para ver todas.
@@ -142,88 +143,82 @@ As peças estão em `ui/gerador/setup.py` da sessão de arte, como funções peq
 
 ## 4. O editor de personagens
 
-O detalhe está na página 12 do canvas. O editor abre:
-- do passo 5, em "+ Novo personagem" e em "Editar";
-- do painel, em O elenco;
+**Entra no instalador 2.0.** A primeira versão do instalador escolhe entre os personagens prontos (o passo 5); o editor vem depois. O detalhe está na página 12 do canvas, revista em 05/12. A demonstração que funciona é [setup/demo-editor-personagens.html](setup/demo-editor-personagens.html).
+
+O editor abre:
+- no instalador 2.0, em Elenco: "+ Novo personagem", ou "Editar" no cartão de alguém do catálogo;
+- no painel, em Elenco;
 - ao duplicar alguém do elenco ou importar uma receita `.json`.
 
-É uma janela de 1300 px com quatro abas. A personagem de exemplo é a Bia (`RECEITA_BIA` em `08-setup.js`).
+É uma janela de 1300 px com quatro abas: **Quem é, Aparência, Trabalho e Prévia**, sem artigo, como no instalador. A personagem de exemplo é a Bia (`RECEITA_BIA` em `08-setup.js`). O rodapé tem "Exportar a receita", "Cancelar" e **"Salvar"**.
+
+**O editor cria a pessoa; onde ela fica é do escritório.** A mesa se escolhe no instalador e no painel. O horário é o expediente do escritório (o passo 3), e vir quando o gerente entra é a regra padrão.
 
 ### Quem é
 
 São três colunas:
 1. **A identidade:**
-   - o nome e a idade;
-   - o id, com o selo "fixo depois de guardar": é a pasta, o ramo dos PRs e o nome da folha;
-   - como se refere a ela (o pronome);
-   - de onde vem;
-   - o papel;
-   - o jeito em três palavras (etiquetas).
+   - Nome e Idade;
+   - Id, com o selo "fixo depois de salvar": é a pasta, o ramo dos PRs e o nome da folha;
+   - Pronome;
+   - De onde vem;
+   - Papel;
+   - Jeito, em três palavras (etiquetas).
 2. **A história:**
    - um papel pautado com letra de mão (Patrick Hand) e o contador "N / 2.000";
    - quatro guias que inserem um começo de parágrafo: como trabalha, do que gosta, como fala, uma mania;
    - o aviso: nada de regra do mundo nem dica de regra oculta (princípio 5).
-3. **O cartão da mente:** a prévia do `bia.md` em mono. O começo e o fim vêm do escritório (a sala, o gerente, a mesa, a mente e as mãos); o meio é o jeito e a história.
+3. **O cartão da mente:** a prévia do `bia.md` em mono. O começo e o fim vêm do escritório (a sala, o gerente, a mente e as mãos); o meio é o jeito e a história.
 
 Do gerente e do vigia, o editor muda só o nome e a aparência.
 
-### A aparência
+### Aparência
 
-O editor tem quatro partes:
-- **o palco, à esquerda:**
+- **O palco, à esquerda:**
   - a pessoa andando em 3x sobre o carpete, com as quatro direções;
   - o retrato 40 × 40;
   - Girar e Sortear: Sortear muda só a aparência;
   - Desfazer e Refazer.
-- **o menu dos quatro grupos;**
-- **o grupo aberto;**
-- **o selo "novo",** que marca as peças desta rodada, e os tracejados, que mostram o que vem na rodada 2.
+- **O menu dos grupos:** Corpo e rosto, Cabelo, Roupa, Sapatos e acessórios.
+- **O selo "novo":** marca as peças desenhadas nas rodadas da biblioteca. Vale nas próximas rodadas: peça nova, selo novo.
+- **"Em breve, mais opções":** toda lista de peças termina num card tracejado, e toda paleta, num quadradinho tracejado.
 
 | Grupo | O que tem |
 |---|---|
-| **O corpo e o rosto** | a pele em quatro tons (clara, média, morena, escura), mostrada no retrato; o corpo, reto agora e com cintura na rodada 2; a altura, média agora e baixa ou alta na rodada 2; o rosto: sem barba, barba, bigode, cavanhaque e cílios; a boca (natural, vermelha, vinho); a barba grisalha, que só vale com barba. A barba e as sobrancelhas seguem a cor do cabelo. |
-| **O cabelo** | os dez penteados em duas linhas; a cor em sete tons com nome (preto, castanho, ruivo, loiro, grisalho, vermelho, azul); o penteado escolhido de frente, de lado e de costas. O boné fica nos acessórios e cobre o penteado. Na rodada 2: cacheado, tranças, rabo baixo, chanel, moicano, coque baixo. |
-| **A roupa** | a roupa de cima (sete peças), com a cor (oito tons com nome) e as listras (três); a roupa de baixo (calça, saia, bermuda), com a cor e o cinto (marrom, preto, sem). O vestido usa a mesma cor em cima e embaixo e esconde a roupa de baixo e o cinto. |
-| **Os sapatos e os acessórios** | os quatro sapatos e a cor do tênis; os oito acessórios, quantos quiser; a cor de cada um que tem cor (a mochila em cinco cores, a armação dos óculos em três). Na rodada 2: chapéu, gorro, relógio, cachecol, bolsa, caneca. |
+| **Corpo e rosto** | a pele em quatro tons (clara, média, morena, escura), no retrato; a forma (reta, com cintura) e a altura (baixa, média, alta); o rosto: sem barba, barba, bigode, cavanhaque e cílios; a boca (natural, vermelha, vinho); a barba grisalha, que só vale com barba, e os cílios. A barba e as sobrancelhas seguem a cor do cabelo. |
+| **Cabelo** | os dezesseis penteados, em três linhas de seis; a cor em nove tons (preto, castanho, ruivo, loiro, grisalho, vermelho, azul, acaju, platinado). O penteado de frente, de lado e de costas saiu: o palco já mostra as quatro direções. O chapéu, o gorro e o boné ficam nos acessórios e cobrem o penteado. |
+| **Roupa** | a roupa de cima (13 peças), com a cor (oito tons) e as listras (três; no xadrez, viram a cor do xadrez); a roupa de baixo (calça, saia, bermuda, short, saia longa, jardineira), com a cor e o cinto (marrom, preto, sem). O vestido usa a mesma cor em cima e embaixo e esconde a roupa de baixo e o cinto. |
+| **Sapatos e acessórios** | os seis sapatos; os 14 acessórios, quantos quiser; embaixo, as cores do tênis, da armação dos óculos e da mochila. A armação tartaruga ainda não está no motor. |
 
-### O trabalho
+### Trabalho
 
-São quatro colunas:
-1. **A mente** (a conversa e o plano):
-   - a lista dos modelos, agrupada pela rota: os da Anthropic e os da OpenRouter;
-   - um espaço "em breve", para outros modelos e provedores da porta de modelo;
-   - o esforço;
-   - a memória, com "Ver o caderno" e "Apagar a memória", que fica desligado num dev novo.
-2. **As mãos** (quem programa):
-   - **Elas não dependem da mente.** Cada uma fala a API do próprio laboratório, com a chave dele, e tem o seu próprio modelo:
-     - o Claude Code, com Opus, Sonnet ou Fable;
-     - o Codex, com o GPT-6.2 Astra;
-     - o Antigravity, com o Gemini 4 Neon.
-   - **Nenhuma passa pela OpenRouter** (ADR-0093, decisão 2). A OpenRouter serve só às mentes de outra família e ao revisor.
-   - **Aparecem as mãos dos provedores com chave.** O exemplo tem a chave da OpenAI mas não a do Google, então o Codex está ativo e o Antigravity fica apagado, com "falta a chave".
-   - **O nosso harness** usa o modelo da mente, pela porta de modelo.
-   - **Um espaço "em breve",** para outras mãos.
-   - **O que se escolhe aqui é o padrão:** a prancheta escolhe outro em cada pedido (ADR-0093, decisão 18).
-   - **O teto por pedido,** com o do escritório como referência.
-3. **O lugar:**
-   - a mesa, na planta, com a escolhida em amarelo;
-   - o horário: o do escritório ou um próprio, com os dias e as horas;
-   - "Vem quando o gerente entra";
-   - a faixa das fichas, com uma ficha de exemplo na cor escolhida.
-4. **Testar a conversa:** uma pergunta do gerente e a resposta da mente, com "Perguntar de novo". Cada teste é uma chamada à mente.
+**Duas colunas alinhadas, com as caixas do mesmo tamanho:**
+1. **Mente** (a conversa e o plano):
+   - Claude Opus 5.5, Claude Sonnet 5.5 e Claude Fable 5.2 (Anthropic), GPT-6.2 Astra (OpenAI) e Gemini 4 Neon (Google);
+   - "em breve": outros modelos, pela porta de modelo;
+   - embaixo, o esforço e a memória.
+2. **Mãos** (quem programa):
+   - Claude Code, Codex, Antigravity e o nosso harness, cada uma com o modelo dela numa caixa;
+   - "em breve": outras mãos, pela porta das mãos;
+   - embaixo, o teto por pedido, com o do escritório como referência.
 
-### A prévia
+**As mãos não mudam a mente.** A lista das mentes vem dos provedores ligados no passo Modelos. Cada mão lista só os modelos do próprio laboratório; o nosso harness, os da porta de modelo (ADR-0093, decisão 18). Por isso a mente fica à esquerda: ela é o dev, e as mãos são a ferramenta, que a prancheta pode trocar em cada pedido.
 
-**Só a Bia está em edição.** Os outros aparecem para comparar: na sala, com o selo "Bia · editando" sobre ela; nos chips, apagados.
-- **Na sala:** a Bia digitando na mesa 4, com o gerente chegando (2x).
+**À direita:**
+- **Testar a conversa:** uma pergunta do gerente e a resposta da mente, com "Perguntar de novo". Cada teste é uma chamada à mente.
+- **A cor das fichas:** a faixa no quadro, com uma ficha de exemplo.
+
+**Saíram:** a mesa, o horário próprio e "Vem quando o gerente entra".
+
+### Prévia
+
+Ficou leve:
+- **Na sala:** a pessoa digitando na mesa dela (2x), com os outros para comparar.
 - **Nos chips:** a barra de baixo da tela, com o retrato e o selo LLM.
-- **A receita:** o `elenco/bia.json`.
-- **O que guardar cria:**
-  - `bia.json`, a receita;
-  - `bia.png`, a folha de 29 linhas;
-  - `bia-retrato.png`, parado e piscando;
-  - `bia.md`, o cartão da mente.
-- **A folha:** uma linha por animação: andar, parado, usar, sentado (as quatro direções), digitando, beber, comer, carregar e as duas do sofá. Sentada na mesa e no sofá, a mochila fica de lado.
+- **Animações:** as dez do elenco, um quadro de cada (na demonstração, andando).
+- **Uma nota:** Salvar grava a receita, a folha, o retrato e o cartão da mente; a aparência vale na hora, e um dev novo só entra num mundo novo.
+
+A receita em JSON foi para "Exportar a receita", e a folha inteira saiu da tela.
 
 ### A receita
 
@@ -231,35 +226,35 @@ A receita usa os mesmos campos de `PERSONAGENS` no motor de arte.
 
 | Grupo | Campos da receita |
 |---|---|
-| O corpo e o rosto | `pele` (a rampa de 3 cores); `barba`, `barbaGris`, `bigode`, `cavanhaque`, `cilios`, `boca` |
-| O cabelo | `penteado`, `cabelo` |
-| A roupa | `tronco`, `listras`, `camisaSocial`, `mangaDobrada`, `moletom`, `golaAlta`, `paleto` + `camisa` + `gravata`; `calca`, `saia`, `bermuda`, `cinto`, `fivela`; o vestido é `saia` com a mesma rampa do `tronco` |
-| Os sapatos e os acessórios | `sapato` (2 cores); `oculos` (`true` ou `'escuro'`), `cracha`, `fone`, `brincos` (`'argola'` ou `'ponto'`), `bone` (a rampa; com `penteado: 'bone'`), `mochila` |
-
-**As peças novas desta rodada:**
-- os penteados `coque`, `longo` (liso comprido) e `careca`;
-- a camiseta com `listras`;
-- o vestido;
-- a `bermuda`, de pé e sentada;
-- a `mochila`, que some na mesa e no sofá;
-- os óculos escuros (`oculos: 'escuro'`);
-- o boné em qualquer cor (`bone`).
-
-Todas estão desenhadas nas animações da folha da Bia e no retrato. Ainda falta conferir cada peça em todas as combinações (rodada 2).
+| Corpo e rosto | `pele` (a rampa de 3 cores); `corpo` (`'cintura'`), `altura` (`'baixa'` ou `'alta'`); `barba`, `barbaGris`, `bigode`, `cavanhaque`, `cilios`, `boca` |
+| Cabelo | `penteado`, `cabelo` |
+| Roupa | `tronco`, `listras`, `xadrez`, `camisaSocial`, `camiseta`, `regata`, `moletom`, `golaAlta`, `paleto` + `camisa` (com `jaqueta` ou `cardiga`), `avental`; `calca`, `saia`, `saiaLonga`, `bermuda` (`true` ou `'curta'`), `jardineira`, `cinto`; o vestido é `saia` com a mesma rampa do `tronco` |
+| Sapatos e acessórios | `sapato` (2 cores), `calcado` (`'bota'` ou `'chinelo'`); `oculos` (`true` ou `'escuro'`), `cracha`, `fone`, `brincos` (`'argola'`, `'ponto'` ou `'pendente'`), `bone` (com `penteado: 'bone'`), `chapeu`, `gorro`, `cachecol`, `bolsa`, `relogio`, `mochila` |
 
 ### As regras do editor e quando vale
 
 **As regras:**
-- o id é único e fica fixo depois de guardar;
-- até três devs, porque há quatro mesas e uma é a bancada;
+- o id é único e fica fixo depois de salvar;
+- o editor cria a pessoa; quantos devs e onde sentam, quem decide é o instalador ou o painel;
 - a história tem até 2.000 caracteres;
-- só aparecem as mentes e as mãos de provedores com chave.
+- só aparecem as mentes e as mãos de provedores com chave, e trocar as mãos não muda a mente.
 
 | Selo | O quê |
 |---|---|
-| `agora` | a aparência (a tela recarrega a folha), o nome, a história, a faixa das fichas, o teto por pedido, o horário |
+| `agora` | a aparência (a tela recarrega a folha), o nome, a história, a cor das fichas, o teto por pedido |
 | `reinicia` | a mente, as mãos, o esforço, a memória |
 | `mundo novo` | um dev novo, ou tirar um dev |
+
+### A demonstração
+
+[setup/demo-editor-personagens.html](setup/demo-editor-personagens.html) é um HTML só, sem rede (uns 800 KB), com o motor de arte dentro:
+- **Cada escolha redesenha a pessoa:** a pele, o rosto, o cabelo, a roupa, as cores e os acessórios mudam o palco (andando, nas quatro direções), o retrato, as miniaturas de cada grupo, a sala e as dez animações da prévia.
+- **O nome vale em toda parte:** a janela, o id, o cartão, os chips e a história.
+- **A mente e as mãos escolhidas** vão para o cartão; "Perguntar de novo" troca a resposta, gravada.
+- **Girar, Sortear, Desfazer e Refazer** funcionam; "Exportar a receita" mostra o JSON; Salvar não grava nada.
+- **A navegação:** as abas, os grupos e as setas ← →.
+
+O gerador fica no repositório de arte (`ui/gerador/demo_editor.py`): as telas são as mesmas funções dos quadros da página 12.
 
 ## 5. O login (`/entrar`)
 
