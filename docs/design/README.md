@@ -244,7 +244,7 @@ O pedido de 29/11: a tela de setup, para quem baixa o Campsverso do GitHub e que
   - depois, o mesmo conteúdo num painel, em `/configurar`;
   - o login com três papéis: o dono, o gerente e o visitante;
   - primeiro as telas; a biblioteca de avatares fica para a rodada 2.
-- **As telas:** 14 quadros na página 11 do canvas, com as imagens em [setup/](setup/):
+- **As telas:** os quadros da página 11 do canvas (20 desde 05/12), com as imagens em [setup/](setup/):
   - o mapa;
   - o login;
   - os passos do instalador;
@@ -289,7 +289,7 @@ O pedido de 29/11: a tela de setup, para quem baixa o Campsverso do GitHub e que
 
   O setup entra depois do fechamento da v0.4, provavelmente na v0.5.
 
-- **A revisão de 05/12:** o instalador mais enxuto. Os passos sem artigo, a Conta no lugar do dono (o papel vira proprietário), o Escritório sem o id, a semente e o relógio, os Modelos com o interruptor e o Google, o Expediente só com o horário e os feriados, o Orçamento sem o revisor e a Revisão só com o resumo. Uma alternativa de 8 passos leva o expediente para o Escritório.
+- **A revisão de 05/12:** o instalador mais enxuto, em 8 passos. Os passos sem artigo, a Conta no lugar do dono (o papel vira proprietário), o Escritório com o expediente e os feriados (sem o id, a semente e o relógio), os Modelos com o interruptor e o Google, o Orçamento sem o revisor e a Revisão só com o resumo. O editor de personagens fica só na página 12.
 
 ## O editor de mapas (05/12)
 

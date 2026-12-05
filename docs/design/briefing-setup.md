@@ -18,40 +18,36 @@ Pedido do usuário em 29/11: uma tela de setup para quem baixa o Campsverso do G
 ## A revisão de 05/12 (vale sobre o resto)
 
 O usuário pediu o instalador mais simples, antes de começar a v0.5:
-- **Os nomes:** os passos e as abas do painel perdem o artigo: Conta, Escritório, Modelos, Elenco, Expediente, Orçamento e código, Acesso e dados, Revisão.
+- **Oito passos:** Boas-vindas, Conta, Escritório, Modelos, Elenco, Orçamento e código, Acesso e dados, Revisão. Os nomes ficam sem artigo, no menu do instalador e nas abas do painel.
 - **Os textos:** os rótulos ficam curtos ("Nome", "Usuário", "Senha"), e as ajudas, uma linha.
 - **O passo 2:** vira **Conta**. O papel que se chamava "dono" agora é **proprietário**; o gerente e o visitante ficam.
-- **O passo 3:**
+- **O passo 3, Escritório:**
+  - junta o nome, o local, a vista, o expediente e os feriados;
   - saem o id do mundo e a semente, que são gerados sozinhos;
   - sai o relógio: é sempre 1×, e o 72× fica no painel e na demonstração;
-  - a vista da janela cresce: a cidade genérica, São Paulo (a Berrini) e "em breve".
-- **O passo 4:**
+  - a vista da janela fica pequena: São Paulo (a Berrini), a cidade genérica e "outras vistas em breve";
+  - todos os devs seguem o expediente do escritório: saem o horário de cada dev e a convocação fora do expediente.
+- **O passo 6 antigo, o Expediente, sai:** foi para o Escritório. O painel também perde a aba Expediente.
+- **O passo 4, Modelos:**
   - cada provedor tem um interruptor; desligado, mostra só o nome;
   - o Google entra como os outros (Gemini, com o Antigravity CLI);
   - menos texto.
-- **O passo 5:** menos texto.
-- **O passo 6:**
-  - sobram o expediente e os feriados;
-  - todos os devs seguem o horário do escritório;
-  - saem o horário de cada dev e a convocação fora do expediente.
-- **A alternativa de 8 passos:**
-  - sem o passo 6: o expediente e os feriados vão para o passo 3, Escritório;
-  - a vista da janela fica pequena;
-  - está no quadro `Setup3Alt` e em [setup/04b-escritorio-8-passos.webp](setup/04b-escritorio-8-passos.webp).
-- **O passo 7:** sai o revisor dos PRs, que depende dos provedores do passo 4.
-- **O passo 9:** só o resumo, uma linha por passo; saem os cartões do que vai ser criado e do fim.
-- **Os erros:** a requisição, a chave recusada (agora com o interruptor e o Google) e a instalação parada seguem as mudanças.
+- **O passo 5, Elenco:** menos texto.
+- **O passo 6, Orçamento e código:** sai o revisor dos PRs, que depende dos provedores do passo 4.
+- **O passo 8, Revisão:** só o resumo, uma linha por passo; saem os cartões do que vai ser criado e do fim.
+- **O editor de personagens sai da página 11:** fica só na página 12. Uma primeira versão do instalador pode vir sem ele.
+- **Os erros:** a requisição, a chave recusada (com o interruptor e o Google) e a instalação parada seguem as mudanças.
 
 Onde as tabelas abaixo disserem outra coisa, vale esta lista. A página 12, o editor em detalhe, ainda mostra o horário próprio do dev na aba O trabalho: sai quando o editor for revisto.
 
 ## Onde ver
 
 - **O canvas:**
-  - a página 11, "o setup do escritório", com 23 quadros: o instalador inteiro, os erros, o convite e o painel (o acesso, o elenco, o mundo novo e o mundo);
+  - a página 11, "o setup do escritório", com 20 quadros: o instalador inteiro, os erros, o convite e o painel (o acesso, o elenco, o mundo novo e o mundo);
   - a página 12, "o editor de personagens", com 8 quadros: o editor em detalhe;
   - a página 13, "a biblioteca de avatares, rodada 2", com 3 quadros: seis pessoas de amostra, o catálogo inteiro e a conferência.
 - **As imagens:** [setup/](setup/), com um `.webp` por quadro:
-  - de `00-mapa` a `19-erro-instalando`, o setup;
+  - de `00-mapa` a `19-erro-instalando`, o setup (sem os números 07 a 09, que saíram em 05/12; o `03-dono` é a Conta);
   - de `30-painel-elenco` a `32-painel-mundo`, o painel;
   - de `20-editor-mapa` a `27-editor-previa`, o editor;
   - de `40-biblioteca-elenco` a `42-biblioteca-conferencia`, a biblioteca.
@@ -72,7 +68,7 @@ Onde as tabelas abaixo disserem outra coisa, vale esta lista. A página 12, o ed
 
 **O fluxo da primeira vez:**
 1. `make escritorio` sobe sem conta de proprietário.
-2. O gateway serve `/instalar` e passa pelos 9 passos.
+2. O gateway serve `/instalar` e passa pelos 8 passos.
 3. A tela "Instalando" grava, baixa, desenha os personagens e sobe o mundo.
 4. A tela "Pronto" mostra os três endereços e abre o escritório.
 
@@ -97,11 +93,11 @@ Onde as tabelas abaixo disserem outra coisa, vale esta lista. A página 12, o ed
 - **A janela:** 1160 × 740, com a barra listrada "Instalação do Campsverso". Ela tem três partes:
   - **à esquerda (300 px, no marinho `#2c3961`):**
     - a imagem pixel do passo (288 × 216), um recorte do escritório em 2x;
-    - a lista dos 9 passos: feito ✓ em verde, o atual ▶ em amarelo, os próximos numerados;
+    - a lista dos 8 passos: feito ✓ em verde, o atual ▶ em amarelo, os próximos numerados;
     - embaixo, às vezes, uma caixa de dica.
-  - **à direita:** "Passo N de 9", o título em Pixelify 26, uma frase e o conteúdo em seções creme.
+  - **à direita:** "Passo N de 8", o título em Pixelify 26, uma frase e o conteúdo em seções creme.
   - **o rodapé:**
-    - a régua de 9 células;
+    - a régua de 8 células;
     - "Muda depois em /configurar";
     - Cancelar, ‹ Voltar e Avançar › (o amarelo).
 
@@ -119,14 +115,13 @@ As peças estão em `ui/gerador/setup.py` da sessão de arte, como funções peq
 | # | Passo | Os campos | Onde vai (hoje) |
 |---|---|---|---|
 | 1 | **Boas-vindas** | a verificação dos requisitos (Python 3.14, uv, Node 24 e pnpm, git, nats-server, a porta 8765, o disco, o computador acordado); a língua; o aceite das licenças | a conferência pode ser um `make setup` em modo de conferência |
-| 2 | **O proprietário** | o nome, o usuário, o e-mail (opcional), a senha duas vezes, a força; "Eu também sou o gerente" | a conta, nova (§9) |
-| 3 | **O escritório** | o nome do escritório; o id do mundo (sai do nome); a semente; a cidade e o país; o fuso; a vista da janela (São Paulo agora, outras cidades depois); o relógio (1× ou 72×) | `worldid`, `seed`, `clock.scale`, `clock.anchor`; o fuso e o nome são novos |
-| 4 | **Os modelos** | um cartão por provedor: a chave, "Testar", os modelos marcados e as mãos, com "Instalar" na versão fixada. São quatro: Anthropic (Claude Code), OpenAI (Codex CLI), Google (Antigravity CLI) e OpenRouter (as mentes de outra família e o revisor). Há ainda um "Outro provedor" tracejado, para os que vierem. | as chaves vão para o `.env` (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`); os modelos, para os `systems`; as mãos, para a instalação fixada do `Makefile` (ADR-0093, decisão 6) |
-| 5 | **O elenco** | "Começar com": o elenco do Campsverso ou o meu; as quatro mesas sobre a planta; um cartão por pessoa (a mente, as mãos, a mesa) com Editar; "+ Novo personagem" abre o editor (§4); a dica com as regras do elenco | o `cast` do cenário e `minds.<dev>` do mundo (`model`, `hands`, `hands_model`, `effort`, `memory`) |
-| 6 | **O expediente** | uma grade 2 × 2 de cartões do mesmo tamanho. Em cima: o expediente do escritório (os dias, o horário, o almoço e onde, a luz) e os horários de cada dev, por cima do expediente. Embaixo: fora do expediente (a convocação, a janela, a chegada e o teto) e os feriados (o calendário do mês com a legenda, o próximo, importar os nacionais, os de SP e os do escritório). A lista completa dos feriados fica no painel. | `office.schedule.*`, `lights.acende`/`apaga`, `on_call.*`, `holidays`; o horário por dev é novo (`cast[].schedule`?) |
-| 7 | **O orçamento e o código** | os tetos por dia, por pedido e no total, e no teto, desligar a mente ou pausar o mundo, numa linha; onde os devs entregam (o depósito ou o PR no GitHub, com o repositório, o prefixo dos ramos, o App, a chave e o revisor), em duas colunas; "Testar o acesso". **Os robôs saíram por enquanto:** falta pensar a lista longa e o robô fora do ar. | `budget.*`, `workshop`, `codehost.*` |
-| 8 | **O acesso e os dados** | uma grade 2 × 2. O endereço: só este computador ou a rede local, e a porta, com o selo "livre". Quem pode ver: assistir sem senha e mostrar o quadro aos visitantes. O computador: mantê-lo acordado e atualizar ao mesclar um PR. Os dados: o backup diário, para onde e quantos guardar; o arquivo dos mundos nunca é apagado. O telefone do dev (M29) fica na dica, como "em breve". | novo |
-| 9 | **A revisão** | à esquerda, o que você escolheu: uma linha por passo, com "Alterar", que volta ao passo e depois traz de volta. À direita, o que vai ser criado: a conta do proprietário, o `.env`, o mundo e a semente, os downloads com o sha256 e as peças da Bia. Embaixo, "Abrir o escritório" no fim. O botão do rodapé vira "Instalar ›". | — |
+| 2 | **Conta** | o nome, o usuário, o e-mail (opcional), a senha e repetir a senha, a força; "Também sou o gerente"; a tabela dos papéis (proprietário, gerente, visitante) | a conta, nova (§9) |
+| 3 | **Escritório** | o nome; a cidade, o país e o fuso; a vista da janela, pequena (São Paulo, a cidade, outras em breve); o expediente (os dias, o horário, o almoço e onde, as luzes), que vale para todos os devs; os feriados (o calendário do mês, a legenda, o próximo, importar o ano, os de SP). O id do mundo e a semente são gerados sozinhos; o relógio é sempre 1×. | o nome e o fuso são novos; `office.schedule.*`, `lights.*`, `holidays`; `worldid` e `seed` automáticos; `clock.scale: 1` |
+| 4 | **Modelos** | um cartão por provedor, com o interruptor: desligado, só o nome; ligado, a chave com "Testar", os modelos marcados e as mãos com "Instalar". Anthropic (Claude Code), OpenAI (Codex CLI), Google (Gemini, com o Antigravity CLI) e OpenRouter (outras famílias); "Outro provedor", em breve. Basta um ligado. | as chaves vão para o `.env` (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`); os modelos, para os `systems`; as mãos, para a instalação fixada do `Makefile` (ADR-0093, decisão 6) |
+| 5 | **Elenco** | "Começar com": o do Campsverso ou o meu; as quatro mesas sobre a planta; um cartão por pessoa (a mente, as mãos, a mesa); "+ Novo personagem" | o `cast` do cenário e `minds.<dev>` do mundo (`model`, `hands`, `hands_model`, `effort`, `memory`) |
+| 6 | **Orçamento e código** | os tetos por dia, por pedido e no total, e o que fazer no teto (desligar a mente ou pausar o mundo); as entregas: só este computador ou PR no GitHub, com o repositório, o prefixo dos ramos, o App, a chave e "Testar acesso" | `budget.*`, `codehost.*` |
+| 7 | **Acesso e dados** | uma grade 2 × 2: o endereço (só este computador ou a rede local) e a porta; os visitantes (assistir sem senha, mostrar o quadro); o computador (manter ligado, atualizar ao mesclar um PR); os dados (o backup diário, a pasta, quantos guardar) | novo |
+| 8 | **Revisão** | o resumo: uma linha por passo, com "Alterar". O botão do rodapé vira "Instalar ›". | — |
 | — | **Instalando** | a barra listrada que anda; o terminal verde (VT323) com o log, um ✓ por etapa; "Pode fechar a janela: a instalação continua" | — |
 | — | **Pronto** | a planta em 1x; os três endereços com Copiar (o escritório, `/configurar` e o da rede local); Abrir o escritório | — |
 
@@ -398,7 +393,7 @@ Feita e conferida. As peças estão no motor de arte (`04-personagens.js`, `04b-
 
 ## 10. Os próximos passos do desenho
 
-1. **O instalador está fechado** (29/11): os 9 passos, a revisão, o "Instalando" e o "Pronto", os três erros e o convite.
+1. **O instalador está fechado** (29/11; 8 passos desde 05/12): a revisão, o "Instalando" e o "Pronto", os três erros e o convite.
 2. **O painel está fechado nas abas que pedem desenho próprio** (29/11): O acesso e os usuários, O elenco (com a confirmação do mundo novo) e O mundo.
 3. **A biblioteca de avatares, rodada 2, está feita** (29/11).
 
