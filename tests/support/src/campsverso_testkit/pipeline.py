@@ -94,13 +94,17 @@ WORLDS: dict[str, tuple[str, str, str, str]] = {
 type ControllerKind = Literal["script", "replay", "none", "llm"]
 
 
-def _helper(script: str, avatar: str, extra: Mapping[str, Any] | None) -> Controller:
-    """O script de um ajudante, com as chaves de `extra` por cima da configuração dele."""
-    controller = load_controller(script, avatar)
+def _configured(controller: Controller, extra: Mapping[str, Any] | None) -> Controller:
+    """O script com as chaves de `extra` por cima da configuração dele."""
     if not extra:
         return controller
-    found = cast(Any, controller)  # um script com `config` (o gerente-script)
+    found = cast(Any, controller)  # um script com `config` (o gerente-script, o dev-script)
     return cast(Controller, dataclasses.replace(found, config={**found.config, **extra}))
+
+
+def _helper(script: str, avatar: str, extra: Mapping[str, Any] | None) -> Controller:
+    """O script de um ajudante, com as chaves de `extra` por cima da configuração dele."""
+    return _configured(load_controller(script, avatar), extra)
 
 
 class DeadlockError(Exception):
@@ -137,6 +141,7 @@ class Pipeline:
         python_env: bool = False,
         computer: Computer | None = None,
         devs: Sequence[str] | None = None,
+        dev_config: Mapping[str, Any] | None = None,
     ) -> None:
         """`memory=True` dá à mente um caderno SQLite em memória (ADR-0060); `False` é o M10;
         uma porta pronta (um arquivo) serve ao teste de reinício. `cartridge` escolhe o mundo
@@ -151,7 +156,8 @@ class Pipeline:
         `helper_config` troca chaves da configuração do script de um ajudante (o roteiro do
         gerente-script). A oficina fica ao lado do repositório, ou em `workshop_root`; com
         `python_env`, cada espaço ganha o ambiente Python dele (`uv sync`, sem rede), como no
-        escritório vivo (a comparação das mãos)."""
+        escritório vivo (a comparação das mãos). `dev_config` troca chaves da configuração do
+        dev-script de todos os devs (o dev que pergunta de novo, do teste do laço do M29)."""
         worldid, default_script, default_mind, avatar = WORLDS[cartridge]
         script = script or default_script
         self.worldid, self.cartridge = worldid, cartridge
@@ -205,6 +211,8 @@ class Pipeline:
         self.guard: BudgetService | None = None
         if controller == "script":
             farmer = load_controller(script)
+            if office:
+                farmer = _configured(farmer, dev_config)
             if script_config:
                 configured = getattr(farmer, "configured", None)
                 if configured is None:
@@ -344,7 +352,7 @@ class Pipeline:
             ControllerRunner(
                 worldid,
                 dev,
-                load_controller(world_file.script, dev),
+                _configured(load_controller(world_file.script, dev), dev_config),
                 self.bus,
                 self.ids,
                 self.clock,

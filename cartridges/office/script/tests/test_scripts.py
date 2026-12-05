@@ -313,6 +313,23 @@ def test_o_dev_script_levanta_a_mao_uma_vez_e_repete_a_resposta() -> None:
     assert dev.decide(_view(at=(4, 5), tickets=[doing, hand]))["action"] == "work"
 
 
+def test_o_dev_do_teste_do_laco_pergunta_de_novo_a_cada_resposta() -> None:
+    """O dev do teste do laço (o M29): com `asks_again`, a resposta repetida e outra mão."""
+    dev = _dev()
+    dev.config = {**dev.config, "asks_again": True}
+    dev.announced.add("pedido-001")
+    doing = _ticket(1, "fazendo", "camps")
+    doing["attributes"]["descricao"] = "Recados.\nPergunta: um por dia ou um só? (um / outro)"
+    assert dev.decide(_view(at=(4, 5), tickets=[doing]))["action"] == "raise_hand"
+    hand = {
+        "entity_id": "mao-001",
+        "kind": "hand",
+        "attributes": {"pedido": "pedido-001", "estado": "respondida", "resposta": "um"},
+    }
+    assert dev.decide(_view(at=(4, 5), tickets=[doing, hand]))["action"] == "say"
+    assert dev.decide(_view(at=(4, 5), tickets=[doing, hand]))["action"] == "raise_hand"
+
+
 def test_sem_pedido_o_dev_espera_na_mesa() -> None:
     proposal = _dev().decide(_view(at=(4, 5)))
     assert proposal["action"] == "wait"
@@ -424,6 +441,22 @@ def test_o_gerente_script_escreve_o_que_venceu_e_devolve_um_de_cada_tres() -> No
     first = [_ticket(1, "entregue", "camps")]
     accepted = manager.decide(_view(me="gerente", at=(3, 2), hhmm="09:00", tickets=first))
     assert accepted["action"] == "accept_ticket"
+
+
+def test_o_gerente_script_com_a_linha_liga_a_mao_antes_do_quadro() -> None:
+    """O teste do laço e o soak com a linha (o M29): com `phones`, o gerente-script também liga."""
+    manager = staff_for_tests("gerente")
+    assert isinstance(manager, ManagerScript)
+    manager.greeted, manager.greeted_devs = 1, {"camps"}  # o bom-dia de hoje já foi
+    view = _view(me="gerente", at=(3, 2), hhmm="09:31")
+    view["entities"] += [_hand(1, ligada="gerente"), _hand(2)]
+    assert manager.decide(view)["action"] == "write_ticket"  # sem a linha, a mão fica na tela
+    manager.config = {**manager.config, "phones": True}
+    assert manager.decide(view) == {
+        "action": "phone_hand",
+        "params": {"target": "mao-002"},
+        "intent": "ligar para o celular com a mão do pedido 5",
+    }
 
 
 def test_o_gerente_script_da_bom_dia_a_cada_dev_uma_vez_por_dia() -> None:

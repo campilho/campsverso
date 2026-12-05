@@ -29,6 +29,7 @@ dev:
     # A mão levantada (o M29): o que o dev faz se ninguém responder, e a resposta, repetida.
     fallback: "Sigo por: {option}."
     answered: "Certo: {answer}."
+  asks_again: false # o dev do teste do laço (o M29) pergunta de novo a cada resposta, até a cota
 
 vigia:
   id: script/vigia
@@ -76,3 +77,4 @@ gerente:
   return_every: 3
   return_comment: "Falta o teste de aceite. Pode refazer?"
   wait_seconds: 60
+  phones: false # leva cada mão aberta ao telefone, como o telefonista (o teste do laço, o M29)

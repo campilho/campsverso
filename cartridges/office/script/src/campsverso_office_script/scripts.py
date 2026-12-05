@@ -368,7 +368,8 @@ class DevScript:
     # `WISHES`, que a mente põe aqui; a rotina anda até a coisa e faz, e o desejo some.
     wish: str | None = None
     # A mão levantada (o M29): os pedidos em que o dev já perguntou (uma vez por pedido, mesmo
-    # recusada) e as respostas que ele já repetiu na sala.
+    # recusada) e as respostas que ele já repetiu na sala. Com `asks_again` na configuração (o dev
+    # do teste do laço), ele pergunta de novo a cada resposta, até a cota do kernel o recusar.
     asked: set[str] = field(default_factory=set[str])
     heard: set[str] = field(default_factory=set[str])
 
@@ -528,6 +529,8 @@ class DevScript:
         if answered is None:
             return None
         self.heard.add(str(answered["entity_id"]))
+        if self.config.get("asks_again"):
+            self.asked.discard(ticket_id)
         line = self._line("answered").format(answer=attrs(answered).get("resposta"))
         listener = manager_id if manager_id is not None and present(view, manager_id) else None
         return say(line, listener, "dizer a resposta que recebi")
@@ -691,7 +694,9 @@ def wish_step(view: View, wish: str) -> tuple[Proposal | None, bool]:
 
 @dataclass
 class ManagerScript:
-    """O gerente-script, só para os testes e o soak (ADR-0078, decisão 17): o roteiro do dia."""
+    """O gerente-script, só para os testes e o soak (ADR-0078, decisão 17): o roteiro do dia. Com
+    `phones` na configuração (o teste do laço e o soak com a linha, o M29), leva cada mão aberta ao
+    telefone antes de tudo, como o telefonista."""
 
     config: Mapping[str, Any]
     greeted: int = 0  # o dia dos bons-dias de `greeted_devs`
@@ -723,6 +728,10 @@ class ManagerScript:
         if hello is not None:
             self.greeted_devs.add(hello)
             return say(str(self.config["greeting"]), hello, "cumprimentar o dev")
+        if self.config.get("phones"):
+            phoned = phone_next(view)
+            if phoned is not None:
+                return phoned
         board = next(iter(entities(view, "board")), None)
         if board is None:
             return wait(int(self.config["wait_seconds"]), "sem quadro")
@@ -790,6 +799,24 @@ class ManagerScript:
 MEETING_CHAIR, BOARD = "meeting_chair", "board"
 
 
+def phone_next(view: View) -> Proposal | None:
+    """A mão aberta mais antiga que ainda não foi ao telefone, para o gerente ligar, ou nada."""
+    waiting = [
+        h
+        for h in entities(view, HAND)
+        if attrs(h).get("estado") == "aberta" and not attrs(h).get("ligada")
+    ]
+    if not waiting:
+        return None
+    hand = min(waiting, key=lambda h: int(attrs(h)["numero"]))
+    number = attrs(hand)["pedido_numero"]
+    return {
+        "action": "phone_hand",
+        "params": {"target": str(hand["entity_id"])},
+        "intent": f"ligar para o celular com a mão do pedido {number}",
+    }
+
+
 @dataclass
 class TelephonistScript:
     """O gerente sem ninguém nele (o M29, ADR-0098, o passo 4): leva cada mão aberta ao telefone,
@@ -808,19 +835,9 @@ class TelephonistScript:
         return str(self.config["id"])
 
     def decide(self, view: View) -> Proposal:
-        waiting = [
-            h
-            for h in entities(view, HAND)
-            if attrs(h).get("estado") == "aberta" and not attrs(h).get("ligada")
-        ]
-        if waiting:
-            hand = min(waiting, key=lambda h: int(attrs(h)["numero"]))
-            number = attrs(hand)["pedido_numero"]
-            return {
-                "action": "phone_hand",
-                "params": {"target": str(hand["entity_id"])},
-                "intent": f"ligar para o celular com a mão do pedido {number}",
-            }
+        phoned = phone_next(view)
+        if phoned is not None:
+            return phoned
         here = position(view)
         seat = self._seat(view, here)
         if seat is not None:
