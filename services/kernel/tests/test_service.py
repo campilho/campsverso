@@ -161,3 +161,75 @@ async def test_tick_antecipado_no_modo_continuo() -> None:
     assert service.core.tick == before + 2  # dois ticks de relógio, dois ticks: nenhum a mais
     stop.set()
     await running
+
+
+async def test_o_mundo_ancorado_volta_a_hora_depois_que_o_mac_dorme() -> None:
+    """ADR-0078: o ritmo mede o tempo pelo relógio monotônico, que para com o Mac dormindo. Com a
+    pilha no ar, o mundo ancorado confere a hora a cada 30 s e salta se ficou mais de um minuto
+    para trás (5/dez: o escritório ainda na sexta às 17:09, no sábado às 11:07)."""
+    from campsverso_kernel.main import fell_behind_command
+    from campsverso_kernel.testing import START
+
+    inner = InMemoryBus()
+    clock = FakeWallClock(START)
+    core = make_core()
+    core.configure_clock("continuous", 1.0, paused=False)  # o escritório vivo anda a 1x
+    engine = Engine(core, run_version("lab", 60, {"lab": LabCartridge()}))
+    service = KernelService(
+        engine,
+        ValidatingBus(inner),
+        clock,
+        SequentialUuid7Ids(),
+        SqliteWorldStore(":memory:"),
+        MemoryBlobStore(),
+        MemoryTelemetry(),
+    )
+    await service.start()
+
+    def caught_up() -> list[Envelope]:
+        kind = "campsverso.world.clock.caught_up.v1"
+        return [m for _, m in inner.published if m["type"] == kind]
+
+    tick_ms = round(engine.core.calendar.tick_seconds * 1000)
+
+    def anchor(tick: int) -> dict[str, Any] | None:
+        return fell_behind_command("lab-01", "lab", tick, START, clock.now(), tick_ms, ids.new_id())
+
+    stop = asyncio.Event()
+    running = asyncio.create_task(ClockLoop(service, clock, anchor=anchor).run(stop))
+    await asyncio.sleep(0.1)
+    for _ in range(4):  # acordado e em dia: o ritmo leva o mundo, e nada salta
+        clock.advance(30)
+        await asyncio.sleep(0.05)
+    assert caught_up() == []
+    awake = service.core.tick
+    clock.suspend(3 * 3600)  # a tampa fechada por três horas
+    clock.advance(1)  # acordou: o ritmo só vê um segundo, e ainda não é hora de conferir
+    await asyncio.sleep(0.05)
+    assert service.core.tick == awake
+    clock.advance(30)
+    await asyncio.sleep(0.1)
+    stop.set()
+    await running
+    (jump,) = caught_up()
+    assert jump["data"]["reason"] == "fell_behind"
+    due = (3 * 3600 + 4 * 30 + 31) * 1000 // tick_ms
+    assert jump["data"]["to_tick"] == due  # a hora de verdade, e não três horas atrás
+    assert service.core.tick >= due
+
+
+def test_ate_um_minuto_de_atraso_e_o_ritmo_normal() -> None:
+    from datetime import timedelta
+
+    from campsverso_adapters import ContractValidator
+    from campsverso_kernel.main import fell_behind_command
+    from campsverso_kernel.testing import START
+
+    tick_ms = 250
+    late = START + timedelta(seconds=59)
+    assert fell_behind_command("w", "c", 0, START, late, tick_ms, ids.new_id()) is None
+    later = START + timedelta(seconds=61)
+    jump = fell_behind_command("w", "c", 0, START, later, tick_ms, ids.new_id())
+    assert jump is not None
+    assert jump["data"] == {"to_tick": 61 * 4, "reason": "fell_behind"}
+    assert list(ContractValidator().validate(jump)) == []

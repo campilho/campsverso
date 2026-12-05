@@ -87,7 +87,13 @@ def tick_of(start: datetime, now: datetime, tick_ms: int) -> int:
 
 
 def catch_up_command(
-    worldid: str, cartridge: str, tick: int, to_tick: int, now: datetime, command_id: str
+    worldid: str,
+    cartridge: str,
+    tick: int,
+    to_tick: int,
+    now: datetime,
+    command_id: str,
+    reason: str = "wall_clock",
 ) -> dict[str, Any] | None:
     """O comando que salta o relógio ancorado até agora, ou nada se o mundo já está em dia.
 
@@ -110,8 +116,32 @@ def catch_up_command(
         "actor": "kernel/relogio",
         "provenance": "simulated",
         "visibility": info.visibility,
-        "data": {"to_tick": to_tick, "reason": "wall_clock"},
+        "data": {"to_tick": to_tick, "reason": reason},
     }
+
+
+BEHIND_TOLERANCE = timedelta(seconds=60)
+
+
+def fell_behind_command(
+    worldid: str,
+    cartridge: str,
+    tick: int,
+    start: datetime,
+    now: datetime,
+    tick_ms: int,
+    command_id: str,
+) -> dict[str, Any] | None:
+    """O salto do relógio ancorado com a pilha no ar (ADR-0078), quando o mundo ficou para trás.
+
+    O ritmo mede o tempo por um relógio monotônico, que para enquanto o Mac dorme: com a tampa
+    fechada, o mundo parava junto e voltava de onde estava, horas atrás da hora de verdade (5/dez:
+    o escritório de sexta às 17:09 no sábado às 11:07). Até um minuto de atraso é o ritmo normal;
+    mais que isso, o mundo salta até agora como ao subir."""
+    due = tick_of(start, now, tick_ms)
+    if due - tick <= BEHIND_TOLERANCE // timedelta(milliseconds=tick_ms):
+        return None
+    return catch_up_command(worldid, cartridge, tick, due, now, command_id, reason="fell_behind")
 
 
 VERSION = "campsverso.cmd.world.version.record.v1"
@@ -331,7 +361,26 @@ async def run(args: argparse.Namespace) -> int:
         telemetry.info(
             "kernel.running", tick=core.tick, mode=core.mode, scale=core.scale, paused=core.paused
         )
-        await ClockLoop(service, clock, telemetry, pulse_seconds=env.pulse_seconds).run(stop)
+        top = prepared.definition.top.id
+
+        def fell_behind(tick: int) -> dict[str, Any] | None:
+            return fell_behind_command(
+                world.worldid,
+                top,
+                tick,
+                world.start,
+                clock.now(),
+                core.calendar.tick_ms,
+                Uuid7Ids().new_id(),
+            )
+
+        await ClockLoop(
+            service,
+            clock,
+            telemetry,
+            pulse_seconds=env.pulse_seconds,
+            anchor=fell_behind if world.anchor == "wall" else None,
+        ).run(stop)
         await service.stop()
         telemetry.info("kernel.stopped", tick=core.tick)
     finally:

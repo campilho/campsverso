@@ -6,6 +6,8 @@ de parede (princípio 4). O lockstep do modo máximo chega com os controladores,
 
 import asyncio
 import contextlib
+from collections.abc import Callable, Mapping
+from typing import Any
 
 from campsverso_kernel.pacer import RealTimePacer
 from campsverso_kernel.service import KernelService
@@ -15,6 +17,12 @@ _MAX_BATCH = 60  # ticks por volta no modo máximo, antes de ceder o laço a que
 _MAX_BEHIND = 600  # no contínuo, ticks a mais numa volta só (depois de uma pausa do processo)
 _IDLE_SECONDS = 0.05
 _WARN_EVERY = 10.0  # segundos de espera no lockstep entre um aviso e outro (ADR-0047)
+_ANCHOR_SECONDS = 30.0  # de quanto em quanto tempo o relógio ancorado confere a hora de verdade
+
+# O salto de um mundo ancorado no real (ADR-0078) que ficou para trás: recebe o tick de agora e
+# devolve o comando do salto, ou nada se o mundo está em dia. Quem lê o relógio de parede é a raiz
+# de composição, que monta a função; o laço só a chama (princípio 4).
+Anchor = Callable[[int], Mapping[str, Any] | None]
 
 
 async def _wait(stop: asyncio.Event, seconds: float) -> None:
@@ -39,18 +47,39 @@ class ClockLoop:
         telemetry: Telemetry | None = None,
         *,
         pulse_seconds: float = 0.0,  # 0: sem pulso (ADR-0051)
+        anchor: Anchor | None = None,
     ) -> None:
         self._service = service
         self._clock = clock
         self._telemetry = telemetry
         self._pulse_seconds = pulse_seconds
         self._next_pulse = 0.0
+        self._anchor = anchor
+        self._next_anchor = 0.0
 
     async def _pulse(self, now: float) -> None:
         """Em qualquer modo, pausado ou esperando o lockstep: o pulso diz que o kernel está vivo."""
         if self._pulse_seconds > 0 and now >= self._next_pulse:
             self._next_pulse = now + self._pulse_seconds
             await self._service.announce_pulse(self._pulse_seconds)
+
+    async def _keep_anchored(self, now: float) -> None:
+        """Com a pilha no ar, o mundo ancorado volta à hora de verdade se ficou para trás: o ritmo
+        não vê o tempo em que o Mac dormiu, nem os ticks largados depois de uma pausa longa."""
+        if self._anchor is None or now < self._next_anchor:
+            return
+        self._next_anchor = now + _ANCHOR_SECONDS
+        service = self._service
+        jump = self._anchor(service.core.tick)
+        if jump is None:
+            return
+        before = service.core.tick
+        if service.submit(jump):
+            await service.publish_pending()
+            if self._telemetry is not None:
+                self._telemetry.warning(
+                    "kernel.fell_behind", from_tick=before, to_tick=service.core.tick
+                )
 
     async def run(self, stop: asyncio.Event) -> None:
         service, core = self._service, self._service.core
@@ -99,5 +128,6 @@ class ClockLoop:
                 await service.run_ticks(min(ticks, _MAX_BEHIND))
             elif early:
                 await service.run_ticks(1)
+            await self._keep_anchored(now)  # depois do ritmo: só o que ele não alcança vira salto
             idle = min(_IDLE_SECONDS, tick_seconds / core.scale, pacer.seconds_to_next_tick())
             await _wait_any((stop, service.commands_arrived), max(0.001, idle))

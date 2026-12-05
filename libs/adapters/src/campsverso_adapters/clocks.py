@@ -28,3 +28,7 @@ class FakeWallClock:
     def advance(self, seconds: float) -> None:
         self._now += timedelta(seconds=seconds)
         self._monotonic += seconds
+
+    def suspend(self, seconds: float) -> None:
+        """O computador dormiu: a hora anda, e o relógio monotônico, que mede o ritmo, não."""
+        self._now += timedelta(seconds=seconds)
