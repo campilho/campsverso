@@ -11,6 +11,8 @@ rede ou o disco. A central pergunta antes de mandar, faz o que a regra diz e con
   do usuário (seria um robô respondendo por ele) abrem o fusível. A central para de mandar, manda
   **um** alarme e só volta com o `/religar`, que zera as contas da janela. Aberto, ele segue aberto
   depois de uma subida: o livro da linha guarda a hora em que abriu.
+- **A linha quieta** (o `/quieto`): até a hora que o usuário pediu, as mãos esperam; os alarmes e
+  as respostas aos comandos passam.
 - **As tentativas:** uma falha espera (o que a linha pediu, ou 5, 10 s) e tenta de novo, no máximo
   três vezes ao todo; depois, a mensagem falhou.
 - **Quem é ouvido:** só a conversa pareada, e nunca um bot.
@@ -28,7 +30,7 @@ from campsverso_ports import OutgoingKind, OutgoingRow, PhoneUpdate
 SAO_PAULO = timezone(timedelta(hours=-3), "America/Sao_Paulo")
 
 type Verdict = Literal["send", "wait", "drop"]
-type Reason = Literal["ok", "hours", "fuse", "quota", "attempts", "retry"]
+type Reason = Literal["ok", "hours", "quiet", "fuse", "quota", "attempts", "retry"]
 type Side = Literal["out", "in"]
 
 
@@ -102,19 +104,31 @@ def from_user(update: PhoneUpdate, paired: int | None) -> bool:
 class Line:
     """As contas da linha: o que saiu e o que chegou na janela, o que saiu no dia e o fusível."""
 
-    def __init__(self, rules: LineRules | None = None, *, blown: datetime | None = None) -> None:
+    def __init__(
+        self,
+        rules: LineRules | None = None,
+        *,
+        blown: datetime | None = None,
+        quiet: datetime | None = None,
+    ) -> None:
         self.rules = rules or LineRules()
         self._out: deque[datetime] = deque()
         self._in: deque[datetime] = deque()
         self._days: Counter[date] = Counter()
         self._blown = blown
+        self._quiet = quiet
 
     @classmethod
     def restored(
-        cls, rules: LineRules, sent: Iterable[OutgoingRow], *, blown: datetime | None = None
+        cls,
+        rules: LineRules,
+        sent: Iterable[OutgoingRow],
+        *,
+        blown: datetime | None = None,
+        quiet: datetime | None = None,
     ) -> Line:
         """As contas de volta depois de uma subida, do que o livro diz que saiu no último dia."""
-        line = cls(rules, blown=blown)
+        line = cls(rules, blown=blown, quiet=quiet)
         done: list[tuple[datetime, OutgoingKind]] = [
             (row.sent_at, row.kind) for row in sent if row.sent_at is not None
         ]
@@ -126,6 +140,14 @@ class Line:
     def blown(self) -> datetime | None:
         """Quando o fusível abriu, se está aberto."""
         return self._blown
+
+    def quiet(self, now: datetime) -> datetime | None:
+        """Até quando a linha fica quieta, se ainda está."""
+        return self._quiet if self._quiet is not None and _aware(now) < self._quiet else None
+
+    def hush(self, until: datetime | None) -> None:
+        """O `/quieto`: as mãos esperam até `until`; nada (o `/quieto 0`) acaba o silêncio."""
+        self._quiet = None if until is None else _aware(until)
 
     def _day(self, at: datetime) -> date:
         return _aware(at).astimezone(self.rules.zone).date()
@@ -143,6 +165,9 @@ class Line:
         """Antes de mandar: a regra para a mensagem deste tipo, agora."""
         if self._blown is not None:
             return Decision("wait", "fuse")
+        quiet = self.quiet(now)
+        if kind == "hand" and quiet is not None:
+            return Decision("wait", "quiet", quiet)
         if kind == "hand" and not in_hours(now, self.rules):
             return Decision("wait", "hours", next_open(now, self.rules))
         if kind != "alarm" and self.today(now) >= self.rules.daily:

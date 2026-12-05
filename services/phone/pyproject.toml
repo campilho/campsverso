@@ -7,6 +7,7 @@ license = "MIT"
 dependencies = [
   "campsverso-contracts",
   "campsverso-ports",
+  "campsverso-world-view",  # a projeção do mundo, para o `/estado`
   "campsverso-adapters",  # só o main.py (raiz de composição) importa
 ]
 

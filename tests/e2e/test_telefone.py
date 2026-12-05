@@ -22,7 +22,7 @@ from campsverso_adapters import (
 )
 from campsverso_adapters.phone_fake_telegram import USER, FakeTelegram
 from campsverso_contracts import subject
-from campsverso_phone.central import ANSWER, PHONED, PhoneCentral
+from campsverso_phone.central import ANSWER, PHONED, REJECTED, VISIT_OPEN, PhoneCentral
 from campsverso_ports import Envelope, PermissionDeniedError
 from campsverso_testkit.nats_server import REPO, NatsServer
 
@@ -168,6 +168,61 @@ async def test_a_central_ouve_o_sinal_da_guarda_e_avisa_o_teto(nats: NatsServer)
             await bus.close()
 
 
+async def test_o_abrir_vai_ao_kernel_e_a_recusa_volta_ao_celular(nats: NatsServer) -> None:
+    """O `/abrir` (o passo 5): o comando vai ao kernel, e a recusa dele, que sai em `observer`,
+    volta ao celular. Das recusas, a central só cria o consumidor dela."""
+    operator = await _bus(nats, "operator", manage=True)
+    kernel = await _bus(nats, "kernel")
+    phone = await _bus(nats, "phone")
+    commands: list[Envelope] = []
+
+    async def heard(batch: Sequence[tuple[str, Envelope]]) -> None:
+        commands.extend(envelope for _, envelope in batch)
+
+    watch = await operator.consume(f"campsverso.{WORLD}.cmd.>", "teste-cmd-abrir", heard)
+    telegram, ledger, ids = FakeTelegram(), MemoryPhoneLedger(), Uuid7Ids()
+    ledger.pair(USER)
+    central = PhoneCentral(
+        WORLD,
+        phone,
+        TelegramPhone(telegram.token, telegram.client()),
+        ledger,
+        MemoryPhoneCheck(),
+        FakeWallClock(MONDAY),
+        ids,
+        MemoryTelemetry(),
+    )
+    try:
+        await central.start()
+        telegram.says(USER, "/abrir")
+        assert await central.listen(0) == 1
+        await _until(lambda: commands)
+        (opening,) = commands
+        assert (opening["type"], opening["data"]) == (VISIT_OPEN, {})
+        rejected = {
+            **_phoned(ids),
+            "type": REJECTED,
+            "dataschema": "contracts://events/world/command.rejected.v1",
+            "visibility": "observer",
+            "data": {
+                "command_id": opening["id"],
+                "command_type": VISIT_OPEN,
+                "reason": "wrong_state",
+                "detail": "o escritório já está aberto pelo telefone",
+            },
+        }
+        await kernel.publish(subject(REJECTED, WORLD), rejected)
+        await _until(lambda: ledger.queued())
+        assert await central.pump() == 1
+        assert telegram.sent[-1].text == "O escritório já está aberto pelo telefone."
+        assert central.failure is None
+    finally:
+        await central.stop()
+        await watch.unsubscribe()
+        for bus in (phone, kernel, operator):
+            await bus.close()
+
+
 async def test_a_central_so_responde_maos_e_nao_le_o_que_e_das_mentes(nats: NatsServer) -> None:
     operator = await _bus(nats, "operator", manage=True)
     phone = await _bus(nats, "phone")
@@ -180,10 +235,17 @@ async def test_a_central_so_responde_maos_e_nao_le_o_que_e_das_mentes(nats: Nats
         for pattern in (f"campsverso.{WORLD}.agent.>", f"campsverso.{WORLD}.internal.>"):
             with pytest.raises(PermissionDeniedError):
                 await phone.subscribe(pattern, _ignore)
+        # De `observer`, só as recusas: as chamadas de modelo e o caderno das mentes, não.
+        with pytest.raises(PermissionDeniedError):
+            await phone.consume(f"campsverso.{WORLD}.observer.llm.>", "phone-teste-llm", _batch)
     finally:
         for bus in (phone, operator):
             await bus.close()
 
 
 async def _ignore(_: str, __: Any) -> None:
+    return None
+
+
+async def _batch(_: Sequence[tuple[str, Envelope]]) -> None:
     return None

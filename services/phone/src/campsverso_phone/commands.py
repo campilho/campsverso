@@ -1,0 +1,100 @@
+"""Os comandos do usuário pela linha (o M29, ADR-0098, decisão 8; o plano, §3): o que começa com
+uma barra. Função pura do texto: quem age é a central.
+
+- `/estado`: quem está, os pedidos, as mãos e o gasto do dia, montado pela central, sem modelo;
+- `/parar` e `/religar`: o freio das mentes, na guarda; o `/religar` também fecha o fusível;
+- `/quieto [horas]`: as mãos esperam (2 horas, se não diz; até 24); `/quieto 0` acaba;
+- `/abrir [nomes]` e `/fechar`: a visita fora do expediente, no kernel;
+- `/ajuda`, e qualquer outro comando: a lista.
+
+Os nomes do `/abrir` valem pelo id ou pelo nome da tela, sem acento nem maiúscula (`/abrir Lívia`
+chama a `livia`), separados por vírgula ou espaço. O nome que a central não conhece segue como veio,
+e o kernel o recusa.
+"""
+
+import re
+import unicodedata
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+QUIET_HOURS = 2.0  # o `/quieto` sem número
+QUIET_MAX = 24.0
+_COMMAND = re.compile(r"^/(?P<name>[A-Za-z]+)(?:@\w+)?(?:\s+(?P<rest>.*))?$", re.DOTALL)
+_ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+_ALIASES = {"start": "ajuda", "help": "ajuda", "status": "estado"}
+NAMES = ("estado", "parar", "religar", "quieto", "abrir", "fechar", "ajuda")
+
+HELP = (
+    "Os comandos do escritório:\n"
+    "/estado: quem está, os pedidos, as mãos e o gasto do dia\n"
+    "/abrir: fora do expediente, chama o gerente e os devs (ou /abrir tiago, livia)\n"
+    "/fechar: manda embora quem o /abrir chamou\n"
+    "/parar: desliga as mentes dos devs, e a rotina conduz\n"
+    "/religar: religa as mentes e, depois do fusível, a linha\n"
+    "/quieto 2: por 2 horas, as perguntas dos devs esperam; os alarmes passam (/quieto 0 acaba)\n"
+    "Para responder a uma pergunta, toque num botão ou responda citando a mensagem."
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Command:
+    """Um comando lido: o nome, as horas do `/quieto`, os devs do `/abrir` e, no `/ajuda` que veio
+    de um comando mal escrito, o que não deu para entender."""
+
+    name: str
+    hours: float | None = None
+    devs: tuple[str, ...] = ()
+    problem: str | None = None
+
+
+def plain(text: str) -> str:
+    """Sem acento e em minúsculas: `Lívia` vira `livia`."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).lower().strip()
+
+
+def _hours(rest: str) -> Command:
+    if not rest:
+        return Command("quieto", hours=QUIET_HOURS)
+    try:
+        hours = float(rest.replace(",", ".").removesuffix("h").strip())
+    except ValueError:
+        return Command("ajuda", problem=f"o /quieto quer as horas, de 0 a {QUIET_MAX:.0f}")
+    if not 0 <= hours <= QUIET_MAX:
+        return Command("ajuda", problem=f"o /quieto quer as horas, de 0 a {QUIET_MAX:.0f}")
+    return Command("quieto", hours=hours)
+
+
+def _devs(rest: str, names: Mapping[str, str]) -> Command:
+    known = {plain(avatar): avatar for avatar in names} | {
+        plain(name): avatar for avatar, name in names.items()
+    }
+    chosen: list[str] = []
+    for token in (t for t in re.split(r"[\s,;]+", rest) if t):
+        avatar = known.get(plain(token), plain(token))
+        if not _ID.match(avatar):
+            return Command("ajuda", problem=f"não conheço {token[:30]!r}")
+        if avatar not in chosen:
+            chosen.append(avatar)
+    if len(chosen) > 8:
+        return Command("ajuda", problem="o /abrir chama no máximo 8 devs")
+    return Command("abrir", devs=tuple(chosen))
+
+
+def parse(text: str, names: Mapping[str, str] | None = None) -> Command | None:
+    """O comando do texto, ou nada quando ele não começa com uma barra (um recado)."""
+    found = _COMMAND.match(text.strip())
+    if not text.strip().startswith("/"):
+        return None
+    if found is None:
+        return Command("ajuda", problem="não entendi o comando")
+    name = plain(found["name"])
+    name = _ALIASES.get(name, name)
+    rest = (found["rest"] or "").strip()
+    if name == "quieto":
+        return _hours(rest)
+    if name == "abrir":
+        return _devs(rest, names or {})
+    if name not in NAMES:
+        return Command("ajuda", problem=f"não conheço o /{name[:30]}")
+    return Command(name)

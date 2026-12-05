@@ -10,25 +10,35 @@
   as tentativas. O livro grava cada passo antes dele.
 - **Lê** a linha: grava o `update_id` antes de agir. De uma conversa que não é a do usuário, só o
   pareamento. Do usuário, o toque num botão e a resposta citando a pergunta viram o
-  `cmd.office.hand.answer.v1`, e o `/religar` fecha o fusível. Os outros comandos e os recados
-  chegam no passo 5.
+  `cmd.office.hand.answer.v1`; os comandos (`commands.py`, o passo 5) viram o freio das mentes na
+  guarda, a visita no kernel, o silêncio da linha e o `/estado`. Com o fusível aberto, só o
+  `/religar` vale.
+- **Responde:** o `/abrir` e o `/fechar` esperam o fato do kernel (pelo `causationid`) ou a recusa
+  (`world.command.rejected`, pelo `command_id`), até 30 segundos; a resposta a uma mão que o kernel
+  recusa também volta ao celular. A visita que acaba sozinha (o teto, a janela) avisa.
 - **Avisa** (`alarms.py`): o teto de gasto, pelo sinal de vida da guarda, e a troca recusada, a
   volta e o laço de quedas, pelo diário do supervisor. Cada alarme sai uma vez, a qualquer hora.
 
-A central não lê o estado do mundo, só os fatos das mãos, e nenhuma mente lê o que ela recebe: a
-resposta entra no mundo pelo kernel, que a confere como a da tela.
+A central monta o mundo dos fatos `world` (a projeção comum, ADR-0050, guardada em `mundo.json`)
+só para o `/estado`, e nenhuma mente lê o que ela recebe: o que vem do celular entra no mundo pelo
+kernel, que confere como confere a tela.
 """
 
+import json
 import re
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, cast
 
 from campsverso_contracts import CONTRACT_TYPES, subject
-from campsverso_phone.alarms import Alarm, budget_alarms, supervisor_alarm
+from campsverso_phone.alarms import Alarm, budget_alarms, supervisor_alarm, usd
+from campsverso_phone.commands import HELP, Command, parse
 from campsverso_phone.line import Fuse, Line, LineRules, from_user
 from campsverso_phone.pairing import Pairing, new_code
+from campsverso_phone.status import LineState, day_left, status_text
 from campsverso_ports import (
+    BlobStore,
     Consumer,
     Envelope,
     EventBus,
@@ -46,16 +56,43 @@ from campsverso_ports import (
     Telemetry,
     WallClock,
 )
+from campsverso_world_view import Projection
 
 PHONED = "campsverso.office.hand.phoned.v1"
 ANSWERED = "campsverso.office.hand.answered.v1"
 EXPIRED = "campsverso.office.hand.expired.v1"
 ANSWER = "campsverso.cmd.office.hand.answer.v1"
+SWITCH = "campsverso.cmd.ops.minds.switch.v1"
+VISIT_OPEN = "campsverso.cmd.office.visit.open.v1"
+VISIT_CLOSE = "campsverso.cmd.office.visit.close.v1"
+VISIT_OPENED = "campsverso.office.visit.opened.v1"
+VISIT_CLOSED = "campsverso.office.visit.closed.v1"
+REJECTED = "campsverso.world.command.rejected.v1"
 GUARD_PULSE = "campsverso.live.budget.v1"
 ACTOR = "system/phone"
 TEXT_MAX = 1000  # a régua do robô `telefone` e o limite da resposta no kernel
+WORLD_KEY = "mundo.json"  # a projeção do mundo, para o `/estado`
+ANSWER_WAIT = timedelta(seconds=30)  # quanto a central espera o kernel responder a um comando
 _BUTTON = re.compile(r"^(?P<hand>mao-[0-9]+):(?P<option>[1-4])$")
-_RELIGHT = re.compile(r"^/religar(?:@\w+)?\s*$", re.IGNORECASE)
+# A visita que acabou sem o `/fechar` (o teto, a janela, o expediente, a dispensa na tela).
+VISIT_ENDED = {
+    "fechado": "O escritório foi fechado pelo telefone.",
+    "dispensado": "A visita pelo telefone acabou: os devs foram dispensados na tela.",
+    "teto": "A visita pelo telefone acabou: a convocação chegou ao teto de horas.",
+    "janela": "A visita pelo telefone acabou: a janela da convocação fechou.",
+    "expediente": "A visita pelo telefone acabou: o expediente começou, e os devs seguem nele.",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Asked:
+    """Um comando que espera o kernel: o que foi (`abrir`, `fechar`, `resposta`), o fato que diz
+    que deu certo, o update do usuário a responder e quando saiu."""
+
+    what: str
+    fact: str
+    update_id: int
+    at: datetime
 
 
 def _clip(text: str, room: int) -> str:
@@ -88,6 +125,7 @@ class PhoneCentral:
         rules: LineRules | None = None,
         pairing: Pairing | None = None,
         codes: Callable[[], str] = new_code,
+        blobs: BlobStore | None = None,
     ) -> None:
         self._worldid = worldid
         self._bus, self._phone, self._ledger, self._check = bus, phone, ledger, check
@@ -98,8 +136,17 @@ class PhoneCentral:
         self._codes = codes
         now = clock.now()
         self.line = Line.restored(
-            rules or LineRules(), ledger.sent_since(now - timedelta(days=1)), blown=ledger.blown()
+            rules or LineRules(),
+            ledger.sent_since(now - timedelta(days=1)),
+            blown=ledger.blown(),
+            quiet=ledger.mark("quieto"),
         )
+        self._blobs = blobs
+        self.world = Projection(self._load_world())
+        self._world_consumer: Consumer | None = None
+        self._rejections: Consumer | None = None
+        self._caught_up = False  # depois de alcançar o stream, a visita que acaba avisa
+        self._asked: dict[str, Asked] = {}  # pelo id do comando
         self._waits: dict[str, datetime] = {}
         self._cartridge = "office_campsverso"
         self._seq = 0
@@ -136,20 +183,29 @@ class PhoneCentral:
     async def start(self) -> None:
         """Assina as mãos e alcança o stream antes de mandar a primeira: numa subida, a mão que
         foi levantada e respondida enquanto a central estava fora entra e sai da fila sem tocar o
-        celular."""
+        celular. Depois, o mundo (para o `/estado`) e as recusas do kernel."""
         w = self._worldid
         self._consumer = await self._bus.consume(
             f"campsverso.{w}.world.office.hand.>", f"phone-{w}-hands", self._on_hands
         )
         await self._consumer.caught_up()
+        self._world_consumer = await self._bus.consume(
+            f"campsverso.{w}.world.>", f"phone-{w}-world", self._on_world
+        )
+        await self._world_consumer.caught_up()
+        self._caught_up = True
+        self._rejections = await self._bus.consume(
+            subject(REJECTED, w), f"phone-{w}-rejected", self._on_rejected
+        )
         self._guard_live = await self._bus.subscribe(f"campsverso.{w}.live.budget", self._on_guard)
 
     async def stop(self) -> None:
         if self._guard_live is not None:
             await self._guard_live.unsubscribe()
             self._guard_live = None
-        if self._consumer is not None:
-            await self._consumer.unsubscribe()
+        for consumer in (self._consumer, self._world_consumer, self._rejections):
+            if consumer is not None:
+                await consumer.unsubscribe()
 
     async def _on_hands(self, batch: Sequence[tuple[str, Envelope]]) -> None:
         try:
@@ -204,6 +260,110 @@ class PhoneCentral:
                 await self._phone.clear_buttons(row.chat_id, row.phone_id)
             except PhoneError as error:  # a pergunta fica com os botões; o kernel recusa o toque
                 self._telemetry.warning("phone.clear_failed", key=hand, error=str(error))
+
+    # ------------------------------------------------------------------ o mundo e as respostas
+
+    def _load_world(self) -> Mapping[str, Any] | None:
+        if self._blobs is None:
+            return None
+        try:
+            return cast(Mapping[str, Any], json.loads(self._blobs.get(WORLD_KEY)))
+        except FileNotFoundError, KeyError:
+            return None
+
+    def _save_world(self) -> None:
+        if self._blobs is not None:
+            data = json.dumps(self.world.export(), ensure_ascii=False, separators=(",", ":"))
+            self._blobs.put(WORLD_KEY, data.encode())
+
+    async def _on_world(self, batch: Sequence[tuple[str, Envelope]]) -> None:
+        """Os fatos `world`: a projeção, gravada antes de confirmar o lote, e as respostas."""
+        try:
+            for _, envelope in batch:
+                if self.world.seen("world", envelope):
+                    continue
+                self.world.apply("world", envelope)
+                self.on_fact(envelope)
+            self._save_world()
+        except Exception as error:
+            self.failure = error
+            raise
+
+    def on_fact(self, envelope: Envelope) -> None:
+        """O fato que responde a um comando da central, ou a visita que acabou sozinha."""
+        kind, data = str(envelope["type"]), cast(Mapping[str, Any], envelope["data"])
+        cause = str(envelope.get("causationid") or "")
+        asked = self._asked.get(cause)
+        now = self._clock.now()
+        if asked is not None and asked.fact == kind:
+            del self._asked[cause]
+            if kind == VISIT_OPENED:
+                self._reply(asked.update_id, self._opened(data), now)
+            elif kind == VISIT_CLOSED:
+                text = "Fechei o escritório: quem o /abrir chamou foi para casa."
+                self._reply(asked.update_id, text, now)
+            return
+        if kind == VISIT_CLOSED and self._caught_up:
+            text = VISIT_ENDED.get(str(data.get("reason")), "A visita pelo telefone acabou.")
+            self._enqueue(f"visita:{envelope['id']}", "reply", text, now)
+
+    def _opened(self, data: Mapping[str, Any]) -> str:
+        devs = ", ".join(self._name(str(d)) for d in cast(Sequence[Any], data.get("devs") or ()))
+        text = (
+            f"Abri o escritório pelo telefone (a abertura {data.get('opening')} de hoje). "
+            f"Chamei: {devs}; chegam em poucos minutos."
+        )
+        left = day_left(self.guard, self.world.day)
+        if left is None:
+            text += " Ainda sem sinal da guarda: as mentes ligam quando ela voltar."
+        else:
+            text += f" Do teto do dia, sobram {usd(left)}."
+        return text + " O /fechar manda todos embora."
+
+    async def _on_rejected(self, batch: Sequence[tuple[str, Envelope]]) -> None:
+        try:
+            for _, envelope in batch:
+                self.on_rejected(cast(Mapping[str, Any], envelope["data"]))
+        except Exception as error:
+            self.failure = error
+            raise
+
+    def on_rejected(self, data: Mapping[str, Any]) -> None:
+        """A recusa de um comando da central: o motivo do kernel volta ao celular."""
+        asked = self._asked.pop(str(data.get("command_id")), None)
+        if asked is None:
+            return
+        now = self._clock.now()
+        detail = str(data.get("detail") or data.get("reason") or "recusado")[:300]
+        if asked.what == "resposta":
+            self._reply(asked.update_id, f"A resposta não entrou: {detail}.", now)
+        elif data.get("reason") == "office_hours":
+            head = "O escritório está no expediente: não precisa abrir."
+            self._reply(asked.update_id, f"{head}\n\n{self.status(now)}", now)
+        else:
+            self._reply(asked.update_id, f"{detail[:1].upper()}{detail[1:]}.", now)
+
+    def _overdue(self, now: datetime) -> None:
+        """O comando que o kernel não respondeu a tempo: o escritório pode estar fora do ar."""
+        for command_id, asked in list(self._asked.items()):
+            if now - asked.at < ANSWER_WAIT:
+                continue
+            del self._asked[command_id]
+            self._telemetry.warning("phone.no_answer", what=asked.what)
+            if asked.what != "resposta":
+                text = f"O escritório não respondeu ao /{asked.what}: pode estar fora do ar."
+                self._reply(asked.update_id, text, now)
+
+    def status(self, now: datetime) -> str:
+        """O texto do `/estado`."""
+        line = LineState(
+            self.line.today(now), self.line.rules.daily, self.line.quiet(now), self.line.blown
+        )
+        zone = self.line.rules.zone
+        return status_text(self.world, self.guard, line, names=self._names, zone=zone, now=now)
+
+    def _reply(self, update_id: int, text: str, now: datetime) -> None:
+        self._enqueue(f"resposta:{update_id}", "reply", text, now)
 
     # ------------------------------------------------------------------ os alarmes
 
@@ -266,6 +426,7 @@ class PhoneCentral:
     async def pump(self) -> int:
         """Uma volta na fila: manda o que as regras deixam agora. Devolve quantas saíram. O
         fusível que abre no meio da volta manda o alarme dele nela mesma."""
+        self._overdue(self._clock.now())
         sent, again = 0, True
         while again:
             again = False
@@ -284,6 +445,8 @@ class PhoneCentral:
                 if decision.opened is not None:
                     await self._blow(decision.opened)
                     again = True
+                if decision.reason == "quiet":  # o `/quieto 0` a solta na volta seguinte
+                    continue
                 if decision.verdict == "wait":
                     if decision.until is not None:
                         self._waits[row.key] = decision.until
@@ -355,27 +518,91 @@ class PhoneCentral:
                 await self._phone.answer_button(update.button_id, note)
             except PhoneError as error:
                 self._telemetry.warning("phone.button_ack_failed", error=str(error))
+        command = parse(update.text, self._names) if update.kind == "text" else None
         if self.line.blown is not None:
-            if update.kind == "text" and _RELIGHT.match(update.text.strip()):
-                self.line.reset()
-                self._ledger.blow(None)
-                self._telemetry.info("phone.fuse_closed")
-                self._enqueue(f"religou:{update.update_id}", "reply", "Linha religada.", now)
+            if command is not None and command.name == "religar":
+                await self._relight(update.update_id, now)
             return
-        if update.kind == "button":
+        if command is not None:
+            await self._run(command, update.update_id, now)
+        elif update.kind == "button":
             found = _BUTTON.match(update.data)
             if found is None:
                 self._telemetry.warning("phone.bad_button", data=update.data[:64])
                 return
-            await self._answer(found["hand"], option=int(found["option"]))
+            await self._answer(found["hand"], update.update_id, option=int(found["option"]))
         elif update.kind == "text" and update.reply_to is not None:
             row = self._ledger.by_phone_id(update.reply_to)
             if row is None or row.hand_id is None or not update.text.strip():
                 self._telemetry.info("phone.note", reason="reply_to_unknown")
                 return
-            await self._answer(row.hand_id, text=update.text.strip()[:TEXT_MAX])
+            text = update.text.strip()[:TEXT_MAX]
+            await self._answer(row.hand_id, update.update_id, text=text)
         else:
-            self._telemetry.info("phone.note", kind=update.kind)  # os comandos e recados: passo 5
+            self._telemetry.info("phone.note", kind=update.kind)  # os recados: o passo 5
+
+    async def _run(self, command: Command, update_id: int, now: datetime) -> None:
+        """Um comando do usuário. Só o nome vai ao registro, nunca o texto."""
+        self._telemetry.info("phone.command", name=command.name)
+        match command.name:
+            case "estado":
+                self._reply(update_id, self.status(now), now)
+            case "parar":
+                await self._publish(SWITCH, {"on": False, "reason": "o /parar do telefone"})
+                text = "Parei as mentes dos devs: a rotina conduz até o /religar."
+                self._reply(update_id, text, now)
+            case "religar":
+                await self._relight(update_id, now)
+            case "quieto":
+                self._hush(command.hours or 0.0, update_id, now)
+            case "abrir":
+                data: dict[str, Any] = {"devs": list(command.devs)} if command.devs else {}
+                command_id = await self._publish(VISIT_OPEN, data)
+                self._asked[command_id] = Asked("abrir", VISIT_OPENED, update_id, now)
+            case "fechar":
+                command_id = await self._publish(VISIT_CLOSE, {})
+                self._asked[command_id] = Asked("fechar", VISIT_CLOSED, update_id, now)
+            case _:
+                text = (
+                    HELP
+                    if command.problem is None
+                    else f"{command.problem.capitalize()}.\n\n{HELP}"
+                )
+                self._reply(update_id, text, now)
+
+    async def _relight(self, update_id: int, now: datetime) -> None:
+        """O `/religar`: fecha o fusível, se aberto, e solta o freio das mentes na guarda."""
+        parts: list[str] = []
+        if self.line.blown is not None:
+            self.line.reset()
+            self._ledger.blow(None)
+            self._telemetry.info("phone.fuse_closed")
+            parts.append("Linha religada.")
+        await self._publish(SWITCH, {"on": True, "reason": "o /religar do telefone"})
+        if self.guard is None:
+            parts.append("Pedi à guarda para religar as mentes.")
+        elif self.guard.get("stopped"):
+            parts.append("As mentes voltam a ligar.")
+        else:
+            parts.append("O freio das mentes já estava solto.")
+        self._reply(update_id, " ".join(parts), now)
+
+    def _hush(self, hours: float, update_id: int, now: datetime) -> None:
+        """O `/quieto`: as mãos esperam até a hora; com zero, o silêncio acaba."""
+        if hours <= 0:
+            self._ledger.set_mark("quieto", None)
+            self.line.hush(None)
+            text = "A linha voltou a tocar: as perguntas que esperavam saem agora."
+        else:
+            until = now + timedelta(hours=hours)
+            self._ledger.set_mark("quieto", until)
+            self.line.hush(until)
+            hhmm = until.astimezone(self.line.rules.zone).strftime("%H:%M")
+            text = (
+                f"Quieto até as {hhmm}: as perguntas dos devs esperam; os alarmes e as respostas "
+                "passam. O /quieto 0 acaba antes."
+            )
+        self._reply(update_id, text, now)
 
     async def _stranger(self, update: PhoneUpdate, now: datetime) -> None:
         if (
@@ -395,7 +622,7 @@ class PhoneCentral:
         self._telemetry.info("phone.stranger", kind=update.kind)
 
     async def _answer(
-        self, hand: str, *, option: int | None = None, text: str | None = None
+        self, hand: str, update_id: int, *, option: int | None = None, text: str | None = None
     ) -> None:
         if self._ledger.row(hand) is None:
             self._telemetry.warning("phone.unknown_hand", hand_id=hand)
@@ -405,12 +632,18 @@ class PhoneCentral:
             data["option"] = option
         if text is not None:
             data["text"] = text
-        info = CONTRACT_TYPES[ANSWER]
+        command_id = await self._publish(ANSWER, data)
+        self._asked[command_id] = Asked("resposta", ANSWERED, update_id, self._clock.now())
+        self._telemetry.info("phone.answer", hand_id=hand, option=option, text=text is not None)
+
+    async def _publish(self, kind: str, data: Mapping[str, Any]) -> str:
+        """Manda um comando da central e devolve o id dele, que o fato e a recusa trazem."""
+        info = CONTRACT_TYPES[kind]
         envelope: dict[str, Any] = {
             "specversion": "1.0",
             "id": self._ids.new_id(),
             "source": f"/phone/{self._worldid}",
-            "type": ANSWER,
+            "type": kind,
             "time": self._clock.now().isoformat(timespec="milliseconds").replace("+00:00", "Z"),
             "datacontenttype": "application/json",
             "dataschema": info.dataschema,
@@ -420,8 +653,8 @@ class PhoneCentral:
             "actor": ACTOR,
             "provenance": "real",
             "visibility": info.visibility,
-            "data": data,
+            "data": dict(data),
         }
         self._seq += 1
-        await self._bus.publish(subject(ANSWER, self._worldid), envelope)
-        self._telemetry.info("phone.answer", hand_id=hand, option=option, text=text is not None)
+        await self._bus.publish(subject(kind, self._worldid), envelope)
+        return str(envelope["id"])

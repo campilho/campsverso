@@ -11,6 +11,7 @@ O que a central guarda fica em `<dados>/phone/<mundo>/`, fora do git e do snapsh
 - `telefone.sqlite`, o livro da linha: a conversa pareada, o próximo update a ler e cada mensagem;
 - `pareamento.txt`, só enquanto nenhum telefone está pareado: o código de uma vez, que vale 10
   minutos e é trocado quando vence. Só o dono do arquivo o lê, e o código nunca vai ao registro.
+- `mundo.json`, o mundo montado dos fatos `world` (a projeção comum), para o `/estado`.
 
 Duas voltas correm juntas: a fila, a cada segundo, e a leitura da linha, com a espera longa do
 Telegram. O token só aparece no endereço das chamadas, dentro do adaptador. Na pilha viva, o
@@ -30,6 +31,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from campsverso_adapters import (
+    DiskBlobStore,
     JsonTelemetry,
     NatsBus,
     RobotPhoneCheck,
@@ -184,6 +186,7 @@ async def run(args: argparse.Namespace) -> int:
         telemetry,
         names=names,
         callers=settings.callers,
+        blobs=DiskBlobStore(home),
     )
     tasks: list[asyncio.Task[None]] = []
     try:

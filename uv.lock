@@ -696,6 +696,7 @@ dependencies = [
     { name = "campsverso-adapters" },
     { name = "campsverso-contracts" },
     { name = "campsverso-ports" },
+    { name = "campsverso-world-view" },
 ]
 
 [package.metadata]
@@ -703,6 +704,7 @@ requires-dist = [
     { name = "campsverso-adapters", editable = "libs/adapters" },
     { name = "campsverso-contracts", editable = "packages/contracts-py" },
     { name = "campsverso-ports", editable = "libs/ports" },
+    { name = "campsverso-world-view", editable = "libs/world-view" },
 ]
 
 [[package]]

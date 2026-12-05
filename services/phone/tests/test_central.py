@@ -2,11 +2,13 @@
 antes de sair, os toques e as respostas viram o comando, o pareamento e o fusível."""
 
 from datetime import UTC, datetime
+from itertools import count
 from typing import Any
 
 from campsverso_adapters import (
     FakeWallClock,
     InMemoryBus,
+    MemoryBlobStore,
     MemoryPhoneCheck,
     MemoryPhoneLedger,
     MemoryTelemetry,
@@ -15,7 +17,18 @@ from campsverso_adapters import (
 )
 from campsverso_adapters.phone_fake_telegram import USER, FakeTelegram
 from campsverso_contracts import subject
-from campsverso_phone.central import ANSWER, PHONED, PhoneCentral, hand_text
+from campsverso_phone.central import (
+    ANSWER,
+    PHONED,
+    SWITCH,
+    VISIT_CLOSE,
+    VISIT_CLOSED,
+    VISIT_OPEN,
+    VISIT_OPENED,
+    WORLD_KEY,
+    PhoneCentral,
+    hand_text,
+)
 from campsverso_phone.line import LineRules
 from campsverso_phone.pairing import Pairing
 
@@ -24,14 +37,19 @@ W = "office-campsverso-04"
 MONDAY = datetime(2026, 12, 7, 13, 0, tzinfo=UTC)
 
 
+_SEQ = count(1)  # o seq de cada fato do kernel, que a projeção do mundo confere
+
+
 def _fact(kind: str, **data: Any) -> dict[str, Any]:
+    seq = next(_SEQ)
     return {
         "specversion": "1.0",
-        "id": "01a12d2b-6c90-7a01-8b16-1a2b3c4d5e11",
+        "id": f"01a12d2b-6c90-7a01-8b16-{seq:012x}",
         "source": f"/kernel/{W}",
-        "type": f"campsverso.office.hand.{kind}.v1",
+        "type": kind if kind.startswith("campsverso.") else f"campsverso.office.hand.{kind}.v1",
         "worldid": W,
         "cartridge": "office_campsverso",
+        "seq": seq,
         "data": data,
     }
 
@@ -65,6 +83,7 @@ class Office:
         self.check = MemoryPhoneCheck(refuse)
         self.telemetry = MemoryTelemetry()
         self.pairing = Pairing()
+        self.blobs = MemoryBlobStore()
         self.central = PhoneCentral(
             W,
             self.bus,
@@ -77,10 +96,22 @@ class Office:
             names={"livia": "Lívia"},
             rules=rules or LineRules(),
             pairing=self.pairing,
+            blobs=self.blobs,
         )
 
     def answers(self) -> list[dict[str, Any]]:
         return [dict(e["data"]) for s, e in self.bus.published if s == subject(ANSWER, W)]
+
+    def commands(self, kind: str) -> list[dict[str, Any]]:
+        """Os envelopes dos comandos deste tipo que a central mandou."""
+        return [dict(e) for s, e in self.bus.published if s == subject(kind, W)]
+
+    async def says(self, text: str) -> str:
+        """O usuário escreve; a central lê e manda o que pode. Devolve a última mensagem dela."""
+        self.telegram.says(USER, text)
+        await self.central.listen(0)
+        await self.central.pump()
+        return self.telegram.sent[-1].text
 
 
 def test_a_mensagem_diz_quem_pergunta_e_cabe_na_regua() -> None:
@@ -257,7 +288,9 @@ async def test_o_fusivel_de_entrada_para_a_linha_ate_o_religar() -> None:
     await office.central.listen(0)
     assert office.ledger.blown() is None
     assert await office.central.pump() == 1
-    assert office.telegram.sent[-1].text == "Linha religada."
+    assert office.telegram.sent[-1].text == "Linha religada. Pedi à guarda para religar as mentes."
+    (switch,) = [e["data"] for s, e in office.bus.published if s == subject(SWITCH, W)]
+    assert switch == {"on": True, "reason": "o /religar do telefone"}
     office.telegram.taps(USER, question, "mao-001:2")
     await office.central.listen(0)
     assert office.answers() == [{"hand_id": "mao-001", "option": 2}]
@@ -398,3 +431,154 @@ async def test_o_diario_do_supervisor_avisa_so_o_que_veio_depois_da_primeira_lei
     assert office.telegram.sent[-1].text == (
         "A versão ccccccc falhou ao subir (caiu), e o escritório voltou para a aaaaaaa."
     )
+
+
+# ---------------------------------------------------------------- os comandos (o passo 5)
+
+
+async def test_o_estado_responde_a_qualquer_hora_sem_modelo() -> None:
+    office = Office()
+    office.clock.advance(13 * 3600)  # 23:00 em São Paulo, fora do horário das mãos
+    text = await office.says("/estado")
+    assert "Ninguém na sala." in text
+    assert "Linha: 0 de 20 mensagens hoje." in text
+    assert "phone.command" in office.telemetry.events("info")
+
+
+async def test_o_parar_puxa_o_freio_na_guarda() -> None:
+    office = Office()
+    assert await office.says("/parar") == (
+        "Parei as mentes dos devs: a rotina conduz até o /religar."
+    )
+    (switch,) = office.commands(SWITCH)
+    assert switch["data"] == {"on": False, "reason": "o /parar do telefone"}
+    assert switch["actor"] == "system/phone"
+    office.central.on_budget(_pulse() | {"stopped": True})
+    assert await office.says("/religar") == "As mentes voltam a ligar."
+    assert [e["data"]["on"] for e in office.commands(SWITCH)] == [False, True]
+
+
+async def test_quieto_a_pergunta_espera_e_o_alarme_passa() -> None:
+    office = Office()
+    text = await office.says("/quieto 2")
+    assert text.startswith("Quieto até as 12:00: as perguntas dos devs esperam")
+    await office.central.on_hand(_phoned())
+    assert await office.central.pump() == 0
+    office.central.on_budget(_pulse())
+    office.central.on_budget(_pulse("total", total=60.0))  # o teto que subiu e estourou de novo
+    assert await office.central.pump() == 1
+    assert office.telegram.sent[-1].text.startswith("Bateu o teto total")
+    # A central que sobe de novo continua quieta: a marca fica no livro.
+    again = PhoneCentral(
+        W,
+        office.bus,
+        TelegramPhone(office.telegram.token, office.telegram.client()),
+        office.ledger,
+        office.check,
+        office.clock,
+        SequentialUuid7Ids(),
+        office.telemetry,
+    )
+    assert again.line.quiet(office.clock.now()) is not None
+    assert await office.says("/quieto 0") == (
+        "A linha voltou a tocar: as perguntas que esperavam saem agora."
+    )
+    assert office.telegram.sent[-2].text.startswith("Lívia pergunta no pedido 4")
+
+
+async def test_o_abrir_responde_com_o_fato_do_kernel_e_o_que_sobra_do_teto() -> None:
+    office = Office()
+    office.central.on_budget(_pulse())
+    office.telegram.says(USER, "/abrir Lívia")
+    await office.central.listen(0)
+    (opening,) = office.commands(VISIT_OPEN)
+    assert opening["data"] == {"devs": ["livia"]}
+    assert await office.central.pump() == 0  # a resposta espera o kernel
+    fact = _fact(VISIT_OPENED, by="gerente", devs=["livia"], opening=1)
+    office.central.on_fact(fact | {"causationid": opening["id"]})
+    await office.central.pump()
+    assert office.telegram.sent[-1].text == (
+        "Abri o escritório pelo telefone (a abertura 1 de hoje). Chamei: Lívia; chegam em poucos "
+        "minutos. Do teto do dia, sobram US$ 12,00. O /fechar manda todos embora."
+    )
+    office.telegram.says(USER, "/fechar")
+    await office.central.listen(0)
+    (closing,) = office.commands(VISIT_CLOSE)
+    assert closing["data"] == {}
+    office.central.on_fact(
+        _fact(VISIT_CLOSED, by="gerente", reason="fechado") | {"causationid": closing["id"]}
+    )
+    await office.central.pump()
+    assert office.telegram.sent[-1].text == (
+        "Fechei o escritório: quem o /abrir chamou foi para casa."
+    )
+
+
+async def test_a_recusa_do_kernel_volta_ao_celular() -> None:
+    office = Office()
+    office.telegram.says(USER, "/abrir")
+    await office.central.listen(0)
+    (opening,) = office.commands(VISIT_OPEN)
+    detail = "o escritório já está aberto pelo telefone"
+    office.central.on_rejected(
+        {"command_id": opening["id"], "reason": "wrong_state", "detail": detail}
+    )
+    await office.central.pump()
+    assert office.telegram.sent[-1].text == "O escritório já está aberto pelo telefone."
+    office.telegram.says(USER, "/abrir")
+    await office.central.listen(0)
+    second = office.commands(VISIT_OPEN)[-1]
+    office.central.on_rejected(
+        {"command_id": second["id"], "reason": "office_hours", "detail": "no expediente"}
+    )
+    await office.central.pump()
+    text = office.telegram.sent[-1].text
+    assert text.startswith("O escritório está no expediente: não precisa abrir.\n\nEscritório")
+    office.central.on_rejected({"command_id": "outro", "reason": "wrong_state", "detail": "x"})
+    assert await office.central.pump() == 0  # a recusa de outro comando não é da central
+
+
+async def test_o_kernel_que_nao_responde_vira_aviso_e_a_resposta_recusada_tambem() -> None:
+    office = Office()
+    office.telegram.says(USER, "/fechar")
+    await office.central.listen(0)
+    office.clock.advance(31)
+    await office.central.pump()
+    assert office.telegram.sent[-1].text == (
+        "O escritório não respondeu ao /fechar: pode estar fora do ar."
+    )
+    await office.central.on_hand(_phoned(options=["Um", "Outro"]))
+    await office.central.pump()
+    office.telegram.taps(USER, office.telegram.sent[-1].message_id, "mao-001:1")
+    await office.central.listen(0)
+    (answer,) = office.commands(ANSWER)
+    office.central.on_rejected(
+        {"command_id": answer["id"], "reason": "wrong_state", "detail": "a mão já venceu"}
+    )
+    await office.central.pump()
+    assert office.telegram.sent[-1].text == "A resposta não entrou: a mão já venceu."
+
+
+async def test_a_visita_que_acaba_sozinha_avisa_e_o_mundo_fica_gravado() -> None:
+    office = Office()
+    await office.central.start()
+    await office.bus.publish(
+        subject(VISIT_CLOSED, W), _fact(VISIT_CLOSED, by="gerente", reason="janela")
+    )
+    await office.central.pump()
+    assert office.telegram.sent[-1].text == (
+        "A visita pelo telefone acabou: a janela da convocação fechou."
+    )
+    assert office.blobs.get(WORLD_KEY)  # a projeção gravada antes de confirmar o lote
+    await office.central.stop()
+
+
+async def test_o_comando_desconhecido_responde_a_ajuda_e_o_fusivel_cala_os_comandos() -> None:
+    office = Office(rules=LineRules(in_burst=1))
+    text = await office.says("/dormir")
+    assert text.startswith("Não conheço o /dormir.\n\nOs comandos do escritório:")
+    office.telegram.says(USER, "/estado")  # o segundo em dez minutos abre o fusível de entrada
+    await office.central.listen(0)
+    await office.central.pump()
+    assert office.telegram.sent[-1].text.startswith("Fusível aberto")
+    assert not office.commands(SWITCH)

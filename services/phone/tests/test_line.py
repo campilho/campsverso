@@ -1,5 +1,5 @@
 """As regras da linha (o M29, ADR-0098): o horário, a cota do dia, o fusível de saída e o de
-entrada, o `/religar`, as tentativas, a volta depois de uma subida e quem é ouvido."""
+entrada, o `/religar`, o `/quieto`, as tentativas, a volta depois de uma subida e quem é ouvido."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -142,3 +142,19 @@ def test_so_o_usuario_e_ouvido() -> None:
     assert not from_user(PhoneUpdate(2, 777, "text", text="oi"), 4242)
     assert not from_user(PhoneUpdate(3, 4242, "text", text="eco", from_bot=True), 4242)
     assert not from_user(PhoneUpdate(4, None, "other"), 4242)
+
+
+def test_quieta_a_mao_espera_e_o_alarme_e_a_resposta_passam() -> None:
+    line = Line(quiet=sp(5, 14))
+    waiting = line.decide("hand", sp(5, 12))
+    assert (waiting.verdict, waiting.reason, waiting.until) == ("wait", "quiet", sp(5, 14))
+    assert line.decide("alarm", sp(5, 12)).verdict == "send"
+    assert line.decide("reply", sp(5, 12)).verdict == "send"
+    assert line.quiet(sp(5, 12)) == sp(5, 14)
+    assert line.quiet(sp(5, 14)) is None  # a hora marcada já é de tocar
+    assert line.decide("hand", sp(5, 14)).verdict == "send"
+    line.hush(sp(5, 23))
+    assert line.decide("hand", sp(5, 22, 30)).reason == "quiet"
+    assert line.decide("hand", sp(5, 23, 30)).reason == "hours"  # o silêncio acaba fora do horário
+    line.hush(None)
+    assert line.decide("hand", sp(5, 13)).verdict == "send"
