@@ -40,7 +40,7 @@ NATS_ROLES := KERNEL ARCHIVER PERCEPTION CONTROLLER GATEWAY OPERATOR BUDGET MIND
 
 .DEFAULT_GOAL := help
 .PHONY: help setup contracts check check-rapido lint fmt types test arch contracts-check compat escritorio aplicar mundo-novo \
-        up stop run ui ui-build sandbox jogar escritorio-aqui soak replay metrics ui-e2e mapa-visual mapa-variantes arte-escritorio sessoes tools secrets fita corrida \
+        up stop run ui ui-build sandbox jogar escritorio-aqui soak replay metrics travas ui-e2e mapa-visual mapa-variantes arte-escritorio sessoes tools secrets fita corrida \
         arena arena-report arena-humano assistir juiz conformidade maos maos-relatorio revisar revisor-calibrar \
         tools-maos ensaio-maos computador-imagem
 
@@ -221,6 +221,9 @@ replay: ## reexecuta um dia gravado do mundo e compara com o arquivo: make repla
 
 metrics: ## métricas da bíblia §13 a partir do arquivo: make metrics [ARCHIVE=pasta do mundo]
 	$(PY) python -m campsverso_tools.metrics $(ARCHIVE)
+
+travas: ## as travas por dia, os freios e a linha, a partir do arquivo (ADR-0098): make travas MUNDO=office-campsverso-04 [ARCHIVE=pasta] [DE=AAAA-MM-DD] [ATE=AAAA-MM-DD]
+	$(PY) python -m campsverso_tools.limits_report $(ARCHIVE) $(if $(DE),--de $(DE),) $(if $(ATE),--ate $(ATE),)
 
 percepcao: ## tokens da percepção por dia a partir do arquivo (ADR-0056): make percepcao [ARCHIVE=pasta] [EVERY=20] [CONTAR=20]
 	$(if $(CONTAR),uv run --locked --env-file .env,$(PY)) python -m campsverso_tools.perception_budget $(ARCHIVE) --every $(EVERY) $(if $(CONTAR),--contar $(CONTAR),)

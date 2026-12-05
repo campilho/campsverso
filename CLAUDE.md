@@ -163,6 +163,7 @@ make ui-e2e       # a tela no navegador (Playwright), em três servidores própr
 make soak DAYS=30 # resistência em modo máximo, com processos e NATS próprios (SEM_REGRA=1); MUNDO=farm-boavista-01 escolhe o mundo (também em sandbox, run, replay e metrics)
 make replay DAY=N # reexecuta um dia a partir do snapshot e do diário e compara com o arquivo
 make metrics      # métricas da bíblia §13 a partir do arquivo (ARCHIVE=pasta do mundo)
+make travas MUNDO=office-campsverso-04  # as travas do telefone e das mentes por dia, com a primeira e a última hora, quem e o que aconteceu, mais os tetos de gasto, os freios (/parar, /religar, /quieto) e a conta da linha, lidos do arquivo (ADR-0098); DE= e ATE= limitam o período; ARCHIVE= escolhe a pasta; não chama modelo
 make percepcao    # fotos e deltas da percepção por dia, em bytes e tokens estimados (ADR-0056); CONTAR=20 calibra com count_tokens
 make llm-smoke    # uma chamada real pela porta de modelo, numa fita nova a cada vez, medida e publicada pelo contrato (ADR-0058); pede ANTHROPIC_API_KEY no .env
 make fita DIAS=2  # grava em processo a fita de teste do controlador LLM, chamando a API (ADR-0059); o CI só a reproduz; CARTUCHO=farm_boavista grava a da fazenda 2, CARTUCHO=farm_morada_do_sol a da fazenda 3, CARTUCHO=office_campsverso a manhã do escritório (o dev com o modelo no repositório de exemplo, `tests/fixtures/oficina`)
