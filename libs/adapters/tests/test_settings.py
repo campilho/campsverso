@@ -183,6 +183,29 @@ def test_o_nome_de_cada_dev_no_pr(tmp_path: Path) -> None:
         load_world(world)
 
 
+def test_a_linha_do_telefone(tmp_path: Path) -> None:
+    """O M29: só o escritório vivo (o mundo 04) tem a linha; os nomes vêm do `codehost`, e a seção
+    do telefone pode trocar algum."""
+    live = load_world(REPO / "config" / "worlds" / "office-campsverso-04.yaml", root=REPO)
+    assert live.phone is not None
+    assert (live.phone.names, live.phone.wait_seconds) == ({}, 25)
+    for other in ("office-campsverso-03", "office-campsverso-demo", "farm-camps-01"):
+        assert load_world(REPO / "config" / "worlds" / f"{other}.yaml", root=REPO).phone is None
+    base = "worldid: lab-01\ncartridge: lab\nseed: 1\nstart: 2026-11-16T00:00:00-03:00\n"
+    world = tmp_path / "mundo.yaml"
+    world.write_text(base + "phone: {names: {livia: Lívia}, wait_seconds: 0}\n", "utf-8")
+    phone = load_world(world).phone
+    assert phone is not None
+    assert (phone.names, phone.wait_seconds) == ({"livia": "Lívia"}, 0)
+    for wrong, message in (
+        ("{wait_seconds: 60}", "wait_seconds"),
+        ("{names: {L: x}}", "phone.names"),
+    ):
+        world.write_text(base + f"phone: {wrong}\n", "utf-8")
+        with pytest.raises(ValueError, match=message):
+            load_world(world)
+
+
 def test_o_dev_do_escritorio_e_o_tiago() -> None:
     """ADR-0092: nos mundos do escritório, o script e a mente conduzem o Tiago, e o humano entra
     como o gerente, o Camps; o mundo vivo é o 02."""

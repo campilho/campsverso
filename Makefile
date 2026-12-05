@@ -36,7 +36,7 @@ AGY_SHA512_linux-amd64 := 83311d3f354567612dc16c1ae2ea9b503d6f6833aa4e138d39aa22
 AGY_DIR := .tools/agy-v$(AGY_VERSION)
 NATS_PID := data/nats/nats-server.pid
 NATS_LOG := data/nats/nats-server.log
-NATS_ROLES := KERNEL ARCHIVER PERCEPTION CONTROLLER GATEWAY OPERATOR BUDGET MIND HELPERS CODEHOST
+NATS_ROLES := KERNEL ARCHIVER PERCEPTION CONTROLLER GATEWAY OPERATOR BUDGET MIND HELPERS CODEHOST PHONE
 
 .DEFAULT_GOAL := help
 .PHONY: help setup contracts check check-rapido lint fmt types test arch contracts-check compat escritorio aplicar mundo-novo \

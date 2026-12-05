@@ -28,6 +28,7 @@ ROLES = (
     "mind",
     "helpers",
     "codehost",
+    "phone",
 )
 
 

@@ -1,0 +1,145 @@
+"""A central do telefone num NATS de verdade (o M29, ADR-0098; o plano, §3), com o usuário dela e o
+Telegram falso: lê as mãos em `world` com um consumidor durável e manda ao kernel a resposta que
+veio do celular, pelo único comando que lhe cabe. As permissões do `nats.conf` são parte do que se
+testa: a central não lê `agent` nem `internal`, e não propõe ação nenhuma."""
+
+import asyncio
+from collections.abc import Sequence
+from datetime import UTC, datetime
+from typing import Any
+
+import pytest
+
+from campsverso_adapters import (
+    FakeWallClock,
+    MemoryPhoneCheck,
+    MemoryPhoneLedger,
+    MemoryTelemetry,
+    NatsBus,
+    TelegramPhone,
+    Uuid7Ids,
+    load_env,
+)
+from campsverso_adapters.phone_fake_telegram import USER, FakeTelegram
+from campsverso_contracts import subject
+from campsverso_phone.central import ANSWER, RAISED, PhoneCentral
+from campsverso_ports import Envelope, PermissionDeniedError
+from campsverso_testkit.nats_server import REPO, NatsServer
+
+ENV = REPO / "config" / "env" / "local.yaml"
+WORLD = "office-campsverso-teste"
+MONDAY = datetime(2026, 12, 7, 13, 0, tzinfo=UTC)  # 10h em São Paulo: a linha aberta
+
+
+async def _bus(nats: NatsServer, user: str, *, manage: bool = False) -> NatsBus:
+    return await NatsBus.connect(
+        nats.url,
+        user=user,
+        password=nats.passwords[user],
+        name=f"teste-{user}",
+        streams=load_env(ENV, root=REPO).nats.streams,
+        manage_streams=manage,
+    )
+
+
+def _raised(ids: Uuid7Ids) -> dict[str, Any]:
+    return {
+        "specversion": "1.0",
+        "id": ids.new_id(),
+        "source": f"/kernel/{WORLD}",
+        "type": RAISED,
+        "time": "2026-12-07T13:00:00Z",
+        "datacontenttype": "application/json",
+        "dataschema": "contracts://events/office/hand.raised.v1",
+        "worldid": WORLD,
+        "cartridge": "office_campsverso",
+        "tick": 14400,
+        "simtime": "2026-12-07T10:00:00-03:00",
+        "seq": 1,
+        "provenance": "simulated",
+        "visibility": "world",
+        "data": {
+            "hand_id": "mao-001",
+            "number": 1,
+            "avatar_id": "livia",
+            "ticket_id": "pedido-004",
+            "ticket_number": 4,
+            "question": "Um arquivo por dia, ou um só?",
+            "options": ["Um por dia", "Um só"],
+        },
+    }
+
+
+async def _until(check: Any) -> None:
+    for _ in range(200):
+        if check():
+            return
+        await asyncio.sleep(0.05)
+
+
+async def test_a_mao_vai_ao_celular_e_o_toque_volta_ao_kernel(nats: NatsServer) -> None:
+    operator = await _bus(nats, "operator", manage=True)
+    kernel = await _bus(nats, "kernel")
+    phone = await _bus(nats, "phone")
+    commands: list[Envelope] = []
+
+    async def heard(batch: Sequence[tuple[str, Envelope]]) -> None:
+        commands.extend(envelope for _, envelope in batch)
+
+    watch = await operator.consume(f"campsverso.{WORLD}.cmd.>", "teste-cmd", heard)
+    telegram, ledger, ids = FakeTelegram(), MemoryPhoneLedger(), Uuid7Ids()
+    ledger.pair(USER)
+    central = PhoneCentral(
+        WORLD,
+        phone,
+        TelegramPhone(telegram.token, telegram.client()),
+        ledger,
+        MemoryPhoneCheck(),
+        FakeWallClock(MONDAY),
+        ids,
+        MemoryTelemetry(),
+        names={"livia": "Lívia"},
+    )
+    try:
+        await central.start()
+        await kernel.publish(subject(RAISED, WORLD), _raised(ids))
+        await _until(lambda: ledger.queued())
+        assert await central.pump() == 1
+        (sent,) = telegram.sent
+        assert sent.text.startswith("Lívia pergunta no pedido 4:")
+        telegram.taps(USER, sent.message_id, "mao-001:2")
+        assert await central.listen(0) == 1
+        await _until(lambda: commands)
+        (answer,) = commands
+        assert (answer["type"], answer["actor"], answer["data"]) == (
+            ANSWER,
+            "system/phone",
+            {"hand_id": "mao-001", "option": 2},
+        )
+        assert central.failure is None
+    finally:
+        await central.stop()
+        await watch.unsubscribe()
+        for bus in (phone, kernel, operator):
+            await bus.close()
+
+
+async def test_a_central_so_responde_maos_e_nao_le_o_que_e_das_mentes(nats: NatsServer) -> None:
+    operator = await _bus(nats, "operator", manage=True)
+    phone = await _bus(nats, "phone")
+    propose = {**_raised(Uuid7Ids()), "type": "campsverso.cmd.action.propose.v1"}
+    try:
+        with pytest.raises(PermissionDeniedError):
+            await phone.publish(f"campsverso.{WORLD}.cmd.action.propose.v1", propose)
+        with pytest.raises(PermissionDeniedError):
+            await phone.publish(subject(RAISED, WORLD), _raised(Uuid7Ids()))  # nem fatos
+        for pattern in (f"campsverso.{WORLD}.agent.>", f"campsverso.{WORLD}.internal.>"):
+            with pytest.raises(PermissionDeniedError):
+                await phone.subscribe(pattern, _ignore)
+    finally:
+        for bus in (phone, operator):
+            await bus.close()
+
+
+async def _ignore(_: str, __: Any) -> None:
+    return None

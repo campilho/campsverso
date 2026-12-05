@@ -163,6 +163,18 @@ class CodeHostSettings:
 
 
 @dataclass(frozen=True, slots=True)
+class PhoneSettings:
+    """A linha do telefone do mundo (o M29, ADR-0098): a central manda as mãos levantadas ao celular
+    do usuário e traz a resposta. Ela só liga com o token do bot no `.env` (`TELEGRAM_BOT_TOKEN`);
+    sem ele, ou sem esta seção, o processo só espera, como o publicador sem o `codehost`."""
+
+    # O nome de cada dev na mensagem ("Lívia pergunta no pedido 4"), pelo id; sem ele, os nomes do
+    # `codehost`, e depois o id com a primeira letra maiúscula.
+    names: Mapping[str, str] = field(default_factory=dict[str, str])
+    wait_seconds: int = 25  # a espera longa de cada leitura da linha (o `getUpdates`)
+
+
+@dataclass(frozen=True, slots=True)
 class MindSettings:
     """O controlador LLM de um avatar (ADR-0059), lido na partida do processo `mind`."""
 
@@ -220,6 +232,8 @@ class WorldSettings:
     snapshot_events: bool = False
     # O repositório de fora (ADR-0083): a entrega vira um PR. None: as entregas ficam no depósito.
     codehost: CodeHostSettings | None = None
+    # A linha do telefone (o M29, ADR-0098). None: a central só espera.
+    phone: PhoneSettings | None = None
     # O computador do dev (ADR-0096): a oficina e as mãos moram num contêiner de cada dev, e não no
     # Mac. Pede a seção `computador` do ambiente.
     computer: bool = False
@@ -412,6 +426,7 @@ def load_world(path: Path, root: Path | None = None) -> WorldSettings:
         },
         budget=None if budget is None else _budget(budget),
         codehost=_codehost(doc.get("codehost"), root or Path.cwd()),
+        phone=_phone(doc.get("phone")),
         minds={
             str(avatar): _mind(str(avatar), raw, root or Path.cwd())
             for avatar, raw in cast(Mapping[str, Mapping[str, Any]], doc.get("minds") or {}).items()
@@ -445,12 +460,22 @@ def _codehost(raw: Any, base: Path) -> CodeHostSettings | None:
     )
 
 
-def _dev_names(raw: Any) -> dict[str, str]:
+def _dev_names(raw: Any, where: str = "codehost") -> dict[str, str]:
     names = {str(k): str(v).strip() for k, v in cast(Mapping[Any, Any], raw or {}).items()}
     for dev, name in names.items():
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", dev) or not name:
-            raise ValueError(f"codehost.names inválido: {dev!r}: {name!r} (use id: Nome)")
+            raise ValueError(f"{where}.names inválido: {dev!r}: {name!r} (use id: Nome)")
     return names
+
+
+def _phone(raw: Any) -> PhoneSettings | None:
+    if raw is None:
+        return None
+    doc = cast(Mapping[str, Any], raw)
+    wait = int(doc.get("wait_seconds", 25))
+    if not 0 <= wait <= 50:
+        raise ValueError(f"phone.wait_seconds inválido: {wait} (de 0 a 50)")
+    return PhoneSettings(names=_dev_names(doc.get("names"), "phone"), wait_seconds=wait)
 
 
 def _branch_prefix(prefix: str) -> str:

@@ -1,0 +1,304 @@
+"""A central do telefone (o M29, ADR-0098; o plano, §3): as mãos viram mensagens, a régua do robô
+antes de sair, os toques e as respostas viram o comando, o pareamento e o fusível."""
+
+from datetime import UTC, datetime
+from typing import Any
+
+from campsverso_adapters import (
+    FakeWallClock,
+    InMemoryBus,
+    MemoryPhoneCheck,
+    MemoryPhoneLedger,
+    MemoryTelemetry,
+    SequentialUuid7Ids,
+    TelegramPhone,
+)
+from campsverso_adapters.phone_fake_telegram import USER, FakeTelegram
+from campsverso_contracts import subject
+from campsverso_phone.central import ANSWER, RAISED, PhoneCentral, hand_text
+from campsverso_phone.line import LineRules
+from campsverso_phone.pairing import Pairing
+
+W = "office-campsverso-04"
+# Uma segunda-feira, 10h em São Paulo: dentro do expediente da linha.
+MONDAY = datetime(2026, 12, 7, 13, 0, tzinfo=UTC)
+
+
+def _fact(kind: str, **data: Any) -> dict[str, Any]:
+    return {
+        "specversion": "1.0",
+        "id": "01a12d2b-6c90-7a01-8b16-1a2b3c4d5e11",
+        "source": f"/kernel/{W}",
+        "type": f"campsverso.office.hand.{kind}.v1",
+        "worldid": W,
+        "cartridge": "office_campsverso",
+        "data": data,
+    }
+
+
+def _raised(hand: str = "mao-001", **extra: Any) -> dict[str, Any]:
+    data: dict[str, Any] = {
+        "hand_id": hand,
+        "number": int(hand[-3:]),
+        "avatar_id": "livia",
+        "ticket_id": "pedido-004",
+        "ticket_number": 4,
+        "question": "Um arquivo por dia, ou um arquivo só?",
+        "options": ["Um arquivo por dia", "Um arquivo só"],
+        "fallback": "Faço um arquivo por dia.",
+    }
+    return _fact("raised", **(data | extra))
+
+
+class Office:
+    def __init__(
+        self, *, paired: bool = True, refuse: tuple[str, ...] = (), rules: LineRules | None = None
+    ) -> None:
+        self.clock = FakeWallClock(MONDAY)
+        self.bus = InMemoryBus()
+        self.telegram = FakeTelegram()
+        self.ledger = MemoryPhoneLedger()
+        if paired:
+            self.ledger.pair(USER)
+        self.check = MemoryPhoneCheck(refuse)
+        self.telemetry = MemoryTelemetry()
+        self.pairing = Pairing()
+        self.central = PhoneCentral(
+            W,
+            self.bus,
+            TelegramPhone(self.telegram.token, self.telegram.client()),
+            self.ledger,
+            self.check,
+            self.clock,
+            SequentialUuid7Ids(),
+            self.telemetry,
+            names={"livia": "Lívia"},
+            rules=rules or LineRules(),
+            pairing=self.pairing,
+        )
+
+    def answers(self) -> list[dict[str, Any]]:
+        return [dict(e["data"]) for s, e in self.bus.published if s == subject(ANSWER, W)]
+
+
+def test_a_mensagem_diz_quem_pergunta_e_cabe_na_regua() -> None:
+    text = hand_text("Lívia", 4, "Um arquivo por dia?", "Faço um por dia.")
+    assert text == (
+        "Lívia pergunta no pedido 4:\nUm arquivo por dia?\n\nSe ninguém responder: Faço um por dia."
+    )
+    long = hand_text("Lívia", 4, "p" * 900, "f" * 900)
+    assert len(long) <= 1000
+    assert "p" * 599 + "…" in long  # a pergunta guarda 600; o plano encurta primeiro
+    assert "Se ninguém responder: fff" in long
+    assert long.endswith("…")
+
+
+async def test_a_mao_levantada_passa_pelo_robo_e_sai_com_os_botoes() -> None:
+    office = Office()
+    await office.central.start()
+    await office.bus.publish(subject(RAISED, W), _raised())
+    assert office.check.checked == [
+        (
+            "livia",
+            4,
+            hand_text(
+                "Lívia", 4, "Um arquivo por dia, ou um arquivo só?", "Faço um arquivo por dia."
+            ),
+            ("Um arquivo por dia", "Um arquivo só"),
+        )
+    ]
+    assert await office.central.pump() == 1
+    (sent,) = office.telegram.sent
+    assert sent.chat_id == USER
+    assert sent.text.startswith("Lívia pergunta no pedido 4:")
+    assert [b["callback_data"] for row in sent.buttons for b in row] == ["mao-001:1", "mao-001:2"]
+    assert await office.central.pump() == 0  # uma vez só
+
+
+async def test_sem_telefone_pareado_a_mao_fica_so_na_tela() -> None:
+    office = Office(paired=False)
+    await office.central.on_hand(_raised())
+    assert office.check.checked == []
+    assert office.ledger.queued() == []
+    assert "phone.unpaired" in office.telemetry.events()
+
+
+async def test_o_robo_recusa_e_a_mensagem_nao_sai() -> None:
+    office = Office(refuse=("arquivo",))
+    await office.central.on_hand(_raised())
+    assert office.ledger.queued() == []
+    assert "phone.refused" in office.telemetry.events("warning")
+
+
+async def test_o_toque_no_botao_vira_o_comando_da_resposta() -> None:
+    office = Office()
+    await office.central.on_hand(_raised())
+    await office.central.pump()
+    office.telegram.taps(USER, office.telegram.sent[0].message_id, "mao-001:2")
+    assert await office.central.listen(0) == 1
+    assert office.answers() == [{"hand_id": "mao-001", "option": 2}]
+    ((_, envelope),) = office.bus.published
+    assert (envelope["actor"], envelope["provenance"]) == ("system/phone", "real")
+    assert envelope["cartridge"] == "office_campsverso"
+    assert office.telegram.answered  # o toque não fica girando no celular
+    assert await office.central.listen(0) == 0  # o offset andou: o toque não se repete
+
+
+async def test_a_resposta_citando_a_pergunta_vira_texto() -> None:
+    office = Office()
+    await office.central.on_hand(_raised())
+    await office.central.pump()
+    office.telegram.says(
+        USER, "  Um só, com a data no nome.  ", reply_to=office.telegram.sent[0].message_id
+    )
+    await office.central.listen(0)
+    assert office.answers() == [{"hand_id": "mao-001", "text": "Um só, com a data no nome."}]
+
+
+async def test_um_recado_solto_nao_responde_nada() -> None:
+    office = Office()
+    await office.central.on_hand(_raised())
+    await office.central.pump()
+    office.telegram.says(USER, "oi")
+    office.telegram.says(USER, "oi de novo", reply_to=12345)
+    office.telegram.taps(USER, office.telegram.sent[0].message_id, "qualquer-coisa")
+    await office.central.listen(0)
+    assert office.answers() == []
+    assert "phone.bad_button" in office.telemetry.events("warning")
+
+
+async def test_a_mao_respondida_na_tela_tira_os_botoes_ou_cancela() -> None:
+    office = Office()
+    await office.central.on_hand(_raised("mao-001"))
+    await office.central.pump()
+    await office.central.on_hand(_raised("mao-002"))  # ainda na fila
+    await office.central.on_hand(_fact("answered", hand_id="mao-001"))
+    await office.central.on_hand(_fact("expired", hand_id="mao-002"))
+    assert office.telegram.sent[0].buttons == []  # a pergunta fica, sem os botões
+    canceled = office.ledger.row("mao-002")
+    assert canceled is not None
+    assert canceled.state == "canceled"
+    assert await office.central.pump() == 0
+
+
+async def test_o_pareamento_so_pelo_codigo_da_tela() -> None:
+    office = Office(paired=False)
+    office.pairing.offer("AJ9YAJ9Y", office.clock.now())
+    office.telegram.says(999, "/start AAAAAAAA")
+    office.telegram.says(999, "/start AJ9YAJ9Y")
+    await office.central.listen(0)
+    assert office.ledger.paired() == 999
+    assert await office.central.pump() == 1
+    assert office.telegram.sent[0].text.startswith("Telefone ligado")
+    assert ("info", "phone.pairing", {"claim": "wrong"}) in office.telemetry.records
+    assert all("AJ9YAJ9Y" not in str(fields) for _, _, fields in office.telemetry.records)
+
+
+async def test_outra_conversa_nao_responde_mao_nenhuma() -> None:
+    office = Office()
+    await office.central.on_hand(_raised())
+    await office.central.pump()
+    office.telegram.taps(999, office.telegram.sent[0].message_id, "mao-001:1")
+    await office.central.listen(0)
+    assert office.answers() == []
+    assert "phone.stranger" in office.telemetry.events()
+
+
+async def test_a_mensagem_que_tentou_antes_da_queda_nao_sai_de_novo() -> None:
+    office = Office()
+    await office.central.on_hand(_raised())
+    office.ledger.attempt("mao-001")  # a central caiu no meio do envio
+    again = PhoneCentral(
+        W,
+        office.bus,
+        TelegramPhone(office.telegram.token, office.telegram.client()),
+        office.ledger,
+        office.check,
+        office.clock,
+        SequentialUuid7Ids(),
+        office.telemetry,
+    )
+    assert await again.pump() == 0
+    assert "phone.unknown_outcome" in office.telemetry.events("warning")
+
+
+async def test_o_fusivel_de_entrada_para_a_linha_ate_o_religar() -> None:
+    office = Office(rules=LineRules(in_burst=2))
+    await office.central.on_hand(_raised(options=["Um", "Outro"]))
+    await office.central.pump()
+    question = office.telegram.sent[0].message_id
+    for word in ("a", "b", "c"):  # o terceiro abre o fusível
+        office.telegram.says(USER, word)
+    office.telegram.taps(USER, question, "mao-001:1")
+    await office.central.listen(0)
+    assert office.answers() == []  # com a linha parada, o toque não responde
+    assert office.telegram.answered[-1][1] == "A linha está parada."
+    assert office.ledger.blown() is not None
+    assert await office.central.pump() == 1  # o alarme sai com o fusível aberto
+    assert office.telegram.sent[-1].text.startswith("Fusível aberto: 3 mensagens chegando")
+    office.telegram.says(USER, "/religar")
+    await office.central.listen(0)
+    assert office.ledger.blown() is None
+    assert await office.central.pump() == 1
+    assert office.telegram.sent[-1].text == "Linha religada."
+    office.telegram.taps(USER, question, "mao-001:2")
+    await office.central.listen(0)
+    assert office.answers() == [{"hand_id": "mao-001", "option": 2}]
+
+
+async def test_o_fusivel_de_saida_segura_a_fila_e_avisa() -> None:
+    office = Office(rules=LineRules(out_burst=1))
+    await office.central.on_hand(_raised("mao-001"))
+    await office.central.on_hand(_raised("mao-002"))
+    assert await office.central.pump() == 2  # a primeira mão e o alarme; a segunda espera
+    assert office.telegram.sent[-1].text.startswith("Fusível aberto: 2 mensagens saindo")
+    assert [r.key for r in office.ledger.queued()] == ["mao-002"]
+    assert "phone.fuse" in office.telemetry.events("error")
+    # O fusível fica aberto numa subida: a central nova não manda a segunda mão.
+    again = PhoneCentral(
+        W,
+        office.bus,
+        TelegramPhone(office.telegram.token, office.telegram.client()),
+        office.ledger,
+        office.check,
+        office.clock,
+        SequentialUuid7Ids(),
+        office.telemetry,
+    )
+    assert again.line.blown is not None
+    assert await again.pump() == 0
+
+
+async def test_a_mao_fora_do_horario_espera_as_oito() -> None:
+    office = Office()
+    office.clock.advance(12 * 3600)  # 22h em São Paulo
+    await office.central.on_hand(_raised())
+    assert await office.central.pump() == 0
+    assert "phone.waiting" in office.telemetry.events()
+    office.clock.advance(10 * 3600)  # 8h do dia seguinte
+    assert await office.central.pump() == 1
+
+
+async def test_sem_telefone_a_central_oferece_um_codigo_e_troca_o_vencido() -> None:
+    codes = iter(["AJ9YAJ9Y", "BBBBBBBB"])
+    office = Office(paired=False)
+    office.central = PhoneCentral(
+        W,
+        office.bus,
+        TelegramPhone(office.telegram.token, office.telegram.client()),
+        office.ledger,
+        office.check,
+        office.clock,
+        SequentialUuid7Ids(),
+        office.telemetry,
+        codes=lambda: next(codes),
+    )
+    assert office.central.pairing_code() == "AJ9YAJ9Y"
+    assert office.central.pairing_code() is None  # ainda vale
+    office.clock.advance(600)
+    assert office.central.pairing_code() == "BBBBBBBB"
+    office.telegram.says(777, "/start bbbbbbbb")
+    await office.central.listen(0)
+    assert office.ledger.paired() == 777
+    assert office.central.pairing_code() is None  # pareado: nenhum código
+    assert all("BBBBBBBB" not in str(f) for _, _, f in office.telemetry.records)

@@ -63,6 +63,12 @@ codehost:
   # e o título é o que a lista do GitHub mostra. Sem a lista, o id com a maiúscula.
   names: {tiago: Tiago, kenji: Kenji, livia: Lívia}
 
+# A linha do telefone (o M29, ADR-0098): a central leva as mãos levantadas ao celular do usuário pelo
+# Telegram e traz a resposta. Só liga com o TELEGRAM_BOT_TOKEN no .env e roda só sob o supervisor;
+# sem o token, espera. O nome dos devs na mensagem vem do `codehost.names`.
+phone:
+  wait_seconds: 25
+
 # A foto da percepção leva o que aconteceu desde a entrega anterior (ADR-0080).
 perception:
   snapshot_events: true

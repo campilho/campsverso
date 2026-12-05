@@ -38,7 +38,10 @@ def test_o_link_do_bot_e_o_codigo_em_minusculas_tambem_valem() -> None:
 
 def test_o_codigo_vence_em_dez_minutos() -> None:
     pairing = Pairing()
+    assert not pairing.live(NOW)
     pairing.offer("AJ9YAJ9Y", NOW)
+    assert pairing.live(NOW + timedelta(minutes=9))
+    assert not pairing.live(NOW + timedelta(minutes=10))  # a central oferece outro
     assert pairing.claim("/start AJ9YAJ9Y", NOW + timedelta(minutes=10)) == "expired"
     assert pairing.claim("/start AJ9YAJ9Y", NOW) == "closed"
 

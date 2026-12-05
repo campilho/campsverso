@@ -52,6 +52,10 @@ class Pairing:
         """Há um código mostrado na tela, ainda não usado nem queimado."""
         return self._code is not None
 
+    def live(self, now: datetime) -> bool:
+        """O código mostrado ainda vale agora: nem usado, nem queimado, nem vencido."""
+        return self._code is not None and self._expires is not None and now < self._expires
+
     def claim(self, text: str, now: datetime) -> Claim:
         """Uma mensagem de uma conversa ainda não pareada: é o `/start` com o código certo?"""
         found = _START.match(text.strip())
