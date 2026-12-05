@@ -87,3 +87,24 @@ O passo 1 do plano (a mão sem o telefone) acertou quatro pontos que o plano dei
 **As 4 horas de expediente são o tempo do dev na sala.** A mão é uma entidade do mundo (`mao-NNN`, sem lugar no mapa, sempre à vista), com um contador de minutos que só desce com o dev na sala, fora da hora do almoço: o almoço (na rua ou na copa) e a noite não contam. A conta fica num atributo oculto, para não publicar um fato a cada minuto. A mão vencida sem o "se ninguém responder" faz a mente largar o pedido, como uma sessão que não chega ao fim, e o dev avisa na sala.
 
 A recusa pela cota chega à próxima sessão do pedido como um aviso: "a sua mão não subiu: … Siga sem a resposta". O fato `office.limit.reached.v1` dessa recusa entra com o registro das travas, no passo 6.
+
+## Adendo (5/dez): a linha, antes de ligar
+
+O passo 2 do plano (a porta, o adaptador do Telegram e o falso, com o pareamento, as cotas, o fusível, o horário e o `update_id`) acertou seis pontos.
+
+**A porta tem duas metades.** A `PhonePort` é a linha: manda, lê, confirma o toque num botão e tira os botões de uma pergunta. Ela não decide nada e devolve o que chegou de qualquer conversa. O `PhoneLedger` é o livro da central: o `chat_id` pareado, o próximo `update_id`, a hora em que o fusível abriu e cada mensagem, com uma chave única (a mão `mao-004`, o alarme `teto:2026-12-05`) e o estado dela (na fila, mandada, falhou). A mesma chave nunca entra duas vezes. O livro tem um adaptador em memória, para os testes, e um em SQLite, num arquivo só da central, que grava cada mudança na hora.
+
+**O que não é texto nem botão vira `other`.** Uma figurinha, uma foto ou uma mensagem editada só fazem a leitura andar. A central não age sobre eles.
+
+**O Telegram falso fica do outro lado do transporte do `httpx2`.** Ele responde como a Bot API: o `getUpdates` a partir do `offset` esquece o que veio antes, o token errado é um 401, o texto e o dado do botão têm os limites do Telegram, e a recusa por excesso (429) traz o `retry_after`. O teste do adaptador, o teste do laço e o ensaio usam esse falso, e o CI nunca chama o Telegram. O token só vai no caminho da chamada. A exceção do cliente HTTP, que poderia trazer o endereço, é cortada antes de virar o erro da linha.
+
+**A central é `services/phone` (`campsverso_phone`),** um serviço como o publicador: só o `main.py` conhece os adaptadores. As regras da linha são funções puras da hora que a central passa:
+- a cota de 20 mensagens por dia de São Paulo conta as mãos e as respostas aos comandos, e não os alarmes. Acima dela, a mensagem não sai: a mão segue aberta na tela e vence com o plano dela;
+- o horário vale só para as mãos. A resposta a um comando do usuário, como um `/estado` às 23:00, sai na hora, como os alarmes;
+- o fusível de saída conta tudo o que sai e abre na sétima mensagem em 10 minutos, que fica na fila. Com o fusível aberto, nada sai além do alarme dele, que sai uma vez. O de entrada conta o que chega da conversa pareada. O `/religar` zera as duas janelas, e a cota do dia continua contada;
+- o fusível aberto fica no livro, e uma subida não o fecha;
+- uma falha espera o que a linha pediu (o 429), ou 5 e 10 segundos, e na terceira a mensagem falhou.
+
+**O pareamento é um código de 8 letras e números sem os que se confundem** (sem 0, O, 1 e I), com cerca de 10¹² combinações. Ele vale 10 minutos e uma vez só, e 5 chutes errados o queimam. O `/start` sem código, o botão "Começar" do Telegram, não conta como chute. A comparação é em tempo constante.
+
+**O relógio de São Paulo é o `-03:00` fixo,** como no resto do escritório: o Brasil não tem horário de verão desde 2019. Se ele voltar, a troca fica num lugar só.
