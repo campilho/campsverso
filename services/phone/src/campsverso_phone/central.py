@@ -18,7 +18,12 @@
   (`world.command.rejected`, pelo `command_id`), até 30 segundos; a resposta a uma mão que o kernel
   recusa também volta ao celular. A visita que acaba sozinha (o teto, a janela) avisa.
 - **Avisa** (`alarms.py`): o teto de gasto, pelo sinal de vida da guarda, e a troca recusada, a
-  volta e o laço de quedas, pelo diário do supervisor. Cada alarme sai uma vez, a qualquer hora.
+  volta e o laço de quedas, pelo diário do supervisor; o fusível de respostas de um dev, pela trava
+  que a mente dele publica. Cada alarme sai uma vez, a qualquer hora.
+- **Registra** (o passo 6): cada trava da linha vira o fato `office.limit.reached.v1` (a cota do
+  dia, os fusíveis, as tentativas, o robô e a conversa de fora), e cada mensagem que sai ou chega, o
+  `office.phone.sent.v1` ou o `office.phone.received.v1`, sem o texto. As travas do dia, de todos,
+  vão ao `/estado`.
 
 A central monta o mundo dos fatos `world` (a projeção comum, ADR-0050, guardada em `mundo.json`)
 só para o `/estado`, e nenhuma mente lê o que ela recebe: o que vem do celular entra no mundo pelo
@@ -72,10 +77,16 @@ VISIT_OPENED = "campsverso.office.visit.opened.v1"
 VISIT_CLOSED = "campsverso.office.visit.closed.v1"
 REJECTED = "campsverso.world.command.rejected.v1"
 GUARD_PULSE = "campsverso.live.budget.v1"
+LIMIT_REACHED = "campsverso.office.limit.reached.v1"
+SENT = "campsverso.office.phone.sent.v1"
+RECEIVED = "campsverso.office.phone.received.v1"
+LIMITS_KEY = "travas.json"  # as travas do dia, para o `/estado`
+STRANGER_EVERY = timedelta(minutes=10)  # a conversa de fora vira trava no máximo uma vez nisto
 ACTOR = "system/phone"
 TEXT_MAX = 1000  # a régua do robô `telefone` e o limite da resposta no kernel
 WORLD_KEY = "mundo.json"  # a projeção do mundo, para o `/estado`
 ANSWER_WAIT = timedelta(seconds=30)  # quanto a central espera o kernel responder a um comando
+_FUSES = {"out": "fusivel_saida", "in": "fusivel_entrada"}  # o lado do fusível e a trava dele
 _BUTTON = re.compile(r"^(?P<hand>mao-[0-9]+):(?P<option>[1-4])$")
 # A visita que acabou sem o `/fechar` (o teto, a janela, o expediente, a dispensa na tela).
 VISIT_ENDED = {
@@ -149,6 +160,10 @@ class PhoneCentral:
         self.world = Projection(self._load_world())
         self._world_consumer: Consumer | None = None
         self._rejections: Consumer | None = None
+        self._limit_consumer: Consumer | None = None
+        self._limits_live = False  # depois de alcançar as travas, o fusível de um dev avisa
+        self._limits_day, self.limits = self._load_limits()
+        self._stranger_at: datetime | None = None
         self._caught_up = False  # depois de alcançar o stream, a visita que acaba avisa
         self._asked: dict[str, Asked] = {}  # pelo id do comando
         self._waits: dict[str, datetime] = {}
@@ -201,13 +216,23 @@ class PhoneCentral:
         self._rejections = await self._bus.consume(
             subject(REJECTED, w), f"phone-{w}-rejected", self._on_rejected
         )
+        self._limit_consumer = await self._bus.consume(
+            subject(LIMIT_REACHED, w), f"phone-{w}-limits", self._on_limits
+        )
+        await self._limit_consumer.caught_up()
+        self._limits_live = True
         self._guard_live = await self._bus.subscribe(f"campsverso.{w}.live.budget", self._on_guard)
 
     async def stop(self) -> None:
         if self._guard_live is not None:
             await self._guard_live.unsubscribe()
             self._guard_live = None
-        for consumer in (self._consumer, self._world_consumer, self._rejections):
+        for consumer in (
+            self._consumer,
+            self._world_consumer,
+            self._rejections,
+            self._limit_consumer,
+        ):
             if consumer is not None:
                 await consumer.unsubscribe()
 
@@ -246,6 +271,7 @@ class PhoneCentral:
         refused = await self._check.check(dev, number, text, options)
         if refused is not None:
             self._telemetry.warning("phone.refused", hand_id=hand, reason=refused[:200])
+            await self._limit("linha_robo", dev, "barrou", about=hand, detail=refused[:200])
             return
         buttons = tuple(PhoneButton(o, f"{hand}:{i}") for i, o in enumerate(options, 1))
         row = OutgoingRow(hand, "hand", chat, text, buttons, self._clock.now(), hand_id=hand)
@@ -365,7 +391,10 @@ class PhoneCentral:
             self.line.today(now), self.line.rules.daily, self.line.quiet(now), self.line.blown
         )
         zone = self.line.rules.zone
-        return status_text(self.world, self.guard, line, names=self._names, zone=zone, now=now)
+        limits = self.limits if self._limits_day == self._today(now) else {}
+        return status_text(
+            self.world, self.guard, line, names=self._names, zone=zone, now=now, limits=limits
+        )
 
     def _reply(self, update_id: int, text: str, now: datetime) -> None:
         self._enqueue(f"resposta:{update_id}", "reply", text, now)
@@ -462,6 +491,16 @@ class PhoneCentral:
                 if decision.verdict == "drop":
                     self._ledger.mark_failed(row.key)
                     self._telemetry.warning("phone.dropped", key=row.key, reason=decision.reason)
+                    if decision.reason == "quota":
+                        rules = self.line.rules
+                        await self._limit(
+                            "linha_cota",
+                            "linha",
+                            "largou",
+                            threshold=rules.daily,
+                            value=self.line.today(now),
+                            about=row.key,
+                        )
                     continue
                 sent += await self._send(row, now)
         return sent
@@ -475,6 +514,15 @@ class PhoneCentral:
             if retry.verdict == "drop":
                 self._ledger.mark_failed(row.key)
                 self._telemetry.error("phone.failed", key=row.key, error=str(error))
+                await self._limit(
+                    "linha_tentativas",
+                    "linha",
+                    "largou",
+                    threshold=self.line.rules.attempts,
+                    value=attempts,
+                    about=row.key,
+                    detail=str(error)[:200] or None,
+                )
             else:
                 assert retry.until is not None
                 self._waits[row.key] = retry.until
@@ -484,6 +532,15 @@ class PhoneCentral:
         self._ledger.mark_sent(row.key, phone_id, now)
         self.line.sent(row.kind, now)
         self._telemetry.info("phone.sent", key=row.key, kind=row.kind, phone_id=phone_id)
+        sent: dict[str, Any] = {
+            "kind": row.kind,
+            "key": row.key,
+            "attempts": attempts,
+            "today": self.line.today(now),
+        }
+        if row.hand_id is not None:
+            sent["hand_id"] = row.hand_id
+        await self._record(SENT, sent)
         return 1
 
     def _enqueue(self, key: str, kind: OutgoingKind, text: str, at: datetime) -> None:
@@ -493,9 +550,18 @@ class PhoneCentral:
 
     async def _blow(self, fuse: Fuse) -> None:
         self._ledger.blow(fuse.at)
+        self._ledger.set_mark(f"fusivel:{fuse.side}", fuse.at)  # o lado, para o registro do fim
         self._telemetry.error("phone.fuse", side=fuse.side, count=fuse.count)
         self._enqueue(
             f"fusivel:{fuse.at.isoformat(timespec='seconds')}", "alarm", fuse.alarm(), fuse.at
+        )
+        rules = self.line.rules
+        await self._limit(
+            _FUSES[fuse.side],
+            "linha",
+            "abriu",
+            threshold=rules.out_burst if fuse.side == "out" else rules.in_burst,
+            value=fuse.count,
         )
 
     # ------------------------------------------------------------------ ler
@@ -517,13 +583,14 @@ class PhoneCentral:
         fuse = self.line.heard(now)
         if fuse is not None:
             await self._blow(fuse)
+        command = parse(update.text, self._names) if update.kind == "text" else None
+        await self._record(RECEIVED, self._received(update, command))
         if update.kind == "button" and update.button_id is not None:
             note = "A linha está parada." if self.line.blown else None
             try:
                 await self._phone.answer_button(update.button_id, note)
             except PhoneError as error:
                 self._telemetry.warning("phone.button_ack_failed", error=str(error))
-        command = parse(update.text, self._names) if update.kind == "text" else None
         if self.line.blown is not None:
             if command is not None and command.name == "religar":
                 await self._relight(update.update_id, now)
@@ -590,6 +657,10 @@ class PhoneCentral:
             self._ledger.blow(None)
             self._telemetry.info("phone.fuse_closed")
             parts.append("Linha religada.")
+            for side, limit in _FUSES.items():
+                if self._ledger.mark(f"fusivel:{side}") is not None:
+                    self._ledger.set_mark(f"fusivel:{side}", None)
+                    await self._limit(limit, "linha", "fechou")
         await self._publish(SWITCH, {"on": True, "reason": "o /religar do telefone"})
         if self.guard is None:
             parts.append("Pedi à guarda para religar as mentes.")
@@ -632,6 +703,9 @@ class PhoneCentral:
                 self._enqueue(f"pareou:{update.update_id}", "reply", text, now)
             return
         self._telemetry.info("phone.stranger", kind=update.kind)
+        if self._stranger_at is None or now - self._stranger_at >= STRANGER_EVERY:
+            self._stranger_at = now
+            await self._limit("linha_estranho", "linha", "ignorou")
 
     async def _answer(
         self, hand: str, update_id: int, *, option: int | None = None, text: str | None = None
@@ -648,8 +722,124 @@ class PhoneCentral:
         self._asked[command_id] = Asked("resposta", ANSWERED, update_id, self._clock.now())
         self._telemetry.info("phone.answer", hand_id=hand, option=option, text=text is not None)
 
+    def _received(self, update: PhoneUpdate, command: Command | None) -> dict[str, Any]:
+        """O fato do que chegou da conversa pareada, sem o texto: o tipo, o comando e a mão."""
+        if command is not None:
+            data: dict[str, Any] = {"kind": "command", "command": command.name}
+            if command.name == "quieto" and command.hours is not None:
+                data["hours"] = command.hours
+            return data
+        if update.kind == "button":
+            found = _BUTTON.match(update.data)
+            return {"kind": "button"} | ({} if found is None else {"hand_id": found["hand"]})
+        if update.kind == "text" and update.text.strip():
+            quoted = None if update.reply_to is None else self._ledger.by_phone_id(update.reply_to)
+            if quoted is not None and quoted.hand_id is not None:
+                return {"kind": "answer", "hand_id": quoted.hand_id}
+            return {"kind": "note"}
+        return {"kind": "other"}
+
+    # ------------------------------------------------------------------ as travas
+
+    def _today(self, now: datetime) -> str:
+        """O dia do mundo (o da última foto), ou o de São Paulo antes dela."""
+        if self.world.simtime:
+            return self.world.simtime[:10]
+        return now.astimezone(self.line.rules.zone).date().isoformat()
+
+    def _load_limits(self) -> tuple[str | None, dict[tuple[str, str], int]]:
+        if self._blobs is None:
+            return None, {}
+        try:
+            raw = cast(Mapping[str, Any], json.loads(self._blobs.get(LIMITS_KEY)))
+        except FileNotFoundError, KeyError:
+            return None, {}
+        rows = cast(Sequence[Sequence[Any]], raw.get("counts") or ())
+        return str(raw.get("day")), {(str(r[0]), str(r[1])): int(r[2]) for r in rows}
+
+    def _save_limits(self) -> None:
+        if self._blobs is not None:
+            rows = [[limit, who, n] for (limit, who), n in sorted(self.limits.items())]
+            data = json.dumps({"day": self._limits_day, "counts": rows}, ensure_ascii=False)
+            self._blobs.put(LIMITS_KEY, data.encode())
+
+    async def _on_limits(self, batch: Sequence[tuple[str, Envelope]]) -> None:
+        try:
+            for _, envelope in batch:
+                self.on_limit(envelope)
+            self._save_limits()
+        except Exception as error:
+            self.failure = error
+            raise
+
+    def on_limit(self, envelope: Envelope) -> None:
+        """Uma trava atingida, de quem for: conta no dia dela, para o `/estado`. O fusível de
+        respostas de um dev vira alarme, depois de a central alcançar as travas."""
+        data = cast(Mapping[str, Any], envelope["data"])
+        if data.get("outcome") == "fechou":  # o fim de um fusível não é um disparo
+            return
+        simtime = envelope.get("simtime")
+        day = (
+            str(simtime)[:10]
+            if simtime
+            else datetime.fromisoformat(str(envelope["time"]).replace("Z", "+00:00"))
+            .astimezone(self.line.rules.zone)
+            .date()
+            .isoformat()
+        )
+        if day != self._limits_day:
+            if self._limits_day is not None and day < self._limits_day:
+                return  # uma reentrega de um dia que já passou
+            self._limits_day, self.limits = day, {}
+        key = (str(data["limit"]), str(data["who"]))
+        self.limits[key] = self.limits.get(key, 0) + 1
+        if self._limits_live and data["limit"] == "respostas_dev":
+            dev = str(data["who"])
+            text = (
+                f"O fusível de respostas de {self._name(dev)} abriu: "
+                f"{data.get('value', '?')} respostas do modelo na última hora do mundo. "
+                "A rotina responde por ele até a hora passar."
+            )
+            self._alarm(Alarm(f"respostas:{envelope['id']}", text), self._clock.now())
+
+    async def _limit(
+        self,
+        limit: str,
+        who: str,
+        outcome: str,
+        *,
+        threshold: int | None = None,
+        value: int | None = None,
+        about: str | None = None,
+        detail: str | None = None,
+    ) -> None:
+        """Uma trava da linha disparou: o fato, sem o texto de ninguém."""
+        data: dict[str, Any] = {"limit": limit, "who": who, "outcome": outcome}
+        extra = {"threshold": threshold, "value": value, "about": about, "detail": detail}
+        data |= {k: v for k, v in extra.items() if v is not None}
+        self._telemetry.warning("phone.limit", limit=limit, outcome=outcome)
+        await self._record(LIMIT_REACHED, data)
+
+    async def _record(self, kind: str, data: Mapping[str, Any]) -> None:
+        """Um fato `observer` da central, com o tick e a hora do mundo que ela já viu. A falha em
+        publicá-lo não para a linha: fica no registro."""
+        envelope = self._envelope(kind, data)
+        if self.world.tick > 0:
+            envelope["tick"] = self.world.tick
+        if self.world.simtime:
+            envelope["simtime"] = self.world.simtime
+        try:
+            await self._bus.publish(subject(kind, self._worldid), envelope)
+        except Exception as error:
+            self._telemetry.error("phone.record_failed", type=kind, error=repr(error))
+
     async def _publish(self, kind: str, data: Mapping[str, Any]) -> str:
         """Manda um comando da central e devolve o id dele, que o fato e a recusa trazem."""
+        envelope = self._envelope(kind, data)
+        await self._bus.publish(subject(kind, self._worldid), envelope)
+        return str(envelope["id"])
+
+    def _envelope(self, kind: str, data: Mapping[str, Any]) -> dict[str, Any]:
         info = CONTRACT_TYPES[kind]
         envelope: dict[str, Any] = {
             "specversion": "1.0",
@@ -668,5 +858,4 @@ class PhoneCentral:
             "data": dict(data),
         }
         self._seq += 1
-        await self._bus.publish(subject(kind, self._worldid), envelope)
-        return str(envelope["id"])
+        return envelope

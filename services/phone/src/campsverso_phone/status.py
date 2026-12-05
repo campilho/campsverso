@@ -14,6 +14,21 @@ from campsverso_phone.alarms import usd
 from campsverso_world_view import Projection
 
 WEEKDAYS = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
+# As travas do dia (o passo 6 do M29), pelo nome que o fato `office.limit.reached.v1` traz.
+LIMITS = {
+    "mao_por_hora": "mão acima da cota da hora",
+    "mao_por_dia": "mão acima da cota do dia",
+    "abrir_uma_por_vez": "/abrir com o escritório já aberto",
+    "abrir_por_dia": "/abrir acima do máximo do dia",
+    "abrir_janela": "/abrir fora da janela",
+    "linha_cota": "mensagem acima da cota da linha",
+    "fusivel_saida": "fusível da linha, de saída",
+    "fusivel_entrada": "fusível da linha, de entrada",
+    "linha_tentativas": "mensagem que falhou",
+    "linha_robo": "mensagem barrada pelo robô",
+    "linha_estranho": "conversa de fora",
+    "respostas_dev": "fusível de respostas do dev",
+}
 TICKET_STATES = (("a_fazer", "a fazer", "a fazer"), ("fazendo", "fazendo", "fazendo"))
 DELIVERED = ("entregue", "entregue", "entregues")
 
@@ -128,6 +143,23 @@ def _line(line: LineState, zone: tzinfo, now: datetime) -> str:
     return text
 
 
+def limits_line(counts: Mapping[tuple[str, str], int], names: Mapping[str, str]) -> str:
+    """As travas atingidas no dia: quantas vezes cada uma, e de quem, quando foi um dev."""
+    if not counts:
+        return "Nenhuma trava atingida hoje."
+    by_limit: dict[str, Counter[str]] = {}
+    for (limit, who), times in counts.items():
+        by_limit.setdefault(limit, Counter())[who] += times
+    lines = ["Travas atingidas hoje:"]
+    for limit in sorted(by_limit, key=lambda name: (-sum(by_limit[name].values()), name)):
+        who = by_limit[limit]
+        times = sum(who.values())
+        people = sorted(names[w] for w in who if w in names)
+        text = f"- {LIMITS.get(limit, limit)}, {times} {'vez' if times == 1 else 'vezes'}"
+        lines.append(f"{text} ({', '.join(people)})" if people else text)
+    return "\n".join(lines)
+
+
 def status_text(
     world: Projection,
     guard: Mapping[str, Any] | None,
@@ -136,6 +168,7 @@ def status_text(
     names: Mapping[str, str],
     zone: tzinfo,
     now: datetime,
+    limits: Mapping[tuple[str, str], int] | None = None,
 ) -> str:
     """A mensagem do `/estado`."""
     lines = [
@@ -146,4 +179,6 @@ def status_text(
         _money(guard, world.day),
         _line(line, zone, now),
     ]
+    if limits is not None:
+        lines.append(limits_line(limits, names))
     return "\n".join(lines)

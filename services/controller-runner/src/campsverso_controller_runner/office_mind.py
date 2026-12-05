@@ -96,6 +96,8 @@ THINK_SECONDS = 60
 SAY_MAX = 280
 MANAGER = "gerente"  # o papel de quem o dev responde com o modelo (a emenda de 28/nov da ADR-0093)
 REPLIES_PER_HOUR = 20  # o fusível da conversa: as respostas do modelo numa hora do mundo
+# O registro da trava (o M29, ADR-0098, decisão 7): o fusível que dispara vira um fato observer.
+LIMIT_REACHED = "campsverso.office.limit.reached.v1"
 REPLY_PAUSE_SECONDS = 600  # depois de uma falha do modelo na conversa, a rotina responde
 REVIEW_WAIT_SECONDS = 120.0  # quanto a sessão de um pedido espera a revisão da manhã acabar
 
@@ -352,6 +354,7 @@ class OfficeMind:
         self._reply_times: deque[datetime] = deque()
         self._reply_paused_until: datetime | None = None
         self._fuse_warned = False
+        self._events: list[dict[str, Any]] = []  # o que a mente publica além do caderno
         # O orçamento (ADR-0080, decisão 15): o teto do dia ou do total desliga a mente, e a rotina
         # conduz o dev; o de um pedido para a sessão dele. Sem sinal da guarda, a mente desliga. O
         # freio da guarda (o `/parar` do telefone, o M29) também.
@@ -801,6 +804,18 @@ class OfficeMind:
         if not self._fuse_warned:
             self._fuse_warned = True
             self._warn("mind.reply_fuse", replies=len(self._reply_times), per_hour=REPLIES_PER_HOUR)
+            self._events.append(
+                {
+                    "type": LIMIT_REACHED,
+                    "data": {
+                        "limit": "respostas_dev",
+                        "who": self._avatar,
+                        "outcome": "rotina",
+                        "threshold": REPLIES_PER_HOUR,
+                        "value": len(self._reply_times),
+                    },
+                }
+            )
         return False
 
     async def _reply(
@@ -875,7 +890,9 @@ class OfficeMind:
         return None
 
     def drain_events(self) -> list[dict[str, Any]]:
-        return [] if self._memory is None else self._memory.drain_events()
+        """O caderno da mente e as travas que ela atingiu (o fusível de respostas, o M29)."""
+        own, self._events = self._events, []
+        return ([] if self._memory is None else self._memory.drain_events()) + own
 
     def _warn(self, event: str, **fields: Any) -> None:
         if self._telemetry is not None:

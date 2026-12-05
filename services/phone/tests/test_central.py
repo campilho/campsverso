@@ -6,6 +6,7 @@ from itertools import count
 from typing import Any
 
 from campsverso_adapters import (
+    ContractValidator,
     FakeWallClock,
     InMemoryBus,
     MemoryBlobStore,
@@ -19,8 +20,11 @@ from campsverso_adapters.phone_fake_telegram import USER, FakeTelegram
 from campsverso_contracts import subject
 from campsverso_phone.central import (
     ANSWER,
+    LIMIT_REACHED,
     NOTE,
     PHONED,
+    RECEIVED,
+    SENT,
     SWITCH,
     VISIT_CLOSE,
     VISIT_CLOSED,
@@ -39,6 +43,7 @@ MONDAY = datetime(2026, 12, 7, 13, 0, tzinfo=UTC)
 
 
 _SEQ = count(1)  # o seq de cada fato do kernel, que a projeção do mundo confere
+VALIDATOR = ContractValidator()
 
 
 def _fact(kind: str, **data: Any) -> dict[str, Any]:
@@ -106,6 +111,13 @@ class Office:
     def commands(self, kind: str) -> list[dict[str, Any]]:
         """Os envelopes dos comandos deste tipo que a central mandou."""
         return [dict(e) for s, e in self.bus.published if s == subject(kind, W)]
+
+    def facts(self, kind: str) -> list[dict[str, Any]]:
+        """Os dados dos fatos deste tipo que a central publicou, conferidos pelo contrato."""
+        found = self.commands(kind)
+        for envelope in found:
+            assert VALIDATOR.validate(envelope, subject(kind, W)) == [], envelope
+        return [dict(e["data"]) for e in found]
 
     async def says(self, text: str) -> str:
         """O usuário escreve; a central lê e manda o que pode. Devolve a última mensagem dela."""
@@ -177,6 +189,14 @@ async def test_o_robo_recusa_e_a_mensagem_nao_sai() -> None:
     await office.central.on_hand(_phoned())
     assert office.ledger.queued() == []
     assert "phone.refused" in office.telemetry.events("warning")
+    (limit,) = office.facts(LIMIT_REACHED)  # a trava, sem o texto barrado
+    assert (limit["limit"], limit["who"], limit["outcome"], limit["about"]) == (
+        "linha_robo",
+        "livia",
+        "barrou",
+        "mao-001",
+    )
+    assert "pergunta" not in limit["detail"].lower()
 
 
 async def test_o_toque_no_botao_vira_o_comando_da_resposta() -> None:
@@ -186,7 +206,7 @@ async def test_o_toque_no_botao_vira_o_comando_da_resposta() -> None:
     office.telegram.taps(USER, office.telegram.sent[0].message_id, "mao-001:2")
     assert await office.central.listen(0) == 1
     assert office.answers() == [{"hand_id": "mao-001", "option": 2}]
-    ((_, envelope),) = office.bus.published
+    (envelope,) = office.commands(ANSWER)
     assert (envelope["actor"], envelope["provenance"]) == ("system/phone", "real")
     assert envelope["cartridge"] == "office_campsverso"
     assert office.telegram.answered  # o toque não fica girando no celular
@@ -253,9 +273,15 @@ async def test_outra_conversa_nao_responde_mao_nenhuma() -> None:
     await office.central.on_hand(_phoned())
     await office.central.pump()
     office.telegram.taps(999, office.telegram.sent[0].message_id, "mao-001:1")
+    office.telegram.says(999, "oi")
     await office.central.listen(0)
     assert office.answers() == []
     assert "phone.stranger" in office.telemetry.events()
+    # Uma trava a cada 10 minutos, sem o chat de fora; nada do que ele mandou vira fato recebido.
+    assert office.facts(LIMIT_REACHED) == [
+        {"limit": "linha_estranho", "who": "linha", "outcome": "ignorou"}
+    ]
+    assert office.facts(RECEIVED) == []
 
 
 async def test_a_mensagem_que_tentou_antes_da_queda_nao_sai_de_novo() -> None:
@@ -295,6 +321,16 @@ async def test_o_fusivel_de_entrada_para_a_linha_ate_o_religar() -> None:
     assert office.ledger.blown() is None
     assert await office.central.pump() == 1
     assert office.telegram.sent[-1].text == "Linha religada. Pedi à guarda para religar as mentes."
+    assert office.facts(LIMIT_REACHED) == [
+        {
+            "limit": "fusivel_entrada",
+            "who": "linha",
+            "outcome": "abriu",
+            "threshold": 2,
+            "value": 3,
+        },
+        {"limit": "fusivel_entrada", "who": "linha", "outcome": "fechou"},
+    ]
     (switch,) = [e["data"] for s, e in office.bus.published if s == subject(SWITCH, W)]
     assert switch == {"on": True, "reason": "o /religar do telefone"}
     office.telegram.taps(USER, question, "mao-001:2")
@@ -310,6 +346,9 @@ async def test_o_fusivel_de_saida_segura_a_fila_e_avisa() -> None:
     assert office.telegram.sent[-1].text.startswith("Fusível aberto: 2 mensagens saindo")
     assert [r.key for r in office.ledger.queued()] == ["mao-002"]
     assert "phone.fuse" in office.telemetry.events("error")
+    assert office.facts(LIMIT_REACHED) == [
+        {"limit": "fusivel_saida", "who": "linha", "outcome": "abriu", "threshold": 1, "value": 2}
+    ]
     # O fusível fica aberto numa subida: a central nova não manda a segunda mão.
     again = PhoneCentral(
         W,
@@ -605,3 +644,101 @@ async def test_o_recado_recusado_volta_ao_celular() -> None:
     )
     await office.central.pump()
     assert office.telegram.sent[-1].text == "O recado não entrou: text não pode ficar vazio."
+
+
+async def test_a_cota_da_linha_e_as_tentativas_viram_travas() -> None:
+    office = Office(rules=LineRules(daily=1, attempts=1))
+    await office.central.on_hand(_phoned("mao-001"))
+    await office.central.on_hand(_phoned("mao-002"))
+    assert await office.central.pump() == 1  # a segunda passa da cota do dia
+    office.telegram.refuse_next("sendMessage", 400, "Bad Request: chat not found")
+    office.clock.advance(24 * 3600)  # outro dia: a cota volta, e a linha falha
+    await office.central.on_hand(_phoned("mao-003"))
+    assert await office.central.pump() == 0
+    assert office.facts(LIMIT_REACHED) == [
+        {
+            "limit": "linha_cota",
+            "who": "linha",
+            "outcome": "largou",
+            "threshold": 1,
+            "value": 1,
+            "about": "mao-002",
+        },
+        {
+            "limit": "linha_tentativas",
+            "who": "linha",
+            "outcome": "largou",
+            "threshold": 1,
+            "value": 1,
+            "about": "mao-003",
+            "detail": "sendMessage: recusado (400: Bad Request: chat not found)",
+        },
+    ]
+
+
+async def test_o_que_sai_e_o_que_chega_vira_fato_sem_o_texto() -> None:
+    office = Office()
+    await office.central.start()
+    await office.bus.publish(subject(PHONED, W), _phoned(options=["Um", "Outro"]))
+    await office.central.pump()
+    question = office.telegram.sent[0].message_id
+    office.telegram.taps(USER, question, "mao-001:1")
+    office.telegram.says(USER, "um por dia", reply_to=question)
+    office.telegram.says(USER, "/quieto 1,5h")
+    office.telegram.says(USER, "volto às nove")
+    office.telegram.sticker(USER)
+    await office.central.listen(0)
+    await office.central.pump()
+    sent = office.facts(SENT)
+    assert sent[0] == {
+        "kind": "hand",
+        "key": "mao-001",
+        "hand_id": "mao-001",
+        "attempts": 1,
+        "today": 1,
+    }
+    assert [d["kind"] for d in sent[1:]] == ["reply"]  # a resposta do /quieto
+    assert office.facts(RECEIVED) == [
+        {"kind": "button", "hand_id": "mao-001"},
+        {"kind": "answer", "hand_id": "mao-001"},
+        {"kind": "command", "command": "quieto", "hours": 1.5},
+        {"kind": "note"},
+        {"kind": "other"},
+    ]
+
+
+async def test_as_travas_do_dia_vao_ao_estado_e_o_fusivel_do_dev_avisa() -> None:
+    office = Office()
+
+    def limit(**data: Any) -> dict[str, Any]:
+        fact = _fact(LIMIT_REACHED, **data)
+        return fact | {"simtime": "2026-12-07T10:00:00-03:00", "time": "2026-12-07T13:00:00Z"}
+
+    # O fusível que a central alcança na subida conta no dia, mas não vira alarme de novo (o
+    # barramento em memória não repete o stream: a entrega vai direto).
+    office.central.on_limit(
+        limit(limit="respostas_dev", who="livia", outcome="rotina", threshold=20, value=21)
+    )
+    await office.central.start()
+    await office.central.pump()
+    assert office.telegram.sent == []
+    await office.bus.publish(
+        subject(LIMIT_REACHED, W),
+        limit(limit="mao_por_hora", who="livia", outcome="recusou", threshold=3, value=3),
+    )
+    await office.bus.publish(
+        subject(LIMIT_REACHED, W),
+        limit(limit="respostas_dev", who="livia", outcome="rotina", threshold=20, value=20),
+    )
+    await office.central.pump()
+    assert [m.text for m in office.telegram.sent] == [
+        "O fusível de respostas de Lívia abriu: 20 respostas do modelo na última hora do mundo. "
+        "A rotina responde por ele até a hora passar."
+    ]
+    status = await office.says("/estado")
+    assert status.endswith(
+        "Travas atingidas hoje:\n"
+        "- fusível de respostas do dev, 2 vezes (Lívia)\n"
+        "- mão acima da cota da hora, 1 vez (Lívia)"
+    )
+    assert office.blobs.get("travas.json")  # o dia fica gravado para uma subida

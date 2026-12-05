@@ -22,7 +22,15 @@ from campsverso_adapters import (
 )
 from campsverso_adapters.phone_fake_telegram import USER, FakeTelegram
 from campsverso_contracts import subject
-from campsverso_phone.central import ANSWER, PHONED, REJECTED, VISIT_OPEN, PhoneCentral
+from campsverso_phone.central import (
+    ANSWER,
+    PHONED,
+    RECEIVED,
+    REJECTED,
+    SENT,
+    VISIT_OPEN,
+    PhoneCentral,
+)
 from campsverso_ports import Envelope, PermissionDeniedError
 from campsverso_testkit.nats_server import REPO, NatsServer
 
@@ -88,6 +96,14 @@ async def test_a_mao_vai_ao_celular_e_o_toque_volta_ao_kernel(nats: NatsServer) 
         commands.extend(envelope for _, envelope in batch)
 
     watch = await operator.consume(f"campsverso.{WORLD}.cmd.>", "teste-cmd", heard)
+    facts: list[Envelope] = []
+
+    async def recorded(batch: Sequence[tuple[str, Envelope]]) -> None:
+        facts.extend(envelope for _, envelope in batch)
+
+    records = await operator.consume(
+        f"campsverso.{WORLD}.observer.office.>", "teste-registros", recorded
+    )
     telegram, ledger, ids = FakeTelegram(), MemoryPhoneLedger(), Uuid7Ids()
     ledger.pair(USER)
     central = PhoneCentral(
@@ -117,9 +133,16 @@ async def test_a_mao_vai_ao_celular_e_o_toque_volta_ao_kernel(nats: NatsServer) 
             "system/phone",
             {"hand_id": "mao-001", "option": 2},
         )
+        # Os registros da linha, em `observer`, sem o texto: o que saiu e o que chegou.
+        await _until(lambda: len(facts) >= 2)
+        assert [(f["type"], f["data"]["kind"]) for f in facts] == [
+            (SENT, "hand"),
+            (RECEIVED, "button"),
+        ]
         assert central.failure is None
     finally:
         await central.stop()
+        await records.unsubscribe()
         await watch.unsubscribe()
         for bus in (phone, kernel, operator):
             await bus.close()
@@ -231,11 +254,15 @@ async def test_a_central_so_responde_maos_e_nao_le_o_que_e_das_mentes(nats: Nats
         with pytest.raises(PermissionDeniedError):
             await phone.publish(f"campsverso.{WORLD}.cmd.action.propose.v1", propose)
         with pytest.raises(PermissionDeniedError):
-            await phone.publish(subject(PHONED, WORLD), _phoned(Uuid7Ids()))  # nem fatos
+            await phone.publish(subject(PHONED, WORLD), _phoned(Uuid7Ids()))  # nem fatos do mundo
+        # Em `observer`, só os registros dela: nem a chamada de modelo, nem o caderno.
+        llm = {**_phoned(Uuid7Ids()), "type": "campsverso.llm.call.completed.v1"}
+        with pytest.raises(PermissionDeniedError):
+            await phone.publish(f"campsverso.{WORLD}.observer.llm.call.completed.v1", llm)
         for pattern in (f"campsverso.{WORLD}.agent.>", f"campsverso.{WORLD}.internal.>"):
             with pytest.raises(PermissionDeniedError):
                 await phone.subscribe(pattern, _ignore)
-        # De `observer`, só as recusas: as chamadas de modelo e o caderno das mentes, não.
+        # De `observer`, lê só as recusas e as travas: as chamadas de modelo das mentes, não.
         with pytest.raises(PermissionDeniedError):
             await phone.consume(f"campsverso.{WORLD}.observer.llm.>", "phone-teste-llm", _batch)
     finally:

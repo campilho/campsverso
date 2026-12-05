@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 
 from campsverso_phone.line import SAO_PAULO
-from campsverso_phone.status import LineState, day_left, spent_today, status_text
+from campsverso_phone.status import LineState, day_left, limits_line, spent_today, status_text
 from campsverso_world_view import Projection
 
 NOW = datetime(2026, 12, 5, 20, 4, tzinfo=SAO_PAULO)  # um sábado
@@ -97,3 +97,21 @@ def test_o_gasto_de_ontem_nao_conta_hoje() -> None:
     assert day_left(_guard(), 12) == 10.8
     assert day_left(_guard(spent_day_usd=13.0), 12) == 0.0
     assert day_left(None, 12) is None
+
+
+def test_as_travas_do_dia_contam_as_vezes_e_dizem_de_quem() -> None:
+    names = {"tiago": "Tiago", "livia": "Lívia"}
+    assert limits_line({}, names) == "Nenhuma trava atingida hoje."
+    counts = {
+        ("mao_por_hora", "livia"): 2,
+        ("mao_por_hora", "tiago"): 1,
+        ("fusivel_saida", "linha"): 1,
+        ("trava_nova", "linha"): 1,
+    }
+    # A mais vezes primeiro; no empate, pelo nome da trava; a que a central não conhece sai pelo id.
+    assert limits_line(counts, names) == (
+        "Travas atingidas hoje:\n"
+        "- mão acima da cota da hora, 3 vezes (Lívia, Tiago)\n"
+        "- fusível da linha, de saída, 1 vez\n"
+        "- trava_nova, 1 vez"
+    )

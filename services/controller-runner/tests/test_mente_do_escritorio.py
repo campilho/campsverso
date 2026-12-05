@@ -14,6 +14,7 @@ from campsverso_adapters import MemoryBlobStore, MemoryTelemetry, SqliteMemory
 from campsverso_adapters.workshop_local import LocalWorkshop
 from campsverso_adapters.workshop_review import review
 from campsverso_controller_runner.office_mind import (
+    LIMIT_REACHED,
     REPLIES_PER_HOUR,
     REPLY_PAUSE_SECONDS,
     OfficeMind,
@@ -379,6 +380,19 @@ async def test_o_fusivel_da_conversa_segura_as_respostas_numa_hora(
     assert blown["action"] == "wait"
     assert len(port.requests) == REPLIES_PER_HOUR
     assert "mind.reply_fuse" in telemetry.events("warning")
+    # A trava atingida vira um fato (o passo 6 do M29), uma vez por disparo, sem a fala de ninguém.
+    limits = [e for e in mind.drain_events() if e["type"] == LIMIT_REACHED]
+    assert [e["data"] for e in limits] == [
+        {
+            "limit": "respostas_dev",
+            "who": "tiago",
+            "outcome": "rotina",
+            "threshold": REPLIES_PER_HOUR,
+            "value": REPLIES_PER_HOUR,
+        }
+    ]
+    await mind.decide(_at("10:31", asked))
+    assert not [e for e in mind.drain_events() if e["type"] == LIMIT_REACHED]
     back = await mind.decide(_at("11:00", asked))  # uma hora depois da primeira resposta
     assert back is not None
     assert back["params"]["text"] == "Sim."
