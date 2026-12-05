@@ -31,6 +31,9 @@ from campsverso_ports.computer import (
 )
 from campsverso_ports.flags import FlagPort, RuleConfig
 from campsverso_ports.hands import (
+    HAND_OPTION_MAX,
+    HAND_OPTIONS_MAX,
+    HAND_TEXT_MAX,
     HARNESSES,
     CallMeter,
     Hands,
@@ -105,6 +108,9 @@ from campsverso_ports.workshop import (
 
 __all__ = [
     "COMPUTER_STATES",
+    "HAND_OPTIONS_MAX",
+    "HAND_OPTION_MAX",
+    "HAND_TEXT_MAX",
     "HARNESSES",
     "RETRYABLE_ERRORS",
     "TOOLS",

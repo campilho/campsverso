@@ -68,6 +68,9 @@ class Mind:
     # A ferramenta da bancada (o plano do M24, §4), no formato da Messages API: a mente a oferece só
     # quando há robô na bancada, com os nomes deles.
     robot_tool: Mapping[str, Any] | None = None
+    # A mão levantada (o plano do M29, §2), no mesmo formato: a mente a oferece na sessão do nosso
+    # harness, e as mãos de fora a recebem pelo MCP.
+    hand_tool: Mapping[str, Any] | None = None
 
     def extend(self, *, card: str | None = None, notes: str | None = None) -> Mind:
         """Uma camada por cima (ADR-0031): o cenário troca o cartão, ou as notas, do gênero."""

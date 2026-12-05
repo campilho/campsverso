@@ -25,7 +25,7 @@ others_actions: false
 # A rotina (ADR-0080): andar, sentar, trabalhar no relógio, as pausas e o almoço. O que importa
 # delas já está nos eventos do pedido e na linha da sessão na oficina.
 quiet_actions:
-  [move, wait, work, say, take_ticket, deliver, drink, coffee, restroom, fridge, microwave, lunch, trash, tv, videogame]
+  [move, wait, work, say, take_ticket, deliver, drink, coffee, restroom, fridge, microwave, lunch, trash, tv, videogame, raise_hand]
 
 importance:
   events:
@@ -39,6 +39,10 @@ importance:
     campsverso.world.version.changed.v1: 8 # o escritório trocou de versão (ADR-0083)
     campsverso.office.staff.summoned.v1: 7 # convocado fora do expediente (a parte 5 do M25)
     campsverso.office.staff.dismissed.v1: 4
+    # A mão levantada (o M29): a resposta do gerente ensina o que ele prefere.
+    campsverso.office.hand.raised.v1: 5
+    campsverso.office.hand.answered.v1: 8
+    campsverso.office.hand.expired.v1: 6
     campsverso.avatar.spoke.v1: 5
     "campsverso.avatar.spoke.v1:self": 3
     campsverso.avatar.entered.v1: 2
@@ -60,6 +64,12 @@ lines:
   "campsverso.office.staff.summoned.v1:self": "{when} {by} me convocou fora do expediente, e eu vim"
   campsverso.office.staff.dismissed.v1: "{when} a convocação de {avatar_id} acabou ({reason})"
   "campsverso.office.staff.dismissed.v1:self": "{when} a minha convocação acabou ({reason})"
+  campsverso.office.hand.raised.v1: "{when} {avatar_id} levantou a mão no pedido {ticket_number}: {question}"
+  "campsverso.office.hand.raised.v1:self": "{when} levantei a mão no pedido {ticket_number}: {question}"
+  campsverso.office.hand.answered.v1: "{when} {by} respondeu a mão de {avatar_id} no pedido {ticket_number}: {answer}"
+  "campsverso.office.hand.answered.v1:self": "{when} {by} respondeu a minha mão no pedido {ticket_number}: {answer}"
+  campsverso.office.hand.expired.v1: "{when} a mão de {avatar_id} no pedido {ticket_number} venceu sem resposta"
+  "campsverso.office.hand.expired.v1:self": "{when} a minha mão no pedido {ticket_number} venceu sem resposta"
   campsverso.avatar.spoke.v1: "{when} {avatar_id} disse: {text}"
   "campsverso.avatar.spoke.v1:self": "{when} eu disse: {text}"
   campsverso.avatar.entered.v1: "{when} {avatar_id} entrou no escritório"

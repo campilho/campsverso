@@ -81,3 +81,25 @@ robot_tool:
         items: { type: string }
         description: "Os argumentos, um por item, como na linha de comando; [] se nenhum."
     required: [nome, argumentos]
+
+# A mão levantada (o plano do M29, §2; ADR-0098): a mesma ferramenta que as mãos de fora recebem
+# pelo MCP (libs/adapters/.../hands_world_tools.py). Quem a executa é o controlador: a sessão para
+# depois dela, e a mente propõe a mão ao kernel, que confere as cotas.
+hand_tool:
+  name: levantar_mao
+  description: >-
+    Levanta a mão ao gerente com uma pergunta que não é sua para decidir: um caminho com custo, uma
+    dúvida do pedido, uma permissão. A sessão termina logo depois, com o espaço como está, e a
+    resposta abre a próxima. Escreva o que você fará se ninguém responder; sem isso, você larga o
+    pedido quando a mão vencer. Use pouco: há cotas por hora e por dia.
+  input_schema:
+    type: object
+    properties:
+      pergunta: { type: string, maxLength: 1000, description: "A pergunta, curta e completa: o gerente não vê o seu espaço." }
+      opcoes:
+        type: array
+        items: { type: string, maxLength: 60 }
+        maxItems: 4
+        description: "De duas a quatro respostas curtas, que viram botões; [] para texto."
+      se_ninguem_responder: { type: string, maxLength: 1000, description: "O que você fará se a mão vencer sem resposta." }
+    required: [pergunta]

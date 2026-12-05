@@ -6,7 +6,8 @@ fora, como o Claude Code. Do patch em diante, nada depende de quem programou: a 
 o depósito de entregas, o PR e o revisor seguem iguais.
 
 As mãos recebem o pedido (`HandsJob`) e o que o mundo oferece a elas (`HandsWorld`): chamar um robô
-da bancada, anotar na memória, mostrar um passo na tela e saber se é hora de parar.
+da bancada, anotar na memória, levantar a mão ao gerente (o M29), mostrar um passo na tela e saber
+se é hora de parar.
 
 Quando quem chama o modelo é um harness de fora, a chamada passa pela porta das mãos (`CallMeter`):
 ela mede cada resposta como a porta de modelo mede as nossas, e a guarda soma como sempre.
@@ -48,6 +49,12 @@ class HandsJob:
     effort: Effort | None = "medium"
     limits: HandsLimits = HandsLimits()
 
+
+# A mão levantada (o plano do M29, §2; ADR-0098, decisão 6): a pergunta e o "se ninguém responder"
+# do tamanho da devolução, e até quatro opções curtas, que viram botões. O kernel confere de novo.
+HAND_TEXT_MAX = 1000
+HAND_OPTIONS_MAX = 4
+HAND_OPTION_MAX = 60
 
 # O texto do modelo entre os passos (ADR-0093, decisão 12): até 200 letras, numa linha.
 NOTE_MAX = 200
@@ -111,6 +118,11 @@ class HandsWorld(Protocol):
 
     async def note(self, text: str) -> ToolResult:
         """Anota na memória do dev (sem memória ligada, recusa)."""
+        ...
+
+    async def raise_hand(self, question: str, options: Sequence[str], fallback: str) -> ToolResult:
+        """Levanta a mão ao gerente (o M29): a sessão para depois disso, e a resposta abre a
+        próxima. Uma por sessão; o kernel confere as cotas."""
         ...
 
     async def step(self, step: HandsStep) -> None:

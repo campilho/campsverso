@@ -1,7 +1,8 @@
 """As ferramentas do mundo que as mãos de fora oferecem ao modelo (ADR-0089; ADR-0093, decisão 18):
-chamar um robô da bancada e anotar na memória do dev. A definição fica aqui, uma só para todas as
-mãos. O Claude Code as recebe por um servidor MCP no processo, pelo SDK; o Codex (e o Antigravity,
-no M28), pelo `/mcp` da porta das mãos, o único endereço que o cercado deixa alcançar.
+chamar um robô da bancada, anotar na memória do dev e levantar a mão ao gerente (o M29). A
+definição fica aqui, uma só para todas as mãos. O Claude Code as recebe por um servidor MCP no
+processo, pelo SDK; o Codex (e o Antigravity, no M28), pelo `/mcp` da porta das mãos, o único
+endereço que o cercado deixa alcançar.
 
 O `/mcp` fala o MCP pelo HTTP (o "streamable HTTP" de 2025-06-18) no mínimo que um cliente pede:
 o `initialize`, o `ping`, o `tools/list` e o `tools/call`, cada resposta num JSON; as notificações
@@ -12,10 +13,18 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, cast
 
-from campsverso_ports import HandsWorld, ToolResult
+from campsverso_ports import (
+    HAND_OPTION_MAX,
+    HAND_OPTIONS_MAX,
+    HAND_TEXT_MAX,
+    HandsWorld,
+    ToolResult,
+)
 
 ROBOT = "chamar_robo"
 NOTE = "anotar"
+HAND = "levantar_mao"
+NAMES = (ROBOT, NOTE, HAND)
 # O nome do servidor, o mesmo em todas as mãos: o modelo vê `mcp__oficina__chamar_robo`.
 SERVER = "oficina"
 PROTOCOL = "2025-06-18"
@@ -56,7 +65,45 @@ def world_tools(world: HandsWorld) -> list[WorldTool]:
             " o que aprendeu sobre o projeto.",
             {"type": "object", "properties": {"texto": {"type": "string"}}, "required": ["texto"]},
         ),
+        WorldTool(HAND, HAND_DESCRIPTION, HAND_SCHEMA),
     ]
+
+
+# A mão levantada (o plano do M29, §2): a mesma definição no nosso harness, pelo `oficina.yaml`.
+HAND_DESCRIPTION = (
+    "Levanta a mão ao gerente com uma pergunta que não é sua para decidir: um caminho com custo,"
+    " uma dúvida do pedido, uma permissão. A sessão termina logo depois, com o espaço como está, e"
+    " a resposta abre a próxima. Escreva o que você fará se ninguém responder; sem isso, você larga"
+    " o pedido quando a mão vencer. Use pouco: há cotas por hora e por dia."
+)
+HAND_SCHEMA: Mapping[str, Any] = {
+    "type": "object",
+    "properties": {
+        "pergunta": {
+            "type": "string",
+            "maxLength": HAND_TEXT_MAX,
+            "description": "A pergunta, curta e completa: o gerente não vê o seu espaço.",
+        },
+        "opcoes": {
+            "type": "array",
+            "items": {"type": "string", "maxLength": HAND_OPTION_MAX},
+            "maxItems": HAND_OPTIONS_MAX,
+            "description": "De duas a quatro respostas curtas, que viram botões; [] para texto.",
+        },
+        "se_ninguem_responder": {
+            "type": "string",
+            "maxLength": HAND_TEXT_MAX,
+            "description": "O que você fará se a mão vencer sem resposta.",
+        },
+    },
+    "required": ["pergunta"],
+}
+
+
+def _texts(given: object) -> list[str]:
+    if not isinstance(given, list):
+        return []
+    return [str(a) for a in cast(list[Any], given)]
 
 
 async def call_world_tool(world: HandsWorld, name: str, args: Mapping[str, Any]) -> ToolResult:
@@ -67,6 +114,12 @@ async def call_world_tool(world: HandsWorld, name: str, args: Mapping[str, Any])
         return await world.robot(str(args.get("nome") or ""), argv)
     if name == NOTE:
         return await world.note(str(args.get("texto") or ""))
+    if name == HAND:
+        return await world.raise_hand(
+            str(args.get("pergunta") or ""),
+            _texts(args.get("opcoes")),
+            str(args.get("se_ninguem_responder") or ""),
+        )
     return ToolResult(False, f"ferramenta desconhecida: {name}", f"{name}: desconhecida")
 
 
@@ -98,7 +151,7 @@ async def _answer(world: HandsWorld, message: Mapping[str, Any]) -> dict[str, An
         }
     elif method == "tools/call":
         name = str(params.get("name") or "")
-        if name not in (ROBOT, NOTE):
+        if name not in NAMES:
             return _error(ident, -32602, f"ferramenta desconhecida: {name}")
         arguments = cast(Mapping[str, Any], params.get("arguments") or {})
         done = await call_world_tool(world, name, arguments)

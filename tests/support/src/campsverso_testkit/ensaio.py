@@ -110,6 +110,9 @@ class World:
     async def note(self, text: str) -> ToolResult:
         return ToolResult(True, "anotado", "anotado")
 
+    async def raise_hand(self, question: str, options: Sequence[str], fallback: str) -> ToolResult:
+        return ToolResult(False, "sem gerente", "mão: sem gerente")
+
     async def step(self, step: HandsStep) -> None:
         self.steps.append(step)
 

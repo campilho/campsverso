@@ -548,6 +548,12 @@ class ProofWorld:
         self._result.notes += 1
         return ToolResult(True, NOTED, "anotado")
 
+    async def raise_hand(self, question: str, options: Sequence[str], fallback: str) -> ToolResult:
+        # Na prova não há gerente (o M29): a mão não sobe, e o modelo segue sozinho.
+        return ToolResult(
+            False, "na prova não há gerente: decida e diga no resumo", "mão: sem gerente"
+        )
+
     async def step(self, step: HandsStep) -> None:
         self._result.trail.append(step.summary)
 

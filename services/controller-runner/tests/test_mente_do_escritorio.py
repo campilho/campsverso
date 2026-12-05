@@ -22,6 +22,7 @@ from campsverso_controller_runner.office_mind import (
 from campsverso_controller_runner.runner import load_mind
 from campsverso_controller_runner.workshop import WorkshopSession
 from campsverso_mind import Memory, MemorySettings, Mind
+from campsverso_office_mind import hand_tool as office_hand_tool
 from campsverso_ports import (
     Episode,
     HandsJob,
@@ -96,7 +97,7 @@ class Routine:
     def decide(self, view: Mapping[str, Any]) -> Mapping[str, Any]:
         self.views.append(view)
         doing = [e for e in view["entities"] if e.get("attributes", {}).get("estado") == "fazendo"]
-        if doing:
+        if doing and doing[0]["attributes"].get("mao") is None:  # com a mão levantada, espera
             return {
                 "action": "work",
                 "params": {"seconds": 60},
@@ -181,6 +182,7 @@ def _mind(
     tmp_path: Path,
     memory: Memory | None = None,
     robot_tool: Mapping[str, Any] | None = None,
+    hand_tool: Mapping[str, Any] | None = None,
     background: bool = True,
     events: list[tuple[str, Mapping[str, Any]]] | None = None,
     model: str = "claude-sonnet-5-5",
@@ -219,6 +221,7 @@ def _mind(
             notes="O escritório.",
             tools=(),
             robot_tool=robot_tool,
+            hand_tool=hand_tool,
         ),
         port,
         shop,
@@ -835,3 +838,170 @@ async def test_se_o_briefing_falha_a_sessao_abre_como_antes(repo: Path, tmp_path
     await mind.decide(_snapshot(extra=[BRIEFING_ROBOT]))
     assert port.requests[0].messages[0]["content"][0]["text"].startswith("Pedido 1: Testador")
     assert "mind.briefing_failed" in telemetry.events("warning")
+
+
+# ---------------------------------------------------------------- a mão levantada (o M29)
+
+QUESTION = "Um arquivo por dia ou um só?"
+
+
+def _hand(estado: str, **attributes: Any) -> dict[str, Any]:
+    """A mão do Tiago no pedido 1, como a percepção a mostra."""
+    return {
+        "entity_id": "mao-001",
+        "kind": "hand",
+        "attributes": {
+            "numero": 1,
+            "dev": "tiago",
+            "pedido": "pedido-001",
+            "pedido_numero": 1,
+            "pergunta": QUESTION,
+            "estado": estado,
+            **attributes,
+        },
+    }
+
+
+def _raised() -> dict[str, Any]:
+    return {
+        "type": "campsverso.office.hand.raised.v1",
+        "data": {"hand_id": "mao-001", "avatar_id": "tiago", "ticket_id": "pedido-001"},
+    }
+
+
+def _waiting(extra: Sequence[dict[str, Any]] = (), mao: str | None = None) -> dict[str, Any]:
+    snapshot = _snapshot(extra=extra)
+    ticket = snapshot["view"]["entities"][0]
+    ticket["attributes"]["mao"] = mao
+    return snapshot
+
+
+async def _finish(mind: OfficeMind) -> None:
+    """Espera a sessão em segundo plano acabar."""
+    task = mind._task  # pyright: ignore[reportPrivateUsage]
+    assert task is not None
+    await task
+
+
+def _asking_port(*after: Sequence[Mapping[str, Any]]) -> Scripted:
+    """Uma sessão que escreve, levanta a mão e tenta mais um passo, que não roda."""
+    asked = _use(
+        "levantar_mao",
+        pergunta=QUESTION,
+        opcoes=["um por dia", "um só"],
+        se_ninguem_responder="Faço um por dia.",
+    )
+    return Scripted(
+        [_use("escrever", path="tools/recados.py", content="OK = 1\n")],
+        [asked, _use("escrever", path="tools/outro.py", content="")],
+        *after,
+    )
+
+
+async def test_a_sessao_levanta_a_mao_e_a_mente_a_propoe_ao_kernel(
+    repo: Path, tmp_path: Path
+) -> None:
+    port = _asking_port()
+    mind, proposed, steps = _mind(port, repo, tmp_path, hand_tool=office_hand_tool())
+    await mind.decide(_snapshot())
+    await _finish(mind)
+    (hand,) = proposed
+    assert hand == {
+        "action": "raise_hand",
+        "params": {
+            "target": "pedido-001",
+            "question": QUESTION,
+            "options": ["um por dia", "um só"],
+            "fallback": "Faço um por dia.",
+        },
+        "intent": "perguntar sobre o pedido 1",
+    }
+    # A sessão para depois da mão, sem outra chamada, e o passo de depois não roda.
+    assert steps == ["escrever", "fim:api:parada"]
+    assert len(port.requests) == 2
+    assert "levantar_mao" in {str(t["name"]) for t in port.requests[0].tools}
+    assert mind.failed == set()  # a mão não é falha: o pedido continua do dev
+    # Até a mão subir, nada de sessão nova no pedido.
+    waiting = await mind.decide(_snapshot())
+    assert waiting is not None
+    assert waiting["action"] == "wait"
+    assert mind.sessions == 1
+    # A mão subiu: a rotina espera com ela aberta, sem chamar o modelo.
+    up = {**_waiting([_hand("aberta")], mao="mao-001"), "events": [_raised()]}
+    routine = await mind.decide(up)
+    assert routine is not None
+    assert routine["intent"] == "rotina: esperar"
+    assert mind.sessions == 1
+
+
+async def test_a_resposta_abre_a_proxima_sessao_no_mesmo_espaco(repo: Path, tmp_path: Path) -> None:
+    port = _asking_port([_use("pronto", resumo="Um arquivo só, como o gerente disse.")])
+    mind, proposed, _ = _mind(port, repo, tmp_path, hand_tool=office_hand_tool())
+    await mind.decide(_snapshot())
+    await _finish(mind)
+    await mind.decide({**_waiting([_hand("aberta")], mao="mao-001"), "events": [_raised()]})
+    answered = _hand("respondida", resposta="um só", opcao=2, por="gerente")
+    await mind.decide(_waiting([answered]))
+    assert mind.sessions == 2
+    await _finish(mind)
+    opening = port.requests[2].messages[0]["content"][0]["text"]
+    assert f"Você levantou a mão neste pedido: {QUESTION}" in opening
+    assert "O gerente respondeu: um só" in opening
+    deliver = proposed[-1]
+    assert deliver["action"] == "deliver"
+    # O espaço é o mesmo: o arquivo da primeira sessão está no patch da segunda.
+    assert deliver["params"]["patch"]["files"] == ["tools/recados.py"]
+
+
+async def test_a_mao_vencida_segue_pelo_que_o_dev_escreveu(repo: Path, tmp_path: Path) -> None:
+    port = _asking_port([_use("pronto", resumo="Fiz um por dia.")])
+    mind, _, _ = _mind(port, repo, tmp_path, hand_tool=office_hand_tool())
+    await mind.decide(_snapshot())
+    await _finish(mind)
+    await mind.decide({**_waiting([_hand("aberta")], mao="mao-001"), "events": [_raised()]})
+    expired = _hand("vencida", se_ninguem_responder="Faço um por dia.")
+    await mind.decide(_waiting([expired]))
+    await _finish(mind)
+    opening = port.requests[2].messages[0]["content"][0]["text"]
+    assert "Ninguém respondeu a tempo. Siga pelo que você escreveu: Faço um por dia." in opening
+
+
+async def test_sem_o_se_ninguem_responder_o_dev_larga_o_pedido_e_avisa(
+    repo: Path, tmp_path: Path
+) -> None:
+    port = _asking_port()
+    mind, _, _ = _mind(port, repo, tmp_path, hand_tool=office_hand_tool())
+    await mind.decide(_snapshot())
+    await _finish(mind)
+    await mind.decide({**_waiting([_hand("aberta")], mao="mao-001"), "events": [_raised()]})
+    said = await mind.decide(_waiting([_hand("vencida")]))
+    assert said is not None
+    assert said["action"] == "say"
+    assert "larguei o pedido" in said["params"]["text"]
+    assert mind.failed == {"pedido-001"}
+    routine = await mind.decide(_waiting([_hand("vencida")]))
+    assert routine is not None
+    assert routine["action"] == "work"  # a rotina, sem sessão nova e sem avisar de novo
+    assert mind.sessions == 1
+
+
+async def test_a_mao_recusada_pelo_kernel_vai_a_proxima_sessao(repo: Path, tmp_path: Path) -> None:
+    port = _asking_port([_use("pronto", resumo="Decidi por um por dia.")])
+    mind, _, _ = _mind(port, repo, tmp_path, hand_tool=office_hand_tool())
+    await mind.decide(_snapshot())
+    await _finish(mind)
+    refused: dict[str, Any] = {
+        "type": "campsverso.action.rejected.v1",
+        "data": {
+            "avatar_id": "tiago",
+            "action": "raise_hand",
+            "params": {},
+            "reason": "quota",
+            "detail": "já são 3 mãos nesta hora: anote no pedido e siga",
+        },
+    }
+    await mind.decide({**_waiting(), "events": [refused]})
+    assert mind.sessions == 2
+    await _finish(mind)
+    opening = port.requests[2].messages[0]["content"][0]["text"]
+    assert "A sua mão não subiu: já são 3 mãos nesta hora: anote no pedido e siga." in opening

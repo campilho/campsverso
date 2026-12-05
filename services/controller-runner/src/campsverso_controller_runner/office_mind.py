@@ -26,6 +26,13 @@ modelo quer lembrar. Ao chegar, o dev revê os dias de trabalho ainda não revis
 segundo plano, e a sessão de um pedido espera a revisão acabar. A memória vem antes do pedido, na
 sessão, e na conversa.
 
+**A mão levantada** (o plano do M29, §2): na sessão, o dev pergunta ao gerente o que não é dele
+decidir. A sessão para, com o espaço como está, e a mente propõe a mão ao kernel. Enquanto ela está
+aberta, a rotina não trabalha no pedido. A resposta (ou a mão vencida com o "se ninguém responder")
+abre a próxima sessão, no mesmo espaço, com a pergunta e a resposta no pedido. A mão vencida sem
+plano larga o pedido, como uma sessão que não chega ao fim; a mão recusada pelo kernel (as cotas)
+vai à próxima sessão como um aviso.
+
 **As mãos** (ADR-0089): quem programa o pedido é o nosso harness (`api`) ou umas mãos de fora, como
 o Claude Code, escolhidas na prancheta junto com o modelo; sem escolha, o padrão do mundo. O robô
 do briefing, quando está na bancada, abre a sessão nas duas mãos; se ele falha, a sessão abre com a
@@ -41,7 +48,12 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Any, cast
 
-from campsverso_controller_runner.hands import ApiHands, BenchRobot, OfficeHandsWorld
+from campsverso_controller_runner.hands import (
+    ApiHands,
+    BenchRobot,
+    OfficeHandsWorld,
+    RaisedHand,
+)
 from campsverso_controller_runner.runner import Controller
 from campsverso_controller_runner.workshop import WorkshopSession
 from campsverso_mind import Clock, Memory, Mind
@@ -192,8 +204,51 @@ def robots_in(view: Mapping[str, Any]) -> list[BenchRobot]:
     return sorted(found, key=lambda r: r.entity_id)
 
 
-def brief(ticket: Mapping[str, Any]) -> str:
-    """O pedido como ele chega à sessão: o número, o título, o que fazer, o aceite e a devolução."""
+HAND = "hand"
+HAND_ANSWERED, HAND_EXPIRED = "respondida", "vencida"
+HAND_RAISED = "campsverso.office.hand.raised.v1"
+REJECTED = "campsverso.action.rejected.v1"
+
+
+def hands_of(view: Mapping[str, Any], ticket_id: str) -> list[Mapping[str, Any]]:
+    """As mãos do dev num pedido, respondidas ou vencidas, na ordem em que subiram."""
+    mine = _me(view)
+    found = [
+        cast(Mapping[str, Any], e.get("attributes") or {})
+        for e in _entities(view)
+        if e.get("kind") == HAND
+    ]
+    closed = [
+        a
+        for a in found
+        if a.get("dev") == mine
+        and a.get("pedido") == ticket_id
+        and a.get("estado") in (HAND_ANSWERED, HAND_EXPIRED)
+    ]
+    return sorted(closed, key=lambda a: int(a.get("numero") or 0))
+
+
+def dropped(hand: Mapping[str, Any]) -> bool:
+    """A mão vencida sem o "se ninguém responder": o dev larga o pedido."""
+    return hand.get("estado") == HAND_EXPIRED and not hand.get("se_ninguem_responder")
+
+
+def hand_lines(hands: Sequence[Mapping[str, Any]]) -> list[str]:
+    """A pergunta e a resposta de cada mão do pedido, para a sessão seguinte."""
+    lines: list[str] = []
+    for hand in hands:
+        lines.append(f"Você levantou a mão neste pedido: {hand.get('pergunta', '')}")
+        if hand.get("estado") == HAND_ANSWERED:
+            lines.append(f"O gerente respondeu: {hand.get('resposta', '')}")
+        else:
+            plan = hand.get("se_ninguem_responder")
+            lines.append(f"Ninguém respondeu a tempo. Siga pelo que você escreveu: {plan}")
+    return lines
+
+
+def brief(ticket: Mapping[str, Any], hands: Sequence[Mapping[str, Any]] = ()) -> str:
+    """O pedido como ele chega à sessão: o número, o título, o que fazer, o aceite, a devolução e
+    as mãos levantadas nele."""
     a = cast(Mapping[str, Any], ticket.get("attributes") or {})
     lines = [
         f"Pedido {a.get('numero')}: {a.get('titulo', '')}",
@@ -203,6 +258,7 @@ def brief(ticket: Mapping[str, Any]) -> str:
     ]
     if a.get("comentario"):
         lines.append(f"O gerente devolveu o pedido, com este comentário: {a['comentario']}")
+    lines += hand_lines([h for h in hands if not dropped(h)])
     return "\n".join(lines)
 
 
@@ -256,7 +312,12 @@ class OfficeMind:
         # pedido escolhe; sem escolha, `default_harness`. As de fora leem as instruções delas.
         self._hands: dict[str, Hands] = {
             API: ApiHands(
-                port, workshop, tools=self._tools, robot_tool=mind.robot_tool, note_tool=self._note
+                port,
+                workshop,
+                tools=self._tools,
+                robot_tool=mind.robot_tool,
+                note_tool=self._note,
+                hand_tool=mind.hand_tool,
             ),
             **dict(hands or {}),
         }
@@ -274,6 +335,11 @@ class OfficeMind:
         self._working_on: str | None = None
         self._stop = False
         self.failed: set[str] = set()  # pedidos cuja sessão não chegou ao pronto
+        # A mão (o M29): a recusa do kernel, que vai à próxima sessão do pedido, e as mãos vencidas
+        # sem plano já tratadas.
+        self._refused: dict[str, str] = {}
+        self._asked: str | None = None  # o pedido da última mão proposta
+        self._dropped: set[str] = set()
         self._thinking: set[str] = set()  # pedidos cujo tempo simulado acabou: o dev pensa sentado
         self.propose: Propose | None = None  # a entrega fora de um pedido de decisão: o runner
         self.sessions = 0
@@ -318,6 +384,7 @@ class OfficeMind:
 
     def observe(self, delivery: Mapping[str, Any]) -> None:
         self._track(delivery)
+        self._hand_settled(delivery)
         if self._memory is not None:
             self._memory.observe(delivery)
 
@@ -368,6 +435,7 @@ class OfficeMind:
             reply = await self._reply(view, heard)
             if reply is not None:
                 return reply
+        self._hand_settled(delivery)
         if self.working:
             return self._keep_working(view, delivery)
         proposal = dict(self._script.decide(view))
@@ -380,6 +448,11 @@ class OfficeMind:
             and ticket_id is not None
             and ticket_id not in self.failed
         ):
+            if ticket_id == self._asked:  # a mão a caminho do kernel: nada de sessão nova
+                return {"action": "wait", "params": {"seconds": 5}, "intent": "esperar a mão subir"}
+            given_up = self._hand_dropped(view, ticket)
+            if given_up is not None:
+                return given_up
             self._begin(ticket_id)
             if not self._background:
                 return await self._session(ticket)  # o mundo espera: a entrega é a decisão
@@ -399,6 +472,73 @@ class OfficeMind:
         if self._working_on in self._thinking:
             return {"action": "wait", "params": {"seconds": THINK_SECONDS}, "intent": intent}
         return {"action": "work", "params": {"seconds": WORK_BLOCK_SECONDS}, "intent": intent}
+
+    # ------------------------------------------------------------- a mão levantada
+
+    def _hand_settled(self, delivery: Mapping[str, Any]) -> None:
+        """A mão proposta subiu (`office.hand.raised.v1`) ou o kernel a recusou (as cotas): até um
+        dos dois, a sessão do pedido não recomeça. A recusa vai à próxima sessão, que segue sem a
+        resposta."""
+        if self._asked is None:
+            return
+        for event in cast(Sequence[Mapping[str, Any]], delivery.get("events") or ()):
+            data = cast(Mapping[str, Any], event.get("data") or {})
+            if data.get("avatar_id") != self._avatar:
+                continue
+            if event.get("type") == HAND_RAISED:
+                self._asked = None
+                return
+            if event.get("type") == REJECTED and data.get("action") == "raise_hand":
+                self._refused[self._asked] = str(data.get("detail") or data.get("reason"))
+                self._asked = None
+                return
+
+    def _hand_dropped(
+        self, view: Mapping[str, Any], ticket: Mapping[str, Any]
+    ) -> dict[str, Any] | None:
+        """A última mão do pedido venceu sem o "se ninguém responder": o dev larga o pedido, como
+        uma sessão que não chega ao fim, e avisa."""
+        ticket_id = str(ticket["entity_id"])
+        hands = hands_of(view, ticket_id)
+        last = hands[-1] if hands else None
+        if last is None or not dropped(last) or str(last.get("numero")) in self._dropped:
+            return None
+        self._dropped.add(str(last.get("numero")))
+        self.failed.add(ticket_id)
+        number = cast(Mapping[str, Any], ticket.get("attributes") or {}).get("numero", "?")
+        self._warn("mind.hand_dropped", ticket=ticket_id)
+        return _say(
+            f"Ninguém respondeu à minha pergunta no pedido {number}, e eu não tinha como seguir"
+            " sem a resposta: larguei o pedido."
+        )
+
+    def _hand_proposal(
+        self, ticket: Mapping[str, Any], hand: RaisedHand, number: object
+    ) -> dict[str, Any]:
+        """A mão que a sessão levantou, como proposta ao kernel."""
+        params: dict[str, Any] = {"target": str(ticket["entity_id"]), "question": hand.question}
+        if hand.options:
+            params["options"] = list(hand.options)
+        if hand.fallback:
+            params["fallback"] = hand.fallback
+        self._asked = str(ticket["entity_id"])
+        return {
+            "action": "raise_hand",
+            "params": params,
+            "intent": f"perguntar sobre o pedido {number}",
+        }
+
+    def _brief(self, ticket: Mapping[str, Any]) -> str:
+        """O pedido com as mãos dele e, se o kernel recusou a última, o motivo."""
+        ticket_id = str(ticket["entity_id"])
+        text = brief(ticket, hands_of(self._view or {}, ticket_id))
+        refused = self._refused.pop(ticket_id, None)
+        if refused is not None:
+            text += (
+                f"\nA sua mão não subiu: {refused}. Siga sem a resposta e diga no resumo o que"
+                " decidiu."
+            )
+        return text
 
     # ------------------------------------------------------------- a sessão
 
@@ -487,20 +627,25 @@ class OfficeMind:
                 cost_usd=cost,
                 duration_ms=int((time.monotonic() - started) * 1000),
             )
-            outcome = await self._outcome(space, result, number)
+            raised = world.raised
+            outcome = (
+                self._hand_proposal(ticket, raised, number)
+                if raised is not None
+                else await self._outcome(space, result, number)
+            )
         except Exception as error:  # a oficina caiu: o dev diz, e o pedido fica em fazendo
             self._warn("mind.session_failed", ticket=ticket_id, error=repr(error))
             outcome = _say(f"Não consegui trabalhar no pedido {number}: a oficina falhou.")
         self._remember_session(ticket_id, number, outcome, steps, tests, harness, model, cost)
-        if outcome.get("action") != "deliver":
+        if outcome.get("action") not in ("deliver", "raise_hand"):
             self.failed.add(ticket_id)
         return dict(outcome)
 
     def _plain_opening(self, ticket: Mapping[str, Any]) -> str:
         """A abertura sem o briefing: a memória, se ligada, e o pedido."""
         if self._memory is None or self._memory.clock is None:
-            return brief(ticket)
-        return f"{self._memory.block(self._memory.clock)}\n\n{brief(ticket)}"
+            return self._brief(ticket)
+        return f"{self._memory.block(self._memory.clock)}\n\n{self._brief(ticket)}"
 
     async def _opening(
         self, ticket: Mapping[str, Any], space: Workspace, robots: Sequence[BenchRobot]
@@ -516,7 +661,7 @@ class OfficeMind:
         notes = "" if memory is None or memory.clock is None else memory.block(memory.clock)
         # Pelo próprio espaço, e não pela pasta do Mac: no computador do dev (ADR-0096), o espaço
         # mora lá dentro.
-        for name, content in (("pedido.md", brief(ticket)), ("notas.md", notes)):
+        for name, content in (("pedido.md", self._brief(ticket)), ("notas.md", notes)):
             wrote = await space.write(f".oficina/{name}", content + "\n")
             if not wrote.ok:
                 self._warn(
@@ -553,11 +698,12 @@ class OfficeMind:
             return
         params = cast(Mapping[str, Any], outcome.get("params") or {})
         delivered = outcome.get("action") == "deliver"
-        what = (
-            f"terminei: {str(outcome.get('intent', '')).split(': ', 1)[-1]}"
-            if delivered
-            else f"não entreguei: {params.get('text', '')}"
-        )
+        if outcome.get("action") == "raise_hand":
+            what = "parei para levantar a mão ao gerente"
+        elif delivered:
+            what = f"terminei: {str(outcome.get('intent', '')).split(': ', 1)[-1]}"
+        else:
+            what = f"não entreguei: {params.get('text', '')}"
         detail = f"; testes: {tests}" if tests else ""
         hands = HANDS_SAID.get(harness, f"pelas mãos {harness}")
         spent = "" if cost is None else f", US$ {cost:.2f}".replace(".", ",")

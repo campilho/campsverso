@@ -7,7 +7,7 @@ from typing import Any
 import httpx2
 
 from campsverso_adapters.hands_gate import HandsGate
-from campsverso_adapters.hands_world_tools import NOTE, ROBOT, mcp_answer
+from campsverso_adapters.hands_world_tools import HAND, NOTE, ROBOT, mcp_answer
 from campsverso_ports import HandsStep, ModelRequest, ModelResponse, Robot, ToolResult
 
 
@@ -25,6 +25,7 @@ class World:
     def __init__(self) -> None:
         self.calls: list[tuple[str, Sequence[str]]] = []
         self.notes: list[str] = []
+        self.hands: list[tuple[str, list[str], str]] = []
 
     @property
     def robots(self) -> Sequence[Robot]:
@@ -37,6 +38,10 @@ class World:
     async def note(self, text: str) -> ToolResult:
         self.notes.append(text)
         return ToolResult(False, "sem memória", "anotar: sem memória")
+
+    async def raise_hand(self, question: str, options: Sequence[str], fallback: str) -> ToolResult:
+        self.hands.append((question, list(options), fallback))
+        return ToolResult(True, "mão levantada", "mão levantada")
 
     async def step(self, step: HandsStep) -> None:
         return None
@@ -65,7 +70,8 @@ async def test_o_mcp_da_porta_serve_as_ferramentas_do_mundo() -> None:
         assert (await client.post("/mcp", json=ready, headers=auth)).status_code == 202
         listed = (await client.post("/mcp", json=_rpc(2, "tools/list"), headers=auth)).json()
         tools = {t["name"]: t for t in listed["result"]["tools"]}
-        assert set(tools) == {ROBOT, NOTE}
+        assert set(tools) == {ROBOT, NOTE, HAND}
+        assert tools[HAND]["inputSchema"]["required"] == ["pergunta"]
         assert tools[ROBOT]["inputSchema"]["properties"]["nome"]["enum"] == ["testador"]
         call = _rpc(
             3, "tools/call", name=ROBOT, arguments={"nome": "testador", "argumentos": ["a"]}
@@ -77,6 +83,11 @@ async def test_o_mcp_da_porta_serve_as_ferramentas_do_mundo() -> None:
         refused = (await client.post("/mcp", json=note, headers=auth)).json()["result"]
         assert refused["isError"] is True
         assert world.notes == ["lembrar"]
+        asked = {"pergunta": "Um arquivo ou dois?", "opcoes": ["um", "dois"]}
+        hand = _rpc(6, "tools/call", name=HAND, arguments=asked)
+        raised = (await client.post("/mcp", json=hand, headers=auth)).json()["result"]
+        assert raised == {"content": [{"type": "text", "text": "mão levantada"}]}
+        assert world.hands == [("Um arquivo ou dois?", ["um", "dois"], "")]
         # Sem a chave da sessão, nada; e só o POST.
         wrong = {"Authorization": "Bearer outra"}
         assert (await client.post("/mcp", json=_rpc(5, "ping"), headers=wrong)).status_code == 401

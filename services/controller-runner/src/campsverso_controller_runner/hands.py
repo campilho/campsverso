@@ -1,7 +1,8 @@
 """As mãos do dev, do lado do controlador (ADR-0089).
 
 - **`OfficeHandsWorld`** é o que o escritório oferece a qualquer mão, num pedido: os robôs da
-  bancada (que animam na tela pelos fatos da oficina), a memória do dev e o sinal de parar.
+  bancada (que animam na tela pelos fatos da oficina), a memória do dev, a mão levantada (o M29) e
+  o sinal de parar.
 - **`ApiHands`** é o nosso harness atrás da porta das mãos: a `WorkSession` da mente, com as oito
   ferramentas da oficina pela porta de modelo. É o que o M24 e o M25 fizeram, só mudado de lugar: os
   passos, os textos e as chamadas ao modelo são os mesmos, e a fita do escritório continua valendo.
@@ -15,6 +16,9 @@ from typing import Any, cast
 from campsverso_controller_runner.workshop import WorkshopSession
 from campsverso_mind import Clock, Memory, StepOutcome, WorkSession
 from campsverso_ports import (
+    HAND_OPTION_MAX,
+    HAND_OPTIONS_MAX,
+    HAND_TEXT_MAX,
     HandsJob,
     HandsResult,
     HandsStep,
@@ -27,6 +31,41 @@ from campsverso_ports import (
 
 NOTED = "anotado: você vai rever isso de manhã"
 NOT_NOTED = "nada anotado: o texto veio vazio"
+RAISED = (
+    "mão levantada: o gerente vai responder. Termine a sessão agora, sem mudar mais nada; o espaço"
+    " fica como está, e a resposta abre a próxima sessão."
+)
+IGNORED_AFTER_HAND = "Ignorada: a mão está levantada, e a sessão acaba aqui."
+
+
+@dataclass(frozen=True, slots=True)
+class RaisedHand:
+    """A mão que o dev levantou numa sessão (o plano do M29, §2): a pergunta, as opções e o que ele
+    fará se ninguém responder. A sessão para, e o controlador a propõe ao kernel."""
+
+    question: str
+    options: tuple[str, ...]
+    fallback: str
+
+
+def raised_hand(question: str, options: Sequence[str], fallback: str) -> RaisedHand | str:
+    """A mão como o modelo a deu, conferida como o kernel confere; ou o motivo da recusa."""
+    asked = question.strip()
+    if not asked:
+        return "a pergunta veio vazia"
+    if len(asked) > HAND_TEXT_MAX:
+        return f"a pergunta passa de {HAND_TEXT_MAX} caracteres"
+    given = [" ".join(o.split()) for o in options if o.strip()]
+    if given and not 2 <= len(given) <= HAND_OPTIONS_MAX:
+        return f"as opções são de 2 a {HAND_OPTIONS_MAX}, ou nenhuma"
+    if any(len(o) > HAND_OPTION_MAX for o in given):
+        return f"cada opção tem até {HAND_OPTION_MAX} caracteres"
+    if len(set(given)) != len(given):
+        return "as opções se repetem"
+    plan = fallback.strip()
+    if len(plan) > HAND_TEXT_MAX:
+        return f'o "se ninguém responder" passa de {HAND_TEXT_MAX} caracteres'
+    return RaisedHand(asked, tuple(given), plan)
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,6 +121,7 @@ class OfficeHandsWorld:
         self._should_stop = should_stop
         self._harness = harness
         self._model = model
+        self.raised: RaisedHand | None = None
 
     @property
     def robots(self) -> Sequence[Robot]:
@@ -104,11 +144,22 @@ class OfficeHandsWorld:
             return ToolResult(False, NOT_NOTED, "anotar: vazio")
         return ToolResult(True, NOTED, "anotado")
 
+    async def raise_hand(self, question: str, options: Sequence[str], fallback: str) -> ToolResult:
+        if self.raised is not None:
+            return ToolResult(False, "a sua mão já está levantada: termine a sessão", "mão: já")
+        hand = raised_hand(question, options, fallback)
+        if isinstance(hand, str):
+            return ToolResult(False, f"a mão não subiu: {hand}", f"mão: {hand}")
+        self.raised = hand
+        return ToolResult(True, RAISED, "mão levantada")
+
     async def step(self, step: HandsStep) -> None:
         await self._workshop.shown(self._space, step, harness=self._harness, model=self._model)
 
     def should_stop(self) -> bool:
-        return self._should_stop()
+        """O sinal de parar da mente, ou a mão levantada: o dev não trabalha mais no pedido até a
+        resposta."""
+        return self.raised is not None or self._should_stop()
 
 
 class ApiHands:
@@ -123,12 +174,14 @@ class ApiHands:
         tools: Sequence[Mapping[str, Any]],
         robot_tool: Mapping[str, Any] | None,
         note_tool: str | None,
+        hand_tool: Mapping[str, Any] | None = None,
     ) -> None:
         self._port = port
         self._workshop = workshop
-        self._tools = [dict(t) for t in tools]
+        self._tools = [dict(t) for t in tools] + ([] if hand_tool is None else [dict(hand_tool)])
         self._robot_tool = robot_tool
         self._note = note_tool
+        self._hand = None if hand_tool is None else str(hand_tool["name"])
 
     @property
     def harness(self) -> str:
@@ -143,9 +196,12 @@ class ApiHands:
         summary = ""
         tests = ""
         steps = 0
+        raised = False
 
         async def execute(tool: str, args: Mapping[str, Any]) -> StepOutcome:
-            nonlocal summary, tests, steps
+            nonlocal summary, tests, steps, raised
+            if raised:  # depois da mão, nada mais roda: o espaço fica como está até a resposta
+                return StepOutcome(IGNORED_AFTER_HAND, False)
             steps += 1
             if bench is not None and tool == bench["name"]:
                 result = await world.robot(
@@ -155,6 +211,20 @@ class ApiHands:
             if tool == self._note:
                 texto = args.get("texto")
                 result = await world.note("" if texto is None else str(texto))
+                return StepOutcome(result.text, result.ok)
+            if tool == self._hand:
+                given = args.get("opcoes")
+                options = (
+                    [str(o) for o in cast(list[Any], given)] if isinstance(given, list) else []
+                )
+                result = await world.raise_hand(
+                    str(args.get("pergunta") or ""),
+                    options,
+                    str(args.get("se_ninguem_responder") or ""),
+                )
+                # A mão levantada para a sessão antes do próximo passo, pelo `should_stop` do
+                # mundo (a razão é "parada", e não o pronto); a recusa volta ao modelo, que segue.
+                raised = result.ok
                 return StepOutcome(result.text, result.ok)
             # O que o modelo escreveu antes da ferramenta (ADR-0093, decisão 12).
             note = session.said
@@ -181,5 +251,5 @@ class ApiHands:
             max_steps=job.limits.max_turns,
             effort=job.effort,
         )
-        result = await session.run(job.opening, execute, world.should_stop)
+        result = await session.run(job.opening, execute, lambda: raised or world.should_stop())
         return HandsResult(result.done, summary, result.steps, steps, result.reason, None, tests)

@@ -34,6 +34,13 @@ def robot_tool() -> dict[str, Any] | None:
     return None if raw is None else dict(raw)
 
 
+def hand_tool() -> dict[str, Any] | None:
+    """A ferramenta da mão levantada (o plano do M29, §2), no nosso harness."""
+    doc = cast(Mapping[str, Any], yaml.safe_load(WORKSHOP.read_text(encoding="utf-8")))
+    raw = cast(Mapping[str, Any] | None, doc.get("hand_tool"))
+    return None if raw is None else dict(raw)
+
+
 def session_instructions() -> str:
     return SESSION.read_text(encoding="utf-8")
 
@@ -67,6 +74,7 @@ def mind() -> Mind:
         conversation=chat_instructions(),
         memory=memory_profile(),
         robot_tool=robot_tool(),
+        hand_tool=hand_tool(),
     )
 
 
@@ -79,6 +87,7 @@ __all__ = [
     "SESSION",
     "WORKSHOP",
     "chat_instructions",
+    "hand_tool",
     "hands_session_instructions",
     "memory_profile",
     "mind",

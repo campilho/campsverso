@@ -89,6 +89,7 @@ def test_ferramentas_fora_da_lista_sao_recusadas_e_as_do_mundo_passam(space: Pat
     assert refusal(space, "Task", {"prompt": "x"}) is not None
     assert refusal(space, "mcp__oficina__chamar_robo", {"nome": "testador"}) is None
     assert refusal(space, "mcp__oficina__anotar", {"texto": "x"}) is None
+    assert refusal(space, "mcp__oficina__levantar_mao", {"pergunta": "x"}) is None
 
 
 def test_o_passo_diz_a_ferramenta_o_caminho_e_a_recusa(space: Path) -> None:
@@ -103,6 +104,8 @@ def test_o_passo_diz_a_ferramenta_o_caminho_e_a_recusa(space: Path) -> None:
     assert "recusado" in denied.summary
     robot = step_of("mcp__oficina__chamar_robo", {"nome": "testador"}, "ok", False, space, 3)
     assert (robot.tool, robot.summary) == ("chamar_robo", "chamar_robo: robô testador")
+    hand = step_of("mcp__oficina__levantar_mao", {"pergunta": "Um ou dois?"}, "", False, space, 1)
+    assert (hand.tool, hand.summary) == ("levantar_mao", "levantar_mao: Um ou dois?")
 
 
 # ------------------------------------------------------------------ o lançador
@@ -252,6 +255,9 @@ class World:
         self.notes.append(text)
         return ToolResult(True, "anotado", "anotado")
 
+    async def raise_hand(self, question: str, options: Sequence[str], fallback: str) -> ToolResult:
+        return ToolResult(False, "sem gerente", "mão: sem gerente")
+
     async def step(self, step: HandsStep) -> None:
         self.steps.append(step)
 
@@ -337,7 +343,11 @@ async def test_uma_sessao_do_claude_code_escreve_no_espaco_chama_o_robo_e_termin
     tools = {t["name"] for t in fake.seen[0]["body"]["tools"]}
     assert {"Read", "Write", "Edit", "Bash", "Glob", "Grep"} <= tools
     assert not tools & {"WebFetch", "WebSearch", "Task", "Agent"}
-    assert {"mcp__oficina__chamar_robo", "mcp__oficina__anotar"} <= tools
+    assert {
+        "mcp__oficina__chamar_robo",
+        "mcp__oficina__anotar",
+        "mcp__oficina__levantar_mao",
+    } <= tools
     (session,) = (tmp_path / "maos" / "pedido-7").glob("sessao-*.jsonl")
     assert "ResultMessage" in session.read_text()
 
