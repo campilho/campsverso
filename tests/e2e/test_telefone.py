@@ -125,6 +125,49 @@ async def test_a_mao_vai_ao_celular_e_o_toque_volta_ao_kernel(nats: NatsServer) 
             await bus.close()
 
 
+async def test_a_central_ouve_o_sinal_da_guarda_e_avisa_o_teto(nats: NatsServer) -> None:
+    """O alarme do teto de gasto (o passo 5): a central assina o `live.budget`, que nenhum stream
+    guarda, como a mente do escritório."""
+    operator = await _bus(nats, "operator", manage=True)
+    budget = await _bus(nats, "budget")
+    phone = await _bus(nats, "phone")
+    telegram, ledger = FakeTelegram(), MemoryPhoneLedger()
+    ledger.pair(USER)
+    central = PhoneCentral(
+        WORLD,
+        phone,
+        TelegramPhone(telegram.token, telegram.client()),
+        ledger,
+        MemoryPhoneCheck(),
+        FakeWallClock(MONDAY),
+        Uuid7Ids(),
+        MemoryTelemetry(),
+    )
+    pulse: dict[str, Any] = {
+        "type": "campsverso.live.budget.v1",
+        "worldid": WORLD,
+        "limits": {"usd_per_sim_day": 12.0, "usd_total": 40.0},
+        "spent_total_usd": 3.0,
+        "spent_day_usd": 12.5,
+        "day": 2,
+        "exceeded": [],
+        "pulse_seconds": 5,
+        "sent_at": "2026-12-07T13:00:00.000Z",
+    }
+    try:
+        await central.start()
+        await budget.announce(f"campsverso.{WORLD}.live.budget", pulse)
+        await _until(lambda: central.guard is not None)
+        await budget.announce(f"campsverso.{WORLD}.live.budget", pulse | {"exceeded": ["day"]})
+        await _until(lambda: ledger.queued())
+        assert await central.pump() == 1
+        assert telegram.sent[0].text.startswith("Bateu o teto do dia: US$ 12,50")
+    finally:
+        await central.stop()
+        for bus in (phone, budget, operator):
+            await bus.close()
+
+
 async def test_a_central_so_responde_maos_e_nao_le_o_que_e_das_mentes(nats: NatsServer) -> None:
     operator = await _bus(nats, "operator", manage=True)
     phone = await _bus(nats, "phone")

@@ -7,7 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from campsverso_phone.main import _parse, run, write_code  # pyright: ignore[reportPrivateUsage]
+from campsverso_phone.main import (
+    _parse,  # pyright: ignore[reportPrivateUsage]
+    read_journal,
+    run,
+    write_code,
+)
 
 
 def test_o_codigo_fica_num_arquivo_so_do_dono_e_some_no_pareamento(tmp_path: Path) -> None:
@@ -34,3 +39,16 @@ async def test_sem_a_linha_ou_sem_o_token_a_central_so_espera(
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
+
+
+def test_o_diario_do_supervisor_e_lido_linha_a_linha(tmp_path: Path) -> None:
+    path = tmp_path / "versoes" / "supervisor.jsonl"
+    assert read_journal(path) == []  # sem supervisor, nada
+    path.parent.mkdir()
+    path.write_text(
+        '{"at": "2026-12-05T10:00:00-03:00", "step": "recusou"}\n'
+        "[1, 2]\n"
+        '{"at": "2026-12-05T10:05:00-03:00", "step": "vol',  # cortada: ele ainda escrevia
+        encoding="utf-8",
+    )
+    assert read_journal(path) == [{"at": "2026-12-05T10:00:00-03:00", "step": "recusou"}]

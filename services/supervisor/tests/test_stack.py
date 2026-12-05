@@ -135,8 +135,10 @@ def test_as_mentes_dos_devs_vem_pela_virgula() -> None:
 
 
 async def test_a_central_do_telefone_sobe_so_na_pilha_viva(tmp_path: Path) -> None:
-    """O M29: a pilha viva sobe a central; a fumaça (`phone=False`) não, porque duas centrais com o
-    mesmo bot roubariam as respostas uma da outra."""
+    """O M29: a pilha viva sobe a central, com o diário do supervisor para os alarmes da troca; a
+    fumaça (`phone=False`) não, porque duas centrais com o mesmo bot roubariam as respostas uma da
+    outra."""
+    journal = tmp_path / "versoes" / "supervisor.jsonl"
     config = StackConfig(
         world="w.yaml",
         data=tmp_path,
@@ -148,6 +150,7 @@ async def test_a_central_do_telefone_sobe_so_na_pilha_viva(tmp_path: Path) -> No
         gateway_port=1,
         environ={},
         pids=tmp_path / "pids.json",
+        journal=journal,
     )
 
     class Recorded(ProcessStack):
@@ -161,7 +164,10 @@ async def test_a_central_do_telefone_sobe_so_na_pilha_viva(tmp_path: Path) -> No
 
         def _service(self, name: str, module: str, *args: str, world: bool = True) -> None:
             self.names.append(name)
+            if name == "phone":
+                calls[name] = list(args)
 
+    calls: dict[str, list[str]] = {}
     seen: dict[str, list[str]] = {}
     for label, phone in (("vivo", True), ("fumaca", False)):
         stack = Recorded(
@@ -180,5 +186,6 @@ async def test_a_central_do_telefone_sobe_so_na_pilha_viva(tmp_path: Path) -> No
         await stack.start(archiver=False)
         seen[label] = stack.names
     assert "phone" in seen["vivo"]
+    assert calls["phone"] == ["--supervisor-journal", str(journal)]
     assert "phone" not in seen["fumaca"]
     assert "codehost" not in seen["fumaca"]

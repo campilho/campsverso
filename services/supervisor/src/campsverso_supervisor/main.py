@@ -104,6 +104,7 @@ def compose(args: argparse.Namespace, ci: CiCheck | None = None) -> Supervisor:
     repo = args.repo.resolve()
     home = _home(args)
     world = load_world(repo / args.world, repo)
+    journal = home / "versoes" / "supervisor.jsonl"
     config = StackConfig(
         world=args.world,
         data=home / "dados",
@@ -119,6 +120,7 @@ def compose(args: argparse.Namespace, ci: CiCheck | None = None) -> Supervisor:
         budget=world.budget is not None,
         codehost=world.codehost is not None,
         phone=world.phone is not None,
+        journal=journal,
         mind=args.mind,
         smoke_seconds=args.smoke,
     )
@@ -132,7 +134,7 @@ def compose(args: argparse.Namespace, ci: CiCheck | None = None) -> Supervisor:
         releases,
         ProcessStacks(home, config),
         DirVault(config.data, config.nats_store, home / "versoes", now),
-        Journal(home / "versoes" / "supervisor.jsonl", now),
+        Journal(journal, now),
         Settings(poll_seconds=args.poll, health_seconds=args.health),
         ci=ci,
     )

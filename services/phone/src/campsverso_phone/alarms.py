@@ -1,0 +1,108 @@
+"""Os alarmes da linha (o M29, ADR-0098; o plano, §5): o que o sistema conta ao usuário pelo
+telefone, sem modelo nenhum. Os alarmes passam a qualquer hora, fora da cota do dia.
+
+- **O teto de gasto,** do sinal de vida da guarda (`live.budget.v1`): o do dia, o total e o de um
+  pedido. O sinal diz o que está estourado agora, e não quando estourou: a central guarda o que já
+  avisou (`visto:<chave>`), e o primeiro sinal que ela ouve só marca o que já estava estourado.
+- **A troca recusada, a volta e o laço de quedas,** do diário do supervisor
+  (`versoes/supervisor.jsonl`), que a pilha viva passa à central. O motivo da recusa fica no
+  diário: pode trazer a saída de um comando, que não vai ao telefone.
+- **O fusível da linha** é da central (`line.py`), que manda o alarme dele ao abrir.
+
+Cada alarme tem uma chave que diz o que ele avisa (`teto:dia:12:20.0`), e a mesma chave avisa uma
+vez. O teto que sobe e estoura de novo é outra chave.
+"""
+
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any, cast
+
+_TICKET = re.compile(r"^pedido-0*(?P<number>[0-9]+)$")
+
+
+@dataclass(frozen=True, slots=True)
+class Alarm:
+    key: str
+    text: str
+
+
+def usd(value: float) -> str:
+    """Dólares como a tela os diz: `US$ 12,40`."""
+    return f"US$ {value:.2f}".replace(".", ",")
+
+
+def ticket_number(ticket_id: str) -> str:
+    """O número do pedido pelo id (`pedido-004` é o 4); outro id fica como veio."""
+    found = _TICKET.match(ticket_id)
+    return found["number"] if found else ticket_id
+
+
+def budget_alarms(pulse: Mapping[str, Any]) -> list[Alarm]:
+    """Os tetos estourados que o sinal da guarda traz, um alarme por teto."""
+    limits = cast(Mapping[str, Any], pulse.get("limits") or {})
+    alarms: list[Alarm] = []
+    for item in (str(x) for x in cast(Sequence[Any], pulse.get("exceeded") or ())):
+        if item == "day":
+            limit = float(limits.get("usd_per_sim_day") or 0)
+            spent = float(pulse.get("spent_day_usd") or 0)
+            text = (
+                f"Bateu o teto do dia: {usd(spent)} de {usd(limit)}. As mentes ficam desligadas "
+                "até amanhã, e a rotina conduz os devs."
+            )
+            alarms.append(Alarm(f"teto:dia:{pulse.get('day')}:{limit}", text))
+        elif item == "total":
+            limit = float(limits.get("usd_total") or 0)
+            spent = float(pulse.get("spent_total_usd") or 0)
+            text = (
+                f"Bateu o teto total do mundo: {usd(spent)} de {usd(limit)}. As mentes ficam "
+                "desligadas até o teto subir, na tela do operador."
+            )
+            alarms.append(Alarm(f"teto:total:{limit}", text))
+        else:
+            limit = float(limits.get("usd_per_ticket") or 0)
+            text = (
+                f"Bateu o teto do pedido {ticket_number(item)} ({usd(limit)} por pedido): "
+                "o dev largou o pedido."
+            )
+            alarms.append(Alarm(f"teto:{item}:{limit}", text))
+    return alarms
+
+
+def _short(commit: Any) -> str:
+    return str(commit or "?")[:7]
+
+
+def _cause(reason: Any) -> str:
+    """O que deu errado, sem a saída de um comando: só o que vem antes dos dois-pontos ("caiu",
+    "não subiu", "o tick não andou")."""
+    head = str(reason or "").split(":", 1)[0].strip()
+    return head[:60] if head else "sem motivo"
+
+
+def supervisor_alarm(entry: Mapping[str, Any]) -> Alarm | None:
+    """O alarme de uma linha do diário do supervisor, ou nada: a troca que deu certo, a queda que
+    ele levantou e o resto ficam só no diário."""
+    step, at = entry.get("step"), str(entry.get("at") or "")
+    commit = _short(entry.get("commit"))
+    if step == "recusou":
+        where = {"preparar": " ao preparar", "fumaca": " na fumaça"}.get(
+            str(entry.get("at_step")), ""
+        )
+        text = f"A versão {commit} foi recusada{where}, e o escritório segue na versão de antes."
+        return Alarm(f"supervisor:recusou:{commit}", text)
+    if step == "voltou":
+        to = _short(entry.get("to"))
+        text = (
+            f"A versão {commit} falhou ao subir ({_cause(entry.get('reason'))}), e o escritório "
+            f"voltou para a {to}."
+        )
+        return Alarm(f"supervisor:voltou:{commit}:{at}", text)
+    if step == "laco_de_quedas":
+        minutes = round(float(entry.get("window") or 600) / 60)
+        text = (
+            "O escritório caiu várias vezes seguidas, e o supervisor parou de levantá-lo por "
+            f"{minutes} minutos. Ele tenta de novo depois disso, ou com uma versão nova."
+        )
+        return Alarm(f"supervisor:laco:{at}", text)
+    return None

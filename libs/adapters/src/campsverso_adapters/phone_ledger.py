@@ -47,7 +47,7 @@ class MemoryPhoneLedger:
     def __init__(self) -> None:
         self._paired: int | None = None
         self._offset: int | None = None
-        self._blown: datetime | None = None
+        self._marks: dict[str, datetime] = {}
         self._rows: dict[str, OutgoingRow] = {}
 
     def paired(self) -> int | None:
@@ -65,12 +65,20 @@ class MemoryPhoneLedger:
             self._offset = following
 
     def blown(self) -> datetime | None:
-        return self._blown
+        return self.mark("blown")
 
     def blow(self, at: datetime | None) -> None:
-        if at is not None:
-            _utc(at)
-        self._blown = at
+        self.set_mark("blown", at)
+
+    def mark(self, name: str) -> datetime | None:
+        return self._marks.get(name)
+
+    def set_mark(self, name: str, at: datetime | None) -> None:
+        if at is None:
+            self._marks.pop(name, None)
+            return
+        _utc(at)
+        self._marks[name] = at
 
     def enqueue(self, row: OutgoingRow) -> bool:
         if row.key in self._rows:
@@ -156,17 +164,23 @@ class SqlitePhoneLedger:
         )
 
     def blown(self) -> datetime | None:
-        row = self._db.execute("SELECT at FROM marks WHERE name = 'blown'").fetchone()
-        return None if row is None else datetime.fromisoformat(row["at"])
+        return self.mark("blown")
 
     def blow(self, at: datetime | None) -> None:
+        self.set_mark("blown", at)
+
+    def mark(self, name: str) -> datetime | None:
+        row = self._db.execute("SELECT at FROM marks WHERE name = ?", (name,)).fetchone()
+        return None if row is None else datetime.fromisoformat(row["at"])
+
+    def set_mark(self, name: str, at: datetime | None) -> None:
         if at is None:
-            self._db.execute("DELETE FROM marks WHERE name = 'blown'")
+            self._db.execute("DELETE FROM marks WHERE name = ?", (name,))
             return
         self._db.execute(
-            "INSERT INTO marks (name, at) VALUES ('blown', ?)"
+            "INSERT INTO marks (name, at) VALUES (?, ?)"
             " ON CONFLICT (name) DO UPDATE SET at = excluded.at",
-            (_utc(at),),
+            (name, _utc(at)),
         )
 
     def enqueue(self, row: OutgoingRow) -> bool:

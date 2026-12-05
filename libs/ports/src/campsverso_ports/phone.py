@@ -8,8 +8,9 @@ e-mail e o WhatsApp vêm depois, atrás da mesma porta (decisão 2 do plano).
 quem confere o `chat_id` pareado, as cotas, o fusível e o horário é a central.
 
 **O livro da linha** (`PhoneLedger`) é o que a central guarda entre uma subida e outra: o `chat_id`
-pareado, o próximo `update_id` a ler e cada mensagem, com o estado dela. É ele que faz cada mensagem
-sair no máximo uma vez e cada resposta ser lida uma vez só (as travas 6 do plano, §4).
+pareado, o próximo `update_id` a ler, cada mensagem, com o estado dela, e as marcas (o fusível, a
+linha quieta, os alarmes que já avisaram). É ele que faz cada mensagem sair no máximo uma vez e
+cada resposta ser lida uma vez só (as travas 6 do plano, §4).
 """
 
 from collections.abc import Sequence
@@ -137,6 +138,15 @@ class PhoneLedger(Protocol):
 
     def blow(self, at: datetime | None) -> None:
         """Guarda a hora em que o fusível abriu, ou nada quando o `/religar` o fecha."""
+        ...
+
+    def mark(self, name: str) -> datetime | None:
+        """Uma marca da central, com uma hora: até quando a linha fica quieta (`quieto`), o alarme
+        que já avisou (`visto:teto:dia:12:20.0`), até onde ela leu o diário do supervisor."""
+        ...
+
+    def set_mark(self, name: str, at: datetime | None) -> None:
+        """Grava a marca com a hora, ou a tira (`None`)."""
         ...
 
     def enqueue(self, row: OutgoingRow) -> bool:

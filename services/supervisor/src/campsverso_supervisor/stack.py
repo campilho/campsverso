@@ -70,6 +70,7 @@ class StackConfig:
     budget: bool = True
     codehost: bool = True
     phone: bool = True  # a central do telefone (o M29): só na pilha viva, nunca na fumaça
+    journal: Path | None = None  # o diário do supervisor, que a central lê para os alarmes
     mind: str | None = None
     smoke_seconds: float = 50.0
     smoke_scale: float = 72.0
@@ -195,7 +196,9 @@ class ProcessStack:
             key = () if self._config.key is None else ("--key", str(self._config.key))
             self._service("codehost", "campsverso_codehost.main", *key)
         if self._phone:  # a linha do telefone (o M29, ADR-0098); sem o token, ela só espera
-            self._service("phone", "campsverso_phone.main")
+            journal = self._config.journal
+            extra = () if journal is None else ("--supervisor-journal", str(journal))
+            self._service("phone", "campsverso_phone.main", *extra)
         # As mentes dos devs (ADR-0093): uma por processo, pela vírgula de `--mind`.
         minds = mind_names(self._mind)
         for name in minds:

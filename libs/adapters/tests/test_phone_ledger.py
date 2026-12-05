@@ -54,6 +54,20 @@ def test_o_fusivel_aberto_fica_guardado_ate_o_religar(ledger: PhoneLedger) -> No
     assert ledger.blown() is None
 
 
+def test_as_marcas_guardam_uma_hora_por_nome(ledger: PhoneLedger) -> None:
+    assert ledger.mark("quieto") is None
+    ledger.set_mark("quieto", AT.astimezone(SAO_PAULO))
+    ledger.set_mark("visto:teto:total:40.0", AT)
+    ledger.set_mark("quieto", AT + timedelta(hours=2))  # a marca nova troca a anterior
+    assert ledger.mark("quieto") == AT + timedelta(hours=2)
+    assert ledger.mark("visto:teto:total:40.0") == AT
+    ledger.set_mark("quieto", None)
+    ledger.set_mark("nunca", None)  # tirar o que não há: nada muda
+    assert (ledger.mark("quieto"), ledger.blown()) == (None, None)
+    with pytest.raises(ValueError, match="fuso"):
+        ledger.set_mark("quieto", datetime(2026, 12, 5, 10, 0))
+
+
 def test_a_mensagem_entra_uma_vez_e_anda_da_fila_ao_fim(ledger: PhoneLedger) -> None:
     assert ledger.enqueue(_hand())
     assert not ledger.enqueue(_hand())  # a mesma chave, depois de uma queda: nada muda
@@ -112,9 +126,11 @@ def test_o_sqlite_guarda_tudo_para_a_subida_seguinte(tmp_path: Path) -> None:
     first.enqueue(_hand())
     first.attempt("mao-001")
     first.blow(AT)
+    first.set_mark("quieto", AT)
     first.close()
     second = SqlitePhoneLedger(path)
     assert (second.paired(), second.offset(), second.blown()) == (4242, 511, AT)
+    assert second.mark("quieto") == AT
     (row,) = second.queued()
     assert (row.key, row.attempts, row.created_at) == ("mao-001", 1, AT)
     assert not second.enqueue(_hand())

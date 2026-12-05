@@ -12,6 +12,8 @@
   pareamento. Do usuário, o toque num botão e a resposta citando a pergunta viram o
   `cmd.office.hand.answer.v1`, e o `/religar` fecha o fusível. Os outros comandos e os recados
   chegam no passo 5.
+- **Avisa** (`alarms.py`): o teto de gasto, pelo sinal de vida da guarda, e a troca recusada, a
+  volta e o laço de quedas, pelo diário do supervisor. Cada alarme sai uma vez, a qualquer hora.
 
 A central não lê o estado do mundo, só os fatos das mãos, e nenhuma mente lê o que ela recebe: a
 resposta entra no mundo pelo kernel, que a confere como a da tela.
@@ -23,6 +25,7 @@ from datetime import datetime, timedelta
 from typing import Any, cast
 
 from campsverso_contracts import CONTRACT_TYPES, subject
+from campsverso_phone.alarms import Alarm, budget_alarms, supervisor_alarm
 from campsverso_phone.line import Fuse, Line, LineRules, from_user
 from campsverso_phone.pairing import Pairing, new_code
 from campsverso_ports import (
@@ -39,6 +42,7 @@ from campsverso_ports import (
     PhoneMessage,
     PhonePort,
     PhoneUpdate,
+    Subscription,
     Telemetry,
     WallClock,
 )
@@ -47,6 +51,7 @@ PHONED = "campsverso.office.hand.phoned.v1"
 ANSWERED = "campsverso.office.hand.answered.v1"
 EXPIRED = "campsverso.office.hand.expired.v1"
 ANSWER = "campsverso.cmd.office.hand.answer.v1"
+GUARD_PULSE = "campsverso.live.budget.v1"
 ACTOR = "system/phone"
 TEXT_MAX = 1000  # a régua do robô `telefone` e o limite da resposta no kernel
 _BUTTON = re.compile(r"^(?P<hand>mao-[0-9]+):(?P<option>[1-4])$")
@@ -99,6 +104,8 @@ class PhoneCentral:
         self._cartridge = "office_campsverso"
         self._seq = 0
         self._consumer: Consumer | None = None
+        self._guard_live: Subscription | None = None
+        self.guard: dict[str, Any] | None = None  # o último sinal da guarda, para o `/estado`
         self.failure: Exception | None = None
         # Uma mensagem que tentou sair antes de uma queda tem destino incerto: no máximo uma vez.
         for row in ledger.queued():
@@ -135,8 +142,12 @@ class PhoneCentral:
             f"campsverso.{w}.world.office.hand.>", f"phone-{w}-hands", self._on_hands
         )
         await self._consumer.caught_up()
+        self._guard_live = await self._bus.subscribe(f"campsverso.{w}.live.budget", self._on_guard)
 
     async def stop(self) -> None:
+        if self._guard_live is not None:
+            await self._guard_live.unsubscribe()
+            self._guard_live = None
         if self._consumer is not None:
             await self._consumer.unsubscribe()
 
@@ -193,6 +204,62 @@ class PhoneCentral:
                 await self._phone.clear_buttons(row.chat_id, row.phone_id)
             except PhoneError as error:  # a pergunta fica com os botões; o kernel recusa o toque
                 self._telemetry.warning("phone.clear_failed", key=hand, error=str(error))
+
+    # ------------------------------------------------------------------ os alarmes
+
+    async def _on_guard(self, _: str, message: Envelope) -> None:
+        try:
+            self.on_budget(message)
+        except Exception as error:  # um sinal estranho não derruba a assinatura
+            self._telemetry.error("phone.guard_failed", error=repr(error))
+
+    def on_budget(self, pulse: Mapping[str, Any]) -> None:
+        """O sinal de vida da guarda: fica para o `/estado`, e o teto estourado vira alarme. O
+        primeiro sinal que a central ouve só marca o que já estava estourado: o teto de um pedido
+        fica no sinal para sempre, e o que estourou semana passada não precisa de alarme."""
+        if pulse.get("type") != GUARD_PULSE:
+            return
+        now = self._clock.now()
+        self.guard = dict(pulse)
+        first = self._ledger.mark("guarda") is None
+        if first:
+            self._ledger.set_mark("guarda", now)
+        for alarm in budget_alarms(pulse):
+            self._alarm(alarm, now, send=not first)
+
+    def on_journal(self, entries: Sequence[Mapping[str, Any]]) -> None:
+        """As linhas do diário do supervisor, lido inteiro a cada mudança: só as mais novas que a
+        última lida viram alarme. Na primeira leitura, o diário de antes fica nele."""
+        now = self._clock.now()
+        read = self._ledger.mark("supervisor")
+        if read is None:
+            self._ledger.set_mark("supervisor", now)
+            read = now
+        newest = read
+        for entry in entries:
+            try:
+                at = datetime.fromisoformat(str(entry.get("at")))
+            except ValueError:
+                continue
+            if at.tzinfo is None or at <= read:
+                continue
+            newest = max(newest, at)
+            alarm = supervisor_alarm(entry)
+            if alarm is not None:
+                self._alarm(alarm, now)
+        if newest > read:
+            self._ledger.set_mark("supervisor", newest)
+
+    def _alarm(self, alarm: Alarm, now: datetime, *, send: bool = True) -> None:
+        """Um alarme sai uma vez: a marca fica mesmo sem telefone pareado, para o pareamento não
+        trazer de uma vez tudo o que estourou antes dele."""
+        seen = f"visto:{alarm.key}"
+        if self._ledger.mark(seen) is not None:
+            return
+        self._ledger.set_mark(seen, now)
+        if send:
+            self._enqueue(alarm.key, "alarm", alarm.text, now)
+            self._telemetry.warning("phone.alarm", key=alarm.key)
 
     # ------------------------------------------------------------------ mandar
 

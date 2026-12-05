@@ -319,3 +319,82 @@ async def test_sem_telefone_a_central_oferece_um_codigo_e_troca_o_vencido() -> N
     assert office.ledger.paired() == 777
     assert office.central.pairing_code() is None  # pareado: nenhum código
     assert all("BBBBBBBB" not in str(f) for _, _, f in office.telemetry.records)
+
+
+def _pulse(*exceeded: str, total: float = 40.0) -> dict[str, Any]:
+    return {
+        "type": "campsverso.live.budget.v1",
+        "worldid": W,
+        "limits": {"usd_per_sim_day": 12.0, "usd_per_ticket": 3.0, "usd_total": total},
+        "spent_total_usd": 41.0,
+        "spent_day_usd": 12.4,
+        "day": 4,
+        "exceeded": list(exceeded),
+        "pulse_seconds": 5,
+        "sent_at": "2026-12-07T13:00:00.000Z",
+    }
+
+
+async def test_o_primeiro_sinal_da_guarda_so_marca_o_que_ja_estava_estourado() -> None:
+    office = Office()
+    office.central.on_budget(_pulse("pedido-002"))  # estourou semana passada
+    assert office.central.guard is not None
+    assert await office.central.pump() == 0
+    office.central.on_budget(_pulse("pedido-002", "day"))
+    office.central.on_budget(_pulse("pedido-002", "day"))  # o sinal se repete a cada 5 s
+    assert await office.central.pump() == 1
+    assert office.telegram.sent[-1].text.startswith("Bateu o teto do dia: US$ 12,40")
+    office.central.on_budget(_pulse("pedido-002", "day", "total"))
+    office.central.on_budget(_pulse("pedido-002", "day", "total", total=60.0))  # subiu e estourou
+    assert await office.central.pump() == 2
+    assert [m.text[:25] for m in office.telegram.sent[-2:]] == ["Bateu o teto total do mun"] * 2
+
+
+async def test_o_alarme_sai_a_noite_e_fora_da_cota() -> None:
+    office = Office(rules=LineRules(daily=0))
+    office.clock.advance(12 * 3600)  # 22h em São Paulo: as mãos esperam, os alarmes não
+    office.central.on_budget(_pulse())
+    office.central.on_budget(_pulse("total"))
+    assert await office.central.pump() == 1
+
+
+async def test_sem_telefone_o_alarme_fica_marcado_e_nao_chega_depois() -> None:
+    office = Office(paired=False)
+    office.central.on_budget(_pulse())
+    office.central.on_budget(_pulse("day"))
+    office.ledger.pair(USER)
+    office.central.on_budget(_pulse("day"))
+    assert await office.central.pump() == 0
+
+
+async def test_o_sinal_que_nao_e_da_guarda_nao_muda_nada() -> None:
+    office = Office()
+    office.central.on_budget({"type": "campsverso.live.kernel.v1", "exceeded": ["day"]})
+    assert office.central.guard is None
+    assert office.ledger.mark("guarda") is None
+
+
+async def test_o_diario_do_supervisor_avisa_so_o_que_veio_depois_da_primeira_leitura() -> None:
+    office = Office()
+    old = {"at": "2026-12-07T09:00:00-03:00", "step": "recusou", "commit": "aaaaaaaaa"}
+    office.central.on_journal([old])  # a primeira leitura: o diário de antes fica nele
+    assert await office.central.pump() == 0
+    office.clock.advance(60)
+    new = [
+        old,
+        {"at": "2026-12-07T10:00:30-03:00", "step": "caiu", "commit": "bbbbbbb"},
+        {
+            "at": "2026-12-07T10:00:40-03:00",
+            "step": "voltou",
+            "commit": "ccccccccc",
+            "to": "aaaaaaaaa",
+            "reason": "caiu: kernel",
+        },
+        {"at": "sem hora", "step": "recusou"},
+    ]
+    office.central.on_journal(new)
+    office.central.on_journal(new)  # lido de novo: nada de novo
+    assert await office.central.pump() == 1
+    assert office.telegram.sent[-1].text == (
+        "A versão ccccccc falhou ao subir (caiu), e o escritório voltou para a aaaaaaa."
+    )

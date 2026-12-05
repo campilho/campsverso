@@ -1,0 +1,88 @@
+"""Os alarmes da linha (o M29, ADR-0098; o plano, §5): o teto de gasto, pelo sinal da guarda, e a
+troca recusada, a volta e o laço de quedas, pelo diário do supervisor."""
+
+from typing import Any
+
+from campsverso_phone.alarms import Alarm, budget_alarms, supervisor_alarm, ticket_number, usd
+
+
+def _pulse(*exceeded: str, **extra: Any) -> dict[str, Any]:
+    return {
+        "type": "campsverso.live.budget.v1",
+        "worldid": "office-campsverso-04",
+        "limits": {"usd_per_sim_day": 12.0, "usd_per_ticket": 3.0, "usd_total": 40.0},
+        "spent_total_usd": 40.5,
+        "spent_day_usd": 12.4,
+        "day": 4,
+        "exceeded": list(exceeded),
+        "pulse_seconds": 5,
+        "sent_at": "2026-12-05T13:00:00.000Z",
+    } | extra
+
+
+def test_os_dolares_e_o_numero_do_pedido_como_a_tela_os_diz() -> None:
+    assert (usd(12.4), usd(0), usd(40)) == ("US$ 12,40", "US$ 0,00", "US$ 40,00")
+    assert (ticket_number("pedido-004"), ticket_number("pedido-120")) == ("4", "120")
+    assert ticket_number("outro") == "outro"
+
+
+def test_cada_teto_estourado_e_um_alarme_com_a_chave_dele() -> None:
+    day, total, ticket = budget_alarms(_pulse("day", "total", "pedido-004"))
+    assert day == Alarm(
+        "teto:dia:4:12.0",
+        "Bateu o teto do dia: US$ 12,40 de US$ 12,00. As mentes ficam desligadas até amanhã, e a "
+        "rotina conduz os devs.",
+    )
+    assert total.key == "teto:total:40.0"
+    assert "US$ 40,50 de US$ 40,00" in total.text
+    assert ticket == Alarm(
+        "teto:pedido-004:3.0",
+        "Bateu o teto do pedido 4 (US$ 3,00 por pedido): o dev largou o pedido.",
+    )
+    assert budget_alarms(_pulse()) == []
+
+
+def test_o_teto_que_sobe_e_estoura_de_novo_e_outra_chave() -> None:
+    (before,) = budget_alarms(_pulse("total"))
+    (after,) = budget_alarms(_pulse("total", limits={"usd_per_sim_day": 12.0, "usd_total": 60.0}))
+    assert before.key != after.key
+
+
+def test_a_troca_recusada_diz_onde_e_nao_diz_o_motivo() -> None:
+    entry = {
+        "at": "2026-12-05T10:00:00-03:00",
+        "step": "recusou",
+        "commit": "4be1c0ffee",
+        "at_step": "fumaca",
+        "reason": "Traceback ... /Users/alguem/segredo",
+    }
+    assert supervisor_alarm(entry) == Alarm(
+        "supervisor:recusou:4be1c0f",
+        "A versão 4be1c0f foi recusada na fumaça, e o escritório segue na versão de antes.",
+    )
+
+
+def test_a_volta_diz_so_a_causa_antes_dos_dois_pontos() -> None:
+    entry = {
+        "at": "2026-12-05T10:05:00-03:00",
+        "step": "voltou",
+        "commit": "4be1c0ffee",
+        "to": "9d3e2a1bad",
+        "reason": "não subiu: OSError /Users/alguem/x",
+    }
+    alarm = supervisor_alarm(entry)
+    assert alarm is not None
+    assert alarm.text == (
+        "A versão 4be1c0f falhou ao subir (não subiu), e o escritório voltou para a 9d3e2a1."
+    )
+    assert alarm.key == "supervisor:voltou:4be1c0f:2026-12-05T10:05:00-03:00"
+
+
+def test_o_laco_de_quedas_avisa_e_o_resto_do_diario_nao() -> None:
+    loop = supervisor_alarm(
+        {"at": "2026-12-05T10:00:00-03:00", "step": "laco_de_quedas", "window": 600.0}
+    )
+    assert loop is not None
+    assert "por 10 minutos" in loop.text
+    for step in ("caiu", "reiniciou", "trocou", "subiu", "ci_vermelho", "sem_origem"):
+        assert supervisor_alarm({"at": "2026-12-05T10:00:00-03:00", "step": step}) is None

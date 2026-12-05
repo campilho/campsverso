@@ -13,17 +13,21 @@ O que a central guarda fica em `<dados>/phone/<mundo>/`, fora do git e do snapsh
   minutos e é trocado quando vence. Só o dono do arquivo o lê, e o código nunca vai ao registro.
 
 Duas voltas correm juntas: a fila, a cada segundo, e a leitura da linha, com a espera longa do
-Telegram. O token só aparece no endereço das chamadas, dentro do adaptador.
+Telegram. O token só aparece no endereço das chamadas, dentro do adaptador. Na pilha viva, o
+supervisor passa o diário dele (`--supervisor-journal`), e uma terceira volta o relê quando ele
+muda: a troca recusada, a volta e o laço de quedas viram alarmes.
 """
 
 import argparse
 import asyncio
 import contextlib
+import json
 import os
 import signal
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any, cast
 
 from campsverso_adapters import (
     JsonTelemetry,
@@ -41,6 +45,7 @@ from campsverso_ports import PhoneError, Telemetry
 
 PUMP_SECONDS = 1.0
 BACKOFF_SECONDS = 5.0  # a linha que não respondeu: a leitura espera antes de tentar de novo
+JOURNAL_SECONDS = 15.0  # de quanto em quanto a central olha o diário do supervisor
 
 
 def _parse(argv: Sequence[str]) -> argparse.Namespace:
@@ -51,7 +56,28 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
     )
     parser.add_argument("--data-dir", type=Path, help="substitui data_dir do ambiente (o sandbox)")
     parser.add_argument("--nats-url", help="substitui nats.url do ambiente")
+    parser.add_argument(
+        "--supervisor-journal", type=Path, help="o diário do supervisor, para os alarmes da troca"
+    )
     return parser.parse_args(argv)
+
+
+def read_journal(path: Path) -> list[dict[str, Any]]:
+    """As linhas do diário do supervisor; uma linha cortada no meio (ele escrevia) fica para a
+    próxima leitura."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return []
+    entries: list[dict[str, Any]] = []
+    for line in lines:
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(entry, dict):
+            entries.append(cast(dict[str, Any], entry))
+    return entries
 
 
 def write_code(path: Path, code: str | None) -> None:
@@ -94,6 +120,26 @@ async def _listen(
             telemetry.warning("phone.listen_failed", error=str(error))
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(stop.wait(), BACKOFF_SECONDS)
+
+
+async def _journal(
+    central: PhoneCentral, path: Path, stop: asyncio.Event, telemetry: Telemetry
+) -> None:
+    seen: tuple[int, int] | None = None  # o tamanho e a hora do diário na última leitura
+    while not stop.is_set():
+        try:
+            info = path.stat()
+            now = (info.st_size, info.st_mtime_ns)
+        except FileNotFoundError:
+            now = (0, 0)
+        if now != seen:
+            seen = now
+            try:
+                central.on_journal(read_journal(path))
+            except OSError as error:
+                telemetry.warning("phone.journal_failed", error=str(error))
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(stop.wait(), JOURNAL_SECONDS)
 
 
 async def run(args: argparse.Namespace) -> int:
@@ -155,6 +201,9 @@ async def run(args: argparse.Namespace) -> int:
                 _listen(central, stop, settings.wait_seconds, home / "pareamento.txt", telemetry)
             ),
         ]
+        if args.supervisor_journal is not None:
+            journal = _journal(central, args.supervisor_journal, stop, telemetry)
+            tasks.append(asyncio.create_task(journal))
         while not stop.is_set() and central.failure is None:
             done, _ = await asyncio.wait(tasks, timeout=1.0, return_when="FIRST_COMPLETED")
             crashed = [t.exception() for t in done if t.exception() is not None]
