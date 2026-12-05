@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/phone.noted.v1",
+  "title": "OfficePhoneNotedV1",
+  "description": "Um recado chegou pelo telefone (o M29, ADR-0098, decisão 8). É do gerente, que leva o telefone, e fica na conversa da tela como \"Camps (telefone)\" e na fila, até o gerente marcá-lo como lido. A visibilidade é observer, e não world: nenhuma mente acorda com um recado nem o lê (o plano do M29, §3).",
+  "x-type": "campsverso.office.phone.noted.v1",
+  "x-visibility": "observer",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["by", "text"],
+  "properties": {
+    "by": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O gerente, que leva o telefone."
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "O recado."
+    }
+  }
+}

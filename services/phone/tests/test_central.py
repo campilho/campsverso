@@ -19,6 +19,7 @@ from campsverso_adapters.phone_fake_telegram import USER, FakeTelegram
 from campsverso_contracts import subject
 from campsverso_phone.central import (
     ANSWER,
+    NOTE,
     PHONED,
     SWITCH,
     VISIT_CLOSE,
@@ -203,7 +204,7 @@ async def test_a_resposta_citando_a_pergunta_vira_texto() -> None:
     assert office.answers() == [{"hand_id": "mao-001", "text": "Um só, com a data no nome."}]
 
 
-async def test_um_recado_solto_nao_responde_nada() -> None:
+async def test_um_recado_solto_vai_ao_kernel_e_nao_responde_nada() -> None:
     office = Office()
     await office.central.on_hand(_phoned())
     await office.central.pump()
@@ -213,6 +214,11 @@ async def test_um_recado_solto_nao_responde_nada() -> None:
     await office.central.listen(0)
     assert office.answers() == []
     assert "phone.bad_button" in office.telemetry.events("warning")
+    # O texto solto, ou citando o que não é uma pergunta, é um recado: vai ao kernel, sem resposta.
+    assert [e["data"] for e in office.commands(NOTE)] == [{"text": "oi"}, {"text": "oi de novo"}]
+    assert await office.central.pump() == 0
+    office.clock.advance(31)
+    assert await office.central.pump() == 0  # o recado sem recusa não volta nem depois
 
 
 async def test_a_mao_respondida_na_tela_tira_os_botoes_ou_cancela() -> None:
@@ -582,3 +588,20 @@ async def test_o_comando_desconhecido_responde_a_ajuda_e_o_fusivel_cala_os_coman
     await office.central.pump()
     assert office.telegram.sent[-1].text.startswith("Fusível aberto")
     assert not office.commands(SWITCH)
+
+
+async def test_o_recado_recusado_volta_ao_celular() -> None:
+    office = Office()
+    office.telegram.says(USER, "Amanhã eu olho o PR.")
+    await office.central.listen(0)
+    (note,) = office.commands(NOTE)
+    assert note["data"] == {"text": "Amanhã eu olho o PR."}
+    office.central.on_rejected(
+        {
+            "command_id": note["id"],
+            "reason": "invalid_params",
+            "detail": "text não pode ficar vazio",
+        }
+    )
+    await office.central.pump()
+    assert office.telegram.sent[-1].text == "O recado não entrou: text não pode ficar vazio."

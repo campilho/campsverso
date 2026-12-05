@@ -721,6 +721,20 @@ class CmdOfficeHandAnswerV1(BaseModel):
     """
 
 
+class CmdOfficePhoneNoteV1(BaseModel):
+    """
+    O recado do telefone (o M29, ADR-0098, decisão 8): o texto que o usuário manda pela linha sem citar uma pergunta e sem ser um comando. A central da linha o leva ao kernel, que publica o office.phone.noted.v1, de visibilidade observer: o recado fica na conversa e na fila da tela, e nenhuma mente o lê.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    text: Annotated[str, Field(max_length=1000, min_length=1)]
+    """
+    O recado, até 1.000 caracteres (o tamanho da resposta a uma mão).
+    """
+
+
 class CmdOfficePullRequestReportV1(BaseModel):
     """
     Uma mudança num PR do dev, vinda do GitHub (ADR-0083): o vigia do GitHub a manda ao kernel, que confere e publica o fato `office.ticket.pr_*`. O comando fica no diário, e o replay o refaz sem perguntar ao GitHub.
@@ -2384,6 +2398,24 @@ class OfficeLightSwitchedV1(BaseModel):
     ] = None
     """
     Quem mexeu no interruptor; sem `by`, foi o temporizador do prédio.
+    """
+
+
+class OfficePhoneNotedV1(BaseModel):
+    """
+    Um recado chegou pelo telefone (o M29, ADR-0098, decisão 8). É do gerente, que leva o telefone, e fica na conversa da tela como "Camps (telefone)" e na fila, até o gerente marcá-lo como lido. A visibilidade é observer, e não world: nenhuma mente acorda com um recado nem o lê (o plano do M29, §3).
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    by: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
+    """
+    O gerente, que leva o telefone.
+    """
+    text: Annotated[str, Field(max_length=1000, min_length=1)]
+    """
+    O recado.
     """
 
 

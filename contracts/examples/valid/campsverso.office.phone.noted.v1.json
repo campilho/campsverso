@@ -1,0 +1,21 @@
+{
+  "specversion": "1.0",
+  "id": "01a12d2b-6c90-7a02-8b16-1a2b3c4d5e36",
+  "source": "/kernel/office-campsverso-04",
+  "type": "campsverso.office.phone.noted.v1",
+  "time": "2026-12-05T21:00:01Z",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts://events/office/phone.noted.v1",
+  "worldid": "office-campsverso-04",
+  "cartridge": "office_campsverso",
+  "tick": 279364,
+  "simtime": "2026-12-05T18:00:01-03:00",
+  "seq": 8800,
+  "provenance": "simulated",
+  "visibility": "observer",
+  "data": {
+    "by": "gerente",
+    "text": "Amanhã eu olho o PR do pedido 4 com calma."
+  },
+  "causationid": "01a12d2b-6c90-7a01-8b17-1a2b3c4d5e35"
+}

@@ -1,6 +1,7 @@
 /** A fila das mãos levantadas (o M29; ADR-0098): no alto da conversa, a pergunta de cada dev, os
  * botões das opções e o campo da resposta. A fila não decide nada: o botão vira um `answer_hand`, de
- * qualquer lugar da sala, e o kernel confere a opção e o texto. Sem mão aberta, ela some.
+ * qualquer lugar da sala, e o kernel confere a opção e o texto. Embaixo das mãos, os recados do
+ * telefone (o passo 5), cada um até o "Lido", que só a tela lembra. Sem mão nem recado, ela some.
  *
  * Cada mão tem o seu cartão, refeito só quando ela muda: redesenhar a cada estado apagaria o que o
  * gerente está escrevendo. O texto de cada mão fica guardado até a resposta. */
@@ -8,6 +9,7 @@ import type { ObserverState } from "@campsverso/contracts";
 
 import { el } from "../dom.ts";
 import { ANSWER_MAX, answerParams, handTitle, type HandView } from "../hand.ts";
+import type { NoteView } from "../notes.ts";
 import { clockText } from "../simclock.ts";
 import type { FaceCache } from "./faces.ts";
 
@@ -16,6 +18,8 @@ export interface RaisedInput {
   readonly hands: readonly HandView[];
   /** O gerente está com quem joga: só ele responde. */
   readonly manager: boolean;
+  /** Os recados do telefone ainda não lidos (o M29, o passo 5). */
+  readonly notes?: readonly NoteView[];
 }
 
 /** Quanto tempo a resposta mandada trava a mão, à espera do fato (ou da recusa). */
@@ -32,15 +36,19 @@ export class RaisedHands {
   private readonly list = el("div", { className: "retro-raised-list" });
   private readonly faces: FaceCache;
   private readonly answer: (params: Record<string, unknown>) => void;
+  private readonly read: (id: string) => void;
+  private readonly title = el("h3", {}, "Mãos levantadas");
   private readonly cards = new Map<string, Card>();
+  private readonly noteCards = new Map<string, { readonly key: string; readonly element: HTMLElement }>();
   private readonly drafts = new Map<string, string>();
   private readonly sent = new Map<string, number>();
   private shown = "";
 
-  constructor(faces: FaceCache, answer: (params: Record<string, unknown>) => void) {
+  constructor(faces: FaceCache, answer: (params: Record<string, unknown>) => void, read: (id: string) => void = () => undefined) {
     this.faces = faces;
     this.answer = answer;
-    this.element = el("section", { className: "retro-raised" }, el("h3", {}, "Mãos levantadas"), this.list);
+    this.read = read;
+    this.element = el("section", { className: "retro-raised" }, this.title, this.list);
     this.element.setAttribute("aria-label", "Mãos levantadas");
     this.element.hidden = true;
   }
@@ -74,13 +82,58 @@ export class RaisedHands {
       }
       return card.element;
     });
+    const notes = input.notes ?? [];
+    const kept = new Set(notes.map((note) => note.id));
+    for (const id of this.noteCards.keys()) {
+      if (!kept.has(id)) {
+        this.noteCards.delete(id);
+      }
+    }
+    const noteElements = notes.map((note) => {
+      const key = JSON.stringify([note, this.faces.version]);
+      const old = this.noteCards.get(note.id);
+      if (old?.key === key) {
+        return old.element;
+      }
+      const card = { key, element: this.noteCard(input.state, note) };
+      this.noteCards.set(note.id, card);
+      return card.element;
+    });
     // Só troca a lista quando muda quem está nela: mexer no DOM tira o foco do campo.
-    const order = input.hands.map((hand) => `${hand.id}:${this.cards.get(hand.id)?.key ?? ""}`).join("\n");
+    const order = [
+      ...input.hands.map((hand) => `${hand.id}:${this.cards.get(hand.id)?.key ?? ""}`),
+      ...notes.map((note) => `${note.id}:${this.noteCards.get(note.id)?.key ?? ""}`),
+    ].join("\n");
     if (order !== this.shown) {
       this.shown = order;
-      this.list.replaceChildren(...elements);
+      this.list.replaceChildren(...elements, ...noteElements);
     }
-    this.element.hidden = input.hands.length === 0;
+    this.title.textContent = input.hands.length > 0 ? "Mãos levantadas" : "Recados do telefone";
+    this.element.setAttribute("aria-label", this.title.textContent);
+    this.element.hidden = input.hands.length === 0 && notes.length === 0;
+  }
+
+  /** O cartão do recado: quem mandou, a hora, o texto e o "Lido", que o tira da fila. */
+  private noteCard(state: ObserverState, note: NoteView): HTMLElement {
+    const done = el("button", { className: "retro-button retro-raised-read" }, "Lido");
+    done.type = "button";
+    done.addEventListener("click", () => { this.read(note.id); });
+    const element = el(
+      "article",
+      { className: "retro-raised-card retro-raised-note" },
+      el(
+        "header",
+        { className: "retro-raised-head" },
+        this.face(note.by, note.name),
+        el("b", {}, `Recado de ${note.name}`),
+        el("span", { className: "retro-raised-time" }, clockText(state, note.tick).slice(0, 5)),
+      ),
+      el("p", { className: "retro-raised-question" }, note.text),
+      el("div", { className: "retro-raised-write" }, done),
+    );
+    element.dataset.note = note.id;
+    element.setAttribute("aria-label", `Recado de ${note.name}`);
+    return element;
   }
 
   private face(id: string, name: string): HTMLElement {

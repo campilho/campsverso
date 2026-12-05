@@ -20,6 +20,7 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
   - `campsverso.office.visit.opened.v1`: a visita abriu, com o gerente (`by`), os devs chamados e qual abertura do dia é (`opening`). Cada dev ganha o `office.staff.summoned.v1` dele, de origem `gerente`, porque o v1 só conhece `entrada` e `gerente`.
   - `campsverso.cmd.office.visit.close.v1`, o `/fechar`, sem campos: os devs que a visita chamou vão embora, dispensados pelo gerente.
   - `campsverso.office.visit.closed.v1`: a visita acabou, com o gerente e o motivo (`reason`): `fechado` (o `/fechar`), `dispensado` (na tela), `teto`, `janela` ou `expediente`, os mesmos do `office.staff.dismissed.v1`.
+- **O recado pelo telefone** (o passo 5 do M29): o comando novo `campsverso.cmd.office.phone.note.v1`, produtor `phone`, com o texto (até 1.000 caracteres), e o fato novo `campsverso.office.phone.noted.v1`, produtor `kernel`, com o gerente (`by`) e o texto. Os dois de visibilidade `observer`: o recado fica na conversa e na fila da tela, e nenhuma mente o lê.
 
 ### M28 (ADR-0096)
 

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://commands/office/phone.note.v1",
+  "title": "CmdOfficePhoneNoteV1",
+  "description": "O recado do telefone (o M29, ADR-0098, decisão 8): o texto que o usuário manda pela linha sem citar uma pergunta e sem ser um comando. A central da linha o leva ao kernel, que publica o office.phone.noted.v1, de visibilidade observer: o recado fica na conversa e na fila da tela, e nenhuma mente o lê.",
+  "x-type": "campsverso.cmd.office.phone.note.v1",
+  "x-visibility": "observer",
+  "x-producer": "phone",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["text"],
+  "properties": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "O recado, até 1.000 caracteres (o tamanho da resposta a uma mão)."
+    }
+  }
+}

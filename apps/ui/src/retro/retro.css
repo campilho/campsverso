@@ -2094,6 +2094,16 @@ body.retro .retro-board-write .retro-write:disabled .retro-pin {
   color: var(--grafite);
 }
 
+/* O recado do telefone (o M29, o passo 5): o cartão é claro, porque não espera resposta. */
+.retro-raised-note {
+  background: var(--branco);
+  box-shadow: inset 0 -3px 0 var(--contorno);
+}
+
+.retro-raised-note .retro-raised-write {
+  justify-content: flex-end;
+}
+
 /* A mão que o gerente levou ao celular (o M29, o passo 4). */
 .retro-raised-phoned {
   flex: none;

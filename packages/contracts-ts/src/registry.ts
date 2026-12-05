@@ -168,6 +168,12 @@ export const CONTRACT_TYPES = {
     producer: "phone",
     dataschema: "contracts://commands/office/hand.answer.v1",
   },
+  "campsverso.cmd.office.phone.note.v1": {
+    kind: "command",
+    visibility: "observer",
+    producer: "phone",
+    dataschema: "contracts://commands/office/phone.note.v1",
+  },
   "campsverso.cmd.office.pull_request.report.v1": {
     kind: "command",
     visibility: "observer",
@@ -353,6 +359,12 @@ export const CONTRACT_TYPES = {
     visibility: "world",
     producer: "kernel",
     dataschema: "contracts://events/office/light.switched.v1",
+  },
+  "campsverso.office.phone.noted.v1": {
+    kind: "event",
+    visibility: "observer",
+    producer: "kernel",
+    dataschema: "contracts://events/office/phone.noted.v1",
   },
   "campsverso.office.staff.dismissed.v1": {
     kind: "event",
@@ -733,6 +745,7 @@ export interface PayloadByType {
   "campsverso.cmd.clock.set_scale.v1": T.CmdClockSetScaleV1;
   "campsverso.cmd.clock.step.v1": T.CmdClockStepV1;
   "campsverso.cmd.office.hand.answer.v1": T.CmdOfficeHandAnswerV1;
+  "campsverso.cmd.office.phone.note.v1": T.CmdOfficePhoneNoteV1;
   "campsverso.cmd.office.pull_request.report.v1": T.CmdOfficePullRequestReportV1;
   "campsverso.cmd.office.visit.close.v1": T.CmdOfficeVisitCloseV1;
   "campsverso.cmd.office.visit.open.v1": T.CmdOfficeVisitOpenV1;
@@ -764,6 +777,7 @@ export interface PayloadByType {
   "campsverso.office.hand.phoned.v1": T.OfficeHandPhonedV1;
   "campsverso.office.hand.raised.v1": T.OfficeHandRaisedV1;
   "campsverso.office.light.switched.v1": T.OfficeLightSwitchedV1;
+  "campsverso.office.phone.noted.v1": T.OfficePhoneNotedV1;
   "campsverso.office.staff.dismissed.v1": T.OfficeStaffDismissedV1;
   "campsverso.office.staff.summoned.v1": T.OfficeStaffSummonedV1;
   "campsverso.office.ticket.accepted.v1": T.OfficeTicketAcceptedV1;

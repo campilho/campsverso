@@ -35,6 +35,7 @@ import { renderHud } from "./panels/hud.ts";
 import { ActionMenu, type MenuExtras } from "./panels/menu.ts";
 import { OfficePanel, isOffice, ticketsOf, type NewTicket, type System } from "./panels/office.ts";
 import { openHands } from "./hand.ts";
+import { notesOf, ReadNotes } from "./notes.ts";
 import { OperatorPanel } from "./panels/operator.ts";
 import { Portrait } from "./panels/portrait.ts";
 import { contentsOf, holdTarget, inControl, menuFor, proposal, refusalText, thingAt, tileMenu, walkTo, type MenuEntry, type Tile } from "./play.ts";
@@ -334,10 +335,26 @@ const talk = new RetroTalk(faces, (text, to) => {
 
 // A fila das mãos levantadas (o M29), no alto da conversa: o gerente responde de onde estiver, sem
 // andar até o dev; o kernel confere a opção e o texto.
-const raised = new RaisedHands(faces, (params) => {
-  connection.send(PROPOSE, { avatar_id: avatarId(), action: "answer_hand", params });
-  dirty = true;
-});
+const raised = new RaisedHands(
+  faces,
+  (params) => {
+    connection.send(PROPOSE, { avatar_id: avatarId(), action: "answer_hand", params });
+    dirty = true;
+  },
+  (id) => {
+    readNotes()?.add(id); // o "Lido" do recado do telefone: só desta tela
+    dirty = true;
+  },
+);
+// Os recados lidos, por mundo, no armazenamento do navegador (o M29, o passo 5).
+let notesRead: ReadNotes | undefined;
+function readNotes(): ReadNotes | undefined {
+  const worldid = store.welcome?.worldid;
+  if (worldid !== undefined && notesRead === undefined) {
+    notesRead = new ReadNotes(worldid);
+  }
+  return notesRead;
+}
 talk.handsSlot.append(raised.element);
 
 const board = new RetroBoard((ticketId) => {
@@ -1239,7 +1256,8 @@ function frame(now: number): void {
         talkCount = lines.filter((line) => line.kind === "speech").length;
         const manager = run === null && store.status === "open" && inControl(state, avatarId());
         talk.render({ manager, lines, people: peopleOf(state, avatarId()) });
-        raised.render({ state, hands: openHands(state), manager });
+        const notes = notesOf(store.timeline, state, readNotes()?.set ?? new Set<string>());
+        raised.render({ state, hands: openHands(state), manager, notes });
       }
       panel?.render(state, avatarId(), store.welcome?.commands ?? [], store.timeline, store.lastReply);
       dirty = false;

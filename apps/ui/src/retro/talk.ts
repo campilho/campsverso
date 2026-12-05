@@ -4,6 +4,7 @@
 import type { EnvelopeV1, EventLabel, ObserverState } from "@campsverso/contracts";
 
 import { articleOf, choiceName, ofName, theName } from "../locale.ts";
+import { NOTED, phoneName } from "../notes.ts";
 import { ticketsOf } from "../panels/office.ts";
 import { clockText } from "../simclock.ts";
 import { describe } from "../timeline.ts";
@@ -18,11 +19,13 @@ const TESTS = /pytest|\btests?\b/i;
 // Os fatos que viram uma linha do sistema na conversa: o quadro, o PR, a convocação e os robôs.
 // Os fatos do quadro, da convocação, da luz e da mão levantada (o M29), em qualquer versão: o
 // `ticket.returned.v2` (ADR-0092) entra como o v1 dos dias antigos.
-const SYSTEM = /^campsverso\.office\.(ticket|staff|light|hand)\.[a-z_]+\.v\d+$/;
+const SYSTEM = /^campsverso\.office\.(ticket|staff|light|hand|visit)\.[a-z_]+\.v\d+$/;
 const LIGHT = "campsverso.office.light.switched.v1";
 // A mão levantada: quem levantou é o dev do fato, e não um `by`.
 const HAND = /^campsverso\.office\.hand\.[a-z_]+\.v\d+$/;
 const HAND_RAISED = "campsverso.office.hand.raised.v1";
+// A visita pelo telefone (o M29, o passo 5): a que acaba sem o `/fechar` não tem quem a fechou.
+const VISIT_CLOSED = "campsverso.office.visit.closed.v1";
 
 /** Quem está na conversa: os avatares na sala, menos quem joga. */
 export interface Person {
@@ -257,7 +260,10 @@ export function linesOf(
     }
     const data = event.data as Record<string, unknown>;
     const time = typeof event.tick === "number" ? clockText(state, event.tick).slice(0, 5) : "";
-    if (event.type === SPOKE && typeof data.avatar_id === "string" && typeof data.text === "string") {
+    if (event.type === NOTED && typeof data.by === "string" && typeof data.text === "string") {
+      // O recado do telefone (o M29, o passo 5): a fala de quem leva o telefone, marcada.
+      lines.push({ kind: "speech", id: event.id, who: data.by, name: phoneName(state, data.by), text: data.text, mine: data.by === me, time });
+    } else if (event.type === SPOKE && typeof data.avatar_id === "string" && typeof data.text === "string") {
       lines.push({
         kind: "speech",
         id: event.id,
@@ -284,9 +290,10 @@ export function linesOf(
       if (text !== undefined) {
         // A luz que o temporizador do prédio acende ou apaga não tem quem (ADR-0088); a mão vencida
         // também não, e a frase começa por ela: "A mão do pedido 2 venceu".
-        const who = data.by ?? data.author ?? (event.type === HAND_RAISED ? data.avatar_id : undefined);
+        const ended = event.type === VISIT_CLOSED && data.reason !== "fechado";
+        const who = ended ? undefined : (data.by ?? data.author ?? (event.type === HAND_RAISED ? data.avatar_id : undefined));
         const actor = nameOf(state, who) ?? (event.type === LIGHT ? "O temporizador" : undefined);
-        const alone = HAND.test(event.type) ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+        const alone = HAND.test(event.type) || ended ? text.charAt(0).toUpperCase() + text.slice(1) : text;
         lines.push({ kind: "system", id: event.id, text: actor === undefined ? alone : `${actor} ${text}`, time });
       }
     }

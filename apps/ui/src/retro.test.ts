@@ -494,6 +494,25 @@ describe("a conversa (§3.5)", () => {
       { kind: "speech", id: "e6", who: "camps", name: "Camps", text: "Anotado.", mine: false, time: "09:04" },
     ]);
     expect(linesOf(timeline, room, "gerente", labels, 2).map((l) => l.id)).toEqual(["e5", "e6"]); // só as últimas
+    // O telefone (o M29, o passo 5): o recado é a fala de quem leva o telefone, e a visita que
+    // acaba sozinha não tem quem a fechou.
+    const visits = [
+      { event: "campsverso.office.visit.opened.v1", text: "abriu o escritório pelo telefone" },
+      { event: "campsverso.office.visit.closed.v1", where: { reason: "fechado" }, text: "fechou o escritório pelo telefone" },
+      { event: "campsverso.office.visit.closed.v1", text: "a visita pelo telefone acabou" },
+    ] as unknown as Parameters<typeof linesOf>[3];
+    const phone = [
+      at("campsverso.office.visit.opened.v1", { by: "gerente", devs: ["camps"], opening: 1 }, 16200, "p1"),
+      at("campsverso.office.phone.noted.v1", { by: "gerente", text: "Olho amanhã." }, 16230, "p2"),
+      at("campsverso.office.visit.closed.v1", { by: "gerente", reason: "fechado" }, 16260, "p3"),
+      at("campsverso.office.visit.closed.v1", { by: "gerente", reason: "janela" }, 16290, "p4"),
+    ];
+    expect(linesOf(phone, room, "gerente", visits)).toEqual([
+      { kind: "system", id: "p1", text: "Gerente abriu o escritório pelo telefone", time: "09:00" },
+      { kind: "speech", id: "p2", who: "gerente", name: "Gerente (telefone)", text: "Olho amanhã.", mine: true, time: "09:01" },
+      { kind: "system", id: "p3", text: "Gerente fechou o escritório pelo telefone", time: "09:02" },
+      { kind: "system", id: "p4", text: "A visita pelo telefone acabou", time: "09:03" },
+    ]);
     // A luz (ADR-0088): quem acendeu, ou o temporizador do prédio.
     const light = [
       { event: "campsverso.office.light.switched.v1", where: { on: true }, text: "acendeu a luz da sala" },

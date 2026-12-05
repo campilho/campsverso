@@ -312,6 +312,17 @@ channels:
     messages:
       CmdOfficeHandAnswerV1:
         $ref: '#/components/messages/CmdOfficeHandAnswerV1'
+  CmdOfficePhoneNoteV1:
+    address: campsverso.{worldid}.cmd.office.phone.note.v1
+    title: campsverso.cmd.office.phone.note.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      CmdOfficePhoneNoteV1:
+        $ref: '#/components/messages/CmdOfficePhoneNoteV1'
   CmdOfficePullRequestReportV1:
     address: campsverso.{worldid}.cmd.office.pull_request.report.v1
     title: campsverso.cmd.office.pull_request.report.v1
@@ -653,6 +664,17 @@ channels:
     messages:
       OfficeLightSwitchedV1:
         $ref: '#/components/messages/OfficeLightSwitchedV1'
+  OfficePhoneNotedV1:
+    address: campsverso.{worldid}.observer.office.phone.noted.v1
+    title: campsverso.office.phone.noted.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OfficePhoneNotedV1:
+        $ref: '#/components/messages/OfficePhoneNotedV1'
   OfficeStaffDismissedV1:
     address: campsverso.{worldid}.world.office.staff.dismissed.v1
     title: campsverso.office.staff.dismissed.v1
@@ -1523,6 +1545,13 @@ operations:
     messages:
     - $ref: '#/channels/CmdOfficeHandAnswerV1/messages/CmdOfficeHandAnswerV1'
     x-producer: phone
+  sendCmdOfficePhoneNoteV1:
+    action: send
+    channel:
+      $ref: '#/channels/CmdOfficePhoneNoteV1'
+    messages:
+    - $ref: '#/channels/CmdOfficePhoneNoteV1/messages/CmdOfficePhoneNoteV1'
+    x-producer: phone
   sendCmdOfficePullRequestReportV1:
     action: send
     channel:
@@ -1739,6 +1768,13 @@ operations:
       $ref: '#/channels/OfficeLightSwitchedV1'
     messages:
     - $ref: '#/channels/OfficeLightSwitchedV1/messages/OfficeLightSwitchedV1'
+    x-producer: kernel
+  sendOfficePhoneNotedV1:
+    action: send
+    channel:
+      $ref: '#/channels/OfficePhoneNotedV1'
+    messages:
+    - $ref: '#/channels/OfficePhoneNotedV1/messages/OfficePhoneNotedV1'
     x-producer: kernel
   sendOfficeStaffDismissedV1:
     action: send
@@ -3048,6 +3084,22 @@ components:
           minLength: 1
           maxLength: 1000
           description: O que o usuário escreveu, citando a pergunta; com a opção, um comentário nela.
+    CmdOfficePhoneNoteV1:
+      title: CmdOfficePhoneNoteV1
+      description: 'O recado do telefone (o M29, ADR-0098, decisão 8): o texto que o usuário manda pela
+        linha sem citar uma pergunta e sem ser um comando. A central da linha o leva ao kernel, que publica
+        o office.phone.noted.v1, de visibilidade observer: o recado fica na conversa e na fila da tela,
+        e nenhuma mente o lê.'
+      type: object
+      additionalProperties: false
+      required:
+      - text
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: O recado, até 1.000 caracteres (o tamanho da resposta a uma mão).
     CmdOfficePullRequestReportV1:
       title: CmdOfficePullRequestReportV1
       description: 'Uma mudança num PR do dev, vinda do GitHub (ADR-0083): o vigia do GitHub a manda ao
@@ -4663,6 +4715,26 @@ components:
         by:
           $ref: '#/components/schemas/EntityId'
           description: Quem mexeu no interruptor; sem `by`, foi o temporizador do prédio.
+    OfficePhoneNotedV1:
+      title: OfficePhoneNotedV1
+      description: 'Um recado chegou pelo telefone (o M29, ADR-0098, decisão 8). É do gerente, que leva
+        o telefone, e fica na conversa da tela como "Camps (telefone)" e na fila, até o gerente marcá-lo
+        como lido. A visibilidade é observer, e não world: nenhuma mente acorda com um recado nem o lê
+        (o plano do M29, §3).'
+      type: object
+      additionalProperties: false
+      required:
+      - by
+      - text
+      properties:
+        by:
+          $ref: '#/components/schemas/EntityId'
+          description: O gerente, que leva o telefone.
+        text:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: O recado.
     OfficeStaffDismissedV1:
       title: OfficeStaffDismissedV1
       description: 'A convocação de um dev acabou (a parte 5 do M25): ele sai pela porta, se estava lá,
@@ -8003,6 +8075,18 @@ components:
         $ref: '#/components/schemas/CmdOfficeHandAnswerV1'
       x-visibility: observer
       x-producer: phone
+    CmdOfficePhoneNoteV1:
+      name: campsverso.cmd.office.phone.note.v1
+      title: CmdOfficePhoneNoteV1
+      summary: 'O recado do telefone (o M29, ADR-0098, decisão 8): o texto que o usuário manda pela linha
+        sem citar uma pergunta e sem ser um comando. A central da linha o leva ao kernel, que publica
+        o office.phone.noted.v1, de visibilidade observer: o recado fica na conversa e na fila da tela,
+        e nenhuma mente o lê.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/CmdOfficePhoneNoteV1'
+      x-visibility: observer
+      x-producer: phone
     CmdOfficePullRequestReportV1:
       name: campsverso.cmd.office.pull_request.report.v1
       title: CmdOfficePullRequestReportV1
@@ -8325,6 +8409,18 @@ components:
       payload:
         $ref: '#/components/schemas/OfficeLightSwitchedV1'
       x-visibility: world
+      x-producer: kernel
+    OfficePhoneNotedV1:
+      name: campsverso.office.phone.noted.v1
+      title: OfficePhoneNotedV1
+      summary: 'Um recado chegou pelo telefone (o M29, ADR-0098, decisão 8). É do gerente, que leva o
+        telefone, e fica na conversa da tela como "Camps (telefone)" e na fila, até o gerente marcá-lo
+        como lido. A visibilidade é observer, e não world: nenhuma mente acorda com um recado nem o lê
+        (o plano do M29, §3).'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OfficePhoneNotedV1'
+      x-visibility: observer
       x-producer: kernel
     OfficeStaffDismissedV1:
       name: campsverso.office.staff.dismissed.v1

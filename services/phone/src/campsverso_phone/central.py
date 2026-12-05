@@ -11,7 +11,8 @@
 - **Lê** a linha: grava o `update_id` antes de agir. De uma conversa que não é a do usuário, só o
   pareamento. Do usuário, o toque num botão e a resposta citando a pergunta viram o
   `cmd.office.hand.answer.v1`; os comandos (`commands.py`, o passo 5) viram o freio das mentes na
-  guarda, a visita no kernel, o silêncio da linha e o `/estado`. Com o fusível aberto, só o
+  guarda, a visita no kernel, o silêncio da linha e o `/estado`; o resto do texto é um recado
+  (`cmd.office.phone.note.v1`), que fica na tela e nenhuma mente lê. Com o fusível aberto, só o
   `/religar` vale.
 - **Responde:** o `/abrir` e o `/fechar` esperam o fato do kernel (pelo `causationid`) ou a recusa
   (`world.command.rejected`, pelo `command_id`), até 30 segundos; a resposta a uma mão que o kernel
@@ -62,6 +63,8 @@ PHONED = "campsverso.office.hand.phoned.v1"
 ANSWERED = "campsverso.office.hand.answered.v1"
 EXPIRED = "campsverso.office.hand.expired.v1"
 ANSWER = "campsverso.cmd.office.hand.answer.v1"
+NOTE = "campsverso.cmd.office.phone.note.v1"
+NOTED = "campsverso.office.phone.noted.v1"
 SWITCH = "campsverso.cmd.ops.minds.switch.v1"
 VISIT_OPEN = "campsverso.cmd.office.visit.open.v1"
 VISIT_CLOSE = "campsverso.cmd.office.visit.close.v1"
@@ -86,8 +89,9 @@ VISIT_ENDED = {
 
 @dataclass(frozen=True, slots=True)
 class Asked:
-    """Um comando que espera o kernel: o que foi (`abrir`, `fechar`, `resposta`), o fato que diz
-    que deu certo, o update do usuário a responder e quando saiu."""
+    """Um comando que espera o kernel: o que foi (`abrir`, `fechar`, `resposta`, `recado`), o fato
+    que diz que deu certo, o update do usuário a responder e quando saiu. A resposta e o recado só
+    voltam ao celular quando o kernel os recusa."""
 
     what: str
     fact: str
@@ -335,8 +339,9 @@ class PhoneCentral:
             return
         now = self._clock.now()
         detail = str(data.get("detail") or data.get("reason") or "recusado")[:300]
-        if asked.what == "resposta":
-            self._reply(asked.update_id, f"A resposta não entrou: {detail}.", now)
+        if asked.what in ("resposta", "recado"):
+            head = "A resposta" if asked.what == "resposta" else "O recado"
+            self._reply(asked.update_id, f"{head} não entrou: {detail}.", now)
         elif data.get("reason") == "office_hours":
             head = "O escritório está no expediente: não precisa abrir."
             self._reply(asked.update_id, f"{head}\n\n{self.status(now)}", now)
@@ -350,7 +355,7 @@ class PhoneCentral:
                 continue
             del self._asked[command_id]
             self._telemetry.warning("phone.no_answer", what=asked.what)
-            if asked.what != "resposta":
+            if asked.what in ("abrir", "fechar"):
                 text = f"O escritório não respondeu ao /{asked.what}: pode estar fora do ar."
                 self._reply(asked.update_id, text, now)
 
@@ -531,15 +536,15 @@ class PhoneCentral:
                 self._telemetry.warning("phone.bad_button", data=update.data[:64])
                 return
             await self._answer(found["hand"], update.update_id, option=int(found["option"]))
-        elif update.kind == "text" and update.reply_to is not None:
-            row = self._ledger.by_phone_id(update.reply_to)
-            if row is None or row.hand_id is None or not update.text.strip():
-                self._telemetry.info("phone.note", reason="reply_to_unknown")
-                return
+        elif update.kind == "text" and update.text.strip():
             text = update.text.strip()[:TEXT_MAX]
-            await self._answer(row.hand_id, update.update_id, text=text)
+            quoted = None if update.reply_to is None else self._ledger.by_phone_id(update.reply_to)
+            if quoted is not None and quoted.hand_id is not None:
+                await self._answer(quoted.hand_id, update.update_id, text=text)
+            else:  # o texto solto, ou citando um alarme: um recado
+                await self._note(update.update_id, text, now)
         else:
-            self._telemetry.info("phone.note", kind=update.kind)  # os recados: o passo 5
+            self._telemetry.info("phone.ignored", kind=update.kind)
 
     async def _run(self, command: Command, update_id: int, now: datetime) -> None:
         """Um comando do usuário. Só o nome vai ao registro, nunca o texto."""
@@ -569,6 +574,13 @@ class PhoneCentral:
                     else f"{command.problem.capitalize()}.\n\n{HELP}"
                 )
                 self._reply(update_id, text, now)
+
+    async def _note(self, update_id: int, text: str, now: datetime) -> None:
+        """O recado: vai ao kernel, que o põe na tela. Sem resposta, para a linha ficar quieta; só a
+        recusa volta. O texto nunca vai ao registro."""
+        command_id = await self._publish(NOTE, {"text": text})
+        self._asked[command_id] = Asked("recado", NOTED, update_id, now)
+        self._telemetry.info("phone.noted", length=len(text))
 
     async def _relight(self, update_id: int, now: datetime) -> None:
         """O `/religar`: fecha o fusível, se aberto, e solta o freio das mentes na guarda."""

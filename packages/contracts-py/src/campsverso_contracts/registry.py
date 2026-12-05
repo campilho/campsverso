@@ -236,6 +236,14 @@ CONTRACT_TYPES: Final[dict[str, ContractType]] = {
             models.CmdOfficeHandAnswerV1,
         ),
         ContractType(
+            "campsverso.cmd.office.phone.note.v1",
+            "command",
+            "observer",
+            "phone",
+            "contracts://commands/office/phone.note.v1",
+            models.CmdOfficePhoneNoteV1,
+        ),
+        ContractType(
             "campsverso.cmd.office.pull_request.report.v1",
             "command",
             "observer",
@@ -482,6 +490,14 @@ CONTRACT_TYPES: Final[dict[str, ContractType]] = {
             "kernel",
             "contracts://events/office/light.switched.v1",
             models.OfficeLightSwitchedV1,
+        ),
+        ContractType(
+            "campsverso.office.phone.noted.v1",
+            "event",
+            "observer",
+            "kernel",
+            "contracts://events/office/phone.noted.v1",
+            models.OfficePhoneNotedV1,
         ),
         ContractType(
             "campsverso.office.staff.dismissed.v1",

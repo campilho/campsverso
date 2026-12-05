@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from campsverso_contracts import CONTRACT_TYPES
 from campsverso_kernel.core import KernelCore, WorldConfig
 from campsverso_kernel.facts import Fact
 from campsverso_kernel.loader import build_world
@@ -384,3 +385,35 @@ def test_a_mao_respondida_nao_vai_ao_telefone_e_o_dev_nao_liga() -> None:
     late = _rejected(_act(core, "gerente", "phone_hand", {"target": "mao-001"}, TELEPHONIST))
     assert late["reason"] == "wrong_state"
     assert not _only(core.drain(), "office.hand.phoned")
+
+
+# ---------------------------------------------------------------- o recado (o passo 5 do plano)
+
+NOTE = "campsverso.cmd.office.phone.note.v1"
+
+
+def test_o_recado_do_telefone_vira_um_fato_que_nenhuma_mente_ve() -> None:
+    core = _doing()
+    core.submit(
+        {
+            "id": f"cmd-recado-{core.tick}",
+            "type": NOTE,
+            "actor": "system/phone",
+            "data": {"text": "  Amanhã eu olho o PR.  "},
+        }
+    )
+    facts = core.drain()
+    (noted,) = _only(facts, "office.phone.noted")
+    assert noted == {"by": "gerente", "text": "Amanhã eu olho o PR."}
+    (fact,) = [f for f in facts if f.type == "campsverso.office.phone.noted.v1"]
+    assert CONTRACT_TYPES[fact.type].visibility == "observer"
+    core.submit(
+        {
+            "id": f"cmd-recado-vazio-{core.tick}",
+            "type": NOTE,
+            "actor": "system/phone",
+            "data": {"text": "   "},
+        }
+    )
+    (rejected,) = _only(core.drain(), "world.command.rejected")
+    assert rejected["reason"] == "invalid_params"

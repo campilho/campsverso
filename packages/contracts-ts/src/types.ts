@@ -763,6 +763,18 @@ export interface CmdOfficeHandAnswerV1 {
   text?: string;
 }
 /**
+ * O recado do telefone (o M29, ADR-0098, decisão 8): o texto que o usuário manda pela linha sem citar uma pergunta e sem ser um comando. A central da linha o leva ao kernel, que publica o office.phone.noted.v1, de visibilidade observer: o recado fica na conversa e na fila da tela, e nenhuma mente o lê.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "CmdOfficePhoneNoteV1".
+ */
+export interface CmdOfficePhoneNoteV1 {
+  /**
+   * O recado, até 1.000 caracteres (o tamanho da resposta a uma mão).
+   */
+  text: string;
+}
+/**
  * Uma mudança num PR do dev, vinda do GitHub (ADR-0083): o vigia do GitHub a manda ao kernel, que confere e publica o fato `office.ticket.pr_*`. O comando fica no diário, e o replay o refaz sem perguntar ao GitHub.
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
@@ -1695,6 +1707,19 @@ export interface OfficeLightSwitchedV1 {
    */
   on: boolean;
   by?: EntityId;
+}
+/**
+ * Um recado chegou pelo telefone (o M29, ADR-0098, decisão 8). É do gerente, que leva o telefone, e fica na conversa da tela como "Camps (telefone)" e na fila, até o gerente marcá-lo como lido. A visibilidade é observer, e não world: nenhuma mente acorda com um recado nem o lê (o plano do M29, §3).
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficePhoneNotedV1".
+ */
+export interface OfficePhoneNotedV1 {
+  by: EntityId;
+  /**
+   * O recado.
+   */
+  text: string;
 }
 /**
  * A convocação de um dev acabou (a parte 5 do M25): ele sai pela porta, se estava lá, e o vigia volta.

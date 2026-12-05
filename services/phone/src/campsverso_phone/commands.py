@@ -7,6 +7,8 @@ uma barra. Função pura do texto: quem age é a central.
 - `/abrir [nomes]` e `/fechar`: a visita fora do expediente, no kernel;
 - `/ajuda`, e qualquer outro comando: a lista.
 
+O texto sem barra não é comando: é a resposta a uma pergunta, se a cita, ou um recado.
+
 Os nomes do `/abrir` valem pelo id ou pelo nome da tela, sem acento nem maiúscula (`/abrir Lívia`
 chama a `livia`), separados por vírgula ou espaço. O nome que a central não conhece segue como veio,
 e o kernel o recusa.
@@ -32,7 +34,8 @@ HELP = (
     "/parar: desliga as mentes dos devs, e a rotina conduz\n"
     "/religar: religa as mentes e, depois do fusível, a linha\n"
     "/quieto 2: por 2 horas, as perguntas dos devs esperam; os alarmes passam (/quieto 0 acaba)\n"
-    "Para responder a uma pergunta, toque num botão ou responda citando a mensagem."
+    "Para responder a uma pergunta, toque num botão ou responda citando a mensagem. Qualquer outro "
+    "texto é um recado: fica na tela do escritório, e nenhuma mente o lê."
 )
 
 

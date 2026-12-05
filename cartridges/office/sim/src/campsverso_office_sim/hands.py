@@ -19,6 +19,9 @@ gerente o que não é dele decidir, e espera no pedido, sem trabalhar nele, até
   mão aberta ao telefone, uma vez por mão, e o fato `hand.phoned` é o que a central da linha manda
   ao celular. Quem liga é o telefonista, o gerente que ninguém assumiu; com o humano no gerente,
   ninguém liga, e ele responde na tela.
+- **O recado** (`cmd.office.phone.note.v1`, da central, o passo 5): o texto que o usuário manda
+  sem citar uma pergunta. Não muda o mundo: vira o `office.phone.noted`, de visibilidade observer,
+  que a tela mostra e nenhuma mente lê.
 """
 
 from collections.abc import Mapping, Sequence
@@ -45,6 +48,8 @@ ANSWERED = "campsverso.office.hand.answered.v1"
 EXPIRED = "campsverso.office.hand.expired.v1"
 PHONED = "campsverso.office.hand.phoned.v1"
 ANSWER = "campsverso.cmd.office.hand.answer.v1"
+NOTE = "campsverso.cmd.office.phone.note.v1"
+NOTED = "campsverso.office.phone.noted.v1"
 # Os estados da mão, no atributo `estado`.
 OPEN, ANSWERED_STATE, EXPIRED_STATE = "aberta", "respondida", "vencida"
 SEP = "\n"  # as opções num atributo só: os atributos são escalares
@@ -350,6 +355,22 @@ class PhoneAnswer:
         if isinstance(said, Rejection):
             return said
         answer(ctx.view, ops, hand, said[0], said[1], manager(ctx.view), "phone")
+        return None
+
+
+@dataclass(frozen=True)
+class PhoneNote:
+    """`cmd.office.phone.note.v1`: o recado do telefone, do gerente, no tamanho da resposta."""
+
+    type: str = NOTE
+
+    def apply(self, ctx: CommandContext, ops: WorldOps) -> Rejection | None:
+        said = text(
+            ctx.data, "text", int(section(ctx.view, "ticket")["comment_max"]), required=True
+        )
+        if isinstance(said, Rejection):
+            return said
+        ops.emit(NOTED, {"by": manager(ctx.view), "text": said})
         return None
 
 

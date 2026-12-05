@@ -251,6 +251,18 @@ async def test_jogador_nunca_recebe_internal_nem_observer(rig: Rig) -> None:
     assert "internal" in seen_by_operator
 
 
+async def test_o_jogador_ve_o_recado_do_telefone_e_nao_o_resto_do_observer(rig: Rig) -> None:
+    """ADR-0098: o recado é `observer`, para nenhuma mente o ler; a tela do gerente o mostra."""
+    player, _ = await rig.connect("player")
+    note = _observer("id-r1", 1, "office.phone.noted.v1", by="gerente", text="volto às 9")
+    batch = [("x", note), ("x", _call("id-r2", 2))]
+    await rig.gateway._on_batch("observer", batch)  # pyright: ignore[reportPrivateUsage]
+    rig.gateway.flush()
+    update = await player.receive_until("update")
+    assert "office.phone.noted.v1" in _types(update)
+    assert "llm.call.completed.v1" not in _types(update)
+
+
 async def test_o_jogador_acompanha_a_oficina_do_dev(rig: Rig) -> None:
     """ADR-0089: o computador do dev fica na sala; o gerente recebe os fatos da oficina, para a
     tela acompanhar a sessão. O resto do observer (o custo, o caderno) continua só do operador."""
