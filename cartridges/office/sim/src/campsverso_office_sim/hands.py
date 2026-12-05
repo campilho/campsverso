@@ -41,6 +41,7 @@ from campsverso_cartridge_api import (
 )
 from campsverso_office_sim.actions import HAND_OPEN, OfficeAction, doing, manager, text, ticket
 from campsverso_office_sim.config import DEV, HAND, MANAGER, at_lunch, section, ticks_of_minutes
+from campsverso_office_sim.limits import limited
 from campsverso_office_sim.systems import OfficeSystem
 
 RAISED = "campsverso.office.hand.raised.v1"
@@ -107,17 +108,33 @@ def _options(params: Mapping[str, Any], view: WorldView) -> list[str] | Rejectio
     return options
 
 
-def _quota(view: WorldView, avatar_id: str) -> Rejection | None:
-    """As cotas do dev (ADR-0098, decisão 7): tantas mãos por hora do mundo e por dia."""
+def _quota(view: WorldView, avatar_id: str, about: str) -> Rejection | None:
+    """As cotas do dev (ADR-0098, decisão 7): tantas mãos por hora do mundo e por dia. A recusa
+    deixa o registro da trava (`mao_por_hora` ou `mao_por_dia`), com o pedido."""
     limits = rules(view)
     mine = [h for h in hands(view) if h.attributes.get("dev") == avatar_id]
     hour = ticks_of_minutes(view, 60)
     last_hour = [h for h in mine if view.tick - int(cast(int, h.attributes["tick"])) < hour]
-    if len(last_hour) >= int(limits["per_hour"]):
-        return Rejection("quota", f"já são {len(last_hour)} mãos nesta hora: {_NOTE}")
+    per_hour, per_day = int(limits["per_hour"]), int(limits["per_day"])
+    if len(last_hour) >= per_hour:
+        return limited(
+            Rejection("quota", f"já são {len(last_hour)} mãos nesta hora: {_NOTE}"),
+            "mao_por_hora",
+            avatar_id,
+            threshold=per_hour,
+            value=len(last_hour),
+            about=about,
+        )
     today = [h for h in mine if h.attributes.get("dia") == view.day]
-    if len(today) >= int(limits["per_day"]):
-        return Rejection("quota", f"já são {len(today)} mãos hoje: {_NOTE}")
+    if len(today) >= per_day:
+        return limited(
+            Rejection("quota", f"já são {len(today)} mãos hoje: {_NOTE}"),
+            "mao_por_dia",
+            avatar_id,
+            threshold=per_day,
+            value=len(today),
+            about=about,
+        )
     return None
 
 
@@ -160,7 +177,7 @@ class RaiseHand(OfficeAction):
             return found
         if open_hand(ctx.view, ctx.avatar_id) is not None:
             return Rejection(HAND_OPEN, "a sua mão já está levantada: espere a resposta")
-        quota = _quota(ctx.view, ctx.avatar_id)
+        quota = _quota(ctx.view, ctx.avatar_id, found.entity_id)
         if quota is not None:
             return quota
         fields = self._fields(ctx)

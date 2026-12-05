@@ -1151,6 +1151,26 @@ class World:
         )
 
     def emit(self, event_type: str, data: Mapping[str, Any]) -> None:
+        self._own(event_type)
+        self.emit_fact(event_type, dict(data))
+
+    def record(
+        self,
+        event_type: str,
+        data: Mapping[str, Any],
+        *,
+        caused_by: str | None = None,
+        correlation: str | None = None,
+    ) -> None:
+        """O registro de uma recusa (o M29, ADR-0098): um fato `observer` do cartucho, logo depois
+        dela. A recusa não muda o mundo, então o registro não pode ser `world` nem `agent`."""
+        self._own(event_type)
+        if CONTRACT_TYPES[event_type].visibility != "observer":
+            raise WorldRuleError(f"{event_type}: o registro de uma recusa só pode ser observer")
+        self.emit_fact(event_type, dict(data), caused_by=caused_by, correlation=correlation)
+
+    def _own(self, event_type: str) -> None:
+        """O tipo é do cartucho: o domínio dele está na cadeia, e o contrato existe."""
         domain = event_type.split(".")[1]
         allowed = {m.id for m in self.definition.chain} | self.definition.event_domains
         if domain not in allowed:
@@ -1160,7 +1180,6 @@ class World:
             )
         if event_type not in CONTRACT_TYPES:
             raise WorldRuleError(f"tipo de evento não declarado em contracts/: {event_type}")
-        self.emit_fact(event_type, dict(data))
 
 
 # ----------------------------------------------------------------- snapshot: (de)serialização

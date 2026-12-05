@@ -22,6 +22,7 @@ from campsverso_cartridge_api import (
     OnThreshold,
     Position,
     Rechecked,
+    Record,
     Rejection,
     SystemContext,
     SystemSpec,
@@ -490,6 +491,13 @@ class KernelCore:
             rejection = spec.apply(CommandContext(command_id, data, world), world)
         if rejection is not None:
             self.reject_command(command, rejection.reason, rejection.detail)
+            for event_type, record in rejection.records:  # a trava que a recusa atingiu (ADR-0098)
+                world.record(
+                    event_type,
+                    record,
+                    caused_by=command_id or None,
+                    correlation=None if correlation is None else str(correlation),
+                )
 
     def reject_command(
         self, command: Mapping[str, Any], reason: str, detail: str | None = None
@@ -880,7 +888,9 @@ class KernelCore:
         name = str(data.get("action", ""))
         params = dict(cast(Mapping[str, Any], data.get("params") or {}))
 
-        def reject(reason: str, detail: str | None = None) -> None:
+        def reject(
+            reason: str, detail: str | None = None, records: tuple[Record, ...] = ()
+        ) -> None:
             payload: dict[str, Any] = {
                 "avatar_id": avatar.avatar_id,
                 "action": name,
@@ -895,6 +905,8 @@ class KernelCore:
                 caused_by=command_id,
                 correlation=correlation,
             )
+            for event_type, data in records:  # a trava que a recusa atingiu (ADR-0098)
+                world.record(event_type, data, caused_by=command_id, correlation=correlation)
             avatar.add_pending("action_rejected")
 
         if command.get("controllerid") != avatar.controller.id:
@@ -915,7 +927,7 @@ class KernelCore:
         action_id = f"act-{self._action_counter + 1:06d}"
         result, trajectory = self._validate(avatar, name, params, action_id)
         if isinstance(result, Rejection):
-            return reject(result.reason, result.detail)
+            return reject(result.reason, result.detail, result.records)
 
         with world.context(caused_by=command_id, correlation=correlation):
             # Um andar que parte depois de agora termina o passo começado: o avatar fica no tile
@@ -927,7 +939,7 @@ class KernelCore:
             # O trabalho guardado pode mudar a validação: retomar a mesma ação fica mais curto.
             result, trajectory = self._validate(avatar, name, params, action_id)
             if isinstance(result, Rejection):
-                return reject(result.reason, result.detail)
+                return reject(result.reason, result.detail, result.records)
         self._action_counter += 1
         action = RunningAction(
             action_id=action_id,

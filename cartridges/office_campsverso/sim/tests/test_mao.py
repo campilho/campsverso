@@ -6,8 +6,11 @@ from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+import pytest
+
 from campsverso_contracts import CONTRACT_TYPES
 from campsverso_kernel.core import KernelCore, WorldConfig
+from campsverso_kernel.errors import WorldRuleError
 from campsverso_kernel.facts import Fact
 from campsverso_kernel.loader import build_world
 
@@ -206,9 +209,24 @@ def test_as_cotas_de_mao_por_hora() -> None:
         _raise(core)
         target = f"mao-{n:03d}"
         _act(core, "gerente", "answer_hand", {"target": target, "text": "Ok."}, HUMAN["id"])
-    rejected = _rejected(_raise(core))
+    facts = _raise(core)
+    rejected = _rejected(facts)
     assert rejected["reason"] == "quota"
     assert "anote no pedido e siga" in rejected["detail"]
+    # A trava atingida fica registrada (o passo 6 do M29), logo depois da recusa e pela mesma causa.
+    (record,) = [f for f in facts if f.type == "campsverso.office.limit.reached.v1"]
+    (refusal,) = [f for f in facts if f.type == "campsverso.action.rejected.v1"]
+    assert dict(record.data) == {
+        "limit": "mao_por_hora",
+        "who": "tiago",
+        "outcome": "recusou",
+        "threshold": 3,
+        "value": 3,
+        "about": "pedido-001",
+    }
+    assert record.seq == refusal.seq + 1
+    assert record.caused_by == refusal.caused_by
+    assert CONTRACT_TYPES[record.type].visibility == "observer"
 
 
 def test_a_mao_vence_depois_de_quatro_horas_do_dev_na_sala() -> None:
@@ -417,3 +435,12 @@ def test_o_recado_do_telefone_vira_um_fato_que_nenhuma_mente_ve() -> None:
     )
     (rejected,) = _only(core.drain(), "world.command.rejected")
     assert rejected["reason"] == "invalid_params"
+
+
+def test_o_registro_de_uma_recusa_so_pode_ser_observer() -> None:
+    """A recusa não muda o mundo (o passo 6 do M29): o kernel não publica um registro `world`."""
+    core = _doing()
+    with pytest.raises(WorldRuleError, match="só pode ser observer"):
+        core.world.record("campsverso.office.hand.expired.v1", {"hand_id": "mao-001"})
+    with pytest.raises(WorldRuleError, match="domínio"):
+        core.world.record("campsverso.ops.minds.switched.v1", {"on": True, "reason": "x"})

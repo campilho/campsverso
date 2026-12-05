@@ -7,11 +7,18 @@ from typing import Any, Literal, Protocol, runtime_checkable
 from campsverso_cartridge_api.model import Direction, EntityView, Scalar
 from campsverso_cartridge_api.world import WorldOps, WorldView
 
+type Record = tuple[str, Mapping[str, Any]]
+"""Um fato `observer` do cartucho: o tipo, declarado em contracts/, e o payload."""
+
 
 @dataclass(frozen=True, slots=True)
 class Rejection:
     reason: str  # legível por máquina: not_adjacent, missing_item, closed...
     detail: str | None = None
+    # O registro da recusa (o M29, ADR-0098): fatos `observer` do cartucho que o kernel publica logo
+    # depois dela, com o comando como causa, como a trava que a recusa atingiu. A recusa não muda o
+    # mundo, então o registro só pode ser `observer`: nenhuma mente o lê.
+    records: tuple[Record, ...] = ()
 
 
 type Interrupt = Literal["never", "cancel", "partial"]

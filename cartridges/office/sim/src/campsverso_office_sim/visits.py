@@ -31,6 +31,7 @@ from campsverso_office_sim.config import (
     workday,
 )
 from campsverso_office_sim.config import minutes as minute_of
+from campsverso_office_sim.limits import limited
 from campsverso_office_sim.systems import (
     PHONE_ORIGIN,
     PHONE_REASON,
@@ -127,12 +128,20 @@ class VisitOpen:
         if _working_day(view):
             return Rejection("office_hours", "o escritório está no expediente")
         if opened(view, boss):
-            return Rejection("wrong_state", "o escritório já está aberto pelo telefone")
+            return limited(
+                Rejection("wrong_state", "o escritório já está aberto pelo telefone"),
+                "abrir_uma_por_vez",
+                PHONE_ORIGIN,
+            )
         if view.possessed(boss):
             return Rejection("wrong_state", "o gerente já está no escritório, pela tela")
         rules = cast(Mapping[str, Any], section(view, "schedule").get("on_call") or {})
         if not in_window(view, rules):
-            return Rejection("outside_window", f"o escritório abre pelo telefone {_window(rules)}")
+            return limited(
+                Rejection("outside_window", f"o escritório abre pelo telefone {_window(rules)}"),
+                "abrir_janela",
+                PHONE_ORIGIN,
+            )
         limit = int(
             cast(Mapping[str, Any], view.data(NAMESPACE).get("phone_visits") or {}).get(
                 "per_day", PER_DAY
@@ -143,7 +152,13 @@ class VisitOpen:
             said = (
                 f"o escritório já abriu {count} vez{'es' if count > 1 else ''} hoje pelo telefone"
             )
-            return Rejection("quota", f"{said}, o máximo do dia")
+            return limited(
+                Rejection("quota", f"{said}, o máximo do dia"),
+                "abrir_por_dia",
+                PHONE_ORIGIN,
+                threshold=limit,
+                value=count,
+            )
         raw = ctx.data.get("devs")
         chosen = _usual(view) if raw is None else _asked(view, raw)
         if isinstance(chosen, Rejection):

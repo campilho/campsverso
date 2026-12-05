@@ -111,10 +111,9 @@ def test_o_abrir_traz_o_gerente_e_o_tiago_e_o_fechar_os_manda_embora() -> None:
     assert _present(core, "tiago")
     assert _present(core, "gerente")  # o telefonista fica enquanto há um dev
     assert not _present(core, "vigia")
-    assert _rejected(_phone(core, OPEN)) == (
-        "wrong_state",
-        "o escritório já está aberto pelo telefone",
-    )
+    facts = _phone(core, OPEN)
+    assert _rejected(facts) == ("wrong_state", "o escritório já está aberto pelo telefone")
+    assert [d["limit"] for d in _only(facts, "office.limit.reached")] == ["abrir_uma_por_vez"]
     facts = _phone(core, CLOSE)
     assert _only(facts, "office.staff.dismissed") == [
         {"avatar_id": "tiago", "reason": "dispensado", "by": "gerente"}
@@ -164,10 +163,20 @@ def test_no_maximo_duas_aberturas_por_dia() -> None:
         _minutes(core, 3.1)
         _phone(core, CLOSE)
         _minutes(core, 1.1)
-    assert _rejected(_phone(core, OPEN)) == (
+    facts = _phone(core, OPEN)
+    assert _rejected(facts) == (
         "quota",
         "o escritório já abriu 2 vezes hoje pelo telefone, o máximo do dia",
     )
+    assert _only(facts, "office.limit.reached") == [
+        {
+            "limit": "abrir_por_dia",
+            "who": "telefone",
+            "outcome": "recusou",
+            "threshold": 2,
+            "value": 2,
+        }
+    ]
     _jump(core, 24 * 60)  # o domingo conta do zero
     (opened,) = _only(_phone(core, OPEN), "office.visit.opened")
     assert opened["opening"] == 1
@@ -177,10 +186,12 @@ def test_no_expediente_fora_da_janela_e_com_o_gerente_na_tela_o_abrir_e_recusado
     weekday = _core(datetime(2026, 11, 23, 10, 0, tzinfo=SAO_PAULO))  # segunda, no expediente
     assert _rejected(_phone(weekday, OPEN)) == ("office_hours", "o escritório está no expediente")
     late = _core(datetime(2026, 11, 21, 23, 30, tzinfo=SAO_PAULO))  # sábado, depois da janela
-    assert _rejected(_phone(late, OPEN)) == (
+    facts = _phone(late, OPEN)
+    assert _rejected(facts) == (
         "outside_window",
         "o escritório abre pelo telefone das 08:00 às 23:00",
     )
+    assert [d["limit"] for d in _only(facts, "office.limit.reached")] == ["abrir_janela"]
     held = _core()
     _possess(held)
     _minutes(held, 3.1)
