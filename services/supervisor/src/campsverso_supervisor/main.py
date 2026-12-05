@@ -2,6 +2,9 @@
 
     make escritorio   # uv run --env-file .env python -m campsverso_supervisor.main
 
+O mundo (`--world`) e as mentes (`--mind`) ficam no `estado.json`: sem eles, a subida repete os da
+última. Um mundo diferente só sobe com `--trocar-mundo`, e `--sem-mente` desliga as mentes.
+
 O escritório vivo roda numa pasta só dele, `--home` (padrão: `../campsverso-vivo`, ao lado do
 repositório de trabalho), que o git e a pasta de trabalho não tocam:
 
@@ -36,7 +39,7 @@ from campsverso_adapters import GitHubCodeHost, JsonTelemetry, load_world
 from campsverso_supervisor.cycle import CiCheck, Settings, Supervisor
 from campsverso_supervisor.releases import GitReleases
 from campsverso_supervisor.stack import DirVault, ProcessStacks, StackConfig, reap
-from campsverso_supervisor.state import Journal
+from campsverso_supervisor.state import Journal, OtherWorldError, State, remember
 
 # O que fica fora do git e vale para todas as versões: a chave do App e os programas fixados, como o
 # Codex das mãos do Kenji, que a mente procura no `.tools/bin` da worktree viva (ADR-0093).
@@ -47,7 +50,10 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="campsverso_supervisor.main")
     parser.add_argument("--repo", type=Path, default=Path.cwd(), help="o repositório de trabalho")
     parser.add_argument("--home", type=Path, help="a pasta do escritório vivo")
-    parser.add_argument("--world", default="config/worlds/office-campsverso-03.yaml")
+    parser.add_argument("--world", help="o mundo (padrão: o da última subida, ou o 04)")
+    parser.add_argument(
+        "--trocar-mundo", action="store_true", help="sobe um mundo diferente do da última subida"
+    )
     parser.add_argument("--port", type=int, default=8765, help="a porta do gateway")
     parser.add_argument("--nats-port", type=int, default=4232, help="a porta do NATS da pilha")
     parser.add_argument("--poll", type=float, default=60.0, help="segundos entre as voltas")
@@ -55,9 +61,10 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--smoke", type=float, default=50.0, help="segundos de fumaça na cópia")
     parser.add_argument(
         "--mind",
-        help="as mentes dos devs, que chamam o modelo, separadas por vírgula (sem elas, o"
-        " dev-script)",
+        help="as mentes dos devs, que chamam o modelo, separadas por vírgula (padrão: as da"
+        " última subida; sem nenhuma, o dev-script)",
     )
+    parser.add_argument("--sem-mente", action="store_true", help="desliga as mentes: o dev-script")
     parser.add_argument(
         "--offline", action="store_true", help="preparar as worktrees sem rede (uv e pnpm)"
     )
@@ -80,9 +87,22 @@ def ci_check(args: argparse.Namespace, repo: Path) -> tuple[CiCheck, GitHubCodeH
     return host.commit_ci, host
 
 
+def _home(args: argparse.Namespace) -> Path:
+    return (args.home or args.repo.resolve().parent / "campsverso-vivo").resolve()
+
+
+def settle(args: argparse.Namespace) -> None:
+    """O mundo e as mentes desta subida, lembrados da última no `estado.json`, que os guarda."""
+    path = _home(args) / "estado.json"
+    state = State.load(path)
+    remember(state, args.world, args.mind, switch=args.trocar_mundo, no_mind=args.sem_mente)
+    state.save(path)
+    args.world, args.mind = state.world, state.mind
+
+
 def compose(args: argparse.Namespace, ci: CiCheck | None = None) -> Supervisor:
     repo = args.repo.resolve()
-    home = (args.home or repo.parent / "campsverso-vivo").resolve()
+    home = _home(args)
     world = load_world(repo / args.world, repo)
     config = StackConfig(
         world=args.world,
@@ -119,6 +139,11 @@ def compose(args: argparse.Namespace, ci: CiCheck | None = None) -> Supervisor:
 
 async def run(args: argparse.Namespace) -> int:
     telemetry = JsonTelemetry("supervisor")
+    try:
+        settle(args)
+    except OtherWorldError as error:
+        telemetry.error("supervisor.other_world", hint=str(error))
+        return 2
     gate = None if args.sem_ci else ci_check(args, args.repo.resolve())
     if gate is None and not args.sem_ci:
         telemetry.error(
@@ -133,7 +158,12 @@ async def run(args: argparse.Namespace) -> int:
     for signum in (signal.SIGINT, signal.SIGTERM):
         asyncio.get_running_loop().add_signal_handler(signum, stop.set)
     telemetry.info(
-        "supervisor.running", home=str(supervisor.home), port=args.port, ci=gate is not None
+        "supervisor.running",
+        home=str(supervisor.home),
+        port=args.port,
+        ci=gate is not None,
+        world=args.world,
+        mind=args.mind,
     )
     try:
         await supervisor.run(stop)

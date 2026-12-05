@@ -4,6 +4,11 @@
 recusados e a troca em andamento. Ele vai para o disco antes de cada passo que mexe em algo: se o
 supervisor cai no meio de uma troca, ao subir de novo ele acha a troca anotada e volta.
 
+**O mundo e as mentes** também ficam no estado: uma subida sem eles repete os da última. Um mundo
+diferente do anotado só sobe com a troca pedida, que zera as recusas, porque elas eram do outro
+mundo. Em 5/dez, depois de um reinício do Mac, o `make escritorio` sem o mundo subiu o 03, parado
+desde 2/dez, no lugar do 04: o kernel não abriu o 03, e a versão nova foi recusada por isso.
+
 **O diário** (`versoes/supervisor.jsonl`): cada passo numa linha, com a hora, o commit, o
 resultado e o tempo. É dele que saem os números do auto-update: quanto tempo o escritório ficou
 fora do ar em cada troca, quantas deram certo e quantas voltaram.
@@ -18,6 +23,7 @@ from pathlib import Path
 from typing import Any, cast
 
 SLOTS = ("a", "b")
+DEFAULT_WORLD = "config/worlds/office-campsverso-04.yaml"  # o mundo do escritório vivo desde 3/dez
 
 
 @dataclass
@@ -37,6 +43,8 @@ class State:
     commit: str | None = None
     rejected: list[str] = field(default_factory=list[str])
     swap: Swap | None = None
+    world: str | None = None
+    mind: str | None = None
 
     @property
     def other(self) -> str:
@@ -53,6 +61,8 @@ class State:
             commit=None if raw.get("commit") is None else str(raw["commit"]),
             rejected=[str(c) for c in cast(list[Any], raw.get("rejected") or [])],
             swap=None if swap is None else Swap(**cast(dict[str, str], swap)),
+            world=None if raw.get("world") is None else str(raw["world"]),
+            mind=None if raw.get("mind") is None else str(raw["mind"]),
         )
 
     def save(self, path: Path) -> None:
@@ -63,6 +73,32 @@ class State:
         with temp.open("rb") as handle:
             os.fsync(handle.fileno())
         temp.replace(path)
+
+
+class OtherWorldError(Exception):
+    """A subida pediu um mundo diferente do que o escritório vivo roda, sem pedir a troca."""
+
+
+def remember(
+    state: State,
+    world: str | None,
+    mind: str | None,
+    *,
+    switch: bool = False,
+    no_mind: bool = False,
+) -> None:
+    """O mundo e as mentes desta subida, anotados no estado: os da linha de comando, ou os da
+    última subida. Um mundo novo só com `switch`, e as recusas do outro mundo saem."""
+    chosen = world or state.world or DEFAULT_WORLD
+    if state.world is not None and chosen != state.world:
+        if not switch:
+            raise OtherWorldError(
+                f"o escritório vivo roda o {state.world}, e esta subida pediu o {chosen}; "
+                "para trocar de mundo, peça a troca (make escritorio MUNDO_VIVO=... TROCAR_MUNDO=1)"
+            )
+        state.rejected = []
+    state.world = chosen
+    state.mind = None if no_mind else (mind or state.mind)
 
 
 class Journal:
