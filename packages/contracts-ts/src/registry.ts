@@ -300,6 +300,24 @@ export const CONTRACT_TYPES = {
     producer: "controller",
     dataschema: "contracts://events/memory/reflected.v1",
   },
+  "campsverso.office.hand.answered.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/hand.answered.v1",
+  },
+  "campsverso.office.hand.expired.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/hand.expired.v1",
+  },
+  "campsverso.office.hand.raised.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/hand.raised.v1",
+  },
   "campsverso.office.light.switched.v1": {
     kind: "event",
     visibility: "world",
@@ -689,6 +707,9 @@ export interface PayloadByType {
   "campsverso.memory.belief.updated.v1": T.MemoryBeliefUpdatedV1;
   "campsverso.memory.noted.v1": T.MemoryNotedV1;
   "campsverso.memory.reflected.v1": T.MemoryReflectedV1;
+  "campsverso.office.hand.answered.v1": T.OfficeHandAnsweredV1;
+  "campsverso.office.hand.expired.v1": T.OfficeHandExpiredV1;
+  "campsverso.office.hand.raised.v1": T.OfficeHandRaisedV1;
   "campsverso.office.light.switched.v1": T.OfficeLightSwitchedV1;
   "campsverso.office.staff.dismissed.v1": T.OfficeStaffDismissedV1;
   "campsverso.office.staff.summoned.v1": T.OfficeStaffSummonedV1;

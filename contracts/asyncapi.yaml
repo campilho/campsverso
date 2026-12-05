@@ -554,6 +554,39 @@ channels:
     messages:
       MemoryReflectedV1:
         $ref: '#/components/messages/MemoryReflectedV1'
+  OfficeHandAnsweredV1:
+    address: campsverso.{worldid}.world.office.hand.answered.v1
+    title: campsverso.office.hand.answered.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OfficeHandAnsweredV1:
+        $ref: '#/components/messages/OfficeHandAnsweredV1'
+  OfficeHandExpiredV1:
+    address: campsverso.{worldid}.world.office.hand.expired.v1
+    title: campsverso.office.hand.expired.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OfficeHandExpiredV1:
+        $ref: '#/components/messages/OfficeHandExpiredV1'
+  OfficeHandRaisedV1:
+    address: campsverso.{worldid}.world.office.hand.raised.v1
+    title: campsverso.office.hand.raised.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OfficeHandRaisedV1:
+        $ref: '#/components/messages/OfficeHandRaisedV1'
   OfficeLightSwitchedV1:
     address: campsverso.{worldid}.world.office.light.switched.v1
     title: campsverso.office.light.switched.v1
@@ -1556,6 +1589,27 @@ operations:
     messages:
     - $ref: '#/channels/MemoryReflectedV1/messages/MemoryReflectedV1'
     x-producer: controller
+  sendOfficeHandAnsweredV1:
+    action: send
+    channel:
+      $ref: '#/channels/OfficeHandAnsweredV1'
+    messages:
+    - $ref: '#/channels/OfficeHandAnsweredV1/messages/OfficeHandAnsweredV1'
+    x-producer: kernel
+  sendOfficeHandExpiredV1:
+    action: send
+    channel:
+      $ref: '#/channels/OfficeHandExpiredV1'
+    messages:
+    - $ref: '#/channels/OfficeHandExpiredV1/messages/OfficeHandExpiredV1'
+    x-producer: kernel
+  sendOfficeHandRaisedV1:
+    action: send
+    channel:
+      $ref: '#/channels/OfficeHandRaisedV1'
+    messages:
+    - $ref: '#/channels/OfficeHandRaisedV1/messages/OfficeHandRaisedV1'
+    x-producer: kernel
   sendOfficeLightSwitchedV1:
     action: send
     channel:
@@ -4178,6 +4232,141 @@ components:
           description: 'Os dias revistos de uma vez, do mais antigo ao mais novo, quando a revisão cobre
             mais de um (a revisão da manhã do escritório, ADR-0080): a segunda revê a sexta. `day` é o
             mais novo deles.'
+    OfficeHandAnsweredV1:
+      title: OfficeHandAnsweredV1
+      description: 'A mão do dev foi respondida (ADR-0098, decisão 6): pelo gerente na tela, ou pelo usuário
+        no telefone, que o gerente leva. A resposta é a única coisa da linha que acorda uma mente: o dev
+        volta ao pedido com ela.'
+      type: object
+      additionalProperties: false
+      required:
+      - hand_id
+      - number
+      - avatar_id
+      - ticket_id
+      - ticket_number
+      - by
+      - channel
+      - answer
+      properties:
+        hand_id:
+          $ref: '#/components/schemas/EntityId'
+        number:
+          type: integer
+          minimum: 1
+        avatar_id:
+          $ref: '#/components/schemas/EntityId'
+          description: O dev da mão.
+        ticket_id:
+          $ref: '#/components/schemas/EntityId'
+        ticket_number:
+          type: integer
+          minimum: 1
+        by:
+          $ref: '#/components/schemas/EntityId'
+          description: 'Quem respondeu no mundo: o gerente.'
+        channel:
+          enum:
+          - screen
+          - phone
+          description: 'Por onde a resposta veio: a tela do escritório ou o telefone (o M29, passo 2).'
+        answer:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: 'A resposta: o texto de uma opção, ou o que o gerente escreveu.'
+        option:
+          type: integer
+          minimum: 1
+          maximum: 4
+          description: A opção escolhida, contada de 1, quando a resposta foi um botão.
+    OfficeHandExpiredV1:
+      title: OfficeHandExpiredV1
+      description: 'A mão do dev venceu sem resposta (ADR-0098, decisão 6), depois do tempo do dev na
+        sala: o dev segue pelo que escreveu ao levantá-la (`fallback`) ou larga o pedido (`dropped`).
+        A mão vencida nunca vira uma pergunta nova sozinha.'
+      type: object
+      additionalProperties: false
+      required:
+      - hand_id
+      - number
+      - avatar_id
+      - ticket_id
+      - ticket_number
+      - outcome
+      properties:
+        hand_id:
+          $ref: '#/components/schemas/EntityId'
+        number:
+          type: integer
+          minimum: 1
+        avatar_id:
+          $ref: '#/components/schemas/EntityId'
+        ticket_id:
+          $ref: '#/components/schemas/EntityId'
+        ticket_number:
+          type: integer
+          minimum: 1
+        outcome:
+          enum:
+          - fallback
+          - dropped
+          description: 'O que o dev faz: segue pelo que escreveu, ou larga o pedido.'
+    OfficeHandRaisedV1:
+      title: OfficeHandRaisedV1
+      description: 'O dev levantou a mão num pedido (ADR-0098, decisão 6): uma pergunta ao gerente, que
+        o dev não pode decidir sozinho, com até quatro opções curtas (os botões) e o que ele fará se ninguém
+        responder. Uma mão aberta por dev, com as cotas por hora e por dia. Enquanto a mão está aberta,
+        o dev não trabalha no pedido. De visibilidade `world`, como o pedido: a resposta chega ao dev
+        pela percepção.'
+      type: object
+      additionalProperties: false
+      required:
+      - hand_id
+      - number
+      - avatar_id
+      - ticket_id
+      - ticket_number
+      - question
+      properties:
+        hand_id:
+          $ref: '#/components/schemas/EntityId'
+          description: 'A mão: a entidade no mundo (`mao-001`).'
+        number:
+          type: integer
+          minimum: 1
+          description: O número da mão, na ordem em que foram levantadas no mundo.
+        avatar_id:
+          $ref: '#/components/schemas/EntityId'
+          description: O dev que levantou a mão.
+        ticket_id:
+          $ref: '#/components/schemas/EntityId'
+          description: O pedido em que o dev trabalhava.
+        ticket_number:
+          type: integer
+          minimum: 1
+          description: O número do pedido.
+        question:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: A pergunta, nas palavras do dev, do tamanho da devolução (ADR-0092).
+        options:
+          type: array
+          minItems: 2
+          maxItems: 4
+          items:
+            type: string
+            minLength: 1
+            maxLength: 60
+          description: As respostas que o dev propõe, que viram os botões; sem o campo, a resposta é em
+            texto.
+        fallback:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: O que o dev fará se ninguém responder antes de a mão vencer; sem o campo, ele larga
+            o pedido.
     OfficeLightSwitchedV1:
       title: OfficeLightSwitchedV1
       description: 'A luz da sala mudou no interruptor: alguém acendeu ou apagou (o gerente, o dev ou
@@ -7671,6 +7860,41 @@ components:
         $ref: '#/components/schemas/MemoryReflectedV1'
       x-visibility: observer
       x-producer: controller
+    OfficeHandAnsweredV1:
+      name: campsverso.office.hand.answered.v1
+      title: OfficeHandAnsweredV1
+      summary: 'A mão do dev foi respondida (ADR-0098, decisão 6): pelo gerente na tela, ou pelo usuário
+        no telefone, que o gerente leva. A resposta é a única coisa da linha que acorda uma mente: o dev
+        volta ao pedido com ela.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OfficeHandAnsweredV1'
+      x-visibility: world
+      x-producer: kernel
+    OfficeHandExpiredV1:
+      name: campsverso.office.hand.expired.v1
+      title: OfficeHandExpiredV1
+      summary: 'A mão do dev venceu sem resposta (ADR-0098, decisão 6), depois do tempo do dev na sala:
+        o dev segue pelo que escreveu ao levantá-la (`fallback`) ou larga o pedido (`dropped`). A mão
+        vencida nunca vira uma pergunta nova sozinha.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OfficeHandExpiredV1'
+      x-visibility: world
+      x-producer: kernel
+    OfficeHandRaisedV1:
+      name: campsverso.office.hand.raised.v1
+      title: OfficeHandRaisedV1
+      summary: 'O dev levantou a mão num pedido (ADR-0098, decisão 6): uma pergunta ao gerente, que o
+        dev não pode decidir sozinho, com até quatro opções curtas (os botões) e o que ele fará se ninguém
+        responder. Uma mão aberta por dev, com as cotas por hora e por dia. Enquanto a mão está aberta,
+        o dev não trabalha no pedido. De visibilidade `world`, como o pedido: a resposta chega ao dev
+        pela percepção.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OfficeHandRaisedV1'
+      x-visibility: world
+      x-producer: kernel
     OfficeLightSwitchedV1:
       name: campsverso.office.light.switched.v1
       title: OfficeLightSwitchedV1

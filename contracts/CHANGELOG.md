@@ -4,6 +4,15 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
 
 ## Em andamento: v0.4
 
+### M29 (ADR-0098)
+
+- **A mão levantada** (ADR-0098, decisão 6; o plano do M29, §2): três tipos novos do domínio `office`, produtor `kernel`, visibilidade `world`, todos com a mão (`hand_id`, `mao-NNN`), o número dela, o dev, o pedido e o número do pedido:
+  - `campsverso.office.hand.raised.v1`: o dev levantou a mão no pedido que está fazendo, com a pergunta (até 1.000 caracteres) e, opcionais, de duas a quatro opções curtas (até 60 caracteres, que viram os botões) e o que ele fará se ninguém responder (`fallback`, até 1.000);
+  - `campsverso.office.hand.answered.v1`: a mão foi respondida, por quem (o gerente), por onde (`channel`: `screen` ou `phone`, o telefone do passo 2), a resposta e, quando foi um botão, a opção, contada de 1;
+  - `campsverso.office.hand.expired.v1`: a mão venceu sem resposta, depois do tempo do dev na sala; o `outcome` diz se ele segue pelo que escreveu (`fallback`) ou larga o pedido (`dropped`).
+  
+  O plano pedia `observer`; ficou `world`, como os fatos do pedido, porque a resposta precisa chegar ao dev pela percepção (o adendo de 5/dez da ADR-0098).
+
 ### M28 (ADR-0096)
 
 - **O computador do dev** (ADR-0096, decisão 13): o tipo novo `campsverso.workshop.computer.changed.v1`, do domínio `workshop`, visibilidade `observer`, produtor `controller`. O computador do dev mudou de estado: `desligado`, `ligado` (sem ninguém) ou `trabalhando`, com o que roda nele, opcional (as mãos da sessão, como `claude_code`, ou o robô, `robo-<nome>`), e o pedido, opcional. Leva também o nome estável do computador (o do contêiner). A tela mostra o computador da mesa com o estado.

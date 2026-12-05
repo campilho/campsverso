@@ -1,0 +1,26 @@
+{
+  "specversion": "1.0",
+  "id": "01a12d2b-6c90-7a04-8b16-1a2b3c4d5e14",
+  "source": "/kernel/office-campsverso-04",
+  "type": "campsverso.office.hand.answered.v1",
+  "time": "2026-12-07T13:10:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts://events/office/hand.answered.v1",
+  "worldid": "office-campsverso-04",
+  "cartridge": "office_campsverso",
+  "tick": 15000,
+  "simtime": "2026-12-07T10:10:00-03:00",
+  "seq": 6004,
+  "provenance": "simulated",
+  "visibility": "world",
+  "data": {
+    "hand_id": "mao-001",
+    "number": 1,
+    "avatar_id": "livia",
+    "ticket_id": "pedido-004",
+    "ticket_number": 4,
+    "by": "gerente",
+    "channel": "screen",
+    "answer": "Na pasta recados/, um arquivo por dia com a data no nome."
+  }
+}

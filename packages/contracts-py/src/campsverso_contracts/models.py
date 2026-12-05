@@ -2113,6 +2113,138 @@ class MemoryReflectedV1(BaseModel):
     """
 
 
+class OfficeHandAnsweredV1(BaseModel):
+    """
+    A mão do dev foi respondida (ADR-0098, decisão 6): pelo gerente na tela, ou pelo usuário no telefone, que o gerente leva. A resposta é a única coisa da linha que acorda uma mente: o dev volta ao pedido com ela.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    hand_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    Id legível e estável de uma entidade: camps, plot-e-03, bed.
+    """
+    number: Annotated[int, Field(ge=1)]
+    avatar_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O dev da mão.
+    """
+    ticket_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    Id legível e estável de uma entidade: camps, plot-e-03, bed.
+    """
+    ticket_number: Annotated[int, Field(ge=1)]
+    by: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
+    """
+    Quem respondeu no mundo: o gerente.
+    """
+    channel: Literal["screen", "phone"]
+    """
+    Por onde a resposta veio: a tela do escritório ou o telefone (o M29, passo 2).
+    """
+    answer: Annotated[str, Field(max_length=1000, min_length=1)]
+    """
+    A resposta: o texto de uma opção, ou o que o gerente escreveu.
+    """
+    option: Annotated[int | None, Field(ge=1, le=4)] = None
+    """
+    A opção escolhida, contada de 1, quando a resposta foi um botão.
+    """
+
+
+class OfficeHandExpiredV1(BaseModel):
+    """
+    A mão do dev venceu sem resposta (ADR-0098, decisão 6), depois do tempo do dev na sala: o dev segue pelo que escreveu ao levantá-la (`fallback`) ou larga o pedido (`dropped`). A mão vencida nunca vira uma pergunta nova sozinha.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    hand_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    Id legível e estável de uma entidade: camps, plot-e-03, bed.
+    """
+    number: Annotated[int, Field(ge=1)]
+    avatar_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    Id legível e estável de uma entidade: camps, plot-e-03, bed.
+    """
+    ticket_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    Id legível e estável de uma entidade: camps, plot-e-03, bed.
+    """
+    ticket_number: Annotated[int, Field(ge=1)]
+    outcome: Literal["fallback", "dropped"]
+    """
+    O que o dev faz: segue pelo que escreveu, ou larga o pedido.
+    """
+
+
+class Option(RootModel[str]):
+    root: Annotated[str, Field(max_length=60, min_length=1)]
+
+
+class OfficeHandRaisedV1(BaseModel):
+    """
+    O dev levantou a mão num pedido (ADR-0098, decisão 6): uma pergunta ao gerente, que o dev não pode decidir sozinho, com até quatro opções curtas (os botões) e o que ele fará se ninguém responder. Uma mão aberta por dev, com as cotas por hora e por dia. Enquanto a mão está aberta, o dev não trabalha no pedido. De visibilidade `world`, como o pedido: a resposta chega ao dev pela percepção.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    hand_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    A mão: a entidade no mundo (`mao-001`).
+    """
+    number: Annotated[int, Field(ge=1)]
+    """
+    O número da mão, na ordem em que foram levantadas no mundo.
+    """
+    avatar_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O dev que levantou a mão.
+    """
+    ticket_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O pedido em que o dev trabalhava.
+    """
+    ticket_number: Annotated[int, Field(ge=1)]
+    """
+    O número do pedido.
+    """
+    question: Annotated[str, Field(max_length=1000, min_length=1)]
+    """
+    A pergunta, nas palavras do dev, do tamanho da devolução (ADR-0092).
+    """
+    options: Annotated[list[Option] | None, Field(max_length=4, min_length=2)] = None
+    """
+    As respostas que o dev propõe, que viram os botões; sem o campo, a resposta é em texto.
+    """
+    fallback: Annotated[str | None, Field(max_length=1000, min_length=1)] = None
+    """
+    O que o dev fará se ninguém responder antes de a mão vencer; sem o campo, ele larga o pedido.
+    """
+
+
 class OfficeLightSwitchedV1(BaseModel):
     """
     A luz da sala mudou no interruptor: alguém acendeu ou apagou (o gerente, o dev ou o vigia), ou o temporizador do prédio, que acende e apaga em horas marcadas.

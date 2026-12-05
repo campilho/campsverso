@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/hand.expired.v1",
+  "title": "OfficeHandExpiredV1",
+  "description": "A mão do dev venceu sem resposta (ADR-0098, decisão 6), depois do tempo do dev na sala: o dev segue pelo que escreveu ao levantá-la (`fallback`) ou larga o pedido (`dropped`). A mão vencida nunca vira uma pergunta nova sozinha.",
+  "x-type": "campsverso.office.hand.expired.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["hand_id", "number", "avatar_id", "ticket_id", "ticket_number", "outcome"],
+  "properties": {
+    "hand_id": { "$ref": "contracts://common/defs.v1#/$defs/entity_id" },
+    "number": { "type": "integer", "minimum": 1 },
+    "avatar_id": { "$ref": "contracts://common/defs.v1#/$defs/entity_id" },
+    "ticket_id": { "$ref": "contracts://common/defs.v1#/$defs/entity_id" },
+    "ticket_number": { "type": "integer", "minimum": 1 },
+    "outcome": {
+      "enum": ["fallback", "dropped"],
+      "description": "O que o dev faz: segue pelo que escreveu, ou larga o pedido."
+    }
+  }
+}

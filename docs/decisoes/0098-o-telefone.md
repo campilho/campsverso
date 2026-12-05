@@ -73,3 +73,17 @@ O usuário aprovou o plano em 2/dez, com quatro ajustes:
 - **O laço tem um teste e2e próprio,** com três devs, o gerente e um usuário falso que responde a tudo. Cada disparo fica no arquivo, e o relatório o mostra sem depender da conta.
 - **A conversa pelo Telegram fica na nuvem de uma empresa de fora.** A porta deixa trocar de canal trocando o adaptador.
 - **Fica mais difícil:** o gerente passa a ter um controlador sem o humano. Muda a regra do fim da convocação, e a tela precisa mostrar quem está na cadeira dele: o humano ou a linha.
+
+## Adendo (5/dez): a mão levantada na implementação
+
+O passo 1 do plano (a mão sem o telefone) acertou quatro pontos que o plano deixava em aberto ou dizia de outro jeito.
+
+**A mão fica no pedido** (o usuário, em 5/dez). O plano dizia que o dev, enquanto espera, pode pegar outro pedido do quadro. Ficou o contrário: o pedido continua "fazendo" com a mão, o dev não trabalha nele e não pega outro, e segue um pedido por vez. A resposta abre a próxima sessão no mesmo espaço da oficina, com a pergunta e a resposta no texto do pedido. Assim a oficina nunca tem dois espaços abertos de um dev, e o fio do trabalho não se perde.
+
+**Os fatos da mão são `world`, e não `observer`.** A resposta precisa chegar ao dev pela percepção, como chegam os fatos do pedido. Com `observer`, ela não chegaria. Nada na mão é oculto: a pergunta e a resposta são a conversa de trabalho entre o dev e o gerente.
+
+**As ações vão pelo comando genérico.** O plano listava os comandos `cmd.office.raise_hand.v1` e `cmd.office.answer_hand.v1`. A mão é uma ação do gênero, como as do pedido, e vai pelo `campsverso.cmd.action.propose.v1`, com `raise_hand` (o dev) e `answer_hand` (o gerente, de qualquer lugar da sala, sem andar até o dev). O kernel valida e publica os fatos.
+
+**As 4 horas de expediente são o tempo do dev na sala.** A mão é uma entidade do mundo (`mao-NNN`, sem lugar no mapa, sempre à vista), com um contador de minutos que só desce com o dev presente. O almoço na rua e a noite não contam. A mão vencida sem o "se ninguém responder" faz a mente largar o pedido, como uma sessão que não chega ao fim, e o dev avisa na sala.
+
+A recusa pela cota chega à próxima sessão do pedido como um aviso: "a sua mão não subiu: … Siga sem a resposta". O fato `office.limit.reached.v1` dessa recusa entra com o registro das travas, no passo 6.

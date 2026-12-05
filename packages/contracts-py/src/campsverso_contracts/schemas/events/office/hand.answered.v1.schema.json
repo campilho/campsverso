@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/hand.answered.v1",
+  "title": "OfficeHandAnsweredV1",
+  "description": "A mão do dev foi respondida (ADR-0098, decisão 6): pelo gerente na tela, ou pelo usuário no telefone, que o gerente leva. A resposta é a única coisa da linha que acorda uma mente: o dev volta ao pedido com ela.",
+  "x-type": "campsverso.office.hand.answered.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["hand_id", "number", "avatar_id", "ticket_id", "ticket_number", "by", "channel", "answer"],
+  "properties": {
+    "hand_id": { "$ref": "contracts://common/defs.v1#/$defs/entity_id" },
+    "number": { "type": "integer", "minimum": 1 },
+    "avatar_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O dev da mão."
+    },
+    "ticket_id": { "$ref": "contracts://common/defs.v1#/$defs/entity_id" },
+    "ticket_number": { "type": "integer", "minimum": 1 },
+    "by": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "Quem respondeu no mundo: o gerente."
+    },
+    "channel": {
+      "enum": ["screen", "phone"],
+      "description": "Por onde a resposta veio: a tela do escritório ou o telefone (o M29, passo 2)."
+    },
+    "answer": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "A resposta: o texto de uma opção, ou o que o gerente escreveu."
+    },
+    "option": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4,
+      "description": "A opção escolhida, contada de 1, quando a resposta foi um botão."
+    }
+  }
+}

@@ -2758,6 +2758,166 @@
         }
       }
     },
+    "OfficeHandAnsweredV1": {
+      "title": "OfficeHandAnsweredV1",
+      "description": "A mão do dev foi respondida (ADR-0098, decisão 6): pelo gerente na tela, ou pelo usuário no telefone, que o gerente leva. A resposta é a única coisa da linha que acorda uma mente: o dev volta ao pedido com ela.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hand_id",
+        "number",
+        "avatar_id",
+        "ticket_id",
+        "ticket_number",
+        "by",
+        "channel",
+        "answer"
+      ],
+      "properties": {
+        "hand_id": {
+          "$ref": "#/$defs/EntityId"
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "avatar_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O dev da mão."
+        },
+        "ticket_id": {
+          "$ref": "#/$defs/EntityId"
+        },
+        "ticket_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "by": {
+          "$ref": "#/$defs/EntityId",
+          "description": "Quem respondeu no mundo: o gerente."
+        },
+        "channel": {
+          "enum": [
+            "screen",
+            "phone"
+          ],
+          "description": "Por onde a resposta veio: a tela do escritório ou o telefone (o M29, passo 2)."
+        },
+        "answer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "A resposta: o texto de uma opção, ou o que o gerente escreveu."
+        },
+        "option": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4,
+          "description": "A opção escolhida, contada de 1, quando a resposta foi um botão."
+        }
+      }
+    },
+    "OfficeHandExpiredV1": {
+      "title": "OfficeHandExpiredV1",
+      "description": "A mão do dev venceu sem resposta (ADR-0098, decisão 6), depois do tempo do dev na sala: o dev segue pelo que escreveu ao levantá-la (`fallback`) ou larga o pedido (`dropped`). A mão vencida nunca vira uma pergunta nova sozinha.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hand_id",
+        "number",
+        "avatar_id",
+        "ticket_id",
+        "ticket_number",
+        "outcome"
+      ],
+      "properties": {
+        "hand_id": {
+          "$ref": "#/$defs/EntityId"
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "avatar_id": {
+          "$ref": "#/$defs/EntityId"
+        },
+        "ticket_id": {
+          "$ref": "#/$defs/EntityId"
+        },
+        "ticket_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "outcome": {
+          "enum": [
+            "fallback",
+            "dropped"
+          ],
+          "description": "O que o dev faz: segue pelo que escreveu, ou larga o pedido."
+        }
+      }
+    },
+    "OfficeHandRaisedV1": {
+      "title": "OfficeHandRaisedV1",
+      "description": "O dev levantou a mão num pedido (ADR-0098, decisão 6): uma pergunta ao gerente, que o dev não pode decidir sozinho, com até quatro opções curtas (os botões) e o que ele fará se ninguém responder. Uma mão aberta por dev, com as cotas por hora e por dia. Enquanto a mão está aberta, o dev não trabalha no pedido. De visibilidade `world`, como o pedido: a resposta chega ao dev pela percepção.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hand_id",
+        "number",
+        "avatar_id",
+        "ticket_id",
+        "ticket_number",
+        "question"
+      ],
+      "properties": {
+        "hand_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "A mão: a entidade no mundo (`mao-001`)."
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número da mão, na ordem em que foram levantadas no mundo."
+        },
+        "avatar_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O dev que levantou a mão."
+        },
+        "ticket_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O pedido em que o dev trabalhava."
+        },
+        "ticket_number": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número do pedido."
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "A pergunta, nas palavras do dev, do tamanho da devolução (ADR-0092)."
+        },
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 4,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "description": "As respostas que o dev propõe, que viram os botões; sem o campo, a resposta é em texto."
+        },
+        "fallback": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "O que o dev fará se ninguém responder antes de a mão vencer; sem o campo, ele larga o pedido."
+        }
+      }
+    },
     "OfficeLightSwitchedV1": {
       "title": "OfficeLightSwitchedV1",
       "description": "A luz da sala mudou no interruptor: alguém acendeu ou apagou (o gerente, o dev ou o vigia), ou o temporizador do prédio, que acende e apaga em horas marcadas.",

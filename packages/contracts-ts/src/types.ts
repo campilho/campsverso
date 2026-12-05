@@ -1511,6 +1511,83 @@ export interface MemoryReflectedV1 {
   days?: [Day, ...Day[]];
 }
 /**
+ * A mão do dev foi respondida (ADR-0098, decisão 6): pelo gerente na tela, ou pelo usuário no telefone, que o gerente leva. A resposta é a única coisa da linha que acorda uma mente: o dev volta ao pedido com ela.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeHandAnsweredV1".
+ */
+export interface OfficeHandAnsweredV1 {
+  hand_id: EntityId;
+  number: number;
+  avatar_id: EntityId;
+  ticket_id: EntityId;
+  ticket_number: number;
+  by: EntityId;
+  /**
+   * Por onde a resposta veio: a tela do escritório ou o telefone (o M29, passo 2).
+   */
+  channel: "screen" | "phone";
+  /**
+   * A resposta: o texto de uma opção, ou o que o gerente escreveu.
+   */
+  answer: string;
+  /**
+   * A opção escolhida, contada de 1, quando a resposta foi um botão.
+   */
+  option?: number;
+}
+/**
+ * A mão do dev venceu sem resposta (ADR-0098, decisão 6), depois do tempo do dev na sala: o dev segue pelo que escreveu ao levantá-la (`fallback`) ou larga o pedido (`dropped`). A mão vencida nunca vira uma pergunta nova sozinha.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeHandExpiredV1".
+ */
+export interface OfficeHandExpiredV1 {
+  hand_id: EntityId;
+  number: number;
+  avatar_id: EntityId;
+  ticket_id: EntityId;
+  ticket_number: number;
+  /**
+   * O que o dev faz: segue pelo que escreveu, ou larga o pedido.
+   */
+  outcome: "fallback" | "dropped";
+}
+/**
+ * O dev levantou a mão num pedido (ADR-0098, decisão 6): uma pergunta ao gerente, que o dev não pode decidir sozinho, com até quatro opções curtas (os botões) e o que ele fará se ninguém responder. Uma mão aberta por dev, com as cotas por hora e por dia. Enquanto a mão está aberta, o dev não trabalha no pedido. De visibilidade `world`, como o pedido: a resposta chega ao dev pela percepção.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeHandRaisedV1".
+ */
+export interface OfficeHandRaisedV1 {
+  hand_id: EntityId;
+  /**
+   * O número da mão, na ordem em que foram levantadas no mundo.
+   */
+  number: number;
+  avatar_id: EntityId;
+  ticket_id: EntityId;
+  /**
+   * O número do pedido.
+   */
+  ticket_number: number;
+  /**
+   * A pergunta, nas palavras do dev, do tamanho da devolução (ADR-0092).
+   */
+  question: string;
+  /**
+   * As respostas que o dev propõe, que viram os botões; sem o campo, a resposta é em texto.
+   *
+   * @minItems 2
+   * @maxItems 4
+   */
+  options?: [string, string] | [string, string, string] | [string, string, string, string];
+  /**
+   * O que o dev fará se ninguém responder antes de a mão vencer; sem o campo, ele larga o pedido.
+   */
+  fallback?: string;
+}
+/**
  * A luz da sala mudou no interruptor: alguém acendeu ou apagou (o gerente, o dev ou o vigia), ou o temporizador do prédio, que acende e apaga em horas marcadas.
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
