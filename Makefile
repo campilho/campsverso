@@ -211,9 +211,9 @@ ARCHIVE ?= data/archive/$(MUNDO)
 EVERY ?= 20
 export MUNDO
 
-soak: tools ## resistência com processos e NATS próprios: make soak DAYS=30 (SEM_REGRA=1 desliga a R-001)
+soak: tools ## resistência com processos e NATS próprios: make soak DAYS=30 (SEM_REGRA=1 desliga a R-001; LINHA=1, no escritório, a linha falsa)
 	$(PY) python -m campsverso_testkit.soak --days $(DAYS) --world config/worlds/$(MUNDO).yaml \
-	  --out data/soak/$$(date +%Y%m%d-%H%M%S) $(if $(SEM_REGRA),--sem-regra,)
+	  --out data/soak/$$(date +%Y%m%d-%H%M%S) $(if $(SEM_REGRA),--sem-regra,) $(if $(LINHA),--linha,)
 
 replay: ## reexecuta um dia gravado do mundo e compara com o arquivo: make replay DAY=N [MUNDO=farm-boavista-01]
 	@test -n "$(DAY)" || { echo "uso: make replay DAY=N [MUNDO=farm-boavista-01]"; exit 1; }

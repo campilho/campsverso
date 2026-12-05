@@ -9,6 +9,7 @@ from campsverso_office_script import (
     TelephonistScript,
     staff,
     staff_for_tests,
+    staff_with_line,
 )
 from campsverso_office_script.scripts import question_of
 
@@ -457,6 +458,21 @@ def test_o_gerente_script_com_a_linha_liga_a_mao_antes_do_quadro() -> None:
         "params": {"target": "mao-002"},
         "intent": "ligar para o celular com a mão do pedido 5",
     }
+
+
+def test_o_gerente_do_soak_com_a_linha_pergunta_em_cada_pedido_e_liga() -> None:
+    manager = staff_with_line("gerente")
+    assert isinstance(manager, ManagerScript)
+    assert manager.config["phones"] is True
+    plain = staff_for_tests("gerente")
+    assert isinstance(plain, ManagerScript)
+    for ticket, base in zip(manager.config["tickets"], plain.config["tickets"], strict=True):
+        assert ticket["description"].startswith(base["description"])
+        assert question_of({"attributes": {"descricao": ticket["description"]}}) == (
+            "entrego hoje ou deixo para amanhã?",
+            ["Hoje", "Amanhã"],
+        )
+    assert isinstance(staff_with_line("vigia"), GuardScript)
 
 
 def test_o_gerente_script_da_bom_dia_a_cada_dev_uma_vez_por_dia() -> None:

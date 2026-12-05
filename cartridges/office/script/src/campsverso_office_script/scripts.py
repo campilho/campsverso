@@ -885,3 +885,19 @@ def staff_for_tests(avatar_id: str) -> GuardScript | ManagerScript:
     if avatar_id == "gerente":
         return ManagerScript(cast(Mapping[str, Any], data["gerente"]))
     return GuardScript(cast(Mapping[str, Any], data["vigia"]))
+
+
+def staff_with_line(avatar_id: str) -> GuardScript | ManagerScript:
+    """A fábrica do entry point `escritorio_linha`: o vigia ou o gerente-script do soak com a linha
+    falsa (o M29): o mesmo roteiro, com a pergunta de `gerente_linha` em cada pedido, e cada mão
+    levada ao telefone."""
+    data = load_config()
+    if avatar_id != "gerente":
+        return GuardScript(cast(Mapping[str, Any], data["vigia"]))
+    config = cast(Mapping[str, Any], data["gerente"])
+    line = cast(Mapping[str, Any], data["gerente_linha"])
+    tickets = [
+        {**t, "description": f"{t['description']}\n{line['question']}"}
+        for t in cast(Sequence[Mapping[str, Any]], config["tickets"])
+    ]
+    return ManagerScript({**config, "tickets": tickets, "phones": True})

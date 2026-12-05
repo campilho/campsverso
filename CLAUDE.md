@@ -160,7 +160,7 @@ make jogar        # o sandbox de quem joga: começa pausado e a tela do jogador 
 make ui-build     # compila a UI em apps/ui/dist; o gateway a serve em http://127.0.0.1:8765
 make ui           # a UI em modo desenvolvimento (Vite), com proxy para o gateway
 make ui-e2e       # a tela no navegador (Playwright), em três servidores próprios: a fazenda 1 (porta 8799; MUNDO=farm-boavista-01 ou farm-morada-do-sol-01 troca), a Morada do Sol pausada (8798) e uma rodada sintética da arena no modo de assistir (8797)
-make soak DAYS=30 # resistência em modo máximo, com processos e NATS próprios (SEM_REGRA=1); MUNDO=farm-boavista-01 escolhe o mundo (também em sandbox, run, replay e metrics)
+make soak DAYS=30 # resistência em modo máximo, com processos e NATS próprios (SEM_REGRA=1); MUNDO=farm-boavista-01 escolhe o mundo (também em sandbox, run, replay e metrics); no escritório (MUNDO=office-campsverso-teste), LINHA=1 põe a central do telefone com a linha falsa e confere a linha no arquivo (ADR-0098)
 make replay DAY=N # reexecuta um dia a partir do snapshot e do diário e compara com o arquivo
 make metrics      # métricas da bíblia §13 a partir do arquivo (ARCHIVE=pasta do mundo)
 make travas MUNDO=office-campsverso-04  # as travas do telefone e das mentes por dia, com a primeira e a última hora, quem e o que aconteceu, mais os tetos de gasto, os freios (/parar, /religar, /quieto) e a conta da linha, lidos do arquivo (ADR-0098); DE= e ATE= limitam o período; ARCHIVE= escolhe a pasta; não chama modelo

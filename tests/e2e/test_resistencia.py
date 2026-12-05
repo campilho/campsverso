@@ -17,6 +17,7 @@ from campsverso_testkit.soak import ENV, run
 
 pytestmark = pytest.mark.skipif(not available(), reason="sem nats-server: rode `make tools`")
 DAY = 1440
+OFFICE = REPO / "config" / "worlds" / "office-campsverso-teste.yaml"
 
 
 async def test_a3_tres_dias_sem_intervencao_e_a5_replay_pelo_kernel(tmp_path: Path) -> None:
@@ -65,3 +66,16 @@ async def test_a4_duas_execucoes_com_processos_dao_o_mesmo_hash(tmp_path: Path) 
         result = await run(1, tmp_path / name, quiet=True)
         assert result.ok, result.reason
     assert _first_day(tmp_path / "a") == _first_day(tmp_path / "b")
+
+
+async def test_um_dia_do_escritorio_com_a_linha_falsa(tmp_path: Path) -> None:
+    """O soak do escritório com a linha (o M29, ADR-0098): a central de verdade, com o usuário dela
+    no NATS, o Telegram falso e um usuário que responde e manda um recado. Cada mão sai uma vez e
+    volta respondida, e nenhuma trava da linha dispara num dia comum."""
+    result = await run(1, tmp_path, quiet=True, source=OFFICE, line=True)
+    assert result.ok, result.reason
+    line = result.metrics["linha"]
+    assert line["ligadas"] >= 3  # uma pergunta em cada pedido do roteiro
+    assert line["respondidas"] == line["recados"] == line["ligadas"]
+    assert line["mandadas"] == {"hand": line["ligadas"]}
+    assert line["travas"] == {}

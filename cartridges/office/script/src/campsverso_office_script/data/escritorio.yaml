@@ -78,3 +78,8 @@ gerente:
   return_comment: "Falta o teste de aceite. Pode refazer?"
   wait_seconds: 60
   phones: false # leva cada mão aberta ao telefone, como o telefonista (o teste do laço, o M29)
+
+# O gerente-script do soak com a linha falsa (o M29; `escritorio_linha`): o mesmo roteiro, com esta
+# pergunta em cada pedido, e cada mão levada ao telefone.
+gerente_linha:
+  question: "Pergunta: entrego hoje ou deixo para amanhã? (Hoje/Amanhã)"
