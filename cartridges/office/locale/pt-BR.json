@@ -54,7 +54,8 @@
     "light_off": "Apagando a luz",
     "go_home": "Indo para casa",
     "raise_hand": "Levantando a mão",
-    "answer_hand": "Respondendo a mão"
+    "answer_hand": "Respondendo a mão",
+    "phone_hand": "Ligando para o celular"
   },
   "choices": {
     "hands": {

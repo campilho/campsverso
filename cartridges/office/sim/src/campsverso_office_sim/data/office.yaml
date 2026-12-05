@@ -94,6 +94,7 @@ actions:
   # fila do painel, sem andar até ele.
   raise_hand: { seconds: 3, interrupt: cancel }
   answer_hand: { seconds: 3, interrupt: cancel }
+  phone_hand: { seconds: 5, interrupt: cancel } # o gerente leva a mão ao telefone (o passo 4)
   # A luz da sala (ADR-0088): no interruptor, ao lado da porta.
   light_on: { seconds: 2, interrupt: cancel }
   light_off: { seconds: 2, interrupt: cancel }

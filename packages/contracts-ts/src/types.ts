@@ -1571,6 +1571,41 @@ export interface OfficeHandExpiredV1 {
   outcome: "fallback" | "dropped";
 }
 /**
+ * O gerente levou uma mão aberta ao telefone (o M29, ADR-0098, o passo 4): uma vez por mão, com a pergunta inteira, para a central da linha (`services/phone`) a mandar ao celular do usuário sem ler mais nada do mundo. Quem liga é o telefonista, o gerente que ninguém assumiu; com o humano no gerente, ninguém liga, e ele responde na tela. A central só manda a mão ligada por um avatar da lista `phone.callers` do mundo. De visibilidade `world`, como a mão.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeHandPhonedV1".
+ */
+export interface OfficeHandPhonedV1 {
+  hand_id: EntityId;
+  /**
+   * O número da mão, na ordem em que foram levantadas no mundo.
+   */
+  number: number;
+  avatar_id: EntityId;
+  ticket_id: EntityId;
+  /**
+   * O número do pedido.
+   */
+  ticket_number: number;
+  by: EntityId;
+  /**
+   * A pergunta da mão, como o dev a escreveu.
+   */
+  question: string;
+  /**
+   * As opções da mão, que viram os botões no celular; sem o campo, a resposta é em texto, citando a pergunta.
+   *
+   * @minItems 2
+   * @maxItems 4
+   */
+  options?: [string, string] | [string, string, string] | [string, string, string, string];
+  /**
+   * O que o dev fará se ninguém responder; sem o campo, ele larga o pedido.
+   */
+  fallback?: string;
+}
+/**
  * O dev levantou a mão num pedido (ADR-0098, decisão 6): uma pergunta ao gerente, que o dev não pode decidir sozinho, com até quatro opções curtas (os botões) e o que ele fará se ninguém responder. Uma mão aberta por dev, com as cotas por hora e por dia. Enquanto a mão está aberta, o dev não trabalha no pedido. De visibilidade `world`, como o pedido: a resposta chega ao dev pela percepção.
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema

@@ -587,6 +587,17 @@ channels:
     messages:
       OfficeHandExpiredV1:
         $ref: '#/components/messages/OfficeHandExpiredV1'
+  OfficeHandPhonedV1:
+    address: campsverso.{worldid}.world.office.hand.phoned.v1
+    title: campsverso.office.hand.phoned.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OfficeHandPhonedV1:
+        $ref: '#/components/messages/OfficeHandPhonedV1'
   OfficeHandRaisedV1:
     address: campsverso.{worldid}.world.office.hand.raised.v1
     title: campsverso.office.hand.raised.v1
@@ -1620,6 +1631,13 @@ operations:
       $ref: '#/channels/OfficeHandExpiredV1'
     messages:
     - $ref: '#/channels/OfficeHandExpiredV1/messages/OfficeHandExpiredV1'
+    x-producer: kernel
+  sendOfficeHandPhonedV1:
+    action: send
+    channel:
+      $ref: '#/channels/OfficeHandPhonedV1'
+    messages:
+    - $ref: '#/channels/OfficeHandPhonedV1/messages/OfficeHandPhonedV1'
     x-producer: kernel
   sendOfficeHandRaisedV1:
     action: send
@@ -4356,6 +4374,64 @@ components:
           - fallback
           - dropped
           description: 'O que o dev faz: segue pelo que escreveu, ou larga o pedido.'
+    OfficeHandPhonedV1:
+      title: OfficeHandPhonedV1
+      description: 'O gerente levou uma mão aberta ao telefone (o M29, ADR-0098, o passo 4): uma vez por
+        mão, com a pergunta inteira, para a central da linha (`services/phone`) a mandar ao celular do
+        usuário sem ler mais nada do mundo. Quem liga é o telefonista, o gerente que ninguém assumiu;
+        com o humano no gerente, ninguém liga, e ele responde na tela. A central só manda a mão ligada
+        por um avatar da lista `phone.callers` do mundo. De visibilidade `world`, como a mão.'
+      type: object
+      additionalProperties: false
+      required:
+      - hand_id
+      - number
+      - avatar_id
+      - ticket_id
+      - ticket_number
+      - by
+      - question
+      properties:
+        hand_id:
+          $ref: '#/components/schemas/EntityId'
+          description: 'A mão: a entidade no mundo (`mao-001`).'
+        number:
+          type: integer
+          minimum: 1
+          description: O número da mão, na ordem em que foram levantadas no mundo.
+        avatar_id:
+          $ref: '#/components/schemas/EntityId'
+          description: O dev que levantou a mão.
+        ticket_id:
+          $ref: '#/components/schemas/EntityId'
+          description: O pedido em que o dev trabalhava.
+        ticket_number:
+          type: integer
+          minimum: 1
+          description: O número do pedido.
+        by:
+          $ref: '#/components/schemas/EntityId'
+          description: 'O avatar que ligou: o gerente (`gerente`), o telefonista quando ninguém o assume.'
+        question:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: A pergunta da mão, como o dev a escreveu.
+        options:
+          type: array
+          minItems: 2
+          maxItems: 4
+          items:
+            type: string
+            minLength: 1
+            maxLength: 60
+          description: As opções da mão, que viram os botões no celular; sem o campo, a resposta é em
+            texto, citando a pergunta.
+        fallback:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: O que o dev fará se ninguém responder; sem o campo, ele larga o pedido.
     OfficeHandRaisedV1:
       title: OfficeHandRaisedV1
       description: 'O dev levantou a mão num pedido (ADR-0098, decisão 6): uma pergunta ao gerente, que
@@ -7937,6 +8013,19 @@ components:
       contentType: application/json
       payload:
         $ref: '#/components/schemas/OfficeHandExpiredV1'
+      x-visibility: world
+      x-producer: kernel
+    OfficeHandPhonedV1:
+      name: campsverso.office.hand.phoned.v1
+      title: OfficeHandPhonedV1
+      summary: 'O gerente levou uma mão aberta ao telefone (o M29, ADR-0098, o passo 4): uma vez por mão,
+        com a pergunta inteira, para a central da linha (`services/phone`) a mandar ao celular do usuário
+        sem ler mais nada do mundo. Quem liga é o telefonista, o gerente que ninguém assumiu; com o humano
+        no gerente, ninguém liga, e ele responde na tela. A central só manda a mão ligada por um avatar
+        da lista `phone.callers` do mundo. De visibilidade `world`, como a mão.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OfficeHandPhonedV1'
       x-visibility: world
       x-producer: kernel
     OfficeHandRaisedV1:

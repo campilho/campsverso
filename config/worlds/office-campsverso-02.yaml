@@ -19,7 +19,7 @@ clock:  # estado inicial do relógio; depois, só por comandos
 
 helpers:  # o vigia, que fica sempre que o dev não está
   script: escritorio  # entry point campsverso.controllers (cartridges/office/script)
-  avatars: [vigia]
+  avatars: [vigia, gerente]  # o vigia e o telefonista, o gerente sem ninguém nele (o M29)
 
 # Tetos de gasto com modelos (ADR-0058, ADR-0080). No escritório, o teto do dia ou do total desliga
 # a mente e a rotina conduz o dev, sem pausar o mundo; o de um pedido faz a mente largá-lo. Os

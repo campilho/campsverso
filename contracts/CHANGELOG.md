@@ -13,6 +13,7 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
   
   O plano pedia `observer`; ficou `world`, como os fatos do pedido, porque a resposta precisa chegar ao dev pela percepção (o adendo de 5/dez da ADR-0098).
 - **A resposta pelo telefone** (o plano do M29, §3): o comando novo `campsverso.cmd.office.hand.answer.v1`, do domínio `office`, visibilidade `observer`, produtor novo `phone` (a central da linha, `services/phone`). Leva a mão (`hand_id`) e a opção do botão tocado (de 1 a 4), o texto que o usuário escreveu citando a pergunta (até 1.000 caracteres), ou os dois. O kernel confere como a resposta da tela (a mão aberta, a opção dentro das dela, o texto no limite) e publica o `office.hand.answered.v1` com o `channel` `phone` e o gerente como quem respondeu; a recusa sai no `world.command.rejected`. O comando fica no diário, e o replay o refaz sem perguntar ao telefone.
+- **O gerente liga** (o passo 4 do M29): o tipo novo `campsverso.office.hand.phoned.v1`, do domínio `office`, produtor `kernel`, visibilidade `world`. O gerente levou uma mão aberta ao telefone, uma vez por mão: leva a mão, o número, o dev, o pedido e o número dele, quem ligou (`by`), a pergunta e, opcionais, as opções e o `fallback`, para a central da linha mandar ao celular sem ler mais nada do mundo. Quem liga é o telefonista, o gerente que ninguém assumiu; a central só manda a mão ligada por um avatar de `phone.callers` e deixa de mandar a mão só por ter sido levantada.
 
 ### M28 (ADR-0096)
 

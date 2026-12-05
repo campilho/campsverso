@@ -2221,6 +2221,58 @@ class Option(RootModel[str]):
     root: Annotated[str, Field(max_length=60, min_length=1)]
 
 
+class OfficeHandPhonedV1(BaseModel):
+    """
+    O gerente levou uma mão aberta ao telefone (o M29, ADR-0098, o passo 4): uma vez por mão, com a pergunta inteira, para a central da linha (`services/phone`) a mandar ao celular do usuário sem ler mais nada do mundo. Quem liga é o telefonista, o gerente que ninguém assumiu; com o humano no gerente, ninguém liga, e ele responde na tela. A central só manda a mão ligada por um avatar da lista `phone.callers` do mundo. De visibilidade `world`, como a mão.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    hand_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    A mão: a entidade no mundo (`mao-001`).
+    """
+    number: Annotated[int, Field(ge=1)]
+    """
+    O número da mão, na ordem em que foram levantadas no mundo.
+    """
+    avatar_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O dev que levantou a mão.
+    """
+    ticket_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O pedido em que o dev trabalhava.
+    """
+    ticket_number: Annotated[int, Field(ge=1)]
+    """
+    O número do pedido.
+    """
+    by: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
+    """
+    O avatar que ligou: o gerente (`gerente`), o telefonista quando ninguém o assume.
+    """
+    question: Annotated[str, Field(max_length=1000, min_length=1)]
+    """
+    A pergunta da mão, como o dev a escreveu.
+    """
+    options: Annotated[list[Option] | None, Field(max_length=4, min_length=2)] = None
+    """
+    As opções da mão, que viram os botões no celular; sem o campo, a resposta é em texto, citando a pergunta.
+    """
+    fallback: Annotated[str | None, Field(max_length=1000, min_length=1)] = None
+    """
+    O que o dev fará se ninguém responder; sem o campo, ele larga o pedido.
+    """
+
+
 class OfficeHandRaisedV1(BaseModel):
     """
     O dev levantou a mão num pedido (ADR-0098, decisão 6): uma pergunta ao gerente, que o dev não pode decidir sozinho, com até quatro opções curtas (os botões) e o que ele fará se ninguém responder. Uma mão aberta por dev, com as cotas por hora e por dia. Enquanto a mão está aberta, o dev não trabalha no pedido. De visibilidade `world`, como o pedido: a resposta chega ao dev pela percepção.

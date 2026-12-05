@@ -11,7 +11,8 @@ dependencies = [
 
 [project.entry-points."campsverso.controllers"]
 dev = "campsverso_office_script:dev"  # o dev-script, a linha de base (ADR-0078)
-escritorio = "campsverso_office_script:staff"  # uma fábrica: o vigia e o gerente-script
+escritorio = "campsverso_office_script:staff"  # uma fábrica: o vigia e o telefonista (M29)
+escritorio_testes = "campsverso_office_script:staff_for_tests"  # o vigia e o gerente-script
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]

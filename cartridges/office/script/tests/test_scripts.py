@@ -2,7 +2,14 @@
 
 from typing import Any
 
-from campsverso_office_script import DevScript, GuardScript, ManagerScript, staff
+from campsverso_office_script import (
+    DevScript,
+    GuardScript,
+    ManagerScript,
+    TelephonistScript,
+    staff,
+    staff_for_tests,
+)
 from campsverso_office_script.scripts import question_of
 
 
@@ -405,7 +412,7 @@ def test_na_ronda_o_vigia_apaga_a_sala_vazia_e_com_gente_deixa_acesa() -> None:
 
 
 def test_o_gerente_script_escreve_o_que_venceu_e_devolve_um_de_cada_tres() -> None:
-    manager = staff("gerente")
+    manager = staff_for_tests("gerente")
     assert isinstance(manager, ManagerScript)
     manager.greeted, manager.greeted_devs = 1, {"camps"}  # o bom-dia de hoje já foi
     write = manager.decide(_view(me="gerente", at=(3, 2), hhmm="09:31"))
@@ -421,7 +428,7 @@ def test_o_gerente_script_escreve_o_que_venceu_e_devolve_um_de_cada_tres() -> No
 
 def test_o_gerente_script_da_bom_dia_a_cada_dev_uma_vez_por_dia() -> None:
     """ADR-0093: com dois devs na sala, um bom-dia para cada um, na ordem dos ids, e só uma vez."""
-    manager = staff("gerente")
+    manager = staff_for_tests("gerente")
     assert isinstance(manager, ManagerScript)
     view = _view(me="gerente", at=(3, 2), hhmm="09:05")
     kenji = {"entity_id": "kenji", "kind": "avatar", "position": {"x": 4, "y": 8}}
@@ -437,7 +444,7 @@ def test_o_gerente_script_da_bom_dia_a_cada_dev_uma_vez_por_dia() -> None:
 def test_o_gerente_script_nao_escreve_no_dia_em_que_o_dev_nao_veio() -> None:
     """No feriado e no fim de semana o dev não vem, e os pedidos ficariam para o dia útil seguinte
     (o soak de 5 dias do M23 caiu no 20/11)."""
-    manager = staff("gerente")
+    manager = staff_for_tests("gerente")
     assert isinstance(manager, ManagerScript)
     manager.greeted, manager.greeted_devs = 1, {"camps"}  # o bom-dia de hoje já foi
     holiday = _view(me="gerente", at=(3, 2), hhmm="09:31")
@@ -536,3 +543,107 @@ def test_a_rotina_joga_videogame_no_sofa_a_tarde() -> None:
     assert walk["params"] == {"target": {"x": 16, "y": 6}}
     play = dev.decide(_view(at=(16, 6), hhmm=hhmm, copa=True))
     assert play["action"] == "videogame"
+
+
+# ---------------------------------------------------------------------------------- o telefonista
+
+
+def _meeting(*sitting: tuple[int, int]) -> list[dict[str, Any]]:
+    """A mesa de reunião da reforma (ADR-0097): as cadeiras dos lados e as duas de costas, e quem
+    já está sentado nelas."""
+    chairs = [
+        ("cadeira-reuniao-1", (15, 3), "direita"),
+        ("cadeira-reuniao-2", (18, 3), "esquerda"),
+        ("cadeira-reuniao-3", (16, 4), "costas"),
+        ("cadeira-reuniao-4", (17, 4), "costas"),
+    ]
+    return [
+        *(
+            {
+                "entity_id": name,
+                "kind": "meeting_chair",
+                "position": {"x": x, "y": y},
+                "attributes": {"virada": facing},
+            }
+            for name, (x, y), facing in chairs
+        ),
+        *(
+            {
+                "entity_id": f"outro-{n}",
+                "kind": "avatar",
+                "position": {"x": x, "y": y},
+                "attributes": {"papel": "dev"},
+            }
+            for n, (x, y) in enumerate(sitting)
+        ),
+    ]
+
+
+def _hand(number: int, estado: str = "aberta", ligada: str | None = None) -> dict[str, Any]:
+    return {
+        "entity_id": f"mao-{number:03d}",
+        "kind": "hand",
+        "attributes": {
+            "numero": number,
+            "pedido_numero": number + 3,
+            "estado": estado,
+            "ligada": ligada,
+        },
+    }
+
+
+def _telephonist_view(
+    at: tuple[int, int], *extra: dict[str, Any], meeting: bool = True
+) -> dict[str, Any]:
+    view = _view(me="gerente", at=at)
+    entities = [e for e in view["entities"] if e["entity_id"] != "gerente"]
+    view["entities"] = [
+        *entities,
+        {
+            "entity_id": "gerente",
+            "kind": "avatar",
+            "position": {"x": at[0], "y": at[1]},
+            "attributes": {"papel": "gerente"},
+        },
+        *(_meeting() if meeting else []),
+        *extra,
+    ]
+    return view
+
+
+def test_o_telefonista_liga_a_mao_aberta_mais_antiga_que_ninguem_ligou() -> None:
+    teller = staff("gerente")
+    assert isinstance(teller, TelephonistScript)
+    assert teller.controller_id == "script/gerente-telefonista"
+    view = _telephonist_view(
+        (16, 4), _hand(3), _hand(1, ligada="gerente"), _hand(2), _hand(4, estado="respondida")
+    )
+    assert teller.decide(view) == {
+        "action": "phone_hand",
+        "params": {"target": "mao-002"},
+        "intent": "ligar para o celular com a mão do pedido 5",
+    }
+
+
+def test_sem_mao_o_telefonista_senta_de_costas_na_mesa_de_reuniao() -> None:
+    teller = staff("gerente")
+    walking = teller.decide(_telephonist_view((9, 15)))
+    assert walking == {
+        "action": "move",
+        "params": {"target": {"x": 16, "y": 4}},
+        "intent": "sentar à mesa de reunião",
+    }
+    seated = teller.decide(_telephonist_view((16, 4)))
+    assert (seated["action"], seated["params"]) == ("wait", {"seconds": 20})
+    # A cadeira de costas ocupada: a outra; já sentado na segunda, ele fica nela.
+    view = _telephonist_view((9, 15), *_meeting((16, 4))[4:])
+    assert teller.decide(view)["params"] == {"target": {"x": 17, "y": 4}}
+    assert teller.decide(_telephonist_view((17, 4)))["action"] == "wait"
+
+
+def test_no_mapa_sem_sala_de_reunioes_o_telefonista_espera_ao_lado_do_quadro() -> None:
+    teller = staff("gerente")
+    away = teller.decide(_telephonist_view((9, 15), meeting=False))
+    assert (away["action"], away["params"]) == ("move", {"near": "quadro"})
+    near = teller.decide(_telephonist_view((3, 2), meeting=False))
+    assert near["action"] == "wait"

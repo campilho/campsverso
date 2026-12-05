@@ -10,7 +10,7 @@ describe("contratos vistos pela UI", () => {
     // e a troca de versão com o comando dela (ADR-0083); a luz da sala (ADR-0088); o passo das mãos
     // e o fim da sessão (ADR-0089); a devolução maior (ADR-0092); o pedido arquivado (ADR-0093);
     // os três da mão levantada e o comando da resposta pelo telefone (ADR-0098).
-    expect(Object.keys(CONTRACT_TYPES)).toHaveLength(108);
+    expect(Object.keys(CONTRACT_TYPES)).toHaveLength(109);
     expect(CONTRACT_TYPES["campsverso.office.hand.answered.v1"].visibility).toBe("world");
     expect(CONTRACT_TYPES["campsverso.world.version.changed.v1"].visibility).toBe("world");
     expect(CONTRACT_TYPES["campsverso.workshop.robot_called.v1"].visibility).toBe("observer");

@@ -15,6 +15,10 @@ gerente o que não é dele decidir, e espera no pedido, sem trabalhar nele, até
 - **Responder pelo telefone** (`cmd.office.hand.answer.v1`, da central da linha, o passo 3): o
   toque num botão ou a resposta citando a pergunta. O kernel confere como a resposta da tela e
   responde em nome do gerente, pelo canal `phone`.
+- **Ligar** (`phone_hand`, do gerente, de qualquer lugar da sala; o passo 4): o gerente leva uma
+  mão aberta ao telefone, uma vez por mão, e o fato `hand.phoned` é o que a central da linha manda
+  ao celular. Quem liga é o telefonista, o gerente que ninguém assumiu; com o humano no gerente,
+  ninguém liga, e ele responde na tela.
 """
 
 from collections.abc import Mapping, Sequence
@@ -39,6 +43,7 @@ from campsverso_office_sim.systems import OfficeSystem
 RAISED = "campsverso.office.hand.raised.v1"
 ANSWERED = "campsverso.office.hand.answered.v1"
 EXPIRED = "campsverso.office.hand.expired.v1"
+PHONED = "campsverso.office.hand.phoned.v1"
 ANSWER = "campsverso.cmd.office.hand.answer.v1"
 # Os estados da mão, no atributo `estado`.
 OPEN, ANSWERED_STATE, EXPIRED_STATE = "aberta", "respondida", "vencida"
@@ -183,6 +188,7 @@ class RaiseHand(OfficeAction):
                     "resposta": None,
                     "opcao": None,
                     "por": None,
+                    "ligada": None,  # o gerente que levou a mão ao telefone (o passo 4)
                 },
                 hidden={"restam": int(rules(ctx.view)["expire_minutes"])},
             )
@@ -290,6 +296,45 @@ class AnswerHand(OfficeAction):
 
 
 @dataclass(frozen=True)
+class PhoneHand(OfficeAction):
+    """O gerente leva uma mão aberta ao telefone, de qualquer lugar da sala, uma vez por mão: o
+    fato `hand.phoned` leva a pergunta inteira, e a central da linha não precisa de mais nada."""
+
+    name: str = "phone_hand"
+    role: ClassVar[str] = MANAGER
+
+    def check(self, ctx: ActionContext) -> Rejection | None:
+        hand = _hand(ctx.view, ctx.params.get("target"))
+        if isinstance(hand, Rejection):
+            return hand
+        if hand.attributes.get("ligada"):
+            number = hand.attributes["pedido_numero"]
+            return Rejection("wrong_state", f"a mão do pedido {number} já foi ao telefone")
+        return None
+
+    def apply(self, ctx: ActionContext, ops: WorldOps) -> None:
+        hand = _hand(ctx.view, ctx.params.get("target"))
+        assert not isinstance(hand, Rejection)
+        attributes = hand.attributes
+        ops.set_attributes(hand.entity_id, visible={"ligada": ctx.avatar_id})
+        phoned: dict[str, Any] = {
+            "hand_id": hand.entity_id,
+            "number": int(cast(int, attributes["numero"])),
+            "avatar_id": str(attributes["dev"]),
+            "ticket_id": str(attributes["pedido"]),
+            "ticket_number": int(cast(int, attributes["pedido_numero"])),
+            "by": ctx.avatar_id,
+            "question": str(attributes["pergunta"]),
+        }
+        options = options_of(hand)
+        if options:
+            phoned["options"] = options
+        if attributes.get("se_ninguem_responder"):
+            phoned["fallback"] = str(attributes["se_ninguem_responder"])
+        ops.emit(PHONED, phoned)
+
+
+@dataclass(frozen=True)
 class PhoneAnswer:
     """`cmd.office.hand.answer.v1`: a resposta que veio do telefone, pela central da linha (o M29).
     A mesma conferência da tela: a mão aberta, a opção entre as dela, o texto no limite. Quem
@@ -340,5 +385,5 @@ def expire_hands(ctx: SystemContext, ops: WorldOps) -> None:
         )
 
 
-HAND_ACTIONS: Sequence[OfficeAction] = (RaiseHand(), AnswerHand())
+HAND_ACTIONS: Sequence[OfficeAction] = (RaiseHand(), AnswerHand(), PhoneHand())
 HAND_SYSTEM = OfficeSystem("hands", "scheduled", 40, (EveryMinutes(1),), expire_hands)

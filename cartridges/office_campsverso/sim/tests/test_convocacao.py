@@ -153,7 +153,12 @@ def test_o_gerente_sai_e_a_convocacao_acaba() -> None:
     _release(core)
     facts = _minutes(core, 1.1)
     assert _only(facts, "office.staff.dismissed") == [{"avatar_id": "tiago", "reason": "saida"}]
+    # Devolvido, o gerente fica até o minuto seguinte, e sai com o dev: sem ninguém nele, é o
+    # telefonista (o M29), que só fica na sala enquanto há um dev lá dentro.
+    left = [(d["avatar_id"], d["reason"]) for d in _only(facts, "avatar.left")]
+    assert left == [("gerente", "telefone"), ("tiago", "convocacao")]
     assert not _present(core, "tiago")
+    assert not _present(core, "gerente")
     assert _present(core, "vigia")
     _possess(core)  # a visita nova chama de novo, mesmo depois de uma dispensa
     _minutes(core, 3.1)

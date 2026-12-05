@@ -30,7 +30,7 @@ def test_catalogo_tem_77_eventos_e_11_comandos(contracts: catalog.Contracts) -> 
     (ADR-0096), e os três da mão levantada (ADR-0098), com o comando da resposta pelo telefone (o
     adendo da central)."""
     kinds = [f.kind for f in contracts.by_type.values()]
-    assert kinds.count("event") == 94
+    assert kinds.count("event") == 95
     assert kinds.count("command") == 14
 
 

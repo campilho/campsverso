@@ -18,6 +18,6 @@ clock:
 controllers:  # o gerente começa com o script dos testes, e por isso já lá dentro
   gerente: { type: script, id: script/gerente }
 
-helpers:
-  script: escritorio
+helpers:  # o vigia e o gerente-script (o telefonista é do escritório vivo, o M29)
+  script: escritorio_testes
   avatars: [vigia, gerente]

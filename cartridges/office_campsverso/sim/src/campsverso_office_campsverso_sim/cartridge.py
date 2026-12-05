@@ -170,14 +170,21 @@ class OfficeCampsversoCartridge:
         office = cast(Mapping[str, Any], state["office"])
         world.merge_data("office", office)
         door = Position(int(office["door"]["x"]), int(office["door"]["y"]))
+        tellers: list[str] = []
         for member in cast(list[Mapping[str, Any]], state["cast"]):
             controller = cast(Mapping[str, str], member["controller"])
             avatar_id = str(member["id"])
             if member.get("on_call"):  # o acordo de convocação próprio do dev (a parte 5 do M25)
                 world.merge_data("office", {"agreements": {avatar_id: member["on_call"]}})
+            # O telefonista (o M29): sem ninguém nele, o gerente fica na sala com os devs e leva as
+            # mãos ao telefone; ao ser devolvido, não sai pela porta, e o expediente decide.
+            telephonist = bool(member.get("telephonist"))
+            if telephonist:
+                tellers.append(avatar_id)
             # O artigo do nome, só quando não é "o" (ADR-0096): as falas do kernel dizem "da Lívia".
             article = {"artigo": str(member["article"])} if member.get("article") else {}
-            # Todos começam fora: o expediente põe o dev e o vigia; o gerente entra ao ser assumido.
+            # Todos começam fora: o expediente põe o dev, o vigia e o telefonista; o gerente também
+            # entra ao ser assumido.
             world.spawn(
                 SpawnDef(
                     avatar_id,
@@ -193,8 +200,11 @@ class OfficeCampsversoCartridge:
                     present=False,
                     controllers=frozenset(str(kind) for kind in member["accepts"]),
                     enters_at=door if member.get("enters_at_door") else None,
+                    leaves_on_release=not telephonist,
                 )
             )
+        if tellers:
+            world.merge_data("office", {"telephonists": tellers})
 
     def rules_file(self) -> Path | None:
         return None

@@ -246,13 +246,14 @@ def test_os_fatos_da_mao_cabem_no_contrato() -> None:
 
     core = _doing()
     facts = _raise(core, options=["a", "b"], fallback="Sigo.")
+    facts += _act(core, "gerente", "phone_hand", {"target": "mao-001"}, HUMAN["id"])
     facts += _answer(core, option=1, text="com cuidado")
     _raise(core)
     core.advance(core.world.ticks_until("14:02"), jump=True)
     facts += core.drain()
     validator = ContractValidator()
     hands = [f for f in facts if ".hand." in f.type]
-    assert {f.type.split(".")[3] for f in hands} == {"raised", "answered", "expired"}
+    assert {f.type.split(".")[3] for f in hands} == {"raised", "phoned", "answered", "expired"}
     for n, fact in enumerate(hands):
         kind = fact.type.removeprefix("campsverso.office.")
         envelope = {
@@ -324,3 +325,62 @@ def test_o_telefone_tem_a_mesma_conferencia_da_tela() -> None:
         assert rejected["reason"] == "invalid_params", wrong
     assert _attrs(core, "mao-001")["estado"] == "aberta"
     assert not _only(core.drain(), "office.hand.answered")
+
+
+# ---------------------------------------------------------- o gerente liga (o passo 4 do plano)
+
+TELEPHONIST = "script/gerente-telefonista"
+
+
+def _release(core: KernelCore) -> None:
+    """O humano devolve o gerente: sem ninguém nele, é o telefonista, e ele fica na sala."""
+    core.submit(
+        {
+            "id": f"cmd-devolver-{core.tick}",
+            "type": "campsverso.cmd.avatar.release.v1",
+            "actor": "human/operator",
+            "data": {"avatar_id": "gerente"},
+        }
+    )
+    core.drain()
+
+
+def test_o_telefonista_liga_uma_vez_com_a_pergunta_inteira() -> None:
+    core = _doing()
+    _raise(core, options=["um por dia", "um só"], fallback="Faço um por dia.")
+    _release(core)
+    assert core.world.avatar_map["gerente"].present
+    facts = _act(core, "gerente", "phone_hand", {"target": "mao-001"}, TELEPHONIST)
+    (phoned,) = _only(facts, "office.hand.phoned")
+    assert phoned == {
+        "hand_id": "mao-001",
+        "number": 1,
+        "avatar_id": "tiago",
+        "ticket_id": "pedido-001",
+        "ticket_number": 1,
+        "by": "gerente",
+        "question": QUESTION,
+        "options": ["um por dia", "um só"],
+        "fallback": "Faço um por dia.",
+    }
+    assert _attrs(core, "mao-001")["ligada"] == "gerente"
+    again = _rejected(_act(core, "gerente", "phone_hand", {"target": "mao-001"}, TELEPHONIST))
+    assert (again["reason"], again["detail"]) == (
+        "wrong_state",
+        "a mão do pedido 1 já foi ao telefone",
+    )
+    # A ligação não responde: a mão segue aberta, e o dev, esperando.
+    assert _attrs(core, "mao-001")["estado"] == "aberta"
+
+
+def test_a_mao_respondida_nao_vai_ao_telefone_e_o_dev_nao_liga() -> None:
+    core = _doing()
+    _raise(core)
+    assert _rejected(_act(core, "tiago", "phone_hand", {"target": "mao-001"}, DEV))["reason"] == (
+        "not_allowed"
+    )
+    _answer(core, text="Um só.")
+    _release(core)
+    late = _rejected(_act(core, "gerente", "phone_hand", {"target": "mao-001"}, TELEPHONIST))
+    assert late["reason"] == "wrong_state"
+    assert not _only(core.drain(), "office.hand.phoned")

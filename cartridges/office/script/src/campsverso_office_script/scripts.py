@@ -1,11 +1,13 @@
-"""Os scripts do escritório (ADR-0078): o dev, o vigia e o gerente dos testes.
+"""Os scripts do escritório (ADR-0078): o dev, o vigia, o telefonista e o gerente dos testes.
 
 Cada um lê a foto da percepção (`perception.delivered.v1`) e devolve uma proposta de ação; o
 kernel decide (princípio 2). O dev-script é a linha de base do escritório: pega o pedido mais
 antigo do quadro, trabalha na mesa em blocos de um minuto, entrega e avisa, e responde com uma
 frase pronta a quem fala com ele (entender o que foi dito é do M24, com a mente). O vigia faz a
-ronda no começo de cada hora e passa o resto na cadeira. O gerente-script só existe nos testes e no
-soak: escreve os pedidos de um roteiro, cumprimenta o dev e aceita ou devolve o que foi entregue.
+ronda no começo de cada hora e passa o resto na cadeira. O telefonista (o M29) é o gerente sem
+ninguém nele: leva as mãos levantadas ao telefone e espera na mesa de reunião. O gerente-script só
+existe nos testes e no soak: escreve os pedidos de um roteiro, cumprimenta o dev e aceita ou devolve
+o que foi entregue.
 
 A rotina (ADR-0080) é o que o dev faz quando não há pedido: almoça na copa, faz as pausas do dia
 (água, café, banheiro) e fica sentado na mesa. As pausas são ilustrativas e não custam nada; os
@@ -783,8 +785,85 @@ class ManagerScript:
         }
 
 
-def staff(avatar_id: str) -> GuardScript | ManagerScript:
-    """A fábrica do entry point `escritorio`: o vigia ou o gerente-script, pelo id do avatar."""
+# ------------------------------------------------------------------------------ o telefonista
+
+MEETING_CHAIR, BOARD = "meeting_chair", "board"
+
+
+@dataclass
+class TelephonistScript:
+    """O gerente sem ninguém nele (o M29, ADR-0098, o passo 4): leva cada mão aberta ao telefone,
+    uma vez, e espera na mesa de reunião, na primeira cadeira livre de costas para a sala, que senta
+    olhando para a mesa; no mapa sem a sala de reuniões, ao lado do quadro. Não fala, não escreve
+    pedido e não convoca ninguém: o expediente o põe na sala com os devs e o tira com eles."""
+
+    config: Mapping[str, Any]
+
+    @property
+    def controller_type(self) -> str:
+        return "script"
+
+    @property
+    def controller_id(self) -> str:
+        return str(self.config["id"])
+
+    def decide(self, view: View) -> Proposal:
+        waiting = [
+            h
+            for h in entities(view, HAND)
+            if attrs(h).get("estado") == "aberta" and not attrs(h).get("ligada")
+        ]
+        if waiting:
+            hand = min(waiting, key=lambda h: int(attrs(h)["numero"]))
+            number = attrs(hand)["pedido_numero"]
+            return {
+                "action": "phone_hand",
+                "params": {"target": str(hand["entity_id"])},
+                "intent": f"ligar para o celular com a mão do pedido {number}",
+            }
+        here = position(view)
+        seat = self._seat(view, here)
+        if seat is not None:
+            if not at(here, *seat):
+                return go_to(*seat, "sentar à mesa de reunião")
+        else:
+            board = next(iter(entities(view, BOARD)), None)
+            if board is not None and not adjacent(here, board.get("position")):
+                return go_near(str(board["entity_id"]), "esperar perto do quadro")
+        return wait(int(self.config["wait_seconds"]), "esperar uma mão levantada")
+
+    def _seat(self, view: View, here: Mapping[str, int] | None) -> tuple[int, int] | None:
+        """A cadeira da mesa de reunião: a de agora, se ele já está numa, ou a primeira livre."""
+        mine = me(view)
+        taken = {
+            (int(e["position"]["x"]), int(e["position"]["y"]))
+            for e in entities(view, "avatar")
+            if e["entity_id"] != mine and e.get("position") is not None
+        }
+        chairs = sorted(
+            (
+                (int(c["position"]["x"]), int(c["position"]["y"]))
+                for c in entities(view, MEETING_CHAIR)
+                if attrs(c).get("virada") == "costas" and c.get("position") is not None
+            ),
+        )
+        if here is not None and (here["x"], here["y"]) in chairs:
+            return here["x"], here["y"]
+        return next((spot for spot in chairs if spot not in taken), None)
+
+
+def staff(avatar_id: str) -> GuardScript | TelephonistScript:
+    """A fábrica do entry point `escritorio`: o vigia ou o telefonista, pelo id do avatar (o gerente
+    sem ninguém nele, o M29)."""
+    data = load_config()
+    if avatar_id == "gerente":
+        return TelephonistScript(cast(Mapping[str, Any], data["telefonista"]))
+    return GuardScript(cast(Mapping[str, Any], data["vigia"]))
+
+
+def staff_for_tests(avatar_id: str) -> GuardScript | ManagerScript:
+    """A fábrica do entry point `escritorio_testes`: o vigia ou o gerente-script dos testes e do
+    soak (ADR-0078, decisão 17), que escreve os pedidos do roteiro no lugar do humano."""
     data = load_config()
     if avatar_id == "gerente":
         return ManagerScript(cast(Mapping[str, Any], data["gerente"]))

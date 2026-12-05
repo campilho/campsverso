@@ -47,6 +47,12 @@ vigia:
     light_off: "Já vou apagar a luz."
     no_switch: "Aqui não tem interruptor."
 
+# O telefonista (o M29, ADR-0098): o gerente sem ninguém nele leva as mãos ao telefone e espera na
+# mesa de reunião. A espera curta é o atraso máximo entre a mão levantada e a ligação.
+telefonista:
+  id: script/gerente-telefonista
+  wait_seconds: 20
+
 gerente:
   id: script/gerente
   # O roteiro dos testes: um pedido por horário, todo dia útil; devolve um de cada três.

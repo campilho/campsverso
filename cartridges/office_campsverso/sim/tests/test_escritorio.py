@@ -96,23 +96,51 @@ def test_o_dia_util_do_dev_e_do_vigia() -> None:
     assert core.world.avatar_map["vigia"].present  # meia-noite de segunda: o plantão
     assert not core.world.avatar_map["tiago"].present
     facts = _until(core, "09:00")
-    # Os três devs do elenco (ADR-0093, ADR-0096) entram pela porta no expediente.
+    # Os três devs do elenco (ADR-0093, ADR-0096) entram pela porta no expediente, e o gerente sem
+    # ninguém nele, o telefonista do M29, entra com eles.
+    door = {"x": 9, "y": 15}
     assert _only(facts, "avatar.entered") == [
-        {"avatar_id": dev, "position": {"x": 9, "y": 15}, "reason": "expediente"}
-        for dev in ("kenji", "livia", "tiago")
+        {"avatar_id": "gerente", "position": door, "reason": "telefone"},
+        *(
+            {"avatar_id": dev, "position": door, "reason": "expediente"}
+            for dev in ("kenji", "livia", "tiago")
+        ),
     ]
     assert _only(facts, "avatar.left")[0]["avatar_id"] == "vigia"
     assert not _only(_until(core, "12:00"), "avatar.left")  # o almoço é na copa (ADR-0080)
     assert core.world.avatar_map["tiago"].present
     assert not core.world.avatar_map["vigia"].present  # o vigia não vem no almoço
     facts = _until(core, "18:00")
-    assert [d["avatar_id"] for d in _only(facts, "avatar.left")] == ["kenji", "livia", "tiago"]
-    assert _only(facts, "avatar.left")[2] == {
-        "avatar_id": "tiago",
-        "reason": "expediente",
-        "position": {"x": 9, "y": 15},
-    }
+    left = _only(facts, "avatar.left")
+    assert [d["avatar_id"] for d in left] == ["gerente", "kenji", "livia", "tiago"]
+    assert left[0]["reason"] == "telefone"
+    assert left[3] == {"avatar_id": "tiago", "reason": "expediente", "position": door}
     assert _only(facts, "avatar.entered")[0]["avatar_id"] == "vigia"
+
+
+def test_o_humano_assume_o_telefonista_e_ao_devolver_o_gerente_fica() -> None:
+    """O M29: no expediente, o gerente já está na sala; o humano o assume sem entrar pela porta e,
+    ao devolvê-lo, o gerente não sai: o telefonista volta a ele."""
+    core = _core()
+    _until(core, "10:00")
+    gerente = core.world.avatar_map["gerente"]
+    assert gerente.present
+    assert not core.world.possessed("gerente")
+    _manager_in(core)
+    assert core.world.possessed("gerente")
+    core.submit(
+        {
+            "id": "cmd-devolver",
+            "type": "campsverso.cmd.avatar.release.v1",
+            "actor": "human/operator",
+            "data": {"avatar_id": "gerente"},
+        }
+    )
+    facts = core.drain() + _until(core, "10:05")
+    assert not _only(facts, "avatar.left")
+    assert not _only(facts, "avatar.entered")
+    assert gerente.present
+    assert gerente.controller.id == "script/gerente-telefonista"
 
 
 @pytest.mark.parametrize(

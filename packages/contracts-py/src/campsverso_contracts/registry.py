@@ -436,6 +436,14 @@ CONTRACT_TYPES: Final[dict[str, ContractType]] = {
             models.OfficeHandExpiredV1,
         ),
         ContractType(
+            "campsverso.office.hand.phoned.v1",
+            "event",
+            "world",
+            "kernel",
+            "contracts://events/office/hand.phoned.v1",
+            models.OfficeHandPhonedV1,
+        ),
+        ContractType(
             "campsverso.office.hand.raised.v1",
             "event",
             "world",

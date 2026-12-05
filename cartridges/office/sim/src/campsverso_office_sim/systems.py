@@ -10,6 +10,11 @@ entrar, se o acordo do dev diz que ele vem ao entrar (no momento da entrada, uma
 dev chega depois do deslocamento e fica até ser dispensado, até o gerente sair, até o teto de horas,
 até o fim da janela do dia ou até o expediente começar, que o assume. Enquanto um dev está lá, o
 vigia sai. O sistema roda a cada minuto, além dos horários do expediente, para os prazos.
+
+**O telefonista** (o M29, o passo 4): o gerente que o cenário marca em `office.telephonists` não
+sai ao ser devolvido. Sem ninguém nele, é o script que leva as mãos ao telefone, e fica na sala
+enquanto há um dev lá dentro; com alguém (o humano, ou o script dos testes), fica até ser devolvido.
+A visita e a convocação ao entrar são de quem assume o gerente, não do telefonista.
 """
 
 from collections.abc import Callable, Mapping
@@ -50,6 +55,7 @@ from campsverso_office_sim.config import minutes as minute_of
 SUMMONED = "campsverso.office.staff.summoned.v1"
 DISMISSED = "campsverso.office.staff.dismissed.v1"
 SUMMON_REASON = "convocacao"  # o motivo de entrar e sair de quem foi convocado
+PHONE_REASON = "telefone"  # o motivo de entrar e sair do telefonista (o M29)
 LIGHT_SWITCHED = "campsverso.office.light.switched.v1"
 SWITCH_ID = "interruptor"
 
@@ -164,15 +170,24 @@ def _follow_summon(
     return None, False
 
 
+def telephonists(view: WorldView) -> list[str]:
+    """Os gerentes que ficam na sala sem ninguém neles, para levar as mãos ao telefone (o M29)."""
+    return sorted(str(a) for a in cast(list[Any], view.data(NAMESPACE).get("telephonists") or []))
+
+
 def _arrivals(ctx: SystemContext, ops: WorldOps) -> tuple[list[str], list[str]]:
-    """Os gerentes lá dentro e os que acabaram de entrar. A visita fica marcada no gerente
-    (`visita`) até ele sair; quem já estava lá quando o mundo começou não conta como entrada."""
+    """Os gerentes lá dentro com alguém neles e os que acabaram de chegar. A visita fica marcada no
+    gerente (`visita`) enquanto alguém o assume lá dentro; quem já estava lá quando o mundo começou
+    não conta como entrada. O telefonista sozinho não é visita (o M29): o humano que assume o
+    gerente na sala chega naquele momento."""
     view = ctx.view
     managers: list[str] = []
     arrived: list[str] = []
+    phone = set(telephonists(view))
     for manager in _with_role(ctx, MANAGER):
         visiting = bool(view.entity(manager).attributes.get("visita"))
-        if view.present(manager):
+        held = manager not in phone or view.possessed(manager)
+        if view.present(manager) and held:
             managers.append(manager)
             if not visiting:
                 ops.set_attributes(manager, visible={"visita": True})
@@ -205,6 +220,8 @@ def staff(ctx: SystemContext, ops: WorldOps) -> None:
     devs_inside = any(inside for inside, _ in wanted.values())
     for guard in _with_role(ctx, GUARD):
         wanted[guard] = (after_hours and not devs_inside, "plantao")
+    for teller in telephonists(view):  # com um dev lá dentro, ou com alguém nele
+        wanted[teller] = (devs_inside or view.possessed(teller), PHONE_REASON)
     for avatar_id, (inside, reason) in sorted(wanted.items()):
         if not inside and view.present(avatar_id):
             ops.leave(avatar_id, reason)

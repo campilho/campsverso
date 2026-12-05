@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/hand.phoned.v1",
+  "title": "OfficeHandPhonedV1",
+  "description": "O gerente levou uma mão aberta ao telefone (o M29, ADR-0098, o passo 4): uma vez por mão, com a pergunta inteira, para a central da linha (`services/phone`) a mandar ao celular do usuário sem ler mais nada do mundo. Quem liga é o telefonista, o gerente que ninguém assumiu; com o humano no gerente, ninguém liga, e ele responde na tela. A central só manda a mão ligada por um avatar da lista `phone.callers` do mundo. De visibilidade `world`, como a mão.",
+  "x-type": "campsverso.office.hand.phoned.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["hand_id", "number", "avatar_id", "ticket_id", "ticket_number", "by", "question"],
+  "properties": {
+    "hand_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "A mão: a entidade no mundo (`mao-001`)."
+    },
+    "number": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "O número da mão, na ordem em que foram levantadas no mundo."
+    },
+    "avatar_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O dev que levantou a mão."
+    },
+    "ticket_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O pedido em que o dev trabalhava."
+    },
+    "ticket_number": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "O número do pedido."
+    },
+    "by": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O avatar que ligou: o gerente (`gerente`), o telefonista quando ninguém o assume."
+    },
+    "question": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "A pergunta da mão, como o dev a escreveu."
+    },
+    "options": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 4,
+      "items": { "type": "string", "minLength": 1, "maxLength": 60 },
+      "description": "As opções da mão, que viram os botões no celular; sem o campo, a resposta é em texto, citando a pergunta."
+    },
+    "fallback": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "O que o dev fará se ninguém responder; sem o campo, ele larga o pedido."
+    }
+  }
+}
