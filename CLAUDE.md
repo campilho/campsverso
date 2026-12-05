@@ -76,6 +76,7 @@ campsverso/
     budget/                   # guarda de orçamento: soma o custo das chamadas de modelo e pausa o mundo no teto (ADR-0058)
     codehost/                 # o publicador e o vigia do GitHub: a entrega do dev vira um PR, e o PR volta ao escritório (ADR-0083)
     supervisor/               # o escritório vivo: testa a versão nova numa cópia, troca sozinho e volta se falhar (ADR-0083)
+    phone/                    # a central do telefone: a linha até o celular do usuário, com as cotas, o fusível e o horário (M29, ADR-0098)
   cartridges/                 # em camadas: gênero → cenário (ADR-0031)
     farm/                     # gênero: mecânicas genéricas de fazenda
       sim/                    # itens, culturas, ações, sistemas, regras (carregado pelo kernel)

@@ -219,6 +219,7 @@ COPY services/controller-runner/pyproject.toml services/controller-runner/pyproj
 COPY services/gateway/pyproject.toml services/gateway/pyproject.toml
 COPY services/kernel/pyproject.toml services/kernel/pyproject.toml
 COPY services/perception/pyproject.toml services/perception/pyproject.toml
+COPY services/phone/pyproject.toml services/phone/pyproject.toml
 COPY services/supervisor/pyproject.toml services/supervisor/pyproject.toml
 COPY tests/support/pyproject.toml tests/support/pyproject.toml
 COPY tools/contracts/pyproject.toml tools/contracts/pyproject.toml
@@ -243,7 +244,7 @@ RUN for program in curl wget ssh scp; do \
       fi; \
     done
 # As travas que encheram os caches, no formato do sha256sum.
-RUN printf '%s  %s\n' 15f82c6a0529939e8a53b8163b56f1c286f39749a6bb35fe3716a4c1e5bef8f0 uv.lock \
+RUN printf '%s  %s\n' 91514298cf5b469d42cb28457c935b2d4edcc77dae25e6f956057383851375ed uv.lock \
       2ece728948cb7112411e247bb3955a56cac7e9d439807a05cc5bcf5f38fb3534 pnpm-lock.yaml > /opt/campsverso/travas.sha256
 # O computador não tem internet: o uv e o pnpm já começam sem rede.
 ENV PATH=/opt/campsverso/bin:/opt/campsverso/tools/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
@@ -263,7 +264,7 @@ LABEL org.opencontainers.image.title="campsverso-computador" \
       org.opencontainers.image.base.digest="sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2" \
       campsverso.receita.sha256="a0ea109f097b9ed651eb3de59efa0f3535a38a36d54ecd8e7b71432ee6ca390d" \
       campsverso.downloads.sha256="33ef8cf9d06e39868dc82d8ddcaacd1463ad1da91c12c0f072de06387841ea36" \
-      campsverso.uv-lock.sha256="15f82c6a0529939e8a53b8163b56f1c286f39749a6bb35fe3716a4c1e5bef8f0" \
+      campsverso.uv-lock.sha256="91514298cf5b469d42cb28457c935b2d4edcc77dae25e6f956057383851375ed" \
       campsverso.pnpm-lock.sha256="2ece728948cb7112411e247bb3955a56cac7e9d439807a05cc5bcf5f38fb3534"
 USER 1000:1000
 WORKDIR /home/dev

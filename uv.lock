@@ -36,6 +36,7 @@ members = [
     "campsverso-office-script",
     "campsverso-office-sim",
     "campsverso-perception",
+    "campsverso-phone",
     "campsverso-ports",
     "campsverso-supervisor",
     "campsverso-testkit",
@@ -165,6 +166,7 @@ dependencies = [
     { name = "campsverso-office-script" },
     { name = "campsverso-office-sim" },
     { name = "campsverso-perception" },
+    { name = "campsverso-phone" },
     { name = "campsverso-ports" },
     { name = "campsverso-supervisor" },
     { name = "campsverso-testkit" },
@@ -216,6 +218,7 @@ requires-dist = [
     { name = "campsverso-office-script", editable = "cartridges/office/script" },
     { name = "campsverso-office-sim", editable = "cartridges/office/sim" },
     { name = "campsverso-perception", editable = "services/perception" },
+    { name = "campsverso-phone", editable = "services/phone" },
     { name = "campsverso-ports", editable = "libs/ports" },
     { name = "campsverso-supervisor", editable = "services/supervisor" },
     { name = "campsverso-testkit", editable = "tests/support" },
@@ -683,6 +686,23 @@ requires-dist = [
     { name = "campsverso-contracts", editable = "packages/contracts-py" },
     { name = "campsverso-ports", editable = "libs/ports" },
     { name = "campsverso-world-view", editable = "libs/world-view" },
+]
+
+[[package]]
+name = "campsverso-phone"
+version = "0.1.0.dev0"
+source = { editable = "services/phone" }
+dependencies = [
+    { name = "campsverso-adapters" },
+    { name = "campsverso-contracts" },
+    { name = "campsverso-ports" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "campsverso-adapters", editable = "libs/adapters" },
+    { name = "campsverso-contracts", editable = "packages/contracts-py" },
+    { name = "campsverso-ports", editable = "libs/ports" },
 ]
 
 [[package]]
