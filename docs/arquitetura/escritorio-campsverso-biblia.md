@@ -70,7 +70,7 @@ Andar: 4 tiles por segundo na tela, em qualquer escala; o kernel converte pela e
 | Tiago | `dev` | `script/dev` | `llm`, `script`, `replay`: nunca um humano | no expediente, e convocado fora dele (ADR-0086) |
 | Kenji (desde o mundo 03, ADR-0093) | `dev` | `script/dev` | `llm`, `script`, `replay` | no expediente; fora dele, só pelo botão "Convocar" |
 | Lívia (desde o mundo 04, ADR-0096) | `dev` | `script/dev` | `llm`, `script`, `replay` | como o Kenji |
-| Camps, o gerente | `gerente` | `script/gerente-fora` (fora do escritório) | `human`, `script`, `replay` | enquanto alguém o assume; entra pela porta e sai quando é devolvido |
+| Camps, o gerente | `gerente` | `script/gerente-telefonista` (o telefonista, desde o M29; antes, `script/gerente-fora`, fora do escritório) | `human`, `script`, `replay` | enquanto alguém o assume, e, sem ninguém nele, enquanto há um dev na sala; assumido, entra pela porta, e devolvido não sai: o expediente decide (ADR-0098) |
 | Vigia | `vigia` | `script/vigia` | `script`, `replay` | sempre que o dev não está: à noite, no fim de semana e nos feriados (não no almoço, nem com o dev convocado) |
 
 A cadeira do jogador é o gerente (`player: gerente`): a tela do jogador o assume, e o gateway recusa qualquer outro avatar.
@@ -80,7 +80,7 @@ A cadeira do jogador é o gerente (`player: gerente`): a tela do jogador o assum
 **Os três devs** (ADR-0093, ADR-0096): o Kenji, na mesa de baixo, e a Lívia, na mesa ao lado da dele. Um mundo retomado não ganha avatares, então cada um nasce com um mundo novo. O artigo do nome vem do elenco (`article: a`, para a Lívia) e do arquivo da língua: "o pedido 3 é da Lívia", "a Lívia convocada".
 
 **A convocação** (ADR-0086): fora do expediente, entre 08:00 e 23:00, o gerente convoca o dev, só de entrar no escritório (uma vez por visita) ou pelo botão "Convocar" do painel.
-- O dev chega pela porta 2 minutos depois e fica até ser dispensado, até o gerente sair, até 6 horas, até as 23:00 ou até o expediente começar, que o assume.
+- O dev chega pela porta 2 minutos depois e fica até ser dispensado, até ninguém mais estar no gerente (o telefonista não conta, ADR-0098), até 6 horas, até as 23:00 ou até o expediente começar, que o assume.
 - O vigia sai enquanto ele está.
 - Os números ficam em `office.schedule.on_call`, e cada dev do elenco pode ter o próprio acordo.
 
@@ -113,6 +113,9 @@ Uma entidade `ticket` guardada no quadro, com os atributos:
 | `accept_ticket` | gerente | ao lado do quadro | 6 s | aceita o entregue |
 | `return_ticket` | gerente | ao lado do quadro | 10 s | devolve com o comentário, até 1.000 caracteres; o pedido volta a "a fazer" e o trabalho recomeça (o `office.ticket.returned.v2`, ADR-0092) |
 | `archive_ticket` | gerente | ao lado do quadro | 6 s | arquiva um pedido "a fazer" ou "entregue", com o motivo opcional: ele vai à coluna "Arquivado" sem voltar a nenhum dev, e o PR aberto fecha com um comentário (o `office.ticket.archived.v1`, a emenda da ADR-0093 de 28/nov) |
+| `raise_hand` | dev | qualquer lugar | 3 s | levanta a mão no pedido que está fazendo: a pergunta, até quatro opções curtas e o que fará se ninguém responder; até a resposta, não trabalha nem entrega (ADR-0098) |
+| `answer_hand` | gerente | qualquer lugar | 3 s | responde uma mão pela fila do painel: uma opção, um texto ou os dois |
+| `phone_hand` | gerente | qualquer lugar | 5 s | leva uma mão aberta ao telefone, uma vez (o `office.hand.phoned.v1`), e a central a manda ao celular; quem liga é o telefonista |
 | `drink` | todos | ao lado do bebedouro | 30 s | uma pausa da rotina, ilustrativa (ADR-0080) |
 | `coffee` | todos | ao lado da máquina de café | 2 min | um café, ilustrativo |
 | `restroom` | todos | ao lado da porta do banheiro, no corredor | 4 min | some atrás da porta, ilustrativo |
@@ -130,7 +133,7 @@ Fora do papel, a ação é recusada (`not_allowed`); longe do lugar, `not_adjace
 
 ## 7. Os eventos
 
-`campsverso.office.ticket.created.v1`, `taken`, `delivered`, `accepted` e `returned`, a luz (`campsverso.office.light.switched.v1`, com quem mexeu ou, sem `by`, o temporizador; ADR-0088), mais a fala (`campsverso.avatar.spoke.v1`) e a entrada e a saída de cada um (`avatar.entered` e `avatar.left`, com os motivos `expediente`, `plantao`, `possessed` e `released`; `almoco` só quando o almoço é na rua). Falar com alguém (`say` com `to`) interrompe a ação dele, que decide de novo (`action_interrupted`; ADR-0080).
+`campsverso.office.ticket.created.v1`, `taken`, `delivered`, `accepted` e `returned`, a luz (`campsverso.office.light.switched.v1`, com quem mexeu ou, sem `by`, o temporizador; ADR-0088), mais a fala (`campsverso.avatar.spoke.v1`) e a entrada e a saída de cada um (`avatar.entered` e `avatar.left`, com os motivos `expediente`, `plantao`, `possessed`, `released`, `convocacao` e `telefone`, o do telefonista; `almoco` só quando o almoço é na rua). Falar com alguém (`say` com `to`) interrompe a ação dele, que decide de novo (`action_interrupted`; ADR-0080).
 
 ## 8. Os scripts
 
@@ -142,6 +145,7 @@ Fora do papel, a ação é recusada (`not_allowed`); longe do lugar, `not_adjace
   - avisa o almoço e almoça na copa, das 12 às 13, mesmo com um pedido em andamento, em quatro etapas: a geladeira, o micro-ondas, a mesinha (sentado na cadeira de lado) e o lixo (ADR-0082);
   - sem pedido, segue a rotina (ADR-0080): as pausas do dia, num sorteio pelo dia (dois cafés perto das 10:00 e das 15:30, água a cada uns 100 minutos, o banheiro duas vezes), e a cadeira da mesa no resto. As pausas são ilustrativas e não pesam no trabalho.
 - **O vigia:** faz a ronda nos 10 primeiros minutos de cada hora e passa o resto de pé no posto, no corredor, ao lado da porta. A luz (ADR-0088): quando falam com ele sobre a luz (com a menção, ou dizendo "vigia"), responde ("Já vou acender a luz.") e vai ao interruptor; na ronda, apaga a sala vazia.
+- **O telefonista** (o M29, ADR-0098): o gerente sem ninguém nele. Leva ao telefone (`phone_hand`) a mão aberta mais antiga que ninguém ligou, e a central da linha a manda ao celular do usuário; no resto, senta na primeira cadeira livre de costas da mesa de reunião (no mapa de sempre, espera ao lado do quadro) e olha de novo a cada 20 segundos. Não fala, não escreve pedido e não convoca ninguém.
 - **O gerente-script** (só nos testes e no soak):
   - escreve três pedidos por dia, às 09:30, 10:30 e 14:00;
   - cumprimenta o dev;

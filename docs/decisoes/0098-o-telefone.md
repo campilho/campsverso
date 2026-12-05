@@ -126,3 +126,19 @@ O passo 3 do plano (a central sob o supervisor, com o robô `telefone` antes de 
 **Só uma central lê o bot.** Ela roda só na pilha viva do supervisor, e não na fumaça, no Procfile nem no sandbox: duas centrais com o mesmo token roubariam as respostas uma da outra. O mundo liga a linha pela seção `phone` (só o mundo 04, por enquanto), e sem o `TELEGRAM_BOT_TOKEN` a central só espera. O usuário `phone` do NATS publica só o comando da resposta e lê `world`; não lê `agent` nem `internal`, e não publica fatos.
 
 **Ficam para os passos seguintes:** a lista de quem telefona (`phone.callers`), que entra com o gerente-telefonista (passo 4), e os fatos da linha (`phone.sent`, `phone.received`, `phone.fuse`), que entram com os alarmes e o registro das travas (passos 5 e 6). Por enquanto, a central conta o que faz no registro dela.
+
+## Adendo (5/dez): o gerente liga
+
+O passo 4 do plano (o gerente-telefonista) acertou seis pontos, com duas escolhas do usuário: o telefonista senta à mesa de reunião, e é o gerente quem liga.
+
+**O gerente sem ninguém nele é o telefonista.** O controlador padrão do gerente no elenco passa de `script/gerente-fora`, que o deixava do lado de fora, para `script/gerente-telefonista`. O elenco o marca como `telephonist`: o cenário o põe em `office.telephonists`, e a definição do avatar ganha `leaves_on_release` falso. O kernel continua a pôr o gerente para dentro pela porta quando alguém o assume, mas não o tira ao ser devolvido: o expediente decide. O mundo retomado segue o controlador padrão da definição (o snapshot guardava o antigo), e a vista do mundo ganha `possessed(avatar)`, o assumido por outro controlador que não o padrão.
+
+**O telefonista fica na sala enquanto há um dev lá dentro.** O sistema do expediente o põe para dentro com os devs e o tira com eles, com o motivo `telefone`; com alguém nele (o humano, ou o script dos testes), ele fica até ser devolvido. Sem ninguém nele e sem mão, ele senta na primeira cadeira livre de costas da mesa de reunião, que já é um assento na arte da reforma; o mapa não mudou. No mapa de sempre, sem a sala de reuniões, ele espera ao lado do quadro.
+
+**Quem liga é o gerente, uma vez por mão.** A ação nova `phone_hand`, do gerente, de qualquer lugar da sala, leva uma mão aberta ao telefone: marca a mão (`ligada`, com quem ligou) e publica o fato novo `campsverso.office.hand.phoned.v1`, com a pergunta inteira, as opções e o plano do dev. A mão respondida ou já ligada recusa. A ligação não responde nada: a mão segue aberta, e a resposta vale da tela ou do celular. O telefonista liga a mão aberta mais antiga que ninguém ligou, e espera 20 segundos entre uma olhada e outra.
+
+**A central manda a mão ligada, não a levantada.** Ela passa a ler o `hand.phoned`, e só manda a mão ligada por um avatar da lista `phone.callers` do mundo (no 04, `[gerente]`); a mão só levantada fica na tela. Com o humano no gerente, o script não tem a vez e ninguém liga: ele responde na tela.
+
+**A visita e a convocação são de quem assume o gerente.** O telefonista sozinho não é visita: a convocação ao entrar começa quando o humano assume o gerente, esteja ele na sala ou não, e a convocação pela tela acaba (`saida`) quando ninguém mais está no gerente. Assim, um dev convocado pelo humano vai embora quando o humano sai, mesmo com o telefonista na sala, e a convocação pelo telefone (o passo 5) terá a regra dela.
+
+**Os mundos e as fábricas.** O entry point `escritorio` dá o vigia e o telefonista, e os mundos do escritório (o 02, o 03, o 04 e o demo) têm o gerente nos ajudantes; o mundo dos testes e do soak usa o `escritorio_testes`, com o gerente-script de sempre. A tela mostra o gerente sem ninguém como "na linha" e marca "no celular" a mão ligada. As notas da mente do dev não mudaram (mudá-las pediria gravar de novo a fita do escritório): que o gerente na mesa de reunião é o telefonista, e que a pergunta vai pela mão, fica para o passo 8.
