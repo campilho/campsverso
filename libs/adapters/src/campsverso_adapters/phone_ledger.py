@@ -94,6 +94,16 @@ class MemoryPhoneLedger:
     def mark_failed(self, key: str) -> None:
         self._rows[key] = replace(self._rows[key], state="failed")
 
+    def row(self, key: str) -> OutgoingRow | None:
+        return self._rows.get(key)
+
+    def cancel(self, key: str) -> bool:
+        found = self._rows.get(key)
+        if found is None or found.state != "queued":
+            return False
+        self._rows[key] = replace(found, state="canceled")
+        return True
+
     def by_phone_id(self, phone_id: int) -> OutgoingRow | None:
         return next((r for r in self._rows.values() if r.phone_id == phone_id), None)
 
@@ -199,6 +209,16 @@ class SqlitePhoneLedger:
 
     def mark_failed(self, key: str) -> None:
         self._db.execute("UPDATE outgoing SET state = 'failed' WHERE key = ?", (key,))
+
+    def row(self, key: str) -> OutgoingRow | None:
+        found = self._rows("key = ?", (key,))
+        return found[0] if found else None
+
+    def cancel(self, key: str) -> bool:
+        cursor = self._db.execute(
+            "UPDATE outgoing SET state = 'canceled' WHERE key = ? AND state = 'queued'", (key,)
+        )
+        return cursor.rowcount == 1
 
     def by_phone_id(self, phone_id: int) -> OutgoingRow | None:
         found = self._rows("phone_id = ?", (phone_id,))

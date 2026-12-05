@@ -72,6 +72,24 @@ def test_a_mensagem_entra_uma_vez_e_anda_da_fila_ao_fim(ledger: PhoneLedger) -> 
     assert ledger.by_phone_id(18) is None
 
 
+def test_a_mensagem_na_fila_se_cancela_e_a_que_saiu_nao(ledger: PhoneLedger) -> None:
+    # A mão respondida na tela antes de a pergunta sair (o passo 3): ela não sai mais.
+    assert ledger.row("mao-001") is None
+    assert not ledger.cancel("mao-001")
+    ledger.enqueue(_hand())
+    ledger.enqueue(_hand("mao-002"))
+    ledger.mark_sent("mao-002", 18, AT)
+    assert ledger.cancel("mao-001")
+    assert not ledger.cancel("mao-001")
+    assert not ledger.cancel("mao-002")  # já saiu: a central tira os botões
+    canceled, sent = ledger.row("mao-001"), ledger.row("mao-002")
+    assert canceled is not None
+    assert sent is not None
+    assert (canceled.state, sent.state, sent.phone_id) == ("canceled", "sent", 18)
+    assert canceled.buttons == _hand().buttons
+    assert ledger.queued() == []
+
+
 def test_o_que_saiu_desde_uma_hora_em_qualquer_fuso(ledger: PhoneLedger) -> None:
     for minute in (0, 5, 9):
         key = f"mao-{minute:03d}"

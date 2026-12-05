@@ -23,7 +23,7 @@ PHONE_DATA_MAX = 64
 
 type UpdateKind = Literal["text", "button", "other"]
 type OutgoingKind = Literal["hand", "alarm", "reply"]
-type OutgoingState = Literal["queued", "sent", "failed"]
+type OutgoingState = Literal["queued", "sent", "failed", "canceled"]
 
 
 class PhoneError(Exception):
@@ -155,6 +155,15 @@ class PhoneLedger(Protocol):
 
     def mark_failed(self, key: str) -> None: ...
 
+    def row(self, key: str) -> OutgoingRow | None:
+        """A mensagem desta chave, em qualquer estado; nada se ela nunca entrou na fila."""
+        ...
+
+    def cancel(self, key: str) -> bool:
+        """Tira da fila a mensagem que ainda não saiu (a mão respondida na tela antes da hora);
+        falso se ela não está na fila."""
+        ...
+
     def by_phone_id(self, phone_id: int) -> OutgoingRow | None:
         """A mensagem mandada com este id na linha: a pergunta que o usuário citou ao responder."""
         ...
@@ -162,3 +171,13 @@ class PhoneLedger(Protocol):
     def sent_since(self, since: datetime) -> Sequence[OutgoingRow]:
         """As mensagens mandadas desde `since`, para as cotas e o fusível depois de uma subida."""
         ...
+
+
+class PhoneCheck(Protocol):
+    """A régua da mensagem antes de ela entrar na fila (o plano do M29, §3): o robô `telefone` da
+    versão do `main`, e não o veredito que vem do computador do dev. Devolve nada quando a mensagem
+    pode sair, ou o motivo da recusa, sem o texto dela."""
+
+    async def check(
+        self, dev: str, ticket: int, text: str, options: Sequence[str]
+    ) -> str | None: ...
