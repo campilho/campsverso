@@ -18,6 +18,8 @@ from campsverso_adapters.model_metered import MeteredModel, ModelPrices, cost_us
 from campsverso_adapters.model_openrouter import OpenRouterModel
 from campsverso_adapters.model_recording import RecordingMode, RecordingModel
 from campsverso_adapters.model_routes import key_variable, model_port
+from campsverso_adapters.phone_ledger import MemoryPhoneLedger, SqlitePhoneLedger
+from campsverso_adapters.phone_telegram import TelegramPhone
 from campsverso_adapters.realtime_memory import MemoryClient, MemoryRealtime
 from campsverso_adapters.settings import (
     BudgetSettings,
@@ -48,6 +50,7 @@ __all__ = [
     "MemoryBlobStore",
     "MemoryClient",
     "MemoryCodeHost",
+    "MemoryPhoneLedger",
     "MemoryRealtime",
     "MemoryTelemetry",
     "MeteredModel",
@@ -60,9 +63,11 @@ __all__ = [
     "RecordingModel",
     "SequentialUuid7Ids",
     "SqliteMemory",
+    "SqlitePhoneLedger",
     "SqliteWorldStore",
     "StreamSpec",
     "SystemWallClock",
+    "TelegramPhone",
     "Uuid7Ids",
     "ValidatingBus",
     "WorldSettings",
