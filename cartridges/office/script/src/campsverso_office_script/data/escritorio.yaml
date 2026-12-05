@@ -26,6 +26,9 @@ dev:
     delivered: "Entreguei o pedido {number}: {title}."
     noted: "Anotado."
     lunch: "Hora do almoço. Vou para a copa."
+    # A mão levantada (o M29): o que o dev faz se ninguém responder, e a resposta, repetida.
+    fallback: "Sigo por: {option}."
+    answered: "Certo: {answer}."
 
 vigia:
   id: script/vigia

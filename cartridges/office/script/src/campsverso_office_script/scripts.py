@@ -17,6 +17,7 @@ anunciaram, o dia do bom-dia e as pausas feitas. O resto vem da foto.
 """
 
 import random
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -50,6 +51,23 @@ LUNCH_STEPS = (
     ("lunch", COPA_TABLE, "almoçar na copa"),
     ("trash", TRASH, "jogar fora o resto"),
 )
+
+# A pergunta que o gerente deixa no pedido para o dev-script levantar a mão (o M29): uma linha
+# "Pergunta: ...?" na descrição e, entre parênteses, as opções separadas por "/". Com ela, o demo e
+# os testes da tela mostram a mão sem modelo nenhum; a mente decide sozinha quando perguntar.
+QUESTION = re.compile(
+    r"^\s*Pergunta:\s*(?P<q>[^\n?]+\?)[ \t]*(?:\((?P<o>[^)\n]*)\))?", re.MULTILINE
+)
+HAND, ANSWERED = "hand", "respondida"
+
+
+def question_of(ticket: Mapping[str, Any]) -> tuple[str, list[str]] | None:
+    """A pergunta da linha "Pergunta:" da descrição do pedido e as opções dela, ou nada."""
+    found = QUESTION.search(str(attrs(ticket).get("descricao") or ""))
+    if found is None:
+        return None
+    options = [o.strip() for o in (found["o"] or "").split("/") if o.strip()]
+    return found["q"].strip(), options
 
 
 def load_config() -> dict[str, Any]:
@@ -347,6 +365,10 @@ class DevScript:
     # O que o dev prometeu na conversa e a rotina cumpre (ADR-0093, decisão 10): uma ação de
     # `WISHES`, que a mente põe aqui; a rotina anda até a coisa e faz, e o desejo some.
     wish: str | None = None
+    # A mão levantada (o M29): os pedidos em que o dev já perguntou (uma vez por pedido, mesmo
+    # recusada) e as respostas que ele já repetiu na sala.
+    asked: set[str] = field(default_factory=set[str])
+    heard: set[str] = field(default_factory=set[str])
 
     def __post_init__(self) -> None:
         if self.routine is None:
@@ -428,6 +450,9 @@ class DevScript:
                 # A mão levantada (o M29): o dev fica no pedido sem trabalhar nele, e não pega
                 # outro, até a resposta ou até a mão vencer (o adendo de 5/dez da ADR-0098).
                 return self.routine.decide(view, chair, int(self.config["wait_seconds"]))
+            hand = self._hand(view, doing, manager_id)
+            if hand is not None:
+                return hand
             total = int(self.sizes[str(attrs(doing)["tamanho"])]) * 60
             near_desk = desk is not None and adjacent(here, desk.get("position"))
             if not near_desk:
@@ -472,6 +497,38 @@ class DevScript:
                 "intent": f"pegar o pedido {attrs(first)['numero']}",
             }
         return self.routine.decide(view, chair, int(self.config["wait_seconds"]))
+
+    def _hand(
+        self, view: View, doing: Mapping[str, Any], manager_id: str | None
+    ) -> Proposal | None:
+        """A pergunta do pedido, uma vez, e a resposta repetida na sala, quando chega."""
+        ticket_id = str(doing["entity_id"])
+        question = None if ticket_id in self.asked else question_of(doing)
+        if question is not None:
+            self.asked.add(ticket_id)
+            asked, options = question
+            fallback = self._line("fallback").format(option=options[0] if options else "o pedido")
+            return {
+                "action": "raise_hand",
+                "params": {"question": asked, "options": options, "fallback": fallback},
+                "intent": f"perguntar ao gerente no pedido {attrs(doing)['numero']}",
+            }
+        answered = next(
+            (
+                h
+                for h in entities(view, HAND)
+                if attrs(h).get("pedido") == ticket_id
+                and attrs(h).get("estado") == ANSWERED
+                and str(h["entity_id"]) not in self.heard
+            ),
+            None,
+        )
+        if answered is None:
+            return None
+        self.heard.add(str(answered["entity_id"]))
+        line = self._line("answered").format(answer=attrs(answered).get("resposta"))
+        listener = manager_id if manager_id is not None and present(view, manager_id) else None
+        return say(line, listener, "dizer a resposta que recebi")
 
     def _sit(
         self, chair: Mapping[str, Any] | None, desk: Mapping[str, Any] | None, intent: str

@@ -3,6 +3,7 @@
 from typing import Any
 
 from campsverso_office_script import DevScript, GuardScript, ManagerScript, staff
+from campsverso_office_script.scripts import question_of
 
 
 def _ticket(number: int, estado: str, dono: str | None = None, trabalho: int = 0) -> dict[str, Any]:
@@ -259,6 +260,50 @@ def test_com_a_mao_levantada_o_dev_nao_trabalha_nem_pega_outro_pedido() -> None:
     assert proposal["params"] == {"seconds": 60}
     waiting["attributes"]["mao"] = None  # respondida: volta ao trabalho
     assert dev.decide(_view(at=(4, 5), tickets=tickets))["action"] == "work"
+
+
+def test_a_pergunta_do_pedido_vem_da_linha_pergunta() -> None:
+    def ask(text: str) -> tuple[str, list[str]] | None:
+        ticket = _ticket(1, "fazendo", "camps")
+        ticket["attributes"]["descricao"] = text
+        return question_of(ticket)
+
+    text = "O robô dos recados.\nPergunta: um arquivo por dia ou um só? (um por dia / um só)\n"
+    assert ask(text) == ("um arquivo por dia ou um só?", ["um por dia", "um só"])
+    assert ask("Pergunta: posso apagar os antigos?") == ("posso apagar os antigos?", [])
+    assert ask("O robô dos recados. Um por dia ou um só?") is None  # sem a linha, nada
+    assert ask("") is None
+
+
+def test_o_dev_script_levanta_a_mao_uma_vez_e_repete_a_resposta() -> None:
+    """O demo e a tela (o M29): a linha "Pergunta:" do pedido vira a mão; a resposta, uma fala."""
+    dev = _dev()
+    dev.announced.add("pedido-001")
+    doing = _ticket(1, "fazendo", "camps")
+    doing["attributes"]["descricao"] = (
+        "Recados.\nPergunta: um por dia ou um só? (um por dia / um só)"
+    )
+    raised = dev.decide(_view(at=(4, 5), tickets=[doing]))
+    assert raised == {
+        "action": "raise_hand",
+        "params": {
+            "question": "um por dia ou um só?",
+            "options": ["um por dia", "um só"],
+            "fallback": "Sigo por: um por dia.",
+        },
+        "intent": "perguntar ao gerente no pedido 1",
+    }
+    # Recusada ou vencida, a mão não volta: o dev trabalha no pedido.
+    assert dev.decide(_view(at=(4, 5), tickets=[doing]))["action"] == "work"
+    hand = {
+        "entity_id": "mao-001",
+        "kind": "hand",
+        "attributes": {"pedido": "pedido-001", "estado": "respondida", "resposta": "um só"},
+    }
+    said = dev.decide(_view(at=(4, 5), tickets=[doing, hand]))
+    assert said["action"] == "say"
+    assert said["params"] == {"text": "Certo: um só.", "to": "gerente"}
+    assert dev.decide(_view(at=(4, 5), tickets=[doing, hand]))["action"] == "work"
 
 
 def test_sem_pedido_o_dev_espera_na_mesa() -> None:
