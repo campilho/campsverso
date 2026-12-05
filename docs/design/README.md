@@ -289,6 +289,30 @@ O pedido de 29/11: a tela de setup, para quem baixa o Campsverso do GitHub e que
 
   O setup entra depois do fechamento da v0.4, provavelmente na v0.5.
 
+## O editor de mapas (05/12)
+
+O pedido de 05/12: montar o escritório com blocos prontos, de qualquer tamanho, maior que a tela, com rolagem nos dois sentidos. É complementar ao instalador e ao editor de personagens e entra com eles, na v0.5. O briefing é [briefing-editor-mapas.md](briefing-editor-mapas.md).
+- **As telas:** 12 quadros na página 14 do canvas, com os prints em [mapas/](mapas/):
+  - o mapa;
+  - o editor com a sede rolando;
+  - o terreno e os modelos;
+  - os blocos;
+  - as salas novas;
+  - as mesas e a reunião, que dependem do elenco;
+  - a copa e a TV;
+  - as cores, a janela, a entrada e os banheiros;
+  - a conferência e o guardar;
+  - a sede de 44 × 28, de dia e à noite.
+- **A arte nova:** 14 folhas, em [mapas/folhas-novas/](mapas/folhas-novas/):
+  - a estante, o fichário e o oráculo;
+  - a mesa do podcast, a espuma e o "no ar";
+  - a poltrona do auditório, o tablado, o púlpito e o telão;
+  - o ar-condicionado;
+  - a mesa comprida da reunião e a cadeira de frente;
+  - os pisos.
+
+  O motor com as salas novas é `mapas/escritorio-arte-mapas.html`, separado do motor de hoje para não mudar o que a v0.4 exporta. As 73 folhas de hoje não mudaram nenhum pixel.
+
 ## O estúdio (depois do escritório)
 
 Duas propostas do Claude Design para o estúdio do podcast, guardadas para quando ele chegar (ADR-0055 o põe depois do escritório, sobre a porta de efeitos externos que o escritório constrói).

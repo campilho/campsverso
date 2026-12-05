@@ -1,0 +1,346 @@
+{
+ "nota": "as 14 folhas novas do editor de mapas (05/12); o resto da arte não mudou. Mesmo formato de escritorio-arte/folhas/metadados.json",
+ "folhas": {
+  "estante": {
+   "arquivo": "estante.png",
+   "grupo": "salas novas",
+   "quadro": [
+    32,
+    64
+   ],
+   "colunas": 4,
+   "linhas": 1,
+   "pegada": [
+    1,
+    1
+   ],
+   "ancora": [
+    16,
+    64
+   ],
+   "camada": "normal",
+   "quadros": [
+    "livros",
+    "livros e enfeites",
+    "caixas de arquivo",
+    "pastas"
+   ],
+   "nota": "a estante alta (05/12), para a biblioteca e a sala de arquivos"
+  },
+  "fichario": {
+   "arquivo": "fichario.png",
+   "grupo": "salas novas",
+   "quadro": [
+    32,
+    64
+   ],
+   "colunas": 2,
+   "linhas": 1,
+   "pegada": [
+    1,
+    1
+   ],
+   "ancora": [
+    16,
+    64
+   ],
+   "camada": "normal",
+   "quadros": [
+    "fechado",
+    "gaveta puxada"
+   ],
+   "nota": "o fichário de madeira (05/12): a biblioteca e o oráculo"
+  },
+  "oraculo": {
+   "arquivo": "oraculo.png",
+   "grupo": "salas novas",
+   "quadro": [
+    64,
+    96
+   ],
+   "colunas": 4,
+   "linhas": 1,
+   "pegada": [
+    2,
+    1
+   ],
+   "ancora": [
+    32,
+    96
+   ],
+   "camada": "normal",
+   "quadros": [
+    "ocioso",
+    "consultando 1",
+    "consultando 2",
+    "lembrando"
+   ],
+   "nota": "o oráculo, a memória do escritório (05/12): o computador de fita com o olho de fósforo; o olho e as luzes são emissivos"
+  },
+  "mesa_podcast": {
+   "arquivo": "mesa_podcast.png",
+   "grupo": "salas novas",
+   "quadro": [
+    96,
+    64
+   ],
+   "colunas": 2,
+   "linhas": 1,
+   "pegada": [
+    3,
+    1
+   ],
+   "ancora": [
+    48,
+    64
+   ],
+   "camada": "normal",
+   "quadros": [
+    "parada",
+    "gravando"
+   ],
+   "nota": "a mesa do estúdio (05/12): três microfones de braço, o mixer, os fones e o roteiro"
+  },
+  "espuma": {
+   "arquivo": "espuma.png",
+   "grupo": "salas novas",
+   "quadro": [
+    32,
+    64
+   ],
+   "colunas": 2,
+   "linhas": 1,
+   "pegada": null,
+   "ancora": [
+    16,
+    64
+   ],
+   "camada": "parede",
+   "quadros": [
+    "grafite",
+    "marinho"
+   ],
+   "nota": "a espuma acústica, um módulo por coluna da parede do fundo"
+  },
+  "no_ar": {
+   "arquivo": "no_ar.png",
+   "grupo": "salas novas",
+   "quadro": [
+    32,
+    64
+   ],
+   "colunas": 2,
+   "linhas": 1,
+   "pegada": null,
+   "ancora": [
+    16,
+    64
+   ],
+   "camada": "parede",
+   "quadros": [
+    "apagado",
+    "aceso"
+   ],
+   "nota": "o aviso \"no ar\" do estúdio; aceso, as letras são emissivas"
+  },
+  "cadeira_auditorio": {
+   "arquivo": "cadeira_auditorio.png",
+   "grupo": "salas novas",
+   "quadro": [
+    32,
+    64
+   ],
+   "colunas": 2,
+   "linhas": 1,
+   "pegada": [
+    1,
+    1
+   ],
+   "ancora": [
+    16,
+    64
+   ],
+   "camada": "frente",
+   "quadros": [
+    "vinho",
+    "marinho"
+   ],
+   "nota": "a poltrona do auditório, de costas; vai na frente de quem senta (sentado, de costas)"
+  },
+  "palco": {
+   "arquivo": "palco.png",
+   "grupo": "salas novas",
+   "quadro": [
+    32,
+    32
+   ],
+   "colunas": 6,
+   "linhas": 1,
+   "pegada": [
+    1,
+    1
+   ],
+   "ancora": [
+    16,
+    32
+   ],
+   "camada": "chao",
+   "quadros": [
+    "tampo",
+    "frente",
+    "tampo esq",
+    "tampo dir",
+    "frente esq",
+    "frente dir"
+   ],
+   "nota": "o tablado do auditório: a última linha usa os quadros da frente, com o degrau"
+  },
+  "pulpito": {
+   "arquivo": "pulpito.png",
+   "grupo": "salas novas",
+   "quadro": [
+    32,
+    64
+   ],
+   "colunas": 1,
+   "linhas": 1,
+   "pegada": [
+    1,
+    1
+   ],
+   "ancora": [
+    16,
+    64
+   ],
+   "camada": "normal",
+   "quadros": [
+    "púlpito"
+   ]
+  },
+  "telao": {
+   "arquivo": "telao.png",
+   "grupo": "salas novas",
+   "quadro": [
+    128,
+    64
+   ],
+   "colunas": 3,
+   "linhas": 1,
+   "pegada": [
+    4,
+    1
+   ],
+   "ancora": [
+    64,
+    64
+   ],
+   "camada": "parede",
+   "quadros": [
+    "recolhido",
+    "aberto",
+    "a versão no ar"
+   ],
+   "nota": "o telão do auditório, na parede do fundo, 4 colunas"
+  },
+  "ar_condicionado": {
+   "arquivo": "ar_condicionado.png",
+   "grupo": "salas novas",
+   "quadro": [
+    64,
+    64
+   ],
+   "colunas": 2,
+   "linhas": 1,
+   "pegada": null,
+   "ancora": [
+    32,
+    64
+   ],
+   "camada": "parede",
+   "quadros": [
+    "desligado",
+    "ligado"
+   ],
+   "nota": "o ar da sala técnica, na parede do fundo; ligado, o visor é emissivo"
+  },
+  "mesa_longa": {
+   "arquivo": "mesa_longa.png",
+   "grupo": "salas novas",
+   "quadro": [
+    32,
+    64
+   ],
+   "colunas": 6,
+   "linhas": 1,
+   "pegada": [
+    1,
+    1
+   ],
+   "ancora": [
+    16,
+    64
+   ],
+   "camada": "normal",
+   "quadros": [
+    "ponta esq",
+    "meio",
+    "ponta dir",
+    "meio com o viva-voz",
+    "meio com os papéis",
+    "meio com o notebook"
+   ],
+   "nota": "a mesa de reunião em módulos: uma ponta, quantos meios precisar e a outra ponta (2 lugares por módulo de meio)"
+  },
+  "cadeira_frente": {
+   "arquivo": "cadeira_frente.png",
+   "grupo": "salas novas",
+   "quadro": [
+    32,
+    64
+   ],
+   "colunas": 1,
+   "linhas": 1,
+   "pegada": [
+    1,
+    1
+   ],
+   "ancora": [
+    16,
+    64
+   ],
+   "camada": "normal",
+   "quadros": [
+    "de frente"
+   ],
+   "nota": "a cadeira da reunião vista de frente, do outro lado da mesa; fica atrás de quem senta"
+  },
+  "piso": {
+   "arquivo": "piso.png",
+   "grupo": "salas novas",
+   "quadro": [
+    32,
+    32
+   ],
+   "colunas": 6,
+   "linhas": 1,
+   "pegada": [
+    1,
+    1
+   ],
+   "ancora": [
+    16,
+    32
+   ],
+   "camada": "chao",
+   "quadros": [
+    "taco A",
+    "taco B",
+    "cerâmica",
+    "xadrez",
+    "piso elevado",
+    "piso elevado com grelha"
+   ],
+   "nota": "os pisos de cada sala: o taco (biblioteca, oráculo), a cerâmica e o xadrez (copa), o elevado (sala técnica)"
+  }
+ }
+}
