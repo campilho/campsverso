@@ -11,9 +11,38 @@ Pedido do usuário em 29/11: uma tela de setup para quem baixa o Campsverso do G
 | Pergunta | A escolha |
 |---|---|
 | Como funciona a primeira vez e as outras | **Um assistente na primeira vez, um painel depois:** na primeira execução, um assistente de passos; depois, o mesmo conteúdo num painel com abas, em `/configurar` |
-| O login | **Três papéis:** o dono configura tudo; o gerente assume o gerente e escreve pedidos; o visitante só assiste, sem login. O dono é criado no setup. |
+| O login | **Três papéis:** o proprietário configura tudo; o gerente assume o gerente e escreve pedidos; o visitante só assiste, sem login. O proprietário é criado no setup. |
 | O conceito visual | **Um instalador dos anos 90** dentro do visual da tela: o bisel creme, a barra listrada do Mac clássico, a Pixelify nos títulos e a imagem pixel do lado, como os instaladores da época |
 | A biblioteca de avatares | **Primeiro as telas:** nesta rodada, as telas e algumas peças novas de amostra; a biblioteca completa fica para a rodada 2 (§8) |
+
+## A revisão de 05/12 (vale sobre o resto)
+
+O usuário pediu o instalador mais simples, antes de começar a v0.5:
+- **Os nomes:** os passos e as abas do painel perdem o artigo: Conta, Escritório, Modelos, Elenco, Expediente, Orçamento e código, Acesso e dados, Revisão.
+- **Os textos:** os rótulos ficam curtos ("Nome", "Usuário", "Senha"), e as ajudas, uma linha.
+- **O passo 2:** vira **Conta**. O papel que se chamava "dono" agora é **proprietário**; o gerente e o visitante ficam.
+- **O passo 3:**
+  - saem o id do mundo e a semente, que são gerados sozinhos;
+  - sai o relógio: é sempre 1×, e o 72× fica no painel e na demonstração;
+  - a vista da janela cresce: a cidade genérica, São Paulo (a Berrini) e "em breve".
+- **O passo 4:**
+  - cada provedor tem um interruptor; desligado, mostra só o nome;
+  - o Google entra como os outros (Gemini, com o Antigravity CLI);
+  - menos texto.
+- **O passo 5:** menos texto.
+- **O passo 6:**
+  - sobram o expediente e os feriados;
+  - todos os devs seguem o horário do escritório;
+  - saem o horário de cada dev e a convocação fora do expediente.
+- **A alternativa de 8 passos:**
+  - sem o passo 6: o expediente e os feriados vão para o passo 3, Escritório;
+  - a vista da janela fica pequena;
+  - está no quadro `Setup3Alt` e em [setup/04b-escritorio-8-passos.webp](setup/04b-escritorio-8-passos.webp).
+- **O passo 7:** sai o revisor dos PRs, que depende dos provedores do passo 4.
+- **O passo 9:** só o resumo, uma linha por passo; saem os cartões do que vai ser criado e do fim.
+- **Os erros:** a requisição, a chave recusada (agora com o interruptor e o Google) e a instalação parada seguem as mudanças.
+
+Onde as tabelas abaixo disserem outra coisa, vale esta lista. A página 12, o editor em detalhe, ainda mostra o horário próprio do dev na aba O trabalho: sai quando o editor for revisto.
 
 ## Onde ver
 
@@ -35,14 +64,14 @@ Pedido do usuário em 29/11: uma tela de setup para quem baixa o Campsverso do G
 
 | Endereço | Quem | O que faz |
 |---|---|---|
-| `/instalar` | quem subiu pela primeira vez | o assistente; enquanto não há conta de dono, qualquer endereço leva para cá |
+| `/instalar` | quem subiu pela primeira vez | o assistente; enquanto não há conta de proprietário, qualquer endereço leva para cá |
 | `/` | todos | o escritório; o visitante assiste, e para assumir o gerente é preciso entrar |
-| `/entrar` | dono e gerente | usuário e senha, com o botão "Só assistir" |
-| `/configurar` | só o dono | o painel, com as mesmas seções do assistente em abas, mais "Os usuários" e "O mundo" |
+| `/entrar` | proprietário e gerente | usuário e senha, com o botão "Só assistir" |
+| `/configurar` | só o proprietário | o painel, com as mesmas seções do assistente em abas, mais "Os usuários" e "O mundo" |
 | `/convite/<token>` | o gerente convidado | cria a conta e entra; com o convite vencido ou usado, avisa e oferece "Só assistir" e "Entrar" |
 
 **O fluxo da primeira vez:**
-1. `make escritorio` sobe sem conta de dono.
+1. `make escritorio` sobe sem conta de proprietário.
 2. O gateway serve `/instalar` e passa pelos 9 passos.
 3. A tela "Instalando" grava, baixa, desenha os personagens e sobe o mundo.
 4. A tela "Pronto" mostra os três endereços e abre o escritório.
@@ -51,13 +80,13 @@ Pedido do usuário em 29/11: uma tela de setup para quem baixa o Campsverso do G
 
 | Papel | `/configurar` | Pedidos e conversa | Assistir |
 |---|---|---|---|
-| Dono | ✓ (também convida e tira gerentes) | ✓ | ✓ |
+| Proprietário | ✓ (também convida e tira gerentes) | ✓ | ✓ |
 | Gerente | — | ✓ (os pedidos gastam tokens) | ✓ |
-| Visitante | — | — | ✓, se o dono deixar "Assistir sem senha" |
+| Visitante | — | — | ✓, se o proprietário deixar "Assistir sem senha" |
 
 **Quem é o quê:**
 - **O dev nunca é uma pessoa:** é um modelo ou um script (ADR-0077).
-- **O dono pode ser o gerente:** a caixa "Eu também sou o gerente", no passo 2, liga a conta dele à cadeira do jogador (`player: gerente`).
+- **O proprietário pode ser o gerente:** a caixa "Eu também sou o gerente", no passo 2, liga a conta dele à cadeira do jogador (`player: gerente`).
 - **Os outros gerentes:** entram por convite, um link de uso único.
 
 ## 3. O instalador
@@ -73,7 +102,7 @@ Pedido do usuário em 29/11: uma tela de setup para quem baixa o Campsverso do G
   - **à direita:** "Passo N de 9", o título em Pixelify 26, uma frase e o conteúdo em seções creme.
   - **o rodapé:**
     - a régua de 9 células;
-    - "Tudo isto muda depois, em /configurar";
+    - "Muda depois em /configurar";
     - Cancelar, ‹ Voltar e Avançar › (o amarelo).
 
 **As peças de formulário:**
@@ -90,14 +119,14 @@ As peças estão em `ui/gerador/setup.py` da sessão de arte, como funções peq
 | # | Passo | Os campos | Onde vai (hoje) |
 |---|---|---|---|
 | 1 | **Boas-vindas** | a verificação dos requisitos (Python 3.14, uv, Node 24 e pnpm, git, nats-server, a porta 8765, o disco, o computador acordado); a língua; o aceite das licenças | a conferência pode ser um `make setup` em modo de conferência |
-| 2 | **O dono** | o nome, o usuário, o e-mail (opcional), a senha duas vezes, a força; "Eu também sou o gerente" | a conta, nova (§9) |
+| 2 | **O proprietário** | o nome, o usuário, o e-mail (opcional), a senha duas vezes, a força; "Eu também sou o gerente" | a conta, nova (§9) |
 | 3 | **O escritório** | o nome do escritório; o id do mundo (sai do nome); a semente; a cidade e o país; o fuso; a vista da janela (São Paulo agora, outras cidades depois); o relógio (1× ou 72×) | `worldid`, `seed`, `clock.scale`, `clock.anchor`; o fuso e o nome são novos |
 | 4 | **Os modelos** | um cartão por provedor: a chave, "Testar", os modelos marcados e as mãos, com "Instalar" na versão fixada. São quatro: Anthropic (Claude Code), OpenAI (Codex CLI), Google (Antigravity CLI) e OpenRouter (as mentes de outra família e o revisor). Há ainda um "Outro provedor" tracejado, para os que vierem. | as chaves vão para o `.env` (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`); os modelos, para os `systems`; as mãos, para a instalação fixada do `Makefile` (ADR-0093, decisão 6) |
 | 5 | **O elenco** | "Começar com": o elenco do Campsverso ou o meu; as quatro mesas sobre a planta; um cartão por pessoa (a mente, as mãos, a mesa) com Editar; "+ Novo personagem" abre o editor (§4); a dica com as regras do elenco | o `cast` do cenário e `minds.<dev>` do mundo (`model`, `hands`, `hands_model`, `effort`, `memory`) |
 | 6 | **O expediente** | uma grade 2 × 2 de cartões do mesmo tamanho. Em cima: o expediente do escritório (os dias, o horário, o almoço e onde, a luz) e os horários de cada dev, por cima do expediente. Embaixo: fora do expediente (a convocação, a janela, a chegada e o teto) e os feriados (o calendário do mês com a legenda, o próximo, importar os nacionais, os de SP e os do escritório). A lista completa dos feriados fica no painel. | `office.schedule.*`, `lights.acende`/`apaga`, `on_call.*`, `holidays`; o horário por dev é novo (`cast[].schedule`?) |
 | 7 | **O orçamento e o código** | os tetos por dia, por pedido e no total, e no teto, desligar a mente ou pausar o mundo, numa linha; onde os devs entregam (o depósito ou o PR no GitHub, com o repositório, o prefixo dos ramos, o App, a chave e o revisor), em duas colunas; "Testar o acesso". **Os robôs saíram por enquanto:** falta pensar a lista longa e o robô fora do ar. | `budget.*`, `workshop`, `codehost.*` |
 | 8 | **O acesso e os dados** | uma grade 2 × 2. O endereço: só este computador ou a rede local, e a porta, com o selo "livre". Quem pode ver: assistir sem senha e mostrar o quadro aos visitantes. O computador: mantê-lo acordado e atualizar ao mesclar um PR. Os dados: o backup diário, para onde e quantos guardar; o arquivo dos mundos nunca é apagado. O telefone do dev (M29) fica na dica, como "em breve". | novo |
-| 9 | **A revisão** | à esquerda, o que você escolheu: uma linha por passo, com "Alterar", que volta ao passo e depois traz de volta. À direita, o que vai ser criado: a conta do dono, o `.env`, o mundo e a semente, os downloads com o sha256 e as peças da Bia. Embaixo, "Abrir o escritório" no fim. O botão do rodapé vira "Instalar ›". | — |
+| 9 | **A revisão** | à esquerda, o que você escolheu: uma linha por passo, com "Alterar", que volta ao passo e depois traz de volta. À direita, o que vai ser criado: a conta do proprietário, o `.env`, o mundo e a semente, os downloads com o sha256 e as peças da Bia. Embaixo, "Abrir o escritório" no fim. O botão do rodapé vira "Instalar ›". | — |
 | — | **Instalando** | a barra listrada que anda; o terminal verde (VT323) com o log, um ✓ por etapa; "Pode fechar a janela: a instalação continua" | — |
 | — | **Pronto** | a planta em 1x; os três endereços com Copiar (o escritório, `/configurar` e o da rede local); Abrir o escritório | — |
 
@@ -246,15 +275,15 @@ Todas estão desenhadas nas animações da folha da Bia e no retrato. Ainda falt
 - **A janela:** "Convite para o Campsverso", com o nome do escritório e quem convidou ("O Camps convidou você para entrar como gerente").
 - **O que o gerente pode:** assumir o gerente quando ele estiver livre; conversar e escrever, aceitar e devolver pedidos. Ele não abre o `/configurar`.
 - **Os campos:** o nome, o usuário, a senha duas vezes e "Lembrar neste computador", com "Criar a conta e entrar ›".
-- **O rodapé:** o convite vale até uma data e uma vez só; se o dono tirar o gerente, a conta para de entrar.
+- **O rodapé:** o convite vale até uma data e uma vez só; se o proprietário tirar o gerente, a conta para de entrar.
 - **O convite vencido ou usado:** no mesmo endereço, uma caixa amarela, com "Só assistir" e "Entrar".
 
 ## 6. O painel (`/configurar`)
 
 **A moldura:**
-- **O topo:** o dono (o retrato, o selo "dono"), com "Voltar ao escritório" e "Sair".
+- **O topo:** o proprietário (o retrato, o selo "proprietário"), com "Voltar ao escritório" e "Sair".
 - **A janela:** "Configurar · <nome do escritório>", de 1380 px.
-- **As abas, à esquerda:** O escritório, Os modelos, O orçamento, O elenco, O expediente, O código, O acesso e os usuários, O mundo. Embaixo delas, a legenda dos selos.
+- **As abas, à esquerda:** Escritório, Modelos, Orçamento, Elenco, Expediente, Código, Acesso e usuários, Mundo. Embaixo delas, a legenda dos selos.
 - **O rodapé:** conta as mudanças e diz o que acontece ao salvar, com Desfazer e Salvar.
 - **Os selos:** cada campo tem um selo de quando vale (§7).
 
@@ -321,9 +350,9 @@ Levar a memória e os pedidos é uma proposta: o kernel e a mente decidem se dá
 
 | Selo | O quê |
 |---|---|
-| `agora` | os nomes, as cores, os tetos, os horários, os feriados e os visitantes |
+| `agora` | os nomes, a vista, os tetos, o expediente, os feriados e os visitantes |
 | `reinicia` | os modelos e as chaves, as mãos, a porta e o repositório; uns 10 s, e o dev retoma de onde parou |
-| `mundo novo` | o elenco, o fuso e a semente; o mundo atual vai para o arquivo (como o 02 → 03, ADR-0093) |
+| `mundo novo` | o elenco e o fuso; o mundo atual vai para o arquivo (como o 02 → 03, ADR-0093) |
 
 ## 8. A rodada 2: a biblioteca de avatares (29/11)
 
