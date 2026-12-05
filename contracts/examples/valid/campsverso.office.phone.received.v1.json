@@ -1,0 +1,22 @@
+{
+  "specversion": "1.0",
+  "id": "01a12d2b-6c90-7a01-8b16-1a2b3c4d5e33",
+  "source": "/phone/office-campsverso-04",
+  "type": "campsverso.office.phone.received.v1",
+  "time": "2026-12-07T13:05:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts://events/office/phone.received.v1",
+  "worldid": "office-campsverso-04",
+  "cartridge": "office_campsverso",
+  "tick": 15600,
+  "simtime": "2026-12-07T10:05:00-03:00",
+  "seq": 8,
+  "actor": "system/phone",
+  "provenance": "real",
+  "visibility": "observer",
+  "data": {
+    "kind": "command",
+    "command": "quieto",
+    "hours": 2
+  }
+}

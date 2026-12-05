@@ -5,7 +5,7 @@ import keyword
 import re
 from collections import Counter
 from collections.abc import Iterator
-from typing import Any
+from typing import Any, cast
 
 from jsonschema import Draft202012Validator, SchemaError
 
@@ -84,6 +84,21 @@ def _check_file(f: SchemaFile, contracts: Contracts) -> list[Problem]:
     return problems
 
 
+def _producers_ok(value: object) -> bool:
+    """O produtor do tipo: um papel, ou a lista dos papéis que publicam o mesmo fato (o registro
+    das travas do M29, ADR-0098, sai do kernel, da central do telefone e da mente do dev)."""
+    if isinstance(value, str):
+        return value in PRODUCERS
+    if not isinstance(value, list):
+        return False
+    items = cast(list[object], value)
+    return (
+        len(items) >= 2
+        and len(set(map(str, items))) == len(items)
+        and all(isinstance(item, str) and item in PRODUCERS for item in items)
+    )
+
+
 def _check_type(f: SchemaFile, contracts: Contracts) -> list[Problem]:
     where = f.path.as_posix()
     problems: list[Problem] = []
@@ -109,9 +124,13 @@ def _check_type(f: SchemaFile, contracts: Contracts) -> list[Problem]:
         problems.append(
             Problem("visibility", f"{where}: comandos têm visibilidade observer (ADR-0013)")
         )
-    if f.content.get("x-producer") not in PRODUCERS:
+    if not _producers_ok(f.content.get("x-producer")):
         problems.append(
-            Problem("producer", f"{where}: x-producer precisa ser um de {sorted(PRODUCERS)}")
+            Problem(
+                "producer",
+                f"{where}: x-producer precisa ser um de {sorted(PRODUCERS)}, ou uma lista de dois "
+                "ou mais deles, sem repetir",
+            )
         )
     required: list[str] = f.content.get("required", [])
     if f.visibility == "agent" and "avatar_id" not in required:

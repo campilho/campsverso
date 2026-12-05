@@ -30,9 +30,10 @@ def test_catalogo_tem_77_eventos_e_11_comandos(contracts: catalog.Contracts) -> 
     (ADR-0096), e os três da mão levantada (ADR-0098), com o comando da resposta pelo telefone (o
     adendo da central), e a mão ligada (o gerente liga), e o freio das mentes, com o comando dele,
     e a visita aberta e fechada pelo telefone, com os dois comandos dela, e o recado, com o comando
-    dele (o passo 5 do M29)."""
+    dele (o passo 5 do M29), e a trava atingida e as mensagens mandada e recebida pela linha (o
+    passo 6)."""
     kinds = [f.kind for f in contracts.by_type.values()]
-    assert kinds.count("event") == 99
+    assert kinds.count("event") == 102
     assert kinds.count("command") == 18
 
 
@@ -102,3 +103,20 @@ def test_schema_fora_do_lugar_quebra_as_convencoes(contracts_copy: Path) -> None
     codes = {p.code for p in checks.check_conventions(catalog.load(contracts_copy))}
 
     assert {"schema_id", "type_name"} <= codes
+
+
+def test_o_produtor_e_um_papel_ou_uma_lista_de_papeis(contracts_copy: Path) -> None:
+    """O M29 (ADR-0098): o registro das travas sai de três processos, e o contrato diz os três."""
+    path = contracts_copy / "events" / "world" / "clock.paused.v1.schema.json"
+    schema = json.loads(path.read_text(encoding="utf-8"))
+    for producer, ok in (
+        (["kernel", "phone"], True),
+        (["kernel"], False),  # a lista tem pelo menos dois
+        (["kernel", "kernel"], False),
+        (["kernel", "alguem"], False),
+        ("alguem", False),
+    ):
+        schema["x-producer"] = producer
+        path.write_text(json.dumps(schema), encoding="utf-8")
+        codes = {p.code for p in checks.check_conventions(catalog.load(contracts_copy))}
+        assert ("producer" not in codes) is ok, producer

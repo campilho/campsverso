@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/phone.sent.v1",
+  "title": "OfficePhoneSentV1",
+  "description": "A central mandou uma mensagem ao celular do usuário (o M29, ADR-0098). Sem o texto: o tipo, a chave da mensagem no livro da linha e a conta do dia. Serve ao relatório das travas e ao resumo do dia. A visibilidade é observer: nenhuma mente o lê.",
+  "x-type": "campsverso.office.phone.sent.v1",
+  "x-visibility": "observer",
+  "x-producer": "phone",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind", "key", "today"],
+  "properties": {
+    "kind": {
+      "$ref": "contracts://common/defs.v1#/$defs/token",
+      "description": "`hand` (uma mão ligada), `reply` (a resposta a um comando ou um aviso) ou `alarm` (um alarme, fora da cota)."
+    },
+    "key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^\\S+$",
+      "description": "A chave da mensagem no livro da linha: a mão (`mao-004`), a resposta (`resposta:812`) ou o alarme (`teto:dia:12:20.0`). A mesma chave nunca sai duas vezes."
+    },
+    "hand_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "A mão, quando a mensagem é uma pergunta."
+    },
+    "attempts": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Em que tentativa ela saiu."
+    },
+    "today": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Quantas mensagens da cota já saíram no dia de São Paulo, contando esta; os alarmes não contam."
+    }
+  }
+}

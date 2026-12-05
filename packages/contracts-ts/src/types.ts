@@ -1709,6 +1709,33 @@ export interface OfficeLightSwitchedV1 {
   by?: EntityId;
 }
 /**
+ * Uma trava do escritório disparou (o M29, ADR-0098, decisão 7): um fato por disparo, para o relatório (`make travas`), a linha do dia no `/estado` e o alarme do fusível de respostas do dev. Sai de quem tem a trava: o kernel (a cota de mãos de cada dev e as travas do `/abrir`, junto da recusa), a central do telefone (a cota da linha, os fusíveis, as tentativas, o robô `telefone` e a conversa de fora) e a mente do dev (o fusível de respostas). Nunca leva o texto de ninguém: nem a pergunta, nem a mensagem barrada, nem o `chat_id` de fora. A visibilidade é observer: nenhuma mente o lê.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeLimitReachedV1".
+ */
+export interface OfficeLimitReachedV1 {
+  limit: Token;
+  who: EntityId;
+  outcome: Token;
+  /**
+   * O limite da trava, quando ela tem um número: 3 mãos por hora, 20 mensagens por dia, 6 mensagens em 10 minutos.
+   */
+  threshold?: number;
+  /**
+   * O valor que a atingiu: quantas já eram na janela da trava.
+   */
+  value?: number;
+  /**
+   * Do que se tratava, por um id: o pedido (`pedido-003`), a mão (`mao-004`) ou a chave da mensagem na linha (`resposta:812`).
+   */
+  about?: string;
+  /**
+   * O motivo em poucas palavras, sem o texto de ninguém: o que o robô `telefone` disse da mensagem, ou a falha da linha.
+   */
+  detail?: string;
+}
+/**
  * Um recado chegou pelo telefone (o M29, ADR-0098, decisão 8). É do gerente, que leva o telefone, e fica na conversa da tela como "Camps (telefone)" e na fila, até o gerente marcá-lo como lido. A visibilidade é observer, e não world: nenhuma mente acorda com um recado nem o lê (o plano do M29, §3).
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
@@ -1720,6 +1747,43 @@ export interface OfficePhoneNotedV1 {
    * O recado.
    */
   text: string;
+}
+/**
+ * A central recebeu uma mensagem da conversa pareada (o M29, ADR-0098). Sem o texto: o tipo, o comando, a mão respondida e as horas do `/quieto`. O que vem de outra conversa não vira este fato: vira a trava `linha_estranho`. Serve ao relatório das travas (quando o usuário puxou o freio) e ao resumo do dia. A visibilidade é observer: nenhuma mente o lê.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficePhoneReceivedV1".
+ */
+export interface OfficePhoneReceivedV1 {
+  kind: Token;
+  command?: Token;
+  hand_id?: EntityId;
+  /**
+   * As horas do `/quieto`; 0 acaba o silêncio.
+   */
+  hours?: number;
+}
+/**
+ * A central mandou uma mensagem ao celular do usuário (o M29, ADR-0098). Sem o texto: o tipo, a chave da mensagem no livro da linha e a conta do dia. Serve ao relatório das travas e ao resumo do dia. A visibilidade é observer: nenhuma mente o lê.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficePhoneSentV1".
+ */
+export interface OfficePhoneSentV1 {
+  kind: Token;
+  /**
+   * A chave da mensagem no livro da linha: a mão (`mao-004`), a resposta (`resposta:812`) ou o alarme (`teto:dia:12:20.0`). A mesma chave nunca sai duas vezes.
+   */
+  key: string;
+  hand_id?: EntityId;
+  /**
+   * Em que tentativa ela saiu.
+   */
+  attempts?: number;
+  /**
+   * Quantas mensagens da cota já saíram no dia de São Paulo, contando esta; os alarmes não contam.
+   */
+  today: number;
 }
 /**
  * A convocação de um dev acabou (a parte 5 do M25): ele sai pela porta, se estava lá, e o vigia volta.

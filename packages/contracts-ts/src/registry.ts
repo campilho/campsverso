@@ -360,11 +360,29 @@ export const CONTRACT_TYPES = {
     producer: "kernel",
     dataschema: "contracts://events/office/light.switched.v1",
   },
+  "campsverso.office.limit.reached.v1": {
+    kind: "event",
+    visibility: "observer",
+    producer: "kernel|phone|controller",
+    dataschema: "contracts://events/office/limit.reached.v1",
+  },
   "campsverso.office.phone.noted.v1": {
     kind: "event",
     visibility: "observer",
     producer: "kernel",
     dataschema: "contracts://events/office/phone.noted.v1",
+  },
+  "campsverso.office.phone.received.v1": {
+    kind: "event",
+    visibility: "observer",
+    producer: "phone",
+    dataschema: "contracts://events/office/phone.received.v1",
+  },
+  "campsverso.office.phone.sent.v1": {
+    kind: "event",
+    visibility: "observer",
+    producer: "phone",
+    dataschema: "contracts://events/office/phone.sent.v1",
   },
   "campsverso.office.staff.dismissed.v1": {
     kind: "event",
@@ -777,7 +795,10 @@ export interface PayloadByType {
   "campsverso.office.hand.phoned.v1": T.OfficeHandPhonedV1;
   "campsverso.office.hand.raised.v1": T.OfficeHandRaisedV1;
   "campsverso.office.light.switched.v1": T.OfficeLightSwitchedV1;
+  "campsverso.office.limit.reached.v1": T.OfficeLimitReachedV1;
   "campsverso.office.phone.noted.v1": T.OfficePhoneNotedV1;
+  "campsverso.office.phone.received.v1": T.OfficePhoneReceivedV1;
+  "campsverso.office.phone.sent.v1": T.OfficePhoneSentV1;
   "campsverso.office.staff.dismissed.v1": T.OfficeStaffDismissedV1;
   "campsverso.office.staff.summoned.v1": T.OfficeStaffSummonedV1;
   "campsverso.office.ticket.accepted.v1": T.OfficeTicketAcceptedV1;

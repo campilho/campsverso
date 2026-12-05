@@ -664,6 +664,17 @@ channels:
     messages:
       OfficeLightSwitchedV1:
         $ref: '#/components/messages/OfficeLightSwitchedV1'
+  OfficeLimitReachedV1:
+    address: campsverso.{worldid}.observer.office.limit.reached.v1
+    title: campsverso.office.limit.reached.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OfficeLimitReachedV1:
+        $ref: '#/components/messages/OfficeLimitReachedV1'
   OfficePhoneNotedV1:
     address: campsverso.{worldid}.observer.office.phone.noted.v1
     title: campsverso.office.phone.noted.v1
@@ -675,6 +686,28 @@ channels:
     messages:
       OfficePhoneNotedV1:
         $ref: '#/components/messages/OfficePhoneNotedV1'
+  OfficePhoneReceivedV1:
+    address: campsverso.{worldid}.observer.office.phone.received.v1
+    title: campsverso.office.phone.received.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OfficePhoneReceivedV1:
+        $ref: '#/components/messages/OfficePhoneReceivedV1'
+  OfficePhoneSentV1:
+    address: campsverso.{worldid}.observer.office.phone.sent.v1
+    title: campsverso.office.phone.sent.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OfficePhoneSentV1:
+        $ref: '#/components/messages/OfficePhoneSentV1'
   OfficeStaffDismissedV1:
     address: campsverso.{worldid}.world.office.staff.dismissed.v1
     title: campsverso.office.staff.dismissed.v1
@@ -1769,6 +1802,16 @@ operations:
     messages:
     - $ref: '#/channels/OfficeLightSwitchedV1/messages/OfficeLightSwitchedV1'
     x-producer: kernel
+  sendOfficeLimitReachedV1:
+    action: send
+    channel:
+      $ref: '#/channels/OfficeLimitReachedV1'
+    messages:
+    - $ref: '#/channels/OfficeLimitReachedV1/messages/OfficeLimitReachedV1'
+    x-producer:
+    - kernel
+    - phone
+    - controller
   sendOfficePhoneNotedV1:
     action: send
     channel:
@@ -1776,6 +1819,20 @@ operations:
     messages:
     - $ref: '#/channels/OfficePhoneNotedV1/messages/OfficePhoneNotedV1'
     x-producer: kernel
+  sendOfficePhoneReceivedV1:
+    action: send
+    channel:
+      $ref: '#/channels/OfficePhoneReceivedV1'
+    messages:
+    - $ref: '#/channels/OfficePhoneReceivedV1/messages/OfficePhoneReceivedV1'
+    x-producer: phone
+  sendOfficePhoneSentV1:
+    action: send
+    channel:
+      $ref: '#/channels/OfficePhoneSentV1'
+    messages:
+    - $ref: '#/channels/OfficePhoneSentV1/messages/OfficePhoneSentV1'
+    x-producer: phone
   sendOfficeStaffDismissedV1:
     action: send
     channel:
@@ -4715,6 +4772,60 @@ components:
         by:
           $ref: '#/components/schemas/EntityId'
           description: Quem mexeu no interruptor; sem `by`, foi o temporizador do prédio.
+    OfficeLimitReachedV1:
+      title: OfficeLimitReachedV1
+      description: 'Uma trava do escritório disparou (o M29, ADR-0098, decisão 7): um fato por disparo,
+        para o relatório (`make travas`), a linha do dia no `/estado` e o alarme do fusível de respostas
+        do dev. Sai de quem tem a trava: o kernel (a cota de mãos de cada dev e as travas do `/abrir`,
+        junto da recusa), a central do telefone (a cota da linha, os fusíveis, as tentativas, o robô `telefone`
+        e a conversa de fora) e a mente do dev (o fusível de respostas). Nunca leva o texto de ninguém:
+        nem a pergunta, nem a mensagem barrada, nem o `chat_id` de fora. A visibilidade é observer: nenhuma
+        mente o lê.'
+      type: object
+      additionalProperties: false
+      required:
+      - limit
+      - who
+      - outcome
+      properties:
+        limit:
+          $ref: '#/components/schemas/Token'
+          description: 'Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`,
+            `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida`
+            e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo`
+            (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada)
+            e `respostas_dev` (o fusível de respostas do dev).'
+        who:
+          $ref: '#/components/schemas/EntityId'
+          description: 'Quem a atingiu: o dev (`tiago`), a linha (`linha`) ou o usuário pelo telefone
+            (`telefone`).'
+        outcome:
+          $ref: '#/components/schemas/Token'
+          description: 'O que aconteceu depois: `recusou` (o kernel recusou o pedido), `largou` (a mensagem
+            não saiu), `abriu` e `fechou` (o fusível; fecha só pelo `/religar`), `barrou` (o robô), `ignorou`
+            (a conversa de fora) ou `rotina` (a rotina responde no lugar do modelo).'
+        threshold:
+          type: integer
+          minimum: 0
+          description: 'O limite da trava, quando ela tem um número: 3 mãos por hora, 20 mensagens por
+            dia, 6 mensagens em 10 minutos.'
+        value:
+          type: integer
+          minimum: 0
+          description: 'O valor que a atingiu: quantas já eram na janela da trava.'
+        about:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: ^\S+$
+          description: 'Do que se tratava, por um id: o pedido (`pedido-003`), a mão (`mao-004`) ou a
+            chave da mensagem na linha (`resposta:812`).'
+        detail:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 'O motivo em poucas palavras, sem o texto de ninguém: o que o robô `telefone` disse
+            da mensagem, ou a falha da linha.'
     OfficePhoneNotedV1:
       title: OfficePhoneNotedV1
       description: 'Um recado chegou pelo telefone (o M29, ADR-0098, decisão 8). É do gerente, que leva
@@ -4735,6 +4846,69 @@ components:
           minLength: 1
           maxLength: 1000
           description: O recado.
+    OfficePhoneReceivedV1:
+      title: OfficePhoneReceivedV1
+      description: 'A central recebeu uma mensagem da conversa pareada (o M29, ADR-0098). Sem o texto:
+        o tipo, o comando, a mão respondida e as horas do `/quieto`. O que vem de outra conversa não vira
+        este fato: vira a trava `linha_estranho`. Serve ao relatório das travas (quando o usuário puxou
+        o freio) e ao resumo do dia. A visibilidade é observer: nenhuma mente o lê.'
+      type: object
+      additionalProperties: false
+      required:
+      - kind
+      properties:
+        kind:
+          $ref: '#/components/schemas/Token'
+          description: '`command` (um comando com barra), `button` (o toque num botão de uma pergunta),
+            `answer` (a resposta que cita uma pergunta), `note` (um recado) ou `other` (uma figurinha,
+            uma foto, uma mensagem editada).'
+        command:
+          $ref: '#/components/schemas/Token'
+          description: 'O comando, sem a barra: `estado`, `parar`, `religar`, `quieto`, `abrir`, `fechar`
+            ou `ajuda`.'
+        hand_id:
+          $ref: '#/components/schemas/EntityId'
+          description: A mão respondida, pelo botão ou citando a pergunta.
+        hours:
+          type: number
+          minimum: 0
+          maximum: 24
+          description: As horas do `/quieto`; 0 acaba o silêncio.
+    OfficePhoneSentV1:
+      title: OfficePhoneSentV1
+      description: 'A central mandou uma mensagem ao celular do usuário (o M29, ADR-0098). Sem o texto:
+        o tipo, a chave da mensagem no livro da linha e a conta do dia. Serve ao relatório das travas
+        e ao resumo do dia. A visibilidade é observer: nenhuma mente o lê.'
+      type: object
+      additionalProperties: false
+      required:
+      - kind
+      - key
+      - today
+      properties:
+        kind:
+          $ref: '#/components/schemas/Token'
+          description: '`hand` (uma mão ligada), `reply` (a resposta a um comando ou um aviso) ou `alarm`
+            (um alarme, fora da cota).'
+        key:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: ^\S+$
+          description: 'A chave da mensagem no livro da linha: a mão (`mao-004`), a resposta (`resposta:812`)
+            ou o alarme (`teto:dia:12:20.0`). A mesma chave nunca sai duas vezes.'
+        hand_id:
+          $ref: '#/components/schemas/EntityId'
+          description: A mão, quando a mensagem é uma pergunta.
+        attempts:
+          type: integer
+          minimum: 1
+          description: Em que tentativa ela saiu.
+        today:
+          type: integer
+          minimum: 0
+          description: Quantas mensagens da cota já saíram no dia de São Paulo, contando esta; os alarmes
+            não contam.
     OfficeStaffDismissedV1:
       title: OfficeStaffDismissedV1
       description: 'A convocação de um dev acabou (a parte 5 do M25): ele sai pela porta, se estava lá,
@@ -8410,6 +8584,24 @@ components:
         $ref: '#/components/schemas/OfficeLightSwitchedV1'
       x-visibility: world
       x-producer: kernel
+    OfficeLimitReachedV1:
+      name: campsverso.office.limit.reached.v1
+      title: OfficeLimitReachedV1
+      summary: 'Uma trava do escritório disparou (o M29, ADR-0098, decisão 7): um fato por disparo, para
+        o relatório (`make travas`), a linha do dia no `/estado` e o alarme do fusível de respostas do
+        dev. Sai de quem tem a trava: o kernel (a cota de mãos de cada dev e as travas do `/abrir`, junto
+        da recusa), a central do telefone (a cota da linha, os fusíveis, as tentativas, o robô `telefone`
+        e a conversa de fora) e a mente do dev (o fusível de respostas). Nunca leva o texto de ninguém:
+        nem a pergunta, nem a mensagem barrada, nem o `chat_id` de fora. A visibilidade é observer: nenhuma
+        mente o lê.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OfficeLimitReachedV1'
+      x-visibility: observer
+      x-producer:
+      - kernel
+      - phone
+      - controller
     OfficePhoneNotedV1:
       name: campsverso.office.phone.noted.v1
       title: OfficePhoneNotedV1
@@ -8422,6 +8614,29 @@ components:
         $ref: '#/components/schemas/OfficePhoneNotedV1'
       x-visibility: observer
       x-producer: kernel
+    OfficePhoneReceivedV1:
+      name: campsverso.office.phone.received.v1
+      title: OfficePhoneReceivedV1
+      summary: 'A central recebeu uma mensagem da conversa pareada (o M29, ADR-0098). Sem o texto: o tipo,
+        o comando, a mão respondida e as horas do `/quieto`. O que vem de outra conversa não vira este
+        fato: vira a trava `linha_estranho`. Serve ao relatório das travas (quando o usuário puxou o freio)
+        e ao resumo do dia. A visibilidade é observer: nenhuma mente o lê.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OfficePhoneReceivedV1'
+      x-visibility: observer
+      x-producer: phone
+    OfficePhoneSentV1:
+      name: campsverso.office.phone.sent.v1
+      title: OfficePhoneSentV1
+      summary: 'A central mandou uma mensagem ao celular do usuário (o M29, ADR-0098). Sem o texto: o
+        tipo, a chave da mensagem no livro da linha e a conta do dia. Serve ao relatório das travas e
+        ao resumo do dia. A visibilidade é observer: nenhuma mente o lê.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OfficePhoneSentV1'
+      x-visibility: observer
+      x-producer: phone
     OfficeStaffDismissedV1:
       name: campsverso.office.staff.dismissed.v1
       title: OfficeStaffDismissedV1

@@ -2401,6 +2401,44 @@ class OfficeLightSwitchedV1(BaseModel):
     """
 
 
+class OfficeLimitReachedV1(BaseModel):
+    """
+    Uma trava do escritório disparou (o M29, ADR-0098, decisão 7): um fato por disparo, para o relatório (`make travas`), a linha do dia no `/estado` e o alarme do fusível de respostas do dev. Sai de quem tem a trava: o kernel (a cota de mãos de cada dev e as travas do `/abrir`, junto da recusa), a central do telefone (a cota da linha, os fusíveis, as tentativas, o robô `telefone` e a conversa de fora) e a mente do dev (o fusível de respostas). Nunca leva o texto de ninguém: nem a pergunta, nem a mensagem barrada, nem o `chat_id` de fora. A visibilidade é observer: nenhuma mente o lê.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    limit: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
+    """
+    Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`, `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida` e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo` (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada) e `respostas_dev` (o fusível de respostas do dev).
+    """
+    who: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
+    """
+    Quem a atingiu: o dev (`tiago`), a linha (`linha`) ou o usuário pelo telefone (`telefone`).
+    """
+    outcome: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
+    """
+    O que aconteceu depois: `recusou` (o kernel recusou o pedido), `largou` (a mensagem não saiu), `abriu` e `fechou` (o fusível; fecha só pelo `/religar`), `barrou` (o robô), `ignorou` (a conversa de fora) ou `rotina` (a rotina responde no lugar do modelo).
+    """
+    threshold: Annotated[int | None, Field(ge=0)] = None
+    """
+    O limite da trava, quando ela tem um número: 3 mãos por hora, 20 mensagens por dia, 6 mensagens em 10 minutos.
+    """
+    value: Annotated[int | None, Field(ge=0)] = None
+    """
+    O valor que a atingiu: quantas já eram na janela da trava.
+    """
+    about: Annotated[str | None, Field(max_length=200, min_length=1, pattern="^\\S+$")] = None
+    """
+    Do que se tratava, por um id: o pedido (`pedido-003`), a mão (`mao-004`) ou a chave da mensagem na linha (`resposta:812`).
+    """
+    detail: Annotated[str | None, Field(max_length=200, min_length=1)] = None
+    """
+    O motivo em poucas palavras, sem o texto de ninguém: o que o robô `telefone` disse da mensagem, ou a falha da linha.
+    """
+
+
 class OfficePhoneNotedV1(BaseModel):
     """
     Um recado chegou pelo telefone (o M29, ADR-0098, decisão 8). É do gerente, que leva o telefone, e fica na conversa da tela como "Camps (telefone)" e na fila, até o gerente marcá-lo como lido. A visibilidade é observer, e não world: nenhuma mente acorda com um recado nem o lê (o plano do M29, §3).
@@ -2416,6 +2454,70 @@ class OfficePhoneNotedV1(BaseModel):
     text: Annotated[str, Field(max_length=1000, min_length=1)]
     """
     O recado.
+    """
+
+
+class OfficePhoneReceivedV1(BaseModel):
+    """
+    A central recebeu uma mensagem da conversa pareada (o M29, ADR-0098). Sem o texto: o tipo, o comando, a mão respondida e as horas do `/quieto`. O que vem de outra conversa não vira este fato: vira a trava `linha_estranho`. Serve ao relatório das travas (quando o usuário puxou o freio) e ao resumo do dia. A visibilidade é observer: nenhuma mente o lê.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    kind: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
+    """
+    `command` (um comando com barra), `button` (o toque num botão de uma pergunta), `answer` (a resposta que cita uma pergunta), `note` (um recado) ou `other` (uma figurinha, uma foto, uma mensagem editada).
+    """
+    command: Annotated[
+        str | None, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")
+    ] = None
+    """
+    O comando, sem a barra: `estado`, `parar`, `religar`, `quieto`, `abrir`, `fechar` ou `ajuda`.
+    """
+    hand_id: Annotated[
+        str | None,
+        Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId"),
+    ] = None
+    """
+    A mão respondida, pelo botão ou citando a pergunta.
+    """
+    hours: Annotated[float | None, Field(ge=0.0, le=24.0)] = None
+    """
+    As horas do `/quieto`; 0 acaba o silêncio.
+    """
+
+
+class OfficePhoneSentV1(BaseModel):
+    """
+    A central mandou uma mensagem ao celular do usuário (o M29, ADR-0098). Sem o texto: o tipo, a chave da mensagem no livro da linha e a conta do dia. Serve ao relatório das travas e ao resumo do dia. A visibilidade é observer: nenhuma mente o lê.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    kind: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
+    """
+    `hand` (uma mão ligada), `reply` (a resposta a um comando ou um aviso) ou `alarm` (um alarme, fora da cota).
+    """
+    key: Annotated[str, Field(max_length=200, min_length=1, pattern="^\\S+$")]
+    """
+    A chave da mensagem no livro da linha: a mão (`mao-004`), a resposta (`resposta:812`) ou o alarme (`teto:dia:12:20.0`). A mesma chave nunca sai duas vezes.
+    """
+    hand_id: Annotated[
+        str | None,
+        Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId"),
+    ] = None
+    """
+    A mão, quando a mensagem é uma pergunta.
+    """
+    attempts: Annotated[int | None, Field(ge=1)] = None
+    """
+    Em que tentativa ela saiu.
+    """
+    today: Annotated[int, Field(ge=0)]
+    """
+    Quantas mensagens da cota já saíram no dia de São Paulo, contando esta; os alarmes não contam.
     """
 
 

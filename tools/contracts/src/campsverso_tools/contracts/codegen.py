@@ -14,8 +14,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import yaml
 
@@ -136,10 +137,23 @@ def _type_files(contracts: Contracts) -> list[SchemaFile]:
     return sorted(contracts.by_type.values(), key=lambda f: str(f.event_type))
 
 
+def producer_of(content: Mapping[str, Any]) -> str:
+    """O produtor do tipo como texto: um papel, ou os papéis de uma lista separados por `|`."""
+    value = content.get("x-producer", "kernel")
+    return "|".join(cast(list[str], value)) if isinstance(value, list) else str(value)
+
+
+def _producers(content: Mapping[str, Any]) -> Any:
+    """O produtor para o AsyncAPI: o papel, ou uma cópia da lista (a mesma lista na mensagem e na
+    operação viraria uma âncora do YAML)."""
+    value = content.get("x-producer", "kernel")
+    return list(cast(list[str], value)) if isinstance(value, list) else value
+
+
 def _registry(contracts: Contracts) -> str:
     entries = "\n".join(
         f"        ContractType({f.event_type!r}, {f.kind!r}, {f.visibility!r}, "
-        f"{f.content['x-producer']!r}, {f.schema_id!r}, models.{f.title}),"
+        f"{producer_of(f.content)!r}, {f.schema_id!r}, models.{f.title}),"
         for f in _type_files(contracts)
     )
     return f'''"""{HEADER}
@@ -248,13 +262,13 @@ def _asyncapi(contracts: Contracts) -> str:
             "contentType": "application/json",
             "payload": {"$ref": f"#/components/schemas/{title}"},
             "x-visibility": f.visibility,
-            "x-producer": f.content["x-producer"],
+            "x-producer": _producers(f.content),
         }
         operations[f"send{title}"] = {
             "action": "send",
             "channel": {"$ref": f"#/channels/{title}"},
             "messages": [{"$ref": f"#/channels/{title}/messages/{title}"}],
-            "x-producer": f.content["x-producer"],
+            "x-producer": _producers(f.content),
         }
     _realtime(contracts, channels, operations, messages)
     _live(contracts, channels, operations, messages)
@@ -357,13 +371,13 @@ def _live(
             "summary": f.content.get("description", ""),
             "contentType": "application/json",
             "payload": {"$ref": f"#/components/schemas/{f.title}"},
-            "x-producer": f.content.get("x-producer", "kernel"),
+            "x-producer": _producers(f.content),
         }
         operations[f"send{f.title}"] = {
             "action": "send",
             "channel": {"$ref": f"#/channels/{f.title}"},
             "messages": [{"$ref": f"#/channels/{f.title}/messages/{f.title}"}],
-            "x-producer": f.content.get("x-producer", "kernel"),
+            "x-producer": _producers(f.content),
         }
 
 

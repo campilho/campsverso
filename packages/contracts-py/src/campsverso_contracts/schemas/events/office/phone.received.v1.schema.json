@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/phone.received.v1",
+  "title": "OfficePhoneReceivedV1",
+  "description": "A central recebeu uma mensagem da conversa pareada (o M29, ADR-0098). Sem o texto: o tipo, o comando, a mão respondida e as horas do `/quieto`. O que vem de outra conversa não vira este fato: vira a trava `linha_estranho`. Serve ao relatório das travas (quando o usuário puxou o freio) e ao resumo do dia. A visibilidade é observer: nenhuma mente o lê.",
+  "x-type": "campsverso.office.phone.received.v1",
+  "x-visibility": "observer",
+  "x-producer": "phone",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind"],
+  "properties": {
+    "kind": {
+      "$ref": "contracts://common/defs.v1#/$defs/token",
+      "description": "`command` (um comando com barra), `button` (o toque num botão de uma pergunta), `answer` (a resposta que cita uma pergunta), `note` (um recado) ou `other` (uma figurinha, uma foto, uma mensagem editada)."
+    },
+    "command": {
+      "$ref": "contracts://common/defs.v1#/$defs/token",
+      "description": "O comando, sem a barra: `estado`, `parar`, `religar`, `quieto`, `abrir`, `fechar` ou `ajuda`."
+    },
+    "hand_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "A mão respondida, pelo botão ou citando a pergunta."
+    },
+    "hours": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 24,
+      "description": "As horas do `/quieto`; 0 acaba o silêncio."
+    }
+  }
+}

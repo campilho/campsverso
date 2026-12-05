@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/limit.reached.v1",
+  "title": "OfficeLimitReachedV1",
+  "description": "Uma trava do escritório disparou (o M29, ADR-0098, decisão 7): um fato por disparo, para o relatório (`make travas`), a linha do dia no `/estado` e o alarme do fusível de respostas do dev. Sai de quem tem a trava: o kernel (a cota de mãos de cada dev e as travas do `/abrir`, junto da recusa), a central do telefone (a cota da linha, os fusíveis, as tentativas, o robô `telefone` e a conversa de fora) e a mente do dev (o fusível de respostas). Nunca leva o texto de ninguém: nem a pergunta, nem a mensagem barrada, nem o `chat_id` de fora. A visibilidade é observer: nenhuma mente o lê.",
+  "x-type": "campsverso.office.limit.reached.v1",
+  "x-visibility": "observer",
+  "x-producer": ["kernel", "phone", "controller"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["limit", "who", "outcome"],
+  "properties": {
+    "limit": {
+      "$ref": "contracts://common/defs.v1#/$defs/token",
+      "description": "Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`, `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida` e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo` (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada) e `respostas_dev` (o fusível de respostas do dev)."
+    },
+    "who": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "Quem a atingiu: o dev (`tiago`), a linha (`linha`) ou o usuário pelo telefone (`telefone`)."
+    },
+    "outcome": {
+      "$ref": "contracts://common/defs.v1#/$defs/token",
+      "description": "O que aconteceu depois: `recusou` (o kernel recusou o pedido), `largou` (a mensagem não saiu), `abriu` e `fechou` (o fusível; fecha só pelo `/religar`), `barrou` (o robô), `ignorou` (a conversa de fora) ou `rotina` (a rotina responde no lugar do modelo)."
+    },
+    "threshold": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "O limite da trava, quando ela tem um número: 3 mãos por hora, 20 mensagens por dia, 6 mensagens em 10 minutos."
+    },
+    "value": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "O valor que a atingiu: quantas já eram na janela da trava."
+    },
+    "about": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^\\S+$",
+      "description": "Do que se tratava, por um id: o pedido (`pedido-003`), a mão (`mao-004`) ou a chave da mensagem na linha (`resposta:812`)."
+    },
+    "detail": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "O motivo em poucas palavras, sem o texto de ninguém: o que o robô `telefone` disse da mensagem, ou a falha da linha."
+    }
+  }
+}

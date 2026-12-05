@@ -54,6 +54,11 @@ export function loadSchemas(contractsDir: string = CONTRACTS_DIR): SchemaFile[] 
   return files;
 }
 
+/** O produtor do tipo como texto: um papel, ou os papéis de uma lista separados por `|`. */
+export function producerOf(value: unknown): string {
+  return Array.isArray(value) ? value.map(String).join("|") : String(value);
+}
+
 export function typeInfos(schemas: SchemaFile[]): TypeInfo[] {
   return schemas
     .filter((s) => typeof s.content["x-type"] === "string")
@@ -62,7 +67,7 @@ export function typeInfos(schemas: SchemaFile[]): TypeInfo[] {
       kind: s.path.startsWith("commands/") ? ("command" as const) : ("event" as const),
       title: String(s.content.title),
       visibility: String(s.content["x-visibility"]),
-      producer: String(s.content["x-producer"]),
+      producer: producerOf(s.content["x-producer"]),
       dataschema: String(s.content.$id),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -83,9 +88,11 @@ export class EventValidator {
   constructor(schemas: SchemaFile[] = loadSchemas()) {
     const ajv = new Ajv2020({ allErrors: true, strict: true, allowUnionTypes: true });
     addFormats(ajv);
-    for (const keyword of ["x-type", "x-visibility", "x-producer", "x-message"]) {
+    for (const keyword of ["x-type", "x-visibility", "x-message"]) {
       ajv.addKeyword({ keyword, schemaType: "string" });
     }
+    // O produtor: um papel, ou a lista dos papéis que publicam o mesmo fato (o M29, ADR-0098).
+    ajv.addKeyword({ keyword: "x-producer", schemaType: ["string", "array"] });
     for (const schema of schemas) {
       ajv.addSchema(schema.content);
     }
