@@ -140,7 +140,7 @@ Fora do papel, a ação é recusada (`not_allowed`); longe do lugar, `not_adjace
 
 ## 7. Os eventos
 
-`campsverso.office.ticket.created.v1`, `taken`, `delivered`, `accepted` e `returned`, a luz (`campsverso.office.light.switched.v1`, com quem mexeu ou, sem `by`, o temporizador; ADR-0088), mais a fala (`campsverso.avatar.spoke.v1`) e a entrada e a saída de cada um (`avatar.entered` e `avatar.left`, com os motivos `expediente`, `plantao`, `possessed`, `released`, `convocacao` e `telefone`, o do telefonista; `almoco` só quando o almoço é na rua). O telefone (ADR-0098): a mão (`office.hand.raised`, `answered`, `expired` e `phoned`), a visita (`office.visit.opened.v1`, com a abertura do dia, e `office.visit.closed.v1`, com o motivo `fechado`, `dispensado`, `teto`, `janela` ou `expediente`) e o recado (`office.phone.noted.v1`, `observer`: nenhuma mente o lê, e a tela do gerente o mostra, com um "Lido" que fica no navegador). Falar com alguém (`say` com `to`) interrompe a ação dele, que decide de novo (`action_interrupted`; ADR-0080).
+`campsverso.office.ticket.created.v1`, `taken`, `delivered`, `accepted` e `returned`, a luz (`campsverso.office.light.switched.v1`, com quem mexeu ou, sem `by`, o temporizador; ADR-0088), mais a fala (`campsverso.avatar.spoke.v1`) e a entrada e a saída de cada um (`avatar.entered` e `avatar.left`, com os motivos `expediente`, `plantao`, `possessed`, `released`, `convocacao` e `telefone`, o do telefonista; `almoco` só quando o almoço é na rua). O telefone (ADR-0098): a mão (`office.hand.raised`, `answered`, `expired` e `phoned`), a visita (`office.visit.opened.v1`, com a abertura do dia, e `office.visit.closed.v1`, com o motivo `fechado`, `dispensado`, `teto`, `janela` ou `expediente`) e o recado (`office.phone.noted.v1`, `observer`: nenhuma mente o lê, e a tela do gerente o mostra, com um "Lido" que fica no navegador). As travas (ADR-0098, o adendo do registro): cada trava atingida vira o `office.limit.reached.v1`, em `observer`, do kernel (as cotas da mão e do `/abrir`, junto da recusa), da central da linha ou da mente do dev (o fusível de respostas), e a central registra o que sai e o que chega pela linha, sem o texto (`office.phone.sent.v1` e `office.phone.received.v1`); o `make travas` os lê do arquivo. Falar com alguém (`say` com `to`) interrompe a ação dele, que decide de novo (`action_interrupted`; ADR-0080).
 
 ## 8. Os scripts
 
@@ -156,7 +156,9 @@ Fora do papel, a ação é recusada (`not_allowed`); longe do lugar, `not_adjace
 - **O gerente-script** (só nos testes e no soak):
   - escreve três pedidos por dia, às 09:30, 10:30 e 14:00;
   - cumprimenta o dev;
-  - aceita os entregues e devolve um de cada três, na primeira entrega.
+  - aceita os entregues e devolve um de cada três, na primeira entrega;
+  - com `phones` (o teste do laço e o soak com a linha, `escritorio_linha`; ADR-0098), leva cada mão aberta ao telefone antes de tudo, como o telefonista; no soak, cada pedido do roteiro ganha uma pergunta.
+- **O dev do teste do laço** (ADR-0098): o dev-script com `asks_again` pergunta de novo a cada resposta, até a cota da hora o recusar.
 
 ## 9. As mãos do dev
 

@@ -177,3 +177,40 @@ A resposta a uma mão e o recado só voltam ao celular quando o kernel os recusa
 **O recado é `observer`.** O texto sem barra que não cita uma pergunta vira o `cmd.office.phone.note.v1`, e o kernel publica o `office.phone.noted.v1`, em `observer`, para nenhuma mente o ler. O gateway o deixa chegar à visão do jogador, como os fatos da oficina. A tela o mostra na conversa e num cartão no painel das mãos, com um "Lido" que fica no navegador, fora do estado do mundo.
 
 **O computador do dev muda só no hash.** A central passou a depender da projeção comum, e o `uv.lock` ganhou uma aresta. O Dockerfile gerado da receita leva o hash do `uv.lock`, então a imagem é a mesma receita com outra tag.
+
+## Adendo (5/dez): o registro das travas
+
+O passo 6 do plano (o registro das travas, o `make travas`, o teste do laço e o soak com a linha) acertou oito pontos.
+
+**Um fato com três produtores.** A trava atingida (`office.limit.reached.v1`, `observer`) nasce em três lugares: no kernel (as cotas da mão e as do `/abrir`), na central (as da linha) e na mente do dev (o fusível de respostas). O `x-producer` de um contrato passa a aceitar uma lista de papéis, sem repetição; o registro gerado escreve `kernel|phone|controller`, e o AsyncAPI copia a lista. A alternativa, mandar tudo ao kernel por um comando, faria do kernel o escrivão do que não é do mundo, e o fusível da mente esperaria por ele.
+
+**A recusa leva o registro.** A `Rejection` da cartridge-api ganha `records`, os fatos que a recusa deixa. O kernel os publica logo depois do `action.rejected.v1` ou do `world.command.rejected.v1`, com a mesma causa e a mesma correlação. O `World.record` só aceita um tipo `observer` da cadeia de domínios do cartucho. A ação continua conferindo antes de mudar: a recusa não muda o estado do mundo, e o registro não é visto por nenhuma mente.
+
+**Os nomes das travas e o que aconteceu** (`limit` e `outcome`):
+- no kernel, `recusou`:
+  - `mao_por_hora` e `mao_por_dia`, de quem é o dev e sobre o pedido;
+  - `abrir_uma_por_vez`, `abrir_janela` e `abrir_por_dia`, de quem é o `telefone`;
+- na central, de quem é a `linha`:
+  - `linha_cota` e `linha_tentativas`, `largou`;
+  - `linha_robo`, `barrou`, com o motivo do robô e nunca o texto barrado;
+  - `linha_estranho`, `ignorou`, no máximo um a cada 10 minutos e sem o `chat_id` de fora;
+  - `fusivel_saida` e `fusivel_entrada`, `abriu`, e `fechou` no `/religar`. O fato `phone.fuse` que o plano previa ficou dentro deste;
+- na mente, `respostas_dev`, `rotina`, na primeira vez que o fusível de respostas dispara na hora.
+
+O fato leva, quando há, o limite (`threshold`), o valor que o atingiu (`value`), sobre o quê (`about`: o pedido, a mão ou a chave da mensagem) e um detalhe de até 200 caracteres.
+
+**O que sai e o que chega vira fato, sem o texto.** São o `office.phone.sent.v1` (a mão, a resposta ou o alarme, com a chave, as tentativas e a conta do dia) e o `office.phone.received.v1` (o comando, o botão, a resposta citando, o recado ou outra coisa, com o nome do comando, a mão e as horas do `/quieto`), os dois em `observer` e da central. O `make travas` tira deles a conta da linha e os freios.
+
+**A central conta as travas do dia.** Ela lê o `office.limit.reached` de todos, com um consumidor durável em `observer` filtrado nesse tipo, e conta por trava e por quem, no dia do mundo. O `fechou` não conta como disparo. A conta vai ao `/estado` ("Travas atingidas hoje:") e fica em `travas.json`, para uma subida. O fusível de respostas de um dev vira alarme no celular, mas só depois de a central alcançar o stream, para uma subida não repetir alarme velho. O `nats.conf` dá à central e à mente só os assuntos que cada uma publica.
+
+**O `make travas` lê o arquivo do mundo.** Por dia, cada trava sai com quantas vezes disparou, a primeira e a última hora, quem e o que aconteceu. Junto vêm os tetos da guarda (`ops.budget.exceeded`, como `teto_do_dia`, `teto_do_pedido` e `teto_total`), os freios (o `ops.minds.switched` e o `/quieto`) e a conta da linha. A hora é a do mundo; um fato sem ela fica na hora de São Paulo. `DE=` e `ATE=` limitam o período, e nenhum modelo é chamado. No arquivo do mundo 03, o relatório acha o 24/nov: o teto total, três vezes, às 17:59.
+
+**O teste do laço roda em memória.** O Pipeline e a central de verdade usam o Telegram falso, e o relógio da central anda com o do mundo, de minuto em minuto. Num NATS com processos, o teste não controlaria a vez do usuário; as permissões da central ficam com o `test_telefone` e com o soak. O dev-script ganha `asks_again`, que pergunta de novo a cada resposta, e o gerente-script ganha `phones`, que liga como o telefonista; as duas chaves vêm desligadas. Numa manhã com os três devs:
+- cada dev levanta três mãos, e a quarta é recusada pela cota da hora;
+- o fusível de saída abre uma vez, na sétima mensagem em 10 minutos, com um alarme só;
+- depois do `/religar`, as três mãos que esperavam saem;
+- saem 11 mensagens (9 mãos, 1 alarme e 1 resposta) e chegam 19;
+- nenhum dos 9 recados aparece no stream `agent` de um dev;
+- o relatório das travas monta a tabela do laço.
+
+**O soak com a linha.** O `make soak LINHA=1`, no escritório, troca os ajudantes pela fábrica `escritorio_linha`: o gerente-script põe uma pergunta em cada pedido e leva cada mão ao telefone. O soak hospeda a central, com o usuário `phone` do NATS, o Telegram falso e o usuário falso (`campsverso_testkit.linha`). No fim, confere no arquivo que cada mão saiu uma vez e voltou respondida e que nenhuma trava da linha disparou. Um dia leva cerca de um minuto e roda nos e2e. O testkit passou a depender da central, e o Dockerfile do computador do dev mudou de novo só no hash do `uv.lock`.
