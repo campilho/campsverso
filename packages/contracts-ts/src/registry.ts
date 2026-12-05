@@ -162,6 +162,12 @@ export const CONTRACT_TYPES = {
     producer: "operator",
     dataschema: "contracts://commands/clock/step.v1",
   },
+  "campsverso.cmd.office.hand.answer.v1": {
+    kind: "command",
+    visibility: "observer",
+    producer: "phone",
+    dataschema: "contracts://commands/office/hand.answer.v1",
+  },
   "campsverso.cmd.office.pull_request.report.v1": {
     kind: "command",
     visibility: "observer",
@@ -684,6 +690,7 @@ export interface PayloadByType {
   "campsverso.cmd.clock.set_mode.v1": T.CmdClockSetModeV1;
   "campsverso.cmd.clock.set_scale.v1": T.CmdClockSetScaleV1;
   "campsverso.cmd.clock.step.v1": T.CmdClockStepV1;
+  "campsverso.cmd.office.hand.answer.v1": T.CmdOfficeHandAnswerV1;
   "campsverso.cmd.office.pull_request.report.v1": T.CmdOfficePullRequestReportV1;
   "campsverso.cmd.ops.budget.set.v1": T.CmdOpsBudgetSetV1;
   "campsverso.cmd.rules.toggle.v1": T.CmdRulesToggleV1;

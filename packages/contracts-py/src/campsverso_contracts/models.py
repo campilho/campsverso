@@ -697,6 +697,30 @@ class CmdClockStepV1(BaseModel):
     ticks: Annotated[int, Field(ge=1, le=1440)]
 
 
+class CmdOfficeHandAnswerV1(BaseModel):
+    """
+    A resposta do usuário a uma mão levantada, vinda do telefone (o M29, ADR-0098): a central da linha a manda ao kernel, que confere a mão, a opção e o texto como na resposta da tela e publica o `office.hand.answered.v1`, com o canal `phone` e o gerente como quem respondeu. Um botão traz a opção; uma resposta citando a pergunta traz o texto. O comando fica no diário, e o replay o refaz sem perguntar ao telefone.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    hand_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    A mão respondida (`mao-NNN`).
+    """
+    option: Annotated[int | None, Field(ge=1, le=4)] = None
+    """
+    A opção do botão tocado, contada de 1. Sem ela, o texto é obrigatório (o kernel confere).
+    """
+    text: Annotated[str | None, Field(max_length=1000, min_length=1)] = None
+    """
+    O que o usuário escreveu, citando a pergunta; com a opção, um comentário nela.
+    """
+
+
 class CmdOfficePullRequestReportV1(BaseModel):
     """
     Uma mudança num PR do dev, vinda do GitHub (ADR-0083): o vigia do GitHub a manda ao kernel, que confere e publica o fato `office.ticket.pr_*`. O comando fica no diário, e o replay o refaz sem perguntar ao GitHub.

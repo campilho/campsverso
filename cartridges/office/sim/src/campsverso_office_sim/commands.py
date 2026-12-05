@@ -1,5 +1,6 @@
 """O que vem de fora do escritório (ADR-0083, ADR-0084): o vigia do GitHub relata cada mudança num
-PR do dev, e o cartucho confere e muda o pedido.
+PR do dev, e o cartucho confere e muda o pedido. A resposta a uma mão que chega pelo telefone (o
+M29) é o outro comando de fora, e mora com a mão (`hands.py`).
 
 O PR fica nos atributos do pedido, para o quadro e para o dev: o número (`pr`), o endereço, o ramo,
 o topo, o CI e o estado (`pr_estado`: aberto, mesclado ou fechado).
@@ -22,20 +23,12 @@ from campsverso_cartridge_api import (
     WorldOps,
     WorldView,
 )
-from campsverso_office_sim.actions import ACCEPTED, TODO, role, ticket
-from campsverso_office_sim.config import MANAGER
+from campsverso_office_sim.actions import ACCEPTED, TODO, manager, ticket
+from campsverso_office_sim.hands import PhoneAnswer
 
 REPORT = "campsverso.cmd.office.pull_request.report.v1"
 OPEN, MERGED, CLOSED = "aberto", "mesclado", "fechado"
 PR = "campsverso.office.ticket.pr_"
-
-
-def _manager(view: WorldView) -> str:
-    """Quem assina o aceite e a devolução que vêm do GitHub: o gerente do elenco."""
-    managers = sorted(
-        e.entity_id for e in view.entities("avatar") if role(view, e.entity_id) == MANAGER
-    )
-    return managers[0] if managers else MANAGER
 
 
 def _number(found: EntityView) -> int:
@@ -131,7 +124,7 @@ class PullRequestReport:
         ops.emit(f"{PR}merged.v1", event)
         ops.emit(
             "campsverso.office.ticket.accepted.v1",
-            {"ticket_id": found.entity_id, "number": number, "by": _manager(view)},
+            {"ticket_id": found.entity_id, "number": number, "by": manager(view)},
         )
 
     def _closed(self, view: WorldView, found: EntityView, pr: int, ops: WorldOps) -> None:
@@ -154,10 +147,10 @@ class PullRequestReport:
             {
                 "ticket_id": found.entity_id,
                 "number": number,
-                "by": _manager(view),
+                "by": manager(view),
                 "comment": comment,
             },
         )
 
 
-COMMANDS = (PullRequestReport(),)
+COMMANDS = (PullRequestReport(), PhoneAnswer())

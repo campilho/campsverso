@@ -273,3 +273,54 @@ def test_os_fatos_da_mao_cabem_no_contrato() -> None:
             "data": dict(fact.data),
         }
         assert list(validator.validate(envelope)) == [], fact.type
+
+
+# ------------------------------------------- a resposta pelo telefone (o passo 3 do plano)
+
+ANSWER = "campsverso.cmd.office.hand.answer.v1"
+
+
+def _phone(core: KernelCore, **data: Any) -> list[Fact]:
+    core.submit(
+        {
+            "id": f"cmd-telefone-{core.tick}-{len(core.drain())}",
+            "type": ANSWER,
+            "actor": "system/phone",
+            "data": {"hand_id": "mao-001", **data},
+        }
+    )
+    return core.drain()
+
+
+def test_o_toque_no_telefone_responde_em_nome_do_gerente() -> None:
+    core = _doing()
+    _raise(core, options=["um por dia", "um só"])
+    (answered,) = _only(_phone(core, option=2), "office.hand.answered")
+    assert (answered["by"], answered["channel"], answered["answer"], answered["option"]) == (
+        "gerente",
+        "phone",
+        "um só",
+        2,
+    )
+    assert _attrs(core, "pedido-001")["mao"] is None
+    # A mão respondida (pela tela, ou por outro toque) recusa o toque atrasado, como a tela.
+    (rejected,) = _only(_phone(core, option=1), "world.command.rejected")
+    assert rejected["reason"] == "wrong_state"
+
+
+def test_a_resposta_citando_a_pergunta_vale_como_texto() -> None:
+    core = _doing()
+    _raise(core)
+    (answered,) = _only(_phone(core, text="Um só, com a data no nome."), "office.hand.answered")
+    assert (answered["answer"], answered["channel"]) == ("Um só, com a data no nome.", "phone")
+    assert "option" not in answered
+
+
+def test_o_telefone_tem_a_mesma_conferencia_da_tela() -> None:
+    core = _doing()
+    _raise(core, options=["a", "b"])
+    for wrong in ({"option": 3}, {}, {"hand_id": "mao-009", "option": 1}):
+        (rejected,) = _only(_phone(core, **wrong), "world.command.rejected")
+        assert rejected["reason"] == "invalid_params", wrong
+    assert _attrs(core, "mao-001")["estado"] == "aberta"
+    assert not _only(core.drain(), "office.hand.answered")

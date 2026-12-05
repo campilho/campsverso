@@ -1,0 +1,19 @@
+{
+  "specversion": "1.0",
+  "id": "01a12d2b-6c90-7a01-8b17-1a2b3c4d5e02",
+  "source": "/phone/office-campsverso-04",
+  "type": "campsverso.cmd.office.hand.answer.v1",
+  "time": "2026-12-05T13:00:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts://commands/office/hand.answer.v1",
+  "worldid": "office-campsverso-04",
+  "cartridge": "office_campsverso",
+  "seq": 1,
+  "provenance": "real",
+  "visibility": "observer",
+  "data": {
+    "hand_id": "mao-004",
+    "text": "Um só, com a data no nome."
+  },
+  "actor": "system/phone"
+}

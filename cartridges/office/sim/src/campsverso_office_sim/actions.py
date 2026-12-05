@@ -64,6 +64,15 @@ def role(view: WorldView, avatar_id: str) -> str | None:
     return None if value is None else str(value)
 
 
+def manager(view: WorldView) -> str:
+    """O gerente do elenco: quem assina o que vem de fora em nome dele (o aceite e a devolução do
+    GitHub, ADR-0083; a resposta pelo telefone, o M29)."""
+    managers = sorted(
+        e.entity_id for e in view.entities("avatar") if role(view, e.entity_id) == MANAGER
+    )
+    return managers[0] if managers else MANAGER
+
+
 def article(view: WorldView, avatar_id: str) -> str:
     """O artigo do nome do avatar, "o" ou "a" (ADR-0096): o atributo `artigo`, que o elenco do
     cenário dá; sem ele, "o". Serve também de terminação: "convocado", "convocada"."""

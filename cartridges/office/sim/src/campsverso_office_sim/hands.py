@@ -12,7 +12,9 @@ gerente o que não é dele decidir, e espera no pedido, sem trabalhar nele, até
   pedido sem ele. A conta fica num atributo oculto, para não publicar um fato a cada minuto. A mão
   vencida nunca se levanta de novo sozinha.
 
-O que vem pelo telefone chega no passo 2 do plano, pela central, ao mesmo `answer`.
+- **Responder pelo telefone** (`cmd.office.hand.answer.v1`, da central da linha, o passo 3): o
+  toque num botão ou a resposta citando a pergunta. O kernel confere como a resposta da tela e
+  responde em nome do gerente, pelo canal `phone`.
 """
 
 from collections.abc import Mapping, Sequence
@@ -21,6 +23,7 @@ from typing import Any, ClassVar, cast
 
 from campsverso_cartridge_api import (
     ActionContext,
+    CommandContext,
     EntityView,
     EveryMinutes,
     Rejection,
@@ -29,13 +32,14 @@ from campsverso_cartridge_api import (
     WorldOps,
     WorldView,
 )
-from campsverso_office_sim.actions import HAND_OPEN, OfficeAction, doing, text, ticket
+from campsverso_office_sim.actions import HAND_OPEN, OfficeAction, doing, manager, text, ticket
 from campsverso_office_sim.config import DEV, HAND, MANAGER, at_lunch, section, ticks_of_minutes
 from campsverso_office_sim.systems import OfficeSystem
 
 RAISED = "campsverso.office.hand.raised.v1"
 ANSWERED = "campsverso.office.hand.answered.v1"
 EXPIRED = "campsverso.office.hand.expired.v1"
+ANSWER = "campsverso.cmd.office.hand.answer.v1"
 # Os estados da mão, no atributo `estado`.
 OPEN, ANSWERED_STATE, EXPIRED_STATE = "aberta", "respondida", "vencida"
 SEP = "\n"  # as opções num atributo só: os atributos são escalares
@@ -283,6 +287,25 @@ class AnswerHand(OfficeAction):
         said = _answer(ctx.view, hand, ctx.params)
         assert not isinstance(said, Rejection)
         answer(ctx.view, ops, hand, said[0], said[1], ctx.avatar_id, "screen")
+
+
+@dataclass(frozen=True)
+class PhoneAnswer:
+    """`cmd.office.hand.answer.v1`: a resposta que veio do telefone, pela central da linha (o M29).
+    A mesma conferência da tela: a mão aberta, a opção entre as dela, o texto no limite. Quem
+    responde é o gerente, que leva a pergunta ao celular do usuário."""
+
+    type: str = ANSWER
+
+    def apply(self, ctx: CommandContext, ops: WorldOps) -> Rejection | None:
+        hand = _hand(ctx.view, ctx.data.get("hand_id"))
+        if isinstance(hand, Rejection):
+            return hand
+        said = _answer(ctx.view, hand, ctx.data)
+        if isinstance(said, Rejection):
+            return said
+        answer(ctx.view, ops, hand, said[0], said[1], manager(ctx.view), "phone")
+        return None
 
 
 def expire_hands(ctx: SystemContext, ops: WorldOps) -> None:

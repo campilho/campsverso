@@ -301,6 +301,17 @@ channels:
     messages:
       CmdClockStepV1:
         $ref: '#/components/messages/CmdClockStepV1'
+  CmdOfficeHandAnswerV1:
+    address: campsverso.{worldid}.cmd.office.hand.answer.v1
+    title: campsverso.cmd.office.hand.answer.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      CmdOfficeHandAnswerV1:
+        $ref: '#/components/messages/CmdOfficeHandAnswerV1'
   CmdOfficePullRequestReportV1:
     address: campsverso.{worldid}.cmd.office.pull_request.report.v1
     title: campsverso.cmd.office.pull_request.report.v1
@@ -1428,6 +1439,13 @@ operations:
     messages:
     - $ref: '#/channels/CmdClockStepV1/messages/CmdClockStepV1'
     x-producer: operator
+  sendCmdOfficeHandAnswerV1:
+    action: send
+    channel:
+      $ref: '#/channels/CmdOfficeHandAnswerV1'
+    messages:
+    - $ref: '#/channels/CmdOfficeHandAnswerV1/messages/CmdOfficeHandAnswerV1'
+    x-producer: phone
   sendCmdOfficePullRequestReportV1:
     action: send
     channel:
@@ -2878,6 +2896,32 @@ components:
           type: integer
           minimum: 1
           maximum: 1440
+    CmdOfficeHandAnswerV1:
+      title: CmdOfficeHandAnswerV1
+      description: 'A resposta do usuário a uma mão levantada, vinda do telefone (o M29, ADR-0098): a
+        central da linha a manda ao kernel, que confere a mão, a opção e o texto como na resposta da tela
+        e publica o `office.hand.answered.v1`, com o canal `phone` e o gerente como quem respondeu. Um
+        botão traz a opção; uma resposta citando a pergunta traz o texto. O comando fica no diário, e
+        o replay o refaz sem perguntar ao telefone.'
+      type: object
+      additionalProperties: false
+      required:
+      - hand_id
+      properties:
+        hand_id:
+          $ref: '#/components/schemas/EntityId'
+          description: A mão respondida (`mao-NNN`).
+        option:
+          type: integer
+          minimum: 1
+          maximum: 4
+          description: A opção do botão tocado, contada de 1. Sem ela, o texto é obrigatório (o kernel
+            confere).
+        text:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: O que o usuário escreveu, citando a pergunta; com a opção, um comentário nela.
     CmdOfficePullRequestReportV1:
       title: CmdOfficePullRequestReportV1
       description: 'Uma mudança num PR do dev, vinda do GitHub (ADR-0083): o vigia do GitHub a manda ao
@@ -7633,6 +7677,19 @@ components:
         $ref: '#/components/schemas/CmdClockStepV1'
       x-visibility: observer
       x-producer: operator
+    CmdOfficeHandAnswerV1:
+      name: campsverso.cmd.office.hand.answer.v1
+      title: CmdOfficeHandAnswerV1
+      summary: 'A resposta do usuário a uma mão levantada, vinda do telefone (o M29, ADR-0098): a central
+        da linha a manda ao kernel, que confere a mão, a opção e o texto como na resposta da tela e publica
+        o `office.hand.answered.v1`, com o canal `phone` e o gerente como quem respondeu. Um botão traz
+        a opção; uma resposta citando a pergunta traz o texto. O comando fica no diário, e o replay o
+        refaz sem perguntar ao telefone.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/CmdOfficeHandAnswerV1'
+      x-visibility: observer
+      x-producer: phone
     CmdOfficePullRequestReportV1:
       name: campsverso.cmd.office.pull_request.report.v1
       title: CmdOfficePullRequestReportV1

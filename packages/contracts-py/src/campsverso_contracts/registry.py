@@ -228,6 +228,14 @@ CONTRACT_TYPES: Final[dict[str, ContractType]] = {
             models.CmdClockStepV1,
         ),
         ContractType(
+            "campsverso.cmd.office.hand.answer.v1",
+            "command",
+            "observer",
+            "phone",
+            "contracts://commands/office/hand.answer.v1",
+            models.CmdOfficeHandAnswerV1,
+        ),
+        ContractType(
             "campsverso.cmd.office.pull_request.report.v1",
             "command",
             "observer",
