@@ -84,6 +84,11 @@ A cadeira do jogador é o gerente (`player: gerente`): a tela do jogador o assum
 - O vigia sai enquanto ele está.
 - Os números ficam em `office.schedule.on_call`, e cada dev do elenco pode ter o próprio acordo.
 
+**A visita pelo telefone** (ADR-0098): o usuário longe abre o escritório pelo `/abrir`, na mesma janela da convocação.
+- O telefonista entra pela porta (o motivo `telefone`) e convoca os devs com a origem `telefone`: sem nomes, os que vêm sozinhos quando o gerente entra (hoje, o Tiago); com nomes, só esses.
+- Uma visita de cada vez e duas por dia (`office.phone_visits.per_day`), nunca no expediente e nunca com o gerente assumido na tela.
+- A convocação do telefone não acaba com a saída de um humano: acaba no `/fechar`, que dispensa os devs dela, ou pelas regras de sempre (6 horas, as 23:00, o expediente, a dispensa). A visita fecha quando a última convocação dela acaba, e o telefonista sai com o último dev.
+
 ## 5. O pedido
 
 Uma entidade `ticket` guardada no quadro, com os atributos:
@@ -127,13 +132,15 @@ Uma entidade `ticket` guardada no quadro, com os atributos:
 | `videogame` | todos | no tapete, logo acima ou abaixo do sofá | 15 min | joga videogame sentado no sofá; a rotina joga uma partida por dia, à tarde |
 | `light_on`, `light_off` | todos | ao lado do interruptor | 2 s | acende ou apaga a luz da sala; recusada se ela já está assim (ADR-0088) |
 
+**Os comandos do telefone** (ADR-0098) não são ações de um avatar: a central da linha os manda ao kernel, que confere como confere a tela e age em nome do gerente do elenco. São a resposta a uma mão (`cmd.office.hand.answer.v1`), a visita (`cmd.office.visit.open.v1` e `close`) e o recado (`cmd.office.phone.note.v1`, até 1.000 caracteres). A recusa sai no `world.command.rejected.v1`.
+
 **A luz da sala** (ADR-0088): o temporizador do prédio acende às 18:00 e apaga às 21:00 (`lights` no `office.yaml`); no meio e depois, quem está na sala manda no interruptor. De dia, a tela não muda; à noite, desenha as luminárias com a luz acesa e o escuro com ela apagada, com a lanterna do vigia por cima.
 
 Fora do papel, a ação é recusada (`not_allowed`); longe do lugar, `not_adjacent`. As pausas são de qualquer um: o gerente do humano as encontra no menu de cada coisa (ADR-0082).
 
 ## 7. Os eventos
 
-`campsverso.office.ticket.created.v1`, `taken`, `delivered`, `accepted` e `returned`, a luz (`campsverso.office.light.switched.v1`, com quem mexeu ou, sem `by`, o temporizador; ADR-0088), mais a fala (`campsverso.avatar.spoke.v1`) e a entrada e a saída de cada um (`avatar.entered` e `avatar.left`, com os motivos `expediente`, `plantao`, `possessed`, `released`, `convocacao` e `telefone`, o do telefonista; `almoco` só quando o almoço é na rua). Falar com alguém (`say` com `to`) interrompe a ação dele, que decide de novo (`action_interrupted`; ADR-0080).
+`campsverso.office.ticket.created.v1`, `taken`, `delivered`, `accepted` e `returned`, a luz (`campsverso.office.light.switched.v1`, com quem mexeu ou, sem `by`, o temporizador; ADR-0088), mais a fala (`campsverso.avatar.spoke.v1`) e a entrada e a saída de cada um (`avatar.entered` e `avatar.left`, com os motivos `expediente`, `plantao`, `possessed`, `released`, `convocacao` e `telefone`, o do telefonista; `almoco` só quando o almoço é na rua). O telefone (ADR-0098): a mão (`office.hand.raised`, `answered`, `expired` e `phoned`), a visita (`office.visit.opened.v1`, com a abertura do dia, e `office.visit.closed.v1`, com o motivo `fechado`, `dispensado`, `teto`, `janela` ou `expediente`) e o recado (`office.phone.noted.v1`, `observer`: nenhuma mente o lê, e a tela do gerente o mostra, com um "Lido" que fica no navegador). Falar com alguém (`say` com `to`) interrompe a ação dele, que decide de novo (`action_interrupted`; ADR-0080).
 
 ## 8. Os scripts
 

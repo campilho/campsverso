@@ -142,3 +142,38 @@ O passo 4 do plano (o gerente-telefonista) acertou seis pontos, com duas escolha
 **A visita e a convocação são de quem assume o gerente.** O telefonista sozinho não é visita: a convocação ao entrar começa quando o humano assume o gerente, esteja ele na sala ou não, e a convocação pela tela acaba (`saida`) quando ninguém mais está no gerente. Assim, um dev convocado pelo humano vai embora quando o humano sai, mesmo com o telefonista na sala, e a convocação pelo telefone (o passo 5) terá a regra dela.
 
 **Os mundos e as fábricas.** O entry point `escritorio` dá o vigia e o telefonista, e os mundos do escritório (o 02, o 03, o 04 e o demo) têm o gerente nos ajudantes; o mundo dos testes e do soak usa o `escritorio_testes`, com o gerente-script de sempre. A tela mostra o gerente sem ninguém como "na linha" e marca "no celular" a mão ligada. As notas da mente do dev não mudaram (mudá-las pediria gravar de novo a fita do escritório): que o gerente na mesa de reunião é o telefonista, e que a pergunta vai pela mão, fica para o passo 8.
+
+## Adendo (5/dez): o que o usuário faz pelo telefone
+
+O passo 5 do plano (os comandos, os recados e os alarmes) acertou nove pontos.
+
+**Os alarmes vêm do sinal da guarda e do diário do supervisor.**
+- A central ouve o `live.budget.v1` e avisa o teto do dia, o total e o de um pedido. O sinal diz o que está estourado agora, e não quando estourou: o primeiro sinal que a central ouve ao subir só marca o que já estava estourado, para uma subida não repetir alarmes velhos.
+- A troca recusada, a volta e o laço de quedas vêm do diário do supervisor (`versoes/supervisor.jsonl`), que a pilha viva passa à central. Uma queda só, que o supervisor reergue, não toca o celular. O motivo de uma recusa fica no diário: ele pode trazer a saída de um comando, que não vai ao telefone.
+- Cada alarme tem uma chave (`teto:dia:12:20.0`) e sai uma vez, a qualquer hora e fora da cota.
+- O alarme do fusível de respostas do dev entra com o `office.limit.reached.v1`, no passo 6.
+
+**O `/parar` é um freio na guarda, e não no kernel.** O comando novo `campsverso.cmd.ops.minds.switch.v1`, do telefone, chega à guarda de orçamento. Ela guarda o freio no livro-caixa, publica o `ops.minds.switched.v1` quando ele muda e põe `stopped` no sinal de vida. A mente do escritório desliga como no teto do dia, diz por que uma vez, e a rotina conduz o dev até o `/religar`. O mundo não para: quem já desligava as mentes era a guarda, e o freio fica junto das outras travas de gasto. O `/religar` também fecha o fusível da linha.
+
+**A visita pelo telefone são dois comandos e dois fatos do gênero:** o `cmd.office.visit.open.v1` e o `close`, o `office.visit.opened.v1` e o `closed.v1`, em `world`.
+- Sem nomes, o `/abrir` convoca os devs que vêm sozinhos quando o gerente entra (o acordo de cada um; hoje, só o Tiago), para a noite não ligar mentes a mais. Com nomes (`/abrir Lívia, Kenji`), vêm só esses, cada um pelo acordo dele.
+- As travas são as da decisão 12 e mais duas: nunca no expediente (a recusa vem com o `/estado`) e nunca com o gerente assumido na tela. A cota do dia fica nos dados (`phone_visits.per_day: 2`).
+- A convocação do telefone não acaba quando um humano assume o gerente e o devolve: acaba no `/fechar`. A visita fecha sozinha quando a última convocação dela acaba (o teto, a janela, o expediente ou a dispensa pela tela), e o celular é avisado.
+- O fato `staff.summoned.v1` só conhece as origens `entrada` e `gerente`, e o enum não cresce dentro da versão. A convocação do telefone sai nele como `gerente`, e o atributo do dev (`convocado_origem`) diz `telefone`.
+
+**O `/estado` não leva nada que um modelo escreveu.** A central projeta os fatos `world` com a projeção comum (ADR-0050), guardada em `mundo.json` na pasta dela, e monta a mensagem só com nomes, números e estados: quem está na sala, quantos pedidos em cada estado, de quem são as mãos levantadas, o gasto do dia contra o teto e as contas da linha. O título de um pedido e a pergunta de uma mão não saem por ali; a pergunta só sai pela mão ligada, que passou pelo robô `telefone`.
+
+**A resposta a um comando espera o kernel.** O `/abrir` e o `/fechar` respondem pelo fato que o comando causou ou pela recusa:
+- o fato vem pelo `causationid` e pelo tipo esperado, porque o kernel publica antes a mudança de atributos com a mesma causa;
+- a recusa vem do `world.command.rejected.v1`, pelo `command_id`. Para lê-la, o usuário `phone` do NATS pode criar só um consumidor em `observer`, filtrado nesse tipo;
+- sem resposta em 30 segundos, a central diz que o escritório pode estar fora do ar.
+
+A resposta a uma mão e o recado só voltam ao celular quando o kernel os recusa.
+
+**Os comandos são lidos sem modelo** (`commands.py`). O nome do `/abrir` vale pelo id ou pelo nome da tela, sem acento nem maiúscula. Com o fusível aberto, a central só ouve o `/religar`. Um comando desconhecido, ou mal escrito, responde com a lista e com o que não deu para entender.
+
+**O `/quieto` vale só para as mãos.** Até a hora pedida (2 horas sem número, até 24), as mãos esperam na fila; os alarmes e as respostas passam. A marca fica no livro da linha e sobrevive a uma subida. O `/quieto 0` acaba antes.
+
+**O recado é `observer`.** O texto sem barra que não cita uma pergunta vira o `cmd.office.phone.note.v1`, e o kernel publica o `office.phone.noted.v1`, em `observer`, para nenhuma mente o ler. O gateway o deixa chegar à visão do jogador, como os fatos da oficina. A tela o mostra na conversa e num cartão no painel das mãos, com um "Lido" que fica no navegador, fora do estado do mundo.
+
+**O computador do dev muda só no hash.** A central passou a depender da projeção comum, e o `uv.lock` ganhou uma aresta. O Dockerfile gerado da receita leva o hash do `uv.lock`, então a imagem é a mesma receita com outra tag.
