@@ -89,6 +89,8 @@ DOING = "fazendo"
 # perdidos, como a tela faz com o pulso do kernel.
 GUARD_SILENCE_SECONDS = 15.0
 OFF_LINE = "Fiquei sem bateria: não consigo mais programar hoje."
+# O freio do telefone (o M29): o `/parar` desliga a mente como o teto, até o `/religar`.
+STOPPED_LINE = "O gerente pediu para eu parar: sigo só na rotina até ele religar."
 WORK_BLOCK_SECONDS = 60
 THINK_SECONDS = 60
 SAY_MAX = 280
@@ -351,10 +353,12 @@ class OfficeMind:
         self._reply_paused_until: datetime | None = None
         self._fuse_warned = False
         # O orçamento (ADR-0080, decisão 15): o teto do dia ou do total desliga a mente, e a rotina
-        # conduz o dev; o de um pedido para a sessão dele. Sem sinal da guarda, a mente desliga.
+        # conduz o dev; o de um pedido para a sessão dele. Sem sinal da guarda, a mente desliga. O
+        # freio da guarda (o `/parar` do telefone, o M29) também.
         self.off = False
         self._said_off = False
         self._exceeded: set[str] = set()
+        self._stopped = False
         self._guard_at: float | None = None
         # A revisão da manhã: no máximo uma tentativa por dia do mundo, em segundo plano.
         self._review: asyncio.Task[None] | None = None
@@ -394,6 +398,7 @@ class OfficeMind:
         """O sinal de vida da guarda (`live.budget.v1`): o que está estourado agora."""
         self._guard_at = time.monotonic()
         self._exceeded = {str(x) for x in cast(Sequence[Any], message.get("exceeded") or ())}
+        self._stopped = bool(message.get("stopped"))
         if self._working_on is not None and self._working_on in self._exceeded:
             self._stop = True  # o teto do pedido: a sessão para entre um passo e outro
         self._update_off()
@@ -402,10 +407,11 @@ class OfficeMind:
         silent = (
             self._guard_at is not None and time.monotonic() - self._guard_at > GUARD_SILENCE_SECONDS
         )
-        off = silent or bool(self._exceeded & {"day", "total"})
+        off = silent or bool(self._exceeded & {"day", "total"}) or self._stopped
         if off and not self.off:
             self._stop = True
-            self._warn("mind.off", exceeded=sorted(self._exceeded), silent=silent)
+            exceeded = sorted(self._exceeded)
+            self._warn("mind.off", exceeded=exceeded, silent=silent, stopped=self._stopped)
         if not off and self.off:
             self._said_off = False  # o operador subiu o teto: a mente volta e pode avisar de novo
             self._stop = False
@@ -425,7 +431,7 @@ class OfficeMind:
         if self.off:
             if not self._said_off:
                 self._said_off = True
-                return _say(OFF_LINE)
+                return _say(STOPPED_LINE if self._stopped else OFF_LINE)
             proposal = dict(self._script.decide(view))
             proposal.pop("workshop", None)
             return proposal

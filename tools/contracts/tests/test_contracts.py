@@ -28,10 +28,11 @@ def test_catalogo_tem_77_eventos_e_11_comandos(contracts: catalog.Contracts) -> 
     luz da sala (ADR-0088), e o passo das mãos e o fim da sessão (ADR-0089), e a devolução maior
     (ADR-0092), e o pedido arquivado (a emenda da ADR-0093 de 28/nov), e o computador do dev
     (ADR-0096), e os três da mão levantada (ADR-0098), com o comando da resposta pelo telefone (o
-    adendo da central)."""
+    adendo da central), e a mão ligada (o gerente liga), e o freio das mentes, com o comando dele
+    (o passo 5 do M29)."""
     kinds = [f.kind for f in contracts.by_type.values()]
-    assert kinds.count("event") == 95
-    assert kinds.count("command") == 14
+    assert kinds.count("event") == 96
+    assert kinds.count("command") == 15
 
 
 def test_exemplo_invalido_em_valid_quebra_o_check(contracts_copy: Path) -> None:

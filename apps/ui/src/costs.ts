@@ -44,7 +44,8 @@ export function budgetLine(state: ObserverState): string | undefined {
 }
 
 /** O sinal de vida da guarda (ADR-0080), em uma linha: o gasto do dia e o total contra os tetos, o
- * teto por pedido, o que está estourado e se a guarda ficou sem sinal; nada sem sinal nenhum. */
+ * teto por pedido, o que está estourado, o freio das mentes (o `/parar` do telefone, o M29) e se a
+ * guarda ficou sem sinal; nada sem sinal nenhum. */
 export function guardLine(state: ObserverState): string | undefined {
   const guard = state.costs?.guard;
   if (guard === undefined) {
@@ -57,7 +58,8 @@ export function guardLine(state: ObserverState): string | undefined {
     `total ${usd(guard.spent_total_usd)} de ${usd(limits.usd_total)}`,
   ];
   const over = guard.exceeded.length === 0 ? "" : ` · estourado: ${guard.exceeded.join(", ")}`;
-  return `Guarda${guard.alive ? "" : " sem sinal"}: ${parts.join(" · ")}${over}.`;
+  const stopped = guard.stopped === true ? " · mentes paradas pelo telefone" : "";
+  return `Guarda${guard.alive ? "" : " sem sinal"}: ${parts.join(" · ")}${over}${stopped}.`;
 }
 
 /** O total de todas as mentes, para o cartão de cada corrida na arena; nada sem custo. */

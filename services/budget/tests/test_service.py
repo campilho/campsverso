@@ -11,6 +11,8 @@ from campsverso_budget.service import (
     PAUSE,
     PULSE,
     SET,
+    SWITCH,
+    SWITCHED,
     THRESHOLD,
     BudgetService,
 )
@@ -285,10 +287,70 @@ async def test_o_operador_sobe_o_teto_com_o_mundo_vivo_e_a_guarda_da_sinal_de_vi
         "spent_day_usd",
         "day",
         "exceeded",
+        "stopped",
         "pulse_seconds",
         "sent_at",
     }
     await guard.stop()
+
+
+def _switch(pipeline: Pipeline, on: bool) -> dict[str, Any]:
+    command = _call(pipeline, 0, 10, 0.0)
+    del command["tick"], command["simtime"]
+    command["source"], command["actor"] = "/phone/teste", "system/phone"
+    command["type"], command["dataschema"] = SWITCH, "contracts://commands/ops/minds.switch.v1"
+    command["data"] = {"on": on, "reason": "o /religar do telefone" if on else "o /parar"}
+    return command
+
+
+async def test_o_freio_para_as_mentes_e_vale_depois_de_uma_queda() -> None:
+    """`cmd.ops.minds.switch` (o M29): o `/parar` do telefone puxa o freio na guarda, que publica o
+    fato e um sinal de vida com `stopped`; um segundo `/parar` não muda nada; o freio fica no
+    livro-caixa, e o `/religar` o solta."""
+    pipeline = Pipeline(controller="none")
+    blobs = MemoryBlobStore()
+    guard = BudgetService(
+        WORLD,
+        LIMITS,
+        pipeline.bus,
+        blobs,
+        pipeline.clock,
+        pipeline.ids,
+        pipeline.telemetry,
+        on_exceeded="mind_off",
+    )
+    pulses: list[dict[str, Any]] = []
+
+    async def heard(_: str, message: Any) -> None:
+        pulses.append(dict(message))
+
+    await pipeline.inner.subscribe(f"campsverso.{WORLD}.live.budget", heard)
+    await guard.start()
+    await pipeline.start()
+    await guard.announce_pulse(5.0)
+    assert pulses[-1]["stopped"] is False
+    stop = _switch(pipeline, on=False)
+    await pipeline.bus.publish(subject(SWITCH, WORLD), stop)
+    await pipeline.bus.publish(subject(SWITCH, WORLD), _switch(pipeline, on=False))
+    assert guard.failure is None
+    assert pipeline.of_type("ops.minds.switched.v1") == [{"on": False, "reason": "o /parar"}]
+    assert [e["causationid"] for _, e in pipeline.inner.published if e["type"] == SWITCHED] == [
+        stop["id"]
+    ]
+    assert pulses[-1]["stopped"] is True
+    assert "budget.minds_unchanged" in pipeline.telemetry.events()
+    assert pipeline.of_type("world.command.rejected.v1") == []  # o kernel deixa o comando de lado
+    await guard.stop()
+
+    again = BudgetService(
+        WORLD, LIMITS, pipeline.bus, blobs, pipeline.clock, pipeline.ids, pipeline.telemetry
+    )
+    assert again.ledger.stopped  # depois de uma queda, o freio continua puxado
+    await again.start()
+    await pipeline.bus.publish(subject(SWITCH, WORLD), _switch(pipeline, on=True))
+    assert not again.ledger.stopped
+    assert pipeline.of_type("ops.minds.switched.v1")[-1]["on"] is True
+    await again.stop()
 
 
 async def test_o_dia_da_guarda_e_o_do_mundo_com_o_passo_de_250_ms() -> None:

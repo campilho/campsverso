@@ -439,6 +439,32 @@ async def test_o_teto_estourado_desliga_a_mente_e_o_dev_avisa_uma_vez(
     assert not mind.off
 
 
+async def test_o_freio_do_telefone_desliga_a_mente_ate_religar(repo: Path, tmp_path: Path) -> None:
+    """O M29: o `/parar` puxa o freio na guarda, e o sinal dela traz `stopped`; a mente desliga
+    como no teto, o dev diz por que, e o `/religar` a liga de novo."""
+    port = Scripted()
+    mind, _, _ = _mind(port, repo, tmp_path)
+    pulse: dict[str, Any] = {
+        "type": "campsverso.live.budget.v1",
+        "limits": {"usd_per_sim_day": 3.0, "usd_total": 30.0},
+        "exceeded": [],
+        "stopped": True,
+    }
+    mind.on_budget(pulse)
+    assert mind.off
+    said = await mind.decide(_snapshot(estado="a_fazer"))
+    assert said is not None
+    assert said["params"]["text"] == (
+        "O gerente pediu para eu parar: sigo só na rotina até ele religar."
+    )
+    routine = await mind.decide(_snapshot())
+    assert routine is not None
+    assert routine["action"] == "work"
+    assert port.requests == []
+    mind.on_budget(pulse | {"stopped": False})
+    assert not mind.off
+
+
 # ---------------------------------------------------------------- a memória (o plano do M24, §2.3)
 
 ROOT = Path(__file__).resolve().parents[3]

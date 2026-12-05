@@ -427,6 +427,12 @@ async def test_sinal_da_guarda_e_os_tetos_pela_tela_do_operador(rig: Rig) -> Non
         "day": 8,
         "exceeded": ["pedido-3"],
     }
+    # O freio das mentes (o `/parar` do telefone, o M29) aparece só quando puxado.
+    await rig.pipeline.inner.announce(f"campsverso.{WORLD}.live.budget", signal | {"stopped": True})
+    rig.gateway.flush()
+    update = await operator.receive_until("update")
+    assert MESSAGES.validate(dict(update)) == []
+    assert update["patch"] == {"costs": {"guard": {"stopped": True}}}
     rig.pipeline.clock.advance(15.5)
     rig.gateway.flush()
     assert (await operator.receive_until("update"))["patch"] == {

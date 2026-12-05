@@ -13,10 +13,12 @@ no total é do mundo (`budget.on_exceeded`):
 No teto de um pedido, o mundo nunca pausa: a mente larga aquele pedido.
 
 O operador muda os tetos com o mundo vivo (`cmd.ops.budget.set`); a guarda responde com
-`ops.budget.limits_changed`. A cada `pulse_seconds`, ela dá sinal de vida em
-`campsverso.<mundo>.live.budget` (os tetos, o gasto e o que está estourado), num assunto que nenhum
-stream guarda; sem o sinal, a mente do escritório desliga. O livro-caixa vai para um arquivo antes
-de cada confirmação; depois de uma queda, a guarda retoma dele e o JetStream entrega o resto.
+`ops.budget.limits_changed`. O freio das mentes (`cmd.ops.minds.switch`, o `/parar` e o `/religar`
+do telefone, o M29) para ou religa as mentes, e a guarda responde com `ops.minds.switched`. A cada
+`pulse_seconds`, ela dá sinal de vida em `campsverso.<mundo>.live.budget` (os tetos, o gasto, o
+que está estourado e o freio), num assunto que nenhum stream guarda; sem o sinal, ou com o freio
+puxado, a mente do escritório desliga. O livro-caixa vai para um arquivo antes de cada
+confirmação; depois de uma queda, a guarda retoma dele e o JetStream entrega o resto.
 """
 
 import contextlib
@@ -43,6 +45,8 @@ THRESHOLD = "campsverso.ops.budget.threshold_reached.v2"
 EXCEEDED = "campsverso.ops.budget.exceeded.v2"
 LIMITS_CHANGED = "campsverso.ops.budget.limits_changed.v1"
 SET = "campsverso.cmd.ops.budget.set.v1"
+SWITCH = "campsverso.cmd.ops.minds.switch.v1"
+SWITCHED = "campsverso.ops.minds.switched.v1"
 PAUSE = "campsverso.cmd.clock.pause.v1"
 PULSE = "campsverso.live.budget.v1"
 DEFAULT_TICK_MS = 60_000
@@ -74,6 +78,7 @@ class BudgetService:
         self._world: Consumer | None = None
         self._observer: Consumer | None = None
         self._commands: Consumer | None = None
+        self._switches: Consumer | None = None
         self._seq = 0
         self.paused_times = 0
         self._pulse_seconds: float | None = None
@@ -102,9 +107,12 @@ class BudgetService:
             f"campsverso.{w}.observer.llm.>", f"budget-{w}-llm", self._on_llm
         )
         self._commands = await self._bus.consume(subject(SET, w), f"budget-{w}-set", self._on_set)
+        self._switches = await self._bus.consume(
+            subject(SWITCH, w), f"budget-{w}-minds", self._on_switch
+        )
 
     async def stop(self) -> None:
-        for consumer in (self._commands, self._observer, self._world):
+        for consumer in (self._switches, self._commands, self._observer, self._world):
             if consumer is not None:
                 await consumer.unsubscribe()
 
@@ -217,6 +225,33 @@ class BudgetService:
         if changed and self._pulse_seconds is not None:
             await self.announce_pulse(self._pulse_seconds)
 
+    async def _on_switch(self, batch: Sequence[tuple[str, Envelope]]) -> None:
+        """O freio das mentes (o M29): o `/parar` e o `/religar` do telefone. O fato sai só quando
+        o freio muda; um segundo `/parar` fica só no log. Um sinal de vida vai logo atrás, para a
+        mente não esperar o próximo."""
+        changed = False
+        for _, envelope in batch:
+            if envelope["type"] != SWITCH:
+                continue
+            try:
+                data = envelope["data"]
+                on = bool(data["on"])
+                if self.ledger.stopped != on:
+                    self._telemetry.info("budget.minds_unchanged", on=on)
+                    continue
+                self.ledger.stopped = not on
+                self._save()
+                await self._publish(
+                    SWITCHED, {"on": on, "reason": str(data["reason"])}, envelope, "system/budget"
+                )
+            except Exception as error:  # como no teto: um comando estranho não derruba a guarda
+                self._telemetry.error("budget.switch_failed", error=repr(error))
+                continue
+            self._telemetry.warning("budget.minds_switched", on=on)
+            changed = True
+        if changed and self._pulse_seconds is not None:
+            await self.announce_pulse(self._pulse_seconds)
+
     async def announce_pulse(self, pulse_seconds: float) -> None:
         """O sinal de vida (ADR-0080), como o pulso do kernel (ADR-0051): num assunto que nenhum
         stream guarda. Não é fato, e perdê-lo não perde nada: o próximo tenta de novo."""
@@ -228,6 +263,7 @@ class BudgetService:
             "limits": ledger.limits.export(),
             "spent_total_usd": ledger.total,
             "exceeded": ledger.exceeded_now(),
+            "stopped": ledger.stopped,
             "pulse_seconds": pulse_seconds,
             "sent_at": self._clock.now().isoformat(timespec="milliseconds").replace("+00:00", "Z"),
         }

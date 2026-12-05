@@ -1,0 +1,22 @@
+{
+  "specversion": "1.0",
+  "id": "01a12d2b-6c90-7a01-8b16-1a2b3c4d5e22",
+  "source": "/budget/office-campsverso-04",
+  "type": "campsverso.ops.minds.switched.v1",
+  "time": "2026-12-07T13:00:01Z",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts://events/ops/minds.switched.v1",
+  "worldid": "office-campsverso-04",
+  "cartridge": "office_campsverso",
+  "tick": 14400,
+  "simtime": "2026-12-07T10:00:00-03:00",
+  "seq": 12,
+  "provenance": "simulated",
+  "visibility": "observer",
+  "actor": "system/budget",
+  "data": {
+    "on": false,
+    "reason": "o /parar do telefone"
+  },
+  "causationid": "01a12d2b-6c90-7a01-8b16-1a2b3c4d5e21"
+}

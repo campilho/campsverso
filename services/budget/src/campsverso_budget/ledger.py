@@ -8,7 +8,10 @@ desligada). Sem isso, o operador retomava o mundo e o gasto seguia sem limite.
 
 Os tetos vêm do arquivo do mundo até o operador mudá-los com o mundo vivo (`cmd.ops.budget.set`);
 daí em diante, os do comando ficam gravados aqui e valem também depois de uma queda. Um teto que
-sobe acima do gasto deixa de estar estourado, e os avisos acima do gasto voltam a valer."""
+sobe acima do gasto deixa de estar estourado, e os avisos acima do gasto voltam a valer.
+
+O freio das mentes (o M29, `cmd.ops.minds.switch`) também fica aqui: puxado pelo `/parar` do
+telefone, ele vale depois de uma queda, até o `/religar`."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
@@ -86,6 +89,8 @@ class BudgetLedger:
         # que ele causa precisa de um (28/nov).
         at = raw.get("at")
         self.at: dict[str, Any] | None = None if at is None else dict(at)
+        # O freio das mentes (o M29): o `/parar` do telefone, até o `/religar`.
+        self.stopped: bool = bool(raw.get("stopped", False))
 
     def export(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -102,6 +107,8 @@ class BudgetLedger:
             out["at"] = self.at
         if self.limits_changed:
             out["limits"] = self.limits.export()
+        if self.stopped:
+            out["stopped"] = True
         return out
 
     def record(

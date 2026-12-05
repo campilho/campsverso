@@ -792,6 +792,21 @@ class CmdOpsBudgetSetV1(BaseModel):
     reason: Annotated[str, Field(max_length=500, min_length=1)]
 
 
+class CmdOpsMindsSwitchV1(BaseModel):
+    """
+    O freio das mentes (o M29, ADR-0098): para (`on` falso) ou religa (`on` verdadeiro) as mentes do mundo, de onde o usuário estiver; vem do `/parar` e do `/religar` do telefone. Quem consome é a guarda de orçamento, e não o kernel: ela guarda o freio no livro-caixa, responde com ops.minds.switched e põe `stopped` no sinal de vida. A mente parada desliga como no teto do dia, e a rotina conduz o dev.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    on: bool
+    """
+    Verdadeiro religa as mentes; falso as para.
+    """
+    reason: Annotated[str, Field(max_length=500, min_length=1)]
+
+
 class CmdRulesToggleV1(BaseModel):
     """
     Pede a alternância de uma regra (ADR-0015).
@@ -2922,6 +2937,21 @@ class OpsBudgetThresholdReachedV2(BaseModel):
     threshold_pct: Literal[50, 80, 100]
 
 
+class OpsMindsSwitchedV1(BaseModel):
+    """
+    O freio das mentes mudou (o M29, ADR-0098): a guarda de orçamento parou as mentes do mundo (`on` falso) ou as religou, pedida pelo cmd.ops.minds.switch. Parada, a mente desliga como no teto do dia, e a rotina conduz o dev. O freio fica no livro-caixa da guarda e vale depois de uma queda.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    on: bool
+    """
+    Verdadeiro: as mentes voltaram; falso: pararam.
+    """
+    reason: Annotated[str, Field(max_length=500, min_length=1)]
+
+
 class PerceptionDecision(BaseModel):
     """
     O pedido de decisão que esta foto responde: o motivo e quem deve responder. Basta este evento para o controlador agir (ADR-0048).
@@ -4394,7 +4424,7 @@ class ExceededItem(RootModel[str]):
 
 class LiveBudgetV1(BaseModel):
     """
-    O sinal de vida da guarda de orçamento (ADR-0080), como o pulso do kernel (ADR-0051): os tetos e o gasto, a cada pulse_seconds de tempo real. Vai para campsverso.<mundo>.live.budget, que nenhum stream guarda. Sem ele, a mente do escritório desliga e a rotina assume.
+    O sinal de vida da guarda de orçamento (ADR-0080), como o pulso do kernel (ADR-0051): os tetos e o gasto, a cada pulse_seconds de tempo real. Vai para campsverso.<mundo>.live.budget, que nenhum stream guarda. Sem ele, ou com o freio puxado (`stopped`), a mente do escritório desliga e a rotina assume.
     """
 
     model_config = ConfigDict(
@@ -4418,6 +4448,10 @@ class LiveBudgetV1(BaseModel):
     exceeded: Annotated[list[ExceededItem], Field(max_length=64)]
     """
     Os tetos estourados agora: day (o do último dia), total, ou o id de um pedido.
+    """
+    stopped: bool | None = None
+    """
+    As mentes paradas pelo freio (cmd.ops.minds.switch, o M29): a mente desliga como no teto do dia, até o freio soltar.
     """
     pulse_seconds: Annotated[float, Field(gt=0.0)]
     """
@@ -4924,6 +4958,10 @@ class ObserverGuard(BaseModel):
     Dia simulado (dia agrícola, ADR-0018), começando em 1.
     """
     exceeded: Annotated[list[ExceededItem], Field(max_length=64)]
+    stopped: bool | None = None
+    """
+    As mentes paradas pelo freio (o `/parar` do telefone, o M29).
+    """
 
 
 class ObserverCosts(BaseModel):

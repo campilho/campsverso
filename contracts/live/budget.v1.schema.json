@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "contracts://live/budget.v1",
   "title": "LiveBudgetV1",
-  "description": "O sinal de vida da guarda de orçamento (ADR-0080), como o pulso do kernel (ADR-0051): os tetos e o gasto, a cada pulse_seconds de tempo real. Vai para campsverso.<mundo>.live.budget, que nenhum stream guarda. Sem ele, a mente do escritório desliga e a rotina assume.",
+  "description": "O sinal de vida da guarda de orçamento (ADR-0080), como o pulso do kernel (ADR-0051): os tetos e o gasto, a cada pulse_seconds de tempo real. Vai para campsverso.<mundo>.live.budget, que nenhum stream guarda. Sem ele, ou com o freio puxado (`stopped`), a mente do escritório desliga e a rotina assume.",
   "x-message": "campsverso.live.budget.v1",
   "x-producer": "budget",
   "type": "object",
@@ -74,6 +74,10 @@
         "maxLength": 64
       },
       "maxItems": 64
+    },
+    "stopped": {
+      "type": "boolean",
+      "description": "As mentes paradas pelo freio (cmd.ops.minds.switch, o M29): a mente desliga como no teto do dia, até o freio soltar."
     },
     "pulse_seconds": {
       "type": "number",

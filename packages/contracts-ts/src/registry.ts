@@ -180,6 +180,12 @@ export const CONTRACT_TYPES = {
     producer: "operator",
     dataschema: "contracts://commands/ops/budget.set.v1",
   },
+  "campsverso.cmd.ops.minds.switch.v1": {
+    kind: "command",
+    visibility: "observer",
+    producer: "phone",
+    dataschema: "contracts://commands/ops/minds.switch.v1",
+  },
   "campsverso.cmd.rules.toggle.v1": {
     kind: "command",
     visibility: "observer",
@@ -444,6 +450,12 @@ export const CONTRACT_TYPES = {
     producer: "budget",
     dataschema: "contracts://events/ops/budget.threshold_reached.v2",
   },
+  "campsverso.ops.minds.switched.v1": {
+    kind: "event",
+    visibility: "observer",
+    producer: "budget",
+    dataschema: "contracts://events/ops/minds.switched.v1",
+  },
   "campsverso.perception.delivered.v1": {
     kind: "event",
     visibility: "agent",
@@ -699,6 +711,7 @@ export interface PayloadByType {
   "campsverso.cmd.office.hand.answer.v1": T.CmdOfficeHandAnswerV1;
   "campsverso.cmd.office.pull_request.report.v1": T.CmdOfficePullRequestReportV1;
   "campsverso.cmd.ops.budget.set.v1": T.CmdOpsBudgetSetV1;
+  "campsverso.cmd.ops.minds.switch.v1": T.CmdOpsMindsSwitchV1;
   "campsverso.cmd.rules.toggle.v1": T.CmdRulesToggleV1;
   "campsverso.cmd.world.version.record.v1": T.CmdWorldVersionRecordV1;
   "campsverso.economy.labor.dismissed.v1": T.EconomyLaborDismissedV1;
@@ -743,6 +756,7 @@ export interface PayloadByType {
   "campsverso.ops.budget.limits_changed.v1": T.OpsBudgetLimitsChangedV1;
   "campsverso.ops.budget.threshold_reached.v1": T.OpsBudgetThresholdReachedV1;
   "campsverso.ops.budget.threshold_reached.v2": T.OpsBudgetThresholdReachedV2;
+  "campsverso.ops.minds.switched.v1": T.OpsMindsSwitchedV1;
   "campsverso.perception.delivered.v1": T.PerceptionDeliveredV1;
   "campsverso.perception.updated.v1": T.PerceptionUpdatedV1;
   "campsverso.rules.effect_applied.v1": T.RulesEffectAppliedV1;

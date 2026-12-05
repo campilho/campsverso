@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://commands/ops/minds.switch.v1",
+  "title": "CmdOpsMindsSwitchV1",
+  "description": "O freio das mentes (o M29, ADR-0098): para (`on` falso) ou religa (`on` verdadeiro) as mentes do mundo, de onde o usuário estiver; vem do `/parar` e do `/religar` do telefone. Quem consome é a guarda de orçamento, e não o kernel: ela guarda o freio no livro-caixa, responde com ops.minds.switched e põe `stopped` no sinal de vida. A mente parada desliga como no teto do dia, e a rotina conduz o dev.",
+  "x-type": "campsverso.cmd.ops.minds.switch.v1",
+  "x-visibility": "observer",
+  "x-producer": "phone",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "on",
+    "reason"
+  ],
+  "properties": {
+    "on": {
+      "type": "boolean",
+      "description": "Verdadeiro religa as mentes; falso as para."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    }
+  }
+}

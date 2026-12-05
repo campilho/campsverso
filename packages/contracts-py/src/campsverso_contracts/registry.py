@@ -252,6 +252,14 @@ CONTRACT_TYPES: Final[dict[str, ContractType]] = {
             models.CmdOpsBudgetSetV1,
         ),
         ContractType(
+            "campsverso.cmd.ops.minds.switch.v1",
+            "command",
+            "observer",
+            "phone",
+            "contracts://commands/ops/minds.switch.v1",
+            models.CmdOpsMindsSwitchV1,
+        ),
+        ContractType(
             "campsverso.cmd.rules.toggle.v1",
             "command",
             "observer",
@@ -602,6 +610,14 @@ CONTRACT_TYPES: Final[dict[str, ContractType]] = {
             "budget",
             "contracts://events/ops/budget.threshold_reached.v2",
             models.OpsBudgetThresholdReachedV2,
+        ),
+        ContractType(
+            "campsverso.ops.minds.switched.v1",
+            "event",
+            "observer",
+            "budget",
+            "contracts://events/ops/minds.switched.v1",
+            models.OpsMindsSwitchedV1,
         ),
         ContractType(
             "campsverso.perception.delivered.v1",

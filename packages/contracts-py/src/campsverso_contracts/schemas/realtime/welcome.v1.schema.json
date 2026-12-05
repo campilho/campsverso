@@ -703,6 +703,10 @@
                     "maxLength": 64
                   },
                   "maxItems": 64
+                },
+                "stopped": {
+                  "type": "boolean",
+                  "description": "As mentes paradas pelo freio (o `/parar` do telefone, o M29)."
                 }
               }
             }

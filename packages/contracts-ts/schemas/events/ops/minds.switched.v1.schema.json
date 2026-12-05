@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/ops/minds.switched.v1",
+  "title": "OpsMindsSwitchedV1",
+  "description": "O freio das mentes mudou (o M29, ADR-0098): a guarda de orçamento parou as mentes do mundo (`on` falso) ou as religou, pedida pelo cmd.ops.minds.switch. Parada, a mente desliga como no teto do dia, e a rotina conduz o dev. O freio fica no livro-caixa da guarda e vale depois de uma queda.",
+  "x-type": "campsverso.ops.minds.switched.v1",
+  "x-visibility": "observer",
+  "x-producer": "budget",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "on",
+    "reason"
+  ],
+  "properties": {
+    "on": {
+      "type": "boolean",
+      "description": "Verdadeiro: as mentes voltaram; falso: pararam."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    }
+  }
+}

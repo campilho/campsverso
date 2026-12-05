@@ -817,6 +817,19 @@ export interface CmdOpsBudgetSetV1 {
   reason: string;
 }
 /**
+ * O freio das mentes (o M29, ADR-0098): para (`on` falso) ou religa (`on` verdadeiro) as mentes do mundo, de onde o usuário estiver; vem do `/parar` e do `/religar` do telefone. Quem consome é a guarda de orçamento, e não o kernel: ela guarda o freio no livro-caixa, responde com ops.minds.switched e põe `stopped` no sinal de vida. A mente parada desliga como no teto do dia, e a rotina conduz o dev.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "CmdOpsMindsSwitchV1".
+ */
+export interface CmdOpsMindsSwitchV1 {
+  /**
+   * Verdadeiro religa as mentes; falso as para.
+   */
+  on: boolean;
+  reason: string;
+}
+/**
  * Pede a alternância de uma regra (ADR-0015).
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
@@ -2033,6 +2046,19 @@ export interface OpsBudgetThresholdReachedV2 {
   threshold_pct: 50 | 80 | 100;
 }
 /**
+ * O freio das mentes mudou (o M29, ADR-0098): a guarda de orçamento parou as mentes do mundo (`on` falso) ou as religou, pedida pelo cmd.ops.minds.switch. Parada, a mente desliga como no teto do dia, e a rotina conduz o dev. O freio fica no livro-caixa da guarda e vale depois de uma queda.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OpsMindsSwitchedV1".
+ */
+export interface OpsMindsSwitchedV1 {
+  /**
+   * Verdadeiro: as mentes voltaram; falso: pararam.
+   */
+  on: boolean;
+  reason: string;
+}
+/**
  * Instantâneo do que o avatar percebe, a cada pedido de decisão (ADR-0028).
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
@@ -3192,7 +3218,7 @@ export interface WorldWeatherChangedV1 {
   forecast?: boolean;
 }
 /**
- * O sinal de vida da guarda de orçamento (ADR-0080), como o pulso do kernel (ADR-0051): os tetos e o gasto, a cada pulse_seconds de tempo real. Vai para campsverso.<mundo>.live.budget, que nenhum stream guarda. Sem ele, a mente do escritório desliga e a rotina assume.
+ * O sinal de vida da guarda de orçamento (ADR-0080), como o pulso do kernel (ADR-0051): os tetos e o gasto, a cada pulse_seconds de tempo real. Vai para campsverso.<mundo>.live.budget, que nenhum stream guarda. Sem ele, ou com o freio puxado (`stopped`), a mente do escritório desliga e a rotina assume.
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
  * via the `definition` "LiveBudgetV1".
@@ -3216,6 +3242,10 @@ export interface LiveBudgetV1 {
    * @maxItems 64
    */
   exceeded: string[];
+  /**
+   * As mentes paradas pelo freio (cmd.ops.minds.switch, o M29): a mente desliga como no teto do dia, até o freio soltar.
+   */
+  stopped?: boolean;
   /**
    * O intervalo entre sinais; quem escuta usa para saber quando a guarda ficou sem sinal.
    */
@@ -3642,6 +3672,10 @@ export interface ObserverGuard {
    * @maxItems 64
    */
   exceeded: string[];
+  /**
+   * As mentes paradas pelo freio (o `/parar` do telefone, o M29).
+   */
+  stopped?: boolean;
 }
 export interface ObserverGuardLimits {
   /**

@@ -334,6 +334,17 @@ channels:
     messages:
       CmdOpsBudgetSetV1:
         $ref: '#/components/messages/CmdOpsBudgetSetV1'
+  CmdOpsMindsSwitchV1:
+    address: campsverso.{worldid}.cmd.ops.minds.switch.v1
+    title: campsverso.cmd.ops.minds.switch.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      CmdOpsMindsSwitchV1:
+        $ref: '#/components/messages/CmdOpsMindsSwitchV1'
   CmdRulesToggleV1:
     address: campsverso.{worldid}.cmd.rules.toggle.v1
     title: campsverso.cmd.rules.toggle.v1
@@ -818,6 +829,17 @@ channels:
     messages:
       OpsBudgetThresholdReachedV2:
         $ref: '#/components/messages/OpsBudgetThresholdReachedV2'
+  OpsMindsSwitchedV1:
+    address: campsverso.{worldid}.observer.ops.minds.switched.v1
+    title: campsverso.ops.minds.switched.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OpsMindsSwitchedV1:
+        $ref: '#/components/messages/OpsMindsSwitchedV1'
   PerceptionDeliveredV1:
     address: campsverso.{worldid}.agent.{avatar_id}.perception.delivered.v1
     title: campsverso.perception.delivered.v1
@@ -1471,6 +1493,13 @@ operations:
     messages:
     - $ref: '#/channels/CmdOpsBudgetSetV1/messages/CmdOpsBudgetSetV1'
     x-producer: operator
+  sendCmdOpsMindsSwitchV1:
+    action: send
+    channel:
+      $ref: '#/channels/CmdOpsMindsSwitchV1'
+    messages:
+    - $ref: '#/channels/CmdOpsMindsSwitchV1/messages/CmdOpsMindsSwitchV1'
+    x-producer: phone
   sendCmdRulesToggleV1:
     action: send
     channel:
@@ -1778,6 +1807,13 @@ operations:
       $ref: '#/channels/OpsBudgetThresholdReachedV2'
     messages:
     - $ref: '#/channels/OpsBudgetThresholdReachedV2/messages/OpsBudgetThresholdReachedV2'
+    x-producer: budget
+  sendOpsMindsSwitchedV1:
+    action: send
+    channel:
+      $ref: '#/channels/OpsMindsSwitchedV1'
+    messages:
+    - $ref: '#/channels/OpsMindsSwitchedV1/messages/OpsMindsSwitchedV1'
     x-producer: budget
   sendPerceptionDeliveredV1:
     action: send
@@ -3008,6 +3044,26 @@ components:
           type: number
           exclusiveMinimum: 0
           description: O teto do mundo inteiro.
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    CmdOpsMindsSwitchV1:
+      title: CmdOpsMindsSwitchV1
+      description: 'O freio das mentes (o M29, ADR-0098): para (`on` falso) ou religa (`on` verdadeiro)
+        as mentes do mundo, de onde o usuário estiver; vem do `/parar` e do `/religar` do telefone. Quem
+        consome é a guarda de orçamento, e não o kernel: ela guarda o freio no livro-caixa, responde com
+        ops.minds.switched e põe `stopped` no sinal de vida. A mente parada desliga como no teto do dia,
+        e a rotina conduz o dev.'
+      type: object
+      additionalProperties: false
+      required:
+      - 'on'
+      - reason
+      properties:
+        'on':
+          type: boolean
+          description: Verdadeiro religa as mentes; falso as para.
         reason:
           type: string
           minLength: 1
@@ -5101,6 +5157,25 @@ components:
           - 50
           - 80
           - 100
+    OpsMindsSwitchedV1:
+      title: OpsMindsSwitchedV1
+      description: 'O freio das mentes mudou (o M29, ADR-0098): a guarda de orçamento parou as mentes
+        do mundo (`on` falso) ou as religou, pedida pelo cmd.ops.minds.switch. Parada, a mente desliga
+        como no teto do dia, e a rotina conduz o dev. O freio fica no livro-caixa da guarda e vale depois
+        de uma queda.'
+      type: object
+      additionalProperties: false
+      required:
+      - 'on'
+      - reason
+      properties:
+        'on':
+          type: boolean
+          description: 'Verdadeiro: as mentes voltaram; falso: pararam.'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
     PerceptionDeliveredV1:
       title: PerceptionDeliveredV1
       description: Instantâneo do que o avatar percebe, a cada pedido de decisão (ADR-0028).
@@ -6519,7 +6594,8 @@ components:
       title: LiveBudgetV1
       description: 'O sinal de vida da guarda de orçamento (ADR-0080), como o pulso do kernel (ADR-0051):
         os tetos e o gasto, a cada pulse_seconds de tempo real. Vai para campsverso.<mundo>.live.budget,
-        que nenhum stream guarda. Sem ele, a mente do escritório desliga e a rotina assume.'
+        que nenhum stream guarda. Sem ele, ou com o freio puxado (`stopped`), a mente do escritório desliga
+        e a rotina assume.'
       type: object
       additionalProperties: false
       required:
@@ -6576,6 +6652,10 @@ components:
             minLength: 1
             maxLength: 64
           maxItems: 64
+        stopped:
+          type: boolean
+          description: 'As mentes paradas pelo freio (cmd.ops.minds.switch, o M29): a mente desliga como
+            no teto do dia, até o freio soltar.'
         pulse_seconds:
           type: number
           exclusiveMinimum: 0
@@ -7280,6 +7360,9 @@ components:
                         minLength: 1
                         maxLength: 64
                       maxItems: 64
+                    stopped:
+                      type: boolean
+                      description: As mentes paradas pelo freio (o `/parar` do telefone, o M29).
             workshop:
               type: object
               title: ObserverWorkshop
@@ -7787,6 +7870,19 @@ components:
         $ref: '#/components/schemas/CmdOpsBudgetSetV1'
       x-visibility: observer
       x-producer: operator
+    CmdOpsMindsSwitchV1:
+      name: campsverso.cmd.ops.minds.switch.v1
+      title: CmdOpsMindsSwitchV1
+      summary: 'O freio das mentes (o M29, ADR-0098): para (`on` falso) ou religa (`on` verdadeiro) as
+        mentes do mundo, de onde o usuário estiver; vem do `/parar` e do `/religar` do telefone. Quem
+        consome é a guarda de orçamento, e não o kernel: ela guarda o freio no livro-caixa, responde com
+        ops.minds.switched e põe `stopped` no sinal de vida. A mente parada desliga como no teto do dia,
+        e a rotina conduz o dev.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/CmdOpsMindsSwitchV1'
+      x-visibility: observer
+      x-producer: phone
     CmdRulesToggleV1:
       name: campsverso.cmd.rules.toggle.v1
       title: CmdRulesToggleV1
@@ -8237,6 +8333,18 @@ components:
         $ref: '#/components/schemas/OpsBudgetThresholdReachedV2'
       x-visibility: observer
       x-producer: budget
+    OpsMindsSwitchedV1:
+      name: campsverso.ops.minds.switched.v1
+      title: OpsMindsSwitchedV1
+      summary: 'O freio das mentes mudou (o M29, ADR-0098): a guarda de orçamento parou as mentes do mundo
+        (`on` falso) ou as religou, pedida pelo cmd.ops.minds.switch. Parada, a mente desliga como no
+        teto do dia, e a rotina conduz o dev. O freio fica no livro-caixa da guarda e vale depois de uma
+        queda.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OpsMindsSwitchedV1'
+      x-visibility: observer
+      x-producer: budget
     PerceptionDeliveredV1:
       name: campsverso.perception.delivered.v1
       title: PerceptionDeliveredV1
@@ -8640,7 +8748,8 @@ components:
       title: LiveBudgetV1
       summary: 'O sinal de vida da guarda de orçamento (ADR-0080), como o pulso do kernel (ADR-0051):
         os tetos e o gasto, a cada pulse_seconds de tempo real. Vai para campsverso.<mundo>.live.budget,
-        que nenhum stream guarda. Sem ele, a mente do escritório desliga e a rotina assume.'
+        que nenhum stream guarda. Sem ele, ou com o freio puxado (`stopped`), a mente do escritório desliga
+        e a rotina assume.'
       contentType: application/json
       payload:
         $ref: '#/components/schemas/LiveBudgetV1'

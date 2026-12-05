@@ -288,6 +288,8 @@ class GatewayService:
         for key in ("spent_day_usd", "day"):
             if message.get(key) is not None:
                 state[key] = message[key]
+        if message.get("stopped"):  # o freio das mentes, o `/parar` do telefone (o M29)
+            state["stopped"] = True
         return state
 
     def health(self) -> dict[str, Any]:

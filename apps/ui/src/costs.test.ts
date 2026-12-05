@@ -78,5 +78,9 @@ describe("o custo das mentes (ADR-0074)", () => {
     const silent = { alive: false, limits: { usd_per_sim_day: 3, usd_total: 30 }, spent_total_usd: 0, exceeded: [] };
     expect(guardLine(state(3, { guard: silent }))).toBe("Guarda sem sinal: dia US$ 0,00 de US$ 3,00 · total US$ 0,00 de US$ 30,00.");
     expect(guardLine(state(3))).toBeUndefined();
+    const stopped = { ...silent, alive: true, stopped: true };
+    expect(guardLine(state(3, { guard: stopped }))).toBe(
+      "Guarda: dia US$ 0,00 de US$ 3,00 · total US$ 0,00 de US$ 30,00 · mentes paradas pelo telefone.",
+    );
   });
 });

@@ -1156,6 +1156,27 @@
         }
       }
     },
+    "CmdOpsMindsSwitchV1": {
+      "title": "CmdOpsMindsSwitchV1",
+      "description": "O freio das mentes (o M29, ADR-0098): para (`on` falso) ou religa (`on` verdadeiro) as mentes do mundo, de onde o usuário estiver; vem do `/parar` e do `/religar` do telefone. Quem consome é a guarda de orçamento, e não o kernel: ela guarda o freio no livro-caixa, responde com ops.minds.switched e põe `stopped` no sinal de vida. A mente parada desliga como no teto do dia, e a rotina conduz o dev.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "on",
+        "reason"
+      ],
+      "properties": {
+        "on": {
+          "type": "boolean",
+          "description": "Verdadeiro religa as mentes; falso as para."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      }
+    },
     "CmdRulesToggleV1": {
       "title": "CmdRulesToggleV1",
       "description": "Pede a alternância de uma regra (ADR-0015).",
@@ -3751,6 +3772,27 @@
         }
       }
     },
+    "OpsMindsSwitchedV1": {
+      "title": "OpsMindsSwitchedV1",
+      "description": "O freio das mentes mudou (o M29, ADR-0098): a guarda de orçamento parou as mentes do mundo (`on` falso) ou as religou, pedida pelo cmd.ops.minds.switch. Parada, a mente desliga como no teto do dia, e a rotina conduz o dev. O freio fica no livro-caixa da guarda e vale depois de uma queda.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "on",
+        "reason"
+      ],
+      "properties": {
+        "on": {
+          "type": "boolean",
+          "description": "Verdadeiro: as mentes voltaram; falso: pararam."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      }
+    },
     "PerceptionDeliveredV1": {
       "title": "PerceptionDeliveredV1",
       "description": "Instantâneo do que o avatar percebe, a cada pedido de decisão (ADR-0028).",
@@ -5536,7 +5578,7 @@
     },
     "LiveBudgetV1": {
       "title": "LiveBudgetV1",
-      "description": "O sinal de vida da guarda de orçamento (ADR-0080), como o pulso do kernel (ADR-0051): os tetos e o gasto, a cada pulse_seconds de tempo real. Vai para campsverso.<mundo>.live.budget, que nenhum stream guarda. Sem ele, a mente do escritório desliga e a rotina assume.",
+      "description": "O sinal de vida da guarda de orçamento (ADR-0080), como o pulso do kernel (ADR-0051): os tetos e o gasto, a cada pulse_seconds de tempo real. Vai para campsverso.<mundo>.live.budget, que nenhum stream guarda. Sem ele, ou com o freio puxado (`stopped`), a mente do escritório desliga e a rotina assume.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -5606,6 +5648,10 @@
             "maxLength": 64
           },
           "maxItems": 64
+        },
+        "stopped": {
+          "type": "boolean",
+          "description": "As mentes paradas pelo freio (cmd.ops.minds.switch, o M29): a mente desliga como no teto do dia, até o freio soltar."
         },
         "pulse_seconds": {
           "type": "number",
@@ -6494,6 +6540,10 @@
                         "maxLength": 64
                       },
                       "maxItems": 64
+                    },
+                    "stopped": {
+                      "type": "boolean",
+                      "description": "As mentes paradas pelo freio (o `/parar` do telefone, o M29)."
                     }
                   }
                 }
