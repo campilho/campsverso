@@ -1,9 +1,11 @@
 """A central do telefone (o M29, ADR-0098; o plano, §3): a linha entre o escritório e o celular.
 
-- **Ouve as mãos** (`office.hand.*`, com um consumidor durável, como o publicador). A mão levantada
-  vira uma mensagem (o dev, o pedido, a pergunta, os botões e o plano dele), que passa pelo robô
-  `telefone` desta versão antes de entrar na fila: o veredito do computador do dev não vale. A mão
-  respondida ou vencida tira os botões da pergunta, ou cancela a que ainda não saiu.
+- **Ouve as mãos** (`office.hand.*`, com um consumidor durável, como o publicador). A mão que o
+  gerente levou ao telefone (`hand.phoned`, o passo 4) vira uma mensagem (o dev, o pedido, a
+  pergunta, os botões e o plano dele), que passa pelo robô `telefone` desta versão antes de entrar
+  na fila: o veredito do computador do dev não vale. Só a mão ligada por um avatar de
+  `phone.callers` sai; a mão só levantada fica na tela. A mão respondida ou vencida tira os botões
+  da pergunta, ou cancela a que ainda não saiu.
 - **Manda** o que está na fila, pelas regras da linha (`line.py`): o horário, a cota, o fusível e
   as tentativas. O livro grava cada passo antes dele.
 - **Lê** a linha: grava o `update_id` antes de agir. De uma conversa que não é a do usuário, só o
@@ -41,7 +43,7 @@ from campsverso_ports import (
     WallClock,
 )
 
-RAISED = "campsverso.office.hand.raised.v1"
+PHONED = "campsverso.office.hand.phoned.v1"
 ANSWERED = "campsverso.office.hand.answered.v1"
 EXPIRED = "campsverso.office.hand.expired.v1"
 ANSWER = "campsverso.cmd.office.hand.answer.v1"
@@ -77,6 +79,7 @@ class PhoneCentral:
         telemetry: Telemetry,
         *,
         names: Mapping[str, str] | None = None,
+        callers: Sequence[str] = ("gerente",),
         rules: LineRules | None = None,
         pairing: Pairing | None = None,
         codes: Callable[[], str] = new_code,
@@ -85,6 +88,7 @@ class PhoneCentral:
         self._bus, self._phone, self._ledger, self._check = bus, phone, ledger, check
         self._clock, self._ids, self._telemetry = clock, ids, telemetry
         self._names = dict(names or {})
+        self._callers = frozenset(callers)
         self.pairing = pairing or Pairing()
         self._codes = codes
         now = clock.now()
@@ -147,16 +151,19 @@ class PhoneCentral:
     async def on_hand(self, envelope: Envelope) -> None:
         kind, data = str(envelope["type"]), cast(Mapping[str, Any], envelope["data"])
         self._cartridge = str(envelope.get("cartridge") or self._cartridge)
-        if kind == RAISED:
-            await self._raised(data)
+        if kind == PHONED:
+            await self._phoned(data)
         elif kind in (ANSWERED, EXPIRED):
             await self._closed(str(data["hand_id"]), kind == ANSWERED)
 
     def _name(self, dev: str) -> str:
         return self._names.get(dev) or dev.capitalize()
 
-    async def _raised(self, data: Mapping[str, Any]) -> None:
-        hand, dev = str(data["hand_id"]), str(data["avatar_id"])
+    async def _phoned(self, data: Mapping[str, Any]) -> None:
+        hand, dev, by = str(data["hand_id"]), str(data["avatar_id"]), str(data["by"])
+        if by not in self._callers:
+            self._telemetry.warning("phone.not_a_caller", hand_id=hand, by=by)
+            return
         chat = self._ledger.paired()
         if chat is None:
             self._telemetry.info("phone.unpaired", hand_id=hand)

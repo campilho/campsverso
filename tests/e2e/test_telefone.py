@@ -22,7 +22,7 @@ from campsverso_adapters import (
 )
 from campsverso_adapters.phone_fake_telegram import USER, FakeTelegram
 from campsverso_contracts import subject
-from campsverso_phone.central import ANSWER, RAISED, PhoneCentral
+from campsverso_phone.central import ANSWER, PHONED, PhoneCentral
 from campsverso_ports import Envelope, PermissionDeniedError
 from campsverso_testkit.nats_server import REPO, NatsServer
 
@@ -42,15 +42,15 @@ async def _bus(nats: NatsServer, user: str, *, manage: bool = False) -> NatsBus:
     )
 
 
-def _raised(ids: Uuid7Ids) -> dict[str, Any]:
+def _phoned(ids: Uuid7Ids) -> dict[str, Any]:
     return {
         "specversion": "1.0",
         "id": ids.new_id(),
         "source": f"/kernel/{WORLD}",
-        "type": RAISED,
+        "type": PHONED,
         "time": "2026-12-07T13:00:00Z",
         "datacontenttype": "application/json",
-        "dataschema": "contracts://events/office/hand.raised.v1",
+        "dataschema": "contracts://events/office/hand.phoned.v1",
         "worldid": WORLD,
         "cartridge": "office_campsverso",
         "tick": 14400,
@@ -64,6 +64,7 @@ def _raised(ids: Uuid7Ids) -> dict[str, Any]:
             "avatar_id": "livia",
             "ticket_id": "pedido-004",
             "ticket_number": 4,
+            "by": "gerente",
             "question": "Um arquivo por dia, ou um só?",
             "options": ["Um por dia", "Um só"],
         },
@@ -102,7 +103,7 @@ async def test_a_mao_vai_ao_celular_e_o_toque_volta_ao_kernel(nats: NatsServer) 
     )
     try:
         await central.start()
-        await kernel.publish(subject(RAISED, WORLD), _raised(ids))
+        await kernel.publish(subject(PHONED, WORLD), _phoned(ids))
         await _until(lambda: ledger.queued())
         assert await central.pump() == 1
         (sent,) = telegram.sent
@@ -127,12 +128,12 @@ async def test_a_mao_vai_ao_celular_e_o_toque_volta_ao_kernel(nats: NatsServer) 
 async def test_a_central_so_responde_maos_e_nao_le_o_que_e_das_mentes(nats: NatsServer) -> None:
     operator = await _bus(nats, "operator", manage=True)
     phone = await _bus(nats, "phone")
-    propose = {**_raised(Uuid7Ids()), "type": "campsverso.cmd.action.propose.v1"}
+    propose = {**_phoned(Uuid7Ids()), "type": "campsverso.cmd.action.propose.v1"}
     try:
         with pytest.raises(PermissionDeniedError):
             await phone.publish(f"campsverso.{WORLD}.cmd.action.propose.v1", propose)
         with pytest.raises(PermissionDeniedError):
-            await phone.publish(subject(RAISED, WORLD), _raised(Uuid7Ids()))  # nem fatos
+            await phone.publish(subject(PHONED, WORLD), _phoned(Uuid7Ids()))  # nem fatos
         for pattern in (f"campsverso.{WORLD}.agent.>", f"campsverso.{WORLD}.internal.>"):
             with pytest.raises(PermissionDeniedError):
                 await phone.subscribe(pattern, _ignore)

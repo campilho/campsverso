@@ -172,6 +172,8 @@ class PhoneSettings:
     # `codehost`, e depois o id com a primeira letra maiúscula.
     names: Mapping[str, str] = field(default_factory=dict[str, str])
     wait_seconds: int = 25  # a espera longa de cada leitura da linha (o `getUpdates`)
+    # Quem liga (o passo 4): a central só manda a mão que um destes avatares levou ao telefone.
+    callers: tuple[str, ...] = ("gerente",)
 
 
 @dataclass(frozen=True, slots=True)
@@ -475,7 +477,12 @@ def _phone(raw: Any) -> PhoneSettings | None:
     wait = int(doc.get("wait_seconds", 25))
     if not 0 <= wait <= 50:
         raise ValueError(f"phone.wait_seconds inválido: {wait} (de 0 a 50)")
-    return PhoneSettings(names=_dev_names(doc.get("names"), "phone"), wait_seconds=wait)
+    callers = tuple(str(a) for a in cast(list[Any], doc.get("callers") or ["gerente"]))
+    if not all(re.fullmatch(r"[a-z0-9][a-z0-9_-]*", a) for a in callers):
+        raise ValueError(f"phone.callers inválido: {list(callers)} (ids de avatares)")
+    return PhoneSettings(
+        names=_dev_names(doc.get("names"), "phone"), wait_seconds=wait, callers=callers
+    )
 
 
 def _branch_prefix(prefix: str) -> str:

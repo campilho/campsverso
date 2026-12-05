@@ -137,6 +137,7 @@ async def run(args: argparse.Namespace) -> int:
         Uuid7Ids(),
         telemetry,
         names=names,
+        callers=settings.callers,
     )
     tasks: list[asyncio.Task[None]] = []
     try:

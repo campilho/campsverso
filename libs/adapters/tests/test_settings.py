@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from campsverso_adapters import load_env, load_world
-from campsverso_adapters.settings import duration_seconds, size_bytes
+from campsverso_adapters.settings import PhoneSettings, duration_seconds, size_bytes
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -188,7 +188,7 @@ def test_a_linha_do_telefone(tmp_path: Path) -> None:
     do telefone pode trocar algum."""
     live = load_world(REPO / "config" / "worlds" / "office-campsverso-04.yaml", root=REPO)
     assert live.phone is not None
-    assert (live.phone.names, live.phone.wait_seconds) == ({}, 25)
+    assert (live.phone.names, live.phone.wait_seconds, live.phone.callers) == ({}, 25, ("gerente",))
     for other in ("office-campsverso-03", "office-campsverso-demo", "farm-camps-01"):
         assert load_world(REPO / "config" / "worlds" / f"{other}.yaml", root=REPO).phone is None
     base = "worldid: lab-01\ncartridge: lab\nseed: 1\nstart: 2026-11-16T00:00:00-03:00\n"
@@ -196,10 +196,13 @@ def test_a_linha_do_telefone(tmp_path: Path) -> None:
     world.write_text(base + "phone: {names: {livia: Lívia}, wait_seconds: 0}\n", "utf-8")
     phone = load_world(world).phone
     assert phone is not None
-    assert (phone.names, phone.wait_seconds) == ({"livia": "Lívia"}, 0)
+    assert (phone.names, phone.wait_seconds, phone.callers) == ({"livia": "Lívia"}, 0, ("gerente",))
+    world.write_text(base + "phone: {callers: [gerente, secretaria]}\n", "utf-8")
+    assert load_world(world).phone == PhoneSettings(callers=("gerente", "secretaria"))
     for wrong, message in (
         ("{wait_seconds: 60}", "wait_seconds"),
         ("{names: {L: x}}", "phone.names"),
+        ("{callers: [Gerente]}", "phone.callers"),
     ):
         world.write_text(base + f"phone: {wrong}\n", "utf-8")
         with pytest.raises(ValueError, match=message):
