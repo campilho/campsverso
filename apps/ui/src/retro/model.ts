@@ -154,8 +154,11 @@ export function chipsOf(state: ObserverState, me: string, tick: number, timeline
     const away = entity?.position === undefined;
     const controller = state.controllers[id];
     const tag: Chip["tag"] = id === me && controller?.type === "human" ? "você" : controller?.type === "llm" ? "LLM" : "script";
-    // O vigia parado no ponto da ronda (o `wait` do script) está vigiando, não esperando.
-    const doing = role(id) === "vigia" && state.actions[id]?.action === "wait" ? undefined : state.actions[id];
+    // O vigia parado no ponto da ronda (o `wait` do script) está vigiando, não esperando; o gerente
+    // sem ninguém nele, o telefonista do M29, está na linha.
+    const teller = role(id) === "gerente" && tag !== "você" && !away;
+    const idle = (role(id) === "vigia" || teller) && state.actions[id]?.action === "wait";
+    const doing = idle ? undefined : state.actions[id];
     const asleep = state.asleep[id] === true;
     let icon: string | undefined;
     let line: string;
@@ -186,6 +189,9 @@ export function chipsOf(state: ObserverState, me: string, tick: number, timeline
       icon = "vigiar";
       line = "vigiando";
       title = line;
+    } else if (teller) {
+      line = "na linha";
+      title = "na linha: leva as mãos levantadas ao celular";
     } else {
       line = id === me && tag === "você" ? "no escritório" : "parado";
       title = line;

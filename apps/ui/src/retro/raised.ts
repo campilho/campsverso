@@ -143,6 +143,7 @@ export class RaisedHands {
         { className: "retro-raised-head" },
         this.face(hand.dev, hand.devName),
         el("b", {}, title),
+        hand.phoned && el("span", { className: "retro-raised-phoned", title: "A pergunta foi ao celular; a resposta vale da tela ou de lá." }, "no celular"),
         el("span", { className: "retro-raised-time" }, clockText(state, hand.tick).slice(0, 5)),
       ),
       el("p", { className: "retro-raised-question" }, hand.question),

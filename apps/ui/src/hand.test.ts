@@ -63,11 +63,20 @@ describe("as mãos abertas", () => {
       options: ["um por dia", "um só"],
       fallback: "Sigo por: um por dia.",
       tick: 16200,
+      phoned: false,
     });
     // A Lívia fora da sala: o nome vem do locale do cenário; sem opções nem plano, vazios.
     expect(hands[1]).toMatchObject({ devName: "Livia", options: [], fallback: "" });
     setLocale([{ choices: { assignee: { livia: "Lívia" } }, articles: { livia: "a" } }]);
     expect(openHands(state)[1]?.devName).toBe("Lívia");
+  });
+
+  it("a mão que o gerente levou ao celular fica marcada (o M29, o passo 4)", () => {
+    const state = room({ "mao-001": hand("mao-001", { ligada: "gerente" }), "mao-002": hand("mao-002", { ligada: null }) });
+    expect(openHands(state).map((h) => [h.id, h.phoned])).toEqual([
+      ["mao-001", true],
+      ["mao-002", false],
+    ]);
   });
 
   it("a mãozinha fica sobre a cabeça de quem tem a mão aberta, e só dele", () => {

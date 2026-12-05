@@ -123,7 +123,10 @@ describe("os chips das pessoas", () => {
       actions: { camps: { action: "work", intent: "o pedido 3" } } as unknown as ObserverState["actions"],
     });
     const chips = chipsOf(office, "gerente", office.tick);
-    expect(chips.find((c) => c.id === "gerente")).toMatchObject({ tag: "script", line: "parado" });
+    // O gerente sem ninguém nele é o telefonista do M29: na linha, parado ou esperando uma mão.
+    expect(chips.find((c) => c.id === "gerente")).toMatchObject({ tag: "script", line: "na linha" });
+    const waiting = state({ ...office, actions: { gerente: { action: "wait" } } as unknown as ObserverState["actions"] });
+    expect(chipsOf(waiting, "gerente", office.tick).find((c) => c.id === "gerente")?.line).toBe("na linha");
     const dev = chips.find((c) => c.id === "camps");
     expect(dev?.icon).toBe("work");
     expect(dev?.title).toBe(`${dev?.line ?? ""} · o pedido 3`);

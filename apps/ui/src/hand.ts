@@ -28,6 +28,8 @@ export interface HandView {
   readonly fallback: string;
   /** O tick em que a mão subiu. */
   readonly tick: number;
+  /** Se o gerente já levou a mão ao celular (o M29, o passo 4): a resposta vale dos dois lados. */
+  readonly phoned: boolean;
 }
 
 function text(value: unknown): string {
@@ -68,6 +70,7 @@ export function openHands(state: ObserverState): HandView[] {
       options: text(a.opcoes).split(SEP).filter((option) => option !== ""),
       fallback: text(a.se_ninguem_responder),
       tick: count(a.tick),
+      phoned: text(a.ligada) !== "",
     });
   }
   return hands.sort((x, y) => x.number - y.number || (x.id < y.id ? -1 : 1));

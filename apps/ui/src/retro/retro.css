@@ -2094,6 +2094,16 @@ body.retro .retro-board-write .retro-write:disabled .retro-pin {
   color: var(--grafite);
 }
 
+/* A mão que o gerente levou ao celular (o M29, o passo 4). */
+.retro-raised-phoned {
+  flex: none;
+  padding: 0 5px;
+  border: 1px solid var(--contorno);
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--grafite);
+}
+
 .retro-raised-question {
   margin: 0;
   padding: 6px 9px;
