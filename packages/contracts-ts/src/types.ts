@@ -796,6 +796,36 @@ export interface CmdOfficePullRequestReportV1 {
   ci?: "pending" | "success" | "failure";
 }
 /**
+ * O `/fechar` do telefone (o M29, ADR-0098, decisão 12): acaba a visita que o `/abrir` abriu. Os devs que ele chamou vão embora, dispensados pelo gerente, e o gerente sai quando a sala fica sem dev. O kernel publica o office.visit.closed; sem visita aberta pelo telefone, a recusa sai no world.command.rejected.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "CmdOfficeVisitCloseV1".
+ */
+export interface CmdOfficeVisitCloseV1 {}
+/**
+ * O `/abrir` do telefone (o M29, ADR-0098, decisão 12): fora do expediente, o gerente vai para a sala e chama os devs pela convocação (a parte 5 do M25). A central da linha manda; o kernel confere o expediente, a janela da convocação, uma abertura de cada vez e o máximo do dia, e publica o office.visit.opened, com o office.staff.summoned de cada dev. A recusa sai no world.command.rejected, com o motivo em português, que a central leva ao usuário.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "CmdOfficeVisitOpenV1".
+ */
+export interface CmdOfficeVisitOpenV1 {
+  /**
+   * Só estes devs (`/abrir tiago,livia`), cada um com a convocação no acordo dele; sem a lista, os que vêm sozinhos quando o gerente entra (`on_manager_enter`), para a noite não custar mais mentes do que o acordo diz.
+   *
+   * @minItems 1
+   * @maxItems 8
+   */
+  devs?:
+    | [EntityId]
+    | [EntityId, EntityId]
+    | [EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId];
+}
+/**
  * Pede à guarda de orçamento novos tetos, com o mundo vivo (ADR-0080). Os tetos que não vêm ficam como estão. Quem consome é a guarda, e não o kernel; ela responde com ops.budget.limits_changed.
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
@@ -1951,6 +1981,47 @@ export interface OfficeTicketTakenV1 {
    */
   number: number;
   by: EntityId;
+}
+/**
+ * A visita aberta pelo telefone acabou (o M29, ADR-0098, decisão 12): pelo `/fechar` ou porque a última convocação dela acabou. O gerente sai quando a sala fica sem dev; o humano que o assumiu e saiu não a encerra, porque quem a abriu foi o telefone.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeVisitClosedV1".
+ */
+export interface OfficeVisitClosedV1 {
+  by: EntityId;
+  /**
+   * Por que acabou: o `/fechar` do telefone, os devs dispensados na tela, o teto de horas da convocação, o fim da janela do dia, ou o expediente que começou (os devs ficam, agora no expediente).
+   */
+  reason: "fechado" | "dispensado" | "teto" | "janela" | "expediente";
+}
+/**
+ * O escritório abriu pelo telefone fora do expediente (o M29, ADR-0098, decisão 12): o gerente entrou na sala, e os devs vêm pela convocação, cada um com o office.staff.summoned dele (de origem `gerente`, porque o v1 só conhece `entrada` e `gerente`: é o gerente que liga). A visita fica aberta até o `/fechar` ou até a última convocação dela acabar.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeVisitOpenedV1".
+ */
+export interface OfficeVisitOpenedV1 {
+  by: EntityId;
+  /**
+   * Os devs chamados agora.
+   *
+   * @minItems 1
+   * @maxItems 8
+   */
+  devs:
+    | [EntityId]
+    | [EntityId, EntityId]
+    | [EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId];
+  /**
+   * Qual abertura do dia é esta, contada de 1.
+   */
+  opening: number;
 }
 /**
  * O gasto com modelos estourou um teto e a guarda pediu a pausa do mundo (ADR-0058). Só o operador retoma.

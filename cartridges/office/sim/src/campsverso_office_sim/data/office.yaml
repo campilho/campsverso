@@ -110,6 +110,11 @@ hands:
   per_day: 8
   expire_minutes: 240
 
+# A visita pelo telefone (o M29; ADR-0098, decisão 12): quantas vezes por dia o `/abrir` abre o
+# escritório fora do expediente. Uma de cada vez, e só na janela da convocação (`schedule.on_call`).
+phone_visits:
+  per_day: 2
+
 # O temporizador do prédio (ADR-0088): acende a luz da sala e apaga em horas marcadas. No meio, e
 # depois, quem está na sala acende e apaga no interruptor.
 lights:
@@ -192,6 +197,14 @@ labels:
   - event: campsverso.office.staff.dismissed.v1
     where: { reason: expediente }
     text: "o expediente começou: o dev convocado segue no escritório"
+  # A visita pelo telefone (o M29, o passo 5).
+  - event: campsverso.office.visit.opened.v1
+    text: "abriu o escritório pelo telefone"
+  - event: campsverso.office.visit.closed.v1
+    where: { reason: fechado }
+    text: "fechou o escritório pelo telefone"
+  - event: campsverso.office.visit.closed.v1
+    text: "a visita pelo telefone acabou"
   - event: campsverso.avatar.spoke.v1
     text: "disse: “{text}”"
   - event: campsverso.avatar.entered.v1

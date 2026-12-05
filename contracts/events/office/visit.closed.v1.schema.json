@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/visit.closed.v1",
+  "title": "OfficeVisitClosedV1",
+  "description": "A visita aberta pelo telefone acabou (o M29, ADR-0098, decisão 12): pelo `/fechar` ou porque a última convocação dela acabou. O gerente sai quando a sala fica sem dev; o humano que o assumiu e saiu não a encerra, porque quem a abriu foi o telefone.",
+  "x-type": "campsverso.office.visit.closed.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["by", "reason"],
+  "properties": {
+    "by": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O gerente."
+    },
+    "reason": {
+      "type": "string",
+      "enum": ["fechado", "dispensado", "teto", "janela", "expediente"],
+      "description": "Por que acabou: o `/fechar` do telefone, os devs dispensados na tela, o teto de horas da convocação, o fim da janela do dia, ou o expediente que começou (os devs ficam, agora no expediente)."
+    }
+  }
+}

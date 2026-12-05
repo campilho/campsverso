@@ -1,6 +1,7 @@
 """O que vem de fora do escritório (ADR-0083, ADR-0084): o vigia do GitHub relata cada mudança num
 PR do dev, e o cartucho confere e muda o pedido. A resposta a uma mão que chega pelo telefone (o
-M29) é o outro comando de fora, e mora com a mão (`hands.py`).
+M29) é outro comando de fora, e mora com a mão (`hands.py`); o `/abrir` e o `/fechar` do telefone
+moram com a visita (`visits.py`).
 
 O PR fica nos atributos do pedido, para o quadro e para o dev: o número (`pr`), o endereço, o ramo,
 o topo, o CI e o estado (`pr_estado`: aberto, mesclado ou fechado).
@@ -25,6 +26,7 @@ from campsverso_cartridge_api import (
 )
 from campsverso_office_sim.actions import ACCEPTED, TODO, manager, ticket
 from campsverso_office_sim.hands import PhoneAnswer
+from campsverso_office_sim.visits import VisitClose, VisitOpen
 
 REPORT = "campsverso.cmd.office.pull_request.report.v1"
 OPEN, MERGED, CLOSED = "aberto", "mesclado", "fechado"
@@ -153,4 +155,4 @@ class PullRequestReport:
         )
 
 
-COMMANDS = (PullRequestReport(), PhoneAnswer())
+COMMANDS = (PullRequestReport(), PhoneAnswer(), VisitOpen(), VisitClose())

@@ -1,0 +1,16 @@
+{
+  "specversion": "1.0",
+  "id": "01a12d2b-6c90-7a01-8b17-1a2b3c4d5e32",
+  "source": "/phone/office-campsverso-04",
+  "type": "campsverso.cmd.office.visit.close.v1",
+  "time": "2026-12-06T01:00:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts://commands/office/visit.close.v1",
+  "worldid": "office-campsverso-04",
+  "cartridge": "office_campsverso",
+  "seq": 5,
+  "provenance": "real",
+  "visibility": "observer",
+  "data": {},
+  "actor": "system/phone"
+}

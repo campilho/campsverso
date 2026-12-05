@@ -1,0 +1,18 @@
+{
+  "specversion": "1.0",
+  "id": "01a12d2b-6c90-7a01-8b17-1a2b3c4d5e31",
+  "source": "/phone/office-campsverso-04",
+  "type": "campsverso.cmd.office.visit.open.v1",
+  "time": "2026-12-05T23:00:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts://commands/office/visit.open.v1",
+  "worldid": "office-campsverso-04",
+  "cartridge": "office_campsverso",
+  "seq": 4,
+  "provenance": "real",
+  "visibility": "observer",
+  "data": {
+    "devs": ["tiago", "livia"]
+  },
+  "actor": "system/phone"
+}

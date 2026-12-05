@@ -174,6 +174,18 @@ export const CONTRACT_TYPES = {
     producer: "codehost",
     dataschema: "contracts://commands/office/pull_request.report.v1",
   },
+  "campsverso.cmd.office.visit.close.v1": {
+    kind: "command",
+    visibility: "observer",
+    producer: "phone",
+    dataschema: "contracts://commands/office/visit.close.v1",
+  },
+  "campsverso.cmd.office.visit.open.v1": {
+    kind: "command",
+    visibility: "observer",
+    producer: "phone",
+    dataschema: "contracts://commands/office/visit.open.v1",
+  },
   "campsverso.cmd.ops.budget.set.v1": {
     kind: "command",
     visibility: "observer",
@@ -419,6 +431,18 @@ export const CONTRACT_TYPES = {
     visibility: "world",
     producer: "kernel",
     dataschema: "contracts://events/office/ticket.taken.v1",
+  },
+  "campsverso.office.visit.closed.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/visit.closed.v1",
+  },
+  "campsverso.office.visit.opened.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/visit.opened.v1",
   },
   "campsverso.ops.budget.exceeded.v1": {
     kind: "event",
@@ -710,6 +734,8 @@ export interface PayloadByType {
   "campsverso.cmd.clock.step.v1": T.CmdClockStepV1;
   "campsverso.cmd.office.hand.answer.v1": T.CmdOfficeHandAnswerV1;
   "campsverso.cmd.office.pull_request.report.v1": T.CmdOfficePullRequestReportV1;
+  "campsverso.cmd.office.visit.close.v1": T.CmdOfficeVisitCloseV1;
+  "campsverso.cmd.office.visit.open.v1": T.CmdOfficeVisitOpenV1;
   "campsverso.cmd.ops.budget.set.v1": T.CmdOpsBudgetSetV1;
   "campsverso.cmd.ops.minds.switch.v1": T.CmdOpsMindsSwitchV1;
   "campsverso.cmd.rules.toggle.v1": T.CmdRulesToggleV1;
@@ -751,6 +777,8 @@ export interface PayloadByType {
   "campsverso.office.ticket.returned.v1": T.OfficeTicketReturnedV1;
   "campsverso.office.ticket.returned.v2": T.OfficeTicketReturnedV2;
   "campsverso.office.ticket.taken.v1": T.OfficeTicketTakenV1;
+  "campsverso.office.visit.closed.v1": T.OfficeVisitClosedV1;
+  "campsverso.office.visit.opened.v1": T.OfficeVisitOpenedV1;
   "campsverso.ops.budget.exceeded.v1": T.OpsBudgetExceededV1;
   "campsverso.ops.budget.exceeded.v2": T.OpsBudgetExceededV2;
   "campsverso.ops.budget.limits_changed.v1": T.OpsBudgetLimitsChangedV1;

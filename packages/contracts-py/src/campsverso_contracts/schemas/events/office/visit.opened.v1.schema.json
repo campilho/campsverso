@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/visit.opened.v1",
+  "title": "OfficeVisitOpenedV1",
+  "description": "O escritório abriu pelo telefone fora do expediente (o M29, ADR-0098, decisão 12): o gerente entrou na sala, e os devs vêm pela convocação, cada um com o office.staff.summoned dele (de origem `gerente`, porque o v1 só conhece `entrada` e `gerente`: é o gerente que liga). A visita fica aberta até o `/fechar` ou até a última convocação dela acabar.",
+  "x-type": "campsverso.office.visit.opened.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["by", "devs", "opening"],
+  "properties": {
+    "by": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O gerente, que leva o telefone."
+    },
+    "devs": {
+      "type": "array",
+      "description": "Os devs chamados agora.",
+      "items": {
+        "$ref": "contracts://common/defs.v1#/$defs/entity_id"
+      },
+      "minItems": 1,
+      "maxItems": 8,
+      "uniqueItems": true
+    },
+    "opening": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Qual abertura do dia é esta, contada de 1."
+    }
+  }
+}

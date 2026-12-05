@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://commands/office/visit.close.v1",
+  "title": "CmdOfficeVisitCloseV1",
+  "description": "O `/fechar` do telefone (o M29, ADR-0098, decisão 12): acaba a visita que o `/abrir` abriu. Os devs que ele chamou vão embora, dispensados pelo gerente, e o gerente sai quando a sala fica sem dev. O kernel publica o office.visit.closed; sem visita aberta pelo telefone, a recusa sai no world.command.rejected.",
+  "x-type": "campsverso.cmd.office.visit.close.v1",
+  "x-visibility": "observer",
+  "x-producer": "phone",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {}
+}

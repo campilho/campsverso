@@ -15,6 +15,12 @@ vigia sai. O sistema roda a cada minuto, além dos horários do expediente, para
 sai ao ser devolvido. Sem ninguém nele, é o script que leva as mãos ao telefone, e fica na sala
 enquanto há um dev lá dentro; com alguém (o humano, ou o script dos testes), fica até ser devolvido.
 A visita e a convocação ao entrar são de quem assume o gerente, não do telefonista.
+
+**A visita pelo telefone** (o M29, o passo 5): o `/abrir` põe o telefonista na sala fora do
+expediente e convoca os devs, com a origem `telefone` (`visits.py`). Essas convocações não acabam
+quando o humano sai, porque não foi ele quem as abriu: acabam no `/fechar` e nas saídas de sempre
+(o teto, a janela, o expediente, a dispensa). Quando a última delas acaba, a visita fecha, e o
+telefonista fica na sala só enquanto houver um dev.
 """
 
 from collections.abc import Callable, Mapping
@@ -56,6 +62,11 @@ SUMMONED = "campsverso.office.staff.summoned.v1"
 DISMISSED = "campsverso.office.staff.dismissed.v1"
 SUMMON_REASON = "convocacao"  # o motivo de entrar e sair de quem foi convocado
 PHONE_REASON = "telefone"  # o motivo de entrar e sair do telefonista (o M29)
+PHONE_ORIGIN = "telefone"  # a convocação aberta pelo `/abrir` (o M29, o passo 5)
+# O fato só conhece `entrada` e `gerente` (o v1): quem liga, no `/abrir`, é o gerente.
+FACT_ORIGIN = {PHONE_ORIGIN: "gerente"}
+OPENED = "aberto_pelo_telefone"  # no gerente: a visita que o `/abrir` abriu
+VISIT_CLOSED = "campsverso.office.visit.closed.v1"
 LIGHT_SWITCHED = "campsverso.office.light.switched.v1"
 SWITCH_ID = "interruptor"
 
@@ -113,8 +124,8 @@ def start_summon(view: WorldView, ops: WorldOps, dev: str, by: str, origin: str)
             "convocado_ate": until,
         },
     )
-    data = {"avatar_id": dev, "by": by, "origin": origin, "arrives_tick": arrives}
-    ops.emit(SUMMONED, {**data, "until_tick": until})
+    data = {"avatar_id": dev, "by": by, "origin": FACT_ORIGIN.get(origin, origin)}
+    ops.emit(SUMMONED, {**data, "arrives_tick": arrives, "until_tick": until})
 
 
 def end_summon(ops: WorldOps, dev: str, reason: str, by: str | None = None) -> None:
@@ -142,9 +153,9 @@ def _follow_summon(
     working: bool,
     managers: list[str],
     arrived: list[str],
-) -> tuple[Summon | None, bool]:
-    """A convocação do dev depois deste minuto (a que segue, a que começa ao entrar ou nenhuma) e
-    se uma acabou agora."""
+) -> tuple[Summon | None, str | None]:
+    """A convocação do dev depois deste minuto (a que segue, a que começa ao entrar ou nenhuma) e,
+    se uma acabou agora, por quê. A do telefone não acaba com a saída do humano (o M29)."""
     rules = on_call(view, dev)
     summon = summon_of(view, dev)
     if summon is not None:
@@ -152,7 +163,7 @@ def _follow_summon(
             "expediente"
             if working
             else "saida"
-            if not managers
+            if not managers and summon.origin != PHONE_ORIGIN
             else "teto"
             if view.tick >= summon.until
             else "janela"
@@ -160,19 +171,37 @@ def _follow_summon(
             else None
         )
         if why is None:
-            return summon, False
+            return summon, None
         end_summon(ops, dev, why)
-        return None, True
+        return None, why
     comes = rules.get("enabled") and rules.get("on_manager_enter")
     if comes and arrived and not working and in_window(view, rules):
         start_summon(view, ops, dev, arrived[0], "entrada")
-        return summon_of(view, dev), False
-    return None, False
+        return summon_of(view, dev), None
+    return None, None
 
 
 def telephonists(view: WorldView) -> list[str]:
     """Os gerentes que ficam na sala sem ninguém neles, para levar as mãos ao telefone (o M29)."""
     return sorted(str(a) for a in cast(list[Any], view.data(NAMESPACE).get("telephonists") or []))
+
+
+def opened(view: WorldView, manager: str) -> bool:
+    """O gerente está numa visita aberta pelo telefone."""
+    return bool(view.entity(manager).attributes.get(OPENED))
+
+
+def phone_summons(view: WorldView) -> list[str]:
+    """Os devs com uma convocação aberta pelo telefone."""
+    devs = sorted(e.entity_id for e in view.entities(AVATAR) if e.attributes.get("papel") == DEV)
+    return [dev for dev in devs if (s := summon_of(view, dev)) and s.origin == PHONE_ORIGIN]
+
+
+def close_visit(ops: WorldOps, manager: str, reason: str) -> None:
+    """A visita acaba: o gerente deixa de estar aberto pelo telefone e sai quando a sala fica sem
+    dev (o sistema do expediente)."""
+    ops.set_attributes(manager, visible={OPENED: False})
+    ops.emit(VISIT_CLOSED, {"by": manager, "reason": reason})
 
 
 def _arrivals(ctx: SystemContext, ops: WorldOps) -> tuple[list[str], list[str]]:
@@ -206,9 +235,14 @@ def staff(ctx: SystemContext, ops: WorldOps) -> None:
     opens, closes = minute_of(str(rules["opens"])), minute_of(str(rules["closes"]))
     managers, arrived = _arrivals(ctx, ops)
     wanted: dict[str, tuple[bool, str]] = {}
+    phone_ended: str | None = None  # por que acabou agora uma convocação do telefone
     for dev in _with_role(ctx, DEV):
         working = office_hours(view)
-        summon, ended = _follow_summon(view, ops, dev, working, managers, arrived)
+        before = summon_of(view, dev)
+        summon, why = _follow_summon(view, ops, dev, working, managers, arrived)
+        ended = why is not None
+        if ended and before is not None and before.origin == PHONE_ORIGIN:
+            phone_ended = why
         if summon is not None:
             wanted[dev] = (view.tick >= summon.arrives, SUMMON_REASON)
         elif ended and not working:
@@ -220,8 +254,12 @@ def staff(ctx: SystemContext, ops: WorldOps) -> None:
     devs_inside = any(inside for inside, _ in wanted.values())
     for guard in _with_role(ctx, GUARD):
         wanted[guard] = (after_hours and not devs_inside, "plantao")
-    for teller in telephonists(view):  # com um dev lá dentro, ou com alguém nele
-        wanted[teller] = (devs_inside or view.possessed(teller), PHONE_REASON)
+    calling = bool(phone_summons(view))
+    for teller in telephonists(view):  # com um dev lá dentro, ou com alguém nele, ou na visita
+        if opened(view, teller) and not calling:  # a última convocação da visita acabou
+            close_visit(ops, teller, phone_ended or "dispensado")
+        visiting = opened(view, teller)
+        wanted[teller] = (devs_inside or view.possessed(teller) or visiting, PHONE_REASON)
     for avatar_id, (inside, reason) in sorted(wanted.items()):
         if not inside and view.present(avatar_id):
             ops.leave(avatar_id, reason)

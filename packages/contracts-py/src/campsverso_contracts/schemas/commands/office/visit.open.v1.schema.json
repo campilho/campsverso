@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://commands/office/visit.open.v1",
+  "title": "CmdOfficeVisitOpenV1",
+  "description": "O `/abrir` do telefone (o M29, ADR-0098, decisão 12): fora do expediente, o gerente vai para a sala e chama os devs pela convocação (a parte 5 do M25). A central da linha manda; o kernel confere o expediente, a janela da convocação, uma abertura de cada vez e o máximo do dia, e publica o office.visit.opened, com o office.staff.summoned de cada dev. A recusa sai no world.command.rejected, com o motivo em português, que a central leva ao usuário.",
+  "x-type": "campsverso.cmd.office.visit.open.v1",
+  "x-visibility": "observer",
+  "x-producer": "phone",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "devs": {
+      "type": "array",
+      "description": "Só estes devs (`/abrir tiago,livia`), cada um com a convocação no acordo dele; sem a lista, os que vêm sozinhos quando o gerente entra (`on_manager_enter`), para a noite não custar mais mentes do que o acordo diz.",
+      "items": {
+        "$ref": "contracts://common/defs.v1#/$defs/entity_id"
+      },
+      "minItems": 1,
+      "maxItems": 8,
+      "uniqueItems": true
+    }
+  }
+}

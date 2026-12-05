@@ -323,6 +323,28 @@ channels:
     messages:
       CmdOfficePullRequestReportV1:
         $ref: '#/components/messages/CmdOfficePullRequestReportV1'
+  CmdOfficeVisitCloseV1:
+    address: campsverso.{worldid}.cmd.office.visit.close.v1
+    title: campsverso.cmd.office.visit.close.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      CmdOfficeVisitCloseV1:
+        $ref: '#/components/messages/CmdOfficeVisitCloseV1'
+  CmdOfficeVisitOpenV1:
+    address: campsverso.{worldid}.cmd.office.visit.open.v1
+    title: campsverso.cmd.office.visit.open.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      CmdOfficeVisitOpenV1:
+        $ref: '#/components/messages/CmdOfficeVisitOpenV1'
   CmdOpsBudgetSetV1:
     address: campsverso.{worldid}.cmd.ops.budget.set.v1
     title: campsverso.cmd.ops.budget.set.v1
@@ -774,6 +796,28 @@ channels:
     messages:
       OfficeTicketTakenV1:
         $ref: '#/components/messages/OfficeTicketTakenV1'
+  OfficeVisitClosedV1:
+    address: campsverso.{worldid}.world.office.visit.closed.v1
+    title: campsverso.office.visit.closed.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OfficeVisitClosedV1:
+        $ref: '#/components/messages/OfficeVisitClosedV1'
+  OfficeVisitOpenedV1:
+    address: campsverso.{worldid}.world.office.visit.opened.v1
+    title: campsverso.office.visit.opened.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OfficeVisitOpenedV1:
+        $ref: '#/components/messages/OfficeVisitOpenedV1'
   OpsBudgetExceededV1:
     address: campsverso.{worldid}.observer.ops.budget.exceeded.v1
     title: campsverso.ops.budget.exceeded.v1
@@ -1486,6 +1530,20 @@ operations:
     messages:
     - $ref: '#/channels/CmdOfficePullRequestReportV1/messages/CmdOfficePullRequestReportV1'
     x-producer: codehost
+  sendCmdOfficeVisitCloseV1:
+    action: send
+    channel:
+      $ref: '#/channels/CmdOfficeVisitCloseV1'
+    messages:
+    - $ref: '#/channels/CmdOfficeVisitCloseV1/messages/CmdOfficeVisitCloseV1'
+    x-producer: phone
+  sendCmdOfficeVisitOpenV1:
+    action: send
+    channel:
+      $ref: '#/channels/CmdOfficeVisitOpenV1'
+    messages:
+    - $ref: '#/channels/CmdOfficeVisitOpenV1/messages/CmdOfficeVisitOpenV1'
+    x-producer: phone
   sendCmdOpsBudgetSetV1:
     action: send
     channel:
@@ -1772,6 +1830,20 @@ operations:
       $ref: '#/channels/OfficeTicketTakenV1'
     messages:
     - $ref: '#/channels/OfficeTicketTakenV1/messages/OfficeTicketTakenV1'
+    x-producer: kernel
+  sendOfficeVisitClosedV1:
+    action: send
+    channel:
+      $ref: '#/channels/OfficeVisitClosedV1'
+    messages:
+    - $ref: '#/channels/OfficeVisitClosedV1/messages/OfficeVisitClosedV1'
+    x-producer: kernel
+  sendOfficeVisitOpenedV1:
+    action: send
+    channel:
+      $ref: '#/channels/OfficeVisitOpenedV1'
+    messages:
+    - $ref: '#/channels/OfficeVisitOpenedV1/messages/OfficeVisitOpenedV1'
     x-producer: kernel
   sendOpsBudgetExceededV1:
     action: send
@@ -3022,6 +3094,35 @@ components:
           - success
           - failure
           description: 'O CI do topo do ramo: rodando, verde ou vermelho.'
+    CmdOfficeVisitCloseV1:
+      title: CmdOfficeVisitCloseV1
+      description: 'O `/fechar` do telefone (o M29, ADR-0098, decisão 12): acaba a visita que o `/abrir`
+        abriu. Os devs que ele chamou vão embora, dispensados pelo gerente, e o gerente sai quando a sala
+        fica sem dev. O kernel publica o office.visit.closed; sem visita aberta pelo telefone, a recusa
+        sai no world.command.rejected.'
+      type: object
+      additionalProperties: false
+      properties: {}
+    CmdOfficeVisitOpenV1:
+      title: CmdOfficeVisitOpenV1
+      description: 'O `/abrir` do telefone (o M29, ADR-0098, decisão 12): fora do expediente, o gerente
+        vai para a sala e chama os devs pela convocação (a parte 5 do M25). A central da linha manda;
+        o kernel confere o expediente, a janela da convocação, uma abertura de cada vez e o máximo do
+        dia, e publica o office.visit.opened, com o office.staff.summoned de cada dev. A recusa sai no
+        world.command.rejected, com o motivo em português, que a central leva ao usuário.'
+      type: object
+      additionalProperties: false
+      properties:
+        devs:
+          type: array
+          description: Só estes devs (`/abrir tiago,livia`), cada um com a convocação no acordo dele;
+            sem a lista, os que vêm sozinhos quando o gerente entra (`on_manager_enter`), para a noite
+            não custar mais mentes do que o acordo diz.
+          items:
+            $ref: '#/components/schemas/EntityId'
+          minItems: 1
+          maxItems: 8
+          uniqueItems: true
     CmdOpsBudgetSetV1:
       title: CmdOpsBudgetSetV1
       description: Pede à guarda de orçamento novos tetos, com o mundo vivo (ADR-0080). Os tetos que não
@@ -4997,6 +5098,59 @@ components:
           description: O número do pedido, na ordem em que foi escrito.
         by:
           $ref: '#/components/schemas/EntityId'
+    OfficeVisitClosedV1:
+      title: OfficeVisitClosedV1
+      description: 'A visita aberta pelo telefone acabou (o M29, ADR-0098, decisão 12): pelo `/fechar`
+        ou porque a última convocação dela acabou. O gerente sai quando a sala fica sem dev; o humano
+        que o assumiu e saiu não a encerra, porque quem a abriu foi o telefone.'
+      type: object
+      additionalProperties: false
+      required:
+      - by
+      - reason
+      properties:
+        by:
+          $ref: '#/components/schemas/EntityId'
+          description: O gerente.
+        reason:
+          type: string
+          enum:
+          - fechado
+          - dispensado
+          - teto
+          - janela
+          - expediente
+          description: 'Por que acabou: o `/fechar` do telefone, os devs dispensados na tela, o teto de
+            horas da convocação, o fim da janela do dia, ou o expediente que começou (os devs ficam, agora
+            no expediente).'
+    OfficeVisitOpenedV1:
+      title: OfficeVisitOpenedV1
+      description: 'O escritório abriu pelo telefone fora do expediente (o M29, ADR-0098, decisão 12):
+        o gerente entrou na sala, e os devs vêm pela convocação, cada um com o office.staff.summoned dele
+        (de origem `gerente`, porque o v1 só conhece `entrada` e `gerente`: é o gerente que liga). A visita
+        fica aberta até o `/fechar` ou até a última convocação dela acabar.'
+      type: object
+      additionalProperties: false
+      required:
+      - by
+      - devs
+      - opening
+      properties:
+        by:
+          $ref: '#/components/schemas/EntityId'
+          description: O gerente, que leva o telefone.
+        devs:
+          type: array
+          description: Os devs chamados agora.
+          items:
+            $ref: '#/components/schemas/EntityId'
+          minItems: 1
+          maxItems: 8
+          uniqueItems: true
+        opening:
+          type: integer
+          minimum: 1
+          description: Qual abertura do dia é esta, contada de 1.
     OpsBudgetExceededV1:
       title: OpsBudgetExceededV1
       description: O gasto com modelos estourou um teto e a guarda pediu a pausa do mundo (ADR-0058).
@@ -7860,6 +8014,31 @@ components:
         $ref: '#/components/schemas/CmdOfficePullRequestReportV1'
       x-visibility: observer
       x-producer: codehost
+    CmdOfficeVisitCloseV1:
+      name: campsverso.cmd.office.visit.close.v1
+      title: CmdOfficeVisitCloseV1
+      summary: 'O `/fechar` do telefone (o M29, ADR-0098, decisão 12): acaba a visita que o `/abrir` abriu.
+        Os devs que ele chamou vão embora, dispensados pelo gerente, e o gerente sai quando a sala fica
+        sem dev. O kernel publica o office.visit.closed; sem visita aberta pelo telefone, a recusa sai
+        no world.command.rejected.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/CmdOfficeVisitCloseV1'
+      x-visibility: observer
+      x-producer: phone
+    CmdOfficeVisitOpenV1:
+      name: campsverso.cmd.office.visit.open.v1
+      title: CmdOfficeVisitOpenV1
+      summary: 'O `/abrir` do telefone (o M29, ADR-0098, decisão 12): fora do expediente, o gerente vai
+        para a sala e chama os devs pela convocação (a parte 5 do M25). A central da linha manda; o kernel
+        confere o expediente, a janela da convocação, uma abertura de cada vez e o máximo do dia, e publica
+        o office.visit.opened, com o office.staff.summoned de cada dev. A recusa sai no world.command.rejected,
+        com o motivo em português, que a central leva ao usuário.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/CmdOfficeVisitOpenV1'
+      x-visibility: observer
+      x-producer: phone
     CmdOpsBudgetSetV1:
       name: campsverso.cmd.ops.budget.set.v1
       title: CmdOpsBudgetSetV1
@@ -8277,6 +8456,29 @@ components:
       contentType: application/json
       payload:
         $ref: '#/components/schemas/OfficeTicketTakenV1'
+      x-visibility: world
+      x-producer: kernel
+    OfficeVisitClosedV1:
+      name: campsverso.office.visit.closed.v1
+      title: OfficeVisitClosedV1
+      summary: 'A visita aberta pelo telefone acabou (o M29, ADR-0098, decisão 12): pelo `/fechar` ou
+        porque a última convocação dela acabou. O gerente sai quando a sala fica sem dev; o humano que
+        o assumiu e saiu não a encerra, porque quem a abriu foi o telefone.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OfficeVisitClosedV1'
+      x-visibility: world
+      x-producer: kernel
+    OfficeVisitOpenedV1:
+      name: campsverso.office.visit.opened.v1
+      title: OfficeVisitOpenedV1
+      summary: 'O escritório abriu pelo telefone fora do expediente (o M29, ADR-0098, decisão 12): o gerente
+        entrou na sala, e os devs vêm pela convocação, cada um com o office.staff.summoned dele (de origem
+        `gerente`, porque o v1 só conhece `entrada` e `gerente`: é o gerente que liga). A visita fica
+        aberta até o `/fechar` ou até a última convocação dela acabar.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OfficeVisitOpenedV1'
       x-visibility: world
       x-producer: kernel
     OpsBudgetExceededV1:
