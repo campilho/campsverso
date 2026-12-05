@@ -1,6 +1,6 @@
 # ADR-0094 — A organização, o Oráculo e as trocas controladas de componentes (decisões de 27 e 28/nov)
 
-**Status:** aceita, com a emenda de 28/nov (as decisões 15 a 19) · **Data:** 2026-11-28 · **Marco:** v0.4, fora dos marcos (nenhum código muda com esta ADR)
+**Status:** aceita, com as emendas de 28/nov (as decisões 15 a 19) e de 5/dez (as decisões 20 a 24) · **Data:** 2026-11-28 · **Marco:** v0.4, fora dos marcos (nenhum código muda com esta ADR)
 **Altera:** ADR-0077, a regra 3 das regras do escritório (todo LLM é um avatar humano); ADR-0060, decisão 2 (a memória por avatar e por mundo), na direção
 **Complementa:** ADR-0031 e ADR-0053 (as camadas do cartucho e da arte); ADR-0070 (o oráculo da fazenda); ADR-0083 (o supervisor); ADR-0089 e ADR-0093 (as mãos e as versões fixadas)
 
@@ -104,6 +104,34 @@ Propostas no mesmo dia, depois do levantamento, e aceitas pelo usuário como rec
 18. **O canal estável do fornecedor, quando existir.** O Claude Code tem um, perto de uma semana atrás do último, que pula as versões com regressão grave: escolhe-se o SDK cujo CLI não passa dele.
 19. **Uma primeira janela pequena, entre o M27 e o M28:** o teto no `anthropic`, a linha do `opentelemetry-api` e a idade mínima na ferramenta. Os saltos grandes esperam a revisão da v0.5.
 
+### A emenda de 5/dez: o que a organização guarda, em escopos e em tipos
+
+O usuário trouxe um desenho de memória em três níveis, de um framework de mercado para desenvolvimento com agentes:
+- as práticas de quem fornece o framework, iguais em todo cliente;
+- os padrões da empresa cliente, trocados de cliente para cliente;
+- a memória do projeto, com os documentos, as decisões e o histórico.
+
+Os três níveis batem com o cartucho, a organização e o projeto da decisão 7. Os dois primeiros são normas escritas por gente, e não memória. O desenho de fora não mostrou a memória da pessoa (decisão 9) nem quem cuida do acervo (decisões 3 e 5). Da comparação saíram cinco decisões, aceitas como recomendado.
+
+20. **Quatro escopos:** o gênero, a organização, o projeto e a pessoa.
+    - O gênero é o que vem com o cartucho e é igual em toda organização. Ele já existe: `cartridges/office/mind/` diz como é o escritório, a sessão e a conversa.
+    - A reavaliação de 25/nov propunha três (a empresa, o projeto e a pessoa). Faltava o primeiro.
+21. **Três tipos de conteúdo, cada um com quem escreve:**
+
+    | Tipo | O que é | Quem escreve |
+    |---|---|---|
+    | a norma | como se trabalha | só o humano |
+    | o acervo | o que a organização sabe e decidiu: os documentos, as decisões, o histórico | o avatar ou o Oráculo propõe, e o humano aprova |
+    | a memória | o que a pessoa viveu e aprendeu (ADR-0060) | a própria pessoa |
+
+    O Oráculo propõe e não aprova, como na decisão 5. Fica aberto, para o plano: se a ficha e o resumo do modelo pequeno (decisão 3) entram sem aprovação, por serem derivados do acervo.
+22. **A precedência entre os escopos:**
+    - na norma, o escopo de cima vence: a regra da organização vale sobre a do projeto;
+    - na preferência, o mais específico vence. A preferência é o que o escopo de cima deixa o de baixo escolher;
+    - o conflito aparece na resposta, e não é resolvido em silêncio.
+23. **O manual de engenharia sobe para a camada do escritório de desenvolvimento** quando existir a segunda organização. Hoje as práticas de engenharia (os commits pequenos, o teste junto com o código, o plano antes do código) estão no `CLAUDE.md` deste repositório, junto com o que é só deste projeto. Nada muda agora, como na decisão 10: é a mesma volta nas camadas, agora para a norma.
+24. **O aceite do plano da organização:** o mesmo cartucho, na mesma versão, com duas organizações, uma delas de exemplo. Trocar de uma para a outra não toca no cartucho.
+
 ## Consequências
 
 - **Nenhum código muda com esta ADR.** O Oráculo e a organização ainda não têm marco nem plano, e o plano vem antes do código.
@@ -113,3 +141,4 @@ Propostas no mesmo dia, depois do levantamento, e aceitas pelo usuário como rec
 - **Fica mais difícil:** uma novidade de um laboratório espera a janela. Um modelo recém-lançado pode pedir um CLI mais novo que o canal estável; nesse caso a troca sai da janela, como um trabalho próprio, com as mesmas provas.
 - O plano da rede fechada (`docs/planos/m27-a-rede-fechada.md`) passa a pedir a ADR-0095.
 - **Fora desta ADR, ainda sem resposta:** as onze decisões da reavaliação de 25/nov (a memória em camadas, a internet com segurança, a conversa barata entre os avatares com as fichas, e a entrada por requisitos) e as nove do plano da rede fechada.
+- **A emenda de 5/dez responde a parte da "memória em camadas"** da reavaliação de 25/nov: os escopos e quem escreve. Seguem sem resposta, e são do plano da organização: o projeto como conceito de primeira classe, a forma do acervo (os arquivos e o índice) e a fonte única, projetada na língua de cada harness.
