@@ -1,6 +1,6 @@
 # ADR-0094 — A organização, o Oráculo e as trocas controladas de componentes (decisões de 27 e 28/nov)
 
-**Status:** aceita, com as emendas de 28/nov (as decisões 15 a 19) e de 5/dez (as decisões 20 a 24) · **Data:** 2026-11-28 · **Marco:** v0.4, fora dos marcos (nenhum código muda com esta ADR)
+**Status:** aceita, com as emendas de 28/nov (as decisões 15 a 19) e de 5/dez (as decisões 20 a 30) · **Data:** 2026-11-28 · **Marco:** v0.4, fora dos marcos (nenhum código muda com esta ADR)
 **Altera:** ADR-0077, a regra 3 das regras do escritório (todo LLM é um avatar humano); ADR-0060, decisão 2 (a memória por avatar e por mundo), na direção
 **Complementa:** ADR-0031 e ADR-0053 (as camadas do cartucho e da arte); ADR-0070 (o oráculo da fazenda); ADR-0083 (o supervisor); ADR-0089 e ADR-0093 (as mãos e as versões fixadas)
 
@@ -132,6 +132,43 @@ Os três níveis batem com o cartucho, a organização e o projeto da decisão 7
 23. **O manual de engenharia sobe para a camada do escritório de desenvolvimento** quando existir a segunda organização. Hoje as práticas de engenharia (os commits pequenos, o teste junto com o código, o plano antes do código) estão no `CLAUDE.md` deste repositório, junto com o que é só deste projeto. Nada muda agora, como na decisão 10: é a mesma volta nas camadas, agora para a norma.
 24. **O aceite do plano da organização:** o mesmo cartucho, na mesma versão, com duas organizações, uma delas de exemplo. Trocar de uma para a outra não toca no cartucho.
 
+### A segunda emenda de 5/dez: as lacunas do desenho da memória
+
+No mesmo dia, o usuário resumiu o desenho: a memória dos agentes, a do projeto e a da empresa, com o Oráculo como quem cuida do conhecimento (audita o que entra, cataloga, valida, resume e expira). A conferência do resumo com esta ADR e com a ADR-0060 mostrou três coisas:
+- **"Validar" e "expirar" são decisões,** e a decisão 5 diz que o Oráculo nunca decide.
+- **No escritório, o resumo do dev é a revisão da manhã** (ADR-0080), ao chegar, e não à noite. Na fazenda era ao dormir.
+- **O histórico inteiro já fica guardado:** a memória de cada dev não apaga lembrança, anotação nem revisão, e só um bloco curto entra no prompt.
+
+Dela saíram cinco lacunas. As propostas foram aceitas, com três ajustes do usuário, que estão nas decisões 26, 28 e 30.
+
+25. **O que o Oráculo faz sozinho e o que ele só propõe:**
+    - sozinho, com registro, ele cuida do catálogo dele: catalogar, fichar, resumir e marcar um item como vencido são anotações do catálogo, que se desfazem;
+    - toda mudança na norma e no acervo pede a aprovação do humano;
+    - expirar esconde o item da busca e nunca o apaga. O histórico fica inteiro, para a pesquisa;
+    - o que ele audita e valida vira um apontamento, e quem decide é o humano (decisão 5).
+
+    Isto fecha o ponto aberto da decisão 21: a ficha e o resumo do modelo pequeno entram sem aprovação, porque são do catálogo, e não do acervo.
+26. **As memórias ficam diferentes, e o Oráculo lê todas:**
+    - a memória de cada pessoa é dela, e com o tempo fica diferente das outras. Nada as iguala;
+    - o Oráculo lê a memória de todas as pessoas da organização, e não escreve nelas. São dois motivos: a segurança do processo e a chegada de um dev novo;
+    - o dev novo recebe do Oráculo a entrada na casa: o que a organização sabe e o que quem veio antes aprendeu. O clone é outro caso, e recebe a cópia da memória (decisão 9);
+    - o que vale para todos sobe ao acervo como proposta, do dev na revisão dele ou do Oráculo (decisão 21);
+    - a mudança da norma e do acervo chega ao dev na manhã dele;
+    - quando a memória de uma pessoa contradiz a norma, a norma vence e o conflito aparece.
+27. **Todo item do acervo nasce com a origem:** quem escreveu, quando, de onde veio, quem aprovou e o que ele substitui. O texto de um anexo ou da web entra como dado, e nunca como norma.
+28. **Quem lê o quê:**
+    - a leitura por escopo é garantida pela porta, como no princípio 5, e não pelo texto do Oráculo;
+    - o primeiro plano traz um controle de acesso inicial, simples;
+    - o plano já prevê o degrau seguinte, sem construí-lo: os departamentos, mais de um gerente e o dado reservado, que não passa de uma área para outra;
+    - o Oráculo lê tudo (decisão 26) e responde com o acesso de quem pergunta, e não com o dele;
+    - entre organizações não há o que controlar: cada uma tem o Oráculo dela, e eles não se falam (decisão 7).
+29. **A medida entra no plano:** uma prova de perguntas com a resposta no acervo, e o custo da memória por chamada.
+30. **O modelo do Oráculo é trocável, e o diferencial é o acervo:**
+    - por trás dele há um modelo de fronteira. Quando sair um melhor, troca-se, e o Oráculo melhora;
+    - o que nenhum modelo tem é o conhecimento interno da organização e dos projetos. É o que ele recebe e guarda. O usuário liga isso à tese do "company brain", das *Requests for Startups* do Y Combinator;
+    - o acervo não depende do modelo: trocar um não mexe no outro;
+    - a troca segue as trocas controladas (decisões 11 a 19), e a prova da decisão 29 compara o modelo novo com o antigo.
+
 ## Consequências
 
 - **Nenhum código muda com esta ADR.** O Oráculo e a organização ainda não têm marco nem plano, e o plano vem antes do código.
@@ -142,3 +179,4 @@ Os três níveis batem com o cartucho, a organização e o projeto da decisão 7
 - O plano da rede fechada (`docs/planos/m27-a-rede-fechada.md`) passa a pedir a ADR-0095.
 - **Fora desta ADR, ainda sem resposta:** as onze decisões da reavaliação de 25/nov (a memória em camadas, a internet com segurança, a conversa barata entre os avatares com as fichas, e a entrada por requisitos) e as nove do plano da rede fechada.
 - **A emenda de 5/dez responde a parte da "memória em camadas"** da reavaliação de 25/nov: os escopos e quem escreve. Seguem sem resposta, e são do plano da organização: o projeto como conceito de primeira classe, a forma do acervo (os arquivos e o índice) e a fonte única, projetada na língua de cada harness.
+- **O plano da organização passa a ter de trazer** (decisões 25 a 29): o catálogo do Oráculo separado do acervo, a origem de cada item, o controle de acesso inicial com o degrau seguinte previsto, a prova e o custo da memória.
