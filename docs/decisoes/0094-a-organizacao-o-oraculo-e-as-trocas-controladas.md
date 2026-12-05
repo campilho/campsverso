@@ -1,6 +1,6 @@
 # ADR-0094 — A organização, o Oráculo e as trocas controladas de componentes (decisões de 27 e 28/nov)
 
-**Status:** aceita, com as emendas de 28/nov (as decisões 15 a 19) e de 5/dez (as decisões 20 a 30) · **Data:** 2026-11-28 · **Marco:** v0.4, fora dos marcos (nenhum código muda com esta ADR)
+**Status:** aceita, com as emendas de 28/nov (as decisões 15 a 19) e de 5/dez (as decisões 20 a 31) · **Data:** 2026-11-28 · **Marco:** v0.4, fora dos marcos (nenhum código muda com esta ADR)
 **Altera:** ADR-0077, a regra 3 das regras do escritório (todo LLM é um avatar humano); ADR-0060, decisão 2 (a memória por avatar e por mundo), na direção
 **Complementa:** ADR-0031 e ADR-0053 (as camadas do cartucho e da arte); ADR-0070 (o oráculo da fazenda); ADR-0083 (o supervisor); ADR-0089 e ADR-0093 (as mãos e as versões fixadas)
 
@@ -168,6 +168,15 @@ Dela saíram cinco lacunas. As propostas foram aceitas, com três ajustes do usu
     - o que nenhum modelo tem é o conhecimento interno da organização e dos projetos. É o que ele recebe e guarda. O usuário liga isso à tese do "company brain", das *Requests for Startups* do Y Combinator;
     - o acervo não depende do modelo: trocar um não mexe no outro;
     - a troca segue as trocas controladas (decisões 11 a 19), e a prova da decisão 29 compara o modelo novo com o antigo.
+
+Por fim, o usuário perguntou se os modelos de fronteira já não trazem as boas práticas que o primeiro nível do framework de fora guarda. As gerais, eles trazem. O que um texto acrescenta é a escolha da casa.
+
+31. **O manual de engenharia guarda só as decisões e as escolhas da casa** (completa a decisão 23):
+    - fica de fora o que um modelo de fronteira já sabe: os padrões de projeto, o que é um bom teste, como se escreve numa linguagem. Repetir isso não ensina nada e gasta tokens em toda chamada;
+    - entra o que a casa escolheu entre os caminhos possíveis, e o que não é público;
+    - o exemplo do usuário: a linguagem principal dos projetos do estúdio de desenvolvimento (o "Dev Studio", nas palavras dele) é o Python, como um desenvolvedor humano tem uma ou duas linguagens que conhece e prefere;
+    - a linguagem principal é uma preferência (decisão 22): uma organização ou um projeto pode escolher outra, com o motivo escrito. Neste repositório já é assim, com o Python no backend e o TypeScript na tela;
+    - o `CLAUDE.md` deste repositório dá o tom: ele não explica o que é um teste, e diz "escreva o teste junto com o código".
 
 ## Consequências
 
