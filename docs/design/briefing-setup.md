@@ -32,7 +32,11 @@ O usuário pediu o instalador mais simples, antes de começar a v0.5:
   - cada provedor tem um interruptor; desligado, mostra só o nome;
   - o Google entra como os outros (Gemini, com o Antigravity CLI);
   - menos texto.
-- **O passo 5, Elenco:** menos texto.
+- **O passo 5, Elenco, sem o editor:** esta primeira versão do instalador não tem o editor de personagens.
+  - Os devs se escolhem numa galeria dos 11 personagens prontos (o elenco e a biblioteca), até três, cada um com a mesa marcada.
+  - Embaixo, os escolhidos: a mesa, a mente e as mãos de cada um; a roupa do gerente (blazer, camisa ou terno); o vigia.
+  - "Criar o seu" fica como "em breve".
+  - No painel, a aba Elenco troca Editar e Duplicar por Trocar e Tirar, e "+ Escolher personagem".
 - **O passo 6, Orçamento e código:** sai o revisor dos PRs, que depende dos provedores do passo 4.
 - **O passo 8, Revisão:** só o resumo, uma linha por passo; saem os cartões do que vai ser criado e do fim.
 - **O editor de personagens sai da página 11:** fica só na página 12. Uma primeira versão do instalador pode vir sem ele.
@@ -118,7 +122,7 @@ As peças estão em `ui/gerador/setup.py` da sessão de arte, como funções peq
 | 2 | **Conta** | o nome, o usuário, o e-mail (opcional), a senha e repetir a senha, a força; "Também sou o gerente"; a tabela dos papéis (proprietário, gerente, visitante) | a conta, nova (§9) |
 | 3 | **Escritório** | o nome; a cidade, o país e o fuso; a vista da janela, pequena (São Paulo, a cidade, outras em breve); o expediente (os dias, o horário, o almoço e onde, as luzes), que vale para todos os devs; os feriados (o calendário do mês, a legenda, o próximo, importar o ano, os de SP). O id do mundo e a semente são gerados sozinhos; o relógio é sempre 1×. | o nome e o fuso são novos; `office.schedule.*`, `lights.*`, `holidays`; `worldid` e `seed` automáticos; `clock.scale: 1` |
 | 4 | **Modelos** | um cartão por provedor, com o interruptor: desligado, só o nome; ligado, a chave com "Testar", os modelos marcados e as mãos com "Instalar". Anthropic (Claude Code), OpenAI (Codex CLI), Google (Gemini, com o Antigravity CLI) e OpenRouter (outras famílias); "Outro provedor", em breve. Basta um ligado. | as chaves vão para o `.env` (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`); os modelos, para os `systems`; as mãos, para a instalação fixada do `Makefile` (ADR-0093, decisão 6) |
-| 5 | **Elenco** | "Começar com": o do Campsverso ou o meu; as quatro mesas sobre a planta; um cartão por pessoa (a mente, as mãos, a mesa); "+ Novo personagem" | o `cast` do cenário e `minds.<dev>` do mundo (`model`, `hands`, `hands_model`, `effort`, `memory`) |
+| 5 | **Elenco** | a galeria dos personagens prontos (Tiago, Kenji, Lívia, Dandara, Bia, Júlia, Davi, Mei, Rafa, Seu Antônio, Nina), até três devs, com a mesa marcada; os escolhidos, com a mesa, a mente e as mãos; a roupa do gerente; o vigia. "Criar o seu" fica para quando o editor existir. | o `cast` do cenário e `minds.<dev>` do mundo (`model`, `hands`, `hands_model`, `effort`, `memory`); as folhas dos prontos vêm do motor de arte |
 | 6 | **Orçamento e código** | os tetos por dia, por pedido e no total, e o que fazer no teto (desligar a mente ou pausar o mundo); as entregas: só este computador ou PR no GitHub, com o repositório, o prefixo dos ramos, o App, a chave e "Testar acesso" | `budget.*`, `codehost.*` |
 | 7 | **Acesso e dados** | uma grade 2 × 2: o endereço (só este computador ou a rede local) e a porta; os visitantes (assistir sem senha, mostrar o quadro); o computador (manter ligado, atualizar ao mesclar um PR); os dados (o backup diário, a pasta, quantos guardar) | novo |
 | 8 | **Revisão** | o resumo: uma linha por passo, com "Alterar". O botão do rodapé vira "Instalar ›". | — |
