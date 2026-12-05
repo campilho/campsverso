@@ -115,6 +115,9 @@ class AvatarDef:
     # padrão o tem; outro controlador o assume, e ele entra aqui; devolvido, ele sai. É o gerente
     # que o humano assume para entrar no escritório. Pede `present=False`.
     enters_at: Position | None = None
+    # Quem vem de fora sai ao ser devolvido (ADR-0078). Com `False`, ele fica, e a saída é do
+    # cenário: o gerente fica na sala como telefonista enquanto houver dev (o M29, ADR-0098).
+    leaves_on_release: bool = True
 
 
 type ChoiceSource = Literal["any", "inventory", "target"]

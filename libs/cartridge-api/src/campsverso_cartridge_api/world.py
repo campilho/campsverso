@@ -103,6 +103,11 @@ class WorldView(Protocol):
         """Se o avatar está no mundo (ADR-0072)."""
         ...
 
+    def possessed(self, avatar_id: str) -> bool:
+        """Se o avatar está com outro controlador que não o padrão dele (assumido): o gerente do
+        escritório com o humano, e não com o script dele (o M29)."""
+        ...
+
     def tiles_with(self, tile_property: str) -> Sequence[Position]: ...
 
     def tile_kind(self, position: Position) -> str | None:

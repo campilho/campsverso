@@ -57,6 +57,8 @@ class OfficeLab:
 
     tick_seconds: int = 60
     speech_interrupts: bool = True
+    away: ControllerRef = AWAY
+    leaves_on_release: bool = True
     manifest: CartridgeManifest = field(
         default_factory=lambda: CartridgeManifest("lab_office", "0.1.0", ("lab",))
     )
@@ -77,10 +79,11 @@ class OfficeLab:
         world.add_avatar(
             AvatarDef(
                 "gerente",
-                AWAY,
+                self.away,
                 present=False,
                 controllers=frozenset({"human", "script", "replay"}),
                 enters_at=DOOR,
+                leaves_on_release=self.leaves_on_release,
             )
         )
         world.add_action(Think())
@@ -94,11 +97,12 @@ def _core(
     tick_seconds: int = 60,
     controllers: dict[str, ControllerRef] | None = None,
     speech_interrupts: bool = True,
+    *,
+    away: ControllerRef = AWAY,
+    leaves_on_release: bool = True,
 ) -> KernelCore:
-    definition = build_world(
-        "lab_office",
-        {"lab": LabCartridge(), "lab_office": OfficeLab(tick_seconds, speech_interrupts)},
-    )
+    lab = OfficeLab(tick_seconds, speech_interrupts, away, leaves_on_release)
+    definition = build_world("lab_office", {"lab": LabCartridge(), "lab_office": lab})
     core = KernelCore(definition, WorldConfig("lab-02", 7, START), RULES, rules_source="test")
     if controllers:
         core.configure_controllers(controllers)
@@ -180,6 +184,43 @@ def test_o_gerente_entra_pela_porta_ao_ser_assumido_e_sai_ao_ser_devolvido() -> 
     (left,) = _only(core.drain(), "avatar.left")
     assert left["reason"] == "released"
     assert not core.world.avatar_map["gerente"].present
+
+
+def test_o_gerente_que_fica_ao_ser_devolvido_e_o_assumido_para_o_cartucho() -> None:
+    """O M29 (ADR-0098): o gerente devolvido fica na sala, como telefonista, e a saída é do
+    cenário; o cartucho vê se ele está com o humano (`possessed`)."""
+    core = _core(leaves_on_release=False)
+    assert not core.world.possessed("gerente")
+    core.submit(control("avatar.possess", {"avatar_id": "gerente", "controller": HUMAN}))
+    assert _only(core.drain(), "avatar.entered")[0]["reason"] == "possessed"
+    assert core.world.possessed("gerente")
+    core.submit(control("avatar.release", {"avatar_id": "gerente"}))
+    facts = core.drain()
+    assert _only(facts, "avatar.released")
+    assert not _only(facts, "avatar.left")
+    assert core.world.avatar_map["gerente"].present
+    assert not core.world.possessed("gerente")
+
+
+def test_o_mundo_retomado_segue_o_controlador_padrao_da_definicao() -> None:
+    """O padrão que uma versão nova troca vale no mundo retomado: quem estava com o antigo passa
+    ao novo, e o assumido segue com quem o assumiu."""
+    phone = ControllerRef("script", "script/gerente-telefonista")
+    state = _core().export_state()
+    again = _core(away=phone)
+    again.restore_state(state)
+    gerente = again.world.avatar_map["gerente"]
+    assert (gerente.controller, gerente.default_controller) == (phone, phone)
+    assert not again.world.possessed("gerente")
+    held = _core()
+    held.submit(control("avatar.possess", {"avatar_id": "gerente", "controller": HUMAN}))
+    held.drain()
+    again = _core(away=phone)
+    again.restore_state(held.export_state())
+    gerente = again.world.avatar_map["gerente"]
+    assert (gerente.controller.type, gerente.default_controller) == ("human", phone)
+    assert again.world.possessed("gerente")
+    assert again.world.avatar_map["dev"].controller == DEV_SCRIPT
 
 
 def test_o_gerente_script_dos_testes_comeca_la_dentro() -> None:

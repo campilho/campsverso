@@ -650,15 +650,21 @@ class KernelCore:
         return None
 
     def _through_door(self, avatar_id: str, caused_by: str | None = None) -> None:
-        """Quem vem de fora (ADR-0078) entra ao ser assumido e sai ao ser devolvido."""
-        door = self.definition.avatars[avatar_id].enters_at
+        """Quem vem de fora (ADR-0078) entra ao ser assumido e sai ao ser devolvido; com
+        `leaves_on_release` falso, fica, e a saída é do cenário (o M29)."""
+        definition = self.definition.avatars[avatar_id]
+        door = definition.enters_at
         avatar = self.world.avatar_map[avatar_id]
         if door is None:
             return
         with self.world.context(caused_by=caused_by):
             if avatar.controller != avatar.default_controller and not avatar.present:
                 self.world.enter(avatar_id, door, "possessed")
-            elif avatar.controller == avatar.default_controller and avatar.present:
+            elif (
+                avatar.controller == avatar.default_controller
+                and avatar.present
+                and definition.leaves_on_release
+            ):
                 self.world.leave(avatar_id, "released")
 
     def _release(self, command: Mapping[str, Any], data: Mapping[str, Any]) -> str | None:

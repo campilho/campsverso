@@ -451,6 +451,7 @@ class World:
         self.avatar_map = {
             a["avatar_id"]: _avatar_from(a) for a in cast(list[dict[str, Any]], state["avatars"])
         }
+        self._follow_default_controllers()
         self.weather_by_day = {int(day): str(condition) for day, condition in state["weather"]}
         self.sequences = {
             str(k): int(v) for k, v in cast(Mapping[str, Any], state.get("sequences") or {}).items()
@@ -465,6 +466,18 @@ class World:
         )
         self._rng.restore(dict(state["rng"]))
         self.rules.restore_state(state["rules"])
+
+    def _follow_default_controllers(self) -> None:
+        """O controlador padrão é o da definição, também num mundo retomado: quando uma versão
+        nova o troca (o `script/gerente-fora` virou o `script/gerente-telefonista`, no M29), o
+        avatar que estava com o padrão antigo passa ao novo, e o assumido segue assumido."""
+        for avatar_id, avatar in sorted(self.avatar_map.items()):
+            wanted = self.definition.avatars.get(avatar_id)
+            if wanted is None or wanted.default_controller == avatar.default_controller:
+                continue
+            if avatar.controller == avatar.default_controller:
+                avatar.controller = wanted.default_controller
+            avatar.default_controller = wanted.default_controller
 
     # ------------------------------------------------------------- contexto e fatos
 
@@ -575,6 +588,10 @@ class World:
 
     def present(self, avatar_id: str) -> bool:
         return self.avatar_map[avatar_id].present
+
+    def possessed(self, avatar_id: str) -> bool:
+        avatar = self.avatar_map[avatar_id]
+        return avatar.controller != avatar.default_controller
 
     def tiles_with(self, tile_property: str) -> Sequence[Position]:
         return self.definition.grid.tiles_with(tile_property)
