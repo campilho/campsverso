@@ -289,7 +289,7 @@ O pedido de 29/11: a tela de setup, para quem baixa o Campsverso do GitHub e que
 
   O setup entra depois do fechamento da v0.4, provavelmente na v0.5.
 
-- **A revisão de 05/12:** o instalador mais enxuto, em 8 passos. Os passos sem artigo, a Conta no lugar do dono (o papel vira proprietário), o Escritório com o expediente e os feriados (sem o id, a semente e o relógio), os Modelos com o interruptor e o Google, o Orçamento sem o revisor e a Revisão só com o resumo. O Elenco escolhe entre os personagens prontos: o editor fica só na página 12, para uma versão depois.
+- **A revisão de 05/12:** o instalador mais enxuto, em 8 passos. Os passos sem artigo, a Conta no lugar do dono (o papel vira proprietário), o Escritório com o expediente e os feriados (sem o id, a semente e o relógio), os Modelos com o interruptor e o Google, o Orçamento sem o revisor e a Revisão só com o resumo. O Elenco escolhe entre os personagens prontos: o editor fica só na página 12, para uma versão depois. O simulador do caminho feliz, para mostrar, é [setup/simulador-instalador.html](setup/simulador-instalador.html): um arquivo só, sem rede, com a instalação animada.
 
 ## O editor de mapas (05/12)
 

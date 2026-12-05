@@ -55,6 +55,7 @@ Onde as tabelas abaixo disserem outra coisa, vale esta lista. A página 12, o ed
   - de `30-painel-elenco` a `32-painel-mundo`, o painel;
   - de `20-editor-mapa` a `27-editor-previa`, o editor;
   - de `40-biblioteca-elenco` a `42-biblioteca-conferencia`, a biblioteca.
+- **O simulador:** [setup/simulador-instalador.html](setup/simulador-instalador.html), o caminho feliz clicável: a capa, os 8 passos, o Instalando com a barra de 0 a 100% e o log verde, o Pronto, o escritório, o login, o painel (acesso, elenco, mundo novo, mundo) e o convite. Nada é instalado; as setas e o roteiro no canto navegam.
 - **As peças novas de avatar:** estão em [escritorio-arte/escritorio-arte.html](escritorio-arte/escritorio-arte.html).
   - Os arquivos do motor são `04-personagens.js` e `04b-retratos.js`, mais as amostras do editor em `08-setup.js`.
   - Chame `window.amostrasSetup()` para ver todas.
