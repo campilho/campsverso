@@ -1,0 +1,377 @@
+import gzip
+import json
+from pathlib import Path
+
+import pytest
+
+from tools.robos import resumo
+
+
+def _envelope(event_type: str, data: dict[str, object], seq: int = 1) -> dict[str, object]:
+    return {
+        "specversion": "1.0",
+        "id": f"01a12d2b-6c90-7a01-8b16-{seq:012d}",
+        "source": "/kernel/office-campsverso-04",
+        "type": event_type,
+        "time": "2026-12-07T13:00:00Z",
+        "datacontenttype": "application/json",
+        "worldid": "office-campsverso-04",
+        "cartridge": "office_campsverso",
+        "tick": 15000 + seq,
+        "simtime": "2026-12-07T10:00:00-03:00",
+        "seq": seq,
+        "provenance": "simulated",
+        "visibility": "world",
+        "data": data,
+    }
+
+
+def _sample_day() -> list[dict[str, object]]:
+    return [
+        # Pedidos: todos os 7 estados + devolução v1 e v2
+        _envelope(
+            "campsverso.office.ticket.created.v1",
+            {
+                "ticket_id": "pedido-001",
+                "number": 1,
+                "title": "Primeiro",
+                "description": "Fazer algo",
+                "acceptance": "Passar",
+                "size": "P",
+                "author": "gerente",
+            },
+            1,
+        ),
+        _envelope(
+            "campsverso.office.ticket.taken.v1",
+            {"ticket_id": "pedido-001", "number": 1, "by": "livia"},
+            2,
+        ),
+        _envelope(
+            "campsverso.office.ticket.delivered.v1",
+            {"ticket_id": "pedido-001", "number": 1, "by": "livia", "worked_seconds": 300},
+            3,
+        ),
+        _envelope(
+            "campsverso.office.ticket.pr_opened.v1",
+            {
+                "ticket_id": "pedido-001",
+                "number": 1,
+                "pull_request": 10,
+                "url": "https://github.com/campilho/campsverso/pull/10",
+                "branch": "dev/pedido-1",
+                "head": "a" * 40,
+            },
+            4,
+        ),
+        _envelope(
+            "campsverso.office.ticket.pr_merged.v1",
+            {"ticket_id": "pedido-001", "number": 1, "pull_request": 10},
+            5,
+        ),
+        _envelope(
+            "campsverso.office.ticket.taken.v1",
+            {"ticket_id": "pedido-002", "number": 2, "by": "kenji"},
+            6,
+        ),
+        _envelope(
+            "campsverso.office.ticket.returned.v2",
+            {"ticket_id": "pedido-002", "number": 2, "by": "gerente", "comment": "Falta teste"},
+            7,
+        ),
+        _envelope(
+            "campsverso.office.ticket.taken.v1",
+            {"ticket_id": "pedido-003", "number": 3, "by": "tiago"},
+            8,
+        ),
+        _envelope(
+            "campsverso.office.ticket.archived.v1",
+            {"ticket_id": "pedido-003", "number": 3, "by": "gerente"},
+            9,
+        ),
+        # Mãos: levantadas, respondidas na sala (mente do gerente e Camps), telefone e vencida
+        _envelope(
+            "campsverso.office.hand.raised.v1",
+            {
+                "hand_id": "mao-001",
+                "number": 1,
+                "avatar_id": "livia",
+                "ticket_id": "pedido-001",
+                "ticket_number": 1,
+                "question": "Qual pasta?",
+            },
+            10,
+        ),
+        _envelope(
+            "campsverso.office.hand.raised.v1",
+            {
+                "hand_id": "mao-002",
+                "number": 2,
+                "avatar_id": "kenji",
+                "ticket_id": "pedido-002",
+                "ticket_number": 2,
+                "question": "Qual formato?",
+            },
+            11,
+        ),
+        _envelope(
+            "campsverso.office.hand.raised.v1",
+            {
+                "hand_id": "mao-003",
+                "number": 3,
+                "avatar_id": "tiago",
+                "ticket_id": "pedido-003",
+                "ticket_number": 3,
+                "question": "Pode apagar?",
+            },
+            12,
+        ),
+        _envelope(
+            "campsverso.office.hand.raised.v1",
+            {
+                "hand_id": "mao-004",
+                "number": 4,
+                "avatar_id": "livia",
+                "ticket_id": "pedido-001",
+                "ticket_number": 1,
+                "question": "Muda a cor?",
+            },
+            13,
+        ),
+        _envelope(
+            "campsverso.office.hand.answered.v1",
+            {
+                "hand_id": "mao-001",
+                "number": 1,
+                "avatar_id": "livia",
+                "ticket_id": "pedido-001",
+                "ticket_number": 1,
+                "by": "gerente",
+                "channel": "screen",
+                "answer": "Em tools/robos.",
+                "controller": {"type": "llm", "id": "llm/gerente"},
+            },
+            14,
+        ),
+        _envelope(
+            "campsverso.office.hand.answered.v1",
+            {
+                "hand_id": "mao-002",
+                "number": 2,
+                "avatar_id": "kenji",
+                "ticket_id": "pedido-002",
+                "ticket_number": 2,
+                "by": "gerente",
+                "channel": "screen",
+                "answer": "JSON.",
+                "controller": {"type": "human", "id": "human/camps"},
+            },
+            15,
+        ),
+        _envelope(
+            "campsverso.office.hand.answered.v1",
+            {
+                "hand_id": "mao-003",
+                "number": 3,
+                "avatar_id": "tiago",
+                "ticket_id": "pedido-003",
+                "ticket_number": 3,
+                "by": "gerente",
+                "channel": "phone",
+                "answer": "Não.",
+            },
+            16,
+        ),
+        _envelope(
+            "campsverso.office.hand.expired.v1",
+            {
+                "hand_id": "mao-004",
+                "number": 4,
+                "avatar_id": "livia",
+                "ticket_id": "pedido-001",
+                "ticket_number": 1,
+                "outcome": "fallback",
+            },
+            17,
+        ),
+        # Gasto: só chamadas com charged=True entram
+        _envelope(
+            "campsverso.llm.call.completed.v1",
+            {"avatar_id": "livia", "cost_usd": 1.25, "charged": True},
+            18,
+        ),
+        _envelope(
+            "campsverso.llm.call.completed.v1",
+            {"avatar_id": "kenji", "cost_usd": 0.5, "charged": True},
+            19,
+        ),
+        _envelope(
+            "campsverso.llm.call.completed.v1",
+            {"avatar_id": "livia", "cost_usd": 9.99, "charged": False},
+            20,
+        ),
+        # Travas e tetos de gasto
+        _envelope(
+            "campsverso.office.limit.reached.v1",
+            {"limit": "mao_por_hora", "who": "kenji", "outcome": "recusou"},
+            21,
+        ),
+        _envelope(
+            "campsverso.ops.budget.exceeded.v2",
+            {"scope": "day", "day": 12, "spent_usd": 5.0, "limit_usd": 5.0, "paused": False},
+            22,
+        ),
+        # Tipo desconhecido: não derruba o robô
+        _envelope("campsverso.office.desconhecido.v9", {"qualquer": "coisa"}, 23),
+    ]
+
+
+def test_full_day_summary(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    day_file = tmp_path / "2026-12-07.jsonl"
+    day_file.write_text(
+        "\n".join(json.dumps(event) for event in _sample_day()) + "\n",
+        encoding="utf-8",
+    )
+
+    assert resumo.main([str(day_file)]) == 0
+    out = capsys.readouterr().out
+
+    assert len(out) <= resumo.MAX_CHARS
+    # Pedidos
+    assert "criados #1" in out
+    assert "pegos #1 (livia), #2 (kenji), #3 (tiago)" in out
+    assert "entregues #1 (livia)" in out
+    assert "com PR aberto #1 (livia)" in out
+    assert "mesclados #1 (livia)" in out
+    assert "devolvidos #2 (kenji)" in out
+    assert "arquivados #3 (tiago)" in out
+    # Mãos
+    assert "4 levantadas" in out
+    assert "1 (mente do gerente)" in out
+    assert "1 (Camps)" in out
+    assert "pelo telefone: 1" in out
+    assert "vencidas: 1" in out
+    # Gasto (ignora charged=False)
+    assert "US$ 1,75" in out
+    assert "livia US$ 1,25" in out
+    assert "kenji US$ 0,50" in out
+    assert "9,99" not in out
+    # Travas e tetos
+    assert "mao_por_hora (kenji)" in out
+    assert "teto do dia" in out
+    assert "nenhuma trava" not in out
+
+    # Determinismo: a segunda execução dá o mesmo texto
+    assert resumo.main([str(day_file)]) == 0
+    assert capsys.readouterr().out == out
+
+
+def test_empty_day(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    day_file = tmp_path / "vazio.jsonl"
+    day_file.write_text("", encoding="utf-8")
+
+    assert resumo.main([str(day_file)]) == 0
+    out = capsys.readouterr().out
+
+    assert "Pedidos: nenhum movimento." in out
+    assert "Mãos: nenhuma." in out
+    assert "Gasto: US$ 0,00." in out
+    assert "nenhuma trava" in out
+    assert len(out) <= resumo.MAX_CHARS
+
+
+def test_broken_line_and_unknown_type_do_not_crash(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    day_file = tmp_path / "quebrado.jsonl"
+    valid = _envelope(
+        "campsverso.llm.call.completed.v1",
+        {"avatar_id": "tiago", "cost_usd": 0.42, "charged": True},
+        1,
+    )
+    unknown = _envelope("campsverso.outro.qualquer.v1", {"x": 1}, 2)
+    lines = [
+        "{isso não é json",
+        "[]",
+        "123",
+        json.dumps({"type": "campsverso.office.ticket.taken.v1", "data": "errado"}),
+        json.dumps(unknown),
+        json.dumps(valid),
+    ]
+    day_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    assert resumo.main([str(day_file)]) == 0
+    out = capsys.readouterr().out
+
+    assert "US$ 0,42" in out
+    assert "tiago US$ 0,42" in out
+    assert "nenhuma trava" in out
+
+
+def test_gzip_input_matches_plain_jsonl(tmp_path: Path) -> None:
+    content = "\n".join(json.dumps(event) for event in _sample_day()) + "\n"
+    plain = tmp_path / "dia.jsonl"
+    gz = tmp_path / "dia.jsonl.gz"
+    plain.write_text(content, encoding="utf-8")
+    gz.write_bytes(gzip.compress(content.encode("utf-8")))
+
+    assert resumo.summarize_file(gz) == resumo.summarize_file(plain)
+
+
+def test_respects_1000_char_limit(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    events: list[dict[str, object]] = []
+    seq = 1
+    for number in range(1, 80):
+        dev = f"dev-{number:02d}"
+        events.append(
+            _envelope(
+                "campsverso.office.ticket.taken.v1",
+                {"ticket_id": f"pedido-{number:03d}", "number": number, "by": dev},
+                seq,
+            )
+        )
+        seq += 1
+        events.append(
+            _envelope(
+                "campsverso.office.ticket.delivered.v1",
+                {
+                    "ticket_id": f"pedido-{number:03d}",
+                    "number": number,
+                    "by": dev,
+                    "worked_seconds": 60,
+                },
+                seq,
+            )
+        )
+        seq += 1
+        events.append(
+            _envelope(
+                "campsverso.llm.call.completed.v1",
+                {"avatar_id": dev, "cost_usd": 0.1, "charged": True},
+                seq,
+            )
+        )
+        seq += 1
+        events.append(
+            _envelope(
+                "campsverso.office.limit.reached.v1",
+                {"limit": f"trava_muito_longa_{number:02d}", "who": dev, "outcome": "recusou"},
+                seq,
+            )
+        )
+        seq += 1
+
+    day_file = tmp_path / "cheio.jsonl"
+    day_file.write_text(
+        "\n".join(json.dumps(event) for event in events) + "\n",
+        encoding="utf-8",
+    )
+
+    assert resumo.main([str(day_file)]) == 0
+    out = capsys.readouterr().out
+
+    assert len(out) <= 1000
+    assert "Pedidos:" in out
+    assert "Mãos:" in out
+    assert "Gasto:" in out
+    assert "Travas:" in out

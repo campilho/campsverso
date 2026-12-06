@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+import unicodedata
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -81,8 +82,16 @@ def _line_allowed(line: str) -> bool:
     return True
 
 
+def _fold(text: str) -> str:
+    """Minúsculas sem acentos, para casar palavras em português com caminhos do repositório."""
+    return "".join(
+        ch for ch in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(ch)
+    )
+
+
 def find_files(root: Path, words: Sequence[str]) -> list[str]:
     """Arquivos do repositório cujo caminho tem palavras do pedido, os melhores primeiro."""
+    folded_words = [_fold(word) for word in words]
     scored: list[tuple[int, str]] = []
     for dirpath, dirnames, filenames in os.walk(root):
         # Poda antes de descer: nem entra em node_modules, .venv, data/ etc.
@@ -99,7 +108,8 @@ def find_files(root: Path, words: Sequence[str]) -> list[str]:
             name = (here / filename).as_posix()
             if not _allowed(name):
                 continue
-            score = sum(1 for word in words if word in name.lower())
+            folded_name = _fold(name)
+            score = sum(1 for word in folded_words if word in folded_name)
             if score:
                 scored.append((score, name))
     scored.sort(key=lambda item: (-item[0], item[1]))
