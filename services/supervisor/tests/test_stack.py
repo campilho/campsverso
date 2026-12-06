@@ -194,8 +194,10 @@ async def test_a_central_do_telefone_sobe_so_na_pilha_viva(tmp_path: Path) -> No
 
 async def test_a_pilha_com_o_gerente_de_mente_sobe_com_o_mundo_derivado(tmp_path: Path) -> None:
     """O gerente de mente (o M29, o passo 8): a pilha viva com a mente dele dá aos processos a
-    cópia do mundo com ela como o padrão do gerente, que a raiz de composição escreve; a fumaça,
-    sem mente, e a pilha com só as mentes dos devs usam o arquivo da worktree."""
+    cópia do mundo com ela como o padrão do gerente, que a raiz de composição escreve; a pilha com
+    só as mentes dos devs usa o arquivo da worktree. A fumaça usa o mundo da viva, sem as mentes:
+    com o arquivo da worktree, o kernel dela retomava o diário com o telefonista no lugar do
+    gerente de mente, e a troca era recusada por determinismo (6/dez)."""
     asked: list[tuple[Path, Path, list[str]]] = []
 
     def world_for(source: Path, out: Path, minds: Sequence[str]) -> Path | None:
@@ -226,7 +228,7 @@ async def test_a_pilha_com_o_gerente_de_mente_sobe_com_o_mundo_derivado(tmp_path
             if "--world" in args:
                 self.worlds[name] = args[list(args).index("--world") + 1]
 
-    def stack(label: str, mind: str | None) -> Recorded:
+    def stack(label: str, mind: str | None, run_minds: bool = True) -> Recorded:
         return Recorded(
             tmp_path / "b",
             config,
@@ -238,6 +240,7 @@ async def test_a_pilha_com_o_gerente_de_mente_sobe_com_o_mundo_derivado(tmp_path
             gateway_port=1,
             label=label,
             mind=mind,
+            run_minds=run_minds,
         )
 
     live = stack("vivo-b", "tiago_escritorio,gerente_escritorio")
@@ -248,10 +251,11 @@ async def test_a_pilha_com_o_gerente_de_mente_sobe_com_o_mundo_derivado(tmp_path
     devs = stack("vivo-b", "tiago_escritorio")
     await devs.start(archiver=False)
     assert set(devs.worlds.values()) == {"config/worlds/w.yaml"}
-    smoke = stack("fumaca", None)
+    smoke = stack("fumaca", "tiago_escritorio,gerente_escritorio", run_minds=False)
     await smoke.start(archiver=False)
-    assert set(smoke.worlds.values()) == {"config/worlds/w.yaml"}
-    # Uma pergunta por pilha com mente, do arquivo da worktree dela; a fumaça nem pergunta.
+    assert set(smoke.worlds.values()) == {str(tmp_path / "logs" / "fumaca-mundo.yaml")}
+    assert not any(name.startswith("mind") for name in smoke.worlds)  # nem chama o modelo
+    # Uma pergunta por pilha com mente, do arquivo da worktree dela.
     assert asked == [
         (
             tmp_path / "b" / "config/worlds/w.yaml",
@@ -262,5 +266,10 @@ async def test_a_pilha_com_o_gerente_de_mente_sobe_com_o_mundo_derivado(tmp_path
             tmp_path / "b" / "config/worlds/w.yaml",
             tmp_path / "logs" / "vivo-b-mundo.yaml",
             ["tiago_escritorio"],
+        ),
+        (
+            tmp_path / "b" / "config/worlds/w.yaml",
+            tmp_path / "logs" / "fumaca-mundo.yaml",
+            ["tiago_escritorio", "gerente_escritorio"],
         ),
     ]

@@ -100,6 +100,7 @@ class ProcessStack:
         codehost: bool = True,
         phone: bool = True,
         mind: str | None = None,
+        run_minds: bool = True,
     ) -> None:
         self.slot = slot.resolve()
         self._config = config
@@ -111,6 +112,7 @@ class ProcessStack:
         self._codehost = codehost and config.codehost
         self._phone = phone and config.phone
         self._mind = mind
+        self._run_minds = run_minds
         self._world: str | None = None
         self.processes: dict[str, subprocess.Popen[bytes]] = {}
         self._env: dict[str, str] = {}
@@ -141,7 +143,9 @@ class ProcessStack:
     def world(self) -> str:
         """O arquivo do mundo dos processos desta pilha: o da worktree, ou, com a mente de um
         ajudante entre as dela (o gerente de mente, o M29), uma cópia ao lado dos logs com ela como
-        o padrão do avatar. A fumaça sobe sem mente, com o arquivo da worktree e o telefonista."""
+        o padrão do avatar. A fumaça usa o mesmo mundo da pilha viva, sem os processos das mentes:
+        o kernel dela retoma o diário que a viva escreveu, e com o telefonista no lugar do gerente
+        de mente a reexecução divergia (6/dez, a troca do 4f971a7 recusada por determinismo)."""
         if self._world is None:
             self._world = self._config.world
             minds = mind_names(self._mind)
@@ -220,7 +224,7 @@ class ProcessStack:
             extra = () if journal is None else ("--supervisor-journal", str(journal))
             self._service("phone", "campsverso_phone.main", *extra)
         # As mentes dos devs (ADR-0093): uma por processo, pela vírgula de `--mind`.
-        minds = mind_names(self._mind)
+        minds = mind_names(self._mind) if self._run_minds else []
         for name in minds:
             label = "mind" if len(minds) == 1 else f"mind-{name}"
             self._service(label, "campsverso_controller_runner.main", "--mind", name)
@@ -410,7 +414,8 @@ class ProcessStacks:
             scale=scale,
             codehost=False,  # a fumaça não fala com o GitHub
             phone=False,  # nem com o telefone: uma central só lê a linha do bot
-            mind=None,  # nem chama o modelo
+            mind=self._config.mind,  # o mundo da pilha viva, com o gerente de mente (6/dez)...
+            run_minds=False,  # ...mas sem os processos das mentes: a fumaça não chama o modelo
         )
 
     async def _close_copy(self, live: Path, data: Path, root: Path, build: Build) -> str | None:
