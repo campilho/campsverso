@@ -70,7 +70,7 @@ Andar: 4 tiles por segundo na tela, até 72×; o kernel converte pela escala do 
 | Tiago | `dev` | `script/dev` | `llm`, `script`, `replay`: nunca um humano | no expediente, e convocado fora dele (ADR-0086) |
 | Kenji (desde o mundo 03, ADR-0093) | `dev` | `script/dev` | `llm`, `script`, `replay` | no expediente; fora dele, só pelo botão "Convocar" |
 | Lívia (desde o mundo 04, ADR-0096) | `dev` | `script/dev` | `llm`, `script`, `replay` | como o Kenji |
-| Camps, o gerente | `gerente` | `script/gerente-telefonista` (o telefonista, desde o M29; antes, `script/gerente-fora`, fora do escritório) | `human`, `script`, `replay` | enquanto alguém o assume, e, sem ninguém nele, enquanto há um dev na sala; assumido, entra pela porta, e devolvido não sai: o expediente decide (ADR-0098) |
+| Camps, o gerente | `gerente` | `script/gerente-telefonista` (o telefonista, desde o M29; antes, `script/gerente-fora`, fora do escritório); com o gerente de mente, `llm/gerente`, pelo arquivo do mundo | `human`, `llm`, `script`, `replay` | enquanto alguém o assume, e, sem ninguém nele, enquanto há um dev na sala; assumido, entra pela porta, e devolvido não sai: o expediente decide (ADR-0098) |
 | Vigia | `vigia` | `script/vigia` | `script`, `replay` | sempre que o dev não está: à noite, no fim de semana e nos feriados (não no almoço, nem com o dev convocado) |
 
 A cadeira do jogador é o gerente (`player: gerente`): a tela do jogador o assume, e o gateway recusa qualquer outro avatar.
@@ -119,7 +119,7 @@ Uma entidade `ticket` guardada no quadro, com os atributos:
 | `return_ticket` | gerente | ao lado do quadro | 10 s | devolve com o comentário, até 1.000 caracteres; o pedido volta a "a fazer" e o trabalho recomeça (o `office.ticket.returned.v2`, ADR-0092) |
 | `archive_ticket` | gerente | ao lado do quadro | 6 s | arquiva um pedido "a fazer" ou "entregue", com o motivo opcional: ele vai à coluna "Arquivado" sem voltar a nenhum dev, e o PR aberto fecha com um comentário (o `office.ticket.archived.v1`, a emenda da ADR-0093 de 28/nov) |
 | `raise_hand` | dev | qualquer lugar | 3 s | levanta a mão no pedido que está fazendo: a pergunta, até quatro opções curtas e o que fará se ninguém responder; até a resposta, não trabalha nem entrega (ADR-0098) |
-| `answer_hand` | gerente | qualquer lugar | 3 s | responde uma mão pela fila do painel: uma opção, um texto ou os dois |
+| `answer_hand` | gerente | qualquer lugar | 3 s | responde uma mão pela fila do painel: uma opção, um texto ou os dois; o fato e a mão (`controlador`) dizem quem respondeu, o humano ou a mente do gerente |
 | `phone_hand` | gerente | qualquer lugar | 5 s | leva uma mão aberta ao telefone, uma vez (o `office.hand.phoned.v1`), e a central a manda ao celular; quem liga é o telefonista |
 | `drink` | todos | ao lado do bebedouro | 30 s | uma pausa da rotina, ilustrativa (ADR-0080) |
 | `coffee` | todos | ao lado da máquina de café | 2 min | um café, ilustrativo |
@@ -155,6 +155,11 @@ Fora do papel, a ação é recusada (`not_allowed`); longe do lugar, `not_adjace
   - sem pedido, segue a rotina (ADR-0080): as pausas do dia, num sorteio pelo dia (dois cafés perto das 10:00 e das 15:30, água a cada uns 100 minutos, o banheiro duas vezes), e a cadeira da mesa no resto. As pausas são ilustrativas e não pesam no trabalho.
 - **O vigia:** faz a ronda no começo de cada hora e passa o resto de pé no posto, no corredor, ao lado da porta. Na ronda, passa pelos cinco pontos, em ordem, olha a sala em cada um e fica até a vez do próximo, um a cada 2 minutos; chegando atrasado, olha uma vez e segue (o adendo de 5/dez da ADR-0079). A luz (ADR-0088): quando falam com ele sobre a luz (com a menção, ou dizendo "vigia"), responde ("Já vou acender a luz.") e vai ao interruptor; na ronda, apaga a sala vazia.
 - **O telefonista** (o M29, ADR-0098): o gerente sem ninguém nele. Leva ao telefone (`phone_hand`) a mão aberta mais antiga que ninguém ligou, e a central da linha a manda ao celular do usuário; no resto, senta na primeira cadeira livre de costas da mesa de reunião (no mapa de sempre, espera ao lado do quadro) e olha de novo a cada 20 segundos. Não fala, não escreve pedido e não convoca ninguém.
+- **O gerente de mente** (o M29, o passo 8; ADR-0098, os adendos de 6/dez): o telefonista com um modelo antes de ligar, só com `MENTE=…,gerente_escritorio`. O arquivo do mundo o põe como o padrão do gerente (`controllers.gerente` com `default: true`), e o humano o assume como antes. A cada mão aberta, o modelo olha uma vez a pergunta, o pedido dela e os outros pedidos do quadro:
+  - quando um pedido já diz a resposta, ele responde sozinho (`answer_hand`), com o número do pedido e o trecho copiado dele, que a mente confere no título, no que fazer, no aceite e na devolução; a resposta sai com a citação ("Um por dia (o pedido 3 diz: “…”)"), o telefone não toca, e o fato leva o `controller` da mente;
+  - no resto, ou se o trecho não confere, ou se o modelo falha, liga (`phone_hand`), e a pergunta vai como o dev a escreveu.
+
+  A resposta que um dev cancela ao falar com o gerente vai de novo, até três vezes. No teto do dia, sem o sinal da guarda ou com o `/parar`, a mente desliga, e o telefonista liga para toda mão. Não fala, não escreve pedido, não aceita, não devolve e não convoca: isso é do usuário.
 - **O gerente-script** (só nos testes e no soak):
   - escreve três pedidos por dia, às 09:30, 10:30 e 14:00;
   - cumprimenta o dev;

@@ -296,7 +296,7 @@ Cada marco termina com uma criação que o seguinte usa. Para o M30, o fechament
 5. **Os comandos do telefone** (`/estado`, `/parar`, `/religar`, `/quieto`, `/abrir`, `/fechar`) e os alarmes.
 6. **O registro das travas** (o fato, o fusível do dev publicando-o e o `make travas`), **o teste do laço** e o soak do escritório com a linha falsa.
 7. **O usuário cria o bot** e pareia, e uma conversa de verdade pelo Telegram, com um dev do demo.
-8. **O (c), o gerente de mente,** se a decisão for sim, e o teste do laço com ele.
+8. **O (c), o gerente de mente,** se a decisão for sim, e o teste do laço com ele. *O código e o laço, de graça, em 6/dez (o adendo da tarde da ADR-0098); faltam a fita e a prova das três mãos, pagas.*
 9. **O escritório vivo com o telefone por um dia,** a criação e o fechamento.
 
 ## 9. Testes do marco

@@ -279,3 +279,33 @@ A conversa de verdade do passo 7 passou em 5/dez. O usuário achou três coisas 
 5. o `office.hand.answered.v1` ganha o campo opcional `controller`, para a tela e o relatório separarem a mente do humano;
 6. ele só liga com `MENTE=…,gerente_escritorio`, no sandbox e no escritório vivo, e no vivo só depois da prova paga;
 7. as chamadas pagas são uma de cada vez, cada uma com o ok do usuário: a fita, depois a prova das três mãos.
+
+## Adendo (6/dez, à tarde): como o gerente de mente funciona
+
+O passo 8, como ficou no código. As sete decisões do adendo de cima valem; aqui, o mecanismo.
+
+**O padrão do mundo, e não a posse.** A mente do dev assume o avatar ao subir. Para o gerente, isso quebraria três coisas: assumido, ele conta como o humano (a visita, a porta, a sala por 24 horas); entraria pela porta de madrugada; e, quando o humano o soltasse, ele voltaria ao script do cartucho, com a mente parada. Por isso:
+- o arquivo do mundo escolhe o controlador padrão de um avatar (`controllers.gerente: {type: llm, id: llm/gerente, default: true}`);
+- o kernel o aplica na definição, no mundo novo e no retomado, e confere que o avatar o aceita: o elenco do gerente passa a aceitar `llm`;
+- com a mente como padrão, o gerente não conta como assumido, e as regras do telefonista valem;
+- o humano o assume como antes, e ao soltá-lo ele volta para a mente;
+- o processo da mente não assume o avatar, e sobe com erro se o mundo não a põe como padrão.
+
+**Quem respondeu.** O contexto de cada ação leva o controlador que a propôs (`ActionContext.controller`), guardado na ação em curso, e a resposta pela tela o põe no fato (`controller`) e na mão (`controlador`, o tipo). A tela mostra "Camps (mente)", e o `/estado` conta as mãos do dia respondidas pela mente.
+
+**A mente** (`ManagerMind`, no controller-runner, e a mente `gerente_escritorio`, só com a mesa):
+- a rotina é o telefonista dos ajudantes;
+- o modelo olha cada mão aberta uma vez, com a pergunta, o pedido dela e os outros pedidos do quadro (os 12 mais novos, sem os arquivados);
+- ele usa uma de duas ferramentas: `responder_mao` (a resposta, o número do pedido, o trecho copiado e, se a mão tem opções, a opção) ou `ligar`;
+- a mente confere o trecho, sem contar espaços, maiúsculas e as aspas, no título, no que fazer, no aceite e na devolução do pedido citado, com pelo menos 8 caracteres;
+- a resposta sai com a citação: "Um por dia (o pedido 3 diz: “…”)", ou, com a opção, "um por dia: o pedido 3 diz: “…”";
+- o trecho que não confere, a opção fora da mão, o pedido que não existe, a falha do modelo e a recusa do kernel viram a ligação;
+- a chamada mede o gasto como `switchboard`, na guarda do mundo, sem o pedido: o teto de um pedido continua só do dev.
+
+**O que o teste do laço achou.** Um dev que fala com o gerente cancela a ação dele (ADR-0080), e a resposta da mente era cancelada antes de valer: a mão ficava aberta, sem resposta e sem ligação. Agora a mente guarda a resposta decidida e a propõe de novo, sem outra chamada ao modelo, até três vezes, e liga depois. A mão olhada e não respondida vai ao telefone pela própria mente, de novo se a ligação não subiu.
+
+**Onde liga.** No sandbox, a mente de um ajudante vira o padrão dele no arquivo do mundo, e o processo dos ajudantes o deixa: `make sandbox MUNDO=office-campsverso-demo TELEFONE=1 MENTE=gerente_escritorio`. Os mundos demo e 04 têm a seção `minds.gerente` (o Sonnet 5.5, esforço baixo, sem memória). O NATS dá ao usuário `mind` a percepção do gerente. No escritório vivo, só depois da prova paga: o supervisor ainda sobe o mundo pelo arquivo de `config/worlds`, sem o padrão, e isso muda com a prova.
+
+**Os testes, de graça:**
+- a mente com um modelo de mentira: a resposta pelo botão e pelo texto, a citação que não confere, a ligação, a falha, a resposta cancelada e a recusada, o teto e o freio;
+- o laço em memória com a mente, no relógio contínuo: três devs que perguntam de novo a cada resposta e um modelo falso que responde tudo. As cotas da hora param cada dev em 3 mãos; as 9 são respondidas pela mente, com uma chamada cada, e o telefone não toca.
