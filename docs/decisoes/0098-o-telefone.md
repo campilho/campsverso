@@ -250,3 +250,32 @@ Os dois ficam no `.env` do checkout principal, fora do git. A fumaça e o Procfi
 **O pareamento é de cada pasta**, como o resto do sandbox. O "Ligar o telefone" fica na gaveta do operador do sandbox. Um sandbox com telefone de cada vez: dois roubariam as respostas um do outro, como duas centrais no mesmo bot.
 
 **No demo**, quem pergunta é o dev-script, pela linha "Pergunta:" do pedido, com as opções entre parênteses, separadas por barra, e quem liga é o telefonista, o gerente sem ninguém nele. A conversa não chama modelo nenhum. A 72×, a mão vence em uns 3 minutos de verdade (as 4 horas de expediente); a 1×, espera as 4 horas.
+
+## Adendo (6/dez): a conversa que fica e o gerente de mente
+
+A conversa de verdade do passo 7 passou em 5/dez. O usuário achou três coisas que faltavam, e elas viraram o passo 7b. O plano do passo 8 foi aprovado no mesmo dia, com as sete recomendações (o plano do M29, §13).
+
+**A pergunta no celular diz como acabou.** Quando a mão é respondida ou vence, a central reescreve a mensagem dela, sem os botões, com uma linha no fim:
+- "Respondida: Amanhã." quando a resposta veio do telefone;
+- "Respondida na tela: …" quando veio do gerente na sala;
+- "Venceu sem resposta: Kenji segue o plano." ou "… larga o pedido.".
+
+É uma edição (`editMessageText`), e não uma mensagem nova: não conta nas cotas, e vale também para a pergunta sem botões. Na porta, o `clear_buttons` virou o `close(chat_id, message_id, text)`. A edição recusada (a mensagem apagada no celular) fica no registro como `phone.close_failed`.
+
+**Na conversa da tela, a pergunta e a resposta são falas:**
+- a pergunta é uma fala do dev, com a marca da mão e o pedido, na cor do cartão da fila;
+- a resposta é uma fala do gerente: "Camps (telefone): Amanhã", como o recado, ou "Camps: Amanhã", da tela;
+- a mão vencida segue como uma linha do sistema.
+
+**A conversa sobrevive à página recarregada e ao gateway que reinicia.**
+- O gateway guarda à parte os 200 últimos fatos da conversa: as falas, os recados e os fatos do quadro, da convocação, da luz, da mão e da visita. Eles ficam num arquivo dele (`gateway-talk.json`), gravado só quando chega um deles. Na chegada, os que a linha do tempo já perdeu vão antes dela, na mesma lista. O contrato não muda.
+- A tela guarda os 400 últimos à parte da linha do tempo, com os marcos da oficina (o começo da sessão, os testes, o fim e os robôs), e recomeça deles a cada chegada.
+
+**O gerente de mente (o passo 8), como aprovado:**
+1. o modelo é o Sonnet 5.5, com esforço baixo;
+2. ele responde sozinho só com o que o pedido ou o quadro diz, citando onde; quando liga, a pergunta vai como o dev a escreveu, tirada do fato;
+3. os recados do usuário ficam fora da mente no M29, e "o gerente lê o recado" vai para o `futuro.md`;
+4. quando ele responde sozinho, o telefone não toca; a resposta fica na conversa, marcada como da mente, e o `/estado` conta quantas foram no dia;
+5. o `office.hand.answered.v1` ganha o campo opcional `controller`, para a tela e o relatório separarem a mente do humano;
+6. ele só liga com `MENTE=…,gerente_escritorio`, no sandbox e no escritório vivo, e no vivo só depois da prova paga;
+7. as chamadas pagas são uma de cada vez, cada uma com o ok do usuário: a fita, depois a prova das três mãos.

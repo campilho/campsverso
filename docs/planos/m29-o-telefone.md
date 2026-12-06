@@ -69,7 +69,7 @@ Lido em 29/nov, à noite. As fontes estão no fim.
   - o limite de cerca de uma mensagem por segundo numa conversa, que as nossas cotas deixam longe.
 - **As bibliotecas:**
   - a `python-telegram-bot` (LGPL-3.0) e a `aiogram` (MIT) existem;
-  - a Bot API é HTTP simples, com meia dúzia de métodos para o nosso uso (`getUpdates`, `sendMessage`, `editMessageReplyMarkup`, `answerCallbackQuery`, `setMyCommands`);
+  - a Bot API é HTTP simples, com meia dúzia de métodos para o nosso uso (`getUpdates`, `sendMessage`, `editMessageText`, `answerCallbackQuery`, `setMyCommands`);
   - **a recomendação é um adaptador nosso sobre o cliente HTTP que o projeto já usa,** sem dependência nova, testado contra um Telegram falso, como a porta de modelo.
 
 **O WhatsApp, para o roteiro:**
@@ -362,7 +362,7 @@ Cada marco termina com uma criação que o seguinte usa. Para o M30, o fechament
 11. **A criação do M29: o robô `resumo`,** com o resumo do dia às 18:00, usado no M30. *Aprovada.*
 12. **Abrir o escritório pelo telefone** (nova, da aprovação): o `/abrir` põe o gerente-telefonista na sala fora do expediente, e os devs vêm pela convocação da ADR-0086; o `/fechar` acaba com ela. Uma abertura de cada vez, duas por dia, só na janela das 08:00 às 23:00 e com os tetos de gasto de sempre. Subir de longe o escritório desligado fica no `futuro.md`. *Aprovada.*
 
-## 13. Depois do passo 7 (5/dez, à espera da aprovação)
+## 13. Depois do passo 7 (5/dez, aprovado no mesmo dia)
 
 A conversa de verdade do passo 7 passou em 5/dez: o Kenji do demo levantou a mão, o telefonista ligou 25 segundos depois, e a resposta pelo botão voltou à sala. O usuário achou três coisas que faltam na conversa, e elas entram antes do passo 8, como o passo 7b.
 
@@ -371,7 +371,7 @@ A conversa de verdade do passo 7 passou em 5/dez: o Kenji do demo levantou a mã
 - **No Telegram, a pergunta respondida mostra a resposta.** Hoje a central só tira os botões, e a mensagem fica sem dizer o que foi escolhido. Agora a central reescreve a mensagem, sem os botões, com o fim dela:
   - "Respondida: Amanhã." quando a resposta veio do telefone;
   - "Respondida na tela: …" quando veio do gerente na sala;
-  - "Venceu: o Kenji segue por Hoje." ou "Venceu: o Kenji larga o pedido.".
+  - "Venceu sem resposta: Kenji segue o plano." ou "Venceu sem resposta: Kenji larga o pedido." (o plano, com o "Se ninguém responder", já está na mensagem).
 
   É uma edição da mensagem (`editMessageText`), e não uma mensagem nova: não conta nas cotas. Na porta, o `clear_buttons` vira um `close`, com o texto novo.
 - **Na conversa da tela, a pergunta e a resposta viram falas.** Hoje as duas são linhas do sistema, pequenas, e a pergunta aparece com destaque só na fila das mãos, de onde sai quando é respondida. Agora:
@@ -402,7 +402,7 @@ A decisão 5 aprovou o gerente de mente depois do teste do laço com o script, q
   - a fita de uma cena curta do gerente, para o CI. Paga, centavos;
   - a prova paga, com três mãos: uma que o pedido responde, uma que só o usuário responde e uma ambígua. Espera-se: responder, ligar e ligar.
 
-**As decisões abertas:**
+**As decisões, aprovadas em 5/dez como recomendadas (o adendo de 6/dez da ADR-0098):**
 1. **O modelo do gerente.** Com uns 6 mil tokens de entrada e 300 de saída por mão, pela tabela de hoje (a mesma da OpenRouter em 5/dez):
    - o Haiku 5.5 (US$ 0,10 e 0,50 por milhão): uns US$ 0,001 por mão;
    - o Sonnet 5.5 (US$ 2 e 10): uns US$ 0,015;
