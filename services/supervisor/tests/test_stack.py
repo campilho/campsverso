@@ -187,7 +187,7 @@ async def test_a_central_do_telefone_sobe_so_na_pilha_viva(tmp_path: Path) -> No
         await stack.start(archiver=False)
         seen[label] = stack.names
     assert "phone" in seen["vivo"]
-    assert calls["phone"] == ["--supervisor-journal", str(journal)]
+    assert calls["phone"] == ["--supervisor-journal", str(journal), "--archive-dir", str(tmp_path)]
     assert "phone" not in seen["fumaca"]
     assert "codehost" not in seen["fumaca"]
 

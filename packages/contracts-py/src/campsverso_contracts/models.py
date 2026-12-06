@@ -2488,7 +2488,7 @@ class OfficePhoneReceivedV1(BaseModel):
         str | None, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")
     ] = None
     """
-    O comando, sem a barra: `estado`, `parar`, `religar`, `quieto`, `abrir`, `fechar` ou `ajuda`.
+    O comando, sem a barra: `estado`, `parar`, `religar`, `quieto`, `abrir`, `fechar`, `resumo` ou `ajuda`.
     """
     hand_id: Annotated[
         str | None,

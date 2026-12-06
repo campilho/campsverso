@@ -1,7 +1,7 @@
 """A central do telefone (o M29, ADR-0098; o plano, §3): as mãos viram mensagens, a régua do robô
 antes de sair, os toques e as respostas viram o comando, o pareamento e o fusível."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from itertools import count
 from pathlib import Path
 from typing import Any
@@ -11,6 +11,7 @@ from campsverso_adapters import (
     FakeWallClock,
     InMemoryBus,
     MemoryBlobStore,
+    MemoryDaySummary,
     MemoryPhoneCheck,
     MemoryPhoneLedger,
     MemoryTelemetry,
@@ -21,6 +22,7 @@ from campsverso_adapters.phone_fake_telegram import USER, FakeTelegram
 from campsverso_contracts import subject
 from campsverso_phone.central import (
     ANSWER,
+    ENTERED,
     LIMIT_REACHED,
     NOTE,
     PAIR,
@@ -85,7 +87,12 @@ def _phoned(hand: str = "mao-001", **extra: Any) -> dict[str, Any]:
 
 class Office:
     def __init__(
-        self, *, paired: bool = True, refuse: tuple[str, ...] = (), rules: LineRules | None = None
+        self,
+        *,
+        paired: bool = True,
+        refuse: tuple[str, ...] = (),
+        rules: LineRules | None = None,
+        summary: MemoryDaySummary | None = None,
     ) -> None:
         self.clock = FakeWallClock(MONDAY)
         self.bus = InMemoryBus()
@@ -110,6 +117,7 @@ class Office:
             rules=rules or LineRules(),
             pairing=self.pairing,
             blobs=self.blobs,
+            summary=summary,
         )
 
     def answers(self) -> list[dict[str, Any]]:
@@ -734,6 +742,70 @@ async def test_o_kernel_que_nao_responde_vira_aviso_e_a_resposta_recusada_tambem
     )
     await office.central.pump()
     assert office.telegram.sent[-1].text == "A resposta não entrou: a mão já venceu."
+
+
+# ------------------------------------------------------------ o resumo do dia (a criação do M29)
+
+RESUMO = "Resumo do dia:\nPedidos: 1 criado (#4 kenji)."
+
+
+async def test_o_resumo_responde_com_o_texto_do_robo_e_conta_na_cota() -> None:
+    summary = MemoryDaySummary({date(2026, 12, 7): RESUMO})
+    office = Office(summary=summary)
+    assert await office.says("/resumo") == RESUMO
+    assert summary.asked == [date(2026, 12, 7)]  # o dia de São Paulo
+    assert office.central.line.today(office.clock.now()) == 1  # uma mensagem da linha
+    assert "phone.summary" in office.telemetry.events("info")
+
+
+async def test_o_resumo_que_falha_avisa_e_a_central_sem_robo_diz_que_nao_esta_ligado() -> None:
+    office = Office(summary=MemoryDaySummary(fail="o robô resumo não respondeu"))
+    assert await office.says("/resumo") == "O resumo do dia não saiu: o robô resumo não respondeu."
+    assert "phone.summary_failed" in office.telemetry.events("warning")
+    assert await Office().says("/resumo") == "O resumo do dia não está ligado nesta central."
+
+
+def _entered(avatar: str, day: str) -> dict[str, Any]:
+    fact = _fact(ENTERED, avatar_id=avatar, position={"x": 9, "y": 15}, reason="expediente")
+    return fact | {"simtime": f"{day}T09:00:00-03:00"}
+
+
+async def test_o_resumo_sai_as_18_so_no_dia_de_expediente_e_uma_vez() -> None:
+    summary = MemoryDaySummary({date(2026, 12, 7): RESUMO})
+    office = Office(summary=summary)
+    await office.central.start()
+    await office.bus.publish(subject(ENTERED, W), _entered("kenji", "2026-12-07"))
+    await office.bus.publish(subject(ENTERED, W), _entered("livia", "2026-12-07"))
+    office.clock.advance(8 * 3600 - 60)  # 17:59 em São Paulo
+    await office.central.pump()
+    assert office.telegram.sent == []
+    office.clock.advance(60)  # 18:00
+    await office.central.pump()
+    await office.central.pump()
+    assert [m.text for m in office.telegram.sent] == [RESUMO]  # uma vez, com dois devs entrando
+    assert summary.asked == [date(2026, 12, 7)]
+    # A terça sem ninguém pelo expediente (um feriado, para o cartucho): nada às 18:00.
+    office.clock.advance(24 * 3600)
+    await office.central.pump()
+    assert len(office.telegram.sent) == 1
+    await office.central.stop()
+
+
+async def test_o_resumo_das_18_que_falha_avisa_uma_vez_e_depois_das_22_nao_sai() -> None:
+    office = Office(summary=MemoryDaySummary(fail="erro ao ler o arquivo"))
+    await office.central.start()
+    await office.bus.publish(subject(ENTERED, W), _entered("tiago", "2026-12-07"))
+    office.clock.advance(8 * 3600)
+    await office.central.pump()
+    await office.central.pump()
+    assert [m.text for m in office.telegram.sent] == [
+        "O resumo do dia não saiu: erro ao ler o arquivo."
+    ]
+    await office.bus.publish(subject(ENTERED, W), _entered("tiago", "2026-12-08"))
+    office.clock.advance(24 * 3600 + 4 * 3600)  # terça, 22:00: a linha fechou
+    await office.central.pump()
+    assert len(office.telegram.sent) == 1
+    await office.central.stop()
 
 
 async def test_a_visita_que_acaba_sozinha_avisa_e_o_mundo_fica_gravado() -> None:

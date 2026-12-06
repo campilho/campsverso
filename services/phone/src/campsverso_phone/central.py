@@ -24,6 +24,10 @@
   dia, os fusíveis, as tentativas, o robô e a conversa de fora), e cada mensagem que sai ou chega, o
   `office.phone.sent.v1` ou o `office.phone.received.v1`, sem o texto. As travas do dia, de todos,
   vão ao `/estado`.
+- **Resume o dia** (a criação do M29, o robô `resumo`): às 18:00 de São Paulo, nos dias em que um
+  dev entrou pelo expediente (o fato `avatar.entered` com o motivo `expediente`: a central não
+  conhece os feriados do cartucho, só os fatos), e a qualquer hora pelo `/resumo`. O texto é o do
+  robô da versão do `main`, com o arquivo dos fatos do dia, e conta na cota como uma resposta.
 - **Pareia pela tela** (o passo 7): o "Ligar o telefone" da tela do operador manda o
   `cmd.ops.phone.pair.v1`, que a central lê com um consumidor durável, como a guarda lê os tetos.
   Sem telefone pareado, ela gera o código de uma vez e o mostra só no sinal de vida dela
@@ -40,7 +44,7 @@ import json
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, cast
 
 from campsverso_contracts import CONTRACT_TYPES, subject
@@ -53,6 +57,7 @@ from campsverso_ports import (
     BlobStore,
     BusUnavailableError,
     Consumer,
+    DaySummary,
     Envelope,
     EventBus,
     IdGenerator,
@@ -66,6 +71,7 @@ from campsverso_ports import (
     PhonePort,
     PhoneUpdate,
     Subscription,
+    SummaryError,
     Telemetry,
     WallClock,
 )
@@ -88,6 +94,8 @@ LIMIT_REACHED = "campsverso.office.limit.reached.v1"
 SENT = "campsverso.office.phone.sent.v1"
 RECEIVED = "campsverso.office.phone.received.v1"
 PAIR = "campsverso.cmd.ops.phone.pair.v1"
+ENTERED = "campsverso.avatar.entered.v1"
+SUMMARY_AT = time(18, 0)  # o resumo do dia, na hora em que o expediente fecha
 LINE_PULSE = "campsverso.live.phone.v1"
 PULSE_SECONDS = 5.0  # o sinal de vida da central, como o da guarda
 PAIR_FRESH = timedelta(minutes=1)  # o pedido de código mais velho que isto esperou a central subir
@@ -164,6 +172,7 @@ class PhoneCentral:
         pairing: Pairing | None = None,
         codes: Callable[[], str] = new_code,
         blobs: BlobStore | None = None,
+        summary: DaySummary | None = None,
     ) -> None:
         self._worldid = worldid
         self._bus, self._phone, self._ledger, self._check = bus, phone, ledger, check
@@ -180,6 +189,7 @@ class PhoneCentral:
             quiet=ledger.mark("quieto"),
         )
         self._blobs = blobs
+        self._summary = summary
         self.world = Projection(self._load_world())
         self._world_consumer: Consumer | None = None
         self._rejections: Consumer | None = None
@@ -395,11 +405,17 @@ class PhoneCentral:
             raise
 
     def on_fact(self, envelope: Envelope) -> None:
-        """O fato que responde a um comando da central, ou a visita que acabou sozinha."""
+        """O fato que responde a um comando da central, a visita que acabou sozinha, ou o dev que
+        entrou pelo expediente (o dia ganha o resumo das 18:00)."""
         kind, data = str(envelope["type"]), cast(Mapping[str, Any], envelope["data"])
         cause = str(envelope.get("causationid") or "")
         asked = self._asked.get(cause)
         now = self._clock.now()
+        if kind == ENTERED and data.get("reason") == "expediente":
+            day = str(envelope.get("simtime") or "")[:10] or self._local_day(now).isoformat()
+            if self._ledger.mark(f"expediente:{day}") is None:
+                self._ledger.set_mark(f"expediente:{day}", now)
+            return
         if asked is not None and asked.fact == kind:
             del self._asked[cause]
             if kind == VISIT_OPENED:
@@ -536,6 +552,7 @@ class PhoneCentral:
         """Uma volta na fila: manda o que as regras deixam agora. Devolve quantas saíram. O
         fusível que abre no meio da volta manda o alarme dele nela mesma."""
         self._overdue(self._clock.now())
+        await self._evening(self._clock.now())
         sent, again = 0, True
         while again:
             again = False
@@ -617,6 +634,40 @@ class PhoneCentral:
             sent["hand_id"] = row.hand_id
         await self._record(SENT, sent)
         return 1
+
+    # ------------------------------------------------------------------ o resumo do dia
+
+    def _local_day(self, now: datetime) -> date:
+        return now.astimezone(self.line.rules.zone).date()
+
+    async def _evening(self, now: datetime) -> None:
+        """O resumo das 18:00, uma vez por dia de expediente, até a linha fechar. A marca vem antes
+        do robô: o resumo que falhou não tenta de novo a cada volta, e o aviso da falha vai no
+        lugar dele."""
+        if self._summary is None or self._ledger.paired() is None:
+            return
+        rules = self.line.rules
+        if not SUMMARY_AT <= now.astimezone(rules.zone).time() < rules.closes:
+            return
+        day = self._local_day(now)
+        key = f"resumo:{day.isoformat()}"
+        if self._ledger.mark(f"expediente:{day.isoformat()}") is None:
+            return  # o fim de semana, o feriado e o dia em que ninguém entrou pelo expediente
+        if self._ledger.mark(key) is not None:
+            return
+        self._ledger.set_mark(key, now)
+        self._enqueue(key, "reply", await self._summarize(day), now)
+
+    async def _summarize(self, day: date) -> str:
+        """O texto do robô, ou o aviso de que ele falhou (o motivo vai ao registro também)."""
+        assert self._summary is not None
+        try:
+            text = await self._summary.summary(day)
+        except SummaryError as error:
+            self._telemetry.warning("phone.summary_failed", day=day.isoformat(), error=str(error))
+            return f"O resumo do dia não saiu: {error}."
+        self._telemetry.info("phone.summary", day=day.isoformat(), length=len(text))
+        return text[:TEXT_MAX]
 
     def _enqueue(self, key: str, kind: OutgoingKind, text: str, at: datetime) -> None:
         chat = self._ledger.paired()
@@ -709,6 +760,11 @@ class PhoneCentral:
             case "fechar":
                 command_id = await self._publish(VISIT_CLOSE, {})
                 self._asked[command_id] = Asked("fechar", VISIT_CLOSED, update_id, now)
+            case "resumo":
+                if self._summary is None:
+                    self._reply(update_id, "O resumo do dia não está ligado nesta central.", now)
+                else:
+                    self._reply(update_id, await self._summarize(self._local_day(now)), now)
             case _:
                 text = (
                     HELP

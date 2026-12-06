@@ -23,6 +23,9 @@ Três voltas correm juntas: a fila, a cada segundo, a leitura da linha, com a es
 Telegram, e o sinal de vida, a cada 5 segundos. O token só aparece no endereço das chamadas, dentro
 do adaptador. Na pilha viva, o supervisor passa o diário dele (`--supervisor-journal`), e uma
 quarta volta o relê quando ele muda: a troca recusada, a volta e o laço de quedas viram alarmes.
+
+O resumo do dia (o robô `resumo`, a criação do M29) lê o arquivo dos fatos do mundo: o de
+`--archive-dir` (o supervisor passa o da pilha viva), ou o `archive.dir` do ambiente.
 """
 
 import argparse
@@ -40,6 +43,7 @@ from campsverso_adapters import (
     DiskBlobStore,
     JsonTelemetry,
     NatsBus,
+    RobotDaySummary,
     RobotPhoneCheck,
     SqlitePhoneLedger,
     SystemWallClock,
@@ -66,6 +70,9 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--nats-url", help="substitui nats.url do ambiente")
     parser.add_argument(
         "--supervisor-journal", type=Path, help="o diário do supervisor, para os alarmes da troca"
+    )
+    parser.add_argument(
+        "--archive-dir", type=Path, help="o arquivo dos fatos, para o resumo do dia (archive.dir)"
     )
     parser.add_argument(
         "--token-env",
@@ -186,6 +193,7 @@ async def run(args: argparse.Namespace) -> int:
         names=names,
         callers=settings.callers,
         blobs=DiskBlobStore(home),
+        summary=RobotDaySummary(Path.cwd(), (args.archive_dir or env.archive_dir) / world.worldid),
     )
     tasks: list[asyncio.Task[None]] = []
     try:

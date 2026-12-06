@@ -222,7 +222,8 @@ class ProcessStack:
         if self._phone:  # a linha do telefone (o M29, ADR-0098); sem o token, ela só espera
             journal = self._config.journal
             extra = () if journal is None else ("--supervisor-journal", str(journal))
-            self._service("phone", "campsverso_phone.main", *extra)
+            archive = ("--archive-dir", str(self._archive))  # o resumo do dia lê os fatos dela
+            self._service("phone", "campsverso_phone.main", *extra, *archive)
         # As mentes dos devs (ADR-0093): uma por processo, pela vírgula de `--mind`.
         minds = mind_names(self._mind) if self._run_minds else []
         for name in minds:

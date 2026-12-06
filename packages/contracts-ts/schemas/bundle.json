@@ -3203,7 +3203,7 @@
         },
         "command": {
           "$ref": "#/$defs/Token",
-          "description": "O comando, sem a barra: `estado`, `parar`, `religar`, `quieto`, `abrir`, `fechar` ou `ajuda`."
+          "description": "O comando, sem a barra: `estado`, `parar`, `religar`, `quieto`, `abrir`, `fechar`, `resumo` ou `ajuda`."
         },
         "hand_id": {
           "$ref": "#/$defs/EntityId",

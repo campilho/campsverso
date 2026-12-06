@@ -15,7 +15,7 @@ cada resposta ser lida uma vez só (as travas 6 do plano, §4).
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal, Protocol
 
 # O tamanho de uma mensagem e do dado de um botão, os do Telegram (a Bot API).
@@ -192,3 +192,15 @@ class PhoneCheck(Protocol):
     async def check(
         self, dev: str, ticket: int, text: str, options: Sequence[str]
     ) -> str | None: ...
+
+
+class SummaryError(Exception):
+    """O robô `resumo` não deu o texto do dia: o motivo, curto, sem os fatos."""
+
+
+class DaySummary(Protocol):
+    """O resumo de um dia do escritório (o M29, a criação do marco): o robô `resumo` da versão do
+    `main`, rodado com o arquivo dos fatos do dia. A central o manda às 18:00 dos dias de
+    expediente e no `/resumo`. Levanta `SummaryError` quando o robô falha."""
+
+    async def summary(self, day: date) -> str: ...

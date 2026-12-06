@@ -16,7 +16,7 @@
     },
     "command": {
       "$ref": "contracts://common/defs.v1#/$defs/token",
-      "description": "O comando, sem a barra: `estado`, `parar`, `religar`, `quieto`, `abrir`, `fechar` ou `ajuda`."
+      "description": "O comando, sem a barra: `estado`, `parar`, `religar`, `quieto`, `abrir`, `fechar`, `resumo` ou `ajuda`."
     },
     "hand_id": {
       "$ref": "contracts://common/defs.v1#/$defs/entity_id",

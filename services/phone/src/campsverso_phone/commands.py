@@ -5,6 +5,7 @@ uma barra. Função pura do texto: quem age é a central.
 - `/parar` e `/religar`: o freio das mentes, na guarda; o `/religar` também fecha o fusível;
 - `/quieto [horas]`: as mãos esperam (2 horas, se não diz; até 24); `/quieto 0` acaba;
 - `/abrir [nomes]` e `/fechar`: a visita fora do expediente, no kernel;
+- `/resumo`: o resumo de hoje até agora, pelo robô `resumo` (o mesmo das 18:00);
 - `/ajuda`, e qualquer outro comando: a lista.
 
 O texto sem barra não é comando: é a resposta a uma pergunta, se a cita, ou um recado.
@@ -24,13 +25,14 @@ QUIET_MAX = 24.0
 _COMMAND = re.compile(r"^/(?P<name>[A-Za-z]+)(?:@\w+)?(?:\s+(?P<rest>.*))?$", re.DOTALL)
 _ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 _ALIASES = {"start": "ajuda", "help": "ajuda", "status": "estado"}
-NAMES = ("estado", "parar", "religar", "quieto", "abrir", "fechar", "ajuda")
+NAMES = ("estado", "parar", "religar", "quieto", "abrir", "fechar", "resumo", "ajuda")
 
 HELP = (
     "Os comandos do escritório:\n"
     "/estado: quem está, os pedidos, as mãos e o gasto do dia\n"
     "/abrir: fora do expediente, chama o gerente e os devs (ou /abrir tiago, livia)\n"
     "/fechar: manda embora quem o /abrir chamou\n"
+    "/resumo: o resumo de hoje até agora (nos dias de expediente, ele chega sozinho às 18:00)\n"
     "/parar: desliga as mentes dos devs, e a rotina conduz\n"
     "/religar: religa as mentes e, depois do fusível, a linha\n"
     "/quieto 2: por 2 horas, as perguntas dos devs esperam; os alarmes passam (/quieto 0 acaba)\n"

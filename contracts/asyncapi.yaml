@@ -4921,8 +4921,8 @@ components:
             uma foto, uma mensagem editada).'
         command:
           $ref: '#/components/schemas/Token'
-          description: 'O comando, sem a barra: `estado`, `parar`, `religar`, `quieto`, `abrir`, `fechar`
-            ou `ajuda`.'
+          description: 'O comando, sem a barra: `estado`, `parar`, `religar`, `quieto`, `abrir`, `fechar`,
+            `resumo` ou `ajuda`.'
         hand_id:
           $ref: '#/components/schemas/EntityId'
           description: A mão respondida, pelo botão ou citando a pergunta.

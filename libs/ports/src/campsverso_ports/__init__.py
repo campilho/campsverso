@@ -80,6 +80,7 @@ from campsverso_ports.model import (
 from campsverso_ports.phone import (
     PHONE_DATA_MAX,
     PHONE_TEXT_MAX,
+    DaySummary,
     OutgoingKind,
     OutgoingRow,
     OutgoingState,
@@ -90,6 +91,7 @@ from campsverso_ports.phone import (
     PhoneMessage,
     PhonePort,
     PhoneUpdate,
+    SummaryError,
     UpdateKind,
 )
 from campsverso_ports.realtime import (
@@ -152,6 +154,7 @@ __all__ = [
     "ConnectionClosedError",
     "ConnectionHandler",
     "Consumer",
+    "DaySummary",
     "Effort",
     "Envelope",
     "EnvelopeValidator",
@@ -210,6 +213,7 @@ __all__ = [
     "StoreState",
     "SubCall",
     "Subscription",
+    "SummaryError",
     "Telemetry",
     "Tile",
     "ToolResult",
