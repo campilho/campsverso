@@ -30,6 +30,11 @@ O registro de cada sessão de trabalho: o que foi feito, o que deu errado, as de
 | [26/out/2026](2026-10-26.md) | o playbook 2 do agricultor treinado, de madrugada: o procedimento e o exemplo, quatro corridas do Haiku com repetições, nenhuma descoberta e nenhum experimento sobre o lugar; o Sonnet não roda (ADR-0071); e o M20, os ajudantes (ADR-0072): vários avatares no kernel, na percepção, no runner, no gateway e na tela, cinco ajudantes contratáveis com a arte do gerador LPC, e a medida que mostrou que nesta Morada o ajudante não paga e virou um teste de julgamento (ADR-0073) |
 | [12/nov/2026](2026-11-12.md) | o M21, a terceira arena (ADR-0074): o mapa d às cegas, a régua do meio, os braços do Haiku, a OpenRouter com o Gemini e o Astra, dois juízes, o procedimento e o caderno completo, e o humano em 15 dias; ninguém achou a água pela causa, e os maiores capturaram metade do valor de saber jogando a economia visível ([o relatório](../arena/m21-terceira-energia.md)) |
 | [14/nov/2026](2026-11-14.md) | o M22, o fechamento da v0.3 (ADR-0076): o Astra do M21 respondia vazio em 47% das chamadas, por uma tradução nossa; a ferramenta obrigatória na OpenRouter o consertou, e ele rodou de novo em 14 dias; o Haiku pela OpenRouter; os soaks, a tela e as chamadas reais; o aceite, as notas, o print e a tag `v0.3.0`; depois, o plano macro da v0.4 (ADR-0077): o escritório desde o M23, o dev sempre um LLM e o humano como gerente |
+
+## Índice da v0.4
+
+| Data | Entradas |
+|---|---|
 | [15/nov/2026](2026-11-15.md) | o M23, parte 1 (ADR-0078): o andar sem pulo na tela, com um teste por mecanismo e o andar no navegador a 72× e a 1×; no kernel, os controladores aceitos por avatar (nenhum humano no dev), a porta do gerente, as durações em segundos, o snapshot por tempo, a fala e o relógio ancorado no real; a parte 2: o escritório, com o pedido no quadro, o dev-script, o vigia, o gerente-script e a tela do gerente; a parte 3, a arte LPC; a primeira partida do usuário e os consertos (a aba que caía, a mesa, a animação); o passo de tela e o passo começado (ADR-0079); o pedido de arte ao Claude Design; o fechamento do M23 e o plano do M24 |
 | [16/nov/2026](2026-11-16.md) | o M24, parte 3: a memória do escritório (o adendo da ADR-0080): o perfil da memória por cartucho, com o tick, os pesos e o ruído; a revisão da manhã dos dias ainda não revistos, até três; a ferramenta `anotar` e a memória na sessão e na conversa; a sessão paga de dois dias, em que o dev aprendeu com uma devolução e aplicou a lição no pedido seguinte (US$ 0,12), e os três defeitos que ela achou; a prova de conformidade, em que os cinco modelos passaram por US$ 0,36, e a criação com o Sonnet; a parte 4: o ver o patch, a bancada, o registro de robôs e o `chamar_robo` |
 | [18/nov/2026](2026-11-18.md) | o M24, o fechamento sem API (o adendo de 18/nov da ADR-0080): o monitor do dev e os robôs da bancada seguem a oficina, com o evento novo do robô que começa e a oficina no estado da tela; os invariantes do escritório no `make soak`, e o soak de 5 dias verde (12 pedidos entregues, as pausas e o almoço todo dia, ninguém na copa fora do expediente); no navegador, a fala que interrompe, o ver o patch e a pausa do gerente; os ajustes finos da tela (o adendo de 18/nov da ADR-0082): o pedido de arte dos balões com ícone, da fonte, do corredor e das plantas; sem rótulo para o óbvio, rótulos que não se encavalam e o corredor menor e na penumbra à noite; a criação: o dev fez o testador (US$ 0,05) e a revisão achou que, com tudo verde, ele diz "nenhum teste rodou" |
@@ -44,7 +49,7 @@ O registro de cada sessão de trabalho: o que foi feito, o que deu errado, as de
 | [3/dez/2026](2026-12-03.md) | o dia vivo do M28: os três devs, cada um no seu computador, fizeram o robô `telefone` num "Para todos" (os PRs #8, #9 e #10); a Lívia parada pelo "STOP" do Gemini e o conserto no meio do expediente; o revisor de outra família e a nossa leitura; o CI dos PRs vermelho pelo terceiro robô; à noite, o #8 do Kenji escolhido, o degrau `bench` e a fita, e o nome do dev no PR |
 | [4/dez/2026](2026-12-04.md) | o fechamento do M28 (o adendo da ADR-0096): o #8 mesclado, o nome do dev no título e no autor do commit, a troca às 08:35, os pedidos 2 e 3 arquivados (arquivar não é fechar no GitHub), e o M28 por uns US$ 4,31 de API e 440 minutos do Claude Code |
 | [5/dez/2026](2026-12-05.md) | o dia longo do M29, do passo 1 ao 7: a mão levantada, a linha de Telegram com o falso, a central sob o supervisor, o gerente-telefonista, os comandos da rua, as travas com o teste do laço e o código na tela; o escritório parado na sexta pelo Mac que dormiu, e o supervisor que subiu o mundo errado |
-| [6/dez/2026](2026-12-06.md) | o fechamento do M29 num domingo: a conversa que fica e o gerente de mente; o dia vivo com os três devs perguntando pelo celular, o PR #13 da Lívia mesclado; a fumaça que recusou a troca, os consertos da tela e o robô `resumo` na central; o M29 por uns US$ 3,57 de API |
+| [6/dez/2026](2026-12-06.md) | o fechamento do M29 num domingo: a conversa que fica e o gerente de mente; o dia vivo com os três devs perguntando pelo celular, o PR #13 da Lívia mesclado; a fumaça que recusou a troca, os consertos da tela e o robô `resumo` na central; o M29 por uns US$ 3,57 de API; à noite, o M30 e o fechamento da v0.4 (ADR-0099): os critérios conferidos, as notas e a tag `v0.4.0` |
 
 ## A v0.1 em números
 
@@ -139,3 +144,41 @@ O tempo ativo e os tokens de saída são do Claude Code (`make sessoes`, em [doc
 - **Quase todo o custo de API foi da terceira arena,** e dentro dela, de duas corridas: o ano do Fable (US$ 70) e a rodada com o procedimento (US$ 73). O ano do Haiku custou menos de US$ 1.
 - **Os créditos:** US$ 200 vieram do plano Max (os créditos de 18/out e de 7/nov), e US$ 280 foram comprados em cinco cargas, entre a Console e a OpenRouter, por R$ 1.659,55 no cartão, com o IOF ([creditos.csv](../custos/creditos.csv)).
 - **O tempo do Claude Code** foi mais que o dobro do da v0.2 (532 minutos), puxado pelo M21, uma sessão longa de três semanas com várias compactações, a operação das corridas e a partida do humano.
+
+## A v0.4 em números
+
+Do plano macro (14/nov/2026) à tag `v0.4.0` (6/dez/2026), em 23 dias de calendário, com uma viagem do usuário no meio (de 29/nov a 2/dez).
+
+| | |
+|---|---|
+| **Marcos** | 8 (M23 a M30), mais o bloco das telas do Claude Design, cada um com plano aprovado antes do código |
+| **Decisões registradas** | 23 ADRs (0077 a 0099), 99 no total |
+| **Commits** | 447 da `v0.3.0` à `v0.4.0`, contando os documentos de design de outra sessão |
+| **Código** | cerca de 93 mil linhas de Python (45 mil a mais que na v0.3) e 18.600 de TypeScript na tela, com os testes, fora os pacotes gerados dos contratos |
+| **Contratos** | 121 tipos (102 eventos e 19 comandos) e 8 mensagens da tela e do sinal de vida; 38 eventos e 10 comandos novos; as mudanças incompatíveis viraram 5 tipos `.v2` |
+| **Testes** | 1.390 em Python, 250 da tela (Vitest), 3 dos contratos e 14 no navegador (Playwright) |
+| **Critérios de aceite** | 10, nove ok e um em parte ([aceite-v0.4.md](../aceite-v0.4.md)) |
+| **O escritório** | o gênero `office` e o cenário `office_campsverso`, em tempo real; quatro mundos vivos (do 01 ao 04), o demo e o de teste; a planta da reforma como variante do mapa |
+| **Os devs** | 3 (o Tiago, o Kenji e a Lívia), com 4 sistemas (o nosso harness, o Claude Code, o Codex e o Antigravity); 13 PRs abertos pelos devs, 7 mesclados pelo usuário |
+| **A pergunta** | o dev constrói as próprias ferramentas, uma por marco, com o humano no portão; as ferramentas novas mudaram mais o custo e o jeito de trabalhar do que o resultado |
+
+### Por marco
+
+O tempo ativo e os tokens de saída são do Claude Code (`make sessoes`, em [docs/custos](../custos/README.md)). O custo de API é o das chamadas dos modelos do Campsverso: a mente, as mãos, o revisor e as fitas, pelo medidor da porta de modelo e das mãos; na OpenRouter, o que a resposta disse.
+
+| Marco | O que entregou | Minutos ativos | Saída (mil tokens) | API |
+|---|---|---|---|---|
+| M23 | o escritório | 201 | 999 | nenhuma |
+| M24 | o dev pensa e cria | 464 | 1.818 | US$ 0,66 |
+| M25 | o ciclo fecha | 366 | 1.536 | US$ 1,19 |
+| M26 | o Claude Code | 213 | 1.037 | US$ 3,60 |
+| telas | as telas do Claude Design | 118 | 510 | US$ 0,05 (a fita) |
+| M27 | o Codex e o Kenji | 332 | 1.382 | cerca de US$ 45 (uns US$ 40 do laço de 24/nov) |
+| M28 | o computador do dev | 441 | 1.239 | US$ 4,31 |
+| M29 | o telefone | 448 | 1.981 | US$ 3,57 |
+| M30 | o fechamento, até o commit das notas | 25 | 117 | nenhuma |
+| **v0.4** | | **2.608** (cerca de 43 horas e meia) | **10.619** | **cerca de US$ 58** |
+
+- **Quase um terço do gasto de API foi o trabalho, e o resto, um laço.** Em 24/nov, o Tiago e o Kenji se responderam por seis horas, até o teto total de US$ 40. Sem ele, a versão custaria uns US$ 18, contra os US$ 130 a 270 que o plano macro estimou.
+- **O tempo do Claude Code** foi o dobro do da v0.3 e passou das 25 a 35 horas do plano macro. Os marcos da v0.4 têm uma parte que a v0.3 não tinha: operar o escritório vivo, em tempo real, nos dias de cada criação.
+- **Os créditos** estão em [creditos.csv](../custos/creditos.csv). Desde 14/nov, o saldo da Anthropic é dividido com outro projeto do usuário, com outra chave.
