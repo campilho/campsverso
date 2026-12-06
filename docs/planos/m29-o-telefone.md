@@ -416,7 +416,7 @@ A decisão 5 aprovou o gerente de mente depois do teste do laço com o script, q
 6. **Onde ele liga:** só com `MENTE=…,gerente_escritorio`, no sandbox e no escritório vivo. Sem isso, o telefonista por script segue como hoje. *Recomendação: sim; no escritório vivo, só depois da prova paga.*
 7. **As chamadas pagas,** cada uma com o ok do usuário: a fita (uns US$ 0,05) e a prova das três mãos (uns US$ 0,10 a 0,30 com o Sonnet). *Recomendação: nessa ordem, uma de cada vez.*
 
-## 14. O passo 9 em detalhe (6/dez, à espera da aprovação)
+## 14. O passo 9 em detalhe (6/dez, aprovado no mesmo dia; o dia vivo antecipado para domingo)
 
 O gerente de mente e a central estão no escritório vivo desde 6/dez às 10:59, e o usuário pareou o telefone com o @campsdevstudio_bot. Falta o dia, a criação e o fechamento.
 
@@ -470,7 +470,7 @@ O "Para todos" do M28 custou uns US$ 2,02 com os três devs (US$ 0,80, 0,46 e 0,
 
 ### Decisões
 
-1. **O dia vivo é segunda, 7/dez,** e o pedido entra hoje. A outra opção é convocar os devs hoje, domingo. *Recomendação: segunda; o expediente de verdade é o que o M29 quer provar.*
+1. **O dia vivo é segunda, 7/dez,** e o pedido entra hoje. A outra opção é convocar os devs hoje, domingo. *Recomendação: segunda; o expediente de verdade é o que o M29 quer provar.* **Mudou na aprovação:** o usuário preferiu fechar o M29 no domingo, com tempo livre. O pedido entrou às 16:19 (os pedidos 4, 5 e 6), e o `/abrir tiago, kenji, livia`, mandado da rua às 16:28, convocou os três pelo telefone: a visita fora do expediente que o passo 5 fez, com o usuário longe da sala.
 2. **O pedido com o texto acima,** escrito pelo usuário como o Camps. *Recomendação: sim.*
 3. **O resumo às 18:00 só nos dias de expediente, e o `/resumo` a qualquer hora.** *Recomendação: sim; no fim de semana, o `/resumo` basta.*
 4. **A integração na noite da mesclagem,** e o primeiro resumo de verdade às 18:00 do dia seguinte (o `/resumo` antes). *Recomendação: sim.*
