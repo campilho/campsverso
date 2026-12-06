@@ -4,7 +4,7 @@ Só as raízes de composição (main.py) e os testes leem estes arquivos; os ser
 """
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -249,6 +249,41 @@ class WorldSettings:
 
 def _read(path: Path) -> Mapping[str, Any]:
     return cast(Mapping[str, Any], yaml.safe_load(path.read_text(encoding="utf-8")))
+
+
+def helper_minds_as_default(world: dict[str, Any], wanted: Sequence[str]) -> list[str]:
+    """A mente de um ajudante, como o gerente de mente (o M29, o passo 8; ADR-0098, o adendo de
+    6/dez), vira o padrão do avatar no arquivo do mundo, e o processo dos ajudantes o deixa: o
+    kernel o põe com a mente, e o humano que o assume o devolve a ela. Muda o documento do mundo no
+    lugar e diz os avatares mudados; sem uma mente de ajudante entre as que sobem, não muda nada."""
+    minds = cast(dict[str, dict[str, Any]], world.get("minds") or {})
+    helpers = cast(dict[str, Any], world.get("helpers") or {})
+    ours = cast(list[str], helpers.get("avatars") or [])
+    changed: list[str] = []
+    for avatar, settings in sorted(minds.items()):
+        if settings.get("mind") not in wanted or avatar not in ours:
+            continue
+        ours = [a for a in ours if a != avatar]
+        controllers = cast(dict[str, Any], world.setdefault("controllers", {}))
+        ref = str(settings.get("id") or f"llm/{avatar}")
+        controllers[avatar] = {"type": "llm", "id": ref, "default": True}
+        changed.append(avatar)
+    if changed:
+        helpers["avatars"] = ours
+    return changed
+
+
+def world_with_minds(source: Path, out: Path, wanted: Sequence[str]) -> Path | None:
+    """O arquivo do mundo de uma pilha do escritório vivo com as mentes dela (o supervisor): com a
+    mente de um ajudante, uma cópia em `out` com ela como o padrão do avatar; sem, nada (`None`),
+    e a pilha usa o arquivo de sempre. Os caminhos de dentro do arquivo valem a partir da pasta do
+    processo, e não da do arquivo, então a cópia pode morar em qualquer lugar."""
+    world = dict(_read(source))
+    if not helper_minds_as_default(world, wanted):
+        return None
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(yaml.safe_dump(world, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    return out
 
 
 def load_env(path: Path, root: Path | None = None) -> EnvSettings:

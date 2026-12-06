@@ -28,8 +28,10 @@ from campsverso_adapters.settings import (
     GatewaySettings,
     MindSettings,
     WorldSettings,
+    helper_minds_as_default,
     load_env,
     load_world,
+    world_with_minds,
 )
 from campsverso_adapters.store_sqlite import SqliteWorldStore
 from campsverso_adapters.telemetry import JsonTelemetry, MemoryTelemetry
@@ -77,6 +79,7 @@ __all__ = [
     "YamlFlags",
     "cost_usd",
     "files_after_patch",
+    "helper_minds_as_default",
     "key_variable",
     "load_env",
     "load_world",
@@ -84,4 +87,5 @@ __all__ = [
     "moved_copy",
     "read_world_archive",
     "subject_matches",
+    "world_with_minds",
 ]

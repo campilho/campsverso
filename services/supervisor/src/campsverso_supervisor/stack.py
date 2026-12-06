@@ -72,6 +72,10 @@ class StackConfig:
     phone: bool = True  # a central do telefone (o M29): só na pilha viva, nunca na fumaça
     journal: Path | None = None  # o diário do supervisor, que a central lê para os alarmes
     mind: str | None = None
+    # O mundo de uma pilha com as mentes dela (o M29, o passo 8): (o arquivo da worktree, a cópia,
+    # as mentes) -> a cópia com a mente de um ajudante como o padrão do avatar, ou None. Vem da
+    # raiz de composição, que lê o YAML; sem ela, toda pilha usa o arquivo da worktree.
+    world_for: Callable[[Path, Path, Sequence[str]], Path | None] | None = None
     smoke_seconds: float = 50.0
     smoke_scale: float = 72.0
     ready_seconds: float = 120.0
@@ -107,6 +111,7 @@ class ProcessStack:
         self._codehost = codehost and config.codehost
         self._phone = phone and config.phone
         self._mind = mind
+        self._world: str | None = None
         self.processes: dict[str, subprocess.Popen[bytes]] = {}
         self._env: dict[str, str] = {}
 
@@ -133,12 +138,27 @@ class ProcessStack:
         pids[self._label] = {name: p.pid for name, p in self.processes.items()}
         _write_pids(self._config.pids, pids)
 
+    def world(self) -> str:
+        """O arquivo do mundo dos processos desta pilha: o da worktree, ou, com a mente de um
+        ajudante entre as dela (o gerente de mente, o M29), uma cópia ao lado dos logs com ela como
+        o padrão do avatar. A fumaça sobe sem mente, com o arquivo da worktree e o telefonista."""
+        if self._world is None:
+            self._world = self._config.world
+            minds = mind_names(self._mind)
+            if minds and self._config.world_for is not None:
+                source = self.slot / self._config.world
+                out = self._config.logs / f"{self._label}-mundo.yaml"
+                derived = self._config.world_for(source, out, minds)
+                if derived is not None:
+                    self._world = str(derived)
+        return self._world
+
     def _service(self, name: str, module: str, *args: str, world: bool = True) -> None:
         python = self.slot / ".venv" / "bin" / "python"
         base = [str(python), "-m", module, "--env", "config/env/local.yaml"]
         base += ["--nats-url", f"nats://127.0.0.1:{self._nats_port}"]
         if world:
-            base += ["--world", self._config.world, "--data-dir", str(self._data)]
+            base += ["--world", self.world(), "--data-dir", str(self._data)]
         self._spawn(name, [*base, *args])
 
     async def start_nats(self) -> None:

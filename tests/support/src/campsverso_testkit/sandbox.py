@@ -51,6 +51,7 @@ from typing import Any, cast
 
 import yaml
 
+from campsverso_adapters import helper_minds_as_default
 from campsverso_testkit.nats_server import nats_server
 from campsverso_testkit.soak import WORLD, Processes
 
@@ -112,22 +113,16 @@ def _world_file(
         world["clock"] = {"mode": "continuous", "scale": 72, "paused": paused}
     minds = cast(dict[str, dict[str, Any]], world.get("minds") or {})
     wanted = mind_names(mind)
-    helpers = cast(dict[str, Any], world.get("helpers") or {})
     for avatar, settings in list(minds.items()):
         if settings.get("mind") in wanted:
             # Uma fita por mente; com uma só, a de sempre (ADR-0093).
             tape = "llm.jsonl" if len(wanted) == 1 else f"llm-{avatar}.jsonl"
             settings["cassette"] = {"path": str(out / tape), "mode": "record"}
-            ours = cast(list[str], helpers.get("avatars") or [])
-            if avatar in ours:
-                # A mente de um ajudante, como o gerente de mente (o M29, o passo 8): ela vira o
-                # padrão do avatar no mundo, e o processo dos ajudantes o deixa.
-                helpers["avatars"] = [a for a in ours if a != avatar]
-                controllers = cast(dict[str, Any], world.setdefault("controllers", {}))
-                ref = str(settings.get("id") or f"llm/{avatar}")
-                controllers[avatar] = {"type": "llm", "id": ref, "default": True}
         else:
             minds.pop(avatar)  # a mente que não sobe sai da seção: o dev fica com o dev-script
+    # A mente de um ajudante, como o gerente de mente (o M29, o passo 8): ela vira o padrão do
+    # avatar no mundo, e o processo dos ajudantes o deixa, como no escritório vivo.
+    helper_minds_as_default(world, wanted)
     path = out / "world.yaml"
     path.write_text(yaml.safe_dump(world, allow_unicode=True), encoding="utf-8")
     return path

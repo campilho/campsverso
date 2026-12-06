@@ -35,7 +35,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 
-from campsverso_adapters import GitHubCodeHost, JsonTelemetry, load_world
+from campsverso_adapters import GitHubCodeHost, JsonTelemetry, load_world, world_with_minds
 from campsverso_supervisor.cycle import CiCheck, Settings, Supervisor
 from campsverso_supervisor.releases import GitReleases
 from campsverso_supervisor.stack import DirVault, ProcessStacks, StackConfig, reap
@@ -122,6 +122,7 @@ def compose(args: argparse.Namespace, ci: CiCheck | None = None) -> Supervisor:
         phone=world.phone is not None,
         journal=journal,
         mind=args.mind,
+        world_for=world_with_minds,  # o gerente de mente (o M29): a mente dele vira o padrão
         smoke_seconds=args.smoke,
     )
     releases = GitReleases(repo, links={name: repo / name for name in LINKS}, offline=args.offline)

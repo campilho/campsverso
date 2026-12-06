@@ -5,6 +5,7 @@ import json
 import subprocess
 import sys
 import threading
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -189,3 +190,77 @@ async def test_a_central_do_telefone_sobe_so_na_pilha_viva(tmp_path: Path) -> No
     assert calls["phone"] == ["--supervisor-journal", str(journal)]
     assert "phone" not in seen["fumaca"]
     assert "codehost" not in seen["fumaca"]
+
+
+async def test_a_pilha_com_o_gerente_de_mente_sobe_com_o_mundo_derivado(tmp_path: Path) -> None:
+    """O gerente de mente (o M29, o passo 8): a pilha viva com a mente dele dá aos processos a
+    cópia do mundo com ela como o padrão do gerente, que a raiz de composição escreve; a fumaça,
+    sem mente, e a pilha com só as mentes dos devs usam o arquivo da worktree."""
+    asked: list[tuple[Path, Path, list[str]]] = []
+
+    def world_for(source: Path, out: Path, minds: Sequence[str]) -> Path | None:
+        asked.append((source, out, list(minds)))
+        return out if "gerente_escritorio" in minds else None
+
+    config = StackConfig(
+        world="config/worlds/w.yaml",
+        data=tmp_path,
+        archive=tmp_path,
+        nats_store=tmp_path,
+        logs=tmp_path / "logs",
+        nats_bin=tmp_path / "nats-server",
+        nats_port=1,
+        gateway_port=1,
+        environ={},
+        pids=tmp_path / "pids.json",
+        world_for=world_for,
+    )
+
+    class Recorded(ProcessStack):
+        worlds: dict[str, str]
+
+        async def start_nats(self) -> None:
+            self.worlds = {}
+
+        def _spawn(self, name: str, args: Sequence[str]) -> None:
+            if "--world" in args:
+                self.worlds[name] = args[list(args).index("--world") + 1]
+
+    def stack(label: str, mind: str | None) -> Recorded:
+        return Recorded(
+            tmp_path / "b",
+            config,
+            None,
+            data=tmp_path,
+            archive=tmp_path,
+            nats_store=tmp_path,
+            nats_port=1,
+            gateway_port=1,
+            label=label,
+            mind=mind,
+        )
+
+    live = stack("vivo-b", "tiago_escritorio,gerente_escritorio")
+    await live.start(archiver=False)
+    derived = str(tmp_path / "logs" / "vivo-b-mundo.yaml")
+    assert set(live.worlds.values()) == {derived}
+    assert {"kernel", "helpers", "mind-gerente_escritorio"} <= set(live.worlds)
+    devs = stack("vivo-b", "tiago_escritorio")
+    await devs.start(archiver=False)
+    assert set(devs.worlds.values()) == {"config/worlds/w.yaml"}
+    smoke = stack("fumaca", None)
+    await smoke.start(archiver=False)
+    assert set(smoke.worlds.values()) == {"config/worlds/w.yaml"}
+    # Uma pergunta por pilha com mente, do arquivo da worktree dela; a fumaça nem pergunta.
+    assert asked == [
+        (
+            tmp_path / "b" / "config/worlds/w.yaml",
+            tmp_path / "logs" / "vivo-b-mundo.yaml",
+            ["tiago_escritorio", "gerente_escritorio"],
+        ),
+        (
+            tmp_path / "b" / "config/worlds/w.yaml",
+            tmp_path / "logs" / "vivo-b-mundo.yaml",
+            ["tiago_escritorio"],
+        ),
+    ]

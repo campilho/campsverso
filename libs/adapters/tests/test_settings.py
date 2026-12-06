@@ -1,8 +1,9 @@
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from campsverso_adapters import load_env, load_world
+from campsverso_adapters import helper_minds_as_default, load_env, load_world, world_with_minds
 from campsverso_adapters.settings import PhoneSettings, duration_seconds, size_bytes
 
 REPO = Path(__file__).resolve().parents[3]
@@ -253,3 +254,35 @@ def test_o_computador_do_dev(tmp_path: Path) -> None:
     text = (REPO / "config" / "worlds" / "office-campsverso-teste.yaml").read_text(encoding="utf-8")
     world.write_text(text + "\ncomputador: true\n", encoding="utf-8")
     assert load_world(world, REPO).computer
+
+
+def test_a_mente_de_um_ajudante_vira_o_padrao_do_avatar(tmp_path: Path) -> None:
+    """O gerente de mente (o M29, o passo 8): com a mente dele entre as que sobem, o gerente sai dos
+    ajudantes e ganha a mente como o controlador padrão; a de um dev não mexe nos ajudantes."""
+    source = REPO / "config" / "worlds" / "office-campsverso-04.yaml"
+    devs = ["tiago_escritorio", "kenji_escritorio", "livia_escritorio"]
+    assert world_with_minds(source, tmp_path / "sem.yaml", devs) is None
+    assert not (tmp_path / "sem.yaml").exists()
+    out = world_with_minds(source, tmp_path / "com.yaml", [*devs, "gerente_escritorio"])
+    assert out is not None
+    assert out == tmp_path / "com.yaml"
+    world = load_world(out, REPO)
+    assert world.helpers == ("vigia",)
+    assert world.default_controllers == {"gerente": ("llm", "llm/gerente")}
+    assert set(world.minds) == {"tiago", "kenji", "livia", "gerente"}
+    assert world.worldid == "office-campsverso-04"  # o resto do mundo, igual
+    assert world.phone == load_world(source, REPO).phone
+
+
+def test_sem_a_mente_entre_as_que_sobem_o_ajudante_fica() -> None:
+    world: dict[str, Any] = {
+        "helpers": {"script": "escritorio", "avatars": ["vigia", "gerente"]},
+        "minds": {"gerente": {"id": "llm/gerente", "mind": "gerente_escritorio"}},
+    }
+    assert helper_minds_as_default(world, ["tiago_escritorio"]) == []
+    assert "controllers" not in world
+    assert helper_minds_as_default(world, ["gerente_escritorio"]) == ["gerente"]
+    assert world["helpers"]["avatars"] == ["vigia"]
+    assert world["controllers"] == {
+        "gerente": {"type": "llm", "id": "llm/gerente", "default": True}
+    }
