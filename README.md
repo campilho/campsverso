@@ -4,7 +4,7 @@
 
 Plataforma de simulação orientada a eventos para agentes autônomos que vivem em mundos 2D. Os avatares podem ser controlados por humanos, por scripts e, a partir da v0.2, por LLMs. Na v0.4, os LLMs trabalham num escritório e programam o próprio Campsverso: pegam os pedidos do quadro, abrem PRs no GitHub, e o escritório troca sozinho para a versão nova quando o humano mescla.
 
-![O escritório do Campsverso com uma mão levantada: o Kenji pergunta no pedido 4 se o robô grava um arquivo por dia ou um só; a mãozinha aparece na mesa dele, e à direita, na conversa, o cartão da pergunta com os dois botões, o que ele faz se ninguém responder e o campo para responder em texto. Quando o gerente não está na sala, a pergunta vai ao celular pelo Telegram](docs/imagens/v0.4-m29-a-mao-levantada.png)
+![O escritório do Campsverso na v0.4.0, no sandbox do demo, sem modelo: um "Para todos" com o pedido "O relógio da copa" está em "Fazendo" com os três devs, o Tiago, o Kenji e a Lívia, cada um com a sua ficha no quadro; na sala, as mãozinhas levantadas e o gerente Camps diante do quadro de cortiça; na conversa, a pergunta do Tiago, "o relógio mostra os segundos?", com os dois botões e o que ele faz se ninguém responder. Na bancada, os três robôs que os devs fizeram: o testador, o briefing e o telefone. Quando o gerente não está na sala, a pergunta vai ao celular pelo Telegram](docs/imagens/v0.4.0-o-escritorio.png)
 
 Cada mundo é um **cartucho** (fazenda, estúdio, vilarejo…) rodando sobre um **kernel** genérico. O kernel conhece a "física" de um mundo simulado: tempo, espaço, entidades, itens, necessidades, ações e regras. Isso inclui **regras ocultas**, que os agentes precisam descobrir observando o mundo.
 
@@ -71,9 +71,13 @@ A pergunta: **num mundo maior, com estações, encomendas e regras escondidas em
 | M21: a terceira arena | a rodada do humano da v0.3; Claude, script 3 e oráculo; depois GPT e Gemini | concluído em 12/nov/2026 ([plano](docs/planos/m21-a-terceira-arena.md), ADR-0074, [o relatório](docs/arena/m21-terceira-energia.md): ninguém achou a água pela causa, e os maiores capturaram metade do valor de saber jogando a economia visível) |
 | M22: fechamento | critérios de aceite, o Astra consertado, diário, notas e a tag `v0.3.0` | concluído em 14/nov/2026 ([plano](docs/planos/m22-o-fechamento-da-v0.3.md), ADR-0076) |
 
-## Em curso: v0.4.0 — O escritório que constrói a si mesmo
+### v0.4.0 — O escritório que constrói a si mesmo (6/dez/2026)
 
-Um escritório de programação cujo trabalho é melhorar o próprio Campsverso: os devs recebem pedidos de nós, abrem PRs, esperam o CI, e quando um PR é mesclado o escritório vivo troca sozinho para a versão que eles mesmos escreveram. São três devs, cada um no seu computador: o Tiago, com o Claude Opus no Claude Code, o Kenji, com o GPT-6.2 Astra no Codex, e a Lívia, com o Gemini 4 Neon no Antigravity. Quando um deles tem uma dúvida, levanta a mão, e a pergunta chega ao nosso celular. É o primeiro cartucho com efeitos externos. A ideia está em [ideia-escritorio-que-se-constroi.md](docs/planos/ideia-escritorio-que-se-constroi.md) e a direção na [ADR-0055](docs/decisoes/0055-a-v0-3-e-o-escritorio-que-se-constroi.md); a ordem (o escritório na v0.4, o estúdio na v0.5) está na [ADR-0064](docs/decisoes/0064-a-v0-3-e-a-fazenda-sofisticada.md). O [plano macro](docs/planos/v0.4-macro.md) (ADR-0077) começa direto no escritório, na vista de cima com arte LPC e em tempo real. O dev é sempre um LLM, e o humano entra no mundo como o gerente, para falar com ele e escrever os pedidos no quadro. Não há corridas: cada marco termina com o dev criando uma ferramenta que ele vai usar no marco seguinte, e cada marco lhe dá uma ferramenta nova, da API com o nosso harness ao Claude Code, ao Codex e ao Antigravity, a um computador só dele e a um telefone para falar com a gente.
+A pergunta: **um dev de IA, morando num escritório do Campsverso, consegue construir as próprias ferramentas e partes do próprio mundo, pedido a pedido, com o gerente humano no portão? E quanto mudam o resultado, o custo e o tempo conforme as ferramentas que ele tem?** Sim, quando o pedido é pequeno e o humano fica no portão. Três devs, o Tiago com o Claude Opus no Claude Code, o Kenji com o GPT-6.2 Astra no Codex e a Lívia com o Gemini 4 Neon no Antigravity, cada um num computador só dele, fizeram seis ferramentas, uma por marco, e cada uma foi usada no marco seguinte. Eles abrem PRs no GitHub, o humano mescla, e o escritório troca sozinho para a versão que eles escreveram. Quando um dev tem uma dúvida, levanta a mão, e a pergunta chega ao nosso celular. As ferramentas novas mudaram mais o custo e o jeito de trabalhar do que o resultado, e o que mais custou foi deixar dois agentes conversando sem trava. A versão toda custou uns US$ 58 de API.
+
+![O escritório do Campsverso na v0.4.0, no sandbox do demo, sem modelo: um "Para todos" com o pedido "O relógio da copa" está em "Fazendo" com os três devs, o Tiago, o Kenji e a Lívia, cada um com a sua ficha no quadro; na sala, as mãozinhas levantadas e o gerente Camps diante do quadro de cortiça; na conversa, a pergunta do Tiago, "o relógio mostra os segundos?", com os dois botões e o que ele faz se ninguém responder. Na bancada, os três robôs que os devs fizeram: o testador, o briefing e o telefone](docs/imagens/v0.4.0-o-escritorio.png)
+
+[Notas e os marcos um a um](docs/versoes/v0.4.0.md) · [critérios de aceite](docs/aceite-v0.4.md) · [a v0.4 em números](docs/diario/README.md#a-v04-em-números) · [plano macro](docs/planos/v0.4-macro.md) · as comparações: [o nosso harness e o Claude Code](docs/arena/m26-as-maos.md), [os sistemas](docs/arena/m27-os-sistemas.md) e [o telefone](docs/arena/m29-o-telefone.md) · a tela de cada marco nos [prints da evolução](docs/imagens/README.md)
 
 | Marco | Entrega | Situação |
 |---|---|---|
@@ -85,11 +89,11 @@ Um escritório de programação cujo trabalho é melhorar o próprio Campsverso:
 | M27: o Codex e o Kenji | a porta das mãos em três línguas e o Codex; o Kenji, o segundo dev, e qualquer dev com qualquer sistema; o "Para quem" e o "Para todos" na prancheta; a conversa com ações; a rede fechada das mãos; arquivar o pedido; a comparação entre sistemas; e a receita do computador do dev como a criação, o primeiro "Para todos" de verdade | concluído em 28/nov/2026 ([plano](docs/planos/m27-o-codex-e-o-antigravity.md), ADR-0093, ADR-0095, [a comparação](docs/arena/m27-os-sistemas.md)) |
 | M28: o computador do dev | um computador só de cada dev, um contêiner do Docker sem internet, com o repositório, as ferramentas da receita e as sessões dos harnesses; a reforma do escritório; a Lívia e o Antigravity; o mundo 04 com os três devs; e o telefone sem a linha como a criação | concluído em 4/dez/2026 ([plano](docs/planos/m28-o-computador-do-dev.md), ADR-0096, ADR-0097) |
 | M29: o telefone | a mão levantada: o dev pergunta, e o gerente leva a pergunta ao celular pelo Telegram quando não está na sala; a mente do gerente, que responde pelo quadro ou liga; as cotas, o fusível e o registro de cada trava contra um laço; os comandos da rua (`/abrir`, `/fechar`, `/parar`, `/estado`); e o robô `resumo` como a criação, que manda o resumo do dia às 18:00 | concluído em 6/dez/2026 ([plano](docs/planos/m29-o-telefone.md), ADR-0098, [o relatório](docs/arena/m29-o-telefone.md)) |
-| M30: o fechamento | os critérios de aceite, as notas e a tag `v0.4.0` | a seguir ([plano macro](docs/planos/v0.4-macro.md)) |
+| M30: o fechamento | os critérios de aceite, os soaks no código final, as notas e a tag `v0.4.0` | concluído em 6/dez/2026 ([plano](docs/planos/m30-o-fechamento-da-v0.4.md), ADR-0099) |
 
-A tela de cada marco, do primeiro escritório aos três devs, está nos [prints da evolução](docs/imagens/README.md).
+## A seguir: v0.5
 
-![Os três devs trabalhando no escritório reformado, às 09:45, no sandbox do demo: o Tiago, o Kenji e a Lívia, a terceira dev do M28, cada um com um pedido em "Fazendo"; o gerente Camps diante do quadro de cortiça, e na conversa a Lívia avisa que pegou o pedido 3](docs/imagens/v0.4-m28-tres-devs.png)
+O plano da v0.5 vem depois da tag. Antes dele, os três consertos de robustez que a v0.4 deixou nas notas: a conferência das dependências ao subir o escritório, o supervisor que monta o comando de cada serviço pela versão que vai rodar e o revisor que lê as mãos do pedido. A direção está na [ADR-0064](docs/decisoes/0064-a-v0-3-e-a-fazenda-sofisticada.md), o estúdio, e na [ADR-0094](docs/decisoes/0094-a-organizacao-o-oraculo-e-as-trocas-controladas.md), a organização.
 
 ## Como funciona
 
@@ -140,8 +144,9 @@ make sandbox MUNDO=farm-boavista-01 # o mesmo, na Fazenda Boa Vista
 make sandbox MENTE=camps            # o LLM assume o Camps (precisa de ANTHROPIC_API_KEY no .env)
 make sandbox MUNDO=farm-morada-do-sol-01  # a Fazenda Morada do Sol (v0.3), com a névoa, a noite e a lanterna
 make jogar   # o sandbox de quem joga: começa pausado e a tela do jogador assume o Camps; RETOMAR=data/sandbox/<pasta> continua
-make sandbox MUNDO=office-campsverso-demo  # o escritório a 72×, na planta da reforma: o Tiago e o Kenji com o dev-script
+make sandbox MUNDO=office-campsverso-demo  # o escritório a 72×, na planta da reforma: os três devs com o dev-script, sem modelo
 make escritorio     # o escritório vivo, em tempo real, sob o supervisor; entre como o gerente em http://127.0.0.1:8765/?assumir=1
+make travas MUNDO=office-campsverso-04  # as travas do telefone e das mentes por dia, lidas do arquivo
 make run     # o mundo oficial: NATS, kernel, percepção, fazendeiro-script, arquivador, gateway e guarda de orçamento
 make stop    # derruba o NATS
 make ui      # a UI em modo desenvolvimento (Vite), ligada ao gateway do run ou do sandbox
