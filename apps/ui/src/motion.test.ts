@@ -347,7 +347,7 @@ describe("a seta a 1× com o tick de 250 ms (ADR-0081)", () => {
     expect(drawn.every((p, i) => i === 0 || p.x >= (drawn[i - 1]?.x ?? 0) - 1e-9)).toBe(true);
     expect(drawn.at(-1)).toEqual({ x: 10, y: 0 });
     // A tela lembra por que começou cada caminho: o da parada, com o desenho já no tile 10.
-    expect(clock.trace("camps").at(-1)).toMatchObject({ key: "ação parada", drawn: { x: 10, y: 0 }, origin: { x: 9, y: 0 } });
+    expect(clock.trace("camps").at(-1)).toMatchObject({ key: "ação parada @19 ×1", drawn: { x: 10, y: 0 }, origin: { x: 9, y: 0 } });
   });
 });
 
@@ -378,5 +378,26 @@ describe("o relógio da tela a 72× com o tick de 250 ms (ADR-0081)", () => {
     // Um quadro de 16 ms a 72× anda uns 4,6 ticks; antes, a tela parava (0) e saltava (dezenas).
     expect(smallest).toBeGreaterThan(2);
     expect(biggest).toBeLessThan(10);
+  });
+});
+
+describe("a troca de escala no meio do andar (o adendo de 5/dez da ADR-0079)", () => {
+  it("o mesmo andar volta noutro passo: o desenho segue no ritmo novo, e não no velho", () => {
+    const clock = new MotionClock();
+    const perMs = rate(60); // um tick por segundo
+    // A 72×, o kernel anda um décimo de tile por tick; no tick 30 a escala vai a 1×, e o kernel
+    // manda de novo o mesmo andar: termina o passo no tile 3 e segue a 5 tiles por tick.
+    const slow: ObserverMotion = { path: line(0, 20), depart_tick: 10, tiles_per_tick: 0.1, action_id: "andar" };
+    const fast: ObserverMotion = { path: line(3, 20), depart_tick: 31, tiles_per_tick: 5, action_id: "andar" };
+    const drawn = film(clock, 30000, (ms) => {
+      const tick = 10 + ms * perMs;
+      if (tick >= 35) {
+        return { tick, rest: { x: 20, y: 0 } };
+      }
+      return { tick, motion: tick < 30 ? slow : fast, rest: { x: 20, y: 0 } };
+    });
+    expect(biggestStep(drawn)).toBeLessThanOrEqual(1);
+    const atTick37 = drawn[Math.round(27000 / FRAME_MS)];
+    expect(atTick37).toEqual({ x: 20, y: 0 }); // no passo velho, estaria perto do tile 3
   });
 });

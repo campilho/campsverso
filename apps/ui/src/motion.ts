@@ -95,10 +95,12 @@ export function positionAt(motion: ObserverMotion, tick: number): Point {
 
 /** A chave de um trajeto: a ação que o pôs em marcha. Dois trajetos que saem no mesmo tick (a
  * tecla segurada, cliques rápidos) são dois trajetos. Sem a ação (um estado antigo), a saída e o
- * destino. */
+ * destino. Na troca de escala, o kernel manda de novo o andar em curso, com a mesma ação, noutro
+ * passo (o adendo de 5/dez da ADR-0079): a saída e o passo entram na chave, e o desenho segue no
+ * ritmo novo, em vez de continuar no velho. */
 export function motionKey(motion: ObserverMotion): string {
   if (motion.action_id !== undefined) {
-    return `ação ${motion.action_id}`;
+    return `ação ${motion.action_id} @${String(motion.depart_tick)} ×${String(motion.tiles_per_tick)}`;
   }
   const end = motion.path[motion.path.length - 1];
   return `${String(motion.depart_tick)} → ${String(end?.x)},${String(end?.y)}`;

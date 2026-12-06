@@ -6519,7 +6519,9 @@ components:
           - fainted
     WorldEntityMovedV1:
       title: WorldEntityMovedV1
-      description: 'Movimento como trajeto: só esquinas e destino; a UI interpola (D1).'
+      description: 'Movimento como trajeto: só esquinas e destino; a UI interpola (D1). Num mundo com
+        passo de tela, a troca de escala manda de novo o andar em curso, com a mesma ação e o resto do
+        caminho no passo novo (o adendo de 5/dez da ADR-0079): vale o último.'
       type: object
       additionalProperties: false
       required:
@@ -9221,7 +9223,9 @@ components:
     WorldEntityMovedV1:
       name: campsverso.world.entity.moved.v1
       title: WorldEntityMovedV1
-      summary: 'Movimento como trajeto: só esquinas e destino; a UI interpola (D1).'
+      summary: 'Movimento como trajeto: só esquinas e destino; a UI interpola (D1). Num mundo com passo
+        de tela, a troca de escala manda de novo o andar em curso, com a mesma ação e o resto do caminho
+        no passo novo (o adendo de 5/dez da ADR-0079): vale o último.'
       contentType: application/json
       payload:
         $ref: '#/components/schemas/WorldEntityMovedV1'

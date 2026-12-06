@@ -3071,7 +3071,7 @@ export interface WorldEntityMoveInterruptedV1 {
   reason: "cancelled" | "blocked" | "fainted";
 }
 /**
- * Movimento como trajeto: só esquinas e destino; a UI interpola (D1).
+ * Movimento como trajeto: só esquinas e destino; a UI interpola (D1). Num mundo com passo de tela, a troca de escala manda de novo o andar em curso, com a mesma ação e o resto do caminho no passo novo (o adendo de 5/dez da ADR-0079): vale o último.
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
  * via the `definition` "WorldEntityMovedV1".

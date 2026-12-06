@@ -4091,7 +4091,7 @@ class WorldEntityMoveInterruptedV1(BaseModel):
 
 class WorldEntityMovedV1(BaseModel):
     """
-    Movimento como trajeto: só esquinas e destino; a UI interpola (D1).
+    Movimento como trajeto: só esquinas e destino; a UI interpola (D1). Num mundo com passo de tela, a troca de escala manda de novo o andar em curso, com a mesma ação e o resto do caminho no passo novo (o adendo de 5/dez da ADR-0079): vale o último.
     """
 
     model_config = ConfigDict(

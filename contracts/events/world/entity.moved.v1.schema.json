@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "contracts://events/world/entity.moved.v1",
   "title": "WorldEntityMovedV1",
-  "description": "Movimento como trajeto: só esquinas e destino; a UI interpola (D1).",
+  "description": "Movimento como trajeto: só esquinas e destino; a UI interpola (D1). Num mundo com passo de tela, a troca de escala manda de novo o andar em curso, com a mesma ação e o resto do caminho no passo novo (o adendo de 5/dez da ADR-0079): vale o último.",
   "x-type": "campsverso.world.entity.moved.v1",
   "x-visibility": "world",
   "x-producer": "kernel",

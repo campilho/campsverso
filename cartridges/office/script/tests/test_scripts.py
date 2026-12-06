@@ -353,6 +353,41 @@ def test_o_vigia_faz_a_ronda_no_comeco_da_hora_e_senta_no_resto() -> None:
     assert (following["action"], following["intent"]) == ("move", "fazer a ronda")
 
 
+def test_atrasado_o_vigia_faz_a_ronda_inteira_em_ordem() -> None:
+    """O achado do usuário no sandbox a 720x (5/dez): o ponto era o da vez no relógio, e o vigia,
+    que levava minutos do mundo para andar, chegava ao primeiro com a ronda acabada e voltava ao
+    posto. Agora ele passa por todos os pontos, em ordem: atrasado, olha uma vez e segue."""
+    guard = staff("vigia")
+    assert isinstance(guard, GuardScript)
+    points = [(9, 12), (11, 3), (12, 6), (7, 10), (15, 10)]
+    first = guard.decide(_view(me="vigia", at=(11, 14), hhmm="03:00"))
+    assert first["params"] == {"target": {"x": 9, "y": 12}}
+    minute = 3
+    for index, (x, y) in enumerate(points):
+        hhmm = f"03:{minute:02d}"
+        looking = guard.decide(_view(me="vigia", at=(x, y), hhmm=hhmm))
+        assert (looking["action"], looking["intent"]) == ("wait", "olhar a sala")
+        leaving = guard.decide(_view(me="vigia", at=(x, y), hhmm=f"03:{minute + 1:02d}"))
+        if index + 1 < len(points):  # a vez do ponto seguinte já passou: segue para ele
+            nx, ny = points[index + 1]
+            assert leaving["params"] == {"target": {"x": nx, "y": ny}}
+        else:  # o último: a ronda acabou, e ele volta ao posto
+            assert leaving["intent"] == "voltar para a cadeira"
+        minute += 5  # cada trecho leva uns minutos do mundo
+    assert guard.decide(_view(me="vigia", at=(11, 14), hhmm="03:28"))["intent"] == "vigiar"
+    # Na hora seguinte, outra ronda, do primeiro ponto.
+    again = guard.decide(_view(me="vigia", at=(11, 14), hhmm="04:01"))
+    assert again["params"] == {"target": {"x": 9, "y": 12}}
+
+
+def test_a_ronda_que_nao_acabou_na_meia_hora_fica_para_a_hora_seguinte() -> None:
+    guard = staff("vigia")
+    assert isinstance(guard, GuardScript)
+    assert guard.decide(_view(me="vigia", at=(11, 14), hhmm="05:00"))["intent"] == "fazer a ronda"
+    late = guard.decide(_view(me="vigia", at=(12, 12), hhmm="05:30"))
+    assert late["intent"] == "voltar para a cadeira"
+
+
 SWITCH = {"entity_id": "interruptor", "kind": "light_switch", "position": {"x": 10, "y": 13}}
 
 

@@ -44,9 +44,11 @@ class WorldBuilder(Protocol):
 
     def set_tiles_per_minute(self, speed: float) -> None: ...
 
-    def set_screen_tiles_per_second(self, speed: float) -> None:
+    def set_screen_tiles_per_second(self, speed: float, *, max_scale: float | None = None) -> None:
         """O passo de tela (ADR-0079): andar `speed` tiles por segundo na tela, em qualquer escala.
-        O kernel converte pela escala do momento; sem isso, o andar segue o relógio do mundo."""
+        O kernel converte pela escala do momento; sem isso, o andar segue o relógio do mundo.
+        Acima de `max_scale`, o andar custa no mundo o que custa nela, e a tela anda mais rápido:
+        a 720x, um tile no passo de tela levava 3 minutos do mundo (o adendo de 5/dez)."""
         ...
 
     def set_interrupt_on_speech(self, interrupts: bool) -> None:

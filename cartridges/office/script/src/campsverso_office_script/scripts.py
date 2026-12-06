@@ -566,15 +566,20 @@ def light_request(text: str) -> bool | None:
 
 @dataclass
 class GuardScript:
-    """O vigia: a ronda nos primeiros minutos de cada hora, e a cadeira no resto. Na ronda, ele
-    fica em cada ponto até a vez do próximo: antes, chegando ao ponto, voltava à cadeira e ia ao
-    ponto de novo, e em tempo real ficava indo e vindo da porta a cada segundo (21/nov).
+    """O vigia: a ronda no começo de cada hora, e a cadeira no resto. Na ronda, ele passa por todos
+    os pontos, em ordem, olha a sala em cada um e fica até a vez do próximo: antes, chegando ao
+    ponto, voltava à cadeira e ia ao ponto de novo, e em tempo real ficava indo e vindo da porta a
+    cada segundo (21/nov). Chegando atrasado, olha uma vez e segue: o ponto era o da vez no
+    relógio, e a 720x ele chegava ao primeiro com a ronda acabada e voltava ao posto (5/dez).
 
     A luz (ADR-0088): quem fala com ele sobre a luz (com a menção, ou dizendo "vigia") ouve a
     resposta, e ele vai ao interruptor acender ou apagar. Na ronda, apaga a sala vazia."""
 
     config: Mapping[str, Any]
     wanted: bool | None = None  # a luz que pediram, até ele chegar ao interruptor
+    round_of: tuple[int, int] | None = None  # a ronda em curso: o dia e a hora em que começou
+    next_point: int = 0  # o ponto da ronda para onde ele vai, ou em que está
+    looked: bool = False  # se já olhou a sala nesse ponto
 
     @property
     def controller_type(self) -> str:
@@ -589,16 +594,33 @@ class GuardScript:
         light = self._light(view, now, here)
         if light is not None:
             return light
-        points = [tuple(cast(Sequence[int], p)) for p in self.config["points"]]
-        if now % 60 < int(self.config["round_minutes"]):
-            x, y = points[(now // 2) % len(points)]
-            if not at(here, x, y):
-                return go_to(x, y, "fazer a ronda")
-            return wait(int(self.config.get("look_seconds", 30)), "olhar a sala")
+        on_round = self._round(view, now, here)
+        if on_round is not None:
+            return on_round
         chair = cast(Sequence[int], self.config["chair"])
         if not at(here, int(chair[0]), int(chair[1])):
             return go_to(int(chair[0]), int(chair[1]), "voltar para a cadeira")
         return wait(int(self.config["wait_seconds"]), "vigiar")
+
+    def _round(self, view: View, now: int, here: Mapping[str, int] | None) -> Proposal | None:
+        """A ronda: o ponto da vez, olhar a sala nele, ou nada (fora da ronda, ou ela acabou)."""
+        points = [cast(Sequence[int], p) for p in self.config["points"]]
+        minute, span = now % 60, int(self.config["round_minutes"])
+        hour = (day_of(view), now // 60)
+        if minute < span and self.round_of != hour:
+            self.round_of, self.next_point, self.looked = hour, 0, False
+        if self.round_of != hour or minute >= int(self.config["round_ends_by_minute"]):
+            return None
+        turn = minute * len(points) // span  # o ponto da vez no relógio
+        while self.next_point < len(points):
+            x, y = int(points[self.next_point][0]), int(points[self.next_point][1])
+            if not at(here, x, y):
+                return go_to(x, y, "fazer a ronda")
+            if not self.looked or turn <= self.next_point:
+                self.looked = True
+                return wait(int(self.config.get("look_seconds", 30)), "olhar a sala")
+            self.next_point, self.looked = self.next_point + 1, False
+        return None
 
     def _light(self, view: View, now: int, here: Mapping[str, int] | None) -> Proposal | None:
         """O pedido da luz, a ida ao interruptor e a sala vazia apagada na ronda; nada, senão."""

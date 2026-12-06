@@ -19,6 +19,10 @@ movement:
   # pela escala do momento: a 1× é um tile num tick de 250 ms; a 72×, um tile a cada 72 ticks (18 s
   # do mundo). Andar no relógio do mundo (1,2 tile por segundo) virava 86 tiles por segundo a 72×.
   screen_tiles_per_second: 4
+  # Até 72×, a velocidade do demo. Acima dela, o andar custa no mundo o que custa a 72× (18 s por
+  # tile), e a tela anda mais rápido: a 720×, um tile no passo de tela levava 3 minutos do mundo, e
+  # o vigia chegava ao primeiro ponto da ronda com ela já acabada (o adendo de 5/dez da ADR-0079).
+  screen_max_scale: 72
 
 perception:
   radius: null # a sala inteira

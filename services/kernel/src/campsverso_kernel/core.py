@@ -545,6 +545,7 @@ class KernelCore:
             scale = math.inf
         if not math.isfinite(scale) or scale <= 0:  # NaN e infinito derrubariam o ritmo do relógio
             return "invalid_command:a escala precisa ser positiva e finita"
+        pace = self.tiles_per_tick()
         previous, self.scale = self.scale, scale
         self.world.emit_fact(
             "campsverso.world.clock.scale_changed.v1",
@@ -556,6 +557,7 @@ class KernelCore:
             },
             caused_by=str(command.get("id")),
         )
+        self._retime_walks(pace, str(command.get("id")))
         return None
 
     def _pause(self, command: Mapping[str, Any], data: Mapping[str, Any]) -> str | None:
@@ -1140,11 +1142,70 @@ class KernelCore:
     def tiles_per_tick(self) -> float:
         """Quantos tiles um avatar anda num tick. Com o passo de tela (ADR-0079), o que ele anda na
         tela no tempo real que um tick dura na escala do momento: a escala é estado, muda por
-        comando e volta no replay. Sem ele, o passo é do relógio do mundo."""
+        comando e volta no replay. Sem ele, o passo é do relógio do mundo. Acima da escala máxima
+        do passo de tela, vale a dela: o andar custa no mundo o que custa nela, e a tela anda mais
+        rápido (o adendo de 5/dez; a 720x, um tile levava 3 minutos do mundo)."""
         screen = self.definition.screen_tiles_per_second
         if screen is None:
             return self.definition.tiles_per_minute / self.calendar.ticks_per_minute
-        return screen * self.calendar.tick_seconds / self.scale
+        cap = self.definition.screen_max_scale
+        scale = self.scale if cap is None else min(self.scale, cap)
+        return screen * self.calendar.tick_seconds / scale
+
+    def _retime_walks(self, before: float, caused_by: str) -> None:
+        """Na troca de escala, o andar em curso segue no passo novo (o adendo de 5/dez da ADR-0079).
+        Antes, ele guardava os ticks da escala em que começou: de 72x para 1x, a caminhada de 18
+        tiles do gerente (1.296 ticks, 4,5 s na tela) levou 5,4 minutos. O pedaço do passo começado
+        termina no passo novo, como no andar trocado no meio do passo, e o resto do caminho segue
+        nele; o `world.entity.moved` sai de novo, com a mesma ação, para a tela e a percepção."""
+        after = self.tiles_per_tick()
+        if math.isclose(after, before):
+            return
+        world = self.world
+        for avatar_id in sorted(world.avatar_map):
+            action = world.avatar_map[avatar_id].action
+            if action is None or action.trajectory is None:
+                continue
+            speed = action.trajectory.tiles_per_tick * after / before  # o `speed` dele (ADR-0072)
+            retimed = self._retimed(action.trajectory, speed)
+            if retimed is None:
+                continue
+            action.trajectory, action.end_tick = retimed
+            trajectory = action.trajectory
+            world.emit_fact(
+                "campsverso.world.entity.moved.v1",
+                {
+                    "entity_id": avatar_id,
+                    "action_id": action.action_id,
+                    "origin": position_data(trajectory.origin),
+                    "waypoints": [position_data(p) for p in corners(trajectory.path)]
+                    or [position_data(trajectory.origin)],
+                    "depart_tick": trajectory.depart_tick,
+                    "arrival_tick": action.end_tick,
+                    "tiles_per_tick": trajectory.tiles_per_tick,
+                },
+                caused_by=caused_by,
+                correlation=action.correlation,
+            )
+
+    def _retimed(self, trajectory: Trajectory, speed: float) -> tuple[Trajectory, int] | None:
+        """O resto de um andar no passo `speed`, e o tick em que ele chega; nada, se já chegou.
+        No meio de um passo, o avatar termina o passo no passo novo e parte do tile em que estava
+        entrando (ADR-0079); um andar que ainda não partiu termina, também no passo novo, o passo
+        do andar anterior."""
+        now, path = self.tick, trajectory.path
+        if trajectory.depart_tick > now:
+            rest = (trajectory.depart_tick - now) * trajectory.tiles_per_tick
+        else:
+            walked = (now - trajectory.depart_tick) * trajectory.tiles_per_tick
+            steps = math.floor(walked + 1e-9)
+            if steps >= len(path) - 1:
+                return None
+            rest = 0.0 if walked - steps <= 1e-9 else steps + 1 - walked
+            path = path[steps:] if rest == 0.0 else path[steps + 1 :]
+        depart = now + math.ceil(rest / speed - 1e-9)
+        walking = math.ceil((len(path) - 1) / speed - 1e-9)
+        return Trajectory(path[0], path, depart, speed), max(now + 1, depart + walking)
 
     def _move_start(self, avatar: Avatar) -> tuple[Position, int]:
         """De onde e quando parte um andar novo: daqui e agora, ou, no meio de um passo, do tile em

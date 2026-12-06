@@ -527,6 +527,18 @@ def test_a_sessao_do_escritorio_vai_na_v2_com_o_tick_de_250_ms() -> None:
     assert core.tiles_per_tick() == 1.0
 
 
+def test_acima_de_72x_o_andar_do_escritorio_custa_o_de_72x() -> None:
+    """O adendo de 5/dez da ADR-0079: a 720x, um tile no passo de tela custava 3 minutos do mundo,
+    e o vigia chegava ao primeiro ponto da ronda com ela já acabada. Agora custa os 18 s de 72x."""
+    core = KernelCore(
+        build_world("office_campsverso"), WorldConfig("office-teste", 1, MONDAY), (), "test"
+    )
+    core.configure_clock("continuous", 720, False)
+    assert core.tiles_per_tick() == pytest.approx(1 / 72)  # um tile a cada 72 ticks, 18 s
+    core.configure_clock("continuous", 24, False)
+    assert core.tiles_per_tick() == pytest.approx(1 / 24)  # até 72x, o passo de tela de sempre
+
+
 def test_a_entrega_com_o_patch_da_oficina() -> None:
     """ADR-0080: a entrega leva o resumo do patch; o pedido guarda a referência, para o quadro."""
     core = _core()

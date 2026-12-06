@@ -63,6 +63,9 @@ class WorldDefinition:
     # O passo de tela (ADR-0079): tiles por segundo na tela, convertidos pela escala do momento;
     # None anda no relógio do mundo (`tiles_per_minute`).
     screen_tiles_per_second: float | None = None
+    # A escala até onde vale o passo de tela; acima dela, o andar custa no mundo o que custa nela
+    # (o adendo de 5/dez da ADR-0079). None: em qualquer escala.
+    screen_max_scale: float | None = None
     # Falar com um avatar interrompe a ação dele, e ele decide de novo (ADR-0080).
     interrupt_on_speech: bool = False
     perception_landmarks: tuple[str, ...] = ()  # vistos além do raio (ADR-0067)
@@ -110,6 +113,7 @@ class DefinitionBuilder:
     event_domains: set[str] = field(default_factory=set[str])
     tiles_per_minute: float = 1.0
     screen_tiles_per_second: float | None = None
+    screen_max_scale: float | None = None
     interrupt_on_speech: bool = False
     perception_radius: int | None = None
     perception_landmarks: tuple[str, ...] = ()
@@ -158,10 +162,13 @@ class DefinitionBuilder:
             raise DefinitionError("a velocidade precisa ser positiva")
         self.tiles_per_minute = speed
 
-    def set_screen_tiles_per_second(self, speed: float) -> None:
+    def set_screen_tiles_per_second(self, speed: float, *, max_scale: float | None = None) -> None:
         if not math.isfinite(speed) or speed <= 0:
             raise DefinitionError("o passo de tela precisa ser positivo e finito")
+        if max_scale is not None and (not math.isfinite(max_scale) or max_scale <= 0):
+            raise DefinitionError("a escala máxima do passo de tela precisa ser positiva e finita")
         self.screen_tiles_per_second = speed
+        self.screen_max_scale = max_scale
 
     def set_interrupt_on_speech(self, interrupts: bool) -> None:
         self.interrupt_on_speech = interrupts
@@ -329,6 +336,7 @@ class DefinitionBuilder:
             event_domains=frozenset(self.event_domains),
             tiles_per_minute=self.tiles_per_minute,
             screen_tiles_per_second=self.screen_tiles_per_second,
+            screen_max_scale=self.screen_max_scale,
             interrupt_on_speech=self.interrupt_on_speech,
             data=dict(self.data),
             kinds=dict(self.kinds),
