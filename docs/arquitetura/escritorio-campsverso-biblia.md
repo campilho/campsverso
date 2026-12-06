@@ -134,6 +134,8 @@ Uma entidade `ticket` guardada no quadro, com os atributos:
 
 **Os comandos do telefone** (ADR-0098) não são ações de um avatar: a central da linha os manda ao kernel, que confere como confere a tela e age em nome do gerente do elenco. São a resposta a uma mão (`cmd.office.hand.answer.v1`), a visita (`cmd.office.visit.open.v1` e `close`) e o recado (`cmd.office.phone.note.v1`, até 1.000 caracteres). A recusa sai no `world.command.rejected.v1`.
 
+**O pareamento é da tela do operador** (ADR-0098, o adendo do código na tela): o "Ligar o telefone", na gaveta, pede à central um código de uma vez (`cmd.ops.phone.pair.v1`), que ela mostra só no sinal de vida dela (`live.phone.v1`). O usuário o manda ao bot com `/start <código>`; daí em diante, só essa conversa é ouvida. O código vale 10 minutos e uma vez só, e 5 chutes errados o queimam.
+
 **A luz da sala** (ADR-0088): o temporizador do prédio acende às 18:00 e apaga às 21:00 (`lights` no `office.yaml`); no meio e depois, quem está na sala manda no interruptor. De dia, a tela não muda; à noite, desenha as luminárias com a luz acesa e o escuro com ela apagada, com a lanterna do vigia por cima.
 
 Fora do papel, a ação é recusada (`not_allowed`); longe do lugar, `not_adjacent`. As pausas são de qualquer um: o gerente do humano as encontra no menu de cada coisa (ADR-0082).

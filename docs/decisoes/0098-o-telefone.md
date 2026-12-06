@@ -214,3 +214,23 @@ O fato leva, quando há, o limite (`threshold`), o valor que o atingiu (`value`)
 - o relatório das travas monta a tabela do laço.
 
 **O soak com a linha.** O `make soak LINHA=1`, no escritório, troca os ajudantes pela fábrica `escritorio_linha`: o gerente-script põe uma pergunta em cada pedido e leva cada mão ao telefone. O soak hospeda a central, com o usuário `phone` do NATS, o Telegram falso e o usuário falso (`campsverso_testkit.linha`). No fim, confere no arquivo que cada mão saiu uma vez e voltou respondida e que nenhuma trava da linha disparou. Um dia leva cerca de um minuto e roda nos e2e. O testkit passou a depender da central, e o Dockerfile do computador do dev mudou de novo só no hash do `uv.lock`.
+
+## Adendo (5/dez): o código na tela
+
+A parte de código do passo 7 (o pareamento pela tela, no lugar do `pareamento.txt` do adendo da central) acertou cinco pontos. A conversa de verdade pelo Telegram espera o usuário.
+
+**O pedido é um comando sem segredo.** O "Ligar o telefone" manda o `cmd.ops.phone.pair.v1`, do operador, só com o motivo. Quem o lê é a central, com um consumidor durável no COMMANDS, como a guarda lê os tetos; o kernel deixa de lado os comandos `ops`. Com um telefone já pareado, a central não dá código. Com um código ainda valendo, mostra o mesmo. Um pedido de mais de um minuto não faz nada: é o que esperou a central subir, ou a reentrega de um velho, e ninguém está olhando a tela por ele.
+
+**O código só anda no sinal de vida da central.** O `live.phone.v1` sai a cada 5 segundos, e logo depois do pedido, do pareamento e do código queimado ou vencido, em `campsverso.<mundo>.live.phone`, que nenhum stream guarda. Ele leva se há telefone pareado e, enquanto vale, o código e até quando. No NATS, só a central publica ali e só o gateway ouve; a mente não pode ouvir, e a central não fala pela guarda. O código não vai a fato, ao registro da central nem ao arquivo do gateway. O `pareamento.txt` some: a central o apaga na subida, se sobrou dos passos 2 a 6.
+
+**Só a visão do operador o vê.** O gateway põe `phone` no estado do operador (`alive`, `paired` e, com a central viva, o código e `expires_at`); a visão do jogador não tem a chave. Depois de 3 sinais perdidos, `alive` vira falso, e o código sai da tela, porque sem a central ninguém o confere. O pareamento é do operador, como os tetos.
+
+**A gaveta do operador ganha a seção "Telefone":**
+- sem telefone, o botão "Ligar o telefone";
+- com o código, o `/start CÓDIGO` em letra grande, que um toque seleciona inteiro, e a hora em que vence, na hora do escritório. O código vencido some da tela sem esperar o próximo sinal;
+- pareado, "Ligado";
+- sem sinal da central, um aviso.
+
+Num mundo sem a central (o demo, a fazenda), a seção não aparece.
+
+**Fica de fora:** desligar o telefone ou trocar de celular pela tela. Hoje, o pareamento só se refaz apagando o livro da central (`telefone.sqlite`), com ela parada.
