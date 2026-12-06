@@ -416,6 +416,65 @@ A decisão 5 aprovou o gerente de mente depois do teste do laço com o script, q
 6. **Onde ele liga:** só com `MENTE=…,gerente_escritorio`, no sandbox e no escritório vivo. Sem isso, o telefonista por script segue como hoje. *Recomendação: sim; no escritório vivo, só depois da prova paga.*
 7. **As chamadas pagas,** cada uma com o ok do usuário: a fita (uns US$ 0,05) e a prova das três mãos (uns US$ 0,10 a 0,30 com o Sonnet). *Recomendação: nessa ordem, uma de cada vez.*
 
+## 14. O passo 9 em detalhe (6/dez, à espera da aprovação)
+
+O gerente de mente e a central estão no escritório vivo desde 6/dez às 10:59, e o usuário pareou o telefone com o @campsdevstudio_bot. Falta o dia, a criação e o fechamento.
+
+### O dia
+
+- **Segunda, 7/dez, no expediente** (o escritório só trabalha de segunda a sexta, das 09:00 às 18:00). O pedido da criação entra no quadro antes, e os três devs o pegam às 09:00.
+- **O telefone fica ligado o dia inteiro**, das 08:00 às 22:00:
+  - a mão que a mente do gerente não responde vai ao celular, e o usuário responde pelo Telegram, sem estar na sala;
+  - o `/estado` mostra o dia, e os alarmes chegam sozinhos.
+- **Eu acompanho:** o gasto, as travas (`make travas`), os erros dos processos e as mãos (quantas a mente respondeu e quantas ligou). Se algo quebrar, conserto, e uma troca de versão só sobe com o ok do usuário.
+- **À noite,** o usuário escolhe um PR do robô, o mescla e arquiva os outros dois.
+
+### O pedido da criação
+
+O usuário o escreve como o Camps, "Para todos", tamanho M. O texto:
+
+- **Título:** O robô resumo: o resumo do dia do escritório, para o telefone das 18:00
+- **O que fazer:**
+
+  > Um robô novo da bancada, tools/robos/resumo.py (python -m tools.robos.resumo <arquivo>), na lista robos: do escritorio.yaml. Ele lê o arquivo de um dia do escritório (um fato por linha, o envelope inteiro, em JSON; aceite também o .jsonl.gz) e escreve na saída um resumo em português, de até 1.000 caracteres, com:
+  > - os pedidos: criados, pegos, entregues, com PR aberto, mesclados, devolvidos e arquivados, com o número e o dev;
+  > - as mãos: levantadas, respondidas na sala (pela mente do gerente ou pelo Camps), respondidas pelo telefone e vencidas;
+  > - o gasto do dia em US$: a soma do cost_usd das chamadas cobradas (llm.call.completed com charged), no total e por dev;
+  > - as travas (office.limit.reached) e os tetos de gasto (ops.budget.exceeded), ou "nenhuma trava".
+  >
+  > Os tipos e os campos estão nos schemas de contracts/events, e os exemplos em contracts/examples/valid. Determinista: o mesmo arquivo dá o mesmo texto. Sem rede e sem modelo; uma linha que não é JSON ou um tipo desconhecido não derrubam o robô.
+- **Aceite:**
+
+  > - testes em tools/robos/tests/test_resumo.py, com um dia pequeno de fatos escrito no teste: cada parte do resumo, o dia sem fatos, uma linha quebrada, o .gz e o limite de 1.000 caracteres;
+  > - o robô na lista robos:, chamado ao menos uma vez na oficina;
+  > - o make check-rapido verde.
+
+### Depois da mesclagem: o resumo no telefone
+
+- **A central roda o robô às 18:00** dos dias de expediente, com o arquivo do dia, e manda o texto. Roda como o robô `telefone`: um processo com o Python da pasta da versão, sem os segredos do `.env`. O supervisor passa à central a pasta do arquivo.
+- **O `/resumo`** pede o resumo de hoje até agora, a qualquer hora da janela, para testar sem esperar as 18:00.
+- **As cotas:** o resumo conta como uma mensagem da linha.
+
+### O fechamento
+
+- o relatório do M29 em `docs/arena/m29-o-telefone.md`: as travas do teste do laço e as do dia vivo (`make travas`), as mãos do dia e o gasto;
+- o diário de 5, 6 e 7/dez, com o índice;
+- o "Como ficou" da ADR-0098 e este plano fechado;
+- o `CLAUDE.md` com o M29 feito e o M30 próximo, e o `make sessoes MARCO=M29`;
+- o print do marco em `docs/imagens/`;
+- o push, com os checks completos e o ok do usuário.
+
+### Custo
+
+O "Para todos" do M28 custou uns US$ 2,02 com os três devs (US$ 0,80, 0,46 e 0,76). O do resumo deve ficar perto disso, e a mente do gerente, abaixo de US$ 0,20 no dia. O mundo 04 gastou US$ 2,36 do teto total de US$ 30.
+
+### Decisões
+
+1. **O dia vivo é segunda, 7/dez,** e o pedido entra hoje. A outra opção é convocar os devs hoje, domingo. *Recomendação: segunda; o expediente de verdade é o que o M29 quer provar.*
+2. **O pedido com o texto acima,** escrito pelo usuário como o Camps. *Recomendação: sim.*
+3. **O resumo às 18:00 só nos dias de expediente, e o `/resumo` a qualquer hora.** *Recomendação: sim; no fim de semana, o `/resumo` basta.*
+4. **A integração na noite da mesclagem,** e o primeiro resumo de verdade às 18:00 do dia seguinte (o `/resumo` antes). *Recomendação: sim.*
+
 ## O que o usuário faz no Telegram
 
 Os passos 1 a 4 já podem ser feitos (o usuário começou em 2/dez). O 5 espera a linha, o passo 2 da ordem do trabalho.
