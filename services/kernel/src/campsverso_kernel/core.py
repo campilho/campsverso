@@ -175,7 +175,8 @@ class KernelCore:
     def configure_controllers(self, controllers: Mapping[str, ControllerRef]) -> None:
         """Quem controla cada avatar quando um mundo novo começa (config/worlds/), antes de `start`.
 
-        O controlador padrão continua o do cartucho: é para ele que `release` devolve o avatar.
+        O controlador padrão continua o da definição, o do cartucho ou o que o arquivo do mundo
+        escolhe com `default: true` (o M29, o passo 8): é para ele que `release` devolve o avatar.
         """
         unknown = sorted(set(controllers) - set(self.definition.avatars))
         if unknown:
@@ -953,6 +954,7 @@ class KernelCore:
             correlation=correlation,
             trajectory=trajectory,
             interrupt=result.interrupt,
+            controller=avatar.controller,
         )
         avatar.action = action
         accepted: dict[str, Any] = {
@@ -1035,7 +1037,8 @@ class KernelCore:
         spec = self.definition.actions.get(name)
         if spec is None:
             return Rejection("unknown_action"), None
-        result = spec.validate(ActionContext(avatar.avatar_id, action_id, params, self.world))
+        ctx = ActionContext(avatar.avatar_id, action_id, params, self.world, avatar.controller)
+        result = spec.validate(ctx)
         if isinstance(result, Accepted) and result.seconds is not None:
             result = replace(result, duration_ticks=self._ticks_for(result.seconds), seconds=None)
         if isinstance(result, Accepted) and result.duration_ticks < 1:
@@ -1259,7 +1262,9 @@ class KernelCore:
                 if cost is not None and cost[1] and tiles > 0:  # andar gasta (ADR-0062)
                     world.change_need(avatar.avatar_id, cost[0], -(cost[1] * tiles))
             spec = self.definition.actions.get(action.name)
-            ctx = ActionContext(avatar.avatar_id, action.action_id, action.params, world)
+            ctx = ActionContext(
+                avatar.avatar_id, action.action_id, action.params, world, action.controller
+            )
             if isinstance(spec, Rechecked) and spec.recheck(ctx) is not None:
                 # Outro avatar desfez a ação no meio (ADR-0072): ela não conclui.
                 world.emit_fact(

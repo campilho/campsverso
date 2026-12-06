@@ -37,7 +37,7 @@ from campsverso_adapters import (
 from campsverso_cartridge_api import ControllerRef, ControllerType
 from campsverso_contracts import CONTRACT_TYPES
 from campsverso_kernel.core import WorldConfig
-from campsverso_kernel.definition import WorldDefinition
+from campsverso_kernel.definition import WorldDefinition, with_default_controllers
 from campsverso_kernel.loader import build_world, discover
 from campsverso_kernel.recovery import open_world
 from campsverso_kernel.replay import DayReplay, replay_day
@@ -59,7 +59,13 @@ class Prepared:
 def prepare(env: EnvSettings, world: WorldSettings) -> Prepared:
     """Tudo o que define o mundo, igual no processo e nos testes que comparam com ele."""
     cartridges = discover()
-    definition = build_world(world.cartridge, cartridges, map_variant=world.map)
+    definition = with_default_controllers(
+        build_world(world.cartridge, cartridges, map_variant=world.map),
+        {
+            avatar: ControllerRef(cast(ControllerType, kind), cid)
+            for avatar, (kind, cid) in world.default_controllers.items()
+        },
+    )
     rules_path = world.rules_file or cartridges[world.cartridge].rules_file()
     rules = YamlFlags(rules_path).rules() if rules_path is not None else ()
     source = "(nenhum)" if rules_path is None else f"{world.cartridge}/{rules_path.name}"

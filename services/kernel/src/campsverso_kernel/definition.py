@@ -3,7 +3,7 @@
 import math
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, cast
 
 from campsverso_cartridge_api import (
@@ -13,6 +13,7 @@ from campsverso_cartridge_api import (
     CartridgeManifest,
     ClockDef,
     CommandSpec,
+    ControllerRef,
     EventLabelDef,
     ItemDef,
     KindDef,
@@ -80,6 +81,30 @@ class WorldDefinition:
     @property
     def top(self) -> CartridgeManifest:
         return self.chain[-1]
+
+
+def with_default_controllers(
+    definition: WorldDefinition, defaults: Mapping[str, ControllerRef]
+) -> WorldDefinition:
+    """O controlador padrão que o arquivo do mundo escolhe (o M29, o passo 8), no lugar do do
+    cartucho: é para ele que o avatar volta ao ser devolvido, e com ele o avatar não conta como
+    assumido. Vale no mundo novo e no retomado, que segue o padrão da definição. O tipo precisa
+    estar entre os que o avatar aceita."""
+    if not defaults:
+        return definition
+    avatars = dict(definition.avatars)
+    for avatar_id, controller in sorted(defaults.items()):
+        avatar = avatars.get(avatar_id)
+        if avatar is None:
+            raise DefinitionError(f"controlador padrão de um avatar inexistente: {avatar_id!r}")
+        allowed = avatar.controllers
+        if allowed is not None and controller.type not in allowed:
+            raise DefinitionError(
+                f"{avatar_id!r} não aceita um controlador {controller.type} como padrão: "
+                f"{sorted(allowed)}"
+            )
+        avatars[avatar_id] = replace(avatar, default_controller=controller)
+    return replace(definition, avatars=avatars)
 
 
 def _deep_merge(base: Mapping[str, Any], extra: Mapping[str, Any]) -> dict[str, Any]:

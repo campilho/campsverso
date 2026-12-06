@@ -211,6 +211,12 @@ class WorldSettings:
     rules_file: Path | None  # None: o arquivo de regras do cartucho
     controllers: dict[str, tuple[str, str]]  # avatar -> (tipo, id) no começo; vazio: o do cartucho
     budget: BudgetSettings | None = None  # tetos de gasto com modelos (ADR-0058)
+    # Os controladores com `default: true` (o M29, o passo 8): o padrão deste mundo, para onde o
+    # avatar volta ao ser devolvido, no lugar do do cartucho. O gerente de mente: o humano o assume
+    # como hoje, e ao soltá-lo ele volta para a mente, e não para o telefonista por script.
+    default_controllers: dict[str, tuple[str, str]] = field(
+        default_factory=dict[str, tuple[str, str]]
+    )
     minds: Mapping[str, MindSettings] = field(default_factory=dict[str, MindSettings])  # ADR-0059
     script: str = "farmer"  # o fazendeiro-script deste mundo (entry point campsverso.controllers)
     map: str | None = None  # a variante do mapa do cartucho (ADR-0070); None: o mapa dele
@@ -425,6 +431,13 @@ def load_world(path: Path, root: Path | None = None) -> WorldSettings:
             for avatar, ref in cast(
                 Mapping[str, Mapping[str, Any]], doc.get("controllers") or {}
             ).items()
+        },
+        default_controllers={
+            str(avatar): (str(ref["type"]), str(ref["id"]))
+            for avatar, ref in cast(
+                Mapping[str, Mapping[str, Any]], doc.get("controllers") or {}
+            ).items()
+            if ref.get("default") is True
         },
         budget=None if budget is None else _budget(budget),
         codehost=_codehost(doc.get("codehost"), root or Path.cwd()),

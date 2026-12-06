@@ -87,6 +87,24 @@ def test_o_relogio_ancorado_no_real(tmp_path: Path) -> None:
         load_world(world)
 
 
+def test_o_controlador_padrao_do_mundo(tmp_path: Path) -> None:
+    """O M29, o passo 8: `default: true` faz do controlador o padrão do mundo, além do inicial."""
+    world = tmp_path / "mundo.yaml"
+    world.write_text(
+        "worldid: lab-01\ncartridge: lab\nseed: 1\nstart: 2026-11-16T00:00:00-03:00\n"
+        "controllers:\n"
+        "  gerente: {type: llm, id: llm/gerente, default: true}\n"
+        "  vigia: {type: script, id: script/vigia-2}\n",
+        encoding="utf-8",
+    )
+    settings = load_world(world)
+    assert settings.controllers == {
+        "gerente": ("llm", "llm/gerente"),
+        "vigia": ("script", "script/vigia-2"),
+    }
+    assert settings.default_controllers == {"gerente": ("llm", "llm/gerente")}
+
+
 def test_o_orcamento_do_escritorio() -> None:
     """ADR-0080: o escritório tem teto por pedido e, no teto do dia ou do total, desliga a mente em
     vez de pausar o mundo. Sem orçamento, a guarda não sobe, e o `make escritorio` caía junto."""

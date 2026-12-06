@@ -24,6 +24,7 @@ from campsverso_cartridge_api import (
     WorldOps,
 )
 from campsverso_kernel.core import KernelCore, WorldConfig
+from campsverso_kernel.definition import with_default_controllers
 from campsverso_kernel.errors import DefinitionError
 from campsverso_kernel.facts import Fact
 from campsverso_kernel.loader import build_world
@@ -59,6 +60,7 @@ class OfficeLab:
     speech_interrupts: bool = True
     away: ControllerRef = AWAY
     leaves_on_release: bool = True
+    manager_types: frozenset[str] = frozenset({"human", "script", "replay"})
     manifest: CartridgeManifest = field(
         default_factory=lambda: CartridgeManifest("lab_office", "0.1.0", ("lab",))
     )
@@ -81,7 +83,7 @@ class OfficeLab:
                 "gerente",
                 self.away,
                 present=False,
-                controllers=frozenset({"human", "script", "replay"}),
+                controllers=self.manager_types,
                 enters_at=DOOR,
                 leaves_on_release=self.leaves_on_release,
             )
@@ -221,6 +223,43 @@ def test_o_mundo_retomado_segue_o_controlador_padrao_da_definicao() -> None:
     assert (gerente.controller.type, gerente.default_controller) == ("human", phone)
     assert again.world.possessed("gerente")
     assert again.world.avatar_map["dev"].controller == DEV_SCRIPT
+
+
+def test_o_arquivo_do_mundo_escolhe_o_padrao_e_o_humano_devolve_para_ele() -> None:
+    """O M29, o passo 8: com o gerente de mente, o padrão do mundo é a mente. Ela não conta como
+    assumida (as regras do telefonista valem) nem passa pela porta; o humano assume como hoje e,
+    ao soltar, devolve o gerente para a mente, e não para o script do cartucho."""
+    mind = ControllerRef("llm", "llm/gerente")
+    lab = OfficeLab(leaves_on_release=False, manager_types=frozenset({"human", "llm", "script"}))
+    definition = with_default_controllers(
+        build_world("lab_office", {"lab": LabCartridge(), "lab_office": lab}), {"gerente": mind}
+    )
+    core = KernelCore(definition, WorldConfig("lab-02", 7, START), RULES, rules_source="test")
+    core.start()
+    gerente = core.world.avatar_map["gerente"]
+    assert (gerente.controller, gerente.default_controller) == (mind, mind)
+    assert not core.world.possessed("gerente")
+    assert not gerente.present  # a mente não entra pela porta: quem o põe na sala é o cenário
+    core.submit(control("avatar.possess", {"avatar_id": "gerente", "controller": HUMAN}))
+    assert _only(core.drain(), "avatar.entered")[0]["reason"] == "possessed"
+    assert core.world.possessed("gerente")
+    core.submit(control("avatar.release", {"avatar_id": "gerente"}))
+    (released,) = _only(core.drain(), "avatar.released")
+    assert released["controller"] == {"type": "llm", "id": "llm/gerente"}
+    assert (gerente.controller, core.world.possessed("gerente")) == (mind, False)
+    # O mundo retomado com o padrão novo: quem estava com o script passa à mente.
+    old = _core(leaves_on_release=False).export_state()
+    again = KernelCore(definition, WorldConfig("lab-02", 7, START), RULES, rules_source="test")
+    again.restore_state(old)
+    assert again.world.avatar_map["gerente"].controller == mind
+
+
+def test_o_padrao_do_mundo_precisa_ser_aceito_pelo_avatar() -> None:
+    definition = build_world("lab_office", {"lab": LabCartridge(), "lab_office": OfficeLab()})
+    with pytest.raises(DefinitionError, match="não aceita um controlador llm como padrão"):
+        with_default_controllers(definition, {"gerente": ControllerRef("llm", "llm/gerente")})
+    with pytest.raises(DefinitionError, match="avatar inexistente"):
+        with_default_controllers(definition, {"ninguem": AWAY})
 
 
 def test_o_gerente_script_dos_testes_comeca_la_dentro() -> None:

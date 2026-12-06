@@ -95,6 +95,7 @@ class RunningAction:
     correlation: str | None
     trajectory: Trajectory | None = None
     interrupt: Interrupt = "cancel"  # ADR-0052
+    controller: ControllerRef | None = None  # quem a propôs (o M29, o passo 8)
 
 
 @dataclass
@@ -1031,9 +1032,10 @@ class World:
                 caused_by=outer.caused_by,
                 correlation=outer.correlation,
             ):
-                spec.interrupted(
-                    ActionContext(avatar_id, action.action_id, action.params, self), self, elapsed
+                ctx = ActionContext(
+                    avatar_id, action.action_id, action.params, self, action.controller
                 )
+                spec.interrupted(ctx, self, elapsed)
         self.emit_fact(
             "campsverso.action.failed.v1",
             {
@@ -1230,6 +1232,7 @@ def _action_data(action: RunningAction) -> dict[str, Any]:
         "command_id": action.command_id,
         "correlation": action.correlation,
         "interrupt": action.interrupt,
+        "controller": None if action.controller is None else controller_data(action.controller),
         "trajectory": None
         if trajectory is None
         else {
@@ -1252,6 +1255,7 @@ def _action_from(raw: Mapping[str, Any]) -> RunningAction:
         command_id=raw["command_id"],
         correlation=raw["correlation"],
         interrupt=raw.get("interrupt", "cancel"),  # fotos de antes da ADR-0052
+        controller=None if raw.get("controller") is None else _controller_from(raw["controller"]),
         trajectory=None
         if trajectory is None
         else Trajectory(

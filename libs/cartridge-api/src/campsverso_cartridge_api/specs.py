@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol, runtime_checkable
 
-from campsverso_cartridge_api.model import Direction, EntityView, Scalar
+from campsverso_cartridge_api.model import ControllerRef, Direction, EntityView, Scalar
 from campsverso_cartridge_api.world import WorldOps, WorldView
 
 type Record = tuple[str, Mapping[str, Any]]
@@ -46,6 +46,9 @@ class ActionContext:
     action_id: str
     params: Mapping[str, Any]
     view: WorldView
+    # Quem propôs a ação (o M29, o passo 8): o gerente de mente e o humano no mesmo avatar. A
+    # conclusão leva o de quando a ação foi aceita, mesmo que o avatar troque de mãos no meio.
+    controller: ControllerRef | None = None
 
 
 class ActionSpec(Protocol):
