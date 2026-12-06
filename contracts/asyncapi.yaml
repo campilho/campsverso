@@ -378,6 +378,17 @@ channels:
     messages:
       CmdOpsMindsSwitchV1:
         $ref: '#/components/messages/CmdOpsMindsSwitchV1'
+  CmdOpsPhonePairV1:
+    address: campsverso.{worldid}.cmd.ops.phone.pair.v1
+    title: campsverso.cmd.ops.phone.pair.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      CmdOpsPhonePairV1:
+        $ref: '#/components/messages/CmdOpsPhonePairV1'
   CmdRulesToggleV1:
     address: campsverso.{worldid}.cmd.rules.toggle.v1
     title: campsverso.cmd.rules.toggle.v1
@@ -1395,6 +1406,18 @@ channels:
     messages:
       LiveKernelV1:
         $ref: '#/components/messages/LiveKernelV1'
+  LivePhoneV1:
+    address: campsverso.{worldid}.live.phone
+    title: campsverso.live.phone.v1
+    description: 'Fora dos streams: não fica no histórico nem no arquivo JSONL.'
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      LivePhoneV1:
+        $ref: '#/components/messages/LivePhoneV1'
 operations:
   sendActionAcceptedV1:
     action: send
@@ -1620,6 +1643,13 @@ operations:
     messages:
     - $ref: '#/channels/CmdOpsMindsSwitchV1/messages/CmdOpsMindsSwitchV1'
     x-producer: phone
+  sendCmdOpsPhonePairV1:
+    action: send
+    channel:
+      $ref: '#/channels/CmdOpsPhonePairV1'
+    messages:
+    - $ref: '#/channels/CmdOpsPhonePairV1/messages/CmdOpsPhonePairV1'
+    x-producer: operator
   sendCmdRulesToggleV1:
     action: send
     channel:
@@ -2288,6 +2318,13 @@ operations:
     messages:
     - $ref: '#/channels/LiveKernelV1/messages/LiveKernelV1'
     x-producer: kernel
+  sendLivePhoneV1:
+    action: send
+    channel:
+      $ref: '#/channels/LivePhoneV1'
+    messages:
+    - $ref: '#/channels/LivePhoneV1/messages/LivePhoneV1'
+    x-producer: phone
 components:
   schemas:
     Uuid7:
@@ -3274,6 +3311,22 @@ components:
         'on':
           type: boolean
           description: Verdadeiro religa as mentes; falso as para.
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    CmdOpsPhonePairV1:
+      title: CmdOpsPhonePairV1
+      description: 'Pede à central do telefone um código de pareamento (o M29, ADR-0098, passo 7): o "Ligar
+        o telefone" da tela do operador. Não leva segredo: a central gera o código e o mostra só no sinal
+        de vida dela (live/phone.v1), que nenhum stream guarda. Quem consome é a central, e não o kernel.
+        Com um telefone já pareado, ou um pedido de mais de um minuto (o que esperou a central subir),
+        ela não faz nada; com um código ainda valendo, mostra o mesmo.'
+      type: object
+      additionalProperties: false
+      required:
+      - reason
+      properties:
         reason:
           type: string
           minLength: 1
@@ -7111,6 +7164,49 @@ components:
           type: string
           format: date-time
           description: Relógio de parede de quem mandou.
+    LivePhoneV1:
+      title: LivePhoneV1
+      description: 'O sinal de vida da central do telefone (o M29, ADR-0098, passo 7), como o da guarda
+        (ADR-0080): se há um telefone pareado e, enquanto vale, o código de uma vez do "Ligar o telefone".
+        Vai a cada pulse_seconds de tempo real, e logo depois de um pedido, de um pareamento ou de um
+        código queimado, para campsverso.<mundo>.live.phone, que nenhum stream guarda e só o gateway ouve:
+        o código não fica gravado em lugar nenhum.'
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      - worldid
+      - paired
+      - pulse_seconds
+      - sent_at
+      properties:
+        type:
+          const: campsverso.live.phone.v1
+        worldid:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          maxLength: 64
+        paired:
+          type: boolean
+          description: 'Um telefone já está pareado: só a conversa dele é ouvida, e a central não dá código.'
+        code:
+          type: string
+          pattern: ^[A-HJ-NP-Z2-9]{8}$
+          description: O código de uma vez, sem 0, O, 1 e I, enquanto vale e ninguém pareou. O usuário
+            o manda ao bot com /start.
+        expires_at:
+          type: string
+          format: date-time
+          description: Até quando o código vale (10 minutos depois do pedido); vem junto com ele.
+        pulse_seconds:
+          type: number
+          exclusiveMinimum: 0
+          description: O intervalo entre sinais; quem escuta usa para saber quando a central ficou sem
+            sinal.
+        sent_at:
+          type: string
+          format: date-time
+          description: Relógio de parede de quem mandou.
     RealtimeCommandV1:
       title: RealtimeCommandV1
       description: Pedido da UI para o gateway publicar um comando. O gateway monta o envelope e o valida
@@ -7763,6 +7859,30 @@ components:
                     stopped:
                       type: boolean
                       description: As mentes paradas pelo freio (o `/parar` do telefone, o M29).
+            phone:
+              type: object
+              title: ObserverPhone
+              additionalProperties: false
+              description: 'O último sinal de vida da central do telefone (o M29, ADR-0098, passo 7):
+                se há um telefone pareado e, enquanto vale, o código do "Ligar o telefone". `alive` vira
+                falso depois de 3 sinais perdidos, e o código some com ele. Só a visão do operador o vê;
+                ausente num mundo sem a central.'
+              required:
+              - alive
+              - paired
+              properties:
+                alive:
+                  type: boolean
+                paired:
+                  type: boolean
+                code:
+                  type: string
+                  pattern: ^[A-HJ-NP-Z2-9]{8}$
+                  description: O código de uma vez, para o /start no bot.
+                expires_at:
+                  type: string
+                  format: date-time
+                  description: Até quando o código vale.
             workshop:
               type: object
               title: ObserverWorkshop
@@ -8320,6 +8440,19 @@ components:
         $ref: '#/components/schemas/CmdOpsMindsSwitchV1'
       x-visibility: observer
       x-producer: phone
+    CmdOpsPhonePairV1:
+      name: campsverso.cmd.ops.phone.pair.v1
+      title: CmdOpsPhonePairV1
+      summary: 'Pede à central do telefone um código de pareamento (o M29, ADR-0098, passo 7): o "Ligar
+        o telefone" da tela do operador. Não leva segredo: a central gera o código e o mostra só no sinal
+        de vida dela (live/phone.v1), que nenhum stream guarda. Quem consome é a central, e não o kernel.
+        Com um telefone já pareado, ou um pedido de mais de um minuto (o que esperou a central subir),
+        ela não faz nada; com um código ainda valendo, mostra o mesmo.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/CmdOpsPhonePairV1'
+      x-visibility: observer
+      x-producer: operator
     CmdRulesToggleV1:
       name: campsverso.cmd.rules.toggle.v1
       title: CmdRulesToggleV1
@@ -9277,6 +9410,18 @@ components:
       payload:
         $ref: '#/components/schemas/LiveKernelV1'
       x-producer: kernel
+    LivePhoneV1:
+      name: campsverso.live.phone.v1
+      title: LivePhoneV1
+      summary: 'O sinal de vida da central do telefone (o M29, ADR-0098, passo 7), como o da guarda (ADR-0080):
+        se há um telefone pareado e, enquanto vale, o código de uma vez do "Ligar o telefone". Vai a cada
+        pulse_seconds de tempo real, e logo depois de um pedido, de um pareamento ou de um código queimado,
+        para campsverso.<mundo>.live.phone, que nenhum stream guarda e só o gateway ouve: o código não
+        fica gravado em lugar nenhum.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/LivePhoneV1'
+      x-producer: phone
   parameters:
     worldid:
       description: 'Instância do mundo, ex.: farm-camps-01.'

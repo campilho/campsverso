@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://commands/ops/phone.pair.v1",
+  "title": "CmdOpsPhonePairV1",
+  "description": "Pede à central do telefone um código de pareamento (o M29, ADR-0098, passo 7): o \"Ligar o telefone\" da tela do operador. Não leva segredo: a central gera o código e o mostra só no sinal de vida dela (live/phone.v1), que nenhum stream guarda. Quem consome é a central, e não o kernel. Com um telefone já pareado, ou um pedido de mais de um minuto (o que esperou a central subir), ela não faz nada; com um código ainda valendo, mostra o mesmo.",
+  "x-type": "campsverso.cmd.ops.phone.pair.v1",
+  "x-visibility": "observer",
+  "x-producer": "operator",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "reason"
+  ],
+  "properties": {
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    }
+  }
+}

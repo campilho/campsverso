@@ -1,8 +1,8 @@
 """O pareamento (o M29, ADR-0098; o plano, §3): como a linha descobre qual conversa é a do usuário.
 
-A tela do escritório mostra um código ("Ligar o telefone"), e o usuário o manda ao bot com
-`/start <código>`; o link do bot com o código (`t.me/<bot>?start=<código>`) faz o mesmo. Daí em
-diante, só essa conversa é ouvida.
+A tela do operador pede um código ("Ligar o telefone", o passo 7) e o mostra, e o usuário o manda
+ao bot com `/start <código>`; o link do bot com o código (`t.me/<bot>?start=<código>`) faz o mesmo.
+Daí em diante, só essa conversa é ouvida.
 
 - **O código** tem 8 letras e números sem os que se confundem (0 e O, 1 e I): 32^8, cerca de um
   trilhão. Ele vale 10 minutos e uma vez só.
@@ -55,6 +55,12 @@ class Pairing:
     def live(self, now: datetime) -> bool:
         """O código mostrado ainda vale agora: nem usado, nem queimado, nem vencido."""
         return self._code is not None and self._expires is not None and now < self._expires
+
+    def shown(self, now: datetime) -> tuple[str, datetime] | None:
+        """O código que vale agora e até quando, para a tela; nenhum fora disso."""
+        if self._code is None or self._expires is None or now >= self._expires:
+            return None
+        return self._code, self._expires
 
     def claim(self, text: str, now: datetime) -> Claim:
         """Uma mensagem de uma conversa ainda não pareada: é o `/start` com o código certo?"""

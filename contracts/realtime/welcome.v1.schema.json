@@ -712,6 +712,34 @@
             }
           }
         },
+        "phone": {
+          "type": "object",
+          "title": "ObserverPhone",
+          "additionalProperties": false,
+          "description": "O último sinal de vida da central do telefone (o M29, ADR-0098, passo 7): se há um telefone pareado e, enquanto vale, o código do \"Ligar o telefone\". `alive` vira falso depois de 3 sinais perdidos, e o código some com ele. Só a visão do operador o vê; ausente num mundo sem a central.",
+          "required": [
+            "alive",
+            "paired"
+          ],
+          "properties": {
+            "alive": {
+              "type": "boolean"
+            },
+            "paired": {
+              "type": "boolean"
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^[A-HJ-NP-Z2-9]{8}$",
+              "description": "O código de uma vez, para o /start no bot."
+            },
+            "expires_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Até quando o código vale."
+            }
+          }
+        },
         "workshop": {
           "type": "object",
           "title": "ObserverWorkshop",

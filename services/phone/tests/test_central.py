@@ -1,8 +1,9 @@
 """A central do telefone (o M29, ADR-0098; o plano, §3): as mãos viram mensagens, a régua do robô
 antes de sair, os toques e as respostas viram o comando, o pareamento e o fusível."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from itertools import count
+from pathlib import Path
 from typing import Any
 
 from campsverso_adapters import (
@@ -22,6 +23,7 @@ from campsverso_phone.central import (
     ANSWER,
     LIMIT_REACHED,
     NOTE,
+    PAIR,
     PHONED,
     RECEIVED,
     SENT,
@@ -36,6 +38,8 @@ from campsverso_phone.central import (
 )
 from campsverso_phone.line import LineRules
 from campsverso_phone.pairing import Pairing
+from campsverso_tools.contracts import catalog
+from campsverso_tools.contracts.validation import MessageValidator
 
 W = "office-campsverso-04"
 # Uma segunda-feira, 10h em São Paulo: dentro do expediente da linha.
@@ -44,6 +48,8 @@ MONDAY = datetime(2026, 12, 7, 13, 0, tzinfo=UTC)
 
 _SEQ = count(1)  # o seq de cada fato do kernel, que a projeção do mundo confere
 VALIDATOR = ContractValidator()
+CONTRACTS = catalog.find_contracts_dir(Path(__file__).resolve().parent)
+MESSAGES = MessageValidator(catalog.load(CONTRACTS))
 
 
 def _fact(kind: str, **data: Any) -> dict[str, Any]:
@@ -374,8 +380,30 @@ async def test_a_mao_fora_do_horario_espera_as_oito() -> None:
     assert await office.central.pump() == 1
 
 
-async def test_sem_telefone_a_central_oferece_um_codigo_e_troca_o_vencido() -> None:
-    codes = iter(["AJ9YAJ9Y", "BBBBBBBB"])
+def _pair(at: datetime) -> dict[str, Any]:
+    """O "Ligar o telefone" da tela do operador (o passo 7), como o gateway o manda."""
+    seq = next(_SEQ)
+    return {
+        "specversion": "1.0",
+        "id": f"01a12d2b-6c90-7a02-8b16-{seq:012x}",
+        "source": f"/gateway/{W}",
+        "type": PAIR,
+        "time": at.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+        "datacontenttype": "application/json",
+        "dataschema": "contracts://commands/ops/phone.pair.v1",
+        "worldid": W,
+        "cartridge": "office_campsverso",
+        "seq": seq,
+        "provenance": "simulated",
+        "visibility": "observer",
+        "actor": "human/operador",
+        "data": {"reason": "pela tela do operador"},
+    }
+
+
+def _codes(*codes: str) -> Office:
+    """Um escritório sem telefone pareado, com os códigos que o sorteio vai dar."""
+    given = iter(codes)
     office = Office(paired=False)
     office.central = PhoneCentral(
         W,
@@ -386,17 +414,80 @@ async def test_sem_telefone_a_central_oferece_um_codigo_e_troca_o_vencido() -> N
         office.clock,
         SequentialUuid7Ids(),
         office.telemetry,
-        codes=lambda: next(codes),
+        codes=lambda: next(given),
     )
-    assert office.central.pairing_code() == "AJ9YAJ9Y"
-    assert office.central.pairing_code() is None  # ainda vale
-    office.clock.advance(600)
-    assert office.central.pairing_code() == "BBBBBBBB"
+    return office
+
+
+def _signals(office: Office) -> list[dict[str, Any]]:
+    """O sinal de vida da central, conferido pelo contrato da mensagem."""
+    found = [dict(m) for s, m in office.bus.announced if s == f"campsverso.{W}.live.phone"]
+    for message in found:
+        assert MESSAGES.validate(message) == [], message
+    return found
+
+
+async def test_o_ligar_o_telefone_da_tela_mostra_o_codigo_so_no_sinal_de_vida() -> None:
+    """O passo 7: a tela pede, e a central gera o código e o põe no sinal de vida, que nenhum
+    stream guarda. O código não vai a fato nem ao registro."""
+    office = _codes("AJ9YAJ9Y", "BBBBBBBB")
+    await office.central.start()
+    await office.central.announce()
+    assert _signals(office)[-1] == {
+        "type": "campsverso.live.phone.v1",
+        "worldid": W,
+        "paired": False,
+        "pulse_seconds": 5.0,
+        "sent_at": "2026-12-07T13:00:00.000Z",
+    }
+    await office.bus.publish(subject(PAIR, W), _pair(office.clock.now()))
+    signal = _signals(office)[-1]
+    assert (signal["code"], signal["expires_at"]) == ("AJ9YAJ9Y", "2026-12-07T13:10:00.000Z")
+    office.clock.advance(60)  # um segundo clique, com o código valendo: o mesmo
+    await office.bus.publish(subject(PAIR, W), _pair(office.clock.now()))
+    assert _signals(office)[-1]["code"] == "AJ9YAJ9Y"
+    office.clock.advance(600)  # venceu: o sinal o tira, e um clique novo dá outro
+    await office.central.announce()
+    assert "code" not in _signals(office)[-1]
+    await office.bus.publish(subject(PAIR, W), _pair(office.clock.now()))
+    assert _signals(office)[-1]["code"] == "BBBBBBBB"
     office.telegram.says(777, "/start bbbbbbbb")
     await office.central.listen(0)
     assert office.ledger.paired() == 777
-    assert office.central.pairing_code() is None  # pareado: nenhum código
-    assert all("BBBBBBBB" not in str(f) for _, _, f in office.telemetry.records)
+    assert _signals(office)[-1]["paired"] is True
+    assert "code" not in _signals(office)[-1]
+    published = str(office.bus.published)
+    records = str(office.telemetry.records)
+    assert all(code not in published + records for code in ("AJ9YAJ9Y", "BBBBBBBB"))
+    await office.central.stop()
+
+
+async def test_o_pedido_velho_ou_com_o_telefone_pareado_nao_da_codigo() -> None:
+    """O pedido que esperou a central subir não acende um código que ninguém está olhando; com o
+    telefone pareado, nenhum código, e a tela só recebe o "ligado" de novo."""
+    office = _codes("AJ9YAJ9Y")
+    assert office.central.on_pair(_pair(office.clock.now() - timedelta(minutes=2))) is False
+    assert office.central.line_pulse().get("code") is None
+    assert ("info", "phone.pairing_stale") in [(k, n) for k, n, _ in office.telemetry.records]
+    office.ledger.pair(USER)
+    assert office.central.on_pair(_pair(office.clock.now())) is True
+    pulse = office.central.line_pulse()
+    assert pulse["paired"] is True
+    assert "code" not in pulse
+    assert not office.pairing.waiting
+
+
+async def test_cinco_chutes_queimam_o_codigo_e_a_tela_fica_sem_ele() -> None:
+    office = _codes("AJ9YAJ9Y")
+    await office.central.start()
+    await office.bus.publish(subject(PAIR, W), _pair(office.clock.now()))
+    assert _signals(office)[-1]["code"] == "AJ9YAJ9Y"
+    for _ in range(5):
+        office.telegram.says(999, "/start AAAAAAAA")
+    await office.central.listen(0)
+    assert office.ledger.paired() is None
+    assert "code" not in _signals(office)[-1]
+    await office.central.stop()
 
 
 def _pulse(*exceeded: str, total: float = 40.0) -> dict[str, Any]:

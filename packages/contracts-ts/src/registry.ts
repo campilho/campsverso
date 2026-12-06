@@ -204,6 +204,12 @@ export const CONTRACT_TYPES = {
     producer: "phone",
     dataschema: "contracts://commands/ops/minds.switch.v1",
   },
+  "campsverso.cmd.ops.phone.pair.v1": {
+    kind: "command",
+    visibility: "observer",
+    producer: "operator",
+    dataschema: "contracts://commands/ops/phone.pair.v1",
+  },
   "campsverso.cmd.rules.toggle.v1": {
     kind: "command",
     visibility: "observer",
@@ -769,6 +775,7 @@ export interface PayloadByType {
   "campsverso.cmd.office.visit.open.v1": T.CmdOfficeVisitOpenV1;
   "campsverso.cmd.ops.budget.set.v1": T.CmdOpsBudgetSetV1;
   "campsverso.cmd.ops.minds.switch.v1": T.CmdOpsMindsSwitchV1;
+  "campsverso.cmd.ops.phone.pair.v1": T.CmdOpsPhonePairV1;
   "campsverso.cmd.rules.toggle.v1": T.CmdRulesToggleV1;
   "campsverso.cmd.world.version.record.v1": T.CmdWorldVersionRecordV1;
   "campsverso.economy.labor.dismissed.v1": T.EconomyLaborDismissedV1;

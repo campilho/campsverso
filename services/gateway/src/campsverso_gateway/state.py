@@ -24,9 +24,12 @@ def observer_state(
     projection: Projection,
     pulse: Mapping[str, Any] | None = None,
     guard: Mapping[str, Any] | None = None,
+    phone: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """O estado da UI; `pulse` é o último pulso do kernel, já com `alive` (ADR-0051), e `guard` o
-    último sinal da guarda de orçamento, que vai para `costs.guard` (ADR-0080)."""
+    """O estado da UI; `pulse` é o último pulso do kernel, já com `alive` (ADR-0051), `guard` o
+    último sinal da guarda de orçamento, que vai para `costs.guard` (ADR-0080), e `phone` o da
+    central do telefone (o M29), com o código do "Ligar o telefone". A visão do jogador não passa
+    nem um nem outro."""
     p = projection
     costs = p.costs if guard is None else {**p.costs, "guard": guard}
     return without_nulls(
@@ -54,6 +57,7 @@ def observer_state(
             "metrics": p.metrics,
             "memory": p.memory,
             "costs": costs,  # só o operador (ADR-0074); a visão do jogador o tira
+            "phone": phone,  # só o operador (ADR-0098)
             # O monitor da mesa e os robôs da bancada (ADR-0080): o gerente os vê na sala.
             "workshop": p.workshop or None,
         }

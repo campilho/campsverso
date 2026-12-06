@@ -9,14 +9,17 @@ NATS vem de `NATS_PHONE_PASSWORD`, que o `make secrets` gera (o supervisor gera 
 
 O que a central guarda fica em `<dados>/phone/<mundo>/`, fora do git e do snapshot do mundo:
 - `telefone.sqlite`, o livro da linha: a conversa pareada, o próximo update a ler e cada mensagem;
-- `pareamento.txt`, só enquanto nenhum telefone está pareado: o código de uma vez, que vale 10
-  minutos e é trocado quando vence. Só o dono do arquivo o lê, e o código nunca vai ao registro.
-- `mundo.json`, o mundo montado dos fatos `world` (a projeção comum), para o `/estado`.
+- `mundo.json`, o mundo montado dos fatos `world` (a projeção comum), para o `/estado`;
+- `travas.json`, as travas do dia, para o `/estado`.
 
-Duas voltas correm juntas: a fila, a cada segundo, e a leitura da linha, com a espera longa do
-Telegram. O token só aparece no endereço das chamadas, dentro do adaptador. Na pilha viva, o
-supervisor passa o diário dele (`--supervisor-journal`), e uma terceira volta o relê quando ele
-muda: a troca recusada, a volta e o laço de quedas viram alarmes.
+O código de pareamento não fica em disco: o "Ligar o telefone" da tela do operador o pede, e a
+central o mostra só no sinal de vida dela (o passo 7). O `pareamento.txt` dos passos 2 a 6, se
+sobrou, é apagado na subida.
+
+Três voltas correm juntas: a fila, a cada segundo, a leitura da linha, com a espera longa do
+Telegram, e o sinal de vida, a cada 5 segundos. O token só aparece no endereço das chamadas, dentro
+do adaptador. Na pilha viva, o supervisor passa o diário dele (`--supervisor-journal`), e uma
+quarta volta o relê quando ele muda: a troca recusada, a volta e o laço de quedas viram alarmes.
 """
 
 import argparse
@@ -42,7 +45,7 @@ from campsverso_adapters import (
     load_env,
     load_world,
 )
-from campsverso_phone.central import PhoneCentral
+from campsverso_phone.central import PULSE_SECONDS, PhoneCentral
 from campsverso_ports import PhoneError, Telemetry
 
 PUMP_SECONDS = 1.0
@@ -82,20 +85,6 @@ def read_journal(path: Path) -> list[dict[str, Any]]:
     return entries
 
 
-def write_code(path: Path, code: str | None) -> None:
-    """Grava o código de pareamento num arquivo que só o dono lê, ou o apaga (`None`)."""
-    if code is None:
-        path.unlink(missing_ok=True)
-        return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fresh = path.with_suffix(".novo")
-    fresh.unlink(missing_ok=True)
-    descriptor = os.open(fresh, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-        handle.write(f"/start {code}\n")
-    fresh.replace(path)
-
-
 async def _pump(central: PhoneCentral, stop: asyncio.Event, telemetry: Telemetry) -> None:
     while not stop.is_set():
         try:
@@ -107,21 +96,22 @@ async def _pump(central: PhoneCentral, stop: asyncio.Event, telemetry: Telemetry
 
 
 async def _listen(
-    central: PhoneCentral, stop: asyncio.Event, wait: int, code: Path, telemetry: Telemetry
+    central: PhoneCentral, stop: asyncio.Event, wait: int, telemetry: Telemetry
 ) -> None:
     while not stop.is_set():
-        fresh = central.pairing_code()
-        if fresh is not None:
-            write_code(code, fresh)
-            telemetry.info("phone.pairing_file", path=str(code))
-        elif central.paired and code.exists():
-            write_code(code, None)
         try:
             await central.listen(wait)
         except PhoneError as error:  # a rede caiu, ou outra central lê com o mesmo token (409)
             telemetry.warning("phone.listen_failed", error=str(error))
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(stop.wait(), BACKOFF_SECONDS)
+
+
+async def _announce(central: PhoneCentral, stop: asyncio.Event) -> None:
+    while not stop.is_set():
+        await central.announce()
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(stop.wait(), PULSE_SECONDS)
 
 
 async def _journal(
@@ -163,6 +153,7 @@ async def run(args: argparse.Namespace) -> int:
         return 0
     data_dir: Path = args.data_dir or env.data_dir
     home = data_dir / "phone" / world.worldid
+    (home / "pareamento.txt").unlink(missing_ok=True)  # o código em arquivo, antes do passo 7
     names = {**(world.codehost.names if world.codehost is not None else {}), **settings.names}
     words = None if env.workshop is None else env.workshop.forbidden_words
     ledger = SqlitePhoneLedger(home / "telefone.sqlite")
@@ -200,9 +191,8 @@ async def run(args: argparse.Namespace) -> int:
         )
         tasks = [
             asyncio.create_task(_pump(central, stop, telemetry)),
-            asyncio.create_task(
-                _listen(central, stop, settings.wait_seconds, home / "pareamento.txt", telemetry)
-            ),
+            asyncio.create_task(_listen(central, stop, settings.wait_seconds, telemetry)),
+            asyncio.create_task(_announce(central, stop)),
         ]
         if args.supervisor_journal is not None:
             journal = _journal(central, args.supervisor_journal, stop, telemetry)

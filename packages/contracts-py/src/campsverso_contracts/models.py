@@ -845,6 +845,17 @@ class CmdOpsMindsSwitchV1(BaseModel):
     reason: Annotated[str, Field(max_length=500, min_length=1)]
 
 
+class CmdOpsPhonePairV1(BaseModel):
+    """
+    Pede à central do telefone um código de pareamento (o M29, ADR-0098, passo 7): o "Ligar o telefone" da tela do operador. Não leva segredo: a central gera o código e o mostra só no sinal de vida dela (live/phone.v1), que nenhum stream guarda. Quem consome é a central, e não o kernel. Com um telefone já pareado, ou um pedido de mais de um minuto (o que esperou a central subir), ela não faz nada; com um código ainda valendo, mostra o mesmo.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    reason: Annotated[str, Field(max_length=500, min_length=1)]
+
+
 class CmdRulesToggleV1(BaseModel):
     """
     Pede a alternância de uma regra (ADR-0015).
@@ -4692,6 +4703,38 @@ class LiveKernelV1(BaseModel):
     """
 
 
+class LivePhoneV1(BaseModel):
+    """
+    O sinal de vida da central do telefone (o M29, ADR-0098, passo 7), como o da guarda (ADR-0080): se há um telefone pareado e, enquanto vale, o código de uma vez do "Ligar o telefone". Vai a cada pulse_seconds de tempo real, e logo depois de um pedido, de um pareamento ou de um código queimado, para campsverso.<mundo>.live.phone, que nenhum stream guarda e só o gateway ouve: o código não fica gravado em lugar nenhum.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    type: Literal["campsverso.live.phone.v1"]
+    worldid: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
+    paired: bool
+    """
+    Um telefone já está pareado: só a conversa dele é ouvida, e a central não dá código.
+    """
+    code: Annotated[str | None, Field(pattern="^[A-HJ-NP-Z2-9]{8}$")] = None
+    """
+    O código de uma vez, sem 0, O, 1 e I, enquanto vale e ninguém pareou. O usuário o manda ao bot com /start.
+    """
+    expires_at: AwareDatetime | None = None
+    """
+    Até quando o código vale (10 minutos depois do pedido); vem junto com ele.
+    """
+    pulse_seconds: Annotated[float, Field(gt=0.0)]
+    """
+    O intervalo entre sinais; quem escuta usa para saber quando a central ficou sem sinal.
+    """
+    sent_at: AwareDatetime
+    """
+    Relógio de parede de quem mandou.
+    """
+
+
 class RealtimeCommandV1(BaseModel):
     """
     Pedido da UI para o gateway publicar um comando. O gateway monta o envelope e o valida contra o contrato do comando (ADR-0050).
@@ -5184,6 +5227,26 @@ class ObserverCosts(BaseModel):
     """
 
 
+class ObserverPhone(BaseModel):
+    """
+    O último sinal de vida da central do telefone (o M29, ADR-0098, passo 7): se há um telefone pareado e, enquanto vale, o código do "Ligar o telefone". `alive` vira falso depois de 3 sinais perdidos, e o código some com ele. Só a visão do operador o vê; ausente num mundo sem a central.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    alive: bool
+    paired: bool
+    code: Annotated[str | None, Field(pattern="^[A-HJ-NP-Z2-9]{8}$")] = None
+    """
+    O código de uma vez, para o /start no bot.
+    """
+    expires_at: AwareDatetime | None = None
+    """
+    Até quando o código vale.
+    """
+
+
 class ObserverWorkshopComputer(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -5458,6 +5521,10 @@ class ObserverState(BaseModel):
     costs: Annotated[ObserverCosts | None, Field(title="ObserverCosts")] = None
     """
     O que as chamadas de modelo custaram (ADR-0074), projetado dos eventos llm.call.completed cobrados e dos avisos ops.budget.*: por controlador, o gasto do último dia com chamadas e o total; e o último aviso do orçamento. Só a visão do operador o vê; e o sinal de vida da guarda (ADR-0080).
+    """
+    phone: Annotated[ObserverPhone | None, Field(title="ObserverPhone")] = None
+    """
+    O último sinal de vida da central do telefone (o M29, ADR-0098, passo 7): se há um telefone pareado e, enquanto vale, o código do "Ligar o telefone". `alive` vira falso depois de 3 sinais perdidos, e o código some com ele. Só a visão do operador o vê; ausente num mundo sem a central.
     """
     workshop: Annotated[ObserverWorkshop | None, Field(title="ObserverWorkshop")] = None
     """

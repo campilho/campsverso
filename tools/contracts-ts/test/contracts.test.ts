@@ -9,10 +9,10 @@ describe("validador ajv dos contratos", () => {
     expect(checkExamples()).toEqual([]);
   });
 
-  it("conhece os 78 eventos (os da v0.1 e da v0.2, os da Morada do Sol, os 4 das encomendas, a entrada e a saída do avatar, os 3 do contrato de trabalho, a fala, o relógio que alcança o real, os 5 do pedido do escritório, os 2 avisos do orçamento na v2, os tetos mudados e a sessão em milissegundos, o passo na oficina e o robô da bancada, que começa e termina, os 4 do PR do dev, a troca de versão, a luz da sala, o passo das mãos e o fim da sessão, a devolução maior, o pedido arquivado e os 3 da mão levantada, e o resto do M29: a mão ligada, o freio das mentes, a visita, o recado, a trava atingida e as mensagens da linha) e 18 comandos, com o do vigia, o da versão e o da resposta pelo telefone", () => {
+  it("conhece os 78 eventos (os da v0.1 e da v0.2, os da Morada do Sol, os 4 das encomendas, a entrada e a saída do avatar, os 3 do contrato de trabalho, a fala, o relógio que alcança o real, os 5 do pedido do escritório, os 2 avisos do orçamento na v2, os tetos mudados e a sessão em milissegundos, o passo na oficina e o robô da bancada, que começa e termina, os 4 do PR do dev, a troca de versão, a luz da sala, o passo das mãos e o fim da sessão, a devolução maior, o pedido arquivado e os 3 da mão levantada, e o resto do M29: a mão ligada, o freio das mentes, a visita, o recado, a trava atingida e as mensagens da linha) e 19 comandos, com o do vigia, o da versão, o da resposta pelo telefone e o de ligar o telefone pela tela", () => {
     const kinds = typeInfos(loadSchemas()).map((info) => info.kind);
     expect(kinds.filter((kind) => kind === "event")).toHaveLength(102);
-    expect(kinds.filter((kind) => kind === "command")).toHaveLength(18);
+    expect(kinds.filter((kind) => kind === "command")).toHaveLength(19);
   });
 
   it("recusa um evento da regra oculta publicado como world", () => {

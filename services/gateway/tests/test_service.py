@@ -19,6 +19,7 @@ from campsverso_gateway.service import (
     BUDGET_SET,
     COMMAND,
     HUMAN_ID,
+    PHONE_PAIR,
     PLAY_COMMANDS,
     POSSESS,
     PROPOSE,
@@ -459,6 +460,58 @@ async def test_sinal_da_guarda_e_os_tetos_pela_tela_do_operador(rig: Rig) -> Non
     assert (sent["actor"], sent["data"]) == ("human/operador", limits)
     nothing = await _ask(operator, BUDGET_SET, {"reason": "sem teto"})
     assert nothing["error"]["code"] == "invalid_command"
+
+
+async def test_ligar_o_telefone_pela_tela_do_operador(rig: Rig) -> None:
+    """O passo 7 do M29: só o operador pede o código, e o sinal de vida da central leva o código
+    à visão dele, nunca à do jogador nem ao arquivo do gateway. Sem sinal, o código sai da tela."""
+    rig.gateway.flush()
+    operator, welcome = await rig.connect("operator")
+    player, _ = await rig.connect("player")
+    assert PHONE_PAIR in welcome["commands"]
+    assert "phone" not in welcome["state"]  # sem a central, a tela não mostra o telefone
+    asked = {"reason": "pela tela do operador"}
+    assert (await _ask(player, PHONE_PAIR, asked))["error"]["code"] == "not_allowed"
+    assert (await _ask(operator, PHONE_PAIR, asked))["ok"] is True
+    (sent,) = [e for e in rig.pipeline.envelopes if e["type"] == PHONE_PAIR]
+    assert (sent["actor"], sent["data"]) == ("human/operador", asked)
+    signal = {
+        "type": "campsverso.live.phone.v1",
+        "worldid": WORLD,
+        "paired": False,
+        "code": "AJ9YKM4Q",
+        "expires_at": "2026-12-07T13:10:00.000Z",
+        "pulse_seconds": 5,
+        "sent_at": "2026-12-07T13:00:01.250Z",
+    }
+    await rig.pipeline.inner.announce(f"campsverso.{WORLD}.live.phone", signal)
+    rig.gateway.flush()
+    update = await operator.receive_until("update")
+    assert MESSAGES.validate(dict(update)) == []
+    assert update["patch"] == {
+        "phone": {
+            "alive": True,
+            "paired": False,
+            "code": "AJ9YKM4Q",
+            "expires_at": "2026-12-07T13:10:00.000Z",
+        }
+    }
+    rig.pipeline.clock.advance(15.5)  # 3 sinais perdidos: a central sumiu, e o código com ela
+    rig.gateway.flush()
+    assert (await operator.receive_until("update"))["patch"] == {
+        "phone": {"alive": False, "code": None, "expires_at": None}
+    }
+    paired = {k: v for k, v in signal.items() if k not in ("code", "expires_at")}
+    await rig.pipeline.inner.announce(f"campsverso.{WORLD}.live.phone", paired | {"paired": True})
+    rig.gateway.flush()
+    assert (await operator.receive_until("update"))["patch"] == {
+        "phone": {"alive": True, "paired": True}
+    }
+    heard: list[Mapping[str, Any]] = []
+    while not player.inbox.empty():
+        heard.append(player.inbox.get_nowait())
+    assert all("phone" not in (m.get("patch") or {}) for m in heard)
+    assert b"AJ9YKM4Q" not in b"".join(rig.blobs.blobs.values())  # nem no arquivo do gateway
 
 
 async def _ask(client: MemoryClient, command: str, data: Mapping[str, Any]) -> Mapping[str, Any]:

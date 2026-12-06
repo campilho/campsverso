@@ -26,6 +26,10 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
   - `campsverso.office.limit.reached.v1`: uma trava disparou, com qual (`limit`), quem (`who`), o que aconteceu depois (`outcome`) e, opcionais, o limite (`threshold`), o valor que o atingiu (`value`), do que se tratava (`about`, um id) e o motivo (`detail`). É o primeiro tipo com mais de um produtor: o `x-producer` passa a aceitar uma lista de papéis, sem repetir (`["kernel", "phone", "controller"]`), e os registros gerados o escrevem como `kernel|phone|controller`. O kernel o publica junto da recusa de uma trava dele, a central do telefone pelas da linha, e a mente do dev pelo fusível de respostas.
   - `campsverso.office.phone.sent.v1`, produtor `phone`: a central mandou uma mensagem ao celular, com o tipo (`hand`, `reply` ou `alarm`), a chave no livro da linha, a mão, em que tentativa e a conta do dia.
   - `campsverso.office.phone.received.v1`, produtor `phone`: a central recebeu uma mensagem da conversa pareada, com o tipo (`command`, `button`, `answer`, `note` ou `other`), o comando, a mão respondida e as horas do `/quieto`.
+- **Ligar o telefone pela tela** (o passo 7 do M29): o código de pareamento sai do arquivo `pareamento.txt` e vai para a tela do operador.
+  - `campsverso.cmd.ops.phone.pair.v1`, comando novo do domínio `ops`, produtor `operator`, visibilidade `observer`: o "Ligar o telefone" pede um código à central, só com o motivo. Quem consome é a central, e não o kernel; um pedido de mais de um minuto, ou com o telefone já pareado, não faz nada.
+  - `campsverso.live.phone.v1`, mensagem nova sem envelope, produtor `phone`: o sinal de vida da central em `campsverso.<mundo>.live.phone`, que nenhum stream guarda, com `paired` e, enquanto vale, o código (8 letras e números, sem 0, O, 1 e I) e `expires_at`.
+  - A tela (`realtime/welcome.v1`) ganha `state.phone`, opcional e só na visão do operador: `alive`, `paired` e, com a central viva, o código e até quando ele vale.
 
 ### M28 (ADR-0096)
 

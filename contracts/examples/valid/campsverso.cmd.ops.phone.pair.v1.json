@@ -1,0 +1,18 @@
+{
+  "specversion": "1.0",
+  "id": "01a12d2b-6c90-7a01-8b16-1a2b3c4d5e31",
+  "source": "/gateway/office-campsverso-04",
+  "type": "campsverso.cmd.ops.phone.pair.v1",
+  "time": "2026-12-07T13:00:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts://commands/ops/phone.pair.v1",
+  "worldid": "office-campsverso-04",
+  "cartridge": "office_campsverso",
+  "seq": 12,
+  "provenance": "simulated",
+  "visibility": "observer",
+  "actor": "human/operador",
+  "data": {
+    "reason": "pela tela do operador"
+  }
+}

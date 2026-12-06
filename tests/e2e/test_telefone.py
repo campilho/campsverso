@@ -24,6 +24,7 @@ from campsverso_adapters.phone_fake_telegram import USER, FakeTelegram
 from campsverso_contracts import subject
 from campsverso_phone.central import (
     ANSWER,
+    PAIR,
     PHONED,
     RECEIVED,
     REJECTED,
@@ -243,6 +244,81 @@ async def test_o_abrir_vai_ao_kernel_e_a_recusa_volta_ao_celular(nats: NatsServe
         await central.stop()
         await watch.unsubscribe()
         for bus in (phone, kernel, operator):
+            await bus.close()
+
+
+async def test_o_ligar_o_telefone_vai_a_central_e_o_codigo_so_ao_gateway(nats: NatsServer) -> None:
+    """O passo 7: o "Ligar o telefone" sai pelo usuário do gateway e fica no COMMANDS; a central o
+    lê com o consumidor dela e põe o código no sinal de vida, que só o gateway ouve. A mente não
+    ouve `live.phone`, e a central não fala pela guarda."""
+    operator = await _bus(nats, "operator", manage=True)
+    gateway = await _bus(nats, "gateway")
+    phone = await _bus(nats, "phone")
+    mind = await _bus(nats, "mind")
+    signals: list[Any] = []
+
+    async def heard(_: str, message: Any) -> None:
+        signals.append(message)
+
+    line = await gateway.subscribe(f"campsverso.{WORLD}.live.phone", heard)
+    telegram, ledger = FakeTelegram(), MemoryPhoneLedger()
+    central = PhoneCentral(
+        WORLD,
+        phone,
+        TelegramPhone(telegram.token, telegram.client()),
+        ledger,
+        MemoryPhoneCheck(),
+        FakeWallClock(MONDAY),
+        Uuid7Ids(),
+        MemoryTelemetry(),
+        codes=lambda: "AJ9YKM4Q",
+    )
+    pair = {
+        "specversion": "1.0",
+        "id": Uuid7Ids().new_id(),
+        "source": f"/gateway/{WORLD}",
+        "type": PAIR,
+        "time": "2026-12-07T13:00:00.000Z",
+        "datacontenttype": "application/json",
+        "dataschema": "contracts://commands/ops/phone.pair.v1",
+        "worldid": WORLD,
+        "cartridge": "office_campsverso",
+        "seq": 1,
+        "provenance": "simulated",
+        "visibility": "observer",
+        "actor": "human/operador",
+        "data": {"reason": "pela tela do operador"},
+    }
+    try:
+        await central.start()
+        await gateway.publish(subject(PAIR, WORLD), pair)
+        await _until(lambda: any(s.get("code") for s in signals))
+        shown = next(s for s in signals if s.get("code"))
+        assert (shown["paired"], shown["code"]) == (False, "AJ9YKM4Q")
+        telegram.says(777, "/start AJ9YKM4Q")
+        await central.listen(0)
+        await _until(lambda: signals[-1]["paired"])
+        assert "code" not in signals[-1]
+        with pytest.raises(PermissionDeniedError):
+            await mind.subscribe(f"campsverso.{WORLD}.live.phone", _ignore)
+        # O sinal sem confirmação não levanta erro: quem ouve tudo recebe só o da central, que
+        # saiu depois do falso pela mesma conexão.
+        seen: list[str] = []
+
+        async def everything(subject_: str, _: Any) -> None:
+            seen.append(subject_)
+
+        watch = await operator.subscribe(f"campsverso.{WORLD}.live.>", everything)
+        await phone.announce(f"campsverso.{WORLD}.live.budget", {"type": "x"})
+        await central.announce()
+        await _until(lambda: seen)
+        assert seen[0] == f"campsverso.{WORLD}.live.phone"
+        await watch.unsubscribe()
+        assert central.failure is None
+    finally:
+        await central.stop()
+        await line.unsubscribe()
+        for bus in (mind, phone, gateway, operator):
             await bus.close()
 
 

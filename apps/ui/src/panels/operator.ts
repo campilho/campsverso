@@ -1,5 +1,6 @@
 /** Painel do operador: relógio, controlador, decisão atual, o caderno do avatar, o custo das mentes,
- * métricas do dia e linha do tempo (escopo §6; ADR-0050, ADR-0054, ADR-0060, ADR-0074).
+ * o telefone, métricas do dia e linha do tempo (escopo §6; ADR-0050, ADR-0054, ADR-0060, ADR-0074,
+ * ADR-0098).
  *
  * Os botões só pedem: quem aceita ou recusa é o kernel, e a resposta volta como evento. Desabilitar
  * "Avançar" fora da pausa é conforto (ADR-0026), não regra.
@@ -9,6 +10,7 @@ import type { EnvelopeV1, EventLabel, ObserverState, RealtimeReplyV1 } from "@ca
 import { budgetLine, costLines, guardLine } from "../costs.ts";
 import { button, el } from "../dom.ts";
 import { metricTable } from "../metrics.ts";
+import { PHONE_PAIR, phoneView } from "../phone.ts";
 import { clockText } from "../simclock.ts";
 import { describe, matches, shortType, summarize, type TimelineFilter, type Visibility } from "../timeline.ts";
 
@@ -37,11 +39,12 @@ export class OperatorPanel {
    * apagaria o que o operador está digitando. */
   private readonly limits = el("form", { className: "limits" });
   private readonly limitInputs = new Map<(typeof LIMITS)[number][0], HTMLInputElement>();
+  private readonly phone = el("section", { className: "card op-phone" });
   private readonly metrics = el("section", { className: "card metrics" });
   private readonly filters = el("div", { className: "filters" });
   private readonly list = el("ol", { className: "timeline" });
   /** O que cada parte mostrou da última vez: refazer o DOM sem mudança engoliria cliques. */
-  private readonly shown = { controls: "", decision: "", notebook: "", costs: "", metrics: "", timeline: "" };
+  private readonly shown = { controls: "", decision: "", notebook: "", costs: "", phone: "", metrics: "", timeline: "" };
 
   private readonly send: Send;
   private readonly onFilter: () => void;
@@ -58,6 +61,7 @@ export class OperatorPanel {
       this.decision,
       this.notebook,
       this.costs,
+      this.phone,
       this.metrics,
       el("section", { className: "card grow op-timeline" }, el("h3", {}, "Linha do tempo"), this.filters, this.list),
     );
@@ -129,6 +133,7 @@ export class OperatorPanel {
     this.renderDecision(state, avatarId);
     this.renderNotebook(state, avatarId);
     this.renderCosts(state);
+    this.renderPhone(state, commands);
     this.renderMetrics(state);
     this.renderTimeline(timeline, state.session?.labels ?? []);
   }
@@ -281,6 +286,46 @@ export class OperatorPanel {
       if (document.activeElement !== input) {
         input.value = value === undefined ? "" : String(value);
       }
+    }
+  }
+
+  /** O "Ligar o telefone" (ADR-0098, o passo 7): o código de uma vez para o `/start` no bot. */
+  private renderPhone(state: ObserverState, commands: readonly string[]): void {
+    const view = phoneView(state, Date.now());
+    const can = commands.includes(PHONE_PAIR);
+    const key = JSON.stringify([view, can]);
+    if (key === this.shown.phone) {
+      return;
+    }
+    this.shown.phone = key;
+    this.phone.hidden = view === undefined;
+    if (view === undefined) {
+      this.phone.replaceChildren();
+      return;
+    }
+    const title = el("h3", {}, "Telefone");
+    switch (view.kind) {
+      case "silent":
+        this.phone.replaceChildren(title, el("p", { className: "hint" }, "A central do telefone está sem sinal."));
+        return;
+      case "paired":
+        this.phone.replaceChildren(title, el("p", {}, "Ligado: as perguntas que o gerente leva ao telefone chegam ao seu Telegram."));
+        return;
+      case "off":
+        this.phone.replaceChildren(
+          title,
+          el("p", { className: "hint" }, "Nenhum telefone ligado ao escritório."),
+          button("Ligar o telefone", () => { this.send(PHONE_PAIR, { reason: "pela tela do operador" }); }, can),
+        );
+        return;
+      case "code":
+        this.phone.replaceChildren(
+          title,
+          el("p", {}, "Mande ao bot do escritório, no Telegram:"),
+          el("p", { className: "op-code mono" }, view.start),
+          el("p", { className: "hint" }, `Vale até as ${view.until}, uma vez só.`),
+        );
+        return;
     }
   }
 

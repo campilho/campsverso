@@ -872,6 +872,15 @@ export interface CmdOpsMindsSwitchV1 {
   reason: string;
 }
 /**
+ * Pede à central do telefone um código de pareamento (o M29, ADR-0098, passo 7): o "Ligar o telefone" da tela do operador. Não leva segredo: a central gera o código e o mostra só no sinal de vida dela (live/phone.v1), que nenhum stream guarda. Quem consome é a central, e não o kernel. Com um telefone já pareado, ou um pedido de mais de um minuto (o que esperou a central subir), ela não faz nada; com um código ainda valendo, mostra o mesmo.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "CmdOpsPhonePairV1".
+ */
+export interface CmdOpsPhonePairV1 {
+  reason: string;
+}
+/**
  * Pede a alternância de uma regra (ADR-0015).
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
@@ -3453,6 +3462,36 @@ export interface LiveKernelV1 {
   sent_at: string;
 }
 /**
+ * O sinal de vida da central do telefone (o M29, ADR-0098, passo 7), como o da guarda (ADR-0080): se há um telefone pareado e, enquanto vale, o código de uma vez do "Ligar o telefone". Vai a cada pulse_seconds de tempo real, e logo depois de um pedido, de um pareamento ou de um código queimado, para campsverso.<mundo>.live.phone, que nenhum stream guarda e só o gateway ouve: o código não fica gravado em lugar nenhum.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "LivePhoneV1".
+ */
+export interface LivePhoneV1 {
+  type: "campsverso.live.phone.v1";
+  worldid: string;
+  /**
+   * Um telefone já está pareado: só a conversa dele é ouvida, e a central não dá código.
+   */
+  paired: boolean;
+  /**
+   * O código de uma vez, sem 0, O, 1 e I, enquanto vale e ninguém pareou. O usuário o manda ao bot com /start.
+   */
+  code?: string;
+  /**
+   * Até quando o código vale (10 minutos depois do pedido); vem junto com ele.
+   */
+  expires_at?: string;
+  /**
+   * O intervalo entre sinais; quem escuta usa para saber quando a central ficou sem sinal.
+   */
+  pulse_seconds: number;
+  /**
+   * Relógio de parede de quem mandou.
+   */
+  sent_at: string;
+}
+/**
  * Pedido da UI para o gateway publicar um comando. O gateway monta o envelope e o valida contra o contrato do comando (ADR-0050).
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
@@ -3632,6 +3671,7 @@ export interface ObserverState {
     [k: string]: ObserverMemory | undefined;
   };
   costs?: ObserverCosts;
+  phone?: ObserverPhone;
   workshop?: ObserverWorkshop;
   decisions: {
     [k: string]: ObserverDecision | undefined;
@@ -3850,6 +3890,21 @@ export interface ObserverGuardLimits {
    * O teto do mundo inteiro.
    */
   usd_total: number;
+}
+/**
+ * O último sinal de vida da central do telefone (o M29, ADR-0098, passo 7): se há um telefone pareado e, enquanto vale, o código do "Ligar o telefone". `alive` vira falso depois de 3 sinais perdidos, e o código some com ele. Só a visão do operador o vê; ausente num mundo sem a central.
+ */
+export interface ObserverPhone {
+  alive: boolean;
+  paired: boolean;
+  /**
+   * O código de uma vez, para o /start no bot.
+   */
+  code?: string;
+  /**
+   * Até quando o código vale.
+   */
+  expires_at?: string;
 }
 /**
  * A oficina do dev (ADR-0080), projetada dos eventos workshop.*: o último passo de cada dev, que acende o monitor da mesa (lendo, testes verdes ou vermelhos), e a última chamada de cada robô, que o anima na bancada.

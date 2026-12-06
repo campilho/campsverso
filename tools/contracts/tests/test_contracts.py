@@ -31,10 +31,10 @@ def test_catalogo_tem_77_eventos_e_11_comandos(contracts: catalog.Contracts) -> 
     adendo da central), e a mão ligada (o gerente liga), e o freio das mentes, com o comando dele,
     e a visita aberta e fechada pelo telefone, com os dois comandos dela, e o recado, com o comando
     dele (o passo 5 do M29), e a trava atingida e as mensagens mandada e recebida pela linha (o
-    passo 6)."""
+    passo 6), e o pedido do código do telefone pela tela (o passo 7)."""
     kinds = [f.kind for f in contracts.by_type.values()]
     assert kinds.count("event") == 102
-    assert kinds.count("command") == 18
+    assert kinds.count("command") == 19
 
 
 def test_exemplo_invalido_em_valid_quebra_o_check(contracts_copy: Path) -> None:

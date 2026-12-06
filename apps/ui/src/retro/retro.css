@@ -2307,6 +2307,7 @@ body.retro .retro-board-write .retro-write:disabled .retro-pin {
       "ver note"
       "dec dec"
       "cost cost"
+      "tel tel"
       "met met"
       "tl tl";
     height: auto;
@@ -2321,13 +2322,14 @@ body.retro .retro-board-write .retro-write:disabled .retro-pin {
 body.retro .retro-drawer aside.operator {
   display: grid;
   grid-template-columns: 159px 159px minmax(0, 1fr);
-  grid-template-rows: repeat(6, auto) minmax(0, 1fr);
+  grid-template-rows: repeat(7, auto) minmax(0, 1fr);
   grid-template-areas:
     "title title title"
     "clock clock tl"
     "ver note tl"
     "dec dec tl"
     "cost cost tl"
+    "tel tel tl"
     "met met tl"
     ". . tl";
   gap: 12px;
@@ -2368,6 +2370,10 @@ body.retro .retro-drawer aside.operator > h2 {
 
 .retro-drawer .costs {
   grid-area: cost;
+}
+
+.retro-drawer .op-phone {
+  grid-area: tel;
 }
 
 .retro-drawer .op-metrics {
@@ -2442,6 +2448,13 @@ body.retro .retro-drawer aside.operator > h2 {
   height: 8px;
   border-radius: 50%;
   background: var(--verdeCl);
+}
+
+.retro-drawer .op-code {
+  margin: 6px 0;
+  font: 700 20px var(--mono);
+  letter-spacing: 1px;
+  user-select: all; /* um toque seleciona o /start inteiro, para copiar */
 }
 
 .retro-drawer .notebook ul {

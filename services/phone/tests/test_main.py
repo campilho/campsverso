@@ -1,8 +1,7 @@
-"""A raiz de composição da central (o M29, ADR-0098): o arquivo do código de pareamento e o mundo
-sem a linha, que só espera."""
+"""A raiz de composição da central (o M29, ADR-0098): o mundo sem a linha, que só espera, e o diário
+do supervisor."""
 
 import asyncio
-import stat
 from pathlib import Path
 
 import pytest
@@ -11,20 +10,7 @@ from campsverso_phone.main import (
     _parse,  # pyright: ignore[reportPrivateUsage]
     read_journal,
     run,
-    write_code,
 )
-
-
-def test_o_codigo_fica_num_arquivo_so_do_dono_e_some_no_pareamento(tmp_path: Path) -> None:
-    path = tmp_path / "phone" / "office-campsverso-04" / "pareamento.txt"
-    write_code(path, "AJ9YAJ9Y")
-    assert path.read_text(encoding="utf-8") == "/start AJ9YAJ9Y\n"
-    assert stat.S_IMODE(path.stat().st_mode) == 0o600
-    write_code(path, "BBBBBBBB")  # o vencido é trocado
-    assert path.read_text(encoding="utf-8") == "/start BBBBBBBB\n"
-    write_code(path, None)
-    assert not path.exists()
-    write_code(path, None)  # já apagado: nada a fazer
 
 
 @pytest.mark.parametrize("world", ["farm-camps-01", "office-campsverso-04"])

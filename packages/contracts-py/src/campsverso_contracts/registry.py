@@ -284,6 +284,14 @@ CONTRACT_TYPES: Final[dict[str, ContractType]] = {
             models.CmdOpsMindsSwitchV1,
         ),
         ContractType(
+            "campsverso.cmd.ops.phone.pair.v1",
+            "command",
+            "observer",
+            "operator",
+            "contracts://commands/ops/phone.pair.v1",
+            models.CmdOpsPhonePairV1,
+        ),
+        ContractType(
             "campsverso.cmd.rules.toggle.v1",
             "command",
             "observer",

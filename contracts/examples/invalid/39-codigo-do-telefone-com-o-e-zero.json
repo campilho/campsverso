@@ -1,0 +1,13 @@
+{
+  "expect_error": "message_schema",
+  "description": "O sinal da central com um código que tem O e 0: o código de pareamento não usa as letras e os números que se confundem.",
+  "message": {
+    "type": "campsverso.live.phone.v1",
+    "worldid": "office-campsverso-04",
+    "paired": false,
+    "code": "AJ9YO04Q",
+    "expires_at": "2026-12-07T13:10:00.000Z",
+    "pulse_seconds": 5,
+    "sent_at": "2026-12-07T13:00:01.250Z"
+  }
+}

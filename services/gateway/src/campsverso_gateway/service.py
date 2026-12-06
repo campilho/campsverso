@@ -61,11 +61,13 @@ PROPOSE = "campsverso.cmd.action.propose.v1"
 POSSESS = "campsverso.cmd.avatar.possess.v1"
 RELEASE = "campsverso.cmd.avatar.release.v1"
 PLAY_COMMANDS = (PROPOSE, POSSESS, RELEASE)
-# Os tetos do orçamento com o mundo vivo, só pela tela do operador (ADR-0080).
+# Os tetos do orçamento com o mundo vivo, só pela tela do operador (ADR-0080), e o "Ligar o
+# telefone", que pede o código de pareamento à central (o M29, ADR-0098).
 BUDGET_SET = "campsverso.cmd.ops.budget.set.v1"
+PHONE_PAIR = "campsverso.cmd.ops.phone.pair.v1"
 COMMANDS: Mapping[View, tuple[str, ...]] = {
     "player": PLAY_COMMANDS,
-    "operator": (*CLOCK_COMMANDS, *PLAY_COMMANDS, BUDGET_SET),
+    "operator": (*CLOCK_COMMANDS, *PLAY_COMMANDS, BUDGET_SET, PHONE_PAIR),
 }
 # No sandbox, quem joga também opera: pausar e mudar a velocidade pela tela do jogador (ADR-0074,
 # decisão 16). Avançar tick a tick e trocar o modo seguem só do operador.
@@ -88,6 +90,7 @@ RECENT_IDS = 4096  # os ids recentes guardados: a reentrega do JetStream é do q
 QUEUE_LIMIT = 2000  # mensagens esperando uma UI lenta; acima disso, a conexão cai
 PULSE = "campsverso.live.kernel.v1"
 GUARD_PULSE = "campsverso.live.budget.v1"
+LINE_PULSE = "campsverso.live.phone.v1"
 COMMAND_REJECTED = "campsverso.world.command.rejected.v1"
 WORKSHOP = "campsverso.workshop."  # os fatos da oficina, que o jogador também vê (ADR-0089)
 # O recado do telefone (ADR-0098): `observer`, para nenhuma mente o ler, e na tela do gerente.
@@ -176,6 +179,8 @@ class GatewayService:
         self._live: Subscription | None = None
         self._guard_live: Subscription | None = None
         self._guard: dict[str, Any] | None = None  # o último sinal da guarda e quando chegou
+        self._line_live: Subscription | None = None
+        self._line: dict[str, Any] | None = None  # o último sinal da central do telefone
         self._pulse: dict[str, Any] | None = None  # o último pulso e quando chegou
         self._states = self._views()  # como ficou no último flush, por visão
         self._flusher: asyncio.Task[None] | None = None
@@ -219,6 +224,7 @@ class GatewayService:
             self._consumers.append(await self._bus.consume(pattern, durable, handler))
         self._live = await self._bus.subscribe(f"campsverso.{w}.live.kernel", self._on_pulse)
         self._guard_live = await self._bus.subscribe(f"campsverso.{w}.live.budget", self._on_guard)
+        self._line_live = await self._bus.subscribe(f"campsverso.{w}.live.phone", self._on_line)
         self._flusher = asyncio.create_task(self._flush_loop())
 
     async def stop(self) -> None:
@@ -229,10 +235,10 @@ class GatewayService:
         for consumer in self._consumers:
             await consumer.unsubscribe()
         self._consumers.clear()
-        for live in (self._live, self._guard_live):
+        for live in (self._live, self._guard_live, self._line_live):
             if live is not None:
                 await live.unsubscribe()
-        self._live = self._guard_live = None
+        self._live = self._guard_live = self._line_live = None
 
     async def caught_up(self) -> None:
         """Todos os streams entregues até agora já estão na projeção (para testes e para subir)."""
@@ -293,6 +299,26 @@ class GatewayService:
                 state[key] = message[key]
         if message.get("stopped"):  # o freio das mentes, o `/parar` do telefone (o M29)
             state["stopped"] = True
+        return state
+
+    async def _on_line(self, _: str, message: Envelope) -> None:
+        """O sinal de vida da central do telefone (o M29): como o da guarda, só na memória. O
+        código de pareamento que ele traz não vai para o arquivo do gateway nem para o log."""
+        if message.get("type") != LINE_PULSE or not isinstance(message.get("paired"), bool):
+            return
+        self._line = {"message": dict(message), "at": self._clock.monotonic()}
+
+    def _line_state(self) -> dict[str, Any] | None:
+        """Se há telefone pareado e o código de agora; `alive` é falso depois de 3 sinais perdidos,
+        e aí o código sai da tela: sem a central, ninguém o confere."""
+        if self._line is None:
+            return None
+        message = cast(Mapping[str, Any], self._line["message"])
+        every = float(message.get("pulse_seconds") or 5.0)
+        alive = self._clock.monotonic() - self._line["at"] <= PULSES_TO_SILENCE * every
+        state: dict[str, Any] = {"alive": alive, "paired": bool(message["paired"])}
+        if alive and not state["paired"] and message.get("code") and message.get("expires_at"):
+            state["code"], state["expires_at"] = message["code"], message["expires_at"]
         return state
 
     def health(self) -> dict[str, Any]:
@@ -373,7 +399,9 @@ class GatewayService:
     def _views(self) -> dict[View, dict[str, Any]]:
         pulse = self._pulse_state()
         return {
-            "operator": observer_state(self.projection, pulse, self._guard_state()),
+            "operator": observer_state(
+                self.projection, pulse, self._guard_state(), self._line_state()
+            ),
             "player": player_state(self.projection, self._avatar, pulse),
         }
 

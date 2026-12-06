@@ -24,17 +24,23 @@
   dia, os fusíveis, as tentativas, o robô e a conversa de fora), e cada mensagem que sai ou chega, o
   `office.phone.sent.v1` ou o `office.phone.received.v1`, sem o texto. As travas do dia, de todos,
   vão ao `/estado`.
+- **Pareia pela tela** (o passo 7): o "Ligar o telefone" da tela do operador manda o
+  `cmd.ops.phone.pair.v1`, que a central lê com um consumidor durável, como a guarda lê os tetos.
+  Sem telefone pareado, ela gera o código de uma vez e o mostra só no sinal de vida dela
+  (`live.phone`, que nenhum stream guarda e só o gateway ouve), a cada `PULSE_SECONDS` e logo depois
+  de cada mudança. O código nunca vai ao registro nem a um fato.
 
 A central monta o mundo dos fatos `world` (a projeção comum, ADR-0050, guardada em `mundo.json`)
 só para o `/estado`, e nenhuma mente lê o que ela recebe: o que vem do celular entra no mundo pelo
 kernel, que confere como confere a tela.
 """
 
+import contextlib
 import json
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 from campsverso_contracts import CONTRACT_TYPES, subject
@@ -45,6 +51,7 @@ from campsverso_phone.pairing import Pairing, new_code
 from campsverso_phone.status import LineState, day_left, status_text
 from campsverso_ports import (
     BlobStore,
+    BusUnavailableError,
     Consumer,
     Envelope,
     EventBus,
@@ -80,6 +87,10 @@ GUARD_PULSE = "campsverso.live.budget.v1"
 LIMIT_REACHED = "campsverso.office.limit.reached.v1"
 SENT = "campsverso.office.phone.sent.v1"
 RECEIVED = "campsverso.office.phone.received.v1"
+PAIR = "campsverso.cmd.ops.phone.pair.v1"
+LINE_PULSE = "campsverso.live.phone.v1"
+PULSE_SECONDS = 5.0  # o sinal de vida da central, como o da guarda
+PAIR_FRESH = timedelta(minutes=1)  # o pedido de código mais velho que isto esperou a central subir
 LIMITS_KEY = "travas.json"  # as travas do dia, para o `/estado`
 STRANGER_EVERY = timedelta(minutes=10)  # a conversa de fora vira trava no máximo uma vez nisto
 ACTOR = "system/phone"
@@ -170,6 +181,7 @@ class PhoneCentral:
         self._cartridge = "office_campsverso"
         self._seq = 0
         self._consumer: Consumer | None = None
+        self._pair_consumer: Consumer | None = None
         self._guard_live: Subscription | None = None
         self.guard: dict[str, Any] | None = None  # o último sinal da guarda, para o `/estado`
         self.failure: Exception | None = None
@@ -185,17 +197,61 @@ class PhoneCentral:
     def paired(self) -> bool:
         return self._ledger.paired() is not None
 
-    def pairing_code(self) -> str | None:
-        """Sem telefone pareado, um código novo quando o anterior venceu, queimou ou nunca houve: a
-        raiz o grava num arquivo só do usuário, até a tela mostrá-lo (o passo 7). O código nunca
-        vai ao registro."""
+    async def _on_pair(self, batch: Sequence[tuple[str, Envelope]]) -> None:
+        """Os pedidos de código da tela. Como na guarda, um pedido estranho vira um erro no log, e
+        não uma queda; o sinal de vida vai logo atrás, para a tela não esperar o próximo."""
+        changed = False
+        for _, envelope in batch:
+            if envelope["type"] != PAIR:
+                continue
+            try:
+                changed = self.on_pair(envelope) or changed
+            except Exception as error:
+                self._telemetry.error("phone.pairing_failed", error=repr(error))
+        if changed:
+            await self.announce()
+
+    def on_pair(self, envelope: Envelope) -> bool:
+        """O "Ligar o telefone": sem telefone pareado, um código novo, ou o mesmo enquanto ele
+        vale. O pedido de mais de um minuto (o que esperou a central subir, ou a reentrega de um
+        velho) não faz nada. Devolve se a tela precisa de um sinal novo. O código nunca vai ao
+        registro."""
         now = self._clock.now()
-        if self._ledger.paired() is not None or self.pairing.live(now):
-            return None
-        code = self._codes()
-        until = self.pairing.offer(code, now)
+        sent = datetime.fromisoformat(str(envelope["time"]).replace("Z", "+00:00"))
+        if now - sent > PAIR_FRESH:
+            self._telemetry.info("phone.pairing_stale", sent=sent.isoformat())
+            return False
+        if self._ledger.paired() is not None:
+            self._telemetry.info("phone.pairing_paired")  # já pareado: a tela mostra "ligado"
+            return True
+        if self.pairing.live(now):
+            self._telemetry.info("phone.pairing_again")
+            return True
+        until = self.pairing.offer(self._codes(), now)
         self._telemetry.info("phone.pairing_offered", until=until.isoformat())
-        return code
+        return True
+
+    def line_pulse(self) -> dict[str, Any]:
+        """O sinal de vida da central (`live.phone.v1`): o pareamento e, enquanto vale, o código."""
+        now = self._clock.now()
+        paired = self._ledger.paired() is not None
+        message: dict[str, Any] = {
+            "type": LINE_PULSE,
+            "worldid": self._worldid,
+            "paired": paired,
+            "pulse_seconds": PULSE_SECONDS,
+            "sent_at": _stamp(now),
+        }
+        shown = None if paired else self.pairing.shown(now)
+        if shown is not None:
+            message["code"], message["expires_at"] = shown[0], _stamp(shown[1])
+        return message
+
+    async def announce(self) -> None:
+        """O sinal de vida, num assunto que nenhum stream guarda e só o gateway ouve. Perdê-lo não
+        perde nada: o próximo tenta de novo."""
+        with contextlib.suppress(BusUnavailableError):
+            await self._bus.announce(f"campsverso.{self._worldid}.live.phone", self.line_pulse())
 
     # ------------------------------------------------------------------ as mãos
 
@@ -222,6 +278,9 @@ class PhoneCentral:
         await self._limit_consumer.caught_up()
         self._limits_live = True
         self._guard_live = await self._bus.subscribe(f"campsverso.{w}.live.budget", self._on_guard)
+        self._pair_consumer = await self._bus.consume(
+            subject(PAIR, w), f"phone-{w}-pair", self._on_pair
+        )
 
     async def stop(self) -> None:
         if self._guard_live is not None:
@@ -232,6 +291,7 @@ class PhoneCentral:
             self._world_consumer,
             self._rejections,
             self._limit_consumer,
+            self._pair_consumer,
         ):
             if consumer is not None:
                 await consumer.unsubscribe()
@@ -701,6 +761,8 @@ class PhoneCentral:
                 self._ledger.pair(update.chat_id)
                 text = "Telefone ligado ao escritório. As mãos levantadas chegam aqui."
                 self._enqueue(f"pareou:{update.update_id}", "reply", text, now)
+            if claim in ("paired", "burned", "expired"):  # a tela troca o código pelo que houve
+                await self.announce()
             return
         self._telemetry.info("phone.stranger", kind=update.kind)
         if self._stranger_at is None or now - self._stranger_at >= STRANGER_EVERY:
@@ -859,3 +921,8 @@ class PhoneCentral:
         }
         self._seq += 1
         return envelope
+
+
+def _stamp(at: datetime) -> str:
+    """A hora de parede em UTC, com milissegundos, como o resto dos sinais de vida."""
+    return at.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")

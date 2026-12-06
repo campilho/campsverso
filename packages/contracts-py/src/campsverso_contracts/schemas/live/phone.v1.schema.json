@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://live/phone.v1",
+  "title": "LivePhoneV1",
+  "description": "O sinal de vida da central do telefone (o M29, ADR-0098, passo 7), como o da guarda (ADR-0080): se há um telefone pareado e, enquanto vale, o código de uma vez do \"Ligar o telefone\". Vai a cada pulse_seconds de tempo real, e logo depois de um pedido, de um pareamento ou de um código queimado, para campsverso.<mundo>.live.phone, que nenhum stream guarda e só o gateway ouve: o código não fica gravado em lugar nenhum.",
+  "x-message": "campsverso.live.phone.v1",
+  "x-producer": "phone",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "worldid",
+    "paired",
+    "pulse_seconds",
+    "sent_at"
+  ],
+  "properties": {
+    "type": {
+      "const": "campsverso.live.phone.v1"
+    },
+    "worldid": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "paired": {
+      "type": "boolean",
+      "description": "Um telefone já está pareado: só a conversa dele é ouvida, e a central não dá código."
+    },
+    "code": {
+      "type": "string",
+      "pattern": "^[A-HJ-NP-Z2-9]{8}$",
+      "description": "O código de uma vez, sem 0, O, 1 e I, enquanto vale e ninguém pareou. O usuário o manda ao bot com /start."
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Até quando o código vale (10 minutos depois do pedido); vem junto com ele."
+    },
+    "pulse_seconds": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "O intervalo entre sinais; quem escuta usa para saber quando a central ficou sem sinal."
+    },
+    "sent_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Relógio de parede de quem mandou."
+    }
+  }
+}
