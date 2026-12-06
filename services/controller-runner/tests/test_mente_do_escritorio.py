@@ -25,6 +25,7 @@ from campsverso_controller_runner.workshop import WorkshopSession
 from campsverso_mind import Memory, MemorySettings, Mind
 from campsverso_office_mind import hand_tool as office_hand_tool
 from campsverso_ports import (
+    ComputerError,
     Episode,
     HandsJob,
     HandsResult,
@@ -669,6 +670,57 @@ class FakeHands:
         (space.root / "ola.py").write_text("print('olá')\n")
         await world.step(HandsStep("Write", "Write: ola.py", True, 12, "ola.py"))
         return HandsResult(True, f"Escrevi o ola.py pelo {self.harness}.", 3, 1, "pronto", 0.42)
+
+
+class DownHands(FakeHands):
+    """Mãos num computador que está fora do ar nas primeiras vezes (o Colima desligado)."""
+
+    def __init__(self, failures: int) -> None:
+        super().__init__()
+        self.failures = failures
+
+    async def run(self, space: Workspace, job: HandsJob, world: HandsWorld) -> HandsResult:
+        if self.failures > 0:
+            self.failures -= 1
+            raise ComputerError("docker network create: failed to connect to the docker API")
+        return await super().run(space, job, world)
+
+
+def _minute(minutes: int) -> dict[str, Any]:
+    snapshot = _snapshot(chosen={"maos": "claude_code"})
+    clock = snapshot["view"]["clock"]
+    clock["sim_time"] = f"2026-11-16T10:{minutes:02d}:00-03:00"
+    return snapshot
+
+
+async def test_o_computador_fora_do_ar_nao_vira_falha_e_o_dev_tenta_de_novo(
+    repo: Path, tmp_path: Path
+) -> None:
+    """ADR-0100, decisão 5: o erro do computador não marca o pedido como falho. O dev diz uma vez
+    na conversa e tenta de novo depois de 2 e de 5 minutos do mundo; quando o computador volta, a
+    sessão anda como sempre."""
+    hands = DownHands(failures=2)
+    mind, _, _ = _mind(Scripted(), repo, tmp_path, background=False, hands={"claude_code": hands})
+    said = await mind.decide(_minute(0))
+    assert said is not None
+    assert said["action"] == "say"
+    assert said["params"]["text"].startswith("Não consegui abrir o meu computador para o pedido 1")
+    assert mind.failed == set()
+    early = await mind.decide(_minute(1))  # dentro da espera: a rotina, sem sessão nova
+    assert early is not None
+    assert early["action"] == "work"
+    assert mind.sessions == 1
+    quiet = await mind.decide(_minute(2))  # a segunda falha só espera, sem outra fala
+    assert quiet is not None
+    assert quiet["action"] == "wait"
+    assert mind.sessions == 2
+    # A espera agora é de 5 minutos.
+    assert (await mind.decide(_minute(6)) or {})["action"] == "work"
+    deliver = await mind.decide(_minute(7))
+    assert deliver is not None
+    assert deliver["action"] == "deliver"
+    assert mind.sessions == 3
+    assert mind.failed == set()
 
 
 async def test_o_pedido_escolhe_as_maos_e_o_modelo(repo: Path, tmp_path: Path) -> None:

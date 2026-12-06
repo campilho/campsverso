@@ -58,6 +58,7 @@ from campsverso_controller_runner.runner import Controller
 from campsverso_controller_runner.workshop import WorkshopSession
 from campsverso_mind import Clock, Memory, Mind
 from campsverso_ports import (
+    ComputerError,
     Effort,
     Hands,
     HandsJob,
@@ -100,6 +101,10 @@ REPLIES_PER_HOUR = 20  # o fusível da conversa: as respostas do modelo numa hor
 LIMIT_REACHED = "campsverso.office.limit.reached.v1"
 REPLY_PAUSE_SECONDS = 600  # depois de uma falha do modelo na conversa, a rotina responde
 REVIEW_WAIT_SECONDS = 120.0  # quanto a sessão de um pedido espera a revisão da manhã acabar
+# O computador do dev fora do ar (ADR-0100, decisão 5): o pedido não vira falha, e o dev tenta de
+# novo depois de tantos minutos do mundo, e daí a cada 15. Só no expediente, porque só nele a rotina
+# trabalha no pedido. O alarme no telefone vem do supervisor, que confere o motor do Docker.
+COMPUTER_RETRY_MINUTES = (2, 5, 10, 15)
 
 
 def _me(view: Mapping[str, Any]) -> str:
@@ -339,6 +344,8 @@ class OfficeMind:
         self._working_on: str | None = None
         self._stop = False
         self.failed: set[str] = set()  # pedidos cuja sessão não chegou ao pronto
+        # Os pedidos à espera do computador: quantas vezes ele falhou e até quando o dev espera.
+        self._computer_down: dict[str, tuple[int, datetime | None]] = {}
         # A mão (o M29): a recusa do kernel, que vai à próxima sessão do pedido, e as mãos vencidas
         # sem plano já tratadas.
         self._refused: dict[str, str] = {}
@@ -456,6 +463,7 @@ class OfficeMind:
             and ticket is not None
             and ticket_id is not None
             and ticket_id not in self.failed
+            and not self._waiting_computer(ticket_id, view)
         ):
             if ticket_id == self._asked:  # a mão a caminho do kernel: nada de sessão nova
                 return {"action": "wait", "params": {"seconds": 5}, "intent": "esperar a mão subir"}
@@ -642,13 +650,39 @@ class OfficeMind:
                 if raised is not None
                 else await self._outcome(space, result, number)
             )
+        except ComputerError as error:  # o computador fora do ar: espera, sem desistir do pedido
+            self._warn("mind.computer_down", ticket=ticket_id, error=repr(error)[:300])
+            return self._computer_failed(ticket_id, number)
         except Exception as error:  # a oficina caiu: o dev diz, e o pedido fica em fazendo
             self._warn("mind.session_failed", ticket=ticket_id, error=repr(error))
             outcome = _say(f"Não consegui trabalhar no pedido {number}: a oficina falhou.")
+        self._computer_down.pop(ticket_id, None)
         self._remember_session(ticket_id, number, outcome, steps, tests, harness, model, cost)
         if outcome.get("action") not in ("deliver", "raise_hand"):
             self.failed.add(ticket_id)
         return dict(outcome)
+
+    def _waiting_computer(self, ticket_id: str, view: Mapping[str, Any]) -> bool:
+        """Se o pedido espera o computador voltar (ADR-0100, decisão 5)."""
+        down = self._computer_down.get(ticket_id)
+        now = _sim_now(view)
+        return down is not None and down[1] is not None and now is not None and now < down[1]
+
+    def _computer_failed(self, ticket_id: str, number: object) -> dict[str, Any]:
+        """O computador não ligou: a próxima tentativa fica para depois da espera, e o dev diz uma
+        vez na conversa; nas outras, só espera."""
+        tries, _ = self._computer_down.get(ticket_id, (0, None))
+        minutes = COMPUTER_RETRY_MINUTES[min(tries, len(COMPUTER_RETRY_MINUTES) - 1)]
+        now = None if self._view is None else _sim_now(self._view)
+        until = None if now is None else now + timedelta(minutes=minutes)
+        self._computer_down[ticket_id] = (tries + 1, until)
+        if tries == 0:
+            return _say(
+                f"Não consegui abrir o meu computador para o pedido {number}: ele está fora do"
+                " ar. Tento de novo daqui a pouco."
+            )
+        intent = f"esperar o computador voltar (pedido {number}, tentativa {tries + 1})"
+        return {"action": "wait", "params": {"seconds": 5}, "intent": intent}
 
     def _plain_opening(self, ticket: Mapping[str, Any]) -> str:
         """A abertura sem o briefing: a memória, se ligada, e o pedido."""
