@@ -59,7 +59,7 @@ import { SystemMessages } from "./retro/messages.ts";
 import { Minimap } from "./retro/minimap.ts";
 import { chipsOf, clockView, lightOf, versionLine } from "./retro/model.ts";
 import { systemOf } from "./retro/system.ts";
-import { linesOf, peopleOf } from "./retro/talk.ts";
+import { linesOf, peopleOf, TalkLog } from "./retro/talk.ts";
 import { ghostsOf } from "./retro/tickets.ts";
 import { parseTiledMap, tileAt as terrainAt, type TileGrid } from "./tiled.ts";
 import { devDesks, screenAt } from "./workshop.ts";
@@ -597,7 +597,13 @@ store.onChange(() => {
   }
 });
 
+// A conversa à parte da linha do tempo (o M29, o passo 7b): a pergunta do dev não some com os
+// passos e os andares que chegam depois dela.
+const talkLog = new TalkLog();
+store.onWelcome((events) => talkLog.reset(events));
+
 store.onEvents((events) => {
+  talkLog.add(events);
   for (const event of events) {
     const data = event.data as Record<string, unknown> | undefined;
     if (event.type === TICKET_CREATED && data?.author === avatarId() && typeof data.title === "string") {
@@ -1252,11 +1258,11 @@ function frame(now: number): void {
         board.render({ state, tickets: ticketsOf(state), ghosts: ghostsOf(queue.list, state, avatarId()) });
         clipboard.update(clipboardContext(state));
         devScreen.update(state, shownTick);
-        const lines = linesOf(store.timeline, state, avatarId(), state.session?.labels ?? []);
+        const lines = linesOf(talkLog, state, avatarId(), state.session?.labels ?? []);
         talkCount = lines.filter((line) => line.kind === "speech").length;
         const manager = run === null && store.status === "open" && inControl(state, avatarId());
         talk.render({ manager, lines, people: peopleOf(state, avatarId()) });
-        const notes = notesOf(store.timeline, state, readNotes()?.set ?? new Set<string>());
+        const notes = notesOf(talkLog.events, state, readNotes()?.set ?? new Set<string>());
         raised.render({ state, hands: openHands(state), manager, notes });
       }
       panel?.render(state, avatarId(), store.welcome?.commands ?? [], store.timeline, store.lastReply);

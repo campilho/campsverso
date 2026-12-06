@@ -77,6 +77,25 @@ describe("merge patch (RFC 7386)", () => {
     expect(store.timeline).toHaveLength(1000);
   });
 
+  it("a chegada passa todos os eventos a quem guarda à parte, além do limite da linha do tempo (o passo 7b)", () => {
+    const store = new Store();
+    const heard: number[] = [];
+    store.onWelcome((events) => heard.push(events.length));
+    const welcome: Parameters<Store["applyWelcome"]>[0] = {
+      type: "campsverso.realtime.welcome.v1",
+      worldid: "w",
+      view: "player",
+      avatar_id: "camps",
+      commands: [],
+      state: state(),
+      events: Array.from({ length: 1200 }, () => event("campsverso.world.x.v1", "world", {})),
+    };
+    store.applyWelcome(welcome);
+    store.applyWelcome({ ...welcome, events: [] }); // a conexão que volta recomeça
+    expect(heard).toEqual([1200, 0]);
+    expect(store.timeline).toHaveLength(0);
+  });
+
   it("a loja aplica o patch e conta os welcomes", () => {
     const store = new Store();
     store.applyWelcome({

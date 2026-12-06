@@ -22,6 +22,7 @@ import {
   personTag,
   splitMentions,
   suggestionsOf,
+  TalkLog,
 } from "./retro/talk.ts";
 import {
   EMPTY_DRAFT,
@@ -594,12 +595,38 @@ describe("a conversa (§3.5)", () => {
       at("campsverso.office.hand.expired.v1", { ...hand, hand_id: "mao-002", number: 2, outcome: "fallback" }, 16260, "h3"),
       at("campsverso.office.hand.expired.v1", { ...hand, hand_id: "mao-003", number: 3, outcome: "dropped" }, 16290, "h4"),
     ];
-    expect(linesOf(timeline, room, "gerente", labels).map((l) => (l.kind === "system" ? l.text : ""))).toEqual([
-      "Camps levantou a mão no pedido 1: Um por dia ou um só?",
-      "Gerente respondeu a mão do pedido 1: um só",
-      "A mão do pedido 1 venceu: o Camps segue pelo que escreveu",
-      "A mão do pedido 1 venceu: o Camps larga o pedido",
+    // A pergunta e a resposta são falas (o passo 7b): a do dev com a marca da mão, e a do gerente,
+    // pelo telefone, como o recado. A mão vencida segue do sistema.
+    const phoned = at("campsverso.office.hand.answered.v1", { ...hand, by: "gerente", channel: "phone", answer: "Amanhã" }, 16240, "h5");
+    expect(linesOf([...timeline.slice(0, 2), phoned, ...timeline.slice(2)], room, "gerente", labels)).toEqual([
+      { kind: "speech", id: "h1", who: "camps", name: "Camps", text: "Um por dia ou um só?", mine: false, time: "09:00", hand: 1 },
+      { kind: "speech", id: "h2", who: "gerente", name: "Gerente", text: "um só", mine: true, time: "09:01" },
+      { kind: "speech", id: "h5", who: "gerente", name: "Gerente (telefone)", text: "Amanhã", mine: true, time: "09:01" },
+      { kind: "system", id: "h3", text: "A mão do pedido 1 venceu: o Camps segue pelo que escreveu", time: "09:02" },
+      { kind: "system", id: "h4", text: "A mão do pedido 1 venceu: o Camps larga o pedido", time: "09:03" },
     ]);
+  });
+
+  it("guarda a conversa à parte da linha do tempo: a pergunta não some com os passos e os andares (o passo 7b)", () => {
+    const at = (type: string, data: Record<string, unknown>, id: string): EnvelopeV1 =>
+      ({ id, type, data, tick: 16200, visibility: "world" }) as unknown as EnvelopeV1;
+    const hand = { hand_id: "mao-001", number: 1, avatar_id: "camps", ticket_id: "pedido-001", ticket_number: 1 };
+    const raised = at("campsverso.office.hand.raised.v1", { ...hand, question: "Hoje ou amanhã?" }, "q1");
+    const moves = Array.from({ length: 50 }, (_, i) => at("campsverso.world.entity.moved.v1", { entity_id: "camps" }, `m${String(i)}`));
+    const step = (id: string, tool: string, ticket: string): EnvelopeV1 =>
+      at("campsverso.workshop.step.v2", { avatar_id: "camps", ticket_id: ticket, tool, summary: `${tool}: x`, ok: true }, id);
+    const log = new TalkLog(3);
+    log.reset([raised, ...moves]);
+    log.add([step("s1", "Edit", "pedido-001"), step("s2", "Edit", "pedido-001"), step("s3", "rodar_testes", "pedido-001")]);
+    // Só os fatos que viram linha: a pergunta, o começo da sessão e os testes; não o Edit do meio.
+    expect(log.events.map((e) => e.id)).toEqual(["q1", "s1", "s3"]);
+    expect([...log.starts]).toEqual(["s1"]);
+    log.add([step("s4", "Edit", "pedido-002"), step("s4", "Edit", "pedido-002")]); // o outro pedido; e o repetido, uma vez
+    expect(log.events.map((e) => e.id)).toEqual(["s1", "s3", "s4"]); // no limite, sai a mais velha
+    expect([...log.starts]).toEqual(["s1", "s4"]);
+    log.reset([raised]); // a chegada recomeça
+    expect(log.events.map((e) => e.id)).toEqual(["q1"]);
+    expect(log.starts.size).toBe(0);
   });
 
   it("conta os marcos da sessão do dev: o começo, os testes e o fim, e não cada passo (ADR-0089)", () => {

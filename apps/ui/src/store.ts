@@ -36,6 +36,7 @@ export class Store {
   private readonly now: () => number;
   private readonly listeners = new Set<() => void>();
   private readonly eventListeners = new Set<(events: readonly EnvelopeV1[]) => void>();
+  private readonly welcomeListeners = new Set<(events: readonly EnvelopeV1[]) => void>();
 
   constructor(now: () => number = Date.now) {
     this.now = now;
@@ -48,6 +49,11 @@ export class Store {
   /** Os eventos novos de cada update, na ordem (os do welcome são histórico e não entram). */
   onEvents(listener: (events: readonly EnvelopeV1[]) => void): void {
     this.eventListeners.add(listener);
+  }
+
+  /** Os eventos de cada welcome, todos: o que a tela guarda à parte recomeça deles (a conversa). */
+  onWelcome(listener: (events: readonly EnvelopeV1[]) => void): void {
+    this.welcomeListeners.add(listener);
   }
 
   private changed(): void {
@@ -85,6 +91,9 @@ export class Store {
     this.state = message.state;
     this.welcomes += 1;
     this.timeline = message.events.slice(-TIMELINE_LIMIT);
+    for (const listener of this.welcomeListeners) {
+      listener(message.events);
+    }
     this.changed();
   }
 

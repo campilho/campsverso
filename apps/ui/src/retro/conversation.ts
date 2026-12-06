@@ -157,11 +157,14 @@ export class RetroTalk {
       { className: "retro-bubble" },
       ...splitMentions(line.text).map((part) => (part.mention ? el("span", { className: "retro-mention" }, part.text) : part.text)),
     );
-    const meta = el("div", { className: "retro-say-meta" }, line.time === "" ? line.name : `${line.name} · ${line.time}`);
+    // A pergunta da mão (o M29, o passo 7b): a marca e o pedido, e a cor do cartão da fila.
+    const name = line.hand === undefined ? line.name : `${line.name} · ✋ pedido ${String(line.hand)}`;
+    const meta = el("div", { className: "retro-say-meta" }, line.time === "" ? name : `${name} · ${line.time}`);
+    const kind = `retro-say${line.mine ? " mine" : ""}${line.hand === undefined ? "" : " hand"}`;
     if (line.mine) {
-      return el("div", { className: "retro-say mine" }, el("div", { className: "retro-say-body" }, bubble, meta));
+      return el("div", { className: kind }, el("div", { className: "retro-say-body" }, bubble, meta));
     }
-    return el("div", { className: "retro-say" }, this.face(line.who, line.name), el("div", { className: "retro-say-body" }, bubble, meta));
+    return el("div", { className: kind }, this.face(line.who, line.name), el("div", { className: "retro-say-body" }, bubble, meta));
   }
 
   private submit(): void {

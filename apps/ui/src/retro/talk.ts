@@ -24,6 +24,8 @@ const LIGHT = "campsverso.office.light.switched.v1";
 // A mão levantada: quem levantou é o dev do fato, e não um `by`.
 const HAND = /^campsverso\.office\.hand\.[a-z_]+\.v\d+$/;
 const HAND_RAISED = "campsverso.office.hand.raised.v1";
+// A pergunta e a resposta da mão viram falas (o M29, o passo 7b); a mão vencida segue do sistema.
+const HAND_ANSWERED = "campsverso.office.hand.answered.v1";
 // A visita pelo telefone (o M29, o passo 5): a que acaba sem o `/fechar` não tem quem a fechou.
 const VISIT_CLOSED = "campsverso.office.visit.closed.v1";
 
@@ -160,9 +162,19 @@ export function splitMentions(text: string): { readonly text: string; readonly m
   return parts;
 }
 
-/** Uma linha do registro: uma fala, ou um fato do quadro, do PR ou da bancada. */
+/** Uma linha do registro: uma fala, ou um fato do quadro, do PR ou da bancada. A pergunta da mão
+ * é uma fala do dev com o número do pedido (`hand`), para a tela a marcar. */
 export type TalkLine =
-  | { readonly kind: "speech"; readonly id: string; readonly who: string; readonly name: string; readonly text: string; readonly mine: boolean; readonly time: string }
+  | {
+      readonly kind: "speech";
+      readonly id: string;
+      readonly who: string;
+      readonly name: string;
+      readonly text: string;
+      readonly mine: boolean;
+      readonly time: string;
+      readonly hand?: number;
+    }
   | { readonly kind: "system"; readonly id: string; readonly text: string; readonly time: string };
 
 function nameOf(state: ObserverState, id: unknown): string | undefined {
@@ -188,23 +200,88 @@ function ticketNumber(state: ObserverState, ticketId: unknown): string {
   return digits === undefined ? String(ticketId) : String(Number(digits));
 }
 
-/** Os passos que abrem uma sessão: o primeiro de um pedido, para cada dev, na ordem dos fatos. */
-function sessionStarts(timeline: readonly EnvelopeV1[]): Set<string> {
-  const open = new Map<string, unknown>();
-  const starts = new Set<string>();
-  for (const event of timeline) {
-    const data = event.data as Record<string, unknown>;
-    if (typeof data.avatar_id !== "string") {
-      continue;
-    }
-    if (event.type === STEP && open.get(data.avatar_id) !== data.ticket_id) {
-      starts.add(event.id);
-      open.set(data.avatar_id, data.ticket_id);
-    } else if (event.type === FINISHED) {
-      open.delete(data.avatar_id);
-    }
+/** Quantos fatos da conversa a tela guarda, à parte da linha do tempo. */
+export const TALK_LIMIT = 400;
+
+function testStep(data: Record<string, unknown>): boolean {
+  return data.tool === "rodar_testes" || (data.tool === "Bash" && typeof data.summary === "string" && TESTS.test(data.summary));
+}
+
+/** A conversa à parte da linha do tempo (o M29, o passo 7b): só os fatos que viram linha, até
+ * `limit`. A linha do tempo leva os passos, os andares e o resto, e a pergunta do dev sumia dela
+ * com os fatos novos. Os passos da oficina entram só como marcos: o primeiro de uma sessão (o
+ * primeiro de um pedido, para cada dev, na ordem dos fatos) e os testes. */
+export class TalkLog {
+  private kept: EnvelopeV1[] = [];
+  private readonly ids = new Set<string>();
+  private readonly open = new Map<string, unknown>();
+  private readonly firsts = new Set<string>();
+  private readonly limit: number;
+
+  constructor(limit = TALK_LIMIT) {
+    this.limit = limit;
   }
-  return starts;
+
+  /** Uma conversa montada de uma lista de fatos de uma vez, sem limite: a dos testes. */
+  static of(events: readonly EnvelopeV1[]): TalkLog {
+    return new TalkLog(Number.POSITIVE_INFINITY).add(events);
+  }
+
+  get events(): readonly EnvelopeV1[] {
+    return this.kept;
+  }
+
+  /** Os passos que abrem uma sessão. */
+  get starts(): ReadonlySet<string> {
+    return this.firsts;
+  }
+
+  /** A chegada (o welcome): a conversa recomeça dos fatos que o gateway mandou. */
+  reset(events: readonly EnvelopeV1[]): this {
+    this.kept = [];
+    this.ids.clear();
+    this.open.clear();
+    this.firsts.clear();
+    return this.add(events);
+  }
+
+  add(events: readonly EnvelopeV1[]): this {
+    for (const event of events) {
+      if (!this.ids.has(event.id) && this.keeps(event)) {
+        this.kept.push(event);
+        this.ids.add(event.id);
+      }
+    }
+    if (this.kept.length > this.limit) {
+      for (const event of this.kept.splice(0, this.kept.length - this.limit)) {
+        this.ids.delete(event.id);
+        this.firsts.delete(event.id);
+      }
+    }
+    return this;
+  }
+
+  private keeps(event: EnvelopeV1): boolean {
+    const data = event.data as Record<string, unknown>;
+    if (event.type === STEP) {
+      if (typeof data.avatar_id !== "string") {
+        return false;
+      }
+      if (this.open.get(data.avatar_id) !== data.ticket_id) {
+        this.open.set(data.avatar_id, data.ticket_id);
+        this.firsts.add(event.id);
+        return true;
+      }
+      return testStep(data);
+    }
+    if (event.type === FINISHED) {
+      if (typeof data.avatar_id === "string") {
+        this.open.delete(data.avatar_id);
+      }
+      return true;
+    }
+    return event.type === SPOKE || event.type === NOTED || event.type === ROBOT_CALLED || SYSTEM.test(event.type);
+  }
 }
 
 function money(value: unknown): string | undefined {
@@ -223,7 +300,8 @@ function stepLine(state: ObserverState, data: Record<string, unknown>, first: bo
   if (data.tool === "rodar_testes") {
     return `${who} rodou os testes: ${summary.split(": ").slice(1).join(": ") || (data.ok === true ? "passaram" : "falharam")}`;
   }
-  if (data.tool === "Bash" && TESTS.test(summary)) {
+  if (testStep(data)) {
+    // O Bash que roda os testes diz só se passaram ou falharam.
     return `${who} rodou os testes: ${data.ok === true ? "passaram" : "falharam"}`;
   }
   return undefined;
@@ -245,14 +323,16 @@ function finishedLine(state: ObserverState, data: Record<string, unknown>): stri
 
 /** As últimas `limit` linhas da conversa, da mais antiga para a mais nova. */
 export function linesOf(
-  timeline: readonly EnvelopeV1[],
+  talk: TalkLog | readonly EnvelopeV1[],
   state: ObserverState,
   me: string,
   labels: readonly EventLabel[],
   limit = 80,
 ): TalkLine[] {
   const lines: TalkLine[] = [];
-  const starts = sessionStarts(timeline);
+  const log = talk instanceof TalkLog ? talk : TalkLog.of(talk);
+  const timeline = log.events;
+  const starts = log.starts;
   for (let i = timeline.length - 1; i >= 0 && lines.length < limit; i--) {
     const event = timeline[i];
     if (event === undefined) {
@@ -273,6 +353,15 @@ export function linesOf(
         mine: data.avatar_id === me,
         time,
       });
+    } else if (event.type === HAND_RAISED && typeof data.avatar_id === "string" && typeof data.question === "string") {
+      // A pergunta do dev, como ele a escreveu, com a marca da mão e o pedido.
+      const hand = typeof data.ticket_number === "number" ? data.ticket_number : 0;
+      const name = nameOf(state, data.avatar_id) ?? data.avatar_id;
+      lines.push({ kind: "speech", id: event.id, who: data.avatar_id, name, text: data.question, mine: data.avatar_id === me, time, hand });
+    } else if (event.type === HAND_ANSWERED && typeof data.by === "string" && typeof data.answer === "string") {
+      // A resposta é a fala de quem leva o gerente: pelo telefone, marcada como o recado.
+      const name = data.channel === "phone" ? phoneName(state, data.by) : (nameOf(state, data.by) ?? data.by);
+      lines.push({ kind: "speech", id: event.id, who: data.by, name, text: data.answer, mine: data.by === me, time });
     } else if (event.type === STEP) {
       const text = stepLine(state, data, starts.has(event.id));
       if (text !== undefined) {
@@ -291,7 +380,7 @@ export function linesOf(
         // A luz que o temporizador do prédio acende ou apaga não tem quem (ADR-0088); a mão vencida
         // também não, e a frase começa por ela: "A mão do pedido 2 venceu".
         const ended = event.type === VISIT_CLOSED && data.reason !== "fechado";
-        const who = ended ? undefined : (data.by ?? data.author ?? (event.type === HAND_RAISED ? data.avatar_id : undefined));
+        const who = ended ? undefined : (data.by ?? data.author);
         const actor = nameOf(state, who) ?? (event.type === LIGHT ? "O temporizador" : undefined);
         const alone = HAND.test(event.type) || ended ? text.charAt(0).toUpperCase() + text.slice(1) : text;
         lines.push({ kind: "system", id: event.id, text: actor === undefined ? alone : `${actor} ${text}`, time });
