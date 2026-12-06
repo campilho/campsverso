@@ -1,8 +1,89 @@
-# Pedido de tela: o Oráculo
+# Pedido de tela: o FOS 9000 (antes, o Oráculo)
 
 Pedido do usuário em 06/12: a sala e a tela do Oráculo, a memória da empresa dona do escritório. Entra na v0.5 ou depois; nada daqui vale para a v0.4.
 
-O desenho está na página 15 do canvas, com 32 quadros e os prints em [oraculo/](oraculo/). A arte nova está no motor, em [oraculo/escritorio-arte-oraculo.html](oraculo/escritorio-arte-oraculo.html), separado do motor de hoje.
+O desenho está na página 15 do canvas, com 31 quadros e os prints em [oraculo/](oraculo/). A arte nova está no motor, em [oraculo/escritorio-arte-oraculo.html](oraculo/escritorio-arte-oraculo.html), separado do motor de hoje.
+
+## A revisão de 06/12: FOS 9000 (vale sobre o resto)
+
+O usuário escolheu o B, o mainframe, e revisou a tela. **Onde esta seção e o resto do briefing discordarem, vale esta seção.** O desenho está na página 16 do canvas, com 31 quadros e os prints em [fos9000/](fos9000/). A página 15 fica como o registro das três opções.
+
+### O nome
+
+- **FOS 9000:** a lenda diz que o HAL 9000 é o IBM com cada letra um passo atrás. O FOS é o GPT do mesmo jeito: G vira F, P vira O, T vira S. E "fós" lembra o fósforo do olho dele.
+- **As candidatas que ficaram de fora:**
+
+  | Conta | Nome | Por que não |
+  |---|---|---|
+  | GPT + 1 | HQU 9000 | difícil de falar |
+  | LLM − 1 | KKL 9000 | parece sigla de outra coisa |
+  | LLM + 1 | MMN 9000 | idem |
+  | AWS + 1 | BXT 9000 | sem som |
+  | Opus − 1 | NOTR 9000 | parece "noturno", mas não diz nada |
+  | Claude − 1 | BKZTCD 9000 | comprido demais: o truque só funciona com 3 letras |
+
+- **"Oráculo" sai das telas.** O nome continua numa variável (`NOME` nos geradores).
+
+### A presença
+
+Só o B: a sala de 4 × 4 e a de 6 × 5, os oito estados, o retrato, o selo no mapa e o dev consultando. A arte é a mesma da página 15; nada mudou no motor.
+
+### A tela, mais simples
+
+- **Duas partes, não três:**
+  - à esquerda, o retrato, o estado e o menu;
+  - à direita, a seção, na largura toda;
+  - a coluna da ficha saiu de todas as telas.
+- **A ficha abre num modal,** com os dados: o resumo, a origem, a validade, as versões e onde foi citada.
+- **Um arquivo não se mostra na tela:**
+  - PDF, imagem, docx e pptx têm só o botão "Abrir", que baixa e abre no navegador ou no aplicativo do computador;
+  - uma regra da casa, que é texto, mostra o texto.
+- **A resposta é um cartão limpo,** com as fontes:
+  - o papel de impressora matricial saiu;
+  - a escrita à mão também saiu;
+  - o fósforo fica só no retrato.
+- **O menu, nesta ordem:** Revisão, Perguntar, Acervo, Ensinar, Rotinas, Registro e Estado.
+  - **Revisão** (antes, a Bandeja) é o primeiro item, com o contador e o destaque lilás.
+  - **Carregar** (antes, Entregar) foi para dentro do Acervo, em duas alternativas:
+    - A: um painel no alto do acervo, com a fila;
+    - B: soltar em qualquer lugar do acervo, com o progresso num cartão no canto;
+    - nas duas, os casos difíceis vão para a Revisão.
+  - **Acervo** mantém as gavetas e a lista, com o botão para trocar, e ganha o botão Carregar.
+  - **Rotinas** fica no menu, com "em breve": só o relógio de ponto. Pede requisitos próprios, em outro dia.
+- **O que continua:**
+  - os lotes (arquivar e descartar);
+  - o vazio, carregando e sem o modelo;
+  - o acesso, o atalho na tela principal e a entrada na casa;
+  - o tablet, e o celular (a Revisão e perguntar).
+- **O que saiu:** o outro caminho, a tela toda em fósforo roxo (difícil de ler).
+
+### Os quadros da página 16
+
+| Print | O quê |
+|---|---|
+| `00-nome` | o nome: o HAL e o FOS, o olho e as candidatas |
+| `01` a `04` | a sala, os estados e o retrato, o mapa com o selo e o dev consultando |
+| `10-a-tela` | a estrutura, o menu e quem pode o quê |
+| `11` e `12` | a Revisão e corrigir antes de aprovar |
+| `13` e `14` | perguntar e os casos |
+| `15` a `18` | o acervo em lista e em gavetas; a ficha de um arquivo e a de uma regra, num modal |
+| `19` e `20` | Carregar, alternativas A e B |
+| `21` a `24` | ensinar, as rotinas (em breve), o registro e o estado |
+| `25` e `26` | o lote: a conferência e descartar |
+| `27` a `29` | o vazio, carregando e sem o modelo |
+| `30` a `32` | o acesso, o atalho e a entrada na casa |
+| `33` e `34` | o tablet e o celular |
+| `35-em-aberto` | o que ficou para decidir |
+
+### Em aberto, agora
+
+- **Carregar:** a alternativa A ou a B?
+- **As rotinas:** ficam para um marco próprio, com os requisitos (quem aprova, o teto, o expediente e os feriados).
+- **Abrir um arquivo:** se um dia a ficha mostrar o conteúdo, para quais tipos?
+- **Os arquivos:** em `data/fos9000/`, com o backup do escritório.
+- **As perguntas de baixo:** o nome responde a 1; a 9 vale para Carregar.
+
+O que segue é o briefing da página 15, com o nome antigo.
 
 ## O pedido do usuário
 
@@ -94,7 +175,6 @@ Em `09c-oraculo.js`, com as folhas em [oraculo/folhas-novas/](oraculo/folhas-nov
 
 - **A estrutura:** à esquerda, o retrato animado com o estado, as seções e os contadores; no meio, a seção aberta; à direita, a ficha do item escolhido.
 - **As fontes:** Pixelify nos títulos e nos botões, Inter no texto, VT323 no fósforo, Patrick Hand só no que o gerente escreve à mão.
-- **O outro caminho:** um quadro mostra a mesma tela toda em fósforo, como um terminal. A recomendação é o papel: o fósforo fica para a voz dele.
 
 ### As seções
 
@@ -157,7 +237,7 @@ Em `09c-oraculo.js`, com as folhas em [oraculo/folhas-novas/](oraculo/folhas-nov
 | `03` a `05` | as salas A, B e C: 4 × 4 e 6 × 5, de dia, com as luzes e no escuro, a 2× e a 1× |
 | `06` a `08` | os estados e os retratos de A, B e C |
 | `10-a-tela` | a estrutura e as metáforas |
-| `11` a `13` | perguntar, os casos e o outro caminho |
+| `11` e `12` | perguntar e os casos (o `13`, o outro caminho, saiu em 06/12) |
 | `14` a `21` | o acervo (gavetas e lista), entregar, ensinar, a bandeja, as rotinas, o registro e o estado |
 | `22` e `23` | o lote: a conferência e descartar |
 | `24` a `26` | o vazio, carregando e sem o modelo |

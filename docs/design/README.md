@@ -334,15 +334,16 @@ Duas propostas do Claude Design para o estúdio do podcast, guardadas para quand
 
 Os nomes dos agentes e do diretor nas imagens foram inventados pela ferramenta. O painel não é uma tela de jogo; vale pelo padrão de interação, que serve ao escritório antes do estúdio.
 
-## O Oráculo (06/12)
+## O FOS 9000, antes o Oráculo (06/12)
 
 O pedido de 06/12: a sala e a tela do Oráculo, a memória da empresa dona do escritório. Ele lê, responde e propõe; não decide, não apaga sozinho e não pesquisa na internet. Entra na v0.5 ou depois. O briefing é [briefing-oraculo.md](briefing-oraculo.md).
-- **A presença:** três opções na sala do editor de mapas, lado a lado: A, o androide atrás do balcão; B, o mainframe com o olho e a impressora; C, o arquivo vivo, com as gavetas e o tubo. A recomendação é o B.
+- **A escolha:** o B, o mainframe com o olho e a impressora.
+- **O nome:** FOS 9000. Como o HAL 9000 é o IBM com cada letra um passo atrás, o FOS é o GPT; e "fós" lembra o fósforo do olho.
 - **A cor:** o fósforo lilás, só dele (o verde é do dev; o âmbar, do aviso).
-- **As telas:** 32 quadros na página 15 do canvas, com os prints em [oraculo/](oraculo/):
-  - as três presenças, as salas (4 × 4 e 6 × 5, de dia e à noite), os estados e os retratos;
-  - o mapa geral com o selo e um dev consultando;
-  - a tela, no escritório de papel dos anos 80: perguntar, o acervo, entregar, ensinar, a bandeja, as rotinas, o registro e o estado;
-  - os lotes, o vazio, carregando, sem o modelo, o acesso, o atalho e a entrada na casa;
-  - o tablet, o celular, o outro caminho (tudo em fósforo) e o que ficou em aberto.
+- **A página 16 (vale sobre a 15):** 31 quadros, com os prints em [fos9000/](fos9000/):
+  - o nome, a sala, os estados, o mapa com o selo e o dev consultando;
+  - a tela mais simples: o menu e a seção, sem a coluna da ficha; a ficha num modal, e um arquivo só com "Abrir";
+  - a Revisão em primeiro, perguntar, o acervo em lista e em gavetas, Carregar dentro do acervo (alternativas A e B), ensinar, as rotinas (em breve), o registro e o estado;
+  - os lotes, o vazio, carregando, sem o modelo, o acesso, o atalho, a entrada na casa, o tablet, o celular e o que ficou em aberto.
+- **A página 15:** as três presenças (A, o androide; B, o mainframe; C, o arquivo vivo) e a primeira versão da tela, no escritório de papel dos anos 80. São 31 quadros, com os prints em [oraculo/](oraculo/). O outro caminho, a tela toda em fósforo roxo, saiu.
 - **A arte nova:** 9 folhas, em [oraculo/folhas-novas/](oraculo/folhas-novas/), no motor em [oraculo/escritorio-arte-oraculo.html](oraculo/escritorio-arte-oraculo.html). As 87 folhas de antes não mudaram nenhum pixel.
