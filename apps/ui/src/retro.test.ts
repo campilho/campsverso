@@ -9,7 +9,7 @@ import { summonsOf, type TicketView } from "./panels/office.ts";
 import type { Step } from "./queue.ts";
 import { chipsOf, clockView, lightOf, robotLine, summonShort, versionLine } from "./retro/model.ts";
 import { overHead } from "./progress.ts";
-import { handsLine, modelsFor } from "./retro/clipboard.ts";
+import { handsLine, modelsFor, paperPullRequest } from "./retro/clipboard.ts";
 import { BADGE_SAID, badgeText, fitCommand, screenView, stepCommand, terminalOf } from "./retro/devscreen.ts";
 import { prsText, systemOf } from "./retro/system.ts";
 import {
@@ -244,20 +244,21 @@ describe("o quadro de cortiça (§3.4)", () => {
     ticket(5, "a_fazer"),
   ];
 
-  it("conta os pedidos de cada aba; a do Arquivado só com um arquivado", () => {
+  it("conta os pedidos de cada aba, as quatro da parede; o arquivado não tem aba (6/dez)", () => {
     expect(tabsOf(tickets).map((t) => [t.label, t.count])).toEqual([
       ["A fazer", 2],
       ["Fazendo", 1],
       ["Entregue", 1],
       ["Aceito", 1],
     ]);
-    expect(tabsOf([...tickets, ticket(6, "arquivado")]).map((t) => t.label)).toContain("Arquivado");
+    expect(tabsOf([...tickets, ticket(6, "arquivado")]).map((t) => t.label)).toEqual(["A fazer", "Fazendo", "Entregue", "Aceito"]);
     expect(tabsOf([]).every((t) => t.count === 0)).toBe(true);
   });
 
   it("diz no cabeçalho os pedidos e os PRs abertos", () => {
     expect(boardSummary(tickets)).toBe("5 pedidos · 1 PR aberto");
     expect(boardSummary([ticket(1, "a_fazer")])).toBe("1 pedido");
+    expect(boardSummary([...tickets, ticket(6, "arquivado")])).toBe("5 pedidos · 1 PR aberto"); // sem os arquivados
     expect(boardSummary([ticket(1, "entregue", { pr: open }), ticket(2, "entregue", { pr: open })])).toBe("2 pedidos · 2 PR abertos");
   });
 
@@ -408,6 +409,14 @@ describe("a prancheta (§3.6)", () => {
     expect(handsLine("api", "claude-haiku-5-5")).toBe("harness próprio · claude-haiku-5-5"); // sem nome, o id
     setLocale([]);
     expect(choicesOf("hands")).toEqual([]);
+  });
+
+  it("põe o PR e o CI no cabeçalho da ficha, na cor do CI (6/dez)", () => {
+    const url = "https://github.com/campilho/campsverso/pull/11";
+    expect(paperPullRequest(undefined)).toBeUndefined();
+    expect(paperPullRequest({ number: 11, url, state: "aberto", ci: "failure" })).toEqual({ text: "PR #11 · CI vermelho", tone: "ci-failure" });
+    expect(paperPullRequest({ number: 13, url, state: "aberto", ci: "success" })).toEqual({ text: "PR #13 · CI verde", tone: "ci-success" });
+    expect(paperPullRequest({ number: 13, url, state: "mesclado", ci: "success" })).toEqual({ text: "PR #13 · mesclado", tone: "mesclado" });
   });
 
   it("oferece os modelos da língua de quem programa (ADR-0093, decisão 18)", () => {
@@ -596,7 +605,8 @@ describe("a conversa (§3.5)", () => {
       at("campsverso.office.hand.expired.v1", { ...hand, hand_id: "mao-003", number: 3, outcome: "dropped" }, 16290, "h4"),
     ];
     // A pergunta e a resposta são falas (o passo 7b): a do dev com a marca da mão, e a do gerente,
-    // pelo telefone, como o recado. A mão vencida segue do sistema.
+    // pelo telefone, como o recado, dizendo a quem vai e o pedido (6/dez). A mão vencida segue do
+    // sistema.
     const phoned = at("campsverso.office.hand.answered.v1", { ...hand, by: "gerente", channel: "phone", answer: "Amanhã" }, 16240, "h5");
     // A mente do gerente (o passo 8) responde pela tela com o `controller` dela: a fala é marcada
     // como dela, e não como do humano que está no gerente.
@@ -604,9 +614,9 @@ describe("a conversa (§3.5)", () => {
     const byMind = at("campsverso.office.hand.answered.v1", { ...hand, by: "gerente", channel: "screen", answer: "um só: o pedido 1 diz", option: 2, controller: mind }, 16245, "h6");
     expect(linesOf([...timeline.slice(0, 2), phoned, byMind, ...timeline.slice(2)], room, "gerente", labels)).toEqual([
       { kind: "speech", id: "h1", who: "camps", name: "Camps", text: "Um por dia ou um só?", mine: false, time: "09:00", hand: 1 },
-      { kind: "speech", id: "h2", who: "gerente", name: "Gerente", text: "um só", mine: true, time: "09:01" },
-      { kind: "speech", id: "h5", who: "gerente", name: "Gerente (telefone)", text: "Amanhã", mine: true, time: "09:01" },
-      { kind: "speech", id: "h6", who: "gerente", name: "Gerente (mente)", text: "um só: o pedido 1 diz", mine: false, time: "09:01" },
+      { kind: "speech", id: "h2", who: "gerente", name: "Gerente", text: "um só", mine: true, time: "09:01", hand: 1, to: "Camps" },
+      { kind: "speech", id: "h5", who: "gerente", name: "Gerente (telefone)", text: "Amanhã", mine: true, time: "09:01", hand: 1, to: "Camps" },
+      { kind: "speech", id: "h6", who: "gerente", name: "Gerente (mente)", text: "um só: o pedido 1 diz", mine: false, time: "09:01", hand: 1, to: "Camps" },
       { kind: "system", id: "h3", text: "A mão do pedido 1 venceu: o Camps segue pelo que escreveu", time: "09:02" },
       { kind: "system", id: "h4", text: "A mão do pedido 1 venceu: o Camps larga o pedido", time: "09:03" },
     ]);

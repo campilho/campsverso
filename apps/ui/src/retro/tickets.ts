@@ -11,8 +11,19 @@ import { clockText, tickSeconds } from "../simclock.ts";
 /** O tamanho do contrato; a tela manda sempre "M" (ADR-0093, decisão 11). */
 export type Size = "P" | "M" | "G";
 
-/** O cabeçalho do quadro: "15 pedidos · 1 PR aberto" (sem PR aberto, só os pedidos). */
-export function boardSummary(tickets: readonly TicketView[]): string {
+/** O pedido arquivado (a emenda da ADR-0093 de 28/nov) fica fora do quadro da tela (6/dez): a parede
+ * tem quatro colunas, e com a quinta aba os nomes não cabiam. Ele continua no estado do mundo, no
+ * arquivo dos fatos e no GitHub; para mostrá-lo de novo, basta tirar este filtro de `liveOf`. */
+const ARCHIVED = "arquivado";
+
+function liveOf(tickets: readonly TicketView[]): TicketView[] {
+  return tickets.filter((t) => t.state !== ARCHIVED);
+}
+
+/** O cabeçalho do quadro: "15 pedidos · 1 PR aberto" (sem PR aberto, só os pedidos), sem contar
+ * os arquivados. */
+export function boardSummary(all: readonly TicketView[]): string {
+  const tickets = liveOf(all);
   const open = tickets.filter((t) => t.pr?.state === "aberto").length;
   const parts = [`${String(tickets.length)} ${tickets.length === 1 ? "pedido" : "pedidos"}`];
   if (open > 0) {
@@ -27,13 +38,14 @@ export interface Tab {
   readonly count: number;
 }
 
-/** As abas, uma por coluna do quadro, com quantos pedidos cada uma tem. A do "Arquivado" (a emenda
- * da ADR-0093 de 28/nov) só aparece quando há um pedido arquivado: as quatro do quadro vivo já
- * dividem a largura do painel. */
+/** As abas, uma por coluna do quadro vivo, com quantos pedidos cada uma tem: as quatro da parede, sem
+ * a do arquivado (6/dez). */
 export function tabsOf(tickets: readonly TicketView[]): Tab[] {
-  return COLUMNS.map(([id, label]) => ({ id, label, count: tickets.filter((t) => t.state === id).length })).filter(
-    (tab) => tab.id !== "arquivado" || tab.count > 0,
-  );
+  return COLUMNS.filter(([id]) => id !== ARCHIVED).map(([id, label]) => ({
+    id,
+    label,
+    count: tickets.filter((t) => t.state === id).length,
+  }));
 }
 
 /** A aba para onde as setas levam: a próxima ou a anterior, dando a volta; Home e End, as pontas. */

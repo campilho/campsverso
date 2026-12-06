@@ -375,7 +375,7 @@ test("a ficha aberta: a devolução de 1.000 caracteres chega inteira ao quadro 
   await expect(page.getByRole("dialog", { name: "Pedido #2" }).locator(".retro-returned")).toHaveText(`Devolvido: ${long}`);
 });
 
-test("arquivar: o pedido a fazer sai do quadro vivo para a coluna Arquivado, com o motivo (ADR-0093, 28/nov)", async ({ page }) => {
+test("arquivar: o pedido a fazer sai do quadro, que fica com as quatro abas da parede (ADR-0093, 28/nov; 6/dez)", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/?assumir=1");
   const board = page.locator(".retro-board");
@@ -400,15 +400,11 @@ test("arquivar: o pedido a fazer sai do quadro vivo para a coluna Arquivado, com
   await page.screenshot({ path: `${SHOTS}/escritorio-arquivar.png` });
   await card.getByRole("button", { name: "Arquivar" }).click();
   await expect(card).toBeHidden();
-  const archived = board.getByRole("tab", { name: "Arquivado, 1 pedido" });
-  await expect(archived).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".retro-talk").getByRole("log")).toContainText("arquivou o pedido 3", { timeout: 30_000 });
-  await archived.click();
-  await board.getByRole("button", { name: /^Pedido 3: Um pedido que ninguém vai fazer/ }).click();
-  const read = page.getByRole("dialog", { name: "Pedido #3" });
-  await expect(read.locator(".retro-stamp")).toHaveText("ARQUIVADO");
-  await expect(read.locator(".retro-returned")).toHaveText("Arquivado: Ficou para depois do M28.");
-  await expect(read.getByRole("button", { name: "Arquivar" })).toHaveCount(0);
+  await expect(board.getByRole("button", { name: /^Pedido 3: Um pedido que ninguém vai fazer/ })).toHaveCount(0);
+  // O arquivado não tem aba (6/dez): as quatro da parede, e o cabeçalho não o conta.
+  await expect(board.getByRole("tab")).toHaveCount(4);
+  await expect(board.getByRole("tab", { name: /^Arquivado/ })).toHaveCount(0);
 });
 
 test("a mão levantada: a mãozinha sobre o dev, a fila na conversa e a resposta pelo botão (o M29)", async ({ page }) => {
@@ -441,6 +437,26 @@ test("a mão levantada: a mãozinha sobre o dev, a fila na conversa e a resposta
   const asked = log.locator(".retro-say.hand");
   await expect(asked.locator(".retro-bubble")).toHaveText("um arquivo por dia ou um só?");
   await expect(asked.locator(".retro-say-meta")).toContainText("Kenji · ✋ pedido 4");
+  // Com a mão aberta, a conversa aumenta sozinha. Numa janela baixa (o print de 6/dez), o cartão
+  // fica dentro do painel e rola por dentro, e as falas e o campo de falar continuam à vista.
+  const talk = page.locator(".retro-talk");
+  await expect(talk).toHaveClass(/\bbig\b/);
+  await page.setViewportSize({ width: 1280, height: 640 }); // a sala e a coluna lado a lado (a partir de 1180 px)
+  const inside = async (part: string, frame = ".retro-talk"): Promise<boolean> => {
+    const outer = await page.locator(frame).boundingBox();
+    const box = await page.locator(frame).locator(part).first().boundingBox();
+    return outer !== null && box !== null && box.y >= outer.y - 1 && box.y + box.height <= outer.y + outer.height + 1;
+  };
+  await expect.poll(() => inside(".retro-talk-raised")).toBe(true);
+  await expect.poll(() => inside(".retro-talk-write")).toBe(true);
+  // O cartão inteiro à vista, sem rolar: a pergunta e os botões da resposta. Para isso o quadro
+  // mostra só o cabeçalho, e as falas cedem primeiro (o cartão ficava com 46 px no primeiro conserto).
+  await expect(page.locator(".retro-cork")).toBeHidden();
+  await expect.poll(() => inside(".retro-raised-options", ".retro-raised")).toBe(true);
+  expect((await log.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(60);
+  await page.screenshot({ path: `${SHOTS}/escritorio-mao-janela-baixa.png` });
+  await page.setViewportSize({ width: 1300, height: 900 });
+  await expect(page.locator(".retro-cork")).toBeVisible(); // na janela alta, a fileira de fichas fica
   // A mãozinha no balão sobre a cabeça dele, no lugar do ícone da ação.
   const head = (who: string): Promise<string | undefined> =>
     page.evaluate((id) => (window as unknown as { campsverso: { head(id: string): string | undefined } }).campsverso.head(id), who);
@@ -453,8 +469,10 @@ test("a mão levantada: a mãozinha sobre o dev, a fila na conversa e a resposta
   // O botão responde de onde o gerente estiver: a mão sai da fila, e o dev repete a resposta.
   await card.getByRole("button", { name: "um só", exact: true }).click();
   await expect(raised).toBeHidden({ timeout: 30_000 });
+  await expect(talk).not.toHaveClass(/\bbig\b/); // a fila esvaziou: a conversa volta ao tamanho de antes
   // A resposta é a fala do gerente, e a pergunta fica na conversa depois de sair da fila.
   await expect(log.locator(".retro-say.mine .retro-bubble").last()).toHaveText("um só", { timeout: 30_000 });
+  await expect(log.locator(".retro-say.mine .retro-say-meta").last()).toContainText("→ Kenji · ✋ pedido 4"); // a quem vai (6/dez)
   await expect(asked).toBeVisible();
   await expect(log).toContainText("Certo: um só.", { timeout: 60_000 });
   await expect.poll(() => head("kenji"), { timeout: 15_000 }).not.toBe("mao");

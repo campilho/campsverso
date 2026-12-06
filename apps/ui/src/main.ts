@@ -1264,6 +1264,7 @@ function frame(now: number): void {
         talk.render({ manager, lines, people: peopleOf(state, avatarId()) });
         const notes = notesOf(talkLog.events, state, readNotes()?.set ?? new Set<string>());
         raised.render({ state, hands: openHands(state), manager, notes });
+        talk.fitRaised(!raised.element.hidden);
       }
       panel?.render(state, avatarId(), store.welcome?.commands ?? [], store.timeline, store.lastReply);
       dirty = false;

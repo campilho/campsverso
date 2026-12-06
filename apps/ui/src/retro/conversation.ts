@@ -44,6 +44,10 @@ export class RetroTalk {
   /** A fila das mãos levantadas (o M29): a tela a põe aqui, entre o cabeçalho e as falas. */
   readonly handsSlot = el("div", { className: "retro-talk-raised" });
   private big = false;
+  /** A conversa aumentou sozinha, por uma mão aberta (o M29). */
+  private auto = false;
+  /** A pessoa a diminuiu com a fila aberta: ela não aumenta sozinha de novo até a fila esvaziar. */
+  private kept = false;
   private manager = false;
   private people: readonly Person[] = [];
   private options: Person[] = [];
@@ -70,7 +74,11 @@ export class RetroTalk {
     this.at.setAttribute("aria-label", "Chamar alguém com @");
     this.sendButton.type = "button";
     this.toggle.type = "button";
-    this.toggle.addEventListener("click", () => { this.setBig(!this.big); });
+    this.toggle.addEventListener("click", () => {
+      this.auto = false; // a escolha agora é da pessoa
+      this.kept = this.big; // diminuiu com uma mão aberta: fica assim até a fila esvaziar
+      this.setBig(!this.big);
+    });
     this.at.addEventListener("click", () => {
       const value = this.field.value;
       this.field.value = value === "" || value.endsWith(" ") ? `${value}@` : `${value} @`;
@@ -127,6 +135,24 @@ export class RetroTalk {
     }
   }
 
+  /** Com a fila das mãos à vista (o M29), a conversa aumenta sozinha: o cartão da pergunta precisa
+   * de lugar, e a fila rola por dentro do painel. Quando a fila esvazia, ela volta ao tamanho de
+   * antes; se a pessoa mexeu no botão no meio, vale a escolha dela. */
+  fitRaised(open: boolean): void {
+    if (!open) {
+      this.kept = false;
+      if (this.auto) {
+        this.auto = false;
+        this.setBig(false);
+      }
+      return;
+    }
+    if (!this.big && !this.kept) {
+      this.auto = true;
+      this.setBig(true);
+    }
+  }
+
   /** A conversa normal (300 px) ou aumentada (520 px); com ela aumentada, o quadro vira uma fileira. */
   private setBig(big: boolean): void {
     this.big = big;
@@ -157,10 +183,13 @@ export class RetroTalk {
       { className: "retro-bubble" },
       ...splitMentions(line.text).map((part) => (part.mention ? el("span", { className: "retro-mention" }, part.text) : part.text)),
     );
-    // A pergunta da mão (o M29, o passo 7b): a marca e o pedido, e a cor do cartão da fila.
-    const name = line.hand === undefined ? line.name : `${line.name} · ✋ pedido ${String(line.hand)}`;
+    // A pergunta da mão (o M29, o passo 7b): a marca e o pedido, e a cor do cartão da fila; a
+    // resposta diz também a quem vai ("Camps (telefone) → Tiago").
+    const who = line.to === undefined ? line.name : `${line.name} → ${line.to}`;
+    const name = line.hand === undefined ? who : `${who} · ✋ pedido ${String(line.hand)}`;
     const meta = el("div", { className: "retro-say-meta" }, line.time === "" ? name : `${name} · ${line.time}`);
-    const kind = `retro-say${line.mine ? " mine" : ""}${line.hand === undefined ? "" : " hand"}`;
+    const question = line.hand !== undefined && line.to === undefined; // a resposta fica na cor de quem fala
+    const kind = `retro-say${line.mine ? " mine" : ""}${question ? " hand" : ""}`;
     if (line.mine) {
       return el("div", { className: kind }, el("div", { className: "retro-say-body" }, bubble, meta));
     }

@@ -1910,8 +1910,10 @@ body.retro .retro-board-write .retro-write:disabled .retro-pin {
   flex: none;
 }
 
+/* A base 0: com pouco lugar, as falas encolhem primeiro (até os 64 px de baixo) e a fila das mãos
+   fica com o resto (6/dez). */
 .retro-talk-log {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -2042,16 +2044,31 @@ body.retro .retro-board-write .retro-write:disabled .retro-pin {
 }
 
 /* A fila das mãos levantadas (o M29): no alto da conversa, um cartão amarelo por mão, com a
-   pergunta, os botões das opções e o campo da resposta. Sem mão aberta, ela some. */
+   pergunta, os botões das opções e o campo da resposta. Sem mão aberta, ela some. Ela divide o
+   painel com as falas e nunca passa da borda dele (6/dez: numa janela baixa, o cartão empurrava as
+   falas e o campo de falar para fora): ela encolhe e rola por dentro, e as falas guardam umas duas
+   linhas. Com ela à vista, a conversa aumenta sozinha (`RetroTalk.fitRaised`). */
+.retro-talk-raised {
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .retro-talk-raised:has(> .retro-raised:not([hidden])) {
   margin-bottom: 8px;
 }
 
+.retro-talk-raised + .retro-talk-log {
+  min-height: 64px;
+}
+
 .retro-raised {
+  flex: 0 1 auto;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 46vh;
+  min-height: 0;
   overflow-y: auto;
 }
 
@@ -2238,6 +2255,17 @@ body.retro .retro-board-write .retro-write:disabled .retro-pin {
 @media (max-height: 759px) {
   .retro-talk {
     flex-basis: 240px;
+  }
+
+  /* Numa janela baixa, a fileira de fichas não cabe junto com o cartão da mão (6/dez, a 640 px: o
+     cartão ficava com 46 px). Com uma mão aberta, o quadro mostra só o cabeçalho, com o número de
+     pedidos, e a cortiça volta quando a fila esvazia ou a pessoa diminui a conversa. */
+  .retro-right.talk-big:has(.retro-raised:not([hidden])) .retro-board > :not(.retro-board-head) {
+    display: none;
+  }
+
+  .retro-right.talk-big:has(.retro-raised:not([hidden])) .retro-board-head {
+    margin-bottom: 0;
   }
 }
 
@@ -2842,6 +2870,21 @@ body.retro:has(.retro-drawer.open) .retro-toasts {
 .retro-paper-when {
   font-size: 12px;
   color: var(--grafite);
+}
+
+/* O PR no cabeçalho, embaixo do carimbo (6/dez): o CI vermelho em vermelho, o verde em verde. */
+.retro-paper-pr {
+  font: 700 13px var(--texto);
+  color: var(--grafite);
+  white-space: nowrap;
+}
+
+.retro-paper-pr.ci-failure {
+  color: var(--verm);
+}
+
+.retro-paper-pr.ci-success {
+  color: var(--verdeEsc);
 }
 
 .retro-paper-route {

@@ -173,7 +173,10 @@ export type TalkLine =
       readonly text: string;
       readonly mine: boolean;
       readonly time: string;
+      /** A pergunta ou a resposta de uma mão (o M29): o número do pedido. */
       readonly hand?: number;
+      /** Na resposta da mão, o dev que perguntou: a quem ela vai (6/dez). */
+      readonly to?: string;
     }
   | { readonly kind: "system"; readonly id: string; readonly text: string; readonly time: string };
 
@@ -365,7 +368,11 @@ export function linesOf(
       const byMind = data.channel !== "phone" && controller?.type === "llm";
       const plain = nameOf(state, data.by) ?? data.by;
       const name = data.channel === "phone" ? phoneName(state, data.by) : byMind ? `${plain} (mente)` : plain;
-      lines.push({ kind: "speech", id: event.id, who: data.by, name, text: data.answer, mine: data.by === me && !byMind, time });
+      // E diz a quem vai, com o pedido, como a pergunta (o print de 6/dez: com três mãos abertas, a
+      // resposta solta não dizia de quem era a pergunta).
+      const hand = typeof data.ticket_number === "number" ? { hand: data.ticket_number } : {};
+      const to = typeof data.avatar_id === "string" ? { to: nameOf(state, data.avatar_id) ?? data.avatar_id } : {};
+      lines.push({ kind: "speech", id: event.id, who: data.by, name, text: data.answer, mine: data.by === me && !byMind, time, ...hand, ...to });
     } else if (event.type === STEP) {
       const text = stepLine(state, data, starts.has(event.id));
       if (text !== undefined) {

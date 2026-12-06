@@ -65,6 +65,15 @@ function stapleLine(pr: PullRequestView): string {
   return `PR #${String(pr.number)} · ${tail}`;
 }
 
+/** O PR no cabeçalho da ficha, embaixo do carimbo, com a cor do CI enquanto ele está aberto (6/dez:
+ * o recorte grampeado fica no fim do papel, e o CI vermelho de um pedido longo só aparecia rolando). */
+export function paperPullRequest(pr: PullRequestView | undefined): { readonly text: string; readonly tone: string } | undefined {
+  if (pr === undefined) {
+    return undefined;
+  }
+  return { text: stapleLine(pr), tone: pr.state === "aberto" ? `ci-${pr.ci}` : pr.state };
+}
+
 type Mode = { readonly kind: "new" } | { readonly kind: "read"; readonly ticketId: string };
 
 function loadDraft(): Draft {
@@ -538,6 +547,7 @@ export class Clipboard {
     title.id = "retro-clip-title";
     this.element.setAttribute("aria-labelledby", title.id);
     const written = writtenOf(state, ctx.timeline, ticket.id);
+    const pull = paperPullRequest(ticket.pr);
     const head = el(
       "header",
       { className: "retro-paper-head" },
@@ -547,6 +557,7 @@ export class Clipboard {
         { className: "retro-paper-number" },
         el("span", { className: `retro-stamp ${ticket.state}` }, stateLabel(ticket.state)),
         written === undefined ? undefined : el("span", { className: "retro-paper-when" }, written),
+        pull === undefined ? undefined : el("span", { className: `retro-paper-pr ${pull.tone}` }, pull.text),
       ),
     );
     // De quem para quem e, à direita, com quem está.
