@@ -36,6 +36,8 @@ Revisão de 21/out/2026 (ADR-0065): a v0.2 foi fechada como `v0.2.0`, com o acei
 
 Revisão de 14/nov/2026 (ADR-0076): a v0.3 foi fechada como `v0.3.0`, com o aceite em `docs/aceite-v0.3.md`. A Fazenda Morada do Sol, a economia, os ajudantes e a terceira arena, com três famílias de modelos e o humano em 15 dias; a v0.4 começa pela bancada dos harnesses.
 
+Revisão de 6/dez/2026 (ADR-0099): a v0.4 foi fechada como `v0.4.0`, com o aceite em `docs/aceite-v0.4.md`. O escritório que constrói a si mesmo: três devs de IA, cada um com um modelo, um sistema e um computador só dele, fazem os pedidos do gerente humano e os entregam por PR, e o escritório troca sozinho para a versão que eles escreveram; o telefone leva as dúvidas ao usuário. A v0.5 tem plano próprio, depois da tag.
+
 ---
 
 ## 3. Dentro e fora da v0.1

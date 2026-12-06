@@ -2,7 +2,9 @@
 
 Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão maior, só entram campos opcionais novos; mudança incompatível vira um tipo novo (`.v2`). A checagem `make compat` confere isso a cada commit.
 
-## Em andamento: v0.4
+## v0.4.0: 2026-12-06
+
+O escritório que constrói a si mesmo: o gênero `office` em tempo real, a mente do dev e a oficina, o PR e o supervisor, as mãos do dev, o computador do dev e o telefone. São 38 eventos novos (102 no total) e 10 comandos novos (19), e as mensagens da tela e do sinal de vida passaram de 5 para 8. As mudanças incompatíveis viraram cinco tipos `.v2` (`world.session.started`, `workshop.step`, `office.ticket.returned`, `ops.budget.exceeded` e `ops.budget.threshold_reached`), e o resto são campos opcionais (`make compat`). As seções abaixo são as de cada marco.
 
 ### M29 (ADR-0098)
 
