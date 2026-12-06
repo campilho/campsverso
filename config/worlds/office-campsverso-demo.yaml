@@ -52,3 +52,11 @@ minds:  # a mente com rotina do dev (ADR-0080): `make sandbox MENTE=tiago_escrit
     max_tokens: 8192
     cassette: {path: data/llm/office-campsverso-demo.jsonl, mode: record}
     memory: {enabled: true}  # a memória do escritório e a revisão da manhã (o plano do M24, §2.3)
+  gerente:  # o gerente de mente (o M29, o passo 8): só com `MENTE=…,gerente_escritorio`
+    id: llm/gerente
+    mind: gerente_escritorio  # responde a mão pelo quadro, citando o pedido, e liga para o resto
+    model: claude-sonnet-5-5
+    effort: low
+    max_tokens: 1024
+    cassette: {path: data/llm/office-campsverso-demo-gerente.jsonl, mode: record}
+    memory: {enabled: false}  # a mesa não lembra: cada mão é olhada uma vez, com o quadro de agora

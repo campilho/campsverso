@@ -10,7 +10,9 @@ O script vem de um entry point do grupo `campsverso.controllers` (ADR-0011); a m
 (ADR-0059), e a porta de modelo montada aqui: adaptador da Anthropic, fita e medidor (ADR-0058).
 O replay lê as propostas de um arquivo de eventos gravado. Os ajudantes (ADR-0072) são vários
 avatares num processo, um script de cada um, com a lista em `helpers.avatars` no arquivo do mundo;
-sem ajudantes no mundo, o processo só espera. A senha do NATS vem de NATS_CONTROLLER_PASSWORD
+sem ajudantes no mundo, o processo só espera. A mente do gerente (o M29, o passo 8) tem o
+telefonista dos ajudantes como rotina e não assume o avatar: o arquivo do mundo a põe como o padrão
+dele. A senha do NATS vem de NATS_CONTROLLER_PASSWORD
 (script e replay), NATS_MIND_PASSWORD (a mente) ou NATS_HELPERS_PASSWORD (os ajudantes).
 """
 
@@ -46,6 +48,7 @@ from campsverso_adapters.settings import EnvSettings, MindSettings, WorldSetting
 from campsverso_adapters.workshop_local import LocalWorkshop
 from campsverso_adapters.workshop_machine import MachineWorkshop
 from campsverso_adapters.workshop_review import review
+from campsverso_controller_runner.manager_mind import ManagerMind
 from campsverso_controller_runner.office_mind import OfficeMind
 from campsverso_controller_runner.replay import ReplayRunner, recorded_proposals
 from campsverso_controller_runner.runner import (
@@ -195,6 +198,15 @@ async def run(args: argparse.Namespace) -> int:
         if settings.reflection_model is not None:
             port.assert_priced(settings.reflection_model)
         mind = load_mind(args.mind)
+        if mind.switchboard and world.default_controllers.get(args.avatar) != ("llm", settings.id):
+            # A mente do gerente não assume: sem ser o padrão, a vez nunca chegaria a ela.
+            telemetry.error(
+                "mind.not_default",
+                avatar=args.avatar,
+                hint=f"controllers.{args.avatar}: {{type: llm, id: {settings.id}, default: true}}",
+            )
+            await nats.close()
+            return 2
         memory: Memory | None = None
         if settings.memory_enabled:  # o caderno (ADR-0060): um arquivo por avatar, fora do snapshot
             memory_path = settings.memory_path or (
@@ -216,7 +228,7 @@ async def run(args: argparse.Namespace) -> int:
         if workshop is not None:
             # A mente com rotina do escritório (ADR-0080): a rotina é o script do mundo, e o
             # modelo trabalha na oficina e conversa.
-            brain: LlmController | OfficeMind = OfficeMind(
+            brain: LlmController | OfficeMind | ManagerMind = OfficeMind(
                 load_controller(world.script, args.avatar),
                 mind,
                 port,
@@ -242,6 +254,20 @@ async def run(args: argparse.Namespace) -> int:
                 ),
                 spent=port.ticket_cost,
             )
+        elif mind.switchboard:
+            # O gerente de mente (o M29, o passo 8): a rotina é o telefonista dos ajudantes, e o
+            # modelo olha cada mão aberta uma vez, antes de ligar.
+            brain = ManagerMind(
+                load_controller(world.helper_script, args.avatar),
+                mind,
+                port,
+                controller_id=settings.id,
+                avatar_id=args.avatar,
+                model=settings.model,
+                effort=settings.effort,
+                max_tokens=settings.max_tokens,
+                telemetry=telemetry,
+            )
         else:
             brain = LlmController(
                 mind,
@@ -263,7 +289,7 @@ async def run(args: argparse.Namespace) -> int:
             clock,
             telemetry,
             cartridge=world.cartridge,
-            possess=True,
+            possess=not isinstance(brain, ManagerMind),  # o gerente de mente já é o padrão
             sim_time=sim_time,
         )
         if isinstance(brain, OfficeMind) and workshop is not None:

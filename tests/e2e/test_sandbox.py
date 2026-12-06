@@ -81,6 +81,26 @@ def test_o_sandbox_com_duas_mentes_da_uma_fita_a_cada_uma(tmp_path: Path) -> Non
     ]
 
 
+def test_o_gerente_de_mente_vira_o_padrao_e_sai_dos_ajudantes(tmp_path: Path) -> None:
+    """O M29, o passo 8: com `MENTE=…,gerente_escritorio`, a mente é o padrão do gerente no mundo
+    do sandbox, e o processo dos ajudantes fica só com o vigia. Sem ela, nada muda."""
+    demo = Path(__file__).parents[2] / "config" / "worlds" / "office-campsverso-demo.yaml"
+    write = sandbox._world_file  # pyright: ignore[reportPrivateUsage]
+    world = yaml.safe_load(
+        write(tmp_path, "tiago_escritorio,gerente_escritorio", source=demo, phone=True).read_text(
+            "utf-8"
+        )
+    )
+    assert world["helpers"]["avatars"] == ["vigia"]
+    assert world["controllers"]["gerente"] == {"type": "llm", "id": "llm/gerente", "default": True}
+    assert Path(world["minds"]["gerente"]["cassette"]["path"]).name == "llm-gerente.jsonl"
+    assert world["phone"]["callers"] == ["gerente"]  # quem liga continua o gerente
+    plain = yaml.safe_load(write(tmp_path, "tiago_escritorio", source=demo).read_text("utf-8"))
+    assert plain["helpers"]["avatars"] == ["vigia", "gerente"]
+    assert "gerente" not in plain.get("controllers", {})
+    assert list(plain["minds"]) == ["tiago"]
+
+
 def test_retomar_pede_uma_pasta_com_mundo(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="não tem um mundo"):
         sandbox.world_of(tmp_path, resume=True)
