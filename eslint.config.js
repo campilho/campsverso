@@ -12,8 +12,10 @@ export default defineConfig(
       ".claude/**", // local de cada máquina: os worktrees das tarefas do Claude Code
       "data/**", // os dados dos mundos, fora do git: os clones da oficina do dev têm o repositório inteiro (ADR-0080)
       "packages/contracts-ts/src/**", // GERADO a partir de contracts/
-      "docs/design/escritorio/**", // protótipo do Claude Design para o navegador, referência e não código do projeto
-      "docs/design/escritorio-arte/**", // arte desenhada em código para o navegador (fase 1), referência e não código do projeto
+      // As referências do Claude Design (protótipos, arte desenhada em código e as ferramentas que tiram
+      // as amostras, em CommonJS para o navegador): referência, e não código do projeto. Eram duas
+      // pastas; em 6/dez, os mapas e o Oráculo trouxeram ferramentas novas, e a regra vale para todas.
+      "docs/design/**",
     ],
   },
   js.configs.recommended,
