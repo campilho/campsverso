@@ -234,3 +234,19 @@ A parte de código do passo 7 (o pareamento pela tela, no lugar do `pareamento.t
 Num mundo sem a central (o demo, a fazenda), a seção não aparece.
 
 **Fica de fora:** desligar o telefone ou trocar de celular pela tela. Hoje, o pareamento só se refaz apagando o livro da central (`telefone.sqlite`), com ela parada.
+
+## Adendo (5/dez): o sandbox com telefone, por um segundo bot
+
+O passo 7 pede a conversa de verdade pelo Telegram com um dev do demo, que roda no sandbox, e o adendo da central dizia que a central não roda no sandbox. O usuário escolheu um segundo bot, só para os testes.
+
+**Cada bot tem uma central só.** A regra "só uma central lê o bot" passa a ser por token:
+- o escritório vivo lê o `TELEGRAM_BOT_TOKEN`, o bot que o usuário criou primeiro, sob o supervisor;
+- o sandbox lê o `TELEGRAM_BOT_TOKEN_TESTE`, o bot de testes, e nunca o do vivo.
+
+Os dois ficam no `.env` do checkout principal, fora do git. A fumaça e o Procfile continuam sem central.
+
+**O `make sandbox TELEFONE=1`**, no escritório, põe no mundo do sandbox a seção `phone` do mundo 04, com os nomes dos devs, e sobe a central com `--token-env TELEGRAM_BOT_TOKEN_TESTE`. O sandbox nem sobe, e não cria a pasta, quando falta o token de testes ou quando ele é o mesmo do vivo. A comparação não mostra os tokens. Uma pasta que nasceu sem o telefone não o ganha ao retomar.
+
+**O pareamento é de cada pasta**, como o resto do sandbox. O "Ligar o telefone" fica na gaveta do operador do sandbox. Um sandbox com telefone de cada vez: dois roubariam as respostas um do outro, como duas centrais no mesmo bot.
+
+**No demo**, quem pergunta é o dev-script, pela linha "Pergunta:" do pedido, com as opções entre parênteses, separadas por barra, e quem liga é o telefonista, o gerente sem ninguém nele. A conversa não chama modelo nenhum. A 72×, a mão vence em uns 3 minutos de verdade (as 4 horas de expediente); a 1×, espera as 4 horas.
