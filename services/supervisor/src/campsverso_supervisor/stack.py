@@ -27,16 +27,17 @@ import shutil
 import signal
 import socket
 import subprocess
+import sys
 import time
 import urllib.request
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
 
 from campsverso_supervisor import receita
-from campsverso_supervisor.cycle import Build, Health
+from campsverso_supervisor.cycle import Build, Health, Missing
 
 _ROLE = re.compile(r"\$NATS_([A-Z]+)_PASSWORD")
 WORKSHOP = "oficina"  # os clones de trabalho do dev: grandes, e refeitos a cada pedido
@@ -63,6 +64,132 @@ def services_of(answer: Any) -> dict[str, Service]:
         argv = tuple(str(a) for a in cast(list[Any], item["argv"]))
         found[name] = Service(name, argv, bool(item.get("edge", False)))
     return found
+
+
+@dataclass(frozen=True)
+class Need:
+    """Do que a versão precisa de fora, pela receita dela (ADR-0100, decisão 3)."""
+
+    name: str
+    kind: str  # docker, env ou file
+    why: str
+    light: bool = False
+    image: str = ""  # docker: a imagem do computador do dev
+    docker: tuple[str, ...] = ("docker",)  # docker: o comando, com o --context se preciso
+    path: str = ""  # file: o arquivo
+
+
+def needs_of(answer: Mapping[str, Any]) -> list[Need]:
+    """A lista da resposta da receita; uma receita que não soube dizer levanta o erro dela."""
+    if "needs_error" in answer:
+        raise RuntimeError(f"a receita não disse do que a versão precisa: {answer['needs_error']}")
+    found: list[Need] = []
+    for item in cast(list[Mapping[str, Any]], answer.get("needs") or []):
+        found.append(
+            Need(
+                name=str(item["name"]),
+                kind=str(item["kind"]),
+                why=str(item.get("why") or ""),
+                light=bool(item.get("light", False)),
+                image=str(item.get("image") or ""),
+                docker=tuple(str(x) for x in cast(list[Any], item.get("docker") or ["docker"])),
+                path=str(item.get("path") or ""),
+            )
+        )
+    return found
+
+
+# Um comando de fora, com o prazo: (o código de saída, a saída); 127 sem o programa, 124 no prazo.
+type Run = Callable[[Sequence[str], float], Awaitable[tuple[int, str]]]
+
+
+async def run_command(argv: Sequence[str], timeout: float) -> tuple[int, str]:
+    try:
+        process = await asyncio.create_subprocess_exec(
+            *argv, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT
+        )
+    except OSError:
+        return 127, f"sem o programa {argv[0]}"
+    try:
+        out, _ = await asyncio.wait_for(process.communicate(), timeout)
+    except TimeoutError:
+        process.kill()
+        await process.wait()
+        return 124, "não respondeu"
+    return process.returncode or 0, out.decode(errors="replace")
+
+
+DOCKER_SECONDS = 20.0
+COLIMA_PROFILE = "campsverso"  # o perfil do Colima do computador do dev (ADR-0096)
+COLIMA_SECONDS = 180.0
+
+
+async def check_needs(needs: Sequence[Need], environ: Mapping[str, str], run: Run) -> list[Missing]:
+    """O que falta, sem nunca ler nem registrar o valor de uma chave: só se ela está no ambiente."""
+    found: list[Missing] = []
+    for need in needs:
+        if need.kind == "env" and not environ.get(need.name):
+            found.append(
+                Missing(
+                    need.name,
+                    f"Falta a chave {need.name} no .env, para {need.why}.",
+                    f"A chave {need.name} voltou.",
+                    light=need.light,
+                )
+            )
+        elif need.kind == "file" and not Path(need.path).is_file():
+            found.append(
+                Missing(
+                    need.name,
+                    f"Falta o arquivo da chave do App do GitHub, para {need.why}.",
+                    "O arquivo da chave do App do GitHub voltou.",
+                    light=need.light,
+                )
+            )
+        elif need.kind == "docker":
+            code, _ = await run(
+                [*need.docker, "info", "--format", "{{.ServerVersion}}"], DOCKER_SECONDS
+            )
+            if code != 0:
+                found.append(
+                    Missing(
+                        "docker",
+                        "O motor do Docker não responde: o computador dos devs está fora, e eles "
+                        "não conseguem trabalhar nos pedidos.",
+                        "O motor do Docker voltou: o computador dos devs funciona de novo.",
+                        light=need.light,
+                        engine=True,
+                    )
+                )
+                continue
+            image = [*need.docker, "image", "inspect", "--format", "{{.Id}}", need.image]
+            if (await run(image, DOCKER_SECONDS))[0] != 0:
+                found.append(
+                    Missing(
+                        "imagem",
+                        f"Falta a imagem do computador dos devs ({need.image}): rode o make "
+                        "computador-imagem.",
+                        "A imagem do computador dos devs voltou.",
+                        light=need.light,
+                    )
+                )
+    return found
+
+
+async def start_colima(run: Run, platform: str = sys.platform) -> bool:
+    """Liga o Colima do perfil do escritório (ADR-0100, decisão 4): só no Mac e só se o perfil
+    existe; espera até 3 minutos."""
+    if platform != "darwin":
+        return False
+    code, out = await run(["colima", "list", "--json"], DOCKER_SECONDS)
+    profiles: set[str] = set()
+    for line in out.splitlines() if code == 0 else []:
+        with contextlib.suppress(ValueError, TypeError):
+            profiles.add(str(json.loads(line)["name"]))
+    if COLIMA_PROFILE not in profiles:
+        return False
+    code, _ = await run(["colima", "start", "--profile", COLIMA_PROFILE], COLIMA_SECONDS)
+    return code == 0
 
 
 async def run_recipe(slot: Path, python: Path, params: Mapping[str, Any]) -> dict[str, Any]:
@@ -169,7 +296,10 @@ class ProcessStack:
         self.processes: dict[str, subprocess.Popen[bytes]] = {}
         self._env: dict[str, str] = {}
         self._recipe: dict[str, Service] | None = None
+        self._needs: list[Need] = []
+        self._needs_error: str | None = None
         self.embedded_recipe = False  # a versão não tem receita: vale a do supervisor
+        self.run: Run = run_command  # os comandos de fora da conferência (o Docker, o Colima)
 
     # ------------------------------------------------------------------ subir
 
@@ -243,7 +373,21 @@ class ProcessStack:
                 self.embedded_recipe = True
                 answer = {"services": receita.services(self.params())}
             self._recipe = services_of(answer)
+            try:
+                self._needs = needs_of(answer)
+            except RuntimeError as error:
+                self._needs_error = str(error)
         return self._recipe
+
+    async def missing(self) -> list[Missing]:
+        """O que falta do que a versão precisa (ADR-0100); a versão sem receita não diz nada."""
+        await self.recipe()
+        if self._needs_error is not None:
+            raise RuntimeError(self._needs_error)
+        return await check_needs(self._needs, self._config.environ, self.run)
+
+    async def start_engine(self) -> bool:
+        return await start_colima(self.run)
 
     async def _service(self, name: str) -> None:
         python = self.slot / ".venv" / "bin" / "python"

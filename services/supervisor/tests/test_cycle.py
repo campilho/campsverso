@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from campsverso_supervisor.cycle import Build, Health, Settings, Supervisor
+from campsverso_supervisor.cycle import Build, Health, Missing, Settings, Supervisor
 from campsverso_supervisor.state import Journal, State, Swap
 
 OLD, NEW, NEWER = "1" * 40, "2" * 40, "3" * 40
@@ -55,6 +55,16 @@ class Releases:
 
 
 @dataclass
+class Machine:
+    """O que está fora da pilha e vale para todas: as dependências que faltam e o motor."""
+
+    missing: list[Missing] = field(default_factory=list[Missing])
+    engine_fixes: bool = True  # ligar o motor resolve
+    engine_calls: int = 0
+    broken: str | None = None  # a receita não soube dizer do que a versão precisa
+
+
+@dataclass
 class Running:
     slot: str
     build: Build
@@ -67,6 +77,7 @@ class Running:
     restarted: list[str] = field(default_factory=list[str])
     dropped: list[str] = field(default_factory=list[str])
     alerts: list[tuple[str, str | None]] = field(default_factory=list[tuple[str, str | None]])
+    machine: Machine = field(default_factory=Machine)
 
     def dead(self) -> list[str]:
         core = ["kernel"] if self.behavior == "dies" and self.clock.now > 0 else []
@@ -84,6 +95,17 @@ class Running:
     async def alert(self, key: str, text: str | None) -> bool:
         self.alerts.append((key, text))
         return True
+
+    async def missing(self) -> list[Missing]:
+        if self.machine.broken is not None:
+            raise RuntimeError(self.machine.broken)
+        return list(self.machine.missing)
+
+    async def start_engine(self) -> bool:
+        self.machine.engine_calls += 1
+        if self.machine.engine_fixes:
+            self.machine.missing = [m for m in self.machine.missing if not m.engine]
+        return self.machine.engine_fixes
 
     async def health(self) -> Health | None:
         busy = self.behavior.startswith("busy:") and self.clock.now < float(self.behavior[5:])
@@ -106,10 +128,16 @@ class Stacks:
     behavior: dict[str, str] = field(default_factory=dict[str, str])  # commit -> comportamento
     smoke_fails: dict[str, str] = field(default_factory=dict[str, str])
     started: list[Running] = field(default_factory=list[Running])
+    machine: Machine = field(default_factory=Machine)
 
     async def start(self, slot: Path, build: Build, *, archiver: bool) -> Running:
         running = Running(
-            slot.name, build, archiver, self.clock, self.behavior.get(build.commit, "ok")
+            slot.name,
+            build,
+            archiver,
+            self.clock,
+            self.behavior.get(build.commit, "ok"),
+            machine=self.machine,
         )
         self.started.append(running)
         return running
@@ -423,3 +451,98 @@ async def test_o_nucleo_que_cai_reinicia_o_escritorio_mesmo_com_a_borda_caida(ri
     assert first.restarted == []
     assert len(rig.stacks.started) == 2
     assert rig.steps()[-1] == "caiu"
+
+
+DOCKER = Missing(
+    "docker", "O motor do Docker não responde.", "O motor do Docker voltou.", engine=True
+)
+TOKEN = Missing("TELEGRAM_BOT_TOKEN", "Falta o token.", "O token voltou.", light=True)
+
+
+def _entries(rig: Rig) -> list[dict[str, Any]]:
+    return Journal(rig.home / "versoes" / "supervisor.jsonl", lambda: datetime.now(UTC)).entries()
+
+
+async def test_o_que_falta_vira_alerta_e_linha_no_diario_e_o_que_volta_tambem(rig: Rig) -> None:
+    """ADR-0100, decisão 3: o escritório sobe e avisa. O texto vai na linha do diário, que a
+    central manda ao telefone; a falta leve vai marcada, e a central não a manda."""
+    rig.stacks.machine.missing = [TOKEN]
+    supervisor = rig.supervisor()
+    await supervisor.boot()
+    (running,) = rig.stacks.started
+    assert await supervisor.turn() == "em_dia"
+    assert running.alerts == [("falta:TELEGRAM_BOT_TOKEN", "Falta o token.")]
+    assert await supervisor.turn() == "em_dia"  # a mesma falta não avisa de novo
+    assert rig.steps() == ["instalou", "subiu", "faltou"]
+    assert _entries(rig)[-1] | {"at": ""} == {
+        "at": "",
+        "step": "faltou",
+        "commit": OLD,
+        "what": "TELEGRAM_BOT_TOKEN",
+        "text": "Falta o token.",
+        "light": True,
+    }
+    rig.stacks.machine.missing = []
+    await supervisor.turn()
+    assert running.alerts[-1] == ("falta:TELEGRAM_BOT_TOKEN", None)
+    assert rig.steps()[-1] == "voltou_a_ter"
+    assert _entries(rig)[-1]["text"] == "O token voltou."
+
+
+async def test_o_motor_parado_e_ligado_uma_vez_e_a_volta_avisa(rig: Rig) -> None:
+    """ADR-0100, decisão 4: o supervisor liga o Colima uma vez; o alerta da falta sai antes, e o
+    da volta logo depois. Se o motor cair de novo, ele não tenta mais até reiniciar."""
+    rig.stacks.machine.missing = [DOCKER]
+    supervisor = rig.supervisor()
+    await supervisor.boot()
+    (running,) = rig.stacks.started
+    await supervisor.turn()
+    assert rig.stacks.machine.engine_calls == 1
+    assert rig.steps()[-3:] == ["faltou", "ligou_o_motor", "voltou_a_ter"]
+    assert running.alerts == [
+        ("falta:docker", "O motor do Docker não responde."),
+        ("falta:docker", None),
+    ]
+    rig.stacks.machine.missing = [DOCKER]
+    await supervisor.turn()
+    await supervisor.turn()
+    assert rig.stacks.machine.engine_calls == 1
+    assert rig.steps()[-1] == "faltou"
+
+
+async def test_o_motor_que_nao_liga_fica_no_alerta(rig: Rig) -> None:
+    rig.stacks.machine.missing = [DOCKER]
+    rig.stacks.machine.engine_fixes = False
+    supervisor = rig.supervisor()
+    await supervisor.boot()
+    await supervisor.turn()
+    assert rig.steps()[-2:] == ["faltou", "ligou_o_motor"]
+    assert _entries(rig)[-1]["ok"] is False
+
+
+async def test_a_pilha_nova_recebe_de_novo_os_alertas_do_que_falta(rig: Rig) -> None:
+    """O gateway novo de um reinício não sabe dos alertas: eles vão de novo, sem outra linha no
+    diário (e sem outro alarme no telefone)."""
+    rig.stacks.machine.missing = [TOKEN]
+    supervisor = rig.supervisor()
+    await supervisor.boot()
+    (first,) = rig.stacks.started
+    await supervisor.turn()
+    first.behavior = "dies"
+    rig.clock.now += 60
+    assert await supervisor.turn() == "reiniciou"
+    second = rig.stacks.started[-1]
+    await supervisor.turn()
+    assert second.alerts == [("falta:TELEGRAM_BOT_TOKEN", "Falta o token.")]
+    assert rig.steps().count("faltou") == 1
+
+
+async def test_a_receita_que_nao_diz_do_que_precisa_vira_uma_linha_e_o_escritorio_segue(
+    rig: Rig,
+) -> None:
+    rig.stacks.machine.broken = "a receita não disse do que a versão precisa: KeyError"
+    supervisor = rig.supervisor()
+    await supervisor.boot()
+    assert await supervisor.turn() == "em_dia"
+    assert await supervisor.turn() == "em_dia"
+    assert rig.steps() == ["instalou", "subiu", "sem_conferencia"]

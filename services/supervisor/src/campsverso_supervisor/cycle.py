@@ -57,6 +57,18 @@ class Health:
     busy: bool  # um dev numa sessão na oficina
 
 
+@dataclass(frozen=True)
+class Missing:
+    """Uma dependência que falta à versão no ar (ADR-0100, decisão 3): o nome (a chave do alerta),
+    o que as telas e o telefone dizem quando falta e quando volta, e se é leve (só as telas)."""
+
+    name: str
+    text: str
+    back: str
+    light: bool = False
+    engine: bool = False  # o motor do Docker não responde: o supervisor tenta ligá-lo uma vez
+
+
 # O CI de um commit no GitHub: "success", "failure", "pending", ou None sem verificação nenhuma.
 type CiCheck = Callable[[str], Awaitable[str | None]]
 
@@ -99,6 +111,15 @@ class Running(Protocol):
     async def alert(self, key: str, text: str | None) -> bool:
         """Um alerta nas telas (o `realtime.alerts.v1`, ADR-0100): o que falta ou o que caiu fica
         na faixa até sair (`text` None). Nunca derruba nada."""
+        ...
+
+    async def missing(self) -> list[Missing]:
+        """O que falta agora do que a versão precisa (ADR-0100); a versão sem a lista não confere
+        nada. Levanta um erro quando a receita não soube dizer."""
+        ...
+
+    async def start_engine(self) -> bool:
+        """Tenta ligar o motor do Docker (o Colima, no Mac) e diz se ligou."""
         ...
 
     async def health(self) -> Health | None: ...
@@ -175,6 +196,12 @@ class Supervisor:
         self._first_healthy: float | None = None  # quando a versão nova respondeu bem
         self._restarted: list[float] = []  # os reinícios recentes, para o laço de quedas
         self._edge_falls: dict[str, list[float]] = {}  # as quedas recentes de cada serviço da borda
+        # As dependências (ADR-0100): o que falta agora, se o motor já foi ligado uma vez por este
+        # supervisor, se a pilha é nova (o gateway novo não tem os alertas) e o último erro dito.
+        self._missing: dict[str, Missing] = {}
+        self._engine_tried = False
+        self._repost = False
+        self._needs_noted: str | None = None
         self._ci = ci  # None: sem o portão do CI (o ensaio com um repositório local)
         self._ci_noted: tuple[str, str] | None = None  # o último aviso do CI, para não repetir
 
@@ -205,7 +232,7 @@ class Supervisor:
             await self._releases.prepare(live)
             self.journal.write("preparou", commit=self.state.commit, slot=self.state.live)
         self.build = await self._releases.build(self.state.commit, None)
-        self._edge_falls.clear()
+        self._fresh_stack()
         self.running = await self._stacks.start(
             self.slot(self.state.live), self.build, archiver=True
         )
@@ -253,6 +280,7 @@ class Supervisor:
                 waiting = True
             else:
                 await self._edge(dead)
+        await self._needs()
         try:
             head = await self._releases.fetch()
         except Exception as error:  # sem rede: a próxima volta tenta de novo
@@ -325,6 +353,64 @@ class Supervisor:
             self.journal.write("servico_caiu", commit=self.state.commit, service=name)
             await self.running.restart_service(name)
 
+    def _fresh_stack(self) -> None:
+        """Uma pilha nova vai subir: as quedas da borda recomeçam, e os alertas do que falta vão de
+        novo ao gateway novo na volta seguinte."""
+        self._edge_falls.clear()
+        self._repost = True
+
+    async def _needs(self) -> None:
+        """Confere o que a versão no ar precisa (ADR-0100, decisão 3), a cada volta: o que passa a
+        faltar e o que volta viram uma linha no diário (a central manda o alarme) e o alerta nas
+        telas. O motor do Docker parado é ligado uma vez por supervisor (decisão 4)."""
+        assert self.running is not None
+        try:
+            found = await self.running.missing()
+        except Exception as error:  # a conferência só avisa: o escritório segue
+            note = str(error)[:300]
+            if note != self._needs_noted:
+                self._needs_noted = note
+                self.journal.write("sem_conferencia", commit=self.state.commit, error=note)
+            return
+        self._needs_noted = None
+        if self._repost:
+            self._repost = False
+            for need in self._missing.values():
+                if not await self.running.alert(f"falta:{need.name}", need.text):
+                    self._repost = True
+        await self._compare(found)
+        if self._engine_tried or not any(need.engine for need in found):
+            return
+        self._engine_tried = True
+        started = await self.running.start_engine()
+        self.journal.write("ligou_o_motor", commit=self.state.commit, ok=started)
+        if started:
+            with contextlib.suppress(Exception):
+                await self._compare(await self.running.missing())
+
+    async def _compare(self, found: list[Missing]) -> None:
+        assert self.running is not None
+        now = {need.name: need for need in found}
+        for name, need in now.items():
+            if name in self._missing:
+                continue
+            self._missing[name] = need
+            self.journal.write(
+                "faltou", commit=self.state.commit, what=name, text=need.text, light=need.light
+            )
+            if not await self.running.alert(f"falta:{name}", need.text):
+                self._repost = True  # o gateway ainda não responde: vai na volta seguinte
+        for name in [name for name in self._missing if name not in now]:
+            need = self._missing.pop(name)
+            self.journal.write(
+                "voltou_a_ter",
+                commit=self.state.commit,
+                what=name,
+                text=need.back,
+                light=need.light,
+            )
+            await self.running.alert(f"falta:{name}", None)
+
     async def _restart(self, dead: list[str]) -> str:
         """Um processo caiu sem troca nenhuma: o escritório sobe de novo, na mesma versão."""
         assert self.running is not None
@@ -332,7 +418,7 @@ class Supervisor:
         self._restarted.append(self._monotonic())
         self.journal.write("caiu", commit=self.state.commit, processes=dead)
         await self.running.stop()
-        self._edge_falls.clear()
+        self._fresh_stack()
         self.running = await self._stacks.start(
             self.slot(self.state.live), self.build, archiver=True
         )
@@ -401,7 +487,7 @@ class Supervisor:
         self.journal.write("troca", commit=head, previous=old, backup=str(backup))
         new: Running | None = None
         try:
-            self._edge_falls.clear()
+            self._fresh_stack()
             new = await self._stacks.start(self.slot(other), build, archiver=False)
             reason = await self._healthy(new)
         except Exception as error:

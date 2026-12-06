@@ -11,7 +11,16 @@ from typing import Any
 import pytest
 
 from campsverso_supervisor import receita
-from campsverso_supervisor.stack import RECIPE, ProcessStack, StackConfig
+from campsverso_supervisor.stack import (
+    COLIMA_PROFILE,
+    RECIPE,
+    Need,
+    ProcessStack,
+    StackConfig,
+    check_needs,
+    needs_of,
+    start_colima,
+)
 
 PARAMS: dict[str, Any] = {
     "env": "config/env/local.yaml",
@@ -222,3 +231,88 @@ async def test_a_versao_sem_receita_usa_a_do_supervisor(tmp_path: Path) -> None:
     assert stack.embedded_recipe
     assert "phone" in stack.spawned
     assert "archiver" not in stack.spawned
+
+
+def test_a_receita_diz_do_que_o_mundo_04_precisa() -> None:
+    """ADR-0100, decisão 3: o motor do Docker (o mundo pede o computador), a chave de cada mente
+    pelo modelo dela, as das mãos e do revisor como leves, a chave do App e o token do bot."""
+    params = {**PARAMS, "world": "config/worlds/office-campsverso-04.yaml", "key": "/vivo/app.pem"}
+    params["minds"] = ["tiago_escritorio", "kenji_escritorio", "gerente_escritorio"]
+    found = {n["name"]: n for n in receita.needs(params)}
+    assert found["docker"]["kind"] == "docker"
+    assert found["docker"]["image"] == "campsverso-computador:atual"
+    assert not found["ANTHROPIC_API_KEY"]["light"]  # a mente do Tiago e a do gerente
+    assert not found["OPENROUTER_API_KEY"]["light"]  # a mente do Kenji
+    assert found["OPENAI_API_KEY"]["light"]  # as mãos do Codex: o dev usa outro sistema
+    assert found["GEMINI_API_KEY"]["light"]
+    assert found["app"] == {
+        "name": "app",
+        "kind": "file",
+        "why": "o publicador",
+        "light": False,
+        "path": "/vivo/app.pem",
+    }
+    assert found["TELEGRAM_BOT_TOKEN"]["light"]
+    quiet: dict[str, Any] = {**params, "minds": [], "codehost": False, "phone": False}
+    assert [n["name"] for n in receita.needs(quiet)] == ["docker"]
+
+
+class Commands:
+    """Os comandos de fora, falsos: o código de saída de cada um pelo começo dele."""
+
+    def __init__(self, codes: dict[str, int], out: str = "") -> None:
+        self.codes, self.out, self.ran = codes, out, list[list[str]]()
+
+    async def __call__(self, argv: Sequence[str], timeout: float) -> tuple[int, str]:
+        self.ran.append(list(argv))
+        line = " ".join(argv)
+        code = next((c for start, c in self.codes.items() if line.startswith(start)), 0)
+        return code, self.out
+
+
+async def test_a_conferencia_olha_o_ambiente_o_arquivo_e_o_motor_sem_ler_valor(
+    tmp_path: Path,
+) -> None:
+    key = tmp_path / "app.pem"
+    needs = [
+        Need("docker", "docker", "o computador dos devs", image="img:atual"),
+        Need("ANTHROPIC_API_KEY", "env", "a mente tiago_escritorio"),
+        Need("OPENAI_API_KEY", "env", "as mãos codex", light=True),
+        Need("app", "file", "o publicador", path=str(key)),
+    ]
+    environ = {"ANTHROPIC_API_KEY": "segredo", "OPENAI_API_KEY": ""}
+    stopped = Commands({"docker info": 1})
+    found = await check_needs(needs, environ, stopped)
+    assert [(m.name, m.light, m.engine) for m in found] == [
+        ("docker", False, True),
+        ("OPENAI_API_KEY", True, False),
+        ("app", False, False),
+    ]
+    assert all("segredo" not in m.text + m.back for m in found)
+    assert found[1].text == "Falta a chave OPENAI_API_KEY no .env, para as mãos codex."
+    assert stopped.ran == [["docker", "info", "--format", "{{.ServerVersion}}"]]  # sem a imagem
+    key.write_text("x")
+    no_image = Commands({"docker image inspect": 1})
+    found = await check_needs(needs[:1] + needs[3:], environ, no_image)
+    assert [m.name for m in found] == ["imagem"]
+    assert "img:atual" in found[0].text
+
+
+async def test_o_colima_liga_so_no_mac_e_so_com_o_perfil_do_escritorio() -> None:
+    profile = Commands({}, out=f'{{"name": "{COLIMA_PROFILE}", "status": "Stopped"}}\n')
+    assert await start_colima(profile, platform="darwin")
+    assert profile.ran[-1] == ["colima", "start", "--profile", COLIMA_PROFILE]
+    assert not await start_colima(profile, platform="linux")
+    other = Commands({}, out='{"name": "default", "status": "Stopped"}\n')
+    assert not await start_colima(other, platform="darwin")
+    assert other.ran == [["colima", "list", "--json"]]
+    failing = Commands({"colima start": 1}, out=profile.out)
+    assert not await start_colima(failing, platform="darwin")
+
+
+def test_a_lista_da_receita_e_o_erro_dela() -> None:
+    answer = {"needs": [{"name": "app", "kind": "file", "why": "o publicador", "path": "/k"}]}
+    assert needs_of(answer) == [Need("app", "file", "o publicador", path="/k")]
+    assert needs_of({}) == []
+    with pytest.raises(RuntimeError, match="KeyError"):
+        needs_of({"needs_error": "KeyError: 'world'"})

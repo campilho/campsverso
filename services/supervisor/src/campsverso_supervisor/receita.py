@@ -16,12 +16,19 @@ borda que cai sobe de novo sozinho, sem derrubar o escritório; o núcleo (o ker
 controlador, os ajudantes, o gateway, a guarda de orçamento e o arquivador) cai e o escritório
 reinicia inteiro. A guarda fica no núcleo: sem ela, as mentes gastariam sem teto.
 
+A receita diz também **do que a versão precisa de fora** para funcionar inteira (ADR-0100, decisão
+3): o motor do Docker e a imagem do computador do dev, as chaves das mentes, das mãos e do revisor,
+o arquivo da chave do App e o token do bot. Ela só dá os nomes: quem confere é o supervisor, que tem
+o ambiente, sem nunca ler nem registrar um valor. O que é **leve** só vai às telas: a falta não
+impede o escritório de trabalhar (as mãos de um sistema, o revisor, o telefone).
+
 O NATS não está aqui: é um programa fixado, e não um serviço da versão.
 """
 
 import json
 import sys
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any, cast
 
 VERSION = 1
@@ -77,6 +84,50 @@ def services(params: Mapping[str, Any]) -> list[dict[str, Any]]:
     return found
 
 
+def needs(params: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """O que a versão precisa de fora, lido da configuração dela: cada item tem o nome, o tipo
+    (`docker`, `env` ou `file`), para quê e se é leve."""
+    # A configuração vem pelos adaptadores, como numa raiz de composição; só aqui, e não ao montar
+    # os serviços, que o supervisor também roda por dentro (a receita embutida).
+    from campsverso_adapters.hands_outside import OUTSIDE_KEYS
+    from campsverso_adapters.model_routes import key_variable
+    from campsverso_adapters.settings import load_env, load_world
+
+    env = load_env(Path(_text(params, "env", ENV) or ENV))
+    world = load_world(Path(str(params["world"])))
+    found: dict[str, dict[str, Any]] = {}
+
+    def add(name: str, kind: str, why: str, *, light: bool = False, **extra: Any) -> None:
+        if name in found:  # o mesmo nome por dois motivos: vale o que pesa mais
+            found[name]["light"] = found[name]["light"] and light
+            return
+        found[name] = {"name": name, "kind": kind, "why": why, "light": light, **extra}
+
+    if world.computer and env.computer is not None:
+        add("docker", "docker", "o computador dos devs", image=env.computer.image,
+            docker=list(env.computer.docker))  # fmt: skip
+    minds = names(params.get("minds"))
+    devs = set(env.computer.gate_ports) if env.computer is not None else set[str]()
+    for avatar, mind in sorted(world.minds.items()):
+        if mind.mind not in minds or mind.cassette_mode == "replay":
+            continue
+        add(key_variable(mind.model, env.routes), "env", f"a mente {mind.mind}")
+        if avatar in devs:  # as mãos de cada sistema: sem uma chave, o dev usa outro sistema
+            for harness, variable in sorted(OUTSIDE_KEYS.items()):
+                add(variable, "env", f"as mãos {harness}", light=True)
+    codehost = world.codehost
+    if params.get("codehost", True) and codehost is not None and codehost.host == "github":
+        for model in codehost.reviewers:
+            add(key_variable(model, env.routes), "env", "o revisor", light=True)
+        key = _text(params, "key")
+        app = key if key is not None else (None if codehost.key is None else str(codehost.key))
+        if app is not None:
+            add("app", "file", "o publicador", path=app)
+    if params.get("phone", True) and world.phone is not None:
+        add("TELEGRAM_BOT_TOKEN", "env", "a central do telefone", light=True)
+    return list(found.values())
+
+
 def names(value: Any) -> list[str]:
     """Os nomes de uma lista do JSON; outra coisa é nenhum."""
     if not isinstance(value, list | tuple):
@@ -86,7 +137,12 @@ def names(value: Any) -> list[str]:
 
 def main() -> None:
     params = json.load(sys.stdin)
-    json.dump({"version": VERSION, "services": services(params)}, sys.stdout)
+    answer: dict[str, Any] = {"version": VERSION, "services": services(params)}
+    try:
+        answer["needs"] = needs(params)
+    except Exception as error:  # a conferência é um aviso: sem ela, o escritório sobe igual
+        answer["needs_error"] = f"{type(error).__name__}: {error}"[:300]
+    json.dump(answer, sys.stdout)
 
 
 if __name__ == "__main__":
