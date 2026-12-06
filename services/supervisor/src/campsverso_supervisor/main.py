@@ -100,10 +100,19 @@ def settle(args: argparse.Namespace) -> None:
     args.world, args.mind = state.world, state.mind
 
 
+def world_source(home: Path, repo: Path, world: str) -> Path:
+    """O arquivo do mundo de onde saem as chaves das pilhas (o script, a guarda, o publicador e o
+    telefone): o da worktree viva, a versão que sobe, e o do repositório de trabalho só antes da
+    primeira, sem worktree. O repositório de trabalho pode estar atrás do origin/main: em 6/dez,
+    o checkout principal não tinha a seção `phone`, e a central ficou de fora."""
+    live = home / State.load(home / "estado.json").live / world
+    return live if live.is_file() else repo / world
+
+
 def compose(args: argparse.Namespace, ci: CiCheck | None = None) -> Supervisor:
     repo = args.repo.resolve()
     home = _home(args)
-    world = load_world(repo / args.world, repo)
+    world = load_world(world_source(home, repo, args.world), repo)
     journal = home / "versoes" / "supervisor.jsonl"
     config = StackConfig(
         world=args.world,

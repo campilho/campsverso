@@ -4,7 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from campsverso_supervisor.main import LINKS, _parse, settle  # pyright: ignore[reportPrivateUsage]
+from campsverso_supervisor.main import (
+    LINKS,
+    _parse,  # pyright: ignore[reportPrivateUsage]
+    settle,
+    world_source,
+)
 from campsverso_supervisor.state import DEFAULT_WORLD, OtherWorldError, State, remember
 
 
@@ -65,3 +70,15 @@ def test_a_subida_le_e_grava_o_estado(tmp_path: Path) -> None:
     settle(_parse(["--home", str(home), "--world", W03, "--trocar-mundo", "--sem-mente"]))
     saved = State.load(home / "estado.json")
     assert (saved.live, saved.commit, saved.world, saved.mind) == ("b", "45ddef1", W03, None)
+
+
+def test_as_chaves_das_pilhas_vem_do_mundo_da_worktree_viva(tmp_path: Path) -> None:
+    """O 6/dez: o checkout principal, atrás do origin/main, não tinha a seção `phone`, e a central
+    ficou de fora. O arquivo é o da worktree viva; sem ela, o do repositório de trabalho."""
+    home, repo = tmp_path / "vivo", tmp_path / "repo"
+    assert world_source(home, repo, W04) == repo / W04
+    State(live="b", commit="2dc792e").save(home / "estado.json")
+    assert world_source(home, repo, W04) == repo / W04  # a worktree b ainda não existe
+    (home / "b" / W04).parent.mkdir(parents=True)
+    (home / "b" / W04).write_text("worldid: office-campsverso-04\n")
+    assert world_source(home, repo, W04) == home / "b" / W04
