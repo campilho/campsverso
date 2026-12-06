@@ -309,3 +309,5 @@ O passo 8, como ficou no código. As sete decisões do adendo de cima valem; aqu
 **Os testes, de graça:**
 - a mente com um modelo de mentira: a resposta pelo botão e pelo texto, a citação que não confere, a ligação, a falha, a resposta cancelada e a recusada, o teto e o freio;
 - o laço em memória com a mente, no relógio contínuo: três devs que perguntam de novo a cada resposta e um modelo falso que responde tudo. As cotas da hora param cada dev em 3 mãos; as 9 são respondidas pela mente, com uma chamada cada, e o telefone não toca.
+
+**A fita** (paga, com o ok do usuário): `make fita CARTUCHO=office_campsverso CENA=gerente` grava uma mão que o pedido responde, com o Sonnet 5.5 no esforço baixo; em 6/dez, 1 chamada, uns US$ 0,006 (293 tokens de entrada, 1.339 escritos no cache e 207 de saída), e o modelo respondeu pelo botão 1 citando o pedido. O CI a reproduz em `tests/e2e/test_fita_do_gerente.py`. A prova das três mãos (`CENA=gerente-prova`) fica para a próxima chamada paga.
