@@ -12,6 +12,7 @@ from campsverso_adapters import (
     MemoryTelemetry,
     SequentialUuid7Ids,
 )
+from campsverso_codehost.hands import ANSWERED, EXPIRED, RAISED
 from campsverso_codehost.reviewer import Review, ReviewInput
 from campsverso_codehost.service import (
     ARCHIVED,
@@ -283,6 +284,54 @@ async def test_a_entrega_publicada_entra_na_fila_e_a_revisao_vira_comentario() -
     assert service.reviews == []
     assert "codehost.reviewed" in telemetry.events("info")
     assert service.published["pedido-001"]["pull_request"] == 1
+
+
+def _hand(kind: str, number: int, seq: int, **extra: Any) -> tuple[str, dict[str, Any]]:
+    data = {
+        "hand_id": f"mao-{number:03d}",
+        "number": number,
+        "avatar_id": "kenji",
+        "ticket_id": "pedido-001",
+        "ticket_number": 1,
+        **extra,
+    }
+    return subject(kind, WORLD), _event(kind, data, seq)
+
+
+async def test_as_maos_vao_no_corpo_do_pr_e_no_pedido_ao_revisor() -> None:
+    """ADR-0100, decisão 6: as mãos que chegaram antes da entrega vão no corpo do PR público; a
+    que chega depois, só na revisão, que lê as mãos na hora de revisar."""
+    host, reviews = MemoryCodeHost(), Reviews()
+    state = MemoryBlobStore()
+    service, bus, _ = _service(host, reviewer=reviews, state=state, dev_names={"kenji": "Kenji"})
+    await service.start()
+    await bus.publish(
+        *_hand(RAISED, 1, 10, question="Busco também nos testes?", options=["Sim", "Não"])
+    )
+    await bus.publish(
+        *_hand(ANSWERED, 1, 11, by="gerente", channel="phone", answer="Sim", option=1)
+    )
+    await _deliver(bus, by="kenji")
+    body = host.bodies[1]
+    assert "**As dúvidas no caminho**" in body
+    assert '1. Kenji perguntou: "Busco também nos testes?" Opções: Sim; Não.' in body
+    assert 'Respondeu o gerente, pelo telefone: "Sim"' in body
+    assert body.index("**Aceite:**") < body.index("As dúvidas") < body.index("---")
+    await bus.publish(*_hand(RAISED, 2, 12, question="Ignoro o .venv?", fallback="Ignoro."))
+    await bus.publish(*_hand(EXPIRED, 2, 13, outcome="fallback"))
+    assert await service.review_pending() == 1
+    (read,) = reviews.read
+    assert read.hands[-1] == '   Ninguém respondeu; seguiu por: "Ignoro."'
+    assert len(read.hands) == 4
+    assert '"hands"' in state.get(f"{WORLD}/codehost.json").decode()  # sobrevive a uma queda
+
+
+async def test_sem_maos_o_corpo_do_pr_e_o_de_antes() -> None:
+    host = MemoryCodeHost()
+    service, bus, _ = _service(host)
+    await service.start()
+    await _deliver(bus)
+    assert "As dúvidas" not in host.bodies[1]
 
 
 async def test_o_revisor_sabe_o_modelo_que_escreveu_a_entrega() -> None:

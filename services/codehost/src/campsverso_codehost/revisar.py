@@ -28,6 +28,7 @@ from campsverso_adapters import (
     load_env,
     load_world,
 )
+from campsverso_codehost.hands import Hand, written
 from campsverso_codehost.main import dev_models, reviewer_for
 from campsverso_codehost.reviewer import ReviewInput, comment_body
 
@@ -72,6 +73,12 @@ def find(saved: Mapping[str, Any], pull_request: int) -> tuple[str, Mapping[str,
     return None
 
 
+def hands_of(saved: Mapping[str, Any], ticket_id: str) -> Mapping[str, Hand]:
+    """As mãos do pedido no estado do publicador (ADR-0100); um estado de antes delas, nenhuma."""
+    hands = cast(Mapping[str, Mapping[str, Hand]], saved.get("hands") or {})
+    return hands.get(ticket_id) or {}
+
+
 async def run(args: argparse.Namespace) -> int:
     telemetry = JsonTelemetry("revisar")
     env, world = load_env(args.env), load_world(args.world)
@@ -113,6 +120,7 @@ async def run(args: argparse.Namespace) -> int:
         diff,
         str(item["head"]),
         dev_model(ticket, item.get("dev"), dev_models(world.minds)),
+        tuple(written(hands_of(saved, ticket_id), settings.names)),
     )
     try:
         result = await reviewer.review(given)

@@ -31,6 +31,7 @@ from campsverso_ports import (
     ModelRequest,
     ModelResponse,
     ModelUsage,
+    request_sha256,
 )
 
 CALIBRATION = Path(__file__).resolve().parents[3] / "tests/fixtures/revisor/calibracao.json"
@@ -200,3 +201,30 @@ def test_as_respostas_da_calibracao_se_leem_e_viram_comentario() -> None:
         assert findings == result["findings"]
         review = Review(result["model"], verdict, body, findings, None, True, None, "h")
         assert comment_body(review, ITEM).startswith("### Revisão do pedido 9: ")
+
+
+def test_sem_maos_o_pedido_ao_revisor_e_o_de_antes_e_com_maos_elas_valem_como_pedido() -> None:
+    """ADR-0100, decisão 6: um pedido sem mãos dá o mesmo prompt de antes (o hash do `64da067`), e
+    as fitas e a calibração continuam valendo; com mãos, elas vão numa seção própria."""
+    item = ReviewInput(
+        13,
+        "Resumo do dia",
+        "O robô resumo.",
+        "Manda às 18:00.",
+        "diff --git a/x b/x\n+1\n",
+        "a" * 40,
+        "gpt-6.2-astra",
+    )
+    plain = review_request("openai/gpt-6.2-astra", item, "## Regras", ["contracts/"])
+    assert request_sha256(plain) == (
+        "f5971da77094c54180c71996b875eb37b2a1bba68297313d50c46f84f1af6ba7"
+    )
+    hands = ('1. Kenji perguntou: "Às 18:00?"', '   Respondeu o gerente, pelo telefone: "Sim."')
+    asked = review_request(
+        "openai/gpt-6.2-astra", replace(item, hands=hands), "## Regras", ["contracts/"]
+    )
+    text = asked.messages[0]["content"][0]["text"]
+    assert "# As decisões do gerente no caminho" in text
+    assert "seguir uma delas não é defeito" in text
+    assert text.index("Respondeu o gerente") < text.index("# As regras do repositório")
+    assert asked.system == plain.system  # as instruções não mudam

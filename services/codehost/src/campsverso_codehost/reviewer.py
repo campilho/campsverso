@@ -87,6 +87,9 @@ class ReviewInput:
     diff: str
     head: str
     dev_model: str | None = None  # o modelo que escreveu a entrega; None quando não se sabe
+    # As mãos do pedido (ADR-0100, decisão 6), já em linhas: o que o dev perguntou e o que o
+    # gerente decidiu no caminho. Sem mãos, o pedido ao revisor é o mesmo de antes.
+    hands: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,6 +166,16 @@ def review_request(
         lines += [item.description, ""]
     if item.acceptance:
         lines += [f"**Aceite:** {item.acceptance}", ""]
+    if item.hands:
+        lines += [
+            "# As decisões do gerente no caminho",
+            "",
+            "O dev levantou a mão durante o pedido, e o gerente decidiu. Estas decisões valem como "
+            "parte do pedido: seguir uma delas não é defeito.",
+            "",
+            *item.hands,
+            "",
+        ]
     lines += ["# As regras do repositório", "", guide, ""]
     lines += ["# A constituição: os caminhos que o dev nunca muda (prefixos)", ""]
     lines += [f"- `{path}`" for path in constitution]

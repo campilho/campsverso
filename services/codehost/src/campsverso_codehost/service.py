@@ -29,6 +29,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from typing import Any, cast
 
+from campsverso_codehost.hands import Hand, apply, written
 from campsverso_codehost.reviewer import Review, ReviewInput, comment_body
 from campsverso_contracts import CONTRACT_TYPES, subject
 from campsverso_ports import (
@@ -146,9 +147,12 @@ class CodeHostService:
         # Os PRs dos pedidos arquivados que o GitHub ainda não fechou (a emenda da ADR-0093 de
         # 28/nov): a volta do vigia tenta de novo, como a entrega que a rede derrubou.
         self.closing: dict[str, dict[str, Any]] = {}
+        # As mãos de cada pedido (ADR-0100, decisão 6): vão no corpo do PR e no pedido ao revisor.
+        self.hands: dict[str, dict[str, Hand]] = {}
         self._cartridge = ""
         self._load()
         self._consumer: Consumer | None = None
+        self._hands_consumer: Consumer | None = None
         self._seq = 0
         self.failure: BaseException | None = None
 
@@ -166,6 +170,7 @@ class CodeHostService:
         self.published = dict(saved.get("published") or {})
         self.pending = dict(saved.get("pending") or {})
         self.closing = dict(saved.get("closing") or {})
+        self.hands = dict(saved.get("hands") or {})
         self._cartridge = saved["cartridge"]
 
     def _save(self) -> None:
@@ -177,6 +182,7 @@ class CodeHostService:
             "published": self.published,
             "pending": self.pending,
             "closing": self.closing,
+            "hands": self.hands,
             "cartridge": self._cartridge,
         }
         self._state.put(self._key, json.dumps(saved, ensure_ascii=False).encode())
@@ -185,13 +191,32 @@ class CodeHostService:
 
     async def start(self) -> None:
         w = self._worldid
+        # As mãos primeiro: elas vêm antes da entrega, e o corpo do PR as leva. Um consumidor
+        # próprio, porque um novo começa do início do stream, e o dos pedidos publicaria de novo
+        # as entregas antigas.
+        self._hands_consumer = await self._bus.consume(
+            f"campsverso.{w}.world.office.hand.>", f"codehost-{w}-hands", self._on_hands
+        )
         self._consumer = await self._bus.consume(
             f"campsverso.{w}.world.office.ticket.>", f"codehost-{w}-tickets", self._on_tickets
         )
 
     async def stop(self) -> None:
-        if self._consumer is not None:
-            await self._consumer.unsubscribe()
+        for consumer in (self._consumer, self._hands_consumer):
+            if consumer is not None:
+                await consumer.unsubscribe()
+
+    async def _on_hands(self, batch: Sequence[tuple[str, Envelope]]) -> None:
+        changed = False
+        for _, envelope in batch:
+            data = cast(Mapping[str, Any], envelope["data"])
+            changed = apply(self.hands, str(envelope["type"]), data) or changed
+        if changed:
+            self._save()
+
+    def hand_lines(self, ticket_id: str) -> list[str]:
+        """As mãos do pedido, para o corpo do PR e para o revisor."""
+        return written(self.hands.get(ticket_id) or {}, self._dev_names)
 
     async def _on_tickets(self, batch: Sequence[tuple[str, Envelope]]) -> None:
         try:
@@ -247,7 +272,7 @@ class CodeHostService:
         by = str(data["by"]) if data.get("by") else None
         name = None if by is None else self._dev_names.get(by) or by.capitalize()
         title = f"Pedido {number}{'' if name is None else f' · {name}'}: {ticket.title}"
-        body = _body(ticket, by or "dev", name, patch)
+        body = _body(ticket, by or "dev", name, patch, self.hand_lines(ticket_id))
         author = (
             None if by is None or name is None else CommitAuthor(name, f"{by}@campsverso.invalid")
         )
@@ -352,6 +377,7 @@ class CodeHostService:
                     diff,
                     str(item["head"]),
                     self.dev_model(str(item["ticket_id"]), item.get("dev")),
+                    tuple(self.hand_lines(str(item["ticket_id"]))),
                 )
                 result = await self._reviewer(given)
                 if result is not None:
@@ -546,13 +572,21 @@ def _message(number: int, title: str) -> str:
     )
 
 
-def _body(ticket: Ticket, by: str, dev_name: str | None, patch: Mapping[str, Any]) -> str:
+def _body(
+    ticket: Ticket,
+    by: str,
+    dev_name: str | None,
+    patch: Mapping[str, Any],
+    hands: Sequence[str] = (),
+) -> str:
     files = [str(f) for f in cast(list[Any], patch.get("files") or [])]
     lines = [f"**Pedido {ticket.number}: {ticket.title}**", ""]
     if ticket.description:
         lines += [ticket.description, ""]
     if ticket.acceptance:
         lines += [f"**Aceite:** {ticket.acceptance}", ""]
+    if hands:  # as decisões do gerente no meio do pedido (ADR-0100, decisão 6)
+        lines += ["**As dúvidas no caminho**", "", *hands, ""]
     lines += [
         "---",
         "",
