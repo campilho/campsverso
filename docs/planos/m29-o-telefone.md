@@ -2,7 +2,7 @@
 
 *Proposto em 29/nov/2026, à noite, com o M28 ainda aberto: faltam o mundo 04, o dia do escritório vivo e a criação, o robô `telefone`. O usuário pediu, viajando, a pesquisa dos canais com os prós e os contras, as travas contra um laço como o de 24/nov, e a resposta a uma pergunta: quem usa o telefone, todos os devs ou só o gerente.*
 
-***Aprovado em 2/dez/2026** (ADR-0098), com quatro ajustes do usuário, já no texto:*
+***Aprovado em 2/dez/2026** (ADR-0098), com quatro ajustes do usuário, já no texto. **Feito em 6/dez** (§15):*
 1. ***o Signal, o Slack e o Matrix** saem do roteiro (decisão 2);*
 2. ***só o gerente telefona,** e o `futuro.md` registra que, depois, qualquer avatar ou robô do mundo pode usar a linha (decisão 3);*
 3. ***o usuário chama o gerente pelo telefone para abrir o escritório,** e com ele vêm os devs, pela convocação da ADR-0086 (decisão 12, nova);*
@@ -474,6 +474,26 @@ O "Para todos" do M28 custou uns US$ 2,02 com os três devs (US$ 0,80, 0,46 e 0,
 2. **O pedido com o texto acima,** escrito pelo usuário como o Camps. *Recomendação: sim.*
 3. **O resumo às 18:00 só nos dias de expediente, e o `/resumo` a qualquer hora.** *Recomendação: sim; no fim de semana, o `/resumo` basta.*
 4. **A integração na noite da mesclagem,** e o primeiro resumo de verdade às 18:00 do dia seguinte (o `/resumo` antes). *Recomendação: sim.*
+
+## 15. Como ficou (6/dez, o fechamento)
+
+**O M29 está feito.** O "pronto quando" do começo, conferido no dia vivo de domingo (o relatório em `docs/arena/m29-o-telefone.md`):
+- **as três mãos foram e voltaram pelo telefone:** no "Para todos" do robô `resumo`, o Kenji, a Lívia e o Tiago perguntaram, a mente do gerente levou cada pergunta ao celular em menos de 30 s, e o usuário respondeu da rua, por um botão. Os três seguiram e entregaram;
+- **o teste do laço passa,** com e sem a mente do gerente: a cota da hora recusa a quarta mão de cada dev, e o fusível abre uma vez, com um alarme só;
+- **o `/abrir` e o `/fechar` vieram da rua,** às 16:28 e às 17:09. O `/parar` e o `/religar`, nos testes;
+- **o `make travas`:** o dia vivo não disparou nenhuma trava; a linha mandou 7 mensagens e recebeu 5;
+- **o alarme chegou ao celular,** o da troca recusada, sem querer (abaixo).
+
+**A criação:** o usuário mesclou o PR #13, da Lívia, às 16:59, e arquivou os pedidos 4 e 6; o publicador fechou o #11 e o #12. Na mesma noite, o robô entrou na central, como pedia a §14: o resumo às 18:00 dos dias de expediente e o `/resumo` a qualquer hora.
+
+**O que deu errado no dia vivo,** com o conserto ou o lugar no `futuro.md`:
+- o Colima desligado travou as primeiras sessões: no `futuro.md`, a conferência das dependências ao subir o escritório;
+- os devs ficaram parados do lado de fora, à espera da primeira foto da percepção: no `futuro.md`, a foto na chegada;
+- a fumaça do supervisor subia sem a mente do gerente e recusou a mesclagem por "determinismo quebrado": consertada no fechamento;
+- o revisor não lê as respostas das mãos: fica para o M30;
+- a tela, nos prints do usuário: o cartão da mão, a resposta sem destinatário, o CI no fim da ficha e a aba do arquivado. Consertada no fechamento.
+
+**O custo:** o "Para todos" custou uns US$ 3,51, e a mente do gerente, US$ 0,03 no dia. O M29 todo gastou uns US$ 3,57 de API: o dia vivo e US$ 0,06 nas três fitas (a do escritório com a ferramenta da mão e as duas do gerente). Ficou bem abaixo dos US$ 10 a 20 da §10, porque as provas pagas se resumiram às fitas: o teste do laço e o soak rodam de graça.
 
 ## O que o usuário faz no Telegram
 

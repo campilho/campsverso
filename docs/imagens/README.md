@@ -17,5 +17,6 @@ O histórico da tela, versão a versão e, desde o M28, marco a marco. Cada prin
 | [v0.4-m28-escritorio-reforma.png](v0.4-m28-escritorio-reforma.png) | 29/nov/2026, no M28 | o escritório na planta da reforma (ADR-0097), às 09:45: o Tiago e o Kenji programando, os pedidos no quadro e a conversa |
 | [v0.4-m28-escritorio-noite.png](v0.4-m28-escritorio-noite.png) | 29/nov/2026, no M28 | a mesma sala às 19:20, com as luminárias do temporizador, a janela de São Paulo à noite e o vigia na entrada |
 | [v0.4-m28-tres-devs.png](v0.4-m28-tres-devs.png) | 29/nov/2026, no M28 | os três devs trabalhando, com a Lívia na mesa 4, no sandbox do demo (ADR-0096) |
+| [v0.4-m29-a-mao-levantada.png](v0.4-m29-a-mao-levantada.png) | 6/dez/2026, o fim do M29 | a mão levantada: o Kenji pergunta no pedido 4, com a mãozinha na mesa dele e o cartão da pergunta na conversa, com os botões, o "Se ninguém responder" e a resposta em texto; do teste da tela no navegador, com um pedido de exemplo |
 
 Os prints do M23 ao M27 foram refeitos em 29/nov, a partir do commit de fechamento de cada marco: o escritório demo, a 72×, numa worktree daquele commit, com as dependências do cache local. As telas propostas de cada fase estão nas [referências visuais](../design/README.md).
