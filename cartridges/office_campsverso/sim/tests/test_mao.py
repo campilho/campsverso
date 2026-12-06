@@ -170,6 +170,7 @@ def test_o_gerente_responde_por_um_botao_e_o_pedido_volta_ao_dev() -> None:
         "channel": "screen",
         "answer": "um só",
         "option": 2,
+        "controller": HUMAN,
     }
     hand = _attrs(core, "mao-001")
     assert (hand["estado"], hand["resposta"], hand["opcao"], hand["por"]) == (
@@ -297,6 +298,31 @@ def test_os_fatos_da_mao_cabem_no_contrato() -> None:
 
 # ------------------------------------------- a resposta pelo telefone (o passo 3 do plano)
 
+
+def test_a_resposta_diz_se_foi_a_mente_do_gerente() -> None:
+    """O passo 8: a mente do gerente responde pela tela, e o fato diz que foi ela. O telefone não
+    diz quem: é sempre o usuário, em nome do gerente."""
+    core = _doing()
+    mind = {"type": "llm", "id": "llm/gerente"}
+    core.submit(
+        {
+            "id": "cmd-a-mente",
+            "type": "campsverso.cmd.avatar.possess.v1",
+            "actor": "human/operator",
+            "data": {"avatar_id": "gerente", "controller": mind},
+        }
+    )
+    core.step()
+    core.drain()
+    _raise(core)
+    facts = _act(
+        core, "gerente", "answer_hand", {"target": "mao-001", "text": "Um só."}, mind["id"]
+    )
+    (answered,) = _only(facts, "office.hand.answered")
+    assert (answered["answer"], answered["controller"]) == ("Um só.", mind)
+    assert _attrs(core, "mao-001")["controlador"] == "llm"  # para o `/estado` contar
+
+
 ANSWER = "campsverso.cmd.office.hand.answer.v1"
 
 
@@ -322,6 +348,7 @@ def test_o_toque_no_telefone_responde_em_nome_do_gerente() -> None:
         "um só",
         2,
     )
+    assert "controller" not in answered
     assert _attrs(core, "pedido-001")["mao"] is None
     # A mão respondida (pela tela, ou por outro toque) recusa o toque atrasado, como a tela.
     (rejected,) = _only(_phone(core, option=1), "world.command.rejected")

@@ -1,0 +1,30 @@
+{
+  "specversion": "1.0",
+  "id": "01a12d2b-6c90-7a04-8b16-1a2b3c4d5e15",
+  "source": "/kernel/office-campsverso-04",
+  "type": "campsverso.office.hand.answered.v1",
+  "time": "2026-12-07T13:10:10Z",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts://events/office/hand.answered.v1",
+  "worldid": "office-campsverso-04",
+  "cartridge": "office_campsverso",
+  "tick": 15040,
+  "simtime": "2026-12-07T10:10:10-03:00",
+  "seq": 6010,
+  "provenance": "simulated",
+  "visibility": "world",
+  "data": {
+    "hand_id": "mao-002",
+    "number": 2,
+    "avatar_id": "kenji",
+    "ticket_id": "pedido-005",
+    "ticket_number": 5,
+    "by": "gerente",
+    "channel": "screen",
+    "answer": "O pedido 5 diz: o relatório vai em docs/relatorios.",
+    "controller": {
+      "type": "llm",
+      "id": "llm/gerente"
+    }
+  }
+}

@@ -30,6 +30,7 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
   - `campsverso.cmd.ops.phone.pair.v1`, comando novo do domínio `ops`, produtor `operator`, visibilidade `observer`: o "Ligar o telefone" pede um código à central, só com o motivo. Quem consome é a central, e não o kernel; um pedido de mais de um minuto, ou com o telefone já pareado, não faz nada.
   - `campsverso.live.phone.v1`, mensagem nova sem envelope, produtor `phone`: o sinal de vida da central em `campsverso.<mundo>.live.phone`, que nenhum stream guarda, com `paired` e, enquanto vale, o código (8 letras e números, sem 0, O, 1 e I) e `expires_at`.
   - A tela (`realtime/welcome.v1`) ganha `state.phone`, opcional e só na visão do operador: `alive`, `paired` e, com a central viva, o código e até quando ele vale.
+- **Quem respondeu pelo gerente** (o passo 8 do M29): o `campsverso.office.hand.answered.v1` ganha `controller`, opcional, o `controller_ref` de quem respondeu na tela: o humano que assumiu o gerente ou a mente dele (`llm`), que responde sozinha o que o pedido ou o quadro dizem. A tela e a central contam as respostas da mente por ele.
 - **O andar na troca de escala** (o adendo de 5/dez da ADR-0079): o `campsverso.world.entity.moved.v1` não muda de formato, só de descrição. Num mundo com passo de tela, a troca de escala manda de novo o andar em curso, com a mesma ação: o resto do caminho, a partir do tile em que o avatar estava entrando, no passo novo, com a saída e a chegada novas. Vale o último trajeto de cada ação.
 
 ### M28 (ADR-0096)

@@ -31,6 +31,7 @@ from typing import Any, ClassVar, cast
 from campsverso_cartridge_api import (
     ActionContext,
     CommandContext,
+    ControllerRef,
     EntityView,
     EveryMinutes,
     Rejection,
@@ -270,12 +271,22 @@ def answer(
     option: int | None,
     by: str,
     channel: str,
+    controller: ControllerRef | None = None,
 ) -> None:
-    """Responder a mão, pela tela ou pelo telefone: a mão fecha, e o pedido volta ao dev."""
+    """Responder a mão, pela tela ou pelo telefone: a mão fecha, e o pedido volta ao dev. Na
+    tela, o fato diz quem respondeu pelo gerente (o passo 8): o humano ou a mente dele."""
     attributes = hand.attributes
+    # O tipo de quem respondeu pela tela (o passo 8): o `/estado` conta as respostas da mente.
+    kind = None if controller is None else controller.type
     ops.set_attributes(
         hand.entity_id,
-        visible={"estado": ANSWERED_STATE, "resposta": said, "opcao": option, "por": by},
+        visible={
+            "estado": ANSWERED_STATE,
+            "resposta": said,
+            "opcao": option,
+            "por": by,
+            "controlador": kind,
+        },
     )
     ticket_id = str(attributes["pedido"])
     if view.entity(ticket_id).attributes.get("mao") == hand.entity_id:
@@ -292,6 +303,8 @@ def answer(
     }
     if option is not None:
         answered["option"] = option
+    if controller is not None:
+        answered["controller"] = {"type": controller.type, "id": controller.id}
     ops.emit(ANSWERED, answered)
 
 
@@ -314,7 +327,7 @@ class AnswerHand(OfficeAction):
         assert not isinstance(hand, Rejection)
         said = _answer(ctx.view, hand, ctx.params)
         assert not isinstance(said, Rejection)
-        answer(ctx.view, ops, hand, said[0], said[1], ctx.avatar_id, "screen")
+        answer(ctx.view, ops, hand, said[0], said[1], ctx.avatar_id, "screen", ctx.controller)
 
 
 @dataclass(frozen=True)

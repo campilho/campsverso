@@ -2920,6 +2920,10 @@
           "minimum": 1,
           "maximum": 4,
           "description": "A opção escolhida, contada de 1, quando a resposta foi um botão."
+        },
+        "controller": {
+          "$ref": "#/$defs/ControllerRef",
+          "description": "Quem respondeu pelo gerente na tela (o M29, passo 8): o humano que o assumiu ou a mente dele (`llm`). Sem o campo, a resposta veio de um mundo anterior a ele ou do telefone."
         }
       }
     },

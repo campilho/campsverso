@@ -85,9 +85,11 @@ cast:
     role: gerente
     # O telefonista (o M29, ADR-0098): sem ninguém nele, o gerente fica na mesa de reunião enquanto
     # há um dev na sala e leva as mãos levantadas ao telefone. O humano o assume pela tela, e então
-    # ninguém liga: ele responde ali. Até o M29, era o `script/gerente-fora`, fora da sala.
+    # ninguém liga: ele responde ali. Até o M29, era o `script/gerente-fora`, fora da sala. O
+    # arquivo do mundo pode pôr a mente do gerente como o padrão (o passo 8, `controllers` com
+    # `default: true`): ela responde sozinha o que o pedido ou o quadro dizem e liga para o resto.
     controller: { type: script, id: script/gerente-telefonista }
-    accepts: [human, script, replay]
+    accepts: [human, llm, script, replay]
     enters_at_door: true
     telephonist: true
   - id: vigia

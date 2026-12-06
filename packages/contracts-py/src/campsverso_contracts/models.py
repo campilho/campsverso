@@ -2245,6 +2245,10 @@ class OfficeHandAnsweredV1(BaseModel):
     """
     A opção escolhida, contada de 1, quando a resposta foi um botão.
     """
+    controller: ControllerRef | None = None
+    """
+    Quem respondeu pelo gerente na tela (o M29, passo 8): o humano que o assumiu ou a mente dele (`llm`). Sem o campo, a resposta veio de um mundo anterior a ele ou do telefone.
+    """
 
 
 class OfficeHandExpiredV1(BaseModel):

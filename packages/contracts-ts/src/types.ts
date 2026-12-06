@@ -1616,6 +1616,7 @@ export interface OfficeHandAnsweredV1 {
    * A opção escolhida, contada de 1, quando a resposta foi um botão.
    */
   option?: number;
+  controller?: ControllerRef;
 }
 /**
  * A mão do dev venceu sem resposta (ADR-0098, decisão 6), depois do tempo do dev na sala: o dev segue pelo que escreveu ao levantá-la (`fallback`) ou larga o pedido (`dropped`). A mão vencida nunca vira uma pergunta nova sozinha.
