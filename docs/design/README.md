@@ -347,3 +347,17 @@ O pedido de 06/12: a sala e a tela do Oráculo, a memória da empresa dona do es
   - os lotes, o vazio, carregando, sem o modelo, o acesso, o atalho, a entrada na casa, o tablet, o celular e o que ficou em aberto.
 - **A página 15:** as três presenças (A, o androide; B, o mainframe; C, o arquivo vivo) e a primeira versão da tela, no escritório de papel dos anos 80. São 31 quadros, com os prints em [oraculo/](oraculo/). O outro caminho, a tela toda em fósforo roxo, saiu.
 - **A arte nova:** 9 folhas, em [oraculo/folhas-novas/](oraculo/folhas-novas/), no motor em [oraculo/escritorio-arte-oraculo.html](oraculo/escritorio-arte-oraculo.html). As 87 folhas de antes não mudaram nenhum pixel.
+
+## Os cartuchos novos: Camps Research Studio e CampsCast (06/12)
+
+Dois rascunhos de cartuchos futuros, cada um em três variações. Cada variação muda o conceito inteiro: o mapa, a recepção e o jeito de pedir.
+- **Os briefings:** [briefing-research-studio.md](briefing-research-studio.md) e [briefing-campscast.md](briefing-campscast.md).
+- **O Camps Research Studio (página 17, 17 quadros):** o escritório de pesquisa sob encomenda.
+  - As variações: A, o catálogo na vitrine (a recomendada); B, o balcão de atendimento; C, a mesa de operações.
+  - Os prints estão em [research-studio/](research-studio/).
+- **O CampsCast (página 18, 17 quadros):** o estúdio do podcast diário de IA, do briefing ao Spotify.
+  - As variações: A, a rádio com a grade da semana (a recomendada); B, a redação com a mesa de pauta; C, a produtora em linha com o diretor de produção.
+  - Os prints estão em [campscast/](campscast/).
+- **A recepção:** nova no mapa. Tem o painel com o logo, o nome e a placa da versão do cartucho e do Campsverso.
+- **A tela do jogador:** o quadro dos pedidos dá lugar a um painel especializado em cada variação.
+- **A arte nova:** 15 folhas e 9 blocos do editor de mapas, em [cartuchos-novos/](cartuchos-novos/), com os seis mapas e o motor ([escritorio-arte-cartuchos.html](cartuchos-novos/escritorio-arte-cartuchos.html)). As 96 folhas de antes não mudaram nenhum pixel.
