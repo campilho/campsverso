@@ -34,6 +34,7 @@ As oito decisões do plano, aprovadas pelo usuário em 6/dez como recomendado:
 - **O texto do alarme vai na linha do diário.** O supervisor escreve o texto nas linhas `servico_fora`, `faltou` e `voltou_a_ter`, e a central do telefone manda esse texto. A tela e o celular dizem a mesma coisa, sem a central conhecer os nomes dos serviços.
 
 - **A mente espera em minutos do mundo:** depois de 2, 5, 10 e 15, e daí a cada 15. Só o `ComputerError` (o computador não ligou ou não respondeu) conta como infraestrutura; o dev diz na conversa só na primeira falha de cada pedido e não grava a sessão que não abriu na memória.
+- **O publicador lê as mãos num consumidor próprio** (`codehost-<mundo>-hands`, só `office.hand.>`), e não no dos pedidos com o filtro maior: um consumidor novo começa do início do stream, e o dos pedidos publicaria de novo as entregas antigas. O corpo do PR leva as mãos que chegaram até a entrega; a revisão lê as do pedido na hora de revisar. Uma resposta da mente do gerente diz "a mente do gerente", e não "o gerente". Sem mãos, o hash do pedido ao revisor é o mesmo do `64da067`, e um teste o fixa.
 
 ## Consequências
 
