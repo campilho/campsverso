@@ -7,6 +7,9 @@ Num mundo sem a seção `phone`, ou sem o token do bot no `.env` (`TELEGRAM_BOT_
 espera, como o publicador sem o `codehost`: o escritório segue, e as mãos ficam na tela. A senha do
 NATS vem de `NATS_PHONE_PASSWORD`, que o `make secrets` gera (o supervisor gera a dele).
 
+Cada bot tem uma central só (o adendo do sandbox com telefone): o escritório vivo lê o
+`TELEGRAM_BOT_TOKEN`, e o sandbox passa `--token-env TELEGRAM_BOT_TOKEN_TESTE`, o do bot de testes.
+
 O que a central guarda fica em `<dados>/phone/<mundo>/`, fora do git e do snapshot do mundo:
 - `telefone.sqlite`, o livro da linha: a conversa pareada, o próximo update a ler e cada mensagem;
 - `mundo.json`, o mundo montado dos fatos `world` (a projeção comum), para o `/estado`;
@@ -63,6 +66,11 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--nats-url", help="substitui nats.url do ambiente")
     parser.add_argument(
         "--supervisor-journal", type=Path, help="o diário do supervisor, para os alarmes da troca"
+    )
+    parser.add_argument(
+        "--token-env",
+        default="TELEGRAM_BOT_TOKEN",
+        help="a variável com o token do bot (o sandbox usa a do bot de testes)",
     )
     return parser.parse_args(argv)
 
@@ -140,9 +148,9 @@ async def run(args: argparse.Namespace) -> int:
     stop = asyncio.Event()
     for signum in (signal.SIGINT, signal.SIGTERM):
         asyncio.get_running_loop().add_signal_handler(signum, stop.set)
-    settings, token = world.phone, os.environ.get("TELEGRAM_BOT_TOKEN")
+    settings, token = world.phone, os.environ.get(args.token_env)
     if settings is None or not token:
-        hint = "o mundo não tem `phone`" if settings is None else "falta TELEGRAM_BOT_TOKEN no .env"
+        hint = "o mundo não tem `phone`" if settings is None else f"falta {args.token_env} no .env"
         telemetry.info("phone.idle", worldid=world.worldid, hint=hint)
         await stop.wait()
         return 0

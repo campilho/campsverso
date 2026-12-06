@@ -65,8 +65,9 @@ codehost:
 
 # A linha do telefone (o M29, ADR-0098): a central leva ao celular do usuário, pelo Telegram, as mãos
 # que o gerente liga, e traz a resposta. Só liga com o TELEGRAM_BOT_TOKEN no .env e roda só sob o
-# supervisor; sem o token, espera. O nome dos devs na mensagem vem do `codehost.names`. Quem liga é
-# o telefonista, o gerente sem ninguém nele (o passo 4); com o humano no gerente, ninguém liga.
+# supervisor; sem o token, espera. O `make sandbox TELEFONE=1` copia esta seção, com outro bot (o
+# TELEGRAM_BOT_TOKEN_TESTE). O nome dos devs na mensagem vem do `codehost.names`. Quem liga é o
+# telefonista, o gerente sem ninguém nele (o passo 4); com o humano no gerente, ninguém liga.
 phone:
   wait_seconds: 25
   callers: [gerente]

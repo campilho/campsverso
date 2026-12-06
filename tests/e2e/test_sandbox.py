@@ -38,6 +38,30 @@ def test_o_sandbox_com_github_publica_em_ramos_so_dele(tmp_path: Path) -> None:
     assert world["codehost"]["branch_prefix"] == "dev/sandbox-20261121-103000/"
 
 
+def test_o_sandbox_com_telefone_liga_a_linha_so_ao_bot_de_testes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """O M29 (ADR-0098, o adendo do sandbox com telefone): a seção `phone` vem do mundo 04, com os
+    nomes dos devs; a central do sandbox só sobe com o bot de testes, e nunca com o do vivo."""
+    demo = Path(__file__).parents[2] / "config" / "worlds" / "office-campsverso-demo.yaml"
+    write = sandbox._world_file  # pyright: ignore[reportPrivateUsage]
+    world = yaml.safe_load(write(tmp_path, source=demo, phone=True).read_text("utf-8"))
+    assert world["phone"]["callers"] == ["gerente"]
+    assert world["phone"]["names"]["livia"] == "Lívia"
+    assert "phone" not in yaml.safe_load(write(tmp_path, source=demo).read_text("utf-8"))
+    with pytest.raises(ValueError, match="telefonista"):
+        write(tmp_path, source=BOAVISTA, phone=True)  # a fazenda não tem quem ligue
+    problem = sandbox.phone_token_problem
+    assert problem({"TELEGRAM_BOT_TOKEN_TESTE": "1:teste", "TELEGRAM_BOT_TOKEN": "2:vivo"}) is None
+    assert "falta TELEGRAM_BOT_TOKEN_TESTE" in str(problem({"TELEGRAM_BOT_TOKEN": "2:vivo"}))
+    same = {"TELEGRAM_BOT_TOKEN_TESTE": "2:vivo", "TELEGRAM_BOT_TOKEN": "2:vivo"}
+    assert "escritório vivo" in str(problem(same))
+    assert "2:vivo" not in str(problem(same))  # o token nunca aparece na mensagem
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN_TESTE", raising=False)
+    assert sandbox.run(tmp_path / "sem", source=demo, phone=True) == 2  # nem sobe
+    assert not (tmp_path / "sem").exists()
+
+
 def test_o_sandbox_com_duas_mentes_da_uma_fita_a_cada_uma(tmp_path: Path) -> None:
     """ADR-0093: no mundo 03, `MENTE=tiago_escritorio,kenji_escritorio` sobe as duas mentes, cada
     uma com a fita dela; com uma só, o outro dev fica com o dev-script."""

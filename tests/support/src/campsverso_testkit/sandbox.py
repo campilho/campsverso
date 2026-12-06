@@ -29,14 +29,23 @@ ADR-0044), com o relógio como estava. Quem pausa antes do Ctrl+C volta pausado:
 joga um ano em várias noites (ADR-0074, decisão 16).
 
     make sandbox RETOMAR=data/sandbox/<pasta>
+
+Com `--telefone` (o M29, ADR-0098), o sandbox do escritório sobe também a central da linha, com a
+seção `phone` do mundo 04, ligada ao bot de testes (`TELEGRAM_BOT_TOKEN_TESTE` no `.env`), e nunca
+ao do escritório vivo: cada bot tem uma central só, e duas roubariam as respostas uma da outra. Sem
+o token de testes, ou com o mesmo do vivo, o sandbox nem sobe. O pareamento é de cada pasta: o
+"Ligar o telefone" fica na gaveta do operador. Um sandbox com telefone de cada vez.
+
+    make sandbox MUNDO=office-campsverso-demo TELEFONE=1
 """
 
 import argparse
+import os
 import re
 import signal
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, cast
 
@@ -47,6 +56,20 @@ from campsverso_testkit.soak import WORLD, Processes
 
 PORT = 8765
 LIVE_OFFICE = WORLD.parent / "office-campsverso-03.yaml"  # o `codehost` do escritório vivo
+PHONE_OFFICE = WORLD.parent / "office-campsverso-04.yaml"  # a seção `phone` do escritório vivo
+LIVE_TOKEN = "TELEGRAM_BOT_TOKEN"  # o bot do escritório vivo, que só a central dele lê
+TEST_TOKEN = "TELEGRAM_BOT_TOKEN_TESTE"  # o bot de testes, o único que o sandbox lê
+
+
+def phone_token_problem(environ: Mapping[str, str]) -> str | None:
+    """Por que o sandbox não pode ligar o telefone; nada quando pode. Só compara os tokens, sem
+    mostrá-los: o bot de testes precisa existir e não pode ser o do escritório vivo."""
+    test = environ.get(TEST_TOKEN, "").strip()
+    if not test:
+        return f"falta {TEST_TOKEN} no .env: o sandbox só fala com o bot de testes"
+    if test == environ.get(LIVE_TOKEN, "").strip():
+        return f"{TEST_TOKEN} é o token do escritório vivo: o sandbox precisa de outro bot"
+    return None
 
 
 def mind_names(text: str | None) -> list[str]:
@@ -62,8 +85,19 @@ def _world_file(
     *,
     paused: bool = False,
     github: bool = False,
+    phone: bool = False,
 ) -> Path:
     world = yaml.safe_load(source.read_text(encoding="utf-8"))
+    if phone:
+        helpers = cast(dict[str, Any], world.get("helpers") or {})
+        if "gerente" not in cast(list[str], helpers.get("avatars", [])):
+            raise ValueError("o telefone é do escritório com o telefonista nos ajudantes")
+        live = yaml.safe_load(PHONE_OFFICE.read_text(encoding="utf-8"))
+        line = cast(dict[str, Any], live["phone"])
+        codehost = cast(dict[str, Any], live.get("codehost") or {})
+        names = cast(dict[str, str], codehost.get("names") or {})
+        names |= cast(dict[str, str], line.get("names") or {})
+        world["phone"] = {**line, "names": names}
     if github:
         live = yaml.safe_load(LIVE_OFFICE.read_text(encoding="utf-8"))
         # Os ramos de um sandbox são só dele: o escritório vivo e outro sandbox também têm um
@@ -98,15 +132,18 @@ def world_of(
     paused: bool = False,
     resume: bool = False,
     github: bool = False,
+    phone: bool = False,
 ) -> Path:
     """O arquivo do mundo do sandbox: o de uma pasta que já tem mundo (`resume`), ou um novo."""
     if resume:
         world = out / "world.yaml"
         if not world.is_file():
             raise FileNotFoundError(f"{out} não tem um mundo de sandbox para retomar")
+        if phone and "phone" not in yaml.safe_load(world.read_text(encoding="utf-8")):
+            raise ValueError(f"{out} nasceu sem o telefone: comece um sandbox novo com ele")
         return world
     out.mkdir(parents=True, exist_ok=True)
-    return _world_file(out, mind, source, paused=paused, github=github)
+    return _world_file(out, mind, source, paused=paused, github=github, phone=phone)
 
 
 def run(
@@ -120,8 +157,14 @@ def run(
     play: bool = False,
     github: bool = False,
     key: Path | None = None,
+    phone: bool = False,
 ) -> int:
-    world = world_of(out, mind, source, paused=paused or play, resume=resume, github=github)
+    if phone and (problem := phone_token_problem(os.environ)) is not None:
+        print(f"sem telefone: {problem} (ADR-0098)", file=sys.stderr, flush=True)
+        return 2
+    world = world_of(
+        out, mind, source, paused=paused or play, resume=resume, github=github, phone=phone
+    )
     publishes = yaml.safe_load(world.read_text(encoding="utf-8")).get("codehost") is not None
     stop = {"now": False}
 
@@ -178,6 +221,22 @@ def run(
                 *chave,
             )
             print("  GitHub: cada entrega do dev abre um PR (veja codehost.log)", flush=True)
+        if phone:  # a central da linha, só com o bot de testes (ADR-0098)
+            processes.spawn(
+                "phone",
+                "campsverso_phone.main",
+                "--world",
+                str(world),
+                "--data-dir",
+                str(out / "data"),
+                "--token-env",
+                TEST_TOKEN,
+            )
+            print(
+                "  telefone: a central fala com o bot de testes; ligue-o na gaveta do operador"
+                " (veja phone.log)",
+                flush=True,
+            )
         print(f"sandbox {'retomado ' if resume else ''}em {out}", flush=True)
         print(f"  operador: http://127.0.0.1:{port}/?view=operator", flush=True)
         player = f"http://127.0.0.1:{port}/?view=player{'&assumir=1' if play else ''}"
@@ -196,7 +255,8 @@ def run(
         finally:
             processes.stop("kernel")  # parada elegante primeiro: o último snapshot vai ao arquivo
             minds = [n for n in processes.running if n == "mind" or n.startswith("mind-")]
-            processes.stop(*minds, *[n for n in ("budget", "codehost") if n in processes.running])
+            extra = [n for n in ("budget", "codehost", "phone") if n in processes.running]
+            processes.stop(*minds, *extra)
             processes.stop(*[n for n in ("helpers",) if n in processes.running])
             processes.stop("gateway", "controller", "perception", "archiver")
     return code
@@ -223,6 +283,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--github", action="store_true", help="as entregas do dev viram PRs no GitHub (ADR-0083)"
     )
     parser.add_argument("--chave", type=Path, help="a chave do App, fora de privado/")
+    parser.add_argument(
+        "--telefone",
+        action="store_true",
+        help="no escritório, a central da linha com o bot de testes (TELEGRAM_BOT_TOKEN_TESTE)",
+    )
     args = parser.parse_args(argv)
     return run(
         args.out,
@@ -234,6 +299,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         play=args.jogar,
         github=args.github,
         key=args.chave,
+        phone=args.telefone,
     )
 
 
