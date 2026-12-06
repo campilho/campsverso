@@ -34,6 +34,7 @@ from campsverso_phone.central import (
     VISIT_OPENED,
     WORLD_KEY,
     PhoneCentral,
+    closing,
     hand_text,
 )
 from campsverso_phone.line import LineRules
@@ -247,18 +248,58 @@ async def test_um_recado_solto_vai_ao_kernel_e_nao_responde_nada() -> None:
     assert await office.central.pump() == 0  # o recado sem recusa não volta nem depois
 
 
-async def test_a_mao_respondida_na_tela_tira_os_botoes_ou_cancela() -> None:
+async def test_a_mao_respondida_na_tela_fecha_a_pergunta_ou_cancela() -> None:
     office = Office()
     await office.central.on_hand(_phoned("mao-001"))
     await office.central.pump()
     await office.central.on_hand(_phoned("mao-002"))  # ainda na fila
-    await office.central.on_hand(_fact("answered", hand_id="mao-001"))
-    await office.central.on_hand(_fact("expired", hand_id="mao-002"))
-    assert office.telegram.sent[0].buttons == []  # a pergunta fica, sem os botões
+    screen = {"avatar_id": "livia", "channel": "screen", "answer": "Um arquivo só"}
+    await office.central.on_hand(_fact("answered", hand_id="mao-001", **screen))
+    await office.central.on_hand(_fact("expired", hand_id="mao-002", avatar_id="livia"))
+    asked = office.telegram.sent[0]
+    assert asked.buttons == []  # a pergunta fica, sem os botões e com o fim dela (o passo 7b)
+    assert asked.text.endswith("\n\nRespondida na tela: Um arquivo só.")
+    assert asked.text.startswith("Lívia pergunta no pedido 4:")
     canceled = office.ledger.row("mao-002")
     assert canceled is not None
     assert canceled.state == "canceled"
     assert await office.central.pump() == 0
+
+
+async def test_a_pergunta_no_celular_diz_a_resposta_ou_que_venceu() -> None:
+    """O passo 7b: o toque num botão não deixava o texto no celular, e a pergunta ficava sem dizer
+    o que foi escolhido. Agora a mensagem é reescrita, também a que não tinha botões."""
+    office = Office()
+    await office.central.on_hand(_phoned("mao-001"))
+    await office.central.on_hand(_phoned("mao-002", options=None))
+    await office.central.on_hand(_phoned("mao-003"))
+    await office.central.pump()
+    phone = {"avatar_id": "livia", "channel": "phone"}
+    await office.central.on_hand(_fact("answered", hand_id="mao-001", answer="Amanhã", **phone))
+    late = {"avatar_id": "livia", "outcome": "dropped"}
+    await office.central.on_hand(_fact("expired", hand_id="mao-002", **late))
+    late = {"avatar_id": "livia", "outcome": "fallback"}
+    await office.central.on_hand(_fact("expired", hand_id="mao-003", **late))
+    ends = [m.text.rsplit("\n\n", 1)[1] for m in office.telegram.sent]
+    assert ends == [
+        "Respondida: Amanhã.",
+        "Venceu sem resposta: Lívia larga o pedido.",
+        "Venceu sem resposta: Lívia segue o plano.",
+    ]
+    assert all(m.buttons == [] for m in office.telegram.sent)
+    # A edição recusada (a mensagem apagada no celular) fica no registro, e a central segue.
+    office.telegram.refuse_next("editMessageText", 400, "Bad Request: message to edit not found")
+    await office.central.on_hand(_phoned("mao-004"))
+    await office.central.pump()
+    await office.central.on_hand(_fact("answered", hand_id="mao-004", answer="Sim!", **phone))
+    assert "phone.close_failed" in office.telemetry.events("warning")
+
+
+def test_o_fim_da_pergunta_nao_repete_a_pontuacao() -> None:
+    answered = {"channel": "phone", "answer": "Pode ser amanhã?"}
+    assert closing("Kenji", answered, True) == "Respondida: Pode ser amanhã?"
+    answered = {"channel": "screen", "answer": "Sim"}
+    assert closing("Kenji", answered, True) == "Respondida na tela: Sim."
 
 
 async def test_o_pareamento_so_pelo_codigo_da_tela() -> None:

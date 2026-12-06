@@ -134,6 +134,18 @@ def hand_text(name: str, number: int, question: str, fallback: str | None) -> st
     return head + _clip(question, TEXT_MAX - len(head) - len(tail)) + tail
 
 
+def closing(name: str, data: Mapping[str, Any], answered: bool) -> str:
+    """O fim da pergunta, na mensagem que ficou no celular (o M29, o passo 7b): a resposta e por
+    onde ela veio, ou a mão que venceu e o que o dev faz."""
+    if not answered:
+        does = "segue o plano" if data.get("outcome") == "fallback" else "larga o pedido"
+        return f"Venceu sem resposta: {name} {does}."
+    answer = _clip(str(data.get("answer") or ""), TEXT_MAX).strip()
+    end = "" if answer.endswith((".", "!", "?", "…")) else "."
+    where = "Respondida" if data.get("channel") == "phone" else "Respondida na tela"
+    return f"{where}: {answer}{end}"
+
+
 class PhoneCentral:
     def __init__(
         self,
@@ -310,7 +322,7 @@ class PhoneCentral:
         if kind == PHONED:
             await self._phoned(data)
         elif kind in (ANSWERED, EXPIRED):
-            await self._closed(str(data["hand_id"]), kind == ANSWERED)
+            await self._closed(data, kind == ANSWERED)
 
     def _name(self, dev: str) -> str:
         return self._names.get(dev) or dev.capitalize()
@@ -338,18 +350,21 @@ class PhoneCentral:
         if self._ledger.enqueue(row):
             self._telemetry.info("phone.queued", key=hand, kind="hand", ticket_number=number)
 
-    async def _closed(self, hand: str, answered: bool) -> None:
+    async def _closed(self, data: Mapping[str, Any], answered: bool) -> None:
+        hand = str(data["hand_id"])
         row = self._ledger.row(hand)
         if row is None:
             return
         if row.state == "queued":
             self._ledger.cancel(hand)
             self._telemetry.info("phone.canceled", key=hand, answered=answered)
-        elif row.state == "sent" and row.phone_id is not None and row.buttons:
+        elif row.state == "sent" and row.phone_id is not None:
+            # A pergunta fica no celular com o fim dela, e sem os botões (o passo 7b).
+            text = f"{row.text}\n\n{closing(self._name(str(data['avatar_id'])), data, answered)}"
             try:
-                await self._phone.clear_buttons(row.chat_id, row.phone_id)
-            except PhoneError as error:  # a pergunta fica com os botões; o kernel recusa o toque
-                self._telemetry.warning("phone.clear_failed", key=hand, error=str(error))
+                await self._phone.close(row.chat_id, row.phone_id, text)
+            except PhoneError as error:  # a pergunta fica como estava; o kernel recusa o toque
+                self._telemetry.warning("phone.close_failed", key=hand, error=str(error))
 
     # ------------------------------------------------------------------ o mundo e as respostas
 

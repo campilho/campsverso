@@ -69,7 +69,7 @@ async def test_a_leitura_traz_texto_citacao_toque_e_o_resto_e_o_offset_confirma(
     await phone.aclose()
 
 
-async def test_o_toque_e_confirmado_e_os_botoes_saem_da_pergunta() -> None:
+async def test_o_toque_e_confirmado_e_a_pergunta_fecha_com_a_resposta() -> None:
     fake = FakeTelegram()
     phone = _phone(fake)
     asked = await phone.send(PhoneMessage(ME, "Pergunta?", (PhoneButton("sim", "mao-001:1"),)))
@@ -77,11 +77,11 @@ async def test_o_toque_e_confirmado_e_os_botoes_saem_da_pergunta() -> None:
     (tap,) = await phone.updates(None, 0)
     assert tap.button_id is not None
     await phone.answer_button(tap.button_id, "Resposta enviada ao Tiago.")
-    await phone.clear_buttons(ME, asked)
+    await phone.close(ME, asked, "Pergunta?\n\nRespondida: sim.")
     assert fake.answered == [(tap.button_id, "Resposta enviada ao Tiago.")]
-    assert fake.sent[0].buttons == []
-    with pytest.raises(PhoneError, match=r"editMessageReplyMarkup: recusado \(400"):
-        await phone.clear_buttons(ME, 999)
+    assert (fake.sent[0].text, fake.sent[0].buttons) == ("Pergunta?\n\nRespondida: sim.", [])
+    with pytest.raises(PhoneError, match=r"editMessageText: recusado \(400"):
+        await phone.close(ME, 999, "Outra.")
     await phone.aclose()
 
 

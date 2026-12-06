@@ -119,13 +119,15 @@ class FakeTelegram:
             text = body.get("text")
             self.answered.append((str(body["callback_query_id"]), text))
             return _ok(True)
-        if method == "editMessageReplyMarkup":
+        if method == "editMessageText":
             found = next((s for s in self.sent if s.message_id == body["message_id"]), None)
             if found is None:
                 return _error(400, "Bad Request: message to edit not found")
-            found.buttons = cast(
-                list[list[dict[str, Any]]], body["reply_markup"]["inline_keyboard"]
-            )
+            if body["text"] == found.text and not found.buttons:
+                return _error(400, "Bad Request: message is not modified")
+            found.text = str(body["text"])
+            markup = cast(dict[str, Any], body.get("reply_markup") or {})
+            found.buttons = cast(list[list[dict[str, Any]]], markup.get("inline_keyboard", []))
             return _ok(True)
         return _error(404, "Not Found")
 

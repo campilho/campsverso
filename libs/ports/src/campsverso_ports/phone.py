@@ -89,8 +89,9 @@ class PhonePort(Protocol):
         """Confirma o toque num botão (o celular para de girar), com um aviso curto, se houver."""
         ...
 
-    async def clear_buttons(self, chat_id: int, message_id: int) -> None:
-        """Tira os botões de uma mensagem: a pergunta respondida, ou vencida."""
+    async def close(self, chat_id: int, message_id: int, text: str) -> None:
+        """Reescreve uma mensagem com `text` e sem os botões: a pergunta respondida ou vencida,
+        com o fim dela (o M29, o passo 7b). É uma edição, e não uma mensagem nova."""
         ...
 
 

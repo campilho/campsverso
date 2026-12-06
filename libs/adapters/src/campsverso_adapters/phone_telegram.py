@@ -135,10 +135,12 @@ class TelegramPhone:
             payload["text"] = text[:200]
         await self._call("answerCallbackQuery", payload)
 
-    async def clear_buttons(self, chat_id: int, message_id: int) -> None:
+    async def close(self, chat_id: int, message_id: int, text: str) -> None:
         payload: dict[str, Any] = {
             "chat_id": chat_id,
             "message_id": message_id,
+            "text": text,
+            "link_preview_options": {"is_disabled": True},
             "reply_markup": {"inline_keyboard": []},
         }
-        await self._call("editMessageReplyMarkup", payload)
+        await self._call("editMessageText", payload)
