@@ -598,10 +598,15 @@ describe("a conversa (§3.5)", () => {
     // A pergunta e a resposta são falas (o passo 7b): a do dev com a marca da mão, e a do gerente,
     // pelo telefone, como o recado. A mão vencida segue do sistema.
     const phoned = at("campsverso.office.hand.answered.v1", { ...hand, by: "gerente", channel: "phone", answer: "Amanhã" }, 16240, "h5");
-    expect(linesOf([...timeline.slice(0, 2), phoned, ...timeline.slice(2)], room, "gerente", labels)).toEqual([
+    // A mente do gerente (o passo 8) responde pela tela com o `controller` dela: a fala é marcada
+    // como dela, e não como do humano que está no gerente.
+    const mind = { type: "llm", id: "llm/gerente" };
+    const byMind = at("campsverso.office.hand.answered.v1", { ...hand, by: "gerente", channel: "screen", answer: "um só: o pedido 1 diz", option: 2, controller: mind }, 16245, "h6");
+    expect(linesOf([...timeline.slice(0, 2), phoned, byMind, ...timeline.slice(2)], room, "gerente", labels)).toEqual([
       { kind: "speech", id: "h1", who: "camps", name: "Camps", text: "Um por dia ou um só?", mine: false, time: "09:00", hand: 1 },
       { kind: "speech", id: "h2", who: "gerente", name: "Gerente", text: "um só", mine: true, time: "09:01" },
       { kind: "speech", id: "h5", who: "gerente", name: "Gerente (telefone)", text: "Amanhã", mine: true, time: "09:01" },
+      { kind: "speech", id: "h6", who: "gerente", name: "Gerente (mente)", text: "um só: o pedido 1 diz", mine: false, time: "09:01" },
       { kind: "system", id: "h3", text: "A mão do pedido 1 venceu: o Camps segue pelo que escreveu", time: "09:02" },
       { kind: "system", id: "h4", text: "A mão do pedido 1 venceu: o Camps larga o pedido", time: "09:03" },
     ]);

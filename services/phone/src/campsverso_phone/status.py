@@ -89,17 +89,27 @@ def _tickets(world: Projection) -> str:
 
 
 def _hands(world: Projection, names: Mapping[str, str]) -> str:
+    """As mãos abertas e, quando houve, quantas a mente do gerente respondeu sozinha hoje (o
+    passo 8): as do dia de hoje, respondidas pela tela com o controlador `llm`."""
     found: list[tuple[int, str]] = []
+    by_mind = 0
     for entity in world.entities.values():
         attrs = _attrs(entity)
-        if entity.get("kind") == "hand" and attrs.get("estado") == "aberta":
+        if entity.get("kind") != "hand":
+            continue
+        if attrs.get("estado") == "aberta":
             dev = str(attrs.get("dev") or "?")
             dev_entity = cast(Mapping[str, Any], world.entities.get(dev) or {})
             found.append((int(attrs.get("pedido_numero") or 0), _name(dev, dev_entity, names)))
-    if not found:
-        return "Nenhuma mão levantada."
-    listed = ", ".join(f"pedido {number} ({who})" for number, who in sorted(found))
-    return f"Mãos levantadas: {listed}."
+        elif attrs.get("controlador") == "llm" and attrs.get("dia") == world.day:
+            by_mind += 1
+    text = "Nenhuma mão levantada."
+    if found:
+        listed = ", ".join(f"pedido {number} ({who})" for number, who in sorted(found))
+        text = f"Mãos levantadas: {listed}."
+    if by_mind:
+        text += f" A mente do gerente respondeu {by_mind} {'mão' if by_mind == 1 else 'mãos'} hoje."
+    return text
 
 
 def spent_today(guard: Mapping[str, Any] | None, day: int) -> float | None:

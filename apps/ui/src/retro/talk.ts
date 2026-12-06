@@ -359,9 +359,13 @@ export function linesOf(
       const name = nameOf(state, data.avatar_id) ?? data.avatar_id;
       lines.push({ kind: "speech", id: event.id, who: data.avatar_id, name, text: data.question, mine: data.avatar_id === me, time, hand });
     } else if (event.type === HAND_ANSWERED && typeof data.by === "string" && typeof data.answer === "string") {
-      // A resposta é a fala de quem leva o gerente: pelo telefone, marcada como o recado.
-      const name = data.channel === "phone" ? phoneName(state, data.by) : (nameOf(state, data.by) ?? data.by);
-      lines.push({ kind: "speech", id: event.id, who: data.by, name, text: data.answer, mine: data.by === me, time });
+      // A resposta é a fala de quem leva o gerente: pelo telefone, marcada como o recado; pela
+      // mente do gerente (o M29, o passo 8), marcada como dela, e nunca como do humano.
+      const controller = data.controller as { type?: unknown } | undefined;
+      const byMind = data.channel !== "phone" && controller?.type === "llm";
+      const plain = nameOf(state, data.by) ?? data.by;
+      const name = data.channel === "phone" ? phoneName(state, data.by) : byMind ? `${plain} (mente)` : plain;
+      lines.push({ kind: "speech", id: event.id, who: data.by, name, text: data.answer, mine: data.by === me && !byMind, time });
     } else if (event.type === STEP) {
       const text = stepLine(state, data, starts.has(event.id));
       if (text !== undefined) {

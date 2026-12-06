@@ -91,6 +91,29 @@ def test_o_estado_vazio_os_tetos_o_freio_e_o_fusivel() -> None:
     assert "Gasto do dia: ainda sem sinal da guarda." in silent
 
 
+def test_o_estado_conta_as_maos_que_a_mente_do_gerente_respondeu_hoje() -> None:
+    """O passo 8: as respondidas pela tela com o controlador `llm`, só as do dia de hoje."""
+
+    def hand(day: int, controller: str | None) -> dict[str, Any]:
+        attrs = {"estado": "respondida", "dev": "tiago", "dia": day, "controlador": controller}
+        return {"kind": "hand", "attributes": attrs}
+
+    world = _world(
+        **{
+            "mao-001": hand(12, "llm"),
+            "mao-002": hand(12, "llm"),
+            "mao-003": hand(12, "human"),
+            "mao-004": hand(12, None),  # pelo telefone
+            "mao-005": hand(11, "llm"),  # ontem
+        }
+    )
+    text = status_text(world, _guard(), LineState(0, 20), names=NAMES, zone=SAO_PAULO, now=NOW)
+    assert "Nenhuma mão levantada. A mente do gerente respondeu 2 mãos hoje." in text
+    one = _world(**{"mao-001": hand(12, "llm")})
+    text = status_text(one, _guard(), LineState(0, 20), names=NAMES, zone=SAO_PAULO, now=NOW)
+    assert "A mente do gerente respondeu 1 mão hoje." in text
+
+
 def test_o_gasto_de_ontem_nao_conta_hoje() -> None:
     assert spent_today(_guard(day=11), 12) == 0.0
     assert spent_today(_guard(), 12) == 1.2
