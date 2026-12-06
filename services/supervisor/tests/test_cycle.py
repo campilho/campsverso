@@ -78,6 +78,7 @@ class Running:
     dropped: list[str] = field(default_factory=list[str])
     alerts: list[tuple[str, str | None]] = field(default_factory=list[tuple[str, str | None]])
     machine: Machine = field(default_factory=Machine)
+    embedded_recipe: bool = False
 
     def dead(self) -> list[str]:
         core = ["kernel"] if self.behavior == "dies" and self.clock.now > 0 else []
@@ -546,3 +547,15 @@ async def test_a_receita_que_nao_diz_do_que_precisa_vira_uma_linha_e_o_escritori
     assert await supervisor.turn() == "em_dia"
     assert await supervisor.turn() == "em_dia"
     assert rig.steps() == ["instalou", "subiu", "sem_conferencia"]
+
+
+async def test_a_pilha_com_a_receita_embutida_deixa_uma_linha_no_diario(rig: Rig) -> None:
+    """A versão sem a receita (as de antes da ADR-0100) sobe pela do supervisor, com uma linha no
+    diário por pilha."""
+    supervisor = rig.supervisor()
+    await supervisor.boot()
+    (running,) = rig.stacks.started
+    running.embedded_recipe = True
+    await supervisor.turn()
+    await supervisor.turn()
+    assert rig.steps() == ["instalou", "subiu", "receita_embutida"]

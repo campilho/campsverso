@@ -96,6 +96,9 @@ class Releases(Protocol):
 
 
 class Running(Protocol):
+    # A versão não tem a receita dos serviços (as de antes da ADR-0100): vale a do supervisor.
+    embedded_recipe: bool
+
     def dead(self) -> list[str]: ...
 
     def edge(self, name: str) -> bool:
@@ -202,6 +205,7 @@ class Supervisor:
         self._engine_tried = False
         self._repost = False
         self._needs_noted: str | None = None
+        self._recipe_noted = False  # a pilha nova já disse se usa a receita embutida
         self._ci = ci  # None: sem o portão do CI (o ensaio com um repositório local)
         self._ci_noted: tuple[str, str] | None = None  # o último aviso do CI, para não repetir
 
@@ -358,12 +362,17 @@ class Supervisor:
         novo ao gateway novo na volta seguinte."""
         self._edge_falls.clear()
         self._repost = True
+        self._recipe_noted = False
 
     async def _needs(self) -> None:
         """Confere o que a versão no ar precisa (ADR-0100, decisão 3), a cada volta: o que passa a
         faltar e o que volta viram uma linha no diário (a central manda o alarme) e o alerta nas
         telas. O motor do Docker parado é ligado uma vez por supervisor (decisão 4)."""
         assert self.running is not None
+        if not self._recipe_noted:
+            self._recipe_noted = True
+            if self.running.embedded_recipe:  # a volta para uma versão de antes da receita
+                self.journal.write("receita_embutida", commit=self.state.commit)
         try:
             found = await self.running.missing()
         except Exception as error:  # a conferência só avisa: o escritório segue
