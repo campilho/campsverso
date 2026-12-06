@@ -13,6 +13,7 @@ dependencies = [
 tiago_escritorio = "campsverso_office_campsverso_mind:mind"
 kenji_escritorio = "campsverso_office_campsverso_mind:kenji"
 livia_escritorio = "campsverso_office_campsverso_mind:livia"
+gerente_escritorio = "campsverso_office_campsverso_mind:gerente"
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]

@@ -2,7 +2,8 @@
 recém-chegado saberia (o quadro, o expediente, a oficina e as regras dela); as ferramentas da
 oficina estão no formato da Messages API; há as instruções da sessão de trabalho (as do nosso
 harness e as das mãos de fora, ADR-0089) e da conversa; e o perfil da memória, com a revisão da
-manhã (o plano do M24, §2.2 e §2.3). O cenário põe o cartão por cima."""
+manhã (o plano do M24, §2.2 e §2.3). O cenário põe o cartão por cima. A mente do gerente (o M29,
+o passo 8) é outra: só a mesa da mão levantada, com as duas ferramentas e como usá-las."""
 
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -19,6 +20,8 @@ SESSION = DATA / "sessao.md"
 HANDS_SESSION = DATA / "sessao-maos.md"
 CHAT = DATA / "conversa.md"
 MEMORY = DATA / "memoria.yaml"
+MANAGER_DESK = DATA / "gerente.yaml"
+MANAGER_SESSION = DATA / "gerente.md"
 
 
 def workshop_tools() -> list[dict[str, Any]]:
@@ -60,6 +63,25 @@ def memory_profile() -> MemoryProfile:
     return load_profile(MEMORY)
 
 
+def switchboard_tools() -> list[dict[str, Any]]:
+    """As duas ferramentas do gerente de mente: responder a mão sozinho ou ligar."""
+    doc = cast(Mapping[str, Any], yaml.safe_load(MANAGER_DESK.read_text(encoding="utf-8")))
+    return [dict(t) for t in cast(Sequence[Mapping[str, Any]], doc["tools"])]
+
+
+def manager() -> Mind:
+    """A mente do gerente do gênero, sem cartão (o M29, o passo 8): a rotina é o telefonista, e o
+    modelo só olha uma mão aberta que ninguém levou. Sem memória e sem ferramentas do mundo."""
+    return Mind(
+        "office",
+        card="",
+        notes="",
+        tools=(),
+        switchboard=tuple(switchboard_tools()),
+        switchboard_session=MANAGER_SESSION.read_text(encoding="utf-8"),
+    )
+
+
 def mind() -> Mind:
     """A mente do gênero, sem cartão e sem ferramentas do mundo: a rotina anda pela sala, e a
     mente pensa na oficina e na conversa."""
@@ -82,6 +104,8 @@ __all__ = [
     "CHAT",
     "DATA",
     "HANDS_SESSION",
+    "MANAGER_DESK",
+    "MANAGER_SESSION",
     "MEMORY",
     "NOTES",
     "SESSION",
@@ -89,9 +113,11 @@ __all__ = [
     "chat_instructions",
     "hand_tool",
     "hands_session_instructions",
+    "manager",
     "memory_profile",
     "mind",
     "robot_tool",
     "session_instructions",
+    "switchboard_tools",
     "workshop_tools",
 ]

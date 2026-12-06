@@ -71,6 +71,10 @@ class Mind:
     # A mão levantada (o plano do M29, §2), no mesmo formato: a mente a oferece na sessão do nosso
     # harness, e as mãos de fora a recebem pelo MCP.
     hand_tool: Mapping[str, Any] | None = None
+    # A mesa do gerente de mente (o M29, o passo 8): as duas ferramentas da mão levantada, no mesmo
+    # formato, e como usá-las. Só a mente do gerente as tem; com elas, a mente é a do gerente.
+    switchboard: tuple[Mapping[str, Any], ...] = ()
+    switchboard_session: str = ""
 
     def extend(self, *, card: str | None = None, notes: str | None = None) -> Mind:
         """Uma camada por cima (ADR-0031): o cenário troca o cartão, ou as notas, do gênero."""

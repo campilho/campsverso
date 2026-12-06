@@ -1,0 +1,24 @@
+# A mesa do gerente de mente (o M29, o passo 8; ADR-0098, o adendo de 6/dez): as duas ferramentas,
+# no formato da Messages API. A mente é chamada só com uma mão aberta que ninguém levou ao
+# telefone, e usa uma das duas, uma vez.
+tools:
+  - name: responder_mao
+    description: >-
+      Responde a mão sozinho, em nome do gerente, só quando um pedido do quadro já diz a resposta com
+      todas as letras. Dê o número do pedido e copie o trecho dele que responde, palavra por palavra:
+      a resposta sai com o trecho, e um trecho que não está no pedido vira uma ligação.
+    input_schema:
+      type: object
+      properties:
+        resposta: { type: string, maxLength: 300, description: "A resposta ao dev, curta, na voz do gerente." }
+        pedido: { type: integer, minimum: 1, description: "O número do pedido que diz a resposta." }
+        trecho: { type: string, maxLength: 300, description: "O trecho do pedido que responde, copiado como está no título, no que fazer, no aceite ou na devolução." }
+        opcao: { type: integer, minimum: 1, maximum: 4, description: "Quando a mão tem opções: a que o trecho escolhe, contada de 1." }
+      required: [resposta, pedido, trecho]
+  - name: ligar
+    description: >-
+      Leva a mão ao telefone do usuário. A pergunta vai como o dev a escreveu, com as opções e o
+      plano dele: você não escreve nada.
+    input_schema:
+      type: object
+      properties: {}
