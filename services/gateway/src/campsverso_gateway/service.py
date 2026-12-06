@@ -9,6 +9,9 @@
   percepção: se o gateway cair, volta de onde parou.
 - Cada conexão recebe um `welcome` com o estado e a linha do tempo recente, filtrada pela visão,
   e depois um `update` a cada `flush_seconds` com novidade: merge patch do estado e eventos.
+- Os fatos da conversa (as falas, os recados, as mãos, o quadro) ficam também à parte, os 200
+  últimos, num arquivo próprio: a linha do tempo leva todos os tipos e só os 500 últimos, na
+  memória, e a conversa sumia com fatos novos ou com o gateway que reinicia (o M29, passo 7b).
 - Comandos chegam como `campsverso.realtime.command.v1`. O gateway monta o envelope, valida contra
   o contrato, grava o seq que ele gasta e publica. Quem aceita ou recusa no mundo é o kernel, com
   um evento.
@@ -95,6 +98,13 @@ COMMAND_REJECTED = "campsverso.world.command.rejected.v1"
 WORKSHOP = "campsverso.workshop."  # os fatos da oficina, que o jogador também vê (ADR-0089)
 # O recado do telefone (ADR-0098): `observer`, para nenhuma mente o ler, e na tela do gerente.
 PHONE_NOTED = "campsverso.office.phone.noted.v1"
+# Os fatos da conversa da tela (o M29, o passo 7b): as falas, os recados do telefone e os fatos do
+# quadro, da convocação, da luz, da mão e da visita, guardados à parte da linha do tempo.
+TALK = re.compile(
+    r"^campsverso\.(avatar\.spoke|office\.phone\.noted"
+    r"|office\.(ticket|staff|light|hand|visit)\.[a-z_]+)\.v\d+$"
+)
+TALK_LIMIT = 200
 PULSES_TO_SILENCE = 3  # pulsos perdidos até o kernel ficar "sem sinal" (ADR-0051)
 # Uma sessão na oficina conta como em andamento até 5 minutos simulados depois do último passo que
 # não foi a entrega: a troca de versão espera o dev terminar (ADR-0083).
@@ -167,11 +177,15 @@ class GatewayService:
         self._validator = validator
         self._flush_seconds = flush_seconds
         self._key = f"{worldid}/gateway.json"
+        self._talk_key = f"{worldid}/gateway-talk.json"
+        self._talk: deque[Envelope] = deque(maxlen=TALK_LIMIT)
+        self._talk_ids: set[str] = set()
         self.projection = Projection()
         self._recent: deque[str] = deque(maxlen=RECENT_IDS)  # ids vistos fora da projeção
         self._recent_ids: set[str] = set()
         self._out_seq = 0  # seq dos comandos publicados pelo gateway
         self._load()
+        self._load_talk()
         self._timeline: deque[Envelope] = deque(maxlen=timeline)
         self._pending: list[Envelope] = []
         self._clients: set[_Client] = set()
@@ -198,6 +212,29 @@ class GatewayService:
         for event_id in cast(list[str], own.get("recent", [])):
             self._remember(str(event_id))
         self._out_seq = int(own.get("out_seq", 0))
+
+    def _load_talk(self) -> None:
+        try:
+            raw = json.loads(self._blobs.get(self._talk_key))
+        except FileNotFoundError, KeyError:
+            return
+        for envelope in cast(list[Envelope], raw.get("events", [])):
+            self._keep_talk(envelope)
+
+    def _keep_talk(self, envelope: Envelope) -> bool:
+        """Guarda um fato da conversa, uma vez só: a reentrega do JetStream não o repete."""
+        event_id = str(envelope["id"])
+        if not TALK.match(str(envelope["type"])) or event_id in self._talk_ids:
+            return False
+        if len(self._talk) == self._talk.maxlen:
+            self._talk_ids.discard(str(self._talk[0]["id"]))
+        self._talk.append(envelope)
+        self._talk_ids.add(event_id)
+        return True
+
+    def _save_talk(self) -> None:
+        data = json.dumps({"events": list(self._talk)}, ensure_ascii=False, separators=(",", ":"))
+        self._blobs.put(self._talk_key, data.encode())
 
     def _save(self) -> None:
         document = {
@@ -249,9 +286,11 @@ class GatewayService:
 
     async def _on_batch(self, stream: str, batch: Sequence[tuple[str, Envelope]]) -> None:
         try:
+            talked = False
             for _, envelope in batch:
                 if envelope["type"] in SKIPPED or self._seen_before(stream, envelope):
                     continue
+                talked = self._keep_talk(envelope) or talked
                 if stream in PROJECTED:
                     self.projection.apply(stream, envelope)
                 else:
@@ -259,6 +298,8 @@ class GatewayService:
                     if str(envelope["type"]).startswith(OBSERVER_PROJECTED):
                         self.projection.apply(stream, envelope)
                 self._pending.append(envelope)
+            if talked:  # antes do estado: a reentrega de um fato já guardado não o repete
+                self._save_talk()
             self._save()
         except Exception as error:
             self.failure = error
@@ -436,7 +477,8 @@ class GatewayService:
             **({} if (notice := self._recent_notice()) is None else {"notice": notice}),
             "commands": list(self._commands[view]),
             "state": self._states[view],
-            "events": [e for e in self._timeline if client.sees(e)],
+            "events": [e for e in self._talk_before() if client.sees(e)]
+            + [e for e in self._timeline if client.sees(e)],
         }
         client.queue.put_nowait(welcome)
         self._clients.add(client)  # sem await desde o welcome: o próximo flush já vale para ela
@@ -452,6 +494,12 @@ class GatewayService:
             self._clients.discard(client)
             writer.cancel()
             self._telemetry.info("gateway.disconnected", view=view, clients=len(self._clients))
+
+    def _talk_before(self) -> list[Envelope]:
+        """Os fatos da conversa mais velhos que a linha do tempo: os que ela já perdeu, ou de antes
+        de o gateway reiniciar. Os que esperam o flush vão no próximo update, e não aqui."""
+        shown = {str(e["id"]) for e in (*self._timeline, *self._pending)}
+        return sorted((e for e in self._talk if str(e["id"]) not in shown), key=_order)
 
     def _enqueue(self, client: _Client, message: Message) -> None:
         try:

@@ -15,6 +15,7 @@ from campsverso_adapters import (
     MemoryTelemetry,
     ValidatingBus,
 )
+from campsverso_contracts import CONTRACT_TYPES
 from campsverso_gateway.service import (
     BUDGET_SET,
     COMMAND,
@@ -631,3 +632,52 @@ async def test_o_observer_se_deduplica_pelo_id(rig: Rig) -> None:
     ]  # o seq recomeçou; e uma reentrega
     await again._on_batch("observer", restarted)  # pyright: ignore[reportPrivateUsage]
     assert again.projection.costs["minds"]["llm/camps"]["calls"] == 3
+
+
+def _fact(event_id: str, tick: int, kind: str, visibility: str, **data: Any) -> Envelope:
+    """Um envelope inteiro, como o da chegada pede, de uma fonte à parte da do kernel."""
+    kind = f"campsverso.{kind}"
+    return {
+        "specversion": "1.0",
+        "id": event_id,
+        "source": "/teste/conversa",
+        "type": kind,
+        "time": "2026-12-05T12:00:00.000Z",
+        "datacontenttype": "application/json",
+        "dataschema": CONTRACT_TYPES[kind].dataschema,
+        "worldid": WORLD,
+        "cartridge": "farm_camps",
+        "tick": tick,
+        "seq": tick,
+        "provenance": "simulated",
+        "visibility": visibility,
+        "data": data,
+    }
+
+
+async def test_a_conversa_volta_na_chegada_depois_de_o_gateway_reiniciar(rig: Rig) -> None:
+    """O M29, o passo 7b: a linha do tempo fica na memória, e a pergunta do dev sumia da conversa
+    com o gateway que reinicia. Os fatos da conversa ficam à parte, num arquivo, uma vez só."""
+    ids = [rig.pipeline.ids.new_id() for _ in range(3)]
+    hand = {"hand_id": "mao-001", "number": 1, "avatar_id": "camps", "ticket_id": "pedido-001"}
+    raised = _fact(
+        ids[0], 700, "office.hand.raised.v1", "world", **hand, ticket_number=1, question="Hoje?"
+    )
+    spoke = _fact(ids[1], 701, "avatar.spoke.v1", "world", avatar_id="camps", text="Pergunto.")
+    noted = _fact(ids[2], 702, "office.phone.noted.v1", "observer", by="gerente", text="Amanhã")
+    await rig.gateway._on_batch("world", [("x", raised), ("x", spoke)])  # pyright: ignore[reportPrivateUsage]
+    await rig.gateway._on_batch("observer", [("x", noted), ("x", _call("id-c4", 1))])  # pyright: ignore[reportPrivateUsage]
+    await rig.gateway._on_batch("observer", [("x", noted)])  # pyright: ignore[reportPrivateUsage]
+    rig.gateway.flush()
+    again = Rig(rig.pipeline, rig.blobs)  # o gateway volta do arquivo, com a linha do tempo vazia
+    serving = asyncio.create_task(again.realtime.serve(again.gateway.handle))
+    try:
+        _, welcome = await again.connect("player")
+        assert [e["id"] for e in welcome["events"]] == ids  # sem o custo, e o recado uma vez só
+        # A reentrega depois da volta também não o repete.
+        await again.gateway._on_batch("observer", [("x", noted)])  # pyright: ignore[reportPrivateUsage]
+        _, welcome = await again.connect("operator")
+        assert [e["id"] for e in welcome["events"]] == ids
+    finally:
+        await again.realtime.stop()
+        serving.cancel()
