@@ -362,6 +362,60 @@ Cada marco termina com uma criação que o seguinte usa. Para o M30, o fechament
 11. **A criação do M29: o robô `resumo`,** com o resumo do dia às 18:00, usado no M30. *Aprovada.*
 12. **Abrir o escritório pelo telefone** (nova, da aprovação): o `/abrir` põe o gerente-telefonista na sala fora do expediente, e os devs vêm pela convocação da ADR-0086; o `/fechar` acaba com ela. Uma abertura de cada vez, duas por dia, só na janela das 08:00 às 23:00 e com os tetos de gasto de sempre. Subir de longe o escritório desligado fica no `futuro.md`. *Aprovada.*
 
+## 13. Depois do passo 7 (5/dez, à espera da aprovação)
+
+A conversa de verdade do passo 7 passou em 5/dez: o Kenji do demo levantou a mão, o telefonista ligou 25 segundos depois, e a resposta pelo botão voltou à sala. O usuário achou três coisas que faltam na conversa, e elas entram antes do passo 8, como o passo 7b.
+
+### O passo 7b: a conversa que fica
+
+- **No Telegram, a pergunta respondida mostra a resposta.** Hoje a central só tira os botões, e a mensagem fica sem dizer o que foi escolhido. Agora a central reescreve a mensagem, sem os botões, com o fim dela:
+  - "Respondida: Amanhã." quando a resposta veio do telefone;
+  - "Respondida na tela: …" quando veio do gerente na sala;
+  - "Venceu: o Kenji segue por Hoje." ou "Venceu: o Kenji larga o pedido.".
+
+  É uma edição da mensagem (`editMessageText`), e não uma mensagem nova: não conta nas cotas. Na porta, o `clear_buttons` vira um `close`, com o texto novo.
+- **Na conversa da tela, a pergunta e a resposta viram falas.** Hoje as duas são linhas do sistema, pequenas, e a pergunta aparece com destaque só na fila das mãos, de onde sai quando é respondida. Agora:
+  - a pergunta fica como uma fala do dev, com a marca da mão;
+  - a resposta fica como uma fala do gerente: "Camps (telefone): Amanhã", quando veio do telefone, como o recado; "Camps: Amanhã", quando veio da tela;
+  - a mão vencida segue como uma linha do sistema.
+- **A conversa sobrevive à página recarregada.** Hoje ela é montada da linha do tempo, que guarda os últimos 500 fatos no gateway e 1.000 na tela, de todos os tipos. A pergunta some quando chegam fatos novos ou quando a página recarrega. Agora:
+  - o gateway guarda à parte os 200 últimos fatos da conversa (as falas, os recados, as mãos, o quadro, a convocação, a luz e a visita) e os manda junto, na chegada;
+  - a tela os guarda à parte da linha do tempo.
+
+  O contrato não muda: a chegada já leva até 5.000 fatos, e estes entram na mesma lista, em ordem.
+
+Sem custo de API. Testes: a central com o Telegram falso, a conversa em funções puras e a tela no navegador.
+
+### O passo 8 em detalhe: o gerente de mente
+
+A decisão 5 aprovou o gerente de mente depois do teste do laço com o script, que passou no passo 6. O desenho:
+
+- **Ele acorda só com uma mão levantada.** É a mente com rotina da ADR-0080: a rotina é o telefonista de hoje (sentar à mesa de reunião e esperar), e o modelo só é chamado quando há uma mão aberta que ninguém levou.
+- **Ele tem duas ferramentas:**
+  - `responder_mao`: responde sozinho, só quando o pedido ou o quadro já dizem a resposta. A resposta cita onde está ("o pedido 3 pede um por dia");
+  - `ligar`: leva a mão ao telefone. A central manda a pergunta do dev tirada do fato, e nunca um texto do gerente: o modelo no meio não distorce a pergunta.
+- **Ele não tem as ações de decidir:** aceitar, devolver, arquivar, mesclar, escrever pedido e convocar continuam do humano. Também não fala livre na sala, e por isso não há conversa entre agentes.
+- **O elenco** do gerente passa a aceitar `llm`, só fora da cadeira do jogador: quando o humano entra, assume como hoje, e a mente para.
+- **O gasto:** as chamadas dele contam na guarda do mundo. No teto, a mente desliga, e o telefonista por script volta: toda mão vai ao telefone.
+- **Os testes:**
+  - o teste do laço com o gerente de mente, por um modelo falso que responde toda mão sozinho, contra o dev que pergunta de novo a cada resposta: as cotas das mãos o param. Grátis, no CI;
+  - a fita de uma cena curta do gerente, para o CI. Paga, centavos;
+  - a prova paga, com três mãos: uma que o pedido responde, uma que só o usuário responde e uma ambígua. Espera-se: responder, ligar e ligar.
+
+**As decisões abertas:**
+1. **O modelo do gerente.** Com uns 6 mil tokens de entrada e 300 de saída por mão, pela tabela de hoje (a mesma da OpenRouter em 5/dez):
+   - o Haiku 5.5 (US$ 0,10 e 0,50 por milhão): uns US$ 0,001 por mão;
+   - o Sonnet 5.5 (US$ 2 e 10): uns US$ 0,015;
+   - o Opus 5.5 (US$ 4 e 20), o do Tiago: uns US$ 0,03.
+
+   *Recomendação: o Sonnet 5.5, com esforço baixo.* O trabalho é saber quando não responder, e uma resposta errada dada em nome do usuário custa mais que a diferença de preço. Um dia com dez mãos fica abaixo de US$ 0,20. Os tokens são uma estimativa: a prova paga mede.
+2. **Ele responde sozinho só com o que o pedido ou o quadro diz, citando onde, e ao ligar a pergunta vai como o dev a escreveu.** *Recomendação: sim.*
+3. **Os recados do usuário ficam fora da mente no M29.** O plano dizia que, no (c), o gerente os lê como dado. Para isso, um fato de visibilidade `observer` teria de chegar a uma mente, contra o princípio 5. *Recomendação: o recado segue só para a tela, e "o gerente lê o recado" vai para o `futuro.md`.*
+4. **Quando ele responde sozinho, o telefone não toca.** A resposta fica na conversa, marcada como da mente, e o `/estado` conta quantas ele respondeu no dia. *Recomendação: sim; o (c) existe para mandar menos mensagens.*
+5. **A marca no fato:** um campo opcional novo no `office.hand.answered.v1`, o `controller` (o id, como `llm/gerente`), para a tela e o relatório separarem o gerente de mente do humano. *Recomendação: sim.*
+6. **Onde ele liga:** só com `MENTE=…,gerente_escritorio`, no sandbox e no escritório vivo. Sem isso, o telefonista por script segue como hoje. *Recomendação: sim; no escritório vivo, só depois da prova paga.*
+7. **As chamadas pagas,** cada uma com o ok do usuário: a fita (uns US$ 0,05) e a prova das três mãos (uns US$ 0,10 a 0,30 com o Sonnet). *Recomendação: nessa ordem, uma de cada vez.*
+
 ## O que o usuário faz no Telegram
 
 Os passos 1 a 4 já podem ser feitos (o usuário começou em 2/dez). O 5 espera a linha, o passo 2 da ordem do trabalho.
