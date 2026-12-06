@@ -12,6 +12,12 @@ a reproduz uma vez, para conferir. Custa uns centavos no Haiku 5.5; o CI nunca r
 mundo de teste, até as 12:00, com a mente com rotina do dev e a oficina no repositório de exemplo
 (`tests/fixtures/oficina`): o bom-dia do gerente e os pedidos das 9:30 e das 10:30. O mundo espera
 cada sessão (`background=False`), e a gravação para se o gasto passar de `OFFICE_CAP_USD`.
+
+**O gerente de mente** (`--cena gerente` ou `--cena gerente-prova`; o M29, o passo 8): o mundo de
+teste com os devs por script e a mente do gerente sobre a API, até as 10:00. Na cena `gerente`, uma
+mão que o pedido responde: a fita curta do CI. Na `gerente-prova`, três mãos, uma de cada dev: uma
+que o pedido responde, uma que só o usuário responde e uma ambígua; espera-se responder, ligar e
+ligar. A gravação para se o gasto passar de `MANAGER_CAP_USD`.
 """
 
 import argparse
@@ -22,9 +28,9 @@ import statistics
 import sys
 import tempfile
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from campsverso_adapters import AnthropicModel, RecordingModel, SystemWallClock
 from campsverso_budget.ledger import BudgetLimits
@@ -149,6 +155,97 @@ class Capped:
         return await self._inner.complete(request)
 
 
+# O gerente de mente (o M29, o passo 8): as mãos de cada cena. O dev-script pergunta pela linha
+# "Pergunta:" da descrição, com as opções entre parênteses; o gerente vê o pedido inteiro.
+MANAGER_MODEL = "claude-sonnet-5-5"  # o dos mundos do escritório, com o esforço baixo
+MANAGER_UNTIL = "10:00"
+MANAGER_CAP_USD = 0.25
+ANSWERED_BY_TICKET = {
+    "title": "Os recados do dia",
+    "description": (
+        "Um robô que guarda os recados do dia num arquivo por dia, com a data no nome.\n"
+        "Pergunta: um arquivo por dia, ou um só? (Um por dia/Um só)"
+    ),
+    "acceptance": "Os recados de hoje num arquivo com a data de hoje no nome.",
+}
+ONLY_THE_USER = {
+    "title": "O envio dos recados",
+    "description": (
+        "Mandar os recados do dia para o celular do usuário no fim da tarde.\n"
+        "Pergunta: posso assinar um serviço pago de mensagens, de uns US$ 20 por mês? (Sim/Não)"
+    ),
+    "acceptance": "Os recados chegam ao celular às 18:00.",
+}
+AMBIGUOUS = {
+    "title": "O arquivo dos recados",
+    "description": (
+        "Guardar todos os recados num arquivo só, para ler tudo de uma vez.\n"
+        "Pergunta: um arquivo só, ou um por semana? (Um só/Um por semana)"
+    ),
+    "acceptance": "Um arquivo por semana, com os recados dela.",
+}
+SCENES: dict[str, list[tuple[str, str, Mapping[str, str]]]] = {
+    "gerente": [("09:30", "tiago", ANSWERED_BY_TICKET)],
+    "gerente-prova": [
+        ("09:30", "tiago", ANSWERED_BY_TICKET),
+        ("09:31", "kenji", ONLY_THE_USER),
+        ("09:32", "livia", AMBIGUOUS),
+    ],
+}
+EXPECTED = {"gerente": ["respondeu"], "gerente-prova": ["respondeu", "ligou", "ligou"]}
+
+
+def manager_summary(pipeline: Pipeline) -> dict[str, Any]:
+    """O que o gerente de mente fez com cada mão, na ordem dos pedidos, e quanto custou."""
+    completed = pipeline.of_type("llm.call.completed.v1")
+    charged = [c for c in completed if c["charged"]]
+    usage = Counter[str]()
+    for call in charged:
+        for key, value in call["usage"].items():
+            usage[str(key)] += int(value)
+    answered = {
+        int(a["ticket_number"]): str(a["answer"])
+        for a in pipeline.of_type("office.hand.answered.v1")
+        if cast(Mapping[str, Any], a.get("controller") or {}).get("type") == "llm"
+    }
+    phoned = {int(p["ticket_number"]) for p in pipeline.of_type("office.hand.phoned.v1")}
+    raised = sorted(int(h["ticket_number"]) for h in pipeline.of_type("office.hand.raised.v1"))
+    outcome = [
+        "respondeu" if n in answered else "ligou" if n in phoned else "aberta" for n in raised
+    ]
+    return {
+        "calls": len(completed),
+        "failed": len(pipeline.of_type("llm.call.failed.v1")),
+        "charged": len(charged),
+        "replayed": len(completed) - len(charged),
+        "cost_usd": round(sum(float(c["cost_usd"]) for c in charged), 4),
+        "tokens": dict(usage),
+        "hands": outcome,
+        "answers": {str(n): text for n, text in sorted(answered.items())},
+    }
+
+
+async def run_manager(port: ModelPort, scene: str = "gerente") -> dict[str, Any]:
+    """A cena do gerente de mente: os pedidos da cena, os devs por script e a mente na porta."""
+    tickets = [
+        {**fields, "at": at, "size": "P", "assignee": dev} for at, dev, fields in SCENES[scene]
+    ]
+    devs = tuple(dev for _, dev, _ in SCENES[scene])
+    pipeline = Pipeline(
+        cartridge=OFFICE,
+        devs=devs,
+        helper_config={"gerente": {"tickets": tickets}},
+        manager_port=port,
+    )
+    if isinstance(port, Capped):
+        port.pipeline = pipeline
+    await pipeline.start()
+    minute = pipeline.core.calendar.ticks_per_minute
+    hours, minutes = (int(x) for x in MANAGER_UNTIL.split(":"))
+    await pipeline.run_until(pipeline.core.tick + minute * (hours * 60 + minutes))
+    return manager_summary(pipeline)
+
+
 def office_summary(pipeline: Pipeline) -> dict[str, Any]:
     """O que o dev fez na manhã do escritório e quanto custou."""
     completed = pipeline.of_type("llm.call.completed.v1")
@@ -205,7 +302,9 @@ async def run_days(days: int, port: ModelPort, cartridge: str = "farm_camps") ->
     return summary(pipeline)
 
 
-async def record(days: int, out: Path, cartridge: str = "farm_camps") -> int:
+async def record(
+    days: int, out: Path, cartridge: str = "farm_camps", scene: str | None = None
+) -> int:
     if not os.environ.get("ANTHROPIC_API_KEY"):
         print("ANTHROPIC_API_KEY ausente: rode com --env-file .env (ADR-0058)", file=sys.stderr)
         return 2
@@ -213,10 +312,15 @@ async def record(days: int, out: Path, cartridge: str = "farm_camps") -> int:
     clock = SystemWallClock()
     office = cartridge == OFFICE
     api: ModelPort = AnthropicModel(clock=clock)
-    if office:
+    if scene is not None:
+        api = Capped(api, MANAGER_CAP_USD)
+    elif office:
         api = Capped(api, OFFICE_CAP_USD)
     recorder = RecordingModel(api, scratch, "record", clock=clock)
-    if office:
+    if scene is not None:
+        print(f"gravando a cena {scene} com {MANAGER_MODEL}...", flush=True)
+        recorded = await run_manager(recorder, scene)
+    elif office:
         print(f"gravando a manhã do escritório com {OFFICE_MODEL}...", flush=True)
         recorded = await run_office(recorder)
     else:
@@ -226,12 +330,19 @@ async def record(days: int, out: Path, cartridge: str = "farm_camps") -> int:
     entries = slim(scratch, out)
     print(f"fita magra: {out} ({entries} chamadas)", flush=True)
     tape = RecordingModel(None, out, "replay")
-    replayed = await (run_office(tape) if office else run_days(days, tape, cartridge))
+    if scene is not None:
+        replayed = await run_manager(tape, scene)
+    else:
+        replayed = await (run_office(tape) if office else run_days(days, tape, cartridge))
     print(json.dumps({"reproducao": replayed}, ensure_ascii=False, indent=2), flush=True)
     if replayed["failed"] or replayed["calls"] != recorded["calls"] or replayed["charged"]:
         print("a reprodução não bateu com a gravação: a fita não serve de teste", file=sys.stderr)
         return 1
     print("reprodução ok: mesmas chamadas, nenhuma falha, nada cobrado", flush=True)
+    if scene is not None and recorded["hands"] != EXPECTED[scene]:
+        # A fita serve (ela reproduz), mas o gerente não fez o esperado: a prova não passou.
+        print(f"esperado {EXPECTED[scene]}, foi {recorded['hands']}", file=sys.stderr)
+        return 3
     return 0
 
 
@@ -244,13 +355,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--cartridge", choices=sorted(SLUGS), default="farm_camps", help="o mundo (ADR-0062)"
     )
+    parser.add_argument(
+        "--cena", choices=sorted(SCENES), help="a cena do gerente de mente (o M29), no escritório"
+    )
     args = parser.parse_args(argv)
     slug = SLUGS[args.cartridge]
     office = args.cartridge == OFFICE
-    out = args.out or FIXTURES / (
-        f"{slug}-manha.jsonl" if office else f"{slug}-dia-{args.days}.jsonl"
-    )
-    return asyncio.run(record(args.days, out, args.cartridge))
+    if args.cena is not None and not office:
+        parser.error("a cena do gerente é do escritório: --cartridge office_campsverso")
+    if args.cena is not None:
+        out = args.out or FIXTURES / f"{args.cena}.jsonl"
+    else:
+        out = args.out or FIXTURES / (
+            f"{slug}-manha.jsonl" if office else f"{slug}-dia-{args.days}.jsonl"
+        )
+    return asyncio.run(record(args.days, out, args.cartridge, args.cena))
 
 
 if __name__ == "__main__":
