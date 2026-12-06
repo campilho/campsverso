@@ -84,5 +84,29 @@ def test_o_laco_de_quedas_avisa_e_o_resto_do_diario_nao() -> None:
     )
     assert loop is not None
     assert "por 10 minutos" in loop.text
-    for step in ("caiu", "reiniciou", "trocou", "subiu", "ci_vermelho", "sem_origem"):
+    quiet = ("caiu", "reiniciou", "trocou", "subiu", "ci_vermelho", "sem_origem", "servico_caiu")
+    for step in quiet:
         assert supervisor_alarm({"at": "2026-12-05T10:00:00-03:00", "step": step}) is None
+
+
+def test_o_servico_fora_e_a_dependencia_avisam_com_o_texto_do_supervisor() -> None:
+    """ADR-0100: o texto vem da linha do diário, o mesmo das telas. A queda da própria central e a
+    falta leve ficam só nas telas."""
+    at = "2026-12-07T22:00:00-03:00"
+    out = supervisor_alarm(
+        {"at": at, "step": "servico_fora", "service": "codehost", "text": "O publicador caiu."}
+    )
+    assert out == Alarm(f"supervisor:fora:codehost:{at}", "O publicador caiu.")
+    own = {"at": at, "step": "servico_fora", "service": "phone", "text": "A central caiu."}
+    assert supervisor_alarm(own) is None
+    missing = {"at": at, "step": "faltou", "what": "docker", "text": "O Docker não responde."}
+    assert supervisor_alarm(missing) == Alarm(
+        f"supervisor:faltou:docker:{at}", "O Docker não responde."
+    )
+    back = {"at": at, "step": "voltou_a_ter", "what": "docker", "text": "O Docker voltou."}
+    assert supervisor_alarm(back) == Alarm(
+        f"supervisor:voltou_a_ter:docker:{at}", "O Docker voltou."
+    )
+    light = {**missing, "what": "telegram", "light": True}
+    assert supervisor_alarm(light) is None
+    assert supervisor_alarm({"at": at, "step": "faltou", "what": "docker"}) is None  # sem texto

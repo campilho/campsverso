@@ -7,6 +7,9 @@ telefone, sem modelo nenhum. Os alarmes passam a qualquer hora, fora da cota do 
 - **A troca recusada, a volta e o laço de quedas,** do diário do supervisor
   (`versoes/supervisor.jsonl`), que a pilha viva passa à central. O motivo da recusa fica no
   diário: pode trazer a saída de um comando, que não vai ao telefone.
+- **O serviço da borda que ficou fora, a dependência que faltou e a que voltou** (ADR-0100), do
+  mesmo diário. O texto é o que o supervisor escreveu na linha, o mesmo das telas. A queda da
+  própria central e a falta leve (o token do bot, sem o qual ela nem fala) ficam só nas telas.
 - **O fusível da linha** é da central (`line.py`), que manda o alarme dele ao abrir.
 
 Cada alarme tem uma chave que diz o que ele avisa (`teto:dia:12:20.0`), e a mesma chave avisa uma
@@ -105,4 +108,9 @@ def supervisor_alarm(entry: Mapping[str, Any]) -> Alarm | None:
             f"{minutes} minutos. Ele tenta de novo depois disso, ou com uma versão nova."
         )
         return Alarm(f"supervisor:laco:{at}", text)
+    text = str(entry.get("text") or "")
+    if step == "servico_fora" and text and entry.get("service") != "phone":
+        return Alarm(f"supervisor:fora:{entry.get('service')}:{at}", text)
+    if step in ("faltou", "voltou_a_ter") and text and not entry.get("light"):
+        return Alarm(f"supervisor:{step}:{entry.get('what')}:{at}", text)
     return None
