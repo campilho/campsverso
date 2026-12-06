@@ -35,10 +35,62 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
 
+from campsverso_supervisor import receita
 from campsverso_supervisor.cycle import Build, Health
 
 _ROLE = re.compile(r"\$NATS_([A-Z]+)_PASSWORD")
 WORKSHOP = "oficina"  # os clones de trabalho do dev: grandes, e refeitos a cada pedido
+# A receita na worktree de uma versão (ADR-0100): as de antes dela não a têm.
+RECIPE = Path("services/supervisor/src/campsverso_supervisor/receita.py")
+RECIPE_SECONDS = 60.0
+
+
+@dataclass(frozen=True)
+class Service:
+    """Um serviço da receita de uma versão: o nome, os argumentos depois do Python e se é da
+    borda (sobe de novo sozinho, sem derrubar o escritório)."""
+
+    name: str
+    argv: tuple[str, ...]
+    edge: bool
+
+
+def services_of(answer: Any) -> dict[str, Service]:
+    """Os serviços da resposta da receita, na ordem de subir."""
+    found: dict[str, Service] = {}
+    for item in cast(list[Mapping[str, Any]], answer["services"]):
+        name = str(item["name"])
+        argv = tuple(str(a) for a in cast(list[Any], item["argv"]))
+        found[name] = Service(name, argv, bool(item.get("edge", False)))
+    return found
+
+
+async def run_recipe(slot: Path, python: Path, params: Mapping[str, Any]) -> dict[str, Any]:
+    """A receita da versão, rodada pelo Python dela. Só o `PATH` e o `HOME` vão no ambiente: a
+    receita não precisa das chaves."""
+    environ = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME")}
+    process = await asyncio.create_subprocess_exec(
+        str(python),
+        "-m",
+        "campsverso_supervisor.receita",
+        cwd=slot,
+        env=environ,
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    try:
+        out, err = await asyncio.wait_for(
+            process.communicate(json.dumps(dict(params)).encode()), RECIPE_SECONDS
+        )
+    except TimeoutError:
+        process.kill()
+        await process.wait()
+        raise RuntimeError("a receita da versão não respondeu") from None
+    if process.returncode != 0:
+        tail = err.decode(errors="replace").strip()[-300:]
+        raise RuntimeError(f"a receita da versão falhou: {tail}")
+    return cast(dict[str, Any], json.loads(out))
 
 
 def free_port() -> int:
@@ -116,6 +168,8 @@ class ProcessStack:
         self._world: str | None = None
         self.processes: dict[str, subprocess.Popen[bytes]] = {}
         self._env: dict[str, str] = {}
+        self._recipe: dict[str, Service] | None = None
+        self.embedded_recipe = False  # a versão não tem receita: vale a do supervisor
 
     # ------------------------------------------------------------------ subir
 
@@ -157,13 +211,58 @@ class ProcessStack:
                     self._world = str(derived)
         return self._world
 
-    def _service(self, name: str, module: str, *args: str, world: bool = True) -> None:
+    def params(self) -> dict[str, Any]:
+        """Os parâmetros da receita: todos os que o supervisor conhece (ADR-0100)."""
+        c = self._config
+        return {
+            "env": receita.ENV,
+            "nats_url": f"nats://127.0.0.1:{self._nats_port}",
+            "world": self.world(),
+            "data_dir": str(self._data),
+            "archive_dir": str(self._archive),
+            "gateway_port": self.gateway_port,
+            "scale": self._scale,
+            "script": c.script,
+            "budget": c.budget,
+            "codehost": self._codehost,
+            "key": None if c.key is None else str(c.key),
+            "phone": self._phone,
+            "journal": None if c.journal is None else str(c.journal),
+            "minds": mind_names(self._mind) if self._run_minds else [],
+        }
+
+    async def recipe(self) -> dict[str, Service]:
+        """Os serviços desta versão, pela receita dela (ADR-0100); uma versão sem receita, de antes
+        da ADR, usa a do supervisor. Depois da primeira troca com o supervisor novo, a volta é
+        sempre para uma versão com receita."""
+        if self._recipe is None:
+            if (self.slot / RECIPE).is_file():
+                python = self.slot / ".venv" / "bin" / "python"
+                answer = await run_recipe(self.slot, python, self.params())
+            else:
+                self.embedded_recipe = True
+                answer = {"services": receita.services(self.params())}
+            self._recipe = services_of(answer)
+        return self._recipe
+
+    async def _service(self, name: str) -> None:
         python = self.slot / ".venv" / "bin" / "python"
-        base = [str(python), "-m", module, "--env", "config/env/local.yaml"]
-        base += ["--nats-url", f"nats://127.0.0.1:{self._nats_port}"]
-        if world:
-            base += ["--world", self.world(), "--data-dir", str(self._data)]
-        self._spawn(name, [*base, *args])
+        service = (await self.recipe())[name]
+        self._spawn(name, [str(python), *service.argv])
+
+    def edge(self, name: str) -> bool:
+        """Se o serviço é da borda: cai e sobe sozinho, sem derrubar o escritório."""
+        service = (self._recipe or {}).get(name)
+        return service is not None and service.edge
+
+    async def restart_service(self, name: str) -> None:
+        """Sobe de novo só um serviço que caiu (a borda, ADR-0100)."""
+        await self._service(name)
+
+    def drop(self, name: str) -> None:
+        """Um serviço da borda que caiu demais fica fora até a próxima pilha."""
+        self.processes.pop(name, None)
+        self._remember()
 
     async def start_nats(self) -> None:
         conf = self.slot / "config" / "nats" / "nats.conf"
@@ -202,44 +301,21 @@ class ProcessStack:
         raise RuntimeError(f"o NATS não subiu (veja {self._log('nats')})")
 
     async def start_kernel(self) -> None:
-        scale = () if self._scale is None else ("--scale", str(self._scale))
-        self._service("kernel", "campsverso_kernel.main", *scale)
+        await self._service(receita.KERNEL)
 
     async def start(self, *, archiver: bool) -> None:
+        """O NATS, o kernel e o resto da receita da versão, na ordem dela; o arquivador só quando
+        pedido (na troca, depois da saúde)."""
         await self.start_nats()
         await self.start_kernel()
-        self._service("perception", "campsverso_perception.main")
-        self._service(
-            "controller", "campsverso_controller_runner.main", "--controller", self._config.script
-        )
-        self._service("helpers", "campsverso_controller_runner.main", "--helpers")
-        self._service("gateway", "campsverso_gateway.main", "--port", str(self.gateway_port))
-        if self._config.budget:
-            self._service("budget", "campsverso_budget.main")
-        if self._codehost:
-            key = () if self._config.key is None else ("--key", str(self._config.key))
-            self._service("codehost", "campsverso_codehost.main", *key)
-        if self._phone:  # a linha do telefone (o M29, ADR-0098); sem o token, ela só espera
-            journal = self._config.journal
-            extra = () if journal is None else ("--supervisor-journal", str(journal))
-            archive = ("--archive-dir", str(self._archive))  # o resumo do dia lê os fatos dela
-            self._service("phone", "campsverso_phone.main", *extra, *archive)
-        # As mentes dos devs (ADR-0093): uma por processo, pela vírgula de `--mind`.
-        minds = mind_names(self._mind) if self._run_minds else []
-        for name in minds:
-            label = "mind" if len(minds) == 1 else f"mind-{name}"
-            self._service(label, "campsverso_controller_runner.main", "--mind", name)
+        for name in await self.recipe():
+            if name not in (receita.KERNEL, receita.ARCHIVER):
+                await self._service(name)
         if archiver:
             await self.start_archiver()
 
     async def start_archiver(self) -> None:
-        self._service(
-            "archiver",
-            "campsverso_archiver.main",
-            "--archive-dir",
-            str(self._archive),
-            world=False,
-        )
+        await self._service(receita.ARCHIVER)
 
     # ------------------------------------------------------------------ olhar
 
@@ -269,8 +345,15 @@ class ProcessStack:
     async def notify(self, notice: Mapping[str, Any], tries: int = 10) -> bool:
         """Um aviso às telas pelo gateway desta pilha (a parte 5 do M25), com algumas tentativas:
         a pilha que acabou de subir ainda pode estar abrindo a porta. Nunca derruba nada."""
-        url = f"http://127.0.0.1:{self.gateway_port}/aviso"
-        body = json.dumps(dict(notice)).encode()
+        return await self._post("/aviso", notice, tries)
+
+    async def alert(self, key: str, text: str | None) -> bool:
+        """Um alerta nas telas (ADR-0100): fica na faixa até sair, com `text` None."""
+        return await self._post("/alerta", {"key": key, "text": text}, tries=3)
+
+    async def _post(self, path: str, given: Mapping[str, Any], tries: int) -> bool:
+        url = f"http://127.0.0.1:{self.gateway_port}{path}"
+        body = json.dumps(dict(given)).encode()
 
         def post() -> bool:
             request = urllib.request.Request(

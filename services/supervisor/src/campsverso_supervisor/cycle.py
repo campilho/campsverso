@@ -86,6 +86,21 @@ class Releases(Protocol):
 class Running(Protocol):
     def dead(self) -> list[str]: ...
 
+    def edge(self, name: str) -> bool:
+        """Se o serviço é da borda (ADR-0100): cai e sobe sozinho, sem derrubar o escritório."""
+        ...
+
+    async def restart_service(self, name: str) -> None: ...
+
+    def drop(self, name: str) -> None:
+        """Deixa de olhar um serviço da borda que caiu demais, até a próxima pilha."""
+        ...
+
+    async def alert(self, key: str, text: str | None) -> bool:
+        """Um alerta nas telas (o `realtime.alerts.v1`, ADR-0100): o que falta ou o que caiu fica
+        na faixa até sair (`text` None). Nunca derruba nada."""
+        ...
+
     async def health(self) -> Health | None: ...
 
     async def notify(self, notice: Mapping[str, Any], tries: int = 10) -> bool:
@@ -125,6 +140,10 @@ class Settings:
     # (ou um commit novo, que pode trazer o conserto) em vez de reiniciar de novo.
     restarts: int = 3
     restart_window: float = 600.0
+    # A borda (ADR-0100): um serviço que cai sobe de novo sozinho na volta seguinte; depois de
+    # tantas quedas na janela, fica fora até a próxima pilha, com aviso e alarme.
+    edge_falls: int = 3
+    edge_window: float = 600.0
 
 
 class Supervisor:
@@ -155,6 +174,7 @@ class Supervisor:
         self.build: Build | None = None
         self._first_healthy: float | None = None  # quando a versão nova respondeu bem
         self._restarted: list[float] = []  # os reinícios recentes, para o laço de quedas
+        self._edge_falls: dict[str, list[float]] = {}  # as quedas recentes de cada serviço da borda
         self._ci = ci  # None: sem o portão do CI (o ensaio com um repositório local)
         self._ci_noted: tuple[str, str] | None = None  # o último aviso do CI, para não repetir
 
@@ -185,6 +205,7 @@ class Supervisor:
             await self._releases.prepare(live)
             self.journal.write("preparou", commit=self.state.commit, slot=self.state.live)
         self.build = await self._releases.build(self.state.commit, None)
+        self._edge_falls.clear()
         self.running = await self._stacks.start(
             self.slot(self.state.live), self.build, archiver=True
         )
@@ -225,9 +246,13 @@ class Supervisor:
         assert self.running is not None
         waiting = False
         if dead := self.running.dead():
-            if self._may_restart():
-                return await self._restart(dead)
-            waiting = True
+            core = [name for name in dead if not self.running.edge(name)]
+            if core:
+                if self._may_restart():
+                    return await self._restart(dead)
+                waiting = True
+            else:
+                await self._edge(dead)
         try:
             head = await self._releases.fetch()
         except Exception as error:  # sem rede: a próxima volta tenta de novo
@@ -268,6 +293,38 @@ class Supervisor:
             self.journal.write("laco_de_quedas", commit=self.state.commit, window=window)
         return False
 
+    async def _edge(self, dead: list[str]) -> None:
+        """Serviços da borda que caíram (ADR-0100): cada um sobe de novo sozinho; o que já caiu
+        demais na janela fica fora, com uma linha no diário (que a central lê para o alarme) e um
+        aviso nas telas."""
+        assert self.running is not None
+        now = self._monotonic()
+        window = self._settings.edge_window
+        for name in dead:
+            falls = [t for t in self._edge_falls.get(name, []) if now - t < window] + [now]
+            self._edge_falls[name] = falls
+            if len(falls) >= self._settings.edge_falls:
+                self.running.drop(name)
+                minutes = round(window / 60)
+                text = (
+                    f"{service_label(name).capitalize()} caiu {len(falls)} vezes em {minutes} "
+                    "minutos e ficou fora. O escritório segue; ele volta na próxima troca ou num "
+                    "reinício."
+                )
+                # O texto vai no diário: a central do telefone manda o mesmo que as telas mostram.
+                self.journal.write(
+                    "servico_fora",
+                    commit=self.state.commit,
+                    service=name,
+                    falls=len(falls),
+                    window=window,
+                    text=text,
+                )
+                await self.running.alert(f"servico:{name}", text)
+                continue
+            self.journal.write("servico_caiu", commit=self.state.commit, service=name)
+            await self.running.restart_service(name)
+
     async def _restart(self, dead: list[str]) -> str:
         """Um processo caiu sem troca nenhuma: o escritório sobe de novo, na mesma versão."""
         assert self.running is not None
@@ -275,6 +332,7 @@ class Supervisor:
         self._restarted.append(self._monotonic())
         self.journal.write("caiu", commit=self.state.commit, processes=dead)
         await self.running.stop()
+        self._edge_falls.clear()
         self.running = await self._stacks.start(
             self.slot(self.state.live), self.build, archiver=True
         )
@@ -343,6 +401,7 @@ class Supervisor:
         self.journal.write("troca", commit=head, previous=old, backup=str(backup))
         new: Running | None = None
         try:
+            self._edge_falls.clear()
             new = await self._stacks.start(self.slot(other), build, archiver=False)
             reason = await self._healthy(new)
         except Exception as error:
@@ -411,6 +470,18 @@ def _version(build: Build) -> str:
     """A versão como a faixa da tela a diz: o commit curto e os PRs."""
     prs = ", ".join(f"#{n}" for n in build.pull_requests)
     return f"{build.commit[:7]}" + (f" (PR {prs})" if prs else "")
+
+
+# Os nomes dos serviços da borda nos avisos e nos alarmes (ADR-0100).
+SERVICE_LABELS = {"phone": "a central do telefone", "codehost": "o publicador", "mind": "a mente"}
+
+
+def service_label(name: str) -> str:
+    """O nome de um serviço para quem lê o aviso; uma mente vai pelo nome dela
+    (`mind-kenji_escritorio` é a mente `kenji_escritorio`), que o supervisor sabe sem o mundo."""
+    if name.startswith("mind-"):
+        return f"a mente {name.removeprefix('mind-')}"
+    return SERVICE_LABELS.get(name, f"o serviço {name}")
 
 
 def _notice(kind: str, text: str, build: Build) -> dict[str, Any]:

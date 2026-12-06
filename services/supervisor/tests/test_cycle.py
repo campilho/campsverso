@@ -63,9 +63,27 @@ class Running:
     behavior: str = "ok"  # ok, dies, silent, busy:<segundos>
     stopped: bool = False
     notices: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
+    falling: set[str] = field(default_factory=set[str])  # a borda que cai a cada subida
+    restarted: list[str] = field(default_factory=list[str])
+    dropped: list[str] = field(default_factory=list[str])
+    alerts: list[tuple[str, str | None]] = field(default_factory=list[tuple[str, str | None]])
 
     def dead(self) -> list[str]:
-        return ["kernel"] if self.behavior == "dies" and self.clock.now > 0 else []
+        core = ["kernel"] if self.behavior == "dies" and self.clock.now > 0 else []
+        return core + sorted(self.falling - set(self.dropped))
+
+    def edge(self, name: str) -> bool:
+        return name in ("phone", "codehost") or name.startswith("mind")
+
+    async def restart_service(self, name: str) -> None:
+        self.restarted.append(name)
+
+    def drop(self, name: str) -> None:
+        self.dropped.append(name)
+
+    async def alert(self, key: str, text: str | None) -> bool:
+        self.alerts.append((key, text))
+        return True
 
     async def health(self) -> Health | None:
         busy = self.behavior.startswith("busy:") and self.clock.now < float(self.behavior[5:])
@@ -352,3 +370,56 @@ async def test_so_o_commit_com_o_ci_verde_vai_ao_ar(rig: Rig) -> None:
     assert steps.count("ci_vermelho") == 1
     rig.releases.head = "fora-do-ar"
     assert await supervisor.turn() == "sem_ci"
+
+
+async def test_a_borda_que_cai_sobe_sozinha_e_fica_fora_na_terceira_queda(rig: Rig) -> None:
+    """ADR-0100: a central do telefone que cai sobe de novo sozinha, sem derrubar o escritório; na
+    terceira queda em 10 minutos, fica fora até a próxima pilha, com o alerta nas telas e a linha
+    no diário que a central (ou o que sobrar dela) lê para o alarme."""
+    supervisor = rig.supervisor()
+    await supervisor.boot()
+    (running,) = rig.stacks.started
+    running.falling.add("phone")
+    for _ in range(4):
+        rig.clock.now += 60
+        assert await supervisor.turn() == "em_dia"
+    assert len(rig.stacks.started) == 1  # o escritório não reiniciou
+    assert not running.stopped
+    assert running.restarted == ["phone", "phone"]
+    assert running.dropped == ["phone"]
+    ((key, text),) = running.alerts
+    assert key == "servico:phone"
+    assert text is not None
+    assert text.startswith("A central do telefone caiu 3 vezes em 10 minutos")
+    assert rig.steps() == ["instalou", "subiu", "servico_caiu", "servico_caiu", "servico_fora"]
+    fora = Journal(rig.home / "versoes" / "supervisor.jsonl", lambda: datetime.now(UTC)).entries()
+    assert fora[-1]["service"] == "phone"
+    assert fora[-1]["falls"] == 3
+
+
+async def test_as_quedas_espacadas_da_borda_nunca_a_deixam_fora(rig: Rig) -> None:
+    supervisor = rig.supervisor()
+    await supervisor.boot()
+    (running,) = rig.stacks.started
+    running.falling.add("mind-kenji_escritorio")
+    for _ in range(5):
+        rig.clock.now += 400  # mais que meia janela: nunca três na mesma janela de 10 minutos
+        await supervisor.turn()
+    assert running.restarted == ["mind-kenji_escritorio"] * 5
+    assert running.dropped == []
+
+
+async def test_o_nucleo_que_cai_reinicia_o_escritorio_mesmo_com_a_borda_caida(rig: Rig) -> None:
+    """O kernel é do núcleo: o escritório sobe de novo inteiro, como antes da ADR-0100, e a
+    contagem das quedas da borda começa de novo na pilha nova."""
+    supervisor = rig.supervisor()
+    await supervisor.boot()
+    (first,) = rig.stacks.started
+    first.falling.add("phone")
+    first.behavior = "dies"
+    rig.clock.now += 60
+    assert await supervisor.turn() == "reiniciou"
+    assert first.stopped
+    assert first.restarted == []
+    assert len(rig.stacks.started) == 2
+    assert rig.steps()[-1] == "caiu"

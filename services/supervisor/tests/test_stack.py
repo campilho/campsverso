@@ -160,10 +160,7 @@ async def test_a_central_do_telefone_sobe_so_na_pilha_viva(tmp_path: Path) -> No
         async def start_nats(self) -> None:
             self.names = []
 
-        async def start_kernel(self) -> None:
-            self.names.append("kernel")
-
-        def _service(self, name: str, module: str, *args: str, world: bool = True) -> None:
+        def _spawn(self, name: str, args: Sequence[str]) -> None:
             self.names.append(name)
             if name == "phone":
                 calls[name] = list(args)
@@ -187,7 +184,12 @@ async def test_a_central_do_telefone_sobe_so_na_pilha_viva(tmp_path: Path) -> No
         await stack.start(archiver=False)
         seen[label] = stack.names
     assert "phone" in seen["vivo"]
-    assert calls["phone"] == ["--supervisor-journal", str(journal), "--archive-dir", str(tmp_path)]
+    assert calls["phone"][-4:] == [
+        "--supervisor-journal",
+        str(journal),
+        "--archive-dir",
+        str(tmp_path),
+    ]
     assert "phone" not in seen["fumaca"]
     assert "codehost" not in seen["fumaca"]
 
