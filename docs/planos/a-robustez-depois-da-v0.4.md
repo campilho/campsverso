@@ -4,6 +4,8 @@
 
 **Aprovado em 6/dez/2026, com as oito decisões como recomendado (ADR-0100).** Duas coisas mudaram na implementação, registradas na ADR: o alerta das telas virou a mensagem nova `realtime.alerts.v1`, e não um `notice.v2` (§2, "A tela ganha um tipo de aviso"); e o serviço da borda sobe de novo na volta seguinte do ciclo, até 60 segundos, sem a espera de 10, 30 e 90 segundos (§1).
 
+**Feito em 6/dez/2026:** no `origin/main` desde o `87d51ba`, com o supervisor novo no escritório vivo às 20:13 e a prova no vivo (o Colima e a central) logo depois, no diário de 6/dez.
+
 ## O que deu errado, e onde mora
 
 1. **O supervisor e a versão no ar falam línguas diferentes.** O supervisor monta a linha de comando de cada serviço pelo código dele (`ProcessStack.start`, em `services/supervisor/.../stack.py`), e o serviço roda o código da versão no ar. Em 6/dez, a central do telefone do `2dc792e` recebeu a opção nova `--archive-dir` e saiu no erro. Pela regra de hoje, qualquer processo morto reinicia o escritório inteiro (`Supervisor._restart`, em `cycle.py`). Foram três reinícios até o laço de quedas, e o alarme chegou 6 minutos depois, já sem motivo.
