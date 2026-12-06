@@ -47,6 +47,7 @@ from campsverso_budget.ledger import BudgetLimits
 from campsverso_budget.service import BudgetService
 from campsverso_cartridge_api import ControllerRef
 from campsverso_codehost.service import CodeHostService
+from campsverso_controller_runner.manager_mind import ManagerMind
 from campsverso_controller_runner.office_mind import OfficeMind
 from campsverso_controller_runner.replay import Recorded, ReplayRunner
 from campsverso_controller_runner.runner import (
@@ -92,6 +93,10 @@ WORLDS: dict[str, tuple[str, str, str, str]] = {
 }
 
 type ControllerKind = Literal["script", "replay", "none", "llm"]
+# O gerente de mente do escritório (o M29, o passo 8): o avatar, o controlador, a mente e o modelo
+# dos mundos do escritório.
+MANAGER, MANAGER_ID, MANAGER_MIND = "gerente", "llm/gerente", "gerente_escritorio"
+MANAGER_MODEL = "claude-sonnet-5-5"
 
 
 def _configured(controller: Controller, extra: Mapping[str, Any] | None) -> Controller:
@@ -142,6 +147,7 @@ class Pipeline:
         computer: Computer | None = None,
         devs: Sequence[str] | None = None,
         dev_config: Mapping[str, Any] | None = None,
+        manager_port: ModelPort | None = None,
     ) -> None:
         """`memory=True` dá à mente um caderno SQLite em memória (ADR-0060); `False` é o M10;
         uma porta pronta (um arquivo) serve ao teste de reinício. `cartridge` escolhe o mundo
@@ -157,7 +163,9 @@ class Pipeline:
         gerente-script). A oficina fica ao lado do repositório, ou em `workshop_root`; com
         `python_env`, cada espaço ganha o ambiente Python dele (`uv sync`, sem rede), como no
         escritório vivo (a comparação das mãos). `dev_config` troca chaves da configuração do
-        dev-script de todos os devs (o dev que pergunta de novo, do teste do laço do M29)."""
+        dev-script de todos os devs (o dev que pergunta de novo, do teste do laço do M29). Com
+        `manager_port`, o gerente é a mente do gerente (o M29, o passo 8), padrão dele no mundo,
+        com o script do gerente como rotina e o modelo nessa porta; o relógio é o contínuo."""
         worldid, default_script, default_mind, avatar = WORLDS[cartridge]
         script = script or default_script
         self.worldid, self.cartridge = worldid, cartridge
@@ -171,6 +179,8 @@ class Pipeline:
         validator = ContractValidator()
         world_file = load_world(REPO / "config" / "worlds" / f"{worldid}.yaml", REPO)
         office = cartridge.startswith("office")
+        manager = MANAGER if office and manager_port is not None else None
+        manager_ref = ControllerRef("llm", MANAGER_ID)
         self._workshop_root = workshop_root
         self._python_env = python_env
         # O computador do dev (ADR-0096): com ele, a oficina mora lá dentro, e as mãos também.
@@ -182,6 +192,7 @@ class Pipeline:
             map_variant=map_variant,
             worldid=worldid if office else None,
             start=world_file.start if office else None,
+            defaults=None if manager is None else {manager: manager_ref},
         )
         # Um dia em ticks pelo relógio do cartucho: 1.440 na fazenda, 43.200 no escritório.
         self.day = core.calendar.ticks_per_minute * DAY
@@ -189,6 +200,7 @@ class Pipeline:
             core.configure_controllers({self.avatar: ControllerRef("replay", REPLAY_ID)})
         if controller == "llm":
             core.configure_controllers({self.avatar: ControllerRef("llm", self.llm_id)})
+        if controller == "llm" or manager is not None:  # o modo máximo é só de script e replay
             core.configure_clock("continuous", None, False)
         else:
             core.configure_clock("max", None, False)
@@ -337,6 +349,7 @@ class Pipeline:
             {
                 avatar: ControllerRef(cast(Any, kind), cid)
                 for avatar, (kind, cid) in world_file.controllers.items()
+                if avatar != manager  # o gerente de mente começa com ela, o padrão dele
             }
         )
         # Os outros devs do mundo (ADR-0093), como o processo `controller`: o dev-script de cada um,
@@ -376,7 +389,45 @@ class Pipeline:
                 self.telemetry,
             )
             for avatar in world_file.helpers
+            if avatar != manager
         ]
+        # O gerente de mente (o M29, o passo 8), como o processo `mind` dele: a rotina é o script
+        # do gerente do mundo, e o modelo olha cada mão aberta uma vez, pela guarda do mundo.
+        self.manager_mind: ManagerMind | None = None
+        if manager is not None and manager_port is not None:
+            manager_time = SimTime()
+            self.manager_mind = ManagerMind(
+                _helper(world_file.helper_script, manager, (helper_config or {}).get(manager)),
+                load_mind(MANAGER_MIND),
+                MeteredModel(
+                    manager_port,
+                    bus=self.bus,
+                    worldid=worldid,
+                    cartridge=cartridge,
+                    controller={"type": "llm", "id": MANAGER_ID},
+                    prices=load_env(ENV).models,
+                    clock=self.clock,
+                    ids=self.ids,
+                    sim_clock=manager_time,
+                ),
+                controller_id=MANAGER_ID,
+                avatar_id=manager,
+                model=MANAGER_MODEL,
+                telemetry=self.telemetry,
+            )
+            self.helpers.append(
+                ControllerRunner(
+                    worldid,
+                    manager,
+                    self.manager_mind,
+                    self.bus,
+                    self.ids,
+                    self.clock,
+                    self.telemetry,
+                    cartridge=cartridge,
+                    sim_time=manager_time,
+                )
+            )
         if budget is not None:
             self.guard = BudgetService(
                 worldid, budget, self.bus, MemoryBlobStore(), self.clock, self.ids, self.telemetry

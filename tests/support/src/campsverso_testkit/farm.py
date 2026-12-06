@@ -9,7 +9,9 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from campsverso_adapters import YamlFlags
+from campsverso_cartridge_api import ControllerRef
 from campsverso_kernel.core import KernelCore, WorldConfig
+from campsverso_kernel.definition import with_default_controllers
 from campsverso_kernel.facts import Fact
 from campsverso_kernel.loader import build_world, discover
 from campsverso_ports import RuleConfig
@@ -37,11 +39,15 @@ def make_core(
     map_variant: str | None = None,
     worldid: str | None = None,
     start: datetime | None = None,
+    defaults: Mapping[str, ControllerRef] | None = None,
 ) -> KernelCore:
     """A Fazenda do Camps por padrão; `cartridge="farm_boavista"` monta a Fazenda Boa Vista, e
     `map_variant` escolhe uma variante do mapa do cenário (ADR-0070). `worldid` e `start` vêm do
-    arquivo do mundo quando ele não segue o padrão (o escritório de teste, ADR-0078)."""
-    definition = build_world(cartridge, map_variant=map_variant)
+    arquivo do mundo quando ele não segue o padrão (o escritório de teste, ADR-0078); `defaults`,
+    os controladores padrão que o arquivo do mundo escolhe (o gerente de mente, o M29, passo 8)."""
+    definition = with_default_controllers(
+        build_world(cartridge, map_variant=map_variant), defaults or {}
+    )
     world = worldid or (WORLD if cartridge == "farm_camps" else f"{cartridge.replace('_', '-')}-01")
     core = KernelCore(
         definition,
