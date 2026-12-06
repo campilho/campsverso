@@ -205,6 +205,35 @@ async def test_o_aviso_do_supervisor_vai_a_todas_as_telas(rig: Rig) -> None:
     assert rig.gateway.notice({"kind": "volta", "text": ""}) is not None
 
 
+async def test_os_alertas_do_supervisor_ficam_na_faixa_ate_sair(rig: Rig) -> None:
+    """ADR-0100: o alerta é um estado. Cada mudança manda a lista inteira a todas as telas, e quem
+    conecta depois a recebe no welcome, enquanto houver algum."""
+    await rig.pipeline.run_until(30)
+    rig.gateway.flush()
+    player, _ = await rig.connect("player")
+    docker = {"key": "falta:docker", "text": "O motor do Docker não responde."}
+    assert rig.gateway.alert(docker) is None
+    message = dict(await player.receive())
+    assert MESSAGES.validate(message) == []
+    assert message == {"type": "campsverso.realtime.alerts.v1", "alerts": [docker]}
+    phone = {"key": "servico:phone", "text": "A central do telefone ficou fora."}
+    assert rig.gateway.alert(phone) is None
+    assert dict(await player.receive())["alerts"] == [docker, phone]
+    _, welcome = await rig.connect("operator")
+    assert MESSAGES.validate(welcome) == []
+    assert welcome["alerts"] == [docker, phone]
+    assert rig.gateway.alert(docker) is None  # o mesmo alerta de novo: nada muda, nada vai
+    assert rig.gateway.alert({"key": "falta:docker", "text": None}) is None
+    assert dict(await player.receive())["alerts"] == [phone]
+    assert rig.gateway.alert({"key": "servico:phone", "text": None}) is None
+    assert dict(await player.receive())["alerts"] == []
+    _, quiet = await rig.connect("player")
+    assert "alerts" not in quiet
+    assert rig.gateway.alert({"key": "falta:docker", "text": None}) is None  # já não estava
+    assert rig.gateway.alert({"key": "sem dois pontos", "text": "x"}) is not None
+    assert rig.gateway.alert({"key": "falta:docker", "text": ""}) is not None
+
+
 async def test_welcome_traz_o_estado_e_o_mapa(rig: Rig) -> None:
     await rig.pipeline.run_until(30)
     rig.gateway.flush()

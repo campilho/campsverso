@@ -1,5 +1,6 @@
 /** O WebSocket com o gateway: reconecta sozinho e manda comandos (contracts/realtime, ADR-0050). */
 import type {
+  RealtimeAlertsV1,
   RealtimeCommandV1,
   RealtimeNoticeV1,
   RealtimeReplyV1,
@@ -9,7 +10,7 @@ import type {
 
 import type { Store } from "./store.ts";
 
-type Incoming = RealtimeWelcomeV1 | RealtimeUpdateV1 | RealtimeReplyV1 | RealtimeNoticeV1;
+type Incoming = RealtimeWelcomeV1 | RealtimeUpdateV1 | RealtimeReplyV1 | RealtimeNoticeV1 | RealtimeAlertsV1;
 export type View = RealtimeWelcomeV1["view"];
 
 const RETRY_MS = [500, 1000, 2000, 5000];
@@ -82,6 +83,9 @@ export class Connection {
         break;
       case "campsverso.realtime.notice.v1":
         this.store.applyNotice(message);
+        break;
+      case "campsverso.realtime.alerts.v1":
+        this.store.applyAlerts(message);
         break;
     }
   }

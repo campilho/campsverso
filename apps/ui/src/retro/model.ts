@@ -39,6 +39,7 @@ export function versionLine(build: { readonly commit: string } | undefined, bann
     volta: "voltou de uma troca",
     queda: "sem conexão",
     fresh: "acabou de subir",
+    alerta: "rodando, com alerta",
   };
   return { commit: build.commit.slice(0, 7), state: banner === undefined ? "rodando" : state[banner.kind] };
 }

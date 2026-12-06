@@ -58,6 +58,14 @@
       "$ref": "contracts://realtime/notice.v1",
       "description": "O último aviso do supervisor, de até dois minutos atrás (a parte 5 do M25): a tela que reconecta no meio de uma troca sabe que é uma troca."
     },
+    "alerts": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "$ref": "contracts://common/defs.v1#/$defs/realtime_alert"
+      },
+      "description": "Os alertas de agora do escritório vivo (ADR-0100): o que falta e o serviço que ficou fora. Só vai quando há algum."
+    },
     "commands": {
       "type": "array",
       "uniqueItems": true,

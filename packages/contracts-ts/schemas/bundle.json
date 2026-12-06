@@ -871,6 +871,31 @@
         "maxLength": 300
       }
     },
+    "RealtimeAlert": {
+      "title": "RealtimeAlert",
+      "description": "Um alerta do escritório vivo na faixa das telas (ADR-0100): o que falta ou o que caiu, com a chave que o tira quando passa.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "text"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-z0-9_]+:[A-Za-z0-9_.:-]+$",
+          "description": "O que é, para o supervisor tirar o alerta quando passar: `falta:docker`, `falta:ANTHROPIC_API_KEY`, `servico:phone`."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "A frase da faixa, pronta."
+        }
+      }
+    },
     "CmdActionProposeV1": {
       "title": "CmdActionProposeV1",
       "description": "Controlador propõe uma ação para o avatar.",
@@ -6025,6 +6050,29 @@
         }
       }
     },
+    "RealtimeAlertsV1": {
+      "title": "RealtimeAlertsV1",
+      "description": "Os alertas do escritório vivo nas telas (ADR-0100): o que falta para ele funcionar inteiro (o motor do Docker do computador do dev, a chave de um provedor) e o serviço da borda que caiu demais e ficou fora. Ao contrário do aviso (`notice`), que vale um instante, o alerta é um estado: fica na faixa até sair. A mensagem leva sempre a lista inteira dos alertas de agora; a lista vazia apaga a faixa.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "alerts"
+      ],
+      "properties": {
+        "type": {
+          "const": "campsverso.realtime.alerts.v1"
+        },
+        "alerts": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/$defs/RealtimeAlert"
+          },
+          "description": "Os alertas de agora, do mais antigo ao mais novo."
+        }
+      }
+    },
     "RealtimeCommandV1": {
       "title": "RealtimeCommandV1",
       "description": "Pedido da UI para o gateway publicar um comando. O gateway monta o envelope e o valida contra o contrato do comando (ADR-0050).",
@@ -6236,6 +6284,14 @@
         "notice": {
           "$ref": "#/$defs/RealtimeNoticeV1",
           "description": "O último aviso do supervisor, de até dois minutos atrás (a parte 5 do M25): a tela que reconecta no meio de uma troca sabe que é uma troca."
+        },
+        "alerts": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/$defs/RealtimeAlert"
+          },
+          "description": "Os alertas de agora do escritório vivo (ADR-0100): o que falta e o serviço que ficou fora. Só vai quando há algum."
         },
         "commands": {
           "type": "array",

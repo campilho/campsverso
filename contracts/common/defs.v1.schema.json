@@ -885,6 +885,31 @@
         "minLength": 1,
         "maxLength": 300
       }
+    },
+    "realtime_alert": {
+      "title": "RealtimeAlert",
+      "description": "Um alerta do escritório vivo na faixa das telas (ADR-0100): o que falta ou o que caiu, com a chave que o tira quando passa.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "text"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-z0-9_]+:[A-Za-z0-9_.:-]+$",
+          "description": "O que é, para o supervisor tirar o alerta quando passar: `falta:docker`, `falta:ANTHROPIC_API_KEY`, `servico:phone`."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "A frase da faixa, pronta."
+        }
+      }
     }
   }
 }

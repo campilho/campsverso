@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://realtime/alerts.v1",
+  "title": "RealtimeAlertsV1",
+  "description": "Os alertas do escritório vivo nas telas (ADR-0100): o que falta para ele funcionar inteiro (o motor do Docker do computador do dev, a chave de um provedor) e o serviço da borda que caiu demais e ficou fora. Ao contrário do aviso (`notice`), que vale um instante, o alerta é um estado: fica na faixa até sair. A mensagem leva sempre a lista inteira dos alertas de agora; a lista vazia apaga a faixa.",
+  "x-message": "campsverso.realtime.alerts.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "alerts"
+  ],
+  "properties": {
+    "type": {
+      "const": "campsverso.realtime.alerts.v1"
+    },
+    "alerts": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "$ref": "contracts://common/defs.v1#/$defs/realtime_alert"
+      },
+      "description": "Os alertas de agora, do mais antigo ao mais novo."
+    }
+  }
+}

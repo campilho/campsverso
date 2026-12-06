@@ -32,6 +32,16 @@ def _notice(given: Mapping[str, Any]) -> str | None:
     return None
 
 
+ALERTS: list[dict[str, object]] = []
+
+
+def _alert(given: Mapping[str, object]) -> str | None:
+    if not isinstance(given.get("key"), str):
+        return "key é texto"
+    ALERTS.append(dict(given))
+    return None
+
+
 async def _echo(connection: RealtimeConnection) -> None:
     await connection.send({"view": connection.view})
     async for message in connection.messages():
@@ -62,6 +72,7 @@ async def server(tmp_path: Path) -> AsyncIterator[str]:
         art=(("farm", genre), ("farm_camps", scenario), ("sem_pasta", tmp_path / "nada")),
         deliveries=tmp_path / "entregas",
         notice=_notice,
+        alert=_alert,
     )
     task = asyncio.create_task(realtime.serve(_echo))
     async with asyncio.timeout(10):
@@ -217,6 +228,33 @@ async def test_o_aviso_do_supervisor_entra_por_post_local(server: str) -> None:
     assert NOTICES == [{"kind": "troca", "text": "agora"}]
     assert await asyncio.to_thread(post, {"kind": "outro", "text": "x"}) == 422
     assert await asyncio.to_thread(post, ["não", "é", "objeto"]) == 422
+
+
+async def test_o_alerta_do_supervisor_entra_pela_mesma_porta_local(server: str) -> None:
+    """ADR-0100: o alerta (o que falta, o que caiu) entra como o aviso, só do supervisor local; a
+    página de um navegador, com `Origin`, não o manda."""
+
+    def post(body: object, origin: bool = False) -> int:
+        headers = {"Content-Type": "application/json"}
+        if origin:
+            headers["Origin"] = "https://outro.site"
+        data = json.dumps(body).encode()
+        url = f"http://{server}/alerta"
+        request = urllib.request.Request(url, data=data, headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(request, timeout=5) as response:
+                return response.status
+        except urllib.error.HTTPError as error:
+            return error.code
+
+    ALERTS.clear()
+    alert = {"key": "falta:docker", "text": "O motor do Docker não responde."}
+    assert await asyncio.to_thread(post, alert) == 200
+    assert await asyncio.to_thread(post, {"key": "falta:docker", "text": None}) == 200
+    assert [alert, {"key": "falta:docker", "text": None}] == ALERTS
+    assert await asyncio.to_thread(post, {"text": "sem chave"}) == 422
+    assert await asyncio.to_thread(post, alert, True) == 403
+    assert len(ALERTS) == 2
 
 
 async def test_a_pagina_de_um_navegador_nao_manda_o_aviso(server: str) -> None:

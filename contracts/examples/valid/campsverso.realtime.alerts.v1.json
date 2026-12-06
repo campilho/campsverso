@@ -1,0 +1,13 @@
+{
+  "type": "campsverso.realtime.alerts.v1",
+  "alerts": [
+    {
+      "key": "falta:docker",
+      "text": "O motor do Docker não responde: o computador dos devs não sobe, e as sessões esperam. Ligue o Colima (colima start --profile campsverso)."
+    },
+    {
+      "key": "servico:phone",
+      "text": "A central do telefone caiu 3 vezes em 10 minutos e ficou fora. O escritório segue; ela volta na próxima troca ou num reinício."
+    }
+  ]
+}

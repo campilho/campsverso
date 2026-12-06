@@ -99,6 +99,7 @@ function renderBanner(): void {
     everOpen: store.everOpen,
     notice: store.notice,
     fresh: store.fresh,
+    alerts: store.alerts,
     now: Date.now(),
   });
   const key = shown === undefined ? "" : `${shown.tone}:${shown.text}`;
@@ -456,7 +457,7 @@ function renderRetro(state: ObserverState): void {
   retro.mount(appRoot, world, [board.element, talk.element], view === "operator" ? drawerOf(aside) : undefined, board.writeSlot);
   const mine = inControl(state, avatarId());
   const shown = clockText(state, shownTick);
-  const banner = bannerOf({ status: store.status, everOpen: store.everOpen, notice: store.notice, fresh: store.fresh, now: Date.now() });
+  const banner = bannerOf({ status: store.status, everOpen: store.everOpen, notice: store.notice, fresh: store.fresh, alerts: store.alerts, now: Date.now() });
   const clockable = playerClock();
   if (view === "operator") {
     renderVersion(banner);
@@ -467,6 +468,7 @@ function renderRetro(state: ObserverState): void {
       running: store.welcome?.build?.commit,
       notice: store.notice,
       fresh: store.fresh,
+      alertKeys: store.alerts.map((alert) => alert.key),
       last: clockText(state, state.tick).slice(0, 5),
       attempt: connection.attempt,
       nextRetryAt: connection.nextRetryAt,

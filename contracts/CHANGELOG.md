@@ -2,6 +2,14 @@
 
 Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão maior, só entram campos opcionais novos; mudança incompatível vira um tipo novo (`.v2`). A checagem `make compat` confere isso a cada commit.
 
+## Depois da v0.4.0
+
+### A robustez (ADR-0100)
+
+- **Os alertas do escritório vivo** (ADR-0100, decisões 2 e 3): a mensagem nova `campsverso.realtime.alerts.v1`, do gateway para as telas, com a lista inteira dos alertas de agora (até 32). Cada alerta (`realtime_alert`, em `common/defs.v1`) tem uma chave (`falta:docker`, `servico:phone`) e o texto (até 300 caracteres). Ao contrário do aviso (`realtime/notice.v1`), que vale um instante, o alerta é um estado: fica na faixa até sair, e a lista vazia apaga a faixa. Quem manda é o supervisor, pelo `POST /alerta` do gateway, com as mesmas guardas do `/aviso`.
+- O `realtime/welcome.v1` ganha `alerts`, opcional, com a mesma lista: a tela que abre ou reconecta vê o que falta. Só vai quando há algum.
+- O plano pedia um `realtime/notice.v2` com o tipo `alerta`. Ficou a mensagem nova: um valor novo no enum do `kind` é mudança incompatível, o `welcome.v1` aponta para o `notice.v1`, e o alerta não é um aviso de um instante.
+
 ## v0.4.0: 2026-12-06
 
 O escritório que constrói a si mesmo: o gênero `office` em tempo real, a mente do dev e a oficina, o PR e o supervisor, as mãos do dev, o computador do dev e o telefone. São 38 eventos novos (102 no total) e 10 comandos novos (19), e as mensagens da tela e do sinal de vida passaram de 5 para 8. As mudanças incompatíveis viraram cinco tipos `.v2` (`world.session.started`, `workshop.step`, `office.ticket.returned`, `ops.budget.exceeded` e `ops.budget.threshold_reached`), e o resto são campos opcionais (`make compat`). As seções abaixo são as de cada marco.

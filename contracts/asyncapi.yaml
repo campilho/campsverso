@@ -1372,6 +1372,8 @@ channels:
     servers:
     - $ref: '#/servers/gateway'
     messages:
+      RealtimeAlertsV1:
+        $ref: '#/components/messages/RealtimeAlertsV1'
       RealtimeCommandV1:
         $ref: '#/components/messages/RealtimeCommandV1'
       RealtimeNoticeV1:
@@ -2269,6 +2271,13 @@ operations:
     messages:
     - $ref: '#/channels/WorldWeatherChangedV1/messages/WorldWeatherChangedV1'
     x-producer: kernel
+  sendRealtimeAlertsV1:
+    action: send
+    channel:
+      $ref: '#/channels/Realtime'
+    messages:
+    - $ref: '#/channels/Realtime/messages/RealtimeAlertsV1'
+    x-producer: gateway
   receiveRealtimeCommandV1:
     action: receive
     channel:
@@ -3023,6 +3032,28 @@ components:
         type: string
         minLength: 1
         maxLength: 300
+    RealtimeAlert:
+      title: RealtimeAlert
+      description: 'Um alerta do escritório vivo na faixa das telas (ADR-0100): o que falta ou o que caiu,
+        com a chave que o tira quando passa.'
+      type: object
+      additionalProperties: false
+      required:
+      - key
+      - text
+      properties:
+        key:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: ^[a-z0-9_]+:[A-Za-z0-9_.:-]+$
+          description: 'O que é, para o supervisor tirar o alerta quando passar: `falta:docker`, `falta:ANTHROPIC_API_KEY`,
+            `servico:phone`.'
+        text:
+          type: string
+          minLength: 1
+          maxLength: 300
+          description: A frase da faixa, pronta.
     CmdActionProposeV1:
       title: CmdActionProposeV1
       description: Controlador propõe uma ação para o avatar.
@@ -7213,6 +7244,27 @@ components:
           type: string
           format: date-time
           description: Relógio de parede de quem mandou.
+    RealtimeAlertsV1:
+      title: RealtimeAlertsV1
+      description: 'Os alertas do escritório vivo nas telas (ADR-0100): o que falta para ele funcionar
+        inteiro (o motor do Docker do computador do dev, a chave de um provedor) e o serviço da borda
+        que caiu demais e ficou fora. Ao contrário do aviso (`notice`), que vale um instante, o alerta
+        é um estado: fica na faixa até sair. A mensagem leva sempre a lista inteira dos alertas de agora;
+        a lista vazia apaga a faixa.'
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      - alerts
+      properties:
+        type:
+          const: campsverso.realtime.alerts.v1
+        alerts:
+          type: array
+          maxItems: 32
+          items:
+            $ref: '#/components/schemas/RealtimeAlert'
+          description: Os alertas de agora, do mais antigo ao mais novo.
     RealtimeCommandV1:
       title: RealtimeCommandV1
       description: Pedido da UI para o gateway publicar um comando. O gateway monta o envelope e o valida
@@ -7386,6 +7438,13 @@ components:
           $ref: '#/components/schemas/RealtimeNoticeV1'
           description: 'O último aviso do supervisor, de até dois minutos atrás (a parte 5 do M25): a
             tela que reconecta no meio de uma troca sabe que é uma troca.'
+        alerts:
+          type: array
+          maxItems: 32
+          items:
+            $ref: '#/components/schemas/RealtimeAlert'
+          description: 'Os alertas de agora do escritório vivo (ADR-0100): o que falta e o serviço que
+            ficou fora. Só vai quando há algum.'
         commands:
           type: array
           uniqueItems: true
@@ -9357,6 +9416,17 @@ components:
         $ref: '#/components/schemas/WorldWeatherChangedV1'
       x-visibility: world
       x-producer: kernel
+    RealtimeAlertsV1:
+      name: campsverso.realtime.alerts.v1
+      title: RealtimeAlertsV1
+      summary: 'Os alertas do escritório vivo nas telas (ADR-0100): o que falta para ele funcionar inteiro
+        (o motor do Docker do computador do dev, a chave de um provedor) e o serviço da borda que caiu
+        demais e ficou fora. Ao contrário do aviso (`notice`), que vale um instante, o alerta é um estado:
+        fica na faixa até sair. A mensagem leva sempre a lista inteira dos alertas de agora; a lista vazia
+        apaga a faixa.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/RealtimeAlertsV1'
     RealtimeCommandV1:
       name: campsverso.realtime.command.v1
       title: RealtimeCommandV1

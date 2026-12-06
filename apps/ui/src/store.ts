@@ -5,6 +5,8 @@
 import type {
   EnvelopeV1,
   ObserverState,
+  RealtimeAlert,
+  RealtimeAlertsV1,
   RealtimeNoticeV1,
   RealtimeReplyV1,
   RealtimeUpdateV1,
@@ -31,6 +33,8 @@ export class Store {
   notice: Notice | undefined;
   /** A versão nova que subiu numa troca, vista no welcome depois de reconectar. */
   fresh: Fresh | undefined;
+  /** Os alertas de agora do escritório vivo (ADR-0100): o que falta e o serviço que ficou fora. */
+  alerts: readonly RealtimeAlert[] = [];
   /** Já houve uma conexão aberta: a primeira carga da página não é uma queda. */
   everOpen = false;
   private readonly now: () => number;
@@ -73,7 +77,14 @@ export class Store {
     this.changed();
   }
 
+  /** A lista inteira dos alertas de agora: a vazia apaga a faixa. */
+  applyAlerts(message: RealtimeAlertsV1): void {
+    this.alerts = message.alerts;
+    this.changed();
+  }
+
   applyWelcome(message: RealtimeWelcomeV1): void {
+    this.alerts = message.alerts ?? []; // o welcome é o estado inteiro: sem a lista, nenhum alerta
     const before = this.welcome?.build?.commit;
     const after = message.build?.commit;
     if (message.notice !== undefined && message.notice.text !== this.notice?.message.text) {

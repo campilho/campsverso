@@ -142,6 +142,7 @@ async def run(args: argparse.Namespace) -> int:
         deliveries=deliveries,
         status=service.health,
         notice=service.notice,
+        alert=service.alert,
     )
     stop = asyncio.Event()
     for signum in (signal.SIGINT, signal.SIGTERM):

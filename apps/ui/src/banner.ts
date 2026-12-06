@@ -1,11 +1,14 @@
 /** A faixa do escritório vivo (a parte 5 do M25): a troca de versão que vem, a que espera o dev, a
- * volta, a conexão que caiu e a versão nova que subiu.
+ * volta, a conexão que caiu, a versão nova que subiu e os alertas (ADR-0100).
  *
  * O supervisor avisa pelo gateway (`realtime/notice.v1`) antes de parar a pilha; quando a conexão
  * cai logo depois, a tela sabe que é a troca, e não uma queda. Na volta, o welcome traz a versão
- * nova, e a faixa a diz por alguns segundos. Nada aqui decide coisa do mundo.
+ * nova, e a faixa a diz por alguns segundos. O alerta (`realtime/alerts.v1`) é um estado, e não um
+ * instante: o que falta para o escritório funcionar inteiro fica na faixa até sair. A troca, a queda,
+ * a versão nova e a volta passam na frente dele, porque dizem mais naquela hora; a espera fica atrás,
+ * porque só informa e dura até 35 minutos. Nada aqui decide coisa do mundo.
  */
-import type { RealtimeNoticeV1 } from "@campsverso/contracts";
+import type { RealtimeAlert, RealtimeNoticeV1 } from "@campsverso/contracts";
 
 /** Quanto tempo cada aviso vale na faixa, em ms. */
 export const SWAP_MS = 3 * 60_000; // a troca: até a tela voltar, com folga
@@ -30,15 +33,18 @@ export interface BannerInput {
   readonly everOpen: boolean;
   readonly notice: Notice | undefined;
   readonly fresh: Fresh | undefined;
+  /** Os alertas de agora, do mais antigo ao mais novo. */
+  readonly alerts?: readonly RealtimeAlert[];
   readonly now: number;
 }
 
 export interface Banner {
   readonly text: string;
-  /** info: a troca e a versão nova; warn: a queda e a volta. */
+  /** info: a troca e a versão nova; warn: a queda, a volta e o alerta. */
   readonly tone: "info" | "warn";
-  /** O que é: a troca, a espera, a volta, a queda ou a versão nova (a tela retrô escolhe a forma). */
-  readonly kind: "troca" | "espera" | "volta" | "queda" | "fresh";
+  /** O que é: a troca, a espera, a volta, a queda, a versão nova ou o alerta (a tela retrô escolhe a
+   * forma). */
+  readonly kind: "troca" | "espera" | "volta" | "queda" | "fresh" | "alerta";
 }
 
 function version(commit: string, pullRequests: readonly number[]): string {
@@ -62,11 +68,26 @@ export function bannerOf(input: BannerInput): Banner | undefined {
   if (notice?.message.kind === "volta" && age < BACK_MS) {
     return { text: notice.message.text, tone: "warn", kind: "volta" };
   }
-  if (notice?.message.kind === "espera" && age < WAIT_MS) {
-    return { text: notice.message.text, tone: "info", kind: "espera" };
-  }
   if (notice?.message.kind === "troca" && age < SWAP_MS) {
     return { text: notice.message.text, tone: "info", kind: "troca" }; // avisou, e a conexão ainda não caiu
   }
+  const alert = alertBanner(input.alerts ?? []);
+  if (alert !== undefined) {
+    return alert;
+  }
+  if (notice?.message.kind === "espera" && age < WAIT_MS) {
+    return { text: notice.message.text, tone: "info", kind: "espera" };
+  }
   return undefined;
+}
+
+/** O alerta mais antigo, que costuma ser a causa, e quantos há além dele. */
+function alertBanner(alerts: readonly RealtimeAlert[]): Banner | undefined {
+  const first = alerts[0];
+  if (first === undefined) {
+    return undefined;
+  }
+  const more = alerts.length - 1;
+  const tail = more === 0 ? "" : ` (e mais ${String(more)} ${more === 1 ? "alerta" : "alertas"})`;
+  return { text: first.text + tail, tone: "warn", kind: "alerta" };
 }

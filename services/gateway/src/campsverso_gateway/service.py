@@ -52,6 +52,9 @@ UPDATE = "campsverso.realtime.update.v1"
 COMMAND = "campsverso.realtime.command.v1"
 REPLY = "campsverso.realtime.reply.v1"
 NOTICE = "campsverso.realtime.notice.v1"
+ALERTS = "campsverso.realtime.alerts.v1"
+ALERT_KEY = re.compile(r"[a-z0-9_]+:[A-Za-z0-9_.:-]+")
+MAX_ALERTS = 32  # o maxItems do contrato
 NOTICE_KINDS = ("troca", "espera", "volta")
 NOTICE_SECONDS = 120.0  # quanto tempo o último aviso vai no welcome de quem reconecta
 
@@ -172,6 +175,7 @@ class GatewayService:
         self._blobs = blobs
         self._clock = clock
         self._notice: tuple[float, Message] | None = None  # o último aviso e quando chegou
+        self._alerts: dict[str, str] = {}  # os alertas de agora (ADR-0100), do mais antigo ao novo
         self._ids = ids
         self._telemetry = telemetry
         self._validator = validator
@@ -393,6 +397,33 @@ class GatewayService:
         self._telemetry.info("gateway.notice", kind=kind, clients=len(self._clients))
         return None
 
+    def alert(self, given: Mapping[str, Any]) -> str | None:
+        """Um alerta do supervisor (ADR-0100): o que falta ou o que caiu fica na faixa das telas
+        até sair, com `text` nulo. Vai a todas as telas a lista inteira; None se saiu, ou o
+        motivo."""
+        key, text = given.get("key"), given.get("text")
+        if not isinstance(key, str) or len(key) > 100 or not ALERT_KEY.fullmatch(key):
+            return "key é como falta:docker ou servico:phone"
+        if text is None:
+            if self._alerts.pop(key, None) is None:
+                return None  # já não estava: nada a mandar
+        elif not isinstance(text, str) or not 0 < len(text) <= 300:
+            return "text é uma frase de até 300 caracteres, ou nulo para tirar o alerta"
+        elif self._alerts.get(key) == text:
+            return None
+        elif key not in self._alerts and len(self._alerts) >= MAX_ALERTS:
+            return f"no máximo {MAX_ALERTS} alertas"
+        else:
+            self._alerts[key] = text
+        message: Message = {"type": ALERTS, "alerts": self._alert_list()}
+        for client in list(self._clients):
+            self._enqueue(client, message)
+        self._telemetry.info("gateway.alert", key=key, on=text is not None)
+        return None
+
+    def _alert_list(self) -> list[dict[str, str]]:
+        return [{"key": key, "text": text} for key, text in self._alerts.items()]
+
     def _recent_notice(self) -> Message | None:
         if self._notice is None or self._clock.monotonic() - self._notice[0] > NOTICE_SECONDS:
             return None
@@ -475,6 +506,7 @@ class GatewayService:
             "avatar_id": self._avatar,
             **({} if self._build is None else {"build": self._build}),
             **({} if (notice := self._recent_notice()) is None else {"notice": notice}),
+            **({"alerts": self._alert_list()} if self._alerts else {}),
             "commands": list(self._commands[view]),
             "state": self._states[view],
             "events": [e for e in self._talk_before() if client.sees(e)]

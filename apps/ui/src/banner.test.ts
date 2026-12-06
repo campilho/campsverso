@@ -1,6 +1,6 @@
 /** A faixa do escritório vivo (a parte 5 do M25): a troca, a queda, a versão nova, a espera e a
  * volta, e a loja que guarda o aviso e a versão nova do welcome. */
-import type { RealtimeNoticeV1, RealtimeWelcomeV1 } from "@campsverso/contracts";
+import type { RealtimeAlert, RealtimeNoticeV1, RealtimeWelcomeV1 } from "@campsverso/contracts";
 import { describe, expect, it } from "vitest";
 
 import { BACK_MS, FRESH_MS, SWAP_MS, bannerOf, type BannerInput } from "./banner.ts";
@@ -60,6 +60,22 @@ describe("a faixa", () => {
     expect(bannerOf(input({ notice: back }))).toEqual({ text: "A versão falhou.", tone: "warn", kind: "volta" });
     expect(bannerOf(input({ notice: back, now: 1_000_000 + BACK_MS }))).toBeUndefined();
   });
+
+  it("o alerta fica até sair; a troca, a queda e a versão nova passam na frente dele, e a espera, atrás", () => {
+    const docker: RealtimeAlert = { key: "falta:docker", text: "O motor do Docker não responde: o computador do dev está fora." };
+    const phone: RealtimeAlert = { key: "servico:phone", text: "A central do telefone caiu 3 vezes em 10 minutos e ficou fora." };
+    expect(bannerOf(input({ alerts: [docker] }))).toEqual({ text: docker.text, tone: "warn", kind: "alerta" });
+    expect(bannerOf(input({ alerts: [docker], now: 1_000_000 + 24 * 3_600_000 }))?.kind).toBe("alerta");
+    expect(bannerOf(input({ alerts: [docker, phone] }))?.text).toBe(`${docker.text} (e mais 1 alerta)`);
+    expect(bannerOf(input({ alerts: [] }))).toBeUndefined();
+    const notice = { message: swap, at: 1_000_000 };
+    expect(bannerOf(input({ alerts: [docker], notice }))?.kind).toBe("troca");
+    expect(bannerOf(input({ alerts: [docker], status: "closed" }))?.kind).toBe("queda");
+    expect(bannerOf(input({ alerts: [docker], fresh: { commit: NEW, pullRequests: [], at: 1_000_000 } }))?.kind).toBe("fresh");
+    const wait = { message: { ...swap, kind: "espera" as const, text: "Há uma versão nova." }, at: 1_000_000 };
+    expect(bannerOf(input({ alerts: [docker], notice: wait }))?.kind).toBe("alerta");
+    expect(bannerOf(input({ notice: wait }))?.kind).toBe("espera");
+  });
 });
 
 describe("a loja do aviso", () => {
@@ -82,5 +98,18 @@ describe("a loja do aviso", () => {
     expect(store.notice).toEqual({ message: swap, at: 5 });
     store.setStatus("open");
     expect(store.everOpen).toBe(true);
+  });
+
+  it("guarda a lista inteira dos alertas, e o welcome a traz ou a apaga", () => {
+    const store = new Store(() => 5);
+    const docker: RealtimeAlert = { key: "falta:docker", text: "O computador do dev está fora." };
+    store.applyAlerts({ type: "campsverso.realtime.alerts.v1", alerts: [docker] });
+    expect(store.alerts).toEqual([docker]);
+    store.applyAlerts({ type: "campsverso.realtime.alerts.v1", alerts: [] });
+    expect(store.alerts).toEqual([]);
+    store.applyWelcome({ ...welcome(OLD), alerts: [docker] });
+    expect(store.alerts).toEqual([docker]);
+    store.applyWelcome(welcome(OLD));
+    expect(store.alerts).toEqual([]);
   });
 });

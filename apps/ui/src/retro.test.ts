@@ -851,6 +851,17 @@ describe("as mensagens do sistema (§3.9)", () => {
     expect(first?.form === "aviso" && second?.form === "aviso" && first.key !== second.key).toBe(true);
   });
 
+  it("o alerta só avisa, em amarelo, e um alerta novo reabre o aviso fechado", () => {
+    const docker = { key: "falta:docker", text: "O computador do dev está fora." };
+    const banner = bannerOf({ status: "open", everOpen: true, notice: undefined, fresh: undefined, alerts: [docker], now: 2000 });
+    const one = systemOf({ ...base, banner, alertKeys: [docker.key] });
+    expect(one).toMatchObject({ form: "aviso", kind: "alerta", tone: "amarelo", title: "O escritório pede atenção", text: docker.text });
+    const two = systemOf({ ...base, banner, alertKeys: [docker.key, "servico:phone"] });
+    expect(one?.form === "aviso" && two?.form === "aviso" && one.key !== two.key).toBe(true);
+    expect(versionLine({ commit }, banner).state).toBe("rodando, com alerta");
+    expect(lightOf("open", true, banner).color).toBe("verde"); // o escritório está no ar; só falta uma parte
+  });
+
   it("diz os PRs por extenso", () => {
     expect(prsText([])).toBe("");
     expect(prsText([7])).toBe("com o PR #7");

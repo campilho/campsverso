@@ -26,7 +26,7 @@ export type SystemView =
     }
   | {
       readonly form: "aviso";
-      readonly kind: "espera" | "volta" | "fresh";
+      readonly kind: "espera" | "volta" | "fresh" | "alerta";
       readonly tone: "amarelo" | "vermelho" | "verde";
       readonly title: string;
       readonly text: string;
@@ -40,6 +40,8 @@ export interface SystemInput {
   readonly running: string | undefined;
   readonly notice: Notice | undefined;
   readonly fresh: Fresh | undefined;
+  /** As chaves dos alertas de agora: o "×" fecha só esta lista, e um alerta novo volta a aparecer. */
+  readonly alertKeys?: readonly string[];
   readonly last: string;
   readonly attempt: number;
   readonly nextRetryAt: number | undefined;
@@ -86,6 +88,8 @@ export function systemOf(input: SystemInput): SystemView | undefined {
       return { form: "aviso", kind: "espera", tone: "amarelo", title: "Versão nova na fila", text: banner.text, key: `espera:${String(notice?.at ?? 0)}` };
     case "volta":
       return { form: "aviso", kind: "volta", tone: "vermelho", title: "O escritório voltou", text: banner.text, key: `volta:${String(notice?.at ?? 0)}` };
+    case "alerta":
+      return { form: "aviso", kind: "alerta", tone: "amarelo", title: "O escritório pede atenção", text: banner.text, key: `alerta:${(input.alertKeys ?? []).join(",")}` };
     case "fresh": {
       const version = short(fresh?.commit) ?? "";
       const prs = prsText(fresh?.pullRequests ?? []);

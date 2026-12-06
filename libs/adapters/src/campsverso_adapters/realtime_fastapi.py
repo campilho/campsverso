@@ -109,10 +109,12 @@ class FastApiRealtime:
         deliveries: Path | None = None,
         status: Callable[[], Mapping[str, Any]] | None = None,
         notice: Callable[[Mapping[str, Any]], str | None] | None = None,
+        alert: Callable[[Mapping[str, Any]], str | None] | None = None,
     ) -> None:
         self.host, self.port = host, port
         self._status = status  # o que o /health diz além do ok (o supervisor, ADR-0083)
         self._notice = notice  # o aviso do supervisor às telas (a parte 5 do M25)
+        self._alert = alert  # o alerta do supervisor, que fica na faixa até sair (ADR-0100)
         self._deliveries = None if deliveries is None else deliveries.resolve()
         self._runs = runs  # o modo de assistir lista as corridas em /arena/runs (ADR-0068)
         self._maps = dict(maps or {})
@@ -195,8 +197,9 @@ class FastApiRealtime:
         async def health() -> dict[str, Any]:  # pyright: ignore[reportUnusedFunction]
             return {"ok": True, **(self._status() if self._status is not None else {})}
 
-        @app.post("/aviso")
-        async def notice(request: Request) -> dict[str, Any]:  # pyright: ignore[reportUnusedFunction]
+        async def from_supervisor(
+            request: Request, handle: Callable[[Mapping[str, Any]], str | None] | None, what: str
+        ) -> dict[str, Any]:
             # Só da própria máquina: quem avisa é o supervisor, ao lado do gateway.
             client = request.client.host if request.client is not None else ""
             # O navegador desta máquina também chega de 127.0.0.1, com a página de qualquer site.
@@ -205,19 +208,27 @@ class FastApiRealtime:
             browser = "origin" in request.headers
             media = request.headers.get("content-type", "").split(";")[0].strip().lower()
             if (
-                self._notice is None
+                handle is None
                 or client not in ("127.0.0.1", "::1", "localhost")
                 or browser
                 or media != "application/json"
             ):
-                raise HTTPException(status_code=403, detail="o aviso vem só do supervisor local")
+                raise HTTPException(status_code=403, detail=f"o {what} vem só do supervisor local")
             body = await request.json()
             if not isinstance(body, dict):
-                raise HTTPException(status_code=422, detail="o aviso é um objeto")
-            reason = self._notice(cast(Mapping[str, Any], body))
+                raise HTTPException(status_code=422, detail=f"o {what} é um objeto")
+            reason = handle(cast(Mapping[str, Any], body))
             if reason is not None:
                 raise HTTPException(status_code=422, detail=reason)
             return {"ok": True}
+
+        @app.post("/aviso")
+        async def notice(request: Request) -> dict[str, Any]:  # pyright: ignore[reportUnusedFunction]
+            return await from_supervisor(request, self._notice, "aviso")
+
+        @app.post("/alerta")
+        async def alert(request: Request) -> dict[str, Any]:  # pyright: ignore[reportUnusedFunction]
+            return await from_supervisor(request, self._alert, "alerta")
 
         if self._ui_dir is not None and self._ui_dir.is_dir():
             app.mount("/", StaticFiles(directory=self._ui_dir, html=True), name="ui")

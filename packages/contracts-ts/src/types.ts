@@ -659,6 +659,22 @@ export interface BeliefSource {
   by?: string;
 }
 /**
+ * Um alerta do escritório vivo na faixa das telas (ADR-0100): o que falta ou o que caiu, com a chave que o tira quando passa.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "RealtimeAlert".
+ */
+export interface RealtimeAlert {
+  /**
+   * O que é, para o supervisor tirar o alerta quando passar: `falta:docker`, `falta:ANTHROPIC_API_KEY`, `servico:phone`.
+   */
+  key: string;
+  /**
+   * A frase da faixa, pronta.
+   */
+  text: string;
+}
+/**
  * Controlador propõe uma ação para o avatar.
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
@@ -3493,6 +3509,21 @@ export interface LivePhoneV1 {
   sent_at: string;
 }
 /**
+ * Os alertas do escritório vivo nas telas (ADR-0100): o que falta para ele funcionar inteiro (o motor do Docker do computador do dev, a chave de um provedor) e o serviço da borda que caiu demais e ficou fora. Ao contrário do aviso (`notice`), que vale um instante, o alerta é um estado: fica na faixa até sair. A mensagem leva sempre a lista inteira dos alertas de agora; a lista vazia apaga a faixa.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "RealtimeAlertsV1".
+ */
+export interface RealtimeAlertsV1 {
+  type: "campsverso.realtime.alerts.v1";
+  /**
+   * Os alertas de agora, do mais antigo ao mais novo.
+   *
+   * @maxItems 32
+   */
+  alerts: RealtimeAlert[];
+}
+/**
  * Pedido da UI para o gateway publicar um comando. O gateway monta o envelope e o valida contra o contrato do comando (ADR-0050).
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
@@ -3590,6 +3621,12 @@ export interface RealtimeWelcomeV1 {
     date: string;
   };
   notice?: RealtimeNoticeV1;
+  /**
+   * Os alertas de agora do escritório vivo (ADR-0100): o que falta e o serviço que ficou fora. Só vai quando há algum.
+   *
+   * @maxItems 32
+   */
+  alerts?: RealtimeAlert[];
   /**
    * Tipos de comando que esta conexão pode mandar.
    */

@@ -561,6 +561,27 @@ class BeliefEvidenceItem(RootModel[str]):
     root: Annotated[str, Field(max_length=300, min_length=1)]
 
 
+class RealtimeAlert(BaseModel):
+    """
+    Um alerta do escritório vivo na faixa das telas (ADR-0100): o que falta ou o que caiu, com a chave que o tira quando passa.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    key: Annotated[
+        str,
+        Field(max_length=100, min_length=1, pattern="^[a-z0-9_]+:[A-Za-z0-9_.:-]+$"),
+    ]
+    """
+    O que é, para o supervisor tirar o alerta quando passar: `falta:docker`, `falta:ANTHROPIC_API_KEY`, `servico:phone`.
+    """
+    text: Annotated[str, Field(max_length=300, min_length=1)]
+    """
+    A frase da faixa, pronta.
+    """
+
+
 class CmdActionProposeV1(BaseModel):
     """
     Controlador propõe uma ação para o avatar.
@@ -4739,6 +4760,21 @@ class LivePhoneV1(BaseModel):
     """
 
 
+class RealtimeAlertsV1(BaseModel):
+    """
+    Os alertas do escritório vivo nas telas (ADR-0100): o que falta para ele funcionar inteiro (o motor do Docker do computador do dev, a chave de um provedor) e o serviço da borda que caiu demais e ficou fora. Ao contrário do aviso (`notice`), que vale um instante, o alerta é um estado: fica na faixa até sair. A mensagem leva sempre a lista inteira dos alertas de agora; a lista vazia apaga a faixa.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    type: Literal["campsverso.realtime.alerts.v1"]
+    alerts: Annotated[list[RealtimeAlert], Field(max_length=32)]
+    """
+    Os alertas de agora, do mais antigo ao mais novo.
+    """
+
+
 class RealtimeCommandV1(BaseModel):
     """
     Pedido da UI para o gateway publicar um comando. O gateway monta o envelope e o valida contra o contrato do comando (ADR-0050).
@@ -5568,6 +5604,10 @@ class RealtimeWelcomeV1(BaseModel):
     notice: RealtimeNoticeV1 | None = None
     """
     O último aviso do supervisor, de até dois minutos atrás (a parte 5 do M25): a tela que reconecta no meio de uma troca sabe que é uma troca.
+    """
+    alerts: Annotated[list[RealtimeAlert] | None, Field(max_length=32)] = None
+    """
+    Os alertas de agora do escritório vivo (ADR-0100): o que falta e o serviço que ficou fora. Só vai quando há algum.
     """
     commands: list[Command]
     """

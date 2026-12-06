@@ -269,6 +269,14 @@ test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a
   await expect(page.getByRole("img", { name: "atualizando" })).toBeVisible();
   await toast.getByRole("button", { name: "Fechar o aviso" }).click();
   await expect(toast).toHaveCount(0);
+  // O alerta (ADR-0100) é um estado: fica no canto até o supervisor o apagar, na frente da espera.
+  const alert = (key: string, text: string | null): Promise<unknown> => page.request.post("/alerta", { data: { key, text } });
+  await alert("falta:docker", "O motor do Docker não responde: o computador do dev está fora.");
+  await expect(toast).toContainText("O escritório pede atenção");
+  await expect(toast).toContainText("o computador do dev está fora");
+  await page.screenshot({ path: `${SHOTS}/escritorio-alerta.png` });
+  await alert("falta:docker", null);
+  await expect(toast).toHaveCount(0);
   await notify({ kind: "troca", text: "O escritório vai trocar agora e volta em instantes.", commit: "a".repeat(40), pull_requests: [7] });
   const swap = page.getByRole("alertdialog", { name: "O Campsverso está se atualizando" });
   await expect(swap).toContainText("para a aaaaaaa, com o PR #7");

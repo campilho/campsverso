@@ -1,0 +1,12 @@
+{
+  "expect_error": "message_schema",
+  "description": "Um alerta sem a chave: o supervisor não teria como tirá-lo da faixa quando passar (ADR-0100).",
+  "message": {
+    "type": "campsverso.realtime.alerts.v1",
+    "alerts": [
+      {
+        "text": "O motor do Docker não responde."
+      }
+    ]
+  }
+}
