@@ -40,18 +40,37 @@ test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a
   // O rastro do desenho (os caminhos que a tela começou): numa falha, a mensagem diz por que voltou.
   const trace = (id: string): Promise<unknown> =>
     page.evaluate((who) => (window as unknown as { campsverso: { motionTrace(id: string): unknown } }).campsverso.motionTrace(who), id);
-  await expect.poll(() => drawn("gerente"), { timeout: 20_000 }).toEqual({ x: 9, y: 15 });
+  // O gerente é o telefonista (o M29): com um dev na sala, ele já está lá dentro, na cadeira da
+  // reunião (16, 4), e o humano o assume ali; sem dev, entra pela porta (9, 15). A seta vai para o
+  // lado com espaço: da porta para cima; da cadeira para baixo, pela porta da sala de reunião.
+  let start: { x: number; y: number } | undefined;
+  await expect
+    .poll(
+      async () => {
+        const before = await drawn("gerente");
+        await page.waitForTimeout(400);
+        start = await drawn("gerente");
+        return before !== undefined && start !== undefined && before.x === start.x && before.y === start.y;
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(true);
+  const from = start ?? { x: 9, y: 15 };
+  expect([JSON.stringify({ x: 9, y: 15 }), JSON.stringify({ x: 16, y: 4 })]).toContain(JSON.stringify(from));
+  const down = from.y < 10;
+  const arrow = down ? "ArrowDown" : "ArrowUp";
+  const sign = down ? 1 : -1; // o sentido em que o y anda
   const ys: number[] = [];
-  await page.keyboard.down("ArrowUp");
+  await page.keyboard.down(arrow);
   for (let i = 0; i < 30; i++) {
     if (i === 10) {
-      await page.keyboard.up("ArrowUp");
+      await page.keyboard.up(arrow);
     }
     await page.waitForTimeout(100);
     ys.push((await drawn("gerente"))?.y ?? Number.NaN);
   }
-  expect(ys.every((y, i) => i === 0 || y <= (ys[i - 1] ?? y) + 0.01), JSON.stringify({ ys, trace: await trace("gerente") })).toBe(true); // nunca volta
-  expect(15 - (ys.at(-1) ?? 15)).toBeGreaterThanOrEqual(3); // um segundo a 4 tiles por segundo
+  expect(ys.every((y, i) => i === 0 || sign * (y - (ys[i - 1] ?? y)) >= -0.01), JSON.stringify({ ys, trace: await trace("gerente") })).toBe(true); // nunca volta
+  expect(sign * ((ys.at(-1) ?? from.y) - from.y)).toBeGreaterThanOrEqual(3); // um segundo a 4 tiles por segundo
 
   // A prancheta (docs/design/briefing-tela.md, §3.6): o "Escrever pedido" a abre com o foco no
   // título; escrever não anda com o gerente; o Esc fecha e guarda o rascunho.
@@ -418,7 +437,10 @@ test("a mão levantada: a mãozinha sobre o dev, a fila na conversa e a resposta
   await expect(card.locator(".retro-raised-question")).toHaveText("um arquivo por dia ou um só?");
   await expect(card.locator(".retro-raised-fallback")).toHaveText("Se ninguém responder: Sigo por: um por dia.");
   const log = page.locator(".retro-talk").getByRole("log");
-  await expect(log).toContainText("Kenji levantou a mão no pedido 4: um arquivo por dia ou um só?");
+  // A pergunta é uma fala do Kenji, com a marca da mão e o pedido (o passo 7b).
+  const asked = log.locator(".retro-say.hand");
+  await expect(asked.locator(".retro-bubble")).toHaveText("um arquivo por dia ou um só?");
+  await expect(asked.locator(".retro-say-meta")).toContainText("Kenji · ✋ pedido 4");
   // A mãozinha no balão sobre a cabeça dele, no lugar do ícone da ação.
   const head = (who: string): Promise<string | undefined> =>
     page.evaluate((id) => (window as unknown as { campsverso: { head(id: string): string | undefined } }).campsverso.head(id), who);
@@ -431,9 +453,16 @@ test("a mão levantada: a mãozinha sobre o dev, a fila na conversa e a resposta
   // O botão responde de onde o gerente estiver: a mão sai da fila, e o dev repete a resposta.
   await card.getByRole("button", { name: "um só", exact: true }).click();
   await expect(raised).toBeHidden({ timeout: 30_000 });
-  await expect(log).toContainText("respondeu a mão do pedido 4: um só", { timeout: 30_000 });
+  // A resposta é a fala do gerente, e a pergunta fica na conversa depois de sair da fila.
+  await expect(log.locator(".retro-say.mine .retro-bubble").last()).toHaveText("um só", { timeout: 30_000 });
+  await expect(asked).toBeVisible();
   await expect(log).toContainText("Certo: um só.", { timeout: 60_000 });
   await expect.poll(() => head("kenji"), { timeout: 15_000 }).not.toBe("mao");
+  // A página recarregada volta com a pergunta e a resposta na conversa.
+  await page.reload();
+  await expect(page.locator(".retro-talk").getByRole("log").locator(".retro-say.hand .retro-bubble")).toHaveText("um arquivo por dia ou um só?", {
+    timeout: 45_000,
+  });
 });
 
 test("o monitor maior: a sala na altura toda, o relógio de 7 segmentos e o pedido no quadro (ADR-0092)", async ({ page }) => {
