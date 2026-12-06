@@ -61,7 +61,7 @@ A variante `reforma` do mapa (`map: reforma`), a planta aprovada em 29/nov (`doc
 
 As portas abrem na tela quando alguém chega; o kernel as vê como chão. O vigia faz a ronda pelos mesmos pontos nas duas plantas.
 
-Andar: 4 tiles por segundo na tela, em qualquer escala; o kernel converte pela escala do momento (ADR-0079). A 1× é um tile por tick de 250 ms; a 72×, andar até o quadro custa uns 2 minutos do mundo. A percepção vê a sala inteira.
+Andar: 4 tiles por segundo na tela, até 72×; o kernel converte pela escala do momento (ADR-0079). A 1× é um tile por tick de 250 ms; a 72×, andar até o quadro custa uns 2 minutos do mundo. Acima de 72×, andar custa no mundo o que custa a 72×, e a tela anda mais rápido. Na troca de escala, quem está andando segue no passo novo (o adendo de 5/dez da ADR-0079). A percepção vê a sala inteira.
 
 ## 4. O elenco
 
@@ -153,7 +153,7 @@ Fora do papel, a ação é recusada (`not_allowed`); longe do lugar, `not_adjace
   - trabalha em blocos de um minuto, entrega e avisa;
   - avisa o almoço e almoça na copa, das 12 às 13, mesmo com um pedido em andamento, em quatro etapas: a geladeira, o micro-ondas, a mesinha (sentado na cadeira de lado) e o lixo (ADR-0082);
   - sem pedido, segue a rotina (ADR-0080): as pausas do dia, num sorteio pelo dia (dois cafés perto das 10:00 e das 15:30, água a cada uns 100 minutos, o banheiro duas vezes), e a cadeira da mesa no resto. As pausas são ilustrativas e não pesam no trabalho.
-- **O vigia:** faz a ronda nos 10 primeiros minutos de cada hora e passa o resto de pé no posto, no corredor, ao lado da porta. A luz (ADR-0088): quando falam com ele sobre a luz (com a menção, ou dizendo "vigia"), responde ("Já vou acender a luz.") e vai ao interruptor; na ronda, apaga a sala vazia.
+- **O vigia:** faz a ronda no começo de cada hora e passa o resto de pé no posto, no corredor, ao lado da porta. Na ronda, passa pelos cinco pontos, em ordem, olha a sala em cada um e fica até a vez do próximo, um a cada 2 minutos; chegando atrasado, olha uma vez e segue (o adendo de 5/dez da ADR-0079). A luz (ADR-0088): quando falam com ele sobre a luz (com a menção, ou dizendo "vigia"), responde ("Já vou acender a luz.") e vai ao interruptor; na ronda, apaga a sala vazia.
 - **O telefonista** (o M29, ADR-0098): o gerente sem ninguém nele. Leva ao telefone (`phone_hand`) a mão aberta mais antiga que ninguém ligou, e a central da linha a manda ao celular do usuário; no resto, senta na primeira cadeira livre de costas da mesa de reunião (no mapa de sempre, espera ao lado do quadro) e olha de novo a cada 20 segundos. Não fala, não escreve pedido e não convoca ninguém.
 - **O gerente-script** (só nos testes e no soak):
   - escreve três pedidos por dia, às 09:30, 10:30 e 14:00;
