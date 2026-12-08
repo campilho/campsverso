@@ -22,10 +22,11 @@ playwright-report/
 # as pastas data/ dos cartuchos (farm.yaml, map.tmj...) são código e vão para o git.
 /data/
 
-# Segredos
+# Segredos: o .env e a pasta privado/ (a chave do App e a lista de palavras proibidas; ADR-0102)
 .env
 .env.*
 !.env.example
+/privado/
 
 # Claude Code: configurações locais de cada máquina
 .claude/settings.local.json
