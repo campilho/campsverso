@@ -83,14 +83,14 @@ class StreamSpec:
 def _covers(general: str, specific: str) -> bool:
     """Todo assunto que casa com `specific` também casa com `general`?"""
     wanted, given = general.split("."), specific.split(".")
-    for index, token in enumerate(wanted):
-        if token == ">":
+    for index, piece in enumerate(wanted):
+        if piece == ">":
             return len(given) > index
         if index >= len(given):
             return False
-        if token != "*" and token != given[index]:
+        if piece != "*" and piece != given[index]:
             return False
-        if token == "*" and given[index] == ">":
+        if piece == "*" and given[index] == ">":
             return False
     return len(wanted) == len(given)
 
@@ -341,7 +341,7 @@ class NatsBus:
             except nats.js.errors.NotFoundError:
                 await asyncio.sleep(0.5)
                 continue
-            except Exception:  # sem permissão de consultar: o pull_subscribe dirá o que houver
+            except Exception:  # noqa: S110 — sem permissão de consultar: o pull_subscribe dirá
                 pass
             break
         await self._rewind(stream, durable)

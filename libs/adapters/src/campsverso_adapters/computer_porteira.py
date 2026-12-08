@@ -38,7 +38,8 @@ async def serve(listen: int, host: str, port: int) -> None:
             _pipe(reader, upstream_writer), _pipe(upstream_reader, writer), return_exceptions=True
         )
 
-    server = await asyncio.start_server(handle, "0.0.0.0", listen)
+    # Todas as interfaces do contêiner da porteira, que só está na rede interna dos computadores.
+    server = await asyncio.start_server(handle, "0.0.0.0", listen)  # noqa: S104
     async with server:
         await server.serve_forever()
 

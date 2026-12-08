@@ -10,10 +10,10 @@ from campsverso_ports import BatchHandler, Envelope, Handler
 def subject_matches(pattern: str, subject: str) -> bool:
     """Casamento de assunto no estilo NATS: `*` é um token, `>` é o resto (um ou mais tokens)."""
     wanted, actual = pattern.split("."), subject.split(".")
-    for index, token in enumerate(wanted):
-        if token == ">":
+    for index, piece in enumerate(wanted):
+        if piece == ">":
             return len(actual) > index
-        if index >= len(actual) or (token != "*" and token != actual[index]):
+        if index >= len(actual) or (piece != "*" and piece != actual[index]):
             return False
     return len(wanted) == len(actual)
 

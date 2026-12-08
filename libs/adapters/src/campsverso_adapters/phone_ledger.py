@@ -201,7 +201,9 @@ class SqlitePhoneLedger:
         return cursor.rowcount == 1
 
     def _rows(self, where: str, args: tuple[Any, ...]) -> list[OutgoingRow]:
-        found = self._db.execute(f"SELECT * FROM outgoing WHERE {where} ORDER BY seq", args)
+        # O `where` é sempre um texto fixo desta classe; os valores vão por parâmetro.
+        query = f"SELECT * FROM outgoing WHERE {where} ORDER BY seq"  # noqa: S608
+        found = self._db.execute(query, args)
         return [_row(r) for r in found.fetchall()]
 
     def queued(self) -> Sequence[OutgoingRow]:

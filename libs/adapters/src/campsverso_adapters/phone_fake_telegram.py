@@ -31,7 +31,7 @@ class Sent:
 
 @dataclass
 class FakeTelegram:
-    token: str = "123:segredo-de-teste"
+    token: str = "123:segredo-de-teste"  # noqa: S105 — o Telegram falso dos testes
     sent: list[Sent] = field(default_factory=list[Sent])
     answered: list[tuple[str, str | None]] = field(default_factory=list[tuple[str, str | None]])
     calls: list[str] = field(default_factory=list[str])

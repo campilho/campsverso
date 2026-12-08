@@ -486,9 +486,13 @@ class SqliteMemory:
             for column, shift in shifts:
                 if shift == 0:
                     continue
-                self._db.execute(f"UPDATE {table} SET {column} = {column} + ?", (_AWAY,))
-                self._db.execute(f"UPDATE {table} SET {column} = {column} - ? + ?", (_AWAY, shift))
-            counts[table] = int(self._db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
+                # As tabelas e as colunas vêm de _TIMED, uma constante; os valores, por parâmetro.
+                add = f"UPDATE {table} SET {column} = {column} + ?"  # noqa: S608
+                back = f"UPDATE {table} SET {column} = {column} - ? + ?"  # noqa: S608
+                self._db.execute(add, (_AWAY,))
+                self._db.execute(back, (_AWAY, shift))
+            count = f"SELECT COUNT(*) FROM {table}"  # noqa: S608 — a tabela é de _TIMED
+            counts[table] = int(self._db.execute(count).fetchone()[0])
         self._db.commit()
         return counts
 

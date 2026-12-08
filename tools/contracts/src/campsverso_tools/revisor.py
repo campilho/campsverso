@@ -56,7 +56,7 @@ class Case:
     what: str
 
     def item(self) -> ReviewInput:
-        head = hashlib.sha1(self.diff.encode()).hexdigest()
+        head = hashlib.sha1(self.diff.encode(), usedforsecurity=False).hexdigest()
         return ReviewInput(
             self.number, self.title, self.description, self.acceptance, self.diff, head
         )

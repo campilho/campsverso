@@ -47,7 +47,7 @@ def fetch_json(url: str, body: bytes | None = None) -> Any:
     """O cliente de verdade: só HTTPS, para os endereços fixos deste módulo."""
     if not url.startswith("https://"):
         raise ValueError(f"só HTTPS: {url}")
-    request = urllib.request.Request(
+    request = urllib.request.Request(  # noqa: S310 — só HTTPS, conferido acima
         url,
         data=body,
         headers={
@@ -59,7 +59,7 @@ def fetch_json(url: str, body: bytes | None = None) -> Any:
     )
     for attempt in range(3):  # o GitHub dá 504 às vezes na lista grande do Codex
         try:
-            with urllib.request.urlopen(request, timeout=30) as response:
+            with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
                 return json.load(response)
         except urllib.error.HTTPError as error:
             if error.code < 500 or attempt == 2:

@@ -504,7 +504,8 @@ class ProcessStack:
                 url, data=body, headers={"Content-Type": "application/json"}, method="POST"
             )
             try:
-                with urllib.request.urlopen(request, timeout=3) as response:
+                # O gateway desta pilha, em http://127.0.0.1: o endereço é montado aqui.
+                with urllib.request.urlopen(request, timeout=3) as response:  # noqa: S310
                     return response.status == 200
             except OSError, ValueError:
                 return False

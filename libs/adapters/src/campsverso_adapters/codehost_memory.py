@@ -48,7 +48,7 @@ class MemoryCodeHost:
         commits = self.branches.setdefault(branch, [])
         parent = commits[-1].sha if commits else base
         body = json.dumps([branch, parent, dict(sorted(files.items())), message])
-        sha = hashlib.sha1(body.encode()).hexdigest()
+        sha = hashlib.sha1(body.encode(), usedforsecurity=False).hexdigest()
         commits.append(Commit(sha, parent, dict(files), message, author))
         return sha
 

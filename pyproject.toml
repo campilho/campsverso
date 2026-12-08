@@ -135,7 +135,12 @@ extend-exclude = [
 ]
 
 [tool.ruff.lint]
-select = ["E", "W", "F", "I", "UP", "B", "SIM", "RUF", "TID", "PT", "N"]
+select = ["E", "W", "F", "I", "UP", "B", "SIM", "RUF", "TID", "PT", "N", "S"]
+# As regras de segurança (S, do bandit; ADR-0102, decisão 5), menos quatro: o `assert` que diz ao
+# pyright que um valor não é None (S101), o RNG com nome do princípio 4 (S311) e o subprocess sem
+# shell (S603 e S607), que a constituição deixaria sem saída num robô do dev. Continuam o
+# `shell=True`, o SQL montado, o `pickle`, o `yaml.load` e o `/tmp`.
+ignore = ["S101", "S311", "S603", "S607"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["campsverso_*"]
@@ -158,6 +163,9 @@ known-first-party = ["campsverso_*"]
 "libs/adapters/**" = ["TID251"]
 "**/main.py" = ["TID251"]
 "tests/e2e/**" = ["TID251"]  # os testes e2e falam com os processos de fora, como um browser
+# Nos testes, as senhas, os endereços, os /tmp e os processos são falsos de propósito.
+"**/tests/**" = ["S104", "S105", "S106", "S108", "S310", "S606"]
+"tests/**" = ["S104", "S105", "S106", "S108", "S310", "S606"]
 
 # ---------------------------------------------------------------- pyright
 [tool.pyright]

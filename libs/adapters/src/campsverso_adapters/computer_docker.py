@@ -218,7 +218,7 @@ class DockerComputer:
             "no-new-privileges",
             "--read-only",
             "--tmpfs",
-            f"/tmp:rw,exec,nosuid,nodev,size={s.tmp_size}",
+            f"/tmp:rw,exec,nosuid,nodev,size={s.tmp_size}",  # noqa: S108 — o /tmp do contêiner, em memória
             "--label",
             LABEL,
         ]
