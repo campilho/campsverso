@@ -1,0 +1,43 @@
+# A submissão das dependências (ADR-0102, decisão 4): o grafo do GitHub não lê o uv.lock nem o
+# pnpm-lock.yaml do pnpm 12 (dois documentos), e sem o grafo o Dependabot não avisa. Este job monta o
+# retrato das duas travas (tools/dependencias/submissao.py) e o manda pela API de submissão. Cada
+# retrato substitui o anterior do mesmo job. Sem modelo, e sem os PRs automáticos do Dependabot.
+name: dependencias
+
+on:
+  push:
+    branches: [main]
+    paths: [uv.lock, pnpm-lock.yaml, tools/dependencias/submissao.py, .github/workflows/dependencias.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write # a API de submissão pede a escrita no repositório
+
+concurrency:
+  group: dependencias
+  cancel-in-progress: true
+
+jobs:
+  submeter:
+    name: as travas para o grafo de dependências
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Actions fixadas pelo hash do commit, as mesmas do check.yml; a versão fica no comentário.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          enable-cache: true
+
+      - name: O retrato das travas
+        run: uv run --locked python -m tools.dependencias.submissao --saida retrato.json
+
+      - name: A submissão
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh api --method POST
+          -H "Accept: application/vnd.github+json"
+          "repos/$GITHUB_REPOSITORY/dependency-graph/snapshots"
+          --input retrato.json
