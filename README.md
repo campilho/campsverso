@@ -93,7 +93,20 @@ A pergunta: **um dev de IA, morando num escritório do Campsverso, consegue cons
 
 ## A seguir: v0.5
 
-O plano da v0.5 vem depois da tag. Antes dele, os três consertos de robustez que a v0.4 deixou nas notas: a conferência das dependências ao subir o escritório, o supervisor que monta o comando de cada serviço pela versão que vai rodar e o revisor que lê as mãos do pedido. A direção está na [ADR-0064](docs/decisoes/0064-a-v0-3-e-a-fazenda-sofisticada.md), o estúdio, e na [ADR-0094](docs/decisoes/0094-a-organizacao-o-oraculo-e-as-trocas-controladas.md), a organização.
+A v0.5 é **o escritório que trabalha sozinho**. A pergunta dela: o escritório recebe um requisito de uma página e entrega sozinho um pacote novo do mundo, rodando? O humano fica no começo (o requisito), nas dúvidas (o telefone) e no fim (a promoção). O plano macro está em [docs/planos/v0.5-macro.md](docs/planos/v0.5-macro.md), e as decisões, na [ADR-0101](docs/decisoes/0101-decisoes-do-plano-macro-da-v0-5.md).
+
+São oito marcos, do M31 ao M38:
+
+1. **A base:** a revisão das dependências, a segurança que não usa modelo e a instalação pelo README, escrita para um agente instalar sozinho.
+2. **O escritório que não para:** o pedido que atravessa sessões, a saída de uma trava, o Mac que dorme e acorda, e o teto de gasto por projeto.
+3. **As pessoas e as portas:** o login, os papéis, a rede de casa e vários aparelhos ao mesmo tempo.
+4. **A ficha** de cada personagem.
+5. **O projeto:** o plano feito pelo escritório, o ramo do projeto, a integração sem o humano e a homologação. O `main` continua só do humano.
+6. **O FOS 9000,** o Oráculo da organização ([ADR-0094](docs/decisoes/0094-a-organizacao-o-oraculo-e-as-trocas-controladas.md)).
+7. **A reunião e a meta** dada ao gerente.
+8. **O exame:** o marco zero de um cartucho novo, o Camps Research Studio.
+
+Os três consertos de robustez que a v0.4 deixou nas notas já entraram ([ADR-0100](docs/decisoes/0100-a-robustez-depois-da-v0-4.md)). O estúdio do podcast, que a [ADR-0064](docs/decisoes/0064-a-v0-3-e-a-fazenda-sofisticada.md) punha na v0.5, vem depois.
 
 ## Como funciona
 

@@ -50,6 +50,7 @@ O registro de cada sessão de trabalho: o que foi feito, o que deu errado, as de
 | [4/dez/2026](2026-12-04.md) | o fechamento do M28 (o adendo da ADR-0096): o #8 mesclado, o nome do dev no título e no autor do commit, a troca às 08:35, os pedidos 2 e 3 arquivados (arquivar não é fechar no GitHub), e o M28 por uns US$ 4,31 de API e 440 minutos do Claude Code |
 | [5/dez/2026](2026-12-05.md) | o dia longo do M29, do passo 1 ao 7: a mão levantada, a linha de Telegram com o falso, a central sob o supervisor, o gerente-telefonista, os comandos da rua, as travas com o teste do laço e o código na tela; o escritório parado na sexta pelo Mac que dormiu, e o supervisor que subiu o mundo errado |
 | [6/dez/2026](2026-12-06.md) | o fechamento do M29 num domingo: a conversa que fica e o gerente de mente; o dia vivo com os três devs perguntando pelo celular, o PR #13 da Lívia mesclado; a fumaça que recusou a troca, os consertos da tela e o robô `resumo` na central; o M29 por uns US$ 3,57 de API; à noite, o M30 e o fechamento da v0.4 (ADR-0099): os critérios conferidos, as notas e a tag `v0.4.0` |
+| [7/dez/2026](2026-12-07.md) | o plano macro da v0.5, o escritório que trabalha sozinho (ADR-0101): três rodadas de conversa, o levantamento no código e doze decisões; oito marcos, do M31 ao M38, e o exame como o marco zero do Camps Research Studio; nenhum código e nenhuma chamada de API |
 
 ## A v0.1 em números
 
