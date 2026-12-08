@@ -1,0 +1,129 @@
+"""O `make conferir` (ADR-0102): os níveis, com comandos e um .env falsos, nunca o de verdade."""
+
+from collections.abc import Sequence
+from pathlib import Path
+
+import pytest
+
+from campsverso_supervisor import conferir
+
+ROOT = Path(__file__).resolve().parents[3]
+ROLES = "KERNEL ARCHIVER PERCEPTION CONTROLLER GATEWAY OPERATOR BUDGET MIND HELPERS CODEHOST PHONE"
+COLIMA = '{"name":"campsverso","status":"Running"}\n{"name":"default","status":"Stopped"}'
+
+
+class Commands:
+    """As respostas de cada programa, pelo começo da linha de comando."""
+
+    def __init__(self, **answers: tuple[int, str]) -> None:
+        self.answers = answers
+        self.asked: list[list[str]] = []
+
+    def __call__(self, argv: Sequence[str], timeout: float) -> tuple[int, str]:
+        self.asked.append(list(argv))
+        for start, answer in self.answers.items():
+            if " ".join(argv).startswith(start.replace("_", " ")):
+                return answer
+        return 127, f"sem o programa {argv[0]}"
+
+
+def _all_there() -> Commands:
+    return Commands(
+        uv=(0, "uv 0.13.0 (Homebrew 2026-11-30)"),
+        pnpm=(0, "12.11.2"),
+        openssl=(0, "OpenSSL 3.6.1"),
+        colima=(0, COLIMA),
+        docker_info=(0, "29.1.0"),
+        docker_image=(0, "sha256:abc"),
+    )
+
+
+def _env(tmp_path: Path, *names: str) -> Path:
+    path = tmp_path / ".env"
+    lines = [f"NATS_{r}_PASSWORD=x" for r in ROLES.split()] + [f"{n}=valor" for n in names]
+    path.write_text("# um comentário\n" + "\n".join(lines) + "\nVAZIA=\n")
+    return path
+
+
+def _levels(env: Path, run: Commands, platform: str = "darwin") -> list[conferir.Level]:
+    return conferir.check(ROOT, {}, run, platform=platform, env_file=env)
+
+
+def test_os_nomes_do_env_sem_os_valores(tmp_path: Path) -> None:
+    names = conferir.env_names(_env(tmp_path, "ANTHROPIC_API_KEY"), {"DO_AMBIENTE": "1"})
+    assert "ANTHROPIC_API_KEY" in names
+    assert "DO_AMBIENTE" in names
+    assert "VAZIA" not in names
+    assert "valor" not in " ".join(names)
+
+
+def test_o_nivel_1_com_tudo_e_a_versao_errada(tmp_path: Path) -> None:
+    levels = _levels(_env(tmp_path), _all_there())
+    first = levels[0]
+    assert [i.what for i in first.items if not i.ok] in ([], ["a tela compilada"])
+    wrong = _all_there()
+    wrong.answers["uv"] = (0, "uv 0.12.9")
+    item = _levels(_env(tmp_path), wrong)[0].items[0]
+    assert item == conferir.Item(
+        "o uv 0.13.0 (achou o 0.12.9)", False, "instalar o uv 0.13.0 (docs.astral.sh/uv)"
+    )
+
+
+def test_sem_as_senhas_do_nats_o_conserto_e_o_make_secrets(tmp_path: Path) -> None:
+    empty = tmp_path / ".env"
+    empty.write_text("")
+    senhas = next(i for i in _levels(empty, _all_there())[0].items if "NATS" in i.what)
+    assert senhas == conferir.Item("as 11 senhas do NATS no .env", False, "make secrets")
+
+
+def test_o_nivel_2_pede_a_chave_da_anthropic_e_o_resto_e_opcional(tmp_path: Path) -> None:
+    without = _levels(_env(tmp_path), _all_there())[1]
+    assert not without.ready
+    assert without.items[0].fix.startswith(conferir.PERSON)
+    with_key = _levels(_env(tmp_path, "ANTHROPIC_API_KEY"), _all_there())[1]
+    assert with_key.ready
+    assert [i.optional for i in with_key.items] == [False, True, True, True]
+
+
+def test_o_nivel_3_no_mac_o_colima_o_motor_e_a_imagem(tmp_path: Path) -> None:
+    assert _levels(_env(tmp_path), _all_there())[2].ready
+    off = _all_there()
+    off.answers["colima"] = (0, '{"name":"campsverso","status":"Stopped"}')
+    off.answers["docker_info"] = (1, "Cannot connect to the Docker daemon")
+    third = _levels(_env(tmp_path), off)[2]
+    assert [(i.ok, i.fix) for i in third.items] == [
+        (False, "colima start --profile campsverso"),
+        (False, "ligar o Colima"),
+        (False, "make computador-imagem"),
+    ]
+    assert ["docker", "image", "inspect"] not in [a[:3] for a in off.asked]  # sem motor, não
+
+
+def test_o_nivel_3_no_linux_sem_colima(tmp_path: Path) -> None:
+    third = _levels(_env(tmp_path), _all_there(), platform="linux")[2]
+    assert [i.what for i in third.items] == [
+        "o motor do Docker",
+        "a imagem campsverso-computador:atual",
+    ]
+
+
+def test_o_nivel_4_e_a_lista_da_receita(tmp_path: Path) -> None:
+    keys = ("ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY")
+    fourth = _levels(_env(tmp_path, *keys), _all_there())[3]
+    missing = {i.what for i in fourth.items if not i.ok}
+    assert any("TELEGRAM_BOT_TOKEN" in w for w in missing)  # leve: o telefone espera
+    assert all(i.optional for i in fourth.items if "TELEGRAM" in i.what)
+    assert any(i.what == "o arquivo da chave do App" for i in fourth.items)
+
+
+def test_o_relatorio_nunca_mostra_um_valor(tmp_path: Path) -> None:
+    text = conferir.report(_levels(_env(tmp_path, "ANTHROPIC_API_KEY"), _all_there()))
+    assert "valor" not in text
+    assert "nível 1, sem chave nenhuma" in text
+    assert text.splitlines()[-1].startswith("níveis prontos:")
+
+
+@pytest.mark.parametrize("world", ["nao-existe"])
+def test_um_mundo_que_nao_existe(tmp_path: Path, world: str) -> None:
+    levels = conferir.check(ROOT, {}, _all_there(), world=world, env_file=_env(tmp_path))
+    assert [i.ok for i in levels[3].items] == [False]

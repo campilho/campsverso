@@ -42,7 +42,7 @@ NATS_ROLES := KERNEL ARCHIVER PERCEPTION CONTROLLER GATEWAY OPERATOR BUDGET MIND
 .PHONY: help setup contracts check check-rapido lint fmt types test arch contracts-check compat escritorio aplicar mundo-novo \
         up stop run ui ui-build sandbox jogar escritorio-aqui soak replay metrics travas ui-e2e mapa-visual mapa-variantes arte-escritorio sessoes tools secrets fita corrida \
         arena arena-report arena-humano assistir juiz conformidade maos maos-relatorio revisar revisor-calibrar \
-        tools-maos ensaio-maos computador-imagem dependencias
+        tools-maos ensaio-maos computador-imagem dependencias conferir
 
 help: ## lista os alvos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-16s %s\n", $$1, $$2}'
@@ -224,6 +224,9 @@ metrics: ## métricas da bíblia §13 a partir do arquivo: make metrics [ARCHIVE
 
 travas: ## as travas por dia, os freios e a linha, a partir do arquivo (ADR-0098): make travas MUNDO=office-campsverso-04 [ARCHIVE=pasta] [DE=AAAA-MM-DD] [ATE=AAAA-MM-DD]
 	$(PY) python -m campsverso_tools.limits_report $(ARCHIVE) $(if $(DE),--de $(DE),) $(if $(ATE),--ate $(ATE),)
+
+conferir: ## o que a instalação tem e o que falta, nos quatro níveis do README (ADR-0102): sem rede, sem modelo e sem escrever nada; das chaves, só o nome; NIVEL=2 falha se faltar algo até o nível 2; MUNDO_VIVO= escolhe o mundo do nível 4 (padrão: office-campsverso-04)
+	$(PY) python -m campsverso_supervisor.conferir --nivel $(or $(NIVEL),1) $(if $(MUNDO_VIVO),--mundo $(MUNDO_VIVO),)
 
 dependencias: ## o fixado, o publicado e os avisos (ADR-0102): consulta o PyPI, o npm, o GitHub, o endoflife.date e a OSV, sem modelo, grava data/dependencias/<dia>.json e passa ao robô; ESTRITO=1 falha com aviso alto ou crítico sem triagem
 	@arquivo=data/dependencias/$$(date +%F).json; \

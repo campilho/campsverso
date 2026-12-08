@@ -584,6 +584,8 @@ ignore_imports = [
   "campsverso_supervisor.receita -> campsverso_adapters.hands_outside",
   "campsverso_supervisor.receita -> campsverso_adapters.model_routes",
   "campsverso_supervisor.receita -> campsverso_adapters.settings",
+  # O make conferir (ADR-0102) é uma linha de comando: lê a configuração como a receita.
+  "campsverso_supervisor.conferir -> campsverso_adapters.settings",
   "campsverso_phone.main -> campsverso_adapters",
   "campsverso_phone.main -> campsverso_adapters.**",
 ]
