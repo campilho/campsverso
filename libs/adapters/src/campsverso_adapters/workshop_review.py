@@ -25,6 +25,29 @@ CONSTITUTION = (
     "services/codehost/",
     "libs/adapters/src/campsverso_adapters/codehost_",
     "libs/adapters/src/campsverso_adapters/workshop_review.py",
+    # O que a v0.4 deixou de fora (ADR-0102, decisão 6): o escritório vivo, o telefone e a tela,
+    # a porta das mãos com a alfândega e o cercado, o computador do dev e as dependências.
+    "services/supervisor/",
+    "services/phone/",
+    "services/gateway/",
+    "libs/adapters/src/campsverso_adapters/hands_gate.py",
+    "libs/adapters/src/campsverso_adapters/hands_customs.py",
+    "libs/adapters/src/campsverso_adapters/hands_fence.py",
+    "libs/adapters/src/campsverso_adapters/hands_outside.py",
+    "libs/adapters/src/campsverso_adapters/computer_",
+    "libs/adapters/src/campsverso_adapters/phone_",
+    "tools/computador/",
+    "tools/dependencias/",
+)
+# Os manifestos e as travas, pelo nome, em qualquer pasta (ADR-0102, decisão 6): o dev não troca
+# uma versão nem traz uma dependência. Numa pasta `fixtures/`, são só dados de um teste.
+MANIFESTS = (
+    "pyproject.toml",
+    "uv.lock",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    ".python-version",
 )
 # As ADRs aceitas não mudam; uma ADR nova pode entrar.
 ADRS = "docs/decisoes/"
@@ -95,6 +118,10 @@ def _is_test(path: str) -> bool:
     )
 
 
+def _is_manifest(path: str) -> bool:
+    return path.rsplit("/", 1)[-1] in MANIFESTS and "/fixtures/" not in f"/{path}"
+
+
 def review(diff: str, forbidden: Sequence[str] = ()) -> list[str]:
     """Os motivos para recusar o patch, em português; vazio quando ele pode ir ao gerente."""
     reasons: list[str] = []
@@ -103,6 +130,8 @@ def review(diff: str, forbidden: Sequence[str] = ()) -> list[str]:
         for path in {f.path, f.old_path or f.path}:
             if any(path == c or path.startswith(c) for c in CONSTITUTION):
                 reasons.append(f"{path}: a constituição não muda pela oficina")
+            elif _is_manifest(path):
+                reasons.append(f"{path}: um manifesto ou uma trava não muda pela oficina")
             if path.startswith(ADRS) and not f.created:
                 reasons.append(f"{path}: uma ADR aceita não muda")
         if f.deleted and _is_test(f.path):

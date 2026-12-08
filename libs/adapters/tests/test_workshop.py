@@ -238,6 +238,63 @@ def test_a_revisao_recusa_a_constituicao_os_testes_e_as_palavras() -> None:
     assert review(diff("tools/g.py", "TOKEN = 'sessao-0123456789abcdef'")) == []
 
 
+@pytest.mark.parametrize(
+    "path",
+    [
+        "services/supervisor/src/campsverso_supervisor/main.py",
+        "services/phone/src/campsverso_phone/main.py",
+        "services/gateway/src/campsverso_gateway/app.py",
+        "libs/adapters/src/campsverso_adapters/hands_gate.py",
+        "libs/adapters/src/campsverso_adapters/hands_customs.py",
+        "libs/adapters/src/campsverso_adapters/hands_fence.py",
+        "libs/adapters/src/campsverso_adapters/hands_outside.py",
+        "libs/adapters/src/campsverso_adapters/computer_docker.py",
+        "libs/adapters/src/campsverso_adapters/computer_novo.py",
+        "libs/adapters/src/campsverso_adapters/phone_telegram.py",
+        "tools/computador/receita.yaml",
+        "tools/dependencias/registro.yaml",
+    ],
+)
+def test_a_constituicao_da_v0_5_cobre_o_que_a_v0_4_deixou_de_fora(path: str) -> None:
+    patch = f"diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n@@ -1 +1 @@\n+x\n"
+    assert review(patch) == [f"{path}: a constituição não muda pela oficina"]
+
+
+@pytest.mark.parametrize(
+    ("path", "refused"),
+    [
+        ("pyproject.toml", True),
+        ("uv.lock", True),
+        ("package.json", True),
+        ("pnpm-lock.yaml", True),
+        ("pnpm-workspace.yaml", True),
+        (".python-version", True),
+        ("libs/mind/pyproject.toml", True),
+        ("apps/ui/package.json", True),
+        ("tools/robos/novo/uv.lock", True),
+        ("tools/robos/tests/fixtures/uv.lock", False),  # os dados de um teste
+        ("tests/fixtures/oficina/pyproject.toml", False),
+        ("tools/robos/dependencias.py", False),
+        ("tools/robos/package.json.md", False),
+    ],
+)
+def test_os_manifestos_e_as_travas_pelo_nome_em_qualquer_pasta(path: str, refused: bool) -> None:
+    patch = (
+        f"diff --git a/{path} b/{path}\nnew file mode 100644\n--- /dev/null\n+++ b/{path}\n"
+        "@@ -0,0 +1 @@\n+x\n"
+    )
+    expected = [f"{path}: um manifesto ou uma trava não muda pela oficina"] if refused else []
+    assert review(patch) == expected
+
+
+def test_mover_um_arquivo_para_fora_da_constituicao_tambem_e_recusado() -> None:
+    old, new = "services/phone/src/campsverso_phone/main.py", "tools/robos/linha.py"
+    patch = (
+        f"diff --git a/{old} b/{new}\nsimilarity index 100%\nrename from {old}\nrename to {new}\n"
+    )
+    assert review(patch) == [f"{old}: a constituição não muda pela oficina"]
+
+
 async def test_a_raiz_relativa_vira_absoluta(
     repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -22,7 +22,7 @@ TAPE = FIXTURES / "escritorio-manha.jsonl"
 
 async def test_a_manha_do_escritorio_com_o_modelo_reproduz_da_fita() -> None:
     summary = await run_office(RecordingModel(None, TAPE, "replay"))
-    assert (summary["calls"], summary["replayed"], summary["charged"]) == (14, 14, 0)
+    assert (summary["calls"], summary["replayed"], summary["charged"]) == (13, 13, 0)
     assert summary["failed"] == 0  # nenhum pedido fora da fita
     assert summary["replies"] == 1  # o bom-dia do gerente
     assert summary["sessions"] == 2
@@ -31,14 +31,14 @@ async def test_a_manha_do_escritorio_com_o_modelo_reproduz_da_fita() -> None:
     assert summary["patches"] == 2
     # A busca virou um robô irmão do testador, com o teste rodado; o resumo do diário, lido. Com o
     # briefing apontando os arquivos, o dev olhou menos pastas (eram 4 `ver_arquivos`; na de 3/dez,
-    # 2; nesta, 3). O Tiago escreveu os três arquivos, como na de 23/nov (na de 29/nov, escreveu
-    # dois e editou um).
+    # 2; na de 5/dez, 3; na de 7/dez, com a constituição maior nas notas, 2). O Tiago escreveu os
+    # três arquivos, como na de 23/nov (na de 29/nov, escreveu dois e editou um).
     assert summary["steps"] == {
         "buscar": 1,
         "escrever": 3,
         "ler": 3,
         "pronto": 2,
         "rodar_testes": 1,
-        "ver_arquivos": 3,
+        "ver_arquivos": 2,
     }
     assert summary["robots"] == 2  # o briefing, que abriu cada uma das duas sessões
