@@ -84,3 +84,9 @@ def test_os_lugares_fixados_existem() -> None:
     for component in load().components:
         for place in component.pinned_in:
             assert (ROOT / place).exists(), f"{component.name}: {place}"
+
+
+def test_cada_aviso_aceito_esta_no_texto() -> None:
+    text = (ROOT / "docs/arquitetura/dependencias-externas.md").read_text()
+    for item in load().triage:
+        assert item.id in text, item.id

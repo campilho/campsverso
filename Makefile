@@ -42,7 +42,7 @@ NATS_ROLES := KERNEL ARCHIVER PERCEPTION CONTROLLER GATEWAY OPERATOR BUDGET MIND
 .PHONY: help setup contracts check check-rapido lint fmt types test arch contracts-check compat escritorio aplicar mundo-novo \
         up stop run ui ui-build sandbox jogar escritorio-aqui soak replay metrics travas ui-e2e mapa-visual mapa-variantes arte-escritorio sessoes tools secrets fita corrida \
         arena arena-report arena-humano assistir juiz conformidade maos maos-relatorio revisar revisor-calibrar \
-        tools-maos ensaio-maos computador-imagem
+        tools-maos ensaio-maos computador-imagem dependencias
 
 help: ## lista os alvos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-16s %s\n", $$1, $$2}'
@@ -224,6 +224,13 @@ metrics: ## métricas da bíblia §13 a partir do arquivo: make metrics [ARCHIVE
 
 travas: ## as travas por dia, os freios e a linha, a partir do arquivo (ADR-0098): make travas MUNDO=office-campsverso-04 [ARCHIVE=pasta] [DE=AAAA-MM-DD] [ATE=AAAA-MM-DD]
 	$(PY) python -m campsverso_tools.limits_report $(ARCHIVE) $(if $(DE),--de $(DE),) $(if $(ATE),--ate $(ATE),)
+
+dependencias: ## o fixado, o publicado e os avisos (ADR-0102): consulta o PyPI, o npm, o GitHub, o endoflife.date e a OSV, sem modelo, grava data/dependencias/<dia>.json e passa ao robô; ESTRITO=1 falha com aviso alto ou crítico sem triagem
+	@arquivo=data/dependencias/$$(date +%F).json; \
+	$(PY) python -m tools.dependencias.consulta --saida $$arquivo || exit 1; \
+	if [ -f tools/robos/dependencias.py ]; then $(PY) python -m tools.robos.dependencias --publicado $$arquivo || exit 1; \
+	else echo "o robô dependencias ainda não existe (é o Para todos do M31); a consulta está em $$arquivo"; fi; \
+	$(if $(ESTRITO),$(PY) python -m tools.dependencias.consulta --estrito $$arquivo,true)
 
 percepcao: ## tokens da percepção por dia a partir do arquivo (ADR-0056): make percepcao [ARCHIVE=pasta] [EVERY=20] [CONTAR=20]
 	$(if $(CONTAR),uv run --locked --env-file .env,$(PY)) python -m campsverso_tools.perception_budget $(ARCHIVE) --every $(EVERY) $(if $(CONTAR),--contar $(CONTAR),)

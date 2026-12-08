@@ -45,10 +45,22 @@ class Component(BaseModel):
     retires: str | None = Field(default=None, alias="aposenta")
 
 
+class Triage(BaseModel):
+    """Um aviso aceito, com o motivo e a data de rever (o texto fica em docs/arquitetura)."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    id: str
+    component: str = Field(alias="componente")
+    decision: str = Field(alias="decisao")
+    review_on: str = Field(alias="rever_em")
+
+
 class Registry(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     components: list[Component] = Field(alias="componentes")
+    triage: list[Triage] = Field(default_factory=list[Triage], alias="triagem")
 
     def by_key(self) -> dict[tuple[str, str], Component]:
         """O componente por (ecossistema, nome)."""

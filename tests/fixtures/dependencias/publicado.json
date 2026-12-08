@@ -1,0 +1,367 @@
+{
+ "formato": 1,
+ "consultado_em": "2026-12-07T23:04:44-03:00",
+ "componentes": {
+  "pypi:anthropic": {
+   "publicado": "2.18.0",
+   "versoes": [
+    {
+     "versao": "2.18.0",
+     "data": "2026-12-07"
+    },
+    {
+     "versao": "2.17.0",
+     "data": "2026-12-03"
+    },
+    {
+     "versao": "2.16.0",
+     "data": "2026-12-01"
+    },
+    {
+     "versao": "2.15.0",
+     "data": "2026-11-30"
+    },
+    {
+     "versao": "2.14.0",
+     "data": "2026-11-24"
+    },
+    {
+     "versao": "2.13.0",
+     "data": "2026-11-23"
+    }
+   ]
+  },
+  "pypi:fastapi": {
+   "publicado": "0.165.2",
+   "versoes": [
+    {
+     "versao": "0.165.2",
+     "data": "2026-12-05"
+    },
+    {
+     "versao": "0.165.1",
+     "data": "2026-12-03"
+    },
+    {
+     "versao": "0.164.0",
+     "data": "2026-11-18"
+    },
+    {
+     "versao": "0.165.0",
+     "data": "2026-11-18"
+    },
+    {
+     "versao": "0.163.2",
+     "data": "2026-11-17"
+    },
+    {
+     "versao": "0.163.1",
+     "data": "2026-11-15"
+    }
+   ]
+  },
+  "pypi:pydantic": {
+   "publicado": "2.14.4",
+   "versoes": [
+    {
+     "versao": "2.14.4",
+     "data": "2026-11-19"
+    },
+    {
+     "versao": "2.14.3",
+     "data": "2026-11-05"
+    },
+    {
+     "versao": "1.10.27",
+     "data": "2026-10-29"
+    },
+    {
+     "versao": "2.14.2",
+     "data": "2026-10-29"
+    },
+    {
+     "versao": "2.14.1",
+     "data": "2026-10-11"
+    },
+    {
+     "versao": "2.14.0",
+     "data": "2026-10-08"
+    }
+   ]
+  },
+  "npm:eslint": {
+   "publicado": "10.16.0",
+   "versoes": [
+    {
+     "versao": "10.16.0",
+     "data": "2026-11-27"
+    },
+    {
+     "versao": "10.15.0",
+     "data": "2026-11-13"
+    },
+    {
+     "versao": "10.14.0",
+     "data": "2026-10-30"
+    },
+    {
+     "versao": "10.13.0",
+     "data": "2026-10-16"
+    },
+    {
+     "versao": "10.12.0",
+     "data": "2026-10-02"
+    },
+    {
+     "versao": "10.11.0",
+     "data": "2026-09-18"
+    }
+   ]
+  },
+  "npm:typescript": {
+   "publicado": "7.0.2",
+   "versoes": [
+    {
+     "versao": "7.0.2",
+     "data": "2026-07-08"
+    },
+    {
+     "versao": "6.0.3",
+     "data": "2026-04-16"
+    },
+    {
+     "versao": "6.0.2",
+     "data": "2026-03-23"
+    },
+    {
+     "versao": "5.9.3",
+     "data": "2025-09-30"
+    },
+    {
+     "versao": "5.9.2",
+     "data": "2025-07-31"
+    },
+    {
+     "versao": "5.8.3",
+     "data": "2025-04-05"
+    }
+   ]
+  },
+  "npm:phaser": {
+   "publicado": "4.2.1",
+   "versoes": [
+    {
+     "versao": "4.2.1",
+     "data": "2026-07-09"
+    },
+    {
+     "versao": "4.2.0",
+     "data": "2026-06-19"
+    },
+    {
+     "versao": "4.1.0",
+     "data": "2026-04-30"
+    },
+    {
+     "versao": "4.0.0",
+     "data": "2026-04-10"
+    },
+    {
+     "versao": "3.90.0",
+     "data": "2025-05-23"
+    },
+    {
+     "versao": "3.88.2",
+     "data": "2025-02-13"
+    }
+   ]
+  },
+  "binario:claude-code": {
+   "publicado": "2.1.337",
+   "versoes": [
+    {
+     "versao": "2.1.339",
+     "data": "2026-12-07"
+    },
+    {
+     "versao": "2.1.337",
+     "data": "2026-12-04"
+    },
+    {
+     "versao": "2.1.336",
+     "data": "2026-12-03"
+    },
+    {
+     "versao": "2.1.335",
+     "data": "2026-12-02"
+    },
+    {
+     "versao": "2.1.334",
+     "data": "2026-12-01"
+    },
+    {
+     "versao": "2.1.333",
+     "data": "2026-11-30"
+    }
+   ],
+   "canal": {
+    "stable": "2.1.332"
+   }
+  },
+  "binario:codex": {
+   "publicado": "0.174.0",
+   "versoes": [
+    {
+     "versao": "0.174.0",
+     "data": "2026-12-04"
+    },
+    {
+     "versao": "0.173.0",
+     "data": "2026-12-02"
+    },
+    {
+     "versao": "0.172.0",
+     "data": "2026-11-24"
+    },
+    {
+     "versao": "0.171.0",
+     "data": "2026-11-20"
+    },
+    {
+     "versao": "0.170.0",
+     "data": "2026-11-18"
+    },
+    {
+     "versao": "0.169.1",
+     "data": "2026-11-17"
+    }
+   ]
+  },
+  "binario:nats-server": {
+   "publicado": "2.15.3",
+   "versoes": [
+    {
+     "versao": "2.15.3",
+     "data": "2026-11-11"
+    },
+    {
+     "versao": "2.14.10",
+     "data": "2026-11-11"
+    },
+    {
+     "versao": "2.15.2",
+     "data": "2026-10-26"
+    },
+    {
+     "versao": "2.14.9",
+     "data": "2026-10-26"
+    },
+    {
+     "versao": "2.15.1",
+     "data": "2026-10-09"
+    },
+    {
+     "versao": "2.14.8",
+     "data": "2026-10-09"
+    }
+   ]
+  },
+  "runtime:node": {
+   "publicado": "24.23.0",
+   "versoes": [
+    {
+     "versao": "24.23.0",
+     "data": "2026-11-30"
+    }
+   ],
+   "fim_do_suporte": "2028-04-30",
+   "ciclos_novos": [
+    {
+     "ciclo": "26",
+     "ultima": "26.14.0",
+     "data": "2026-05-05"
+    },
+    {
+     "ciclo": "25",
+     "ultima": "25.9.0",
+     "data": "2025-10-15"
+    }
+   ]
+  },
+  "action:actions/checkout": {
+   "publicado": "7.0.1",
+   "versoes": [
+    {
+     "versao": "7.0.1",
+     "data": "2026-07-20"
+    },
+    {
+     "versao": "6.1.0",
+     "data": "2026-07-20"
+    },
+    {
+     "versao": "5.1.0",
+     "data": "2026-07-20"
+    },
+    {
+     "versao": "4.4.0",
+     "data": "2026-07-20"
+    },
+    {
+     "versao": "3.7.0",
+     "data": "2026-07-20"
+    },
+    {
+     "versao": "2.8.0",
+     "data": "2026-07-20"
+    }
+   ]
+  }
+ },
+ "avisos": {
+  "npm:cross-spawn@7.0.6": [
+   {
+    "id": "GHSA-ghv9-86vm-4v8m",
+    "apelidos": [
+     "CVE-2026-137199"
+    ],
+    "severidade": "CRITICAL",
+    "publicado": "2026-12-01",
+    "corrigido_em": [
+     "6.0.7",
+     "7.1.0"
+    ],
+    "resumo": "cross-spawn: Command injection on Windows when spawning batch files"
+   },
+   {
+    "id": "GHSA-m6qr-m48x-3xhh",
+    "apelidos": [
+     "CVE-2026-137198"
+    ],
+    "severidade": "HIGH",
+    "publicado": "2026-12-04",
+    "corrigido_em": [
+     "6.0.7",
+     "7.1.0"
+    ],
+    "resumo": "cross-spawn: Argument injection on Windows via backslashes before a double quote"
+   }
+  ],
+  "npm:fast-uri@3.1.8": [
+   {
+    "id": "GHSA-333x-w4r6-6crp",
+    "apelidos": [
+     "CVE-2026-110725"
+    ],
+    "severidade": "LOW",
+    "publicado": "2026-10-23",
+    "corrigido_em": [
+     "2.4.8",
+     "3.1.9",
+     "4.2.3"
+    ],
+    "resumo": "fast-uri vulnerable to scheme injection via an unescaped first-segment colon in suffix references"
+   }
+  ]
+ }
+}

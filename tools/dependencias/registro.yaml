@@ -127,3 +127,17 @@ componentes:
   - {nome: api-gemini, ecossistema: servico, classe: D, papel: "as mãos do Antigravity", fixado_em: []}
   - {nome: github, ecossistema: servico, classe: D, papel: "o repositório, o CI, o App do publicador e os avisos", fixado_em: []}
   - {nome: telegram-bot-api, ecossistema: servico, classe: D, papel: "a linha do telefone (ADR-0098)", fixado_em: []}
+
+# A triagem: cada aviso aceito, com o motivo e a data de rever (o texto em
+# docs/arquitetura/dependencias-externas.md). O `make dependencias ESTRITO=1` falha com um aviso alto
+# ou crítico que não esteja aqui.
+triagem:
+  - {id: GHSA-ghv9-86vm-4v8m, componente: "npm:cross-spawn@7.0.6", decisao: "falha do Windows; o projeto roda no Mac e no Linux. A 7.1.1 entra na janela do M31", rever_em: "2026-12-11"}
+  - {id: GHSA-m6qr-m48x-3xhh, componente: "npm:cross-spawn@7.0.6", decisao: "falha do Windows; a 7.1.1 entra na janela do M31", rever_em: "2026-12-11"}
+  - {id: GHSA-w3gc-668g-rf8f, componente: "npm:cross-spawn@7.0.6", decisao: "falha do Windows; a 7.1.1 entra na janela do M31", rever_em: "2026-12-11"}
+  - {id: GHSA-333x-w4r6-6crp, componente: "npm:fast-uri@3.1.8", decisao: "o ajv valida só os nossos schemas; a 3.1.9 entra na janela do M31", rever_em: "2026-12-11"}
+  - {id: GHSA-w74x-v6f9-j3xg, componente: "npm:fast-uri@3.1.8", decisao: "o ajv valida só os nossos schemas; a 3.1.9 entra na janela do M31", rever_em: "2026-12-11"}
+  - {id: GHSA-wjr9-j795-jxcr, componente: "npm:fast-uri@3.1.8", decisao: "o ajv valida só os nossos schemas; a 3.1.9 entra na janela do M31", rever_em: "2026-12-11"}
+  - {id: GHSA-xhq7-xmqj-769h, componente: "npm:fast-uri@3.1.8", decisao: "o ajv valida só os nossos schemas; a 3.1.9 entra na janela do M31", rever_em: "2026-12-11"}
+  - {id: GHSA-g3hv-75wg-m249, componente: "npm:minimatch@10.2.6", decisao: "lê só os padrões das nossas configurações; a série 11 entra quando o eslint a pedir", rever_em: "2026-12-11"}
+  - {id: GHSA-c859-jr93-m5j4, componente: "npm:minimatch@10.2.6", decisao: "lê só os padrões das nossas configurações; a série 11 entra quando o eslint a pedir", rever_em: "2026-12-11"}
