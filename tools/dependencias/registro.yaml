@@ -1,0 +1,129 @@
+# O registro do que vem de fora (ADR-0094, decisões 15 e 16; ADR-0102, decisão 2). O texto que
+# explica as classes, as provas e a triagem está em docs/arquitetura/dependencias-externas.md.
+#
+# Cada componente tem:
+#   nome         o nome no ecossistema dele (o do uv.lock, o do pnpm-lock.yaml, o da receita...)
+#   ecossistema  pypi | npm | binario | action | runtime | imagem | sistema | modelo | servico
+#   classe       A: roda com um modelo, dentro do cercado; B: roda no mundo; C: só no desenvolvimento;
+#                D: sem número de versão (os modelos, as APIs, os serviços)
+#   papel        para que o projeto o usa
+#   fixado_em    onde a versão está travada (o robô lê dali)
+#   consulta     de onde a consulta lê o publicado: pypi, npm (com o canal, se houver), github (o
+#                repositório das releases), endoflife (o produto e o ciclo); ausente = à mão
+#   espera       opcional: por que a versão nova espera, e até quando
+#   aposenta     só nos modelos: a data de aposentadoria anunciada, e a fonte
+#
+# As dependências indiretas não estão aqui: herdam a classe de quem as puxa. Uma dependência nova
+# entra aqui no mesmo commit que a traz. Este arquivo é da constituição (ADR-0102, decisão 6).
+
+componentes:
+  # ---- A: roda com um modelo, dentro do cercado (as mãos)
+  - nome: claude-agent-sdk
+    ecossistema: pypi
+    classe: A
+    papel: as mãos do Claude Code (HandsPort); traz o CLI do Claude Code dentro da roda
+    fixado_em: [libs/adapters/pyproject.toml, uv.lock, tools/computador/receita.yaml]
+    consulta: {pypi: claude-agent-sdk}
+  - nome: claude-code
+    ecossistema: binario
+    classe: A
+    papel: o CLI que vem dentro do claude-agent-sdk; o SDK escolhido é o maior cujo CLI não passa do canal estável (ADR-0094, decisão 18)
+    fixado_em: [tools/computador/receita.yaml]
+    consulta: {npm: "@anthropic-ai/claude-code", canal: stable}
+  - nome: codex
+    ecossistema: binario
+    classe: A
+    papel: as mãos do Codex (ADR-0093)
+    fixado_em: [Makefile, tools/computador/receita.yaml, tools/computador/downloads.yaml]
+    consulta: {github: openai/codex, etiqueta: "rust-v{versao}"}
+  - nome: agy
+    ecossistema: binario
+    classe: A
+    papel: as mãos do Antigravity (ADR-0093)
+    fixado_em: [Makefile, tools/computador/receita.yaml, tools/computador/downloads.yaml]
+    # O Google não publica a lista das versões; o manifesto do instalador se lê na hora da troca.
+
+  # ---- B: roda no mundo
+  - {nome: anthropic, ecossistema: pypi, classe: B, papel: "o SDK das mentes (ModelPort, ADR-0058)", fixado_em: [libs/adapters/pyproject.toml, uv.lock], consulta: {pypi: anthropic},
+     espera: "o 2.x muda a versão da API que o SDK fala, e as fitas teriam de ser gravadas de novo, pagas; espera um modelo que peça o 2.x (ADR-0102, decisão 8)"}
+  - {nome: httpx2, ecossistema: pypi, classe: B, papel: "o cliente HTTP dos adaptadores (OpenRouter, porta das mãos, Telegram, GitHub)", fixado_em: [libs/adapters/pyproject.toml, uv.lock], consulta: {pypi: httpx2}}
+  - {nome: fastapi, ecossistema: pypi, classe: B, papel: "o gateway (a tela) e a porta das mãos", fixado_em: [libs/adapters/pyproject.toml, uv.lock], consulta: {pypi: fastapi},
+     espera: "o salto da série 0.x vai na última parte do M31, antes do login do M33 (ADR-0102, decisão 8)"}
+  - {nome: uvicorn, ecossistema: pypi, classe: B, papel: "o servidor do gateway", fixado_em: [libs/adapters/pyproject.toml, uv.lock], consulta: {pypi: uvicorn}}
+  - {nome: websockets, ecossistema: pypi, classe: B, papel: "o WebSocket do gateway", fixado_em: [libs/adapters/pyproject.toml, uv.lock], consulta: {pypi: websockets}}
+  - {nome: nats-py, ecossistema: pypi, classe: B, papel: "o cliente do barramento", fixado_em: [libs/adapters/pyproject.toml, uv.lock], consulta: {pypi: nats-py}}
+  - {nome: pydantic, ecossistema: pypi, classe: B, papel: "os modelos gerados dos contratos e as configurações", fixado_em: [packages/contracts-py/pyproject.toml, uv.lock], consulta: {pypi: pydantic}}
+  - {nome: jsonschema, ecossistema: pypi, classe: B, papel: "a validação de cada evento publicado", fixado_em: [libs/adapters/pyproject.toml, uv.lock], consulta: {pypi: jsonschema}}
+  - {nome: referencing, ecossistema: pypi, classe: B, papel: "os $ref dos schemas", fixado_em: [libs/adapters/pyproject.toml, uv.lock], consulta: {pypi: referencing}}
+  - {nome: rfc3339-validator, ecossistema: pypi, classe: B, papel: "o formato das datas nos schemas", fixado_em: [libs/adapters/pyproject.toml, uv.lock], consulta: {pypi: rfc3339-validator}}
+  - {nome: pyyaml, ecossistema: pypi, classe: B, papel: "os dados dos cartuchos e as configurações", fixado_em: [uv.lock], consulta: {pypi: pyyaml}}
+  - {nome: phaser, ecossistema: npm, classe: B, papel: "o motor da tela (ADR-0053)", fixado_em: [apps/ui/package.json, pnpm-lock.yaml], consulta: {npm: phaser}}
+  - {nome: "@fontsource/inter", ecossistema: npm, classe: B, papel: "uma fonte da tela", fixado_em: [apps/ui/package.json, pnpm-lock.yaml], consulta: {npm: "@fontsource/inter"}}
+  - {nome: "@fontsource/jetbrains-mono", ecossistema: npm, classe: B, papel: "uma fonte da tela", fixado_em: [apps/ui/package.json, pnpm-lock.yaml], consulta: {npm: "@fontsource/jetbrains-mono"}}
+  - {nome: "@fontsource/patrick-hand", ecossistema: npm, classe: B, papel: "uma fonte da tela", fixado_em: [apps/ui/package.json, pnpm-lock.yaml], consulta: {npm: "@fontsource/patrick-hand"}}
+  - {nome: "@fontsource/pixelify-sans", ecossistema: npm, classe: B, papel: "uma fonte da tela", fixado_em: [apps/ui/package.json, pnpm-lock.yaml], consulta: {npm: "@fontsource/pixelify-sans"}}
+  - {nome: "@fontsource/vt323", ecossistema: npm, classe: B, papel: "a fonte da tela do dev (ADR-0092)", fixado_em: [apps/ui/package.json, pnpm-lock.yaml], consulta: {npm: "@fontsource/vt323"}}
+  - {nome: nats-server, ecossistema: binario, classe: B, papel: "o barramento (NATS JetStream)", fixado_em: [Makefile, tools/computador/receita.yaml, tools/computador/downloads.yaml], consulta: {github: nats-io/nats-server, etiqueta: "v{versao}"}}
+  - {nome: node, ecossistema: runtime, classe: B, papel: "o Node da tela, das ferramentas TypeScript e dos harnesses", fixado_em: [package.json, tools/computador/receita.yaml, tools/computador/downloads.yaml], consulta: {endoflife: nodejs, ciclo: "24"},
+     espera: "o Node 26 é LTS desde out/2026; o 24 tem suporte até abr/2028 (ADR-0102, decisão 8)"}
+  - {nome: python, ecossistema: runtime, classe: B, papel: "o backend inteiro", fixado_em: [.python-version, tools/computador/receita.yaml], consulta: {endoflife: python, ciclo: "3.14"},
+     espera: "a 3.15 saiu em out/2026; a 3.14 tem suporte até out/2030 (ADR-0102, decisão 8)"}
+  - {nome: debian, ecossistema: imagem, classe: B, papel: "a base da imagem do computador do dev (ADR-0096)", fixado_em: [tools/computador/downloads.yaml]}
+
+  # ---- C: só no desenvolvimento
+  - {nome: uv, ecossistema: binario, classe: C, papel: "o gerenciador do Python", fixado_em: [pyproject.toml, tools/computador/receita.yaml, tools/computador/downloads.yaml], consulta: {github: astral-sh/uv, etiqueta: "{versao}"}}
+  - {nome: pnpm, ecossistema: binario, classe: C, papel: "o gerenciador do TypeScript", fixado_em: [package.json, pnpm-lock.yaml, tools/computador/receita.yaml, tools/computador/downloads.yaml], consulta: {npm: pnpm}}
+  - {nome: ruff, ecossistema: pypi, classe: C, papel: "o lint do Python", fixado_em: [pyproject.toml, uv.lock], consulta: {pypi: ruff}}
+  - {nome: pyright, ecossistema: pypi, classe: C, papel: "os tipos do Python", fixado_em: [pyproject.toml, uv.lock], consulta: {pypi: pyright}}
+  - {nome: nodejs-wheel-binaries, ecossistema: pypi, classe: C, papel: "o Node do pyright, numa roda (ADR-0090)", fixado_em: [pyproject.toml, uv.lock], consulta: {pypi: nodejs-wheel-binaries}}
+  - {nome: pytest, ecossistema: pypi, classe: C, papel: "os testes do Python", fixado_em: [pyproject.toml, uv.lock], consulta: {pypi: pytest}}
+  - {nome: pytest-asyncio, ecossistema: pypi, classe: C, papel: "os testes assíncronos", fixado_em: [pyproject.toml, uv.lock], consulta: {pypi: pytest-asyncio}}
+  - {nome: pytest-xdist, ecossistema: pypi, classe: C, papel: "os testes em paralelo (ADR-0091)", fixado_em: [pyproject.toml, uv.lock], consulta: {pypi: pytest-xdist}}
+  - {nome: hypothesis, ecossistema: pypi, classe: C, papel: "os testes de propriedade", fixado_em: [pyproject.toml, uv.lock], consulta: {pypi: hypothesis}}
+  - {nome: import-linter, ecossistema: pypi, classe: C, papel: "o teste de arquitetura do Python", fixado_em: [pyproject.toml, uv.lock], consulta: {pypi: import-linter}}
+  - {nome: types-jsonschema, ecossistema: pypi, classe: C, papel: "os tipos do jsonschema", fixado_em: [pyproject.toml, uv.lock], consulta: {pypi: types-jsonschema}}
+  - {nome: types-pyyaml, ecossistema: pypi, classe: C, papel: "os tipos do pyyaml", fixado_em: [pyproject.toml, uv.lock], consulta: {pypi: types-pyyaml}}
+  - {nome: honcho, ecossistema: pypi, classe: C, papel: "o Procfile do make run", fixado_em: [pyproject.toml, uv.lock], consulta: {pypi: honcho}}
+  - {nome: datamodel-code-generator, ecossistema: pypi, classe: C, papel: "o gerador dos contratos em Python", fixado_em: [tools/contracts/pyproject.toml, uv.lock], consulta: {pypi: datamodel-code-generator},
+     espera: "o salto da série 0.x vai na última parte do M31, com o make contracts sem diferença (ADR-0102, decisão 8)"}
+  - {nome: typescript, ecossistema: npm, classe: C, papel: "o compilador da tela e das ferramentas", fixado_em: [package.json, pnpm-lock.yaml], consulta: {npm: typescript},
+     espera: "o 7 vai na última parte do M31, se o typescript-eslint o aceitar (ADR-0102, decisão 8)"}
+  - {nome: eslint, ecossistema: npm, classe: C, papel: "o lint do TypeScript", fixado_em: [package.json, pnpm-lock.yaml], consulta: {npm: eslint}}
+  - {nome: "@eslint/js", ecossistema: npm, classe: C, papel: "as regras do eslint", fixado_em: [package.json, pnpm-lock.yaml], consulta: {npm: "@eslint/js"}}
+  - {nome: typescript-eslint, ecossistema: npm, classe: C, papel: "o eslint com os tipos", fixado_em: [package.json, pnpm-lock.yaml], consulta: {npm: typescript-eslint}}
+  - {nome: globals, ecossistema: npm, classe: C, papel: "os globais do eslint", fixado_em: [package.json, pnpm-lock.yaml], consulta: {npm: globals}}
+  - {nome: dependency-cruiser, ecossistema: npm, classe: C, papel: "o teste de arquitetura do TypeScript", fixado_em: [package.json, pnpm-lock.yaml], consulta: {npm: dependency-cruiser}}
+  - {nome: vite, ecossistema: npm, classe: C, papel: "o empacotador da tela", fixado_em: [apps/ui/package.json, pnpm-lock.yaml], consulta: {npm: vite}}
+  - {nome: vitest, ecossistema: npm, classe: C, papel: "os testes do TypeScript", fixado_em: [apps/ui/package.json, tools/contracts-ts/package.json, pnpm-lock.yaml], consulta: {npm: vitest}}
+  - {nome: "@playwright/test", ecossistema: npm, classe: C, papel: "a tela num navegador de verdade (make ui-e2e)", fixado_em: [apps/ui/package.json, pnpm-lock.yaml], consulta: {npm: "@playwright/test"}}
+  - {nome: "@asyncapi/parser", ecossistema: npm, classe: C, papel: "a conferência do asyncapi.yaml", fixado_em: [tools/contracts-ts/package.json, pnpm-lock.yaml], consulta: {npm: "@asyncapi/parser"}}
+  - {nome: "@types/node", ecossistema: npm, classe: C, papel: "os tipos do Node", fixado_em: [tools/contracts-ts/package.json, pnpm-lock.yaml], consulta: {npm: "@types/node"}}
+  - {nome: ajv, ecossistema: npm, classe: C, papel: "o segundo validador dos contratos (ADR-0033)", fixado_em: [tools/contracts-ts/package.json, pnpm-lock.yaml], consulta: {npm: ajv}}
+  - {nome: ajv-formats, ecossistema: npm, classe: C, papel: "os formatos do ajv", fixado_em: [tools/contracts-ts/package.json, pnpm-lock.yaml], consulta: {npm: ajv-formats}}
+  - {nome: json-schema-to-typescript, ecossistema: npm, classe: C, papel: "o gerador dos contratos em TypeScript", fixado_em: [tools/contracts-ts/package.json, pnpm-lock.yaml], consulta: {npm: json-schema-to-typescript}}
+  - {nome: actions/checkout, ecossistema: action, classe: C, papel: "o CI", fixado_em: [.github/workflows], consulta: {github: actions/checkout, etiqueta: "{versao}"}}
+  - {nome: astral-sh/setup-uv, ecossistema: action, classe: C, papel: "o CI", fixado_em: [.github/workflows], consulta: {github: astral-sh/setup-uv, etiqueta: "{versao}"}}
+  - {nome: pnpm/action-setup, ecossistema: action, classe: C, papel: "o CI", fixado_em: [.github/workflows], consulta: {github: pnpm/action-setup, etiqueta: "{versao}"}}
+  - {nome: actions/upload-artifact, ecossistema: action, classe: C, papel: "as telas do make ui-e2e no CI", fixado_em: [.github/workflows], consulta: {github: actions/upload-artifact, etiqueta: "{versao}"}}
+  - {nome: colima, ecossistema: sistema, classe: C, papel: "o motor do Docker no Mac (ADR-0096); pelo Homebrew, sem versão fixada", fixado_em: [], consulta: {github: abiosoft/colima, etiqueta: "v{versao}"}}
+  - {nome: docker, ecossistema: sistema, classe: C, papel: "o comando docker do Homebrew e o motor dentro do Colima; sem versão fixada", fixado_em: []}
+
+  # ---- D: sem número de versão
+  - {nome: claude-opus-5-5, ecossistema: modelo, classe: D, papel: "a mente e as mãos do Tiago e o juiz", fixado_em: [config/env/local.yaml, config/worlds],
+     aposenta: "não antes de 22/set/2027 (platform.claude.com/docs/en/about-claude/model-deprecations, lido em 7/dez/2026)"}
+  - {nome: claude-sonnet-5-5, ecossistema: modelo, classe: D, papel: "a mente do gerente", fixado_em: [config/env/local.yaml, config/worlds],
+     aposenta: "não antes de 28/set/2027 (a mesma página, 7/dez/2026)"}
+  - {nome: claude-haiku-5-5, ecossistema: modelo, classe: D, papel: "a arena e as fitas baratas", fixado_em: [config/env/local.yaml],
+     aposenta: "não antes de 7/out/2027 (a mesma página, 7/dez/2026)"}
+  - {nome: claude-fable-5-2, ecossistema: modelo, classe: D, papel: "as decisões do gerente, a partir do M35 (ADR-0101, decisão 10)", fixado_em: [config/env/local.yaml],
+     aposenta: "não antes de 9/nov/2027 (a mesma página, 7/dez/2026)"}
+  - {nome: openai/gpt-6.2-astra, ecossistema: modelo, classe: D, papel: "a mente e as mãos do Kenji e um dos revisores", fixado_em: [config/env/local.yaml, config/worlds],
+     aposenta: "sem data: fora da página de aposentadorias da OpenAI (developers.openai.com/api/docs/deprecations, 7/dez/2026)"}
+  - {nome: google/gemini-4-neon, ecossistema: modelo, classe: D, papel: "a mente e as mãos da Lívia e um dos revisores", fixado_em: [config/env/local.yaml, config/worlds],
+     aposenta: "sem data de desligamento anunciada (aistudio.google.com/docs/deprecations, 7/dez/2026)"}
+  - {nome: api-anthropic, ecossistema: servico, classe: D, papel: "as mentes e as mãos do Claude Code", fixado_em: []}
+  - {nome: openrouter, ecossistema: servico, classe: D, papel: "as mentes do Kenji e da Lívia e o revisor", fixado_em: []}
+  - {nome: api-openai, ecossistema: servico, classe: D, papel: "as mãos do Codex", fixado_em: []}
+  - {nome: api-gemini, ecossistema: servico, classe: D, papel: "as mãos do Antigravity", fixado_em: []}
+  - {nome: github, ecossistema: servico, classe: D, papel: "o repositório, o CI, o App do publicador e os avisos", fixado_em: []}
+  - {nome: telegram-bot-api, ecossistema: servico, classe: D, papel: "a linha do telefone (ADR-0098)", fixado_em: []}

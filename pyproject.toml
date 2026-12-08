@@ -165,7 +165,7 @@ typeCheckingMode = "strict"
 pythonVersion = "3.14"
 venvPath = "."
 venv = ".venv"
-include = ["packages/contracts-py/src", "libs", "services", "cartridges", "tools/contracts", "tools/computador/imagem.py", "tools/computador/tests", "tests"]
+include = ["packages/contracts-py/src", "libs", "services", "cartridges", "tools/contracts", "tools/computador/imagem.py", "tools/computador/tests", "tools/dependencias", "tests"]
 exclude = ["**/__pycache__", "**/.venv", "**/node_modules", "tests/fixtures/oficina"]  # o repositório de exemplo do escritório
 
 # ---------------------------------------------------------------- pytest
@@ -173,7 +173,7 @@ exclude = ["**/__pycache__", "**/.venv", "**/node_modules", "tests/fixtures/ofic
 addopts = ["--import-mode=importlib", "-q"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-testpaths = ["libs", "services", "cartridges", "tools/contracts", "tools/robos", "tools/computador", "tests"]
+testpaths = ["libs", "services", "cartridges", "tools/contracts", "tools/robos", "tools/computador", "tools/dependencias", "tests"]
 
 # ---------------------------------------------------------------- import-linter
 # Regras de arquitetura entre pacotes internos (princípios 1 e 8; ADR-0011, ADR-0025, ADR-0031).
