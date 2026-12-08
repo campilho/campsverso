@@ -145,9 +145,49 @@ flowchart LR
 - **O escritório tem efeitos fora do mundo** (v0.4). A entrega do dev vira um PR no GitHub pelo `codehost`, e só o humano mescla. O `supervisor` testa a versão nova numa cópia, troca o escritório vivo quando o CI fica verde e volta atrás se ela falhar (ADR-0083).
 - **As mãos do dev ficam atrás de uma porta** (ADR-0089): o nosso harness, o Claude Code ou o Codex, com as chaves de API sempre no Mac. Desde o M28, cada dev programa num computador só dele, um contêiner do Docker sem internet, que liga quando o dev chega e desliga quando ele vai embora (ADR-0096).
 
+## Para instalar com um agente
+
+Esta seção foi escrita para um agente de programação (o Claude Code, o Codex ou outro) instalar o Campsverso com você, passo a passo; dá para segui-la à mão também. Funciona no Mac (Apple Silicon) e no Linux (x86).
+
+**Regras para o agente:**
+- **Nunca leia o `.env`** nem peça uma chave no chat. Quando um passo diz **passo seu**, pare, diga à pessoa o que fazer e onde, e espere ela avisar que fez.
+- **Peça permissão antes de cada download ou instalação** (o uv, o pnpm, o Homebrew, o Colima, a imagem do computador do dev) e **antes de cada gasto** (o nível 2 chama uma API paga).
+- **Confira cada passo** com o comando que ele traz e compare com a saída esperada. Se não vier, rode `make conferir`: ele diz o que falta e o conserto, sem rede e sem mostrar nenhum valor.
+- **Não rode o `make escritorio`** (o nível 4) sem a pessoa pedir.
+
+### Nível 1: sem chave nenhuma
+
+1. **O uv 0.13.0** ([docs.astral.sh/uv](https://docs.astral.sh/uv/getting-started/installation/)). Confira: `uv --version` mostra `uv 0.13.0`. O uv baixa o Python 3.14 sozinho.
+2. **O pnpm 12.11.2** ([pnpm.io/installation](https://pnpm.io/installation)). Confira: `pnpm --version` mostra `12.11.2`. O pnpm baixa o Node 24 fixado no projeto.
+3. **`make setup`:** as dependências do Python e do TypeScript, e o nats-server com a versão e o hash conferidos. Baixa da internet. Termina sem erro.
+4. **`make secrets`:** cria o `.env` com as senhas locais do NATS (geradas aqui, com o `openssl`) e as linhas das chaves comentadas. Não precisa abrir o arquivo.
+5. **`make ui-build`:** a tela compilada.
+6. **`make conferir`:** a primeira linha diz `nível 1, sem chave nenhuma: pronto`.
+7. **`make check-rapido`:** lint, tipos e testes, em uns 2 minutos. A última linha diz `make check-rapido: verde.`
+8. **`make sandbox MUNDO=office-campsverso-demo`:** o escritório de demonstração a 72×, com os três devs no dev-script, sem modelo. Ele imprime `operador: http://127.0.0.1:8765/?view=operator`; abra no navegador. `Ctrl+C` para.
+
+### Nível 2: com um modelo
+
+1. **Passo seu:** criar uma chave de API na [Console da Anthropic](https://console.anthropic.com/), com um limite de gasto lá, e escrevê-la no `.env`, na linha `ANTHROPIC_API_KEY=`. As outras chaves (a OpenRouter, a OpenAI e o Google AI Studio) são opcionais; o `.env.example` diz para que serve cada uma.
+2. **`make conferir NIVEL=2`:** diz `nível 2, com um modelo: pronto`.
+3. **`make llm-smoke`** (com o ok da pessoa: centavos): uma chamada ao Haiku, medida, com os tokens e o custo impressos.
+4. **`make sandbox MUNDO=office-campsverso-demo MENTE=tiago_escritorio`** (com o ok: cada pedido do Tiago custa centavos): o Tiago trabalha com o modelo.
+
+### Nível 3: o computador do dev
+
+Cada dev programa num contêiner do Docker sem internet (ADR-0096).
+1. **No Mac:** o Colima e o comando do Docker (`brew install colima docker`, com o ok), e a máquina dele: `colima start --profile campsverso --cpu 6 --memory 8 --mount none`. **No Linux:** o Docker Engine.
+2. **`make computador-imagem`:** a imagem, gerada da receita (`tools/computador/receita.yaml`). Baixa da internet, uma vez.
+3. **`make conferir NIVEL=3`:** diz `nível 3, o computador do dev: pronto`.
+4. **`make ensaio-maos COMPUTADOR=1`:** o Claude Code e o Codex de verdade, no contêiner, diante de um modelo falso local. Sem custo.
+
+### Nível 4: o escritório vivo
+
+O escritório vivo precisa de um GitHub App instalado num repositório, de um bot do Telegram e de um mundo próprio em `config/worlds/`. Hoje os mundos 02 a 04 são deste escritório, com o nosso App e o nosso repositório; um mundo para outra pessoa fica para quando houver a segunda organização (ADR-0094). O `make conferir NIVEL=4` mostra a lista que o supervisor confere antes de subir.
+
 ## Como começar
 
-Requisitos: [uv](https://docs.astral.sh/uv/) e [pnpm](https://pnpm.io/). O uv instala o Python 3.14; o pnpm usa o Node 24 fixado no projeto.
+Para instalar, veja a seção anterior. Requisitos: [uv](https://docs.astral.sh/uv/) e [pnpm](https://pnpm.io/). O uv instala o Python 3.14; o pnpm usa o Node 24 fixado no projeto.
 
 ```bash
 make setup   # dependências Python e TypeScript, e o nats-server com versão fixa

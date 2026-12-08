@@ -139,7 +139,8 @@ def _colima(run: Run) -> Item:
             continue
         profiles[str(entry.get("name"))] = str(entry.get("status", "")).lower()
     if COLIMA_PROFILE not in profiles:
-        return Item(f"o perfil {COLIMA_PROFILE} do Colima", False, "make computador-imagem")
+        create = f"colima start --profile {COLIMA_PROFILE} --cpu 6 --memory 8 --mount none"
+        return Item(f"o perfil {COLIMA_PROFILE} do Colima", False, create)
     running = profiles[COLIMA_PROFILE] == "running"
     fix = f"colima start --profile {COLIMA_PROFILE}"
     return Item(f"o perfil {COLIMA_PROFILE} do Colima ligado", running, fix)

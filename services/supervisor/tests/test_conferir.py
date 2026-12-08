@@ -99,6 +99,13 @@ def test_o_nivel_3_no_mac_o_colima_o_motor_e_a_imagem(tmp_path: Path) -> None:
     assert ["docker", "image", "inspect"] not in [a[:3] for a in off.asked]  # sem motor, não
 
 
+def test_sem_o_perfil_o_conserto_cria_a_maquina(tmp_path: Path) -> None:
+    run = _all_there()
+    run.answers["colima"] = (0, '{"name":"default","status":"Running"}')
+    item = _levels(_env(tmp_path), run)[2].items[0]
+    assert item.fix == "colima start --profile campsverso --cpu 6 --memory 8 --mount none"
+
+
 def test_o_nivel_3_no_linux_sem_colima(tmp_path: Path) -> None:
     third = _levels(_env(tmp_path), _all_there(), platform="linux")[2]
     assert [i.what for i in third.items] == [
