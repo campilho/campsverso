@@ -12,11 +12,11 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@asyncapi/parser": "^3.6.3",
-    "@types/node": "^26.6.5",
+    "@asyncapi/parser": "^3.6.5",
+    "@types/node": "^26.6.11",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "json-schema-to-typescript": "^16.0.0",
-    "vitest": "^5.0.3"
+    "vitest": "^5.1.2"
   }
 }
