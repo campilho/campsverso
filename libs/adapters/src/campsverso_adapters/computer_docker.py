@@ -287,9 +287,23 @@ class DockerComputer:
             "infinity",
         )
 
+    async def _outdated(self, name: str) -> bool:
+        """O contêiner existe e nasceu de outra imagem que não a de agora: a receita mudou desde
+        que ele foi criado (em 12/dez, os computadores de 3/dez ainda tinham o uv velho)."""
+        have = await _docker(
+            self._settings, "container", "inspect", "-f", "{{.Image}}", name, timeout=60
+        )
+        want = await _docker(
+            self._settings, "image", "inspect", "-f", "{{.Id}}", self._settings.image, timeout=60
+        )
+        return have.ok and want.ok and have.output.strip() != want.output.strip()
+
     async def start(self) -> None:
         await self._networks()
         await self._home()
+        for name in (self._container, self._porteira):  # a imagem nova: o computador renasce
+            if await self._outdated(name):
+                await _must(self._settings, "rm", "-f", name)
         if not await self._exists("container", self._porteira):
             await self._create_porteira()
         if not await self._running(self._porteira):
