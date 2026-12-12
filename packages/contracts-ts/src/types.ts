@@ -1477,6 +1477,7 @@ export interface LlmCallFailedV1 {
   controller: ControllerRef;
   purpose: Token;
   avatar_id?: EntityId;
+  ticket_id?: EntityId;
   provider: Token;
   model: string;
   /**

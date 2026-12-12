@@ -4,6 +4,10 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
 
 ## Depois da v0.4.0
 
+### A base (ADR-0102)
+
+- O `campsverso.llm.call.failed.v1` ganha `ticket_id`, opcional, como o `llm.call.completed.v1` já tinha: a porta medida manda o pedido nos dois, e uma chamada da oficina que falhava derrubava a sessão com o evento recusado, em vez de virar uma falha limpa. Apareceu na janela do M31, com a fita do escritório fora de passo.
+
 ### A robustez (ADR-0100)
 
 - **Os alertas do escritório vivo** (ADR-0100, decisões 2 e 3): a mensagem nova `campsverso.realtime.alerts.v1`, do gateway para as telas, com a lista inteira dos alertas de agora (até 32). Cada alerta (`realtime_alert`, em `common/defs.v1`) tem uma chave (`falta:docker`, `servico:phone`) e o texto (até 300 caracteres). Ao contrário do aviso (`realtime/notice.v1`), que vale um instante, o alerta é um estado: fica na faixa até sair, e a lista vazia apaga a faixa. Quem manda é o supervisor, pelo `POST /alerta` do gateway, com as mesmas guardas do `/aviso`.

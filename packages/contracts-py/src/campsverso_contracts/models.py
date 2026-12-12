@@ -1991,6 +1991,13 @@ class LlmCallFailedV1(BaseModel):
     """
     O avatar em nome de quem se decidiu, quando houver.
     """
+    ticket_id: Annotated[
+        str | None,
+        Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId"),
+    ] = None
+    """
+    O pedido do escritório em que a mente trabalhava, como no llm.call.completed.v1 (ADR-0080).
+    """
     provider: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
     """
     O provedor do adaptador: anthropic, openrouter…

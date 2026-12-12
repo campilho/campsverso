@@ -175,6 +175,10 @@ async def test_reproduzida_nao_e_cobrada_e_falha_vira_evento(tmp_path: Path) -> 
     assert subject_name == "campsverso.farm-camps-01.observer.llm.call.failed.v1"
     assert (failed["data"]["error"], failed["data"]["retryable"]) == ("rate_limit", True)
     assert failed["data"]["message"] == "429 demais"
+    # Da oficina, com o pedido: o evento passa pelo contrato e a falha chega a quem chamou.
+    with pytest.raises(ModelCallError):
+        await failing.complete(replace(_request(), purpose="workshop", ticket_id="pedido-7"))
+    assert inner_bus.published[-1][1]["data"]["ticket_id"] == "pedido-7"
 
     unpriced = FakeModel()
     with pytest.raises(ModelCallError) as caught:

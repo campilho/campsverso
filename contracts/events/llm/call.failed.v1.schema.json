@@ -32,6 +32,10 @@
       "$ref": "contracts://common/defs.v1#/$defs/entity_id",
       "description": "O avatar em nome de quem se decidiu, quando houver."
     },
+    "ticket_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O pedido do escritório em que a mente trabalhava, como no llm.call.completed.v1 (ADR-0080)."
+    },
     "provider": {
       "$ref": "contracts://common/defs.v1#/$defs/token",
       "description": "O provedor do adaptador: anthropic, openrouter…"
