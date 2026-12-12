@@ -525,7 +525,7 @@ function abreFicha(id, aba, origem, focoAba = false) {
   const vaga = id.startsWith("mesa:");
   const p = vaga ? null : S.M.porId[id];
   const abas = vaga ? [["vaga", "A mesa"]] : [["hoje", "Hoje"], ABA_PROPRIA[id], ["perfil", "Perfil"]].filter(Boolean);
-  if (!abas.some(a => a[0] === aba)) aba = abas[0][0];
+  aba = (abas.find(a => a[0] === aba) || abas[0])[0];  // da lista fixa das abas, nunca o texto da URL
   if (S.ficha && S.ficha !== id && BOT[S.ficha]) BOT[S.ficha].classList.remove("aberta");
   if (!ficha.open || S.ficha !== id) S.volta = origem || document.activeElement;
   S.ficha = id; S.aba = aba; S.assin.agora = null;
