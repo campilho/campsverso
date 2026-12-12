@@ -164,7 +164,7 @@ Nenhuma das doze decisões da ADR-0101 deixa de fechar no M31. Dois pontos do pl
 
 ### O robô (do escritório)
 
-- `python -m tools.robos.dependencias [--publicado <arquivo>] [--json]`, na lista `robos:` do `escritorio.yaml`;
+- `python -m tools.robos.dependencias [--publicado <arquivo>] [--json]`, só pela linha de comando: a bancada tem três apoios, todos ocupados, e o robô não entra na lista `robos:` (o pedido corrigido em 12/dez; o quarto apoio está no `futuro.md`);
 - lê o que o repositório fixa: o `uv.lock`, o `pnpm-lock.yaml`, os `package.json`, a receita do computador e as actions dos workflows;
 - com `--publicado`, cruza com a consulta e com o registro;
 - escreve a tabela em português, ordenada pela classe e pelo nome, com quem puxa cada dependência indireta que tem aviso.
@@ -268,7 +268,7 @@ Cada nível com o comando que confere e a saída esperada:
 | Quem | O quê | Em que passo |
 |---|---|---|
 | **Nós** | o registro e a consulta; o `make dependencias` e o `make conferir`; o `.gitignore`, o `.env.example` e o `SECURITY.md`; a constituição e o `Makefile`; as regras `S` e a triagem; a submissão das dependências; as trocas da janela e da parte 6; o README; a ADR, o diário e o fechamento | 0 a 6, 8 a 12, 14 a 20 |
-| **O escritório** | o robô `dependencias`, num "Para todos" com os três devs; os testes dele e a linha em `robos:` | 13 |
+| **O escritório** | o robô `dependencias`, num "Para todos" com os três devs; os testes dele, só pela linha de comando | 13 |
 | **Só você** | aprovar o plano; ligar os avisos, o CodeQL e o relato privado no GitHub; escrever o pedido como o Camps, mesclar um PR e arquivar os outros; o ok de cada etapa paga e de cada push; renovar a chave `chave-campsverso` antes de 31/12; o `/setjoingroups` Disable nos dois bots, no BotFather; achar a outra pessoa da prova | 0, 7, 9, 13, 17 e quando quiser |
 
 ## 6. A criação: o robô `dependencias`
@@ -278,12 +278,11 @@ O pedido sai como um "Para todos", com os três devs, tamanho G. Você o escreve
 - **Título:** O robô dependencias: o que está fixado, o publicado e os avisos
 - **O que fazer:**
 
-  > Um robô novo da bancada, tools/robos/dependencias.py (python -m tools.robos.dependencias [--publicado <arquivo>] [--json]), na lista robos: do escritorio.yaml. Ele lê o que o repositório fixa: o uv.lock, o pnpm-lock.yaml (dois documentos YAML), os package.json, tools/computador/receita.yaml e as actions dos workflows (uses: ...@hash # vX). Com --publicado, cruza com a consulta ao publicado, no formato de tests/fixtures/dependencias/LEIA.md, e com a classe de cada componente em tools/dependencias/registro.yaml. Escreve uma tabela em português: o nome, a classe, o fixado, o publicado, o salto (correção, menor ou maior), se a nova já tem 7 dias e os avisos, com quem puxa cada dependência indireta. Determinista: a data vem da consulta, e o mesmo arquivo dá a mesma tabela. Sem rede e sem modelo; um arquivo que falta vira uma linha de aviso, e o robô não troca nada.
+  > Um robô novo da bancada, tools/robos/dependencias.py (python -m tools.robos.dependencias [--publicado <arquivo>] [--json]). Só a linha de comando: a bancada tem os três apoios ocupados, e o robô não entra na lista robos:. Ele lê o que o repositório fixa: o uv.lock, o pnpm-lock.yaml (dois documentos YAML), os package.json, tools/computador/receita.yaml e as actions dos workflows (uses: ...@hash # vX). Com --publicado, cruza com a consulta ao publicado, no formato de tests/fixtures/dependencias/LEIA.md, e com a classe de cada componente em tools/dependencias/registro.yaml. Escreve uma tabela em português: o nome, a classe, o fixado, o publicado, o salto (correção, menor ou maior), se a nova já tem 7 dias e os avisos, com quem puxa cada dependência indireta. Determinista: a data vem da consulta, e o mesmo arquivo dá a mesma tabela. Sem rede e sem modelo; um arquivo que falta vira uma linha de aviso, e o robô não troca nada.
 - **Aceite:**
 
   > - testes em tools/robos/tests/test_dependencias.py, com arquivos pequenos escritos no teste: cada fonte, o salto, a regra dos 7 dias, um aviso numa dependência indireta, sem --publicado e um arquivo que falta;
   > - o robô rodado na oficina ao menos uma vez, com tests/fixtures/dependencias/publicado.json;
-  > - o robô na lista robos:;
   > - o make check-rapido verde.
 
 **Depois da mesclagem:** o `make dependencias` passa a chamar o robô, o workflow da submissão usa o leitor dele, e a primeira tabela de verdade vai ao registro, com a triagem.
