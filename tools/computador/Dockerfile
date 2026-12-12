@@ -245,7 +245,7 @@ RUN for program in curl wget ssh scp; do \
     done
 # As travas que encheram os caches, no formato do sha256sum.
 RUN printf '%s  %s\n' fa1bf84823a249454379dd5709fec37e09a24f2a7df796fdbf32f1c8a6273f02 uv.lock \
-      7367ea7bd38ae575a11577043c0baf9b4c3cb7cd175a621a46861d288a54bc2b pnpm-lock.yaml > /opt/campsverso/travas.sha256
+      fb37b8e1a213fb2f45a3b1665c788ce7180fba08b6d0887c872088449289d27e pnpm-lock.yaml > /opt/campsverso/travas.sha256
 # O computador não tem internet: o uv e o pnpm já começam sem rede.
 ENV PATH=/opt/campsverso/bin:/opt/campsverso/tools/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     HOME=/home/dev \
@@ -265,7 +265,7 @@ LABEL org.opencontainers.image.title="campsverso-computador" \
       campsverso.receita.sha256="ef092966296f3e41db0f672c8eed76926797a398dedd0c2b93cd3aca43cf7743" \
       campsverso.downloads.sha256="8629966f1cc40bb4e6e33327b212046a86026ac2956a4c5a25419ebd1873bc91" \
       campsverso.uv-lock.sha256="fa1bf84823a249454379dd5709fec37e09a24f2a7df796fdbf32f1c8a6273f02" \
-      campsverso.pnpm-lock.sha256="7367ea7bd38ae575a11577043c0baf9b4c3cb7cd175a621a46861d288a54bc2b"
+      campsverso.pnpm-lock.sha256="fb37b8e1a213fb2f45a3b1665c788ce7180fba08b6d0887c872088449289d27e"
 USER 1000:1000
 WORKDIR /home/dev
 # Fica ligado até o dev ir embora; o `docker run --init` cuida dos processos órfãos.

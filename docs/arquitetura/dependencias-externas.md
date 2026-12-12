@@ -51,11 +51,15 @@ Três fontes, sem modelo:
 
 **A triagem:** cada aviso aberto é consertado, numa troca com a prova da classe, ou aceito, com o motivo e a data de rever, na tabela abaixo.
 
-| Aviso | Componente | Classe | Decisão | Rever em |
-|---|---|---|---|---|
-| GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh e GHSA-w3gc-668g-rf8f (um crítico e dois altos, de 1 a 4/dez/2026) | `cross-spawn` 7.0.6, sob o `eslint` | C | não nos atinge: são falhas do Windows, e o projeto roda no Mac e no Linux. A correção (7.1.1, de 4/dez) entra na janela do M31, depois dos 7 dias | 11/dez/2026 |
-| GHSA-333x-w4r6-6crp, GHSA-w74x-v6f9-j3xg, GHSA-wjr9-j795-jxcr e GHSA-xhq7-xmqj-769h (dois moderados e dois baixos) | `fast-uri` 3.1.8, sob o `ajv` | C | o `ajv` valida os nossos próprios schemas, sem URL de fora. A correção (3.1.9) entra na janela do M31 | a janela do M31 |
-| GHSA-g3hv-75wg-m249 e GHSA-c859-jr93-m5j4 (dois moderados) | `minimatch` 10.2.6, sob o `eslint` e o `typescript-eslint` | C | só lê os padrões dos nossos arquivos de configuração. O conserto só existe na série 11: entra quando o `eslint` a pedir, ou por um `override` na janela | a janela do M31 |
+Nenhum aviso aceito em 12/dez/2026. Os nove de 7/dez, todos do desenvolvimento (C), foram consertados na janela de 12/dez:
+
+| Aviso | Componente | Como saiu |
+|---|---|---|
+| GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh e GHSA-w3gc-668g-rf8f (um crítico e dois altos, falhas do Windows) | `cross-spawn` 7.0.6, sob o `eslint` | a 7.1.2 |
+| GHSA-333x-w4r6-6crp, GHSA-w74x-v6f9-j3xg, GHSA-wjr9-j795-jxcr e GHSA-xhq7-xmqj-769h (dois moderados e dois baixos) | `fast-uri` 3.1.8, sob o `ajv` | a 3.1.9 |
+| GHSA-g3hv-75wg-m249 e GHSA-c859-jr93-m5j4 (dois moderados) | `minimatch` 10.2.6, sob o `eslint` | o `eslint` 10.16 pede a série 11 (a 11.0.10); a 3.1.5 que fica, por outro caminho, é de antes das falhas |
+
+Os dois primeiros achados do CodeQL (12/dez), no gateway e no protótipo do escritório, foram consertados no código.
 
 O Python não tinha nenhum aviso em 7/dez/2026.
 
