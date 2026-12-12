@@ -45,11 +45,11 @@ RUN apt-get update && \
     rm -rf /var/lib/apt/lists/* && \
     mkdir -p /opt/campsverso/tools/bin
 
-# uv 0.13.0. O hash: o `.sha256` ao lado de cada arquivo na release do GitHub da Astral.
+# uv 0.13.13. O hash: o `.sha256` ao lado de cada arquivo na release do GitHub da Astral.
 RUN set -eu; \
     case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
-      arm64) url=https://github.com/astral-sh/uv/releases/download/0.13.0/uv-aarch64-unknown-linux-gnu.tar.gz; hash=3ccfb6af6e242433eb552f7d9676abd5412c6595c497e990d9c8cb7b5bd4d2c3; check=sha256sum ;; \
-      amd64) url=https://github.com/astral-sh/uv/releases/download/0.13.0/uv-x86_64-unknown-linux-gnu.tar.gz; hash=1468ebd5a5541121837c5a2817b9972ba6090fa6caa3d142620850a47fb75154; check=sha256sum ;; \
+      arm64) url=https://github.com/astral-sh/uv/releases/download/0.13.13/uv-aarch64-unknown-linux-gnu.tar.gz; hash=0fde2c32458c8679c6abfd391a99a3c313527d777859ac2331aa9882bff0aa9e; check=sha256sum ;; \
+      amd64) url=https://github.com/astral-sh/uv/releases/download/0.13.13/uv-x86_64-unknown-linux-gnu.tar.gz; hash=f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9; check=sha256sum ;; \
       *) echo "uv: sem download para esta arquitetura" >&2; exit 1 ;; \
     esac; \
     f=/tmp/uv.tar.gz; d=/opt/campsverso/tools/uv; \
@@ -76,12 +76,12 @@ RUN set -eu; \
     ln -s "$d/bin/node" "$d/bin/npm" "$d/bin/npx" /opt/campsverso/tools/bin/; \
     rm -f "$f"
 
-# pnpm 12.11.2. O hash: o programa sozinho do pnpm no registro do npm (o dist.integrity), o mesmo do
+# pnpm 12.27.0. O hash: o programa sozinho do pnpm no registro do npm (o dist.integrity), o mesmo do
 # pnpm-lock.yaml.
 RUN set -eu; \
     case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
-      arm64) url=https://registry.npmjs.org/@pnpm/exe.linux-arm64/-/exe.linux-arm64-12.11.2.tgz; hash=e9ef190105301570161c71efe457ac5aa7ff9042b4e30ba2b41bf97ff831ce40b40e205f6a2c6bf9ffba25079d7bc485e098b92dc33054525bcc0b5f7e95b112; check=sha512sum ;; \
-      amd64) url=https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-12.11.2.tgz; hash=14aed029edb8018829a49c0ede6a68a18a6d76ebaf206a8a24f8b969cecc7675a48d4cb8e8905f621096d20ae7916282f1839fd31faf1af8ae42a2448f74a941; check=sha512sum ;; \
+      arm64) url=https://registry.npmjs.org/@pnpm/exe.linux-arm64/-/exe.linux-arm64-12.27.0.tgz; hash=881422b4bf321cc807499ab486fd132e771e325f9893a5a96ef3dfb8f15a45b2196f5346e9aec7c7e357498b5e6b537b7e22cfef321878653508648d4e329e24; check=sha512sum ;; \
+      amd64) url=https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-12.27.0.tgz; hash=b27c0d1a77f6bf23be75ccb4d701e3ede3dc18e5dabe6ed0086021a7371f5b514b9261cdedad8cdcb0f69d0b504ab99b5e66e807df899140e3a87935c5110077; check=sha512sum ;; \
       *) echo "pnpm: sem download para esta arquitetura" >&2; exit 1 ;; \
     esac; \
     f=/tmp/pnpm.tgz; d=/opt/campsverso/tools/pnpm; \
@@ -167,12 +167,12 @@ RUN set -eu; \
 
 ENV PATH=/opt/campsverso/tools/bin:$PATH
 RUN set -eu; \
-    uv --version | grep -qF -- 'uv 0.13.0'; \
+    uv --version | grep -qF -- 'uv 0.13.13'; \
     node --version | grep -qF -- 'v24.21.0'; \
-    pnpm --version | grep -qF -- '12.11.2'; \
+    pnpm --version | grep -qF -- '12.27.0'; \
     nats-server --version | grep -qF -- 'v2.14.8'
 
-# O Python 3.14 pelo uv: o uv 0.13.0 escolhe o patch.
+# O Python 3.14 pelo uv: o uv 0.13.13 escolhe o patch.
 ENV UV_PYTHON_INSTALL_DIR=/opt/campsverso/python \
     UV_PYTHON_BIN_DIR=/opt/campsverso/tools/bin \
     UV_PYTHON_PREFERENCE=only-managed \
@@ -245,7 +245,7 @@ RUN for program in curl wget ssh scp; do \
     done
 # As travas que encheram os caches, no formato do sha256sum.
 RUN printf '%s  %s\n' fa1bf84823a249454379dd5709fec37e09a24f2a7df796fdbf32f1c8a6273f02 uv.lock \
-      2dc3b3deb37595502abab7505e1acc8779f82fce8374b7f319cc6123dd480abb pnpm-lock.yaml > /opt/campsverso/travas.sha256
+      7367ea7bd38ae575a11577043c0baf9b4c3cb7cd175a621a46861d288a54bc2b pnpm-lock.yaml > /opt/campsverso/travas.sha256
 # O computador não tem internet: o uv e o pnpm já começam sem rede.
 ENV PATH=/opt/campsverso/bin:/opt/campsverso/tools/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     HOME=/home/dev \
@@ -262,10 +262,10 @@ LABEL org.opencontainers.image.title="campsverso-computador" \
       org.opencontainers.image.description="O computador do dev do Campsverso (ADR-0096)" \
       org.opencontainers.image.base.name="docker.io/library/debian:trixie-20261104-slim" \
       org.opencontainers.image.base.digest="sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2" \
-      campsverso.receita.sha256="a0ea109f097b9ed651eb3de59efa0f3535a38a36d54ecd8e7b71432ee6ca390d" \
-      campsverso.downloads.sha256="33ef8cf9d06e39868dc82d8ddcaacd1463ad1da91c12c0f072de06387841ea36" \
+      campsverso.receita.sha256="ef092966296f3e41db0f672c8eed76926797a398dedd0c2b93cd3aca43cf7743" \
+      campsverso.downloads.sha256="8629966f1cc40bb4e6e33327b212046a86026ac2956a4c5a25419ebd1873bc91" \
       campsverso.uv-lock.sha256="fa1bf84823a249454379dd5709fec37e09a24f2a7df796fdbf32f1c8a6273f02" \
-      campsverso.pnpm-lock.sha256="2dc3b3deb37595502abab7505e1acc8779f82fce8374b7f319cc6123dd480abb"
+      campsverso.pnpm-lock.sha256="7367ea7bd38ae575a11577043c0baf9b4c3cb7cd175a621a46861d288a54bc2b"
 USER 1000:1000
 WORKDIR /home/dev
 # Fica ligado até o dev ir embora; o `docker run --init` cuida dos processos órfãos.

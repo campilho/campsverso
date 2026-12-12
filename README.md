@@ -157,8 +157,8 @@ Esta seção foi escrita para um agente de programação (o Claude Code, o Codex
 
 ### Nível 1: sem chave nenhuma
 
-1. **O uv 0.13.0** ([docs.astral.sh/uv](https://docs.astral.sh/uv/getting-started/installation/)). Confira: `uv --version` mostra `uv 0.13.0`. O uv baixa o Python 3.14 sozinho.
-2. **O pnpm 12.11.2** ([pnpm.io/installation](https://pnpm.io/installation)). Confira: `pnpm --version` mostra `12.11.2`. O pnpm baixa o Node 24 fixado no projeto.
+1. **O uv 0.13.13** ([docs.astral.sh/uv](https://docs.astral.sh/uv/getting-started/installation/)). Confira: `uv --version` mostra `uv 0.13.13`. O uv baixa o Python 3.14 sozinho.
+2. **O pnpm 12.27.0** ([pnpm.io/installation](https://pnpm.io/installation)). Confira: `pnpm --version` mostra `12.27.0`. O pnpm baixa o Node 24 fixado no projeto.
 3. **`make setup`:** as dependências do Python e do TypeScript, e o nats-server com a versão e o hash conferidos. Baixa da internet. Termina sem erro.
 4. **`make secrets`:** cria o `.env` com as senhas locais do NATS (geradas aqui, com o `openssl`) e as linhas das chaves comentadas. Não precisa abrir o arquivo.
 5. **`make ui-build`:** a tela compilada.

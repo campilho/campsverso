@@ -29,8 +29,8 @@ class Commands:
 
 def _all_there() -> Commands:
     return Commands(
-        uv=(0, "uv 0.13.0 (Homebrew 2026-11-30)"),
-        pnpm=(0, "12.11.2"),
+        uv=(0, "uv 0.13.13 (Homebrew 2026-12-04)"),
+        pnpm=(0, "12.27.0"),
         openssl=(0, "OpenSSL 3.6.1"),
         colima=(0, COLIMA),
         docker_info=(0, "29.1.0"),
@@ -65,7 +65,7 @@ def test_o_nivel_1_com_tudo_e_a_versao_errada(tmp_path: Path) -> None:
     wrong.answers["uv"] = (0, "uv 0.12.9")
     item = _levels(_env(tmp_path), wrong)[0].items[0]
     assert item == conferir.Item(
-        "o uv 0.13.0 (achou o 0.12.9)", False, "instalar o uv 0.13.0 (docs.astral.sh/uv)"
+        "o uv 0.13.13 (achou o 0.12.9)", False, "instalar o uv 0.13.13 (docs.astral.sh/uv)"
     )
 
 

@@ -12,14 +12,14 @@ base:
   digest: sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
 baixar:
   uv:
-    versao: '0.13.0'
+    versao: '0.13.13'
     origem: o `.sha256` ao lado de cada arquivo na release do GitHub da Astral
     linux-arm64:
-      url: https://github.com/astral-sh/uv/releases/download/0.13.0/uv-aarch64-unknown-linux-gnu.tar.gz
-      sha256: 3ccfb6af6e242433eb552f7d9676abd5412c6595c497e990d9c8cb7b5bd4d2c3
+      url: https://github.com/astral-sh/uv/releases/download/0.13.13/uv-aarch64-unknown-linux-gnu.tar.gz
+      sha256: 0fde2c32458c8679c6abfd391a99a3c313527d777859ac2331aa9882bff0aa9e
     linux-amd64:
-      url: https://github.com/astral-sh/uv/releases/download/0.13.0/uv-x86_64-unknown-linux-gnu.tar.gz
-      sha256: 1468ebd5a5541121837c5a2817b9972ba6090fa6caa3d142620850a47fb75154
+      url: https://github.com/astral-sh/uv/releases/download/0.13.13/uv-x86_64-unknown-linux-gnu.tar.gz
+      sha256: f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9
   node:
     versao: '24.21.0'
     origem: o SHASUMS256.txt da release do Node, o mesmo hash do node@runtime do pnpm-lock.yaml
@@ -30,14 +30,14 @@ baixar:
       url: https://nodejs.org/download/release/v24.21.0/node-v24.21.0-linux-x64.tar.gz
       sha256: 6e1db87ef58b8819e5d5402eff1536491b18edd8eb7bee5ef7897876e88dc5ff
   pnpm:
-    versao: '12.11.2'
+    versao: '12.27.0'
     origem: o programa sozinho do pnpm no registro do npm (o dist.integrity), o mesmo do pnpm-lock.yaml
     linux-arm64:
-      url: https://registry.npmjs.org/@pnpm/exe.linux-arm64/-/exe.linux-arm64-12.11.2.tgz
-      sha512: e9ef190105301570161c71efe457ac5aa7ff9042b4e30ba2b41bf97ff831ce40b40e205f6a2c6bf9ffba25079d7bc485e098b92dc33054525bcc0b5f7e95b112
+      url: https://registry.npmjs.org/@pnpm/exe.linux-arm64/-/exe.linux-arm64-12.27.0.tgz
+      sha512: 881422b4bf321cc807499ab486fd132e771e325f9893a5a96ef3dfb8f15a45b2196f5346e9aec7c7e357498b5e6b537b7e22cfef321878653508648d4e329e24
     linux-amd64:
-      url: https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-12.11.2.tgz
-      sha512: 14aed029edb8018829a49c0ede6a68a18a6d76ebaf206a8a24f8b969cecc7675a48d4cb8e8905f621096d20ae7916282f1839fd31faf1af8ae42a2448f74a941
+      url: https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-12.27.0.tgz
+      sha512: b27c0d1a77f6bf23be75ccb4d701e3ede3dc18e5dabe6ed0086021a7371f5b514b9261cdedad8cdcb0f69d0b504ab99b5e66e807df899140e3a87935c5110077
   nats-server:
     versao: '2.14.8'
     origem: o SHA256SUMS da release do GitHub da NATS, como o make tools
