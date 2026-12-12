@@ -105,6 +105,10 @@ REVIEW_WAIT_SECONDS = 120.0  # quanto a sessão de um pedido espera a revisão d
 # novo depois de tantos minutos do mundo, e daí a cada 15. Só no expediente, porque só nele a rotina
 # trabalha no pedido. O alarme no telefone vem do supervisor, que confere o motor do Docker.
 COMPUTER_RETRY_MINUTES = (2, 5, 10, 15)
+# A sessão que não chegou à entrega volta sozinha, até três vezes, depois destes minutos do mundo
+# (12/dez: a oficina que não subiu e a entrega recusada deixavam o pedido em "fazendo" até a mente
+# reiniciar, e o dev em blocos de trabalho sem abrir a oficina).
+FAILED_RETRY_MINUTES = (10, 30, 60)
 
 
 def _me(view: Mapping[str, Any]) -> str:
@@ -344,6 +348,8 @@ class OfficeMind:
         self._working_on: str | None = None
         self._stop = False
         self.failed: set[str] = set()  # pedidos cuja sessão não chegou ao pronto
+        # As voltas de um pedido que falhou: quantas já houve e quando vem a próxima (None: nunca).
+        self._retry: dict[str, tuple[int, datetime | None]] = {}
         # Os pedidos à espera do computador: quantas vezes ele falhou e até quando o dev espera.
         self._computer_down: dict[str, tuple[int, datetime | None]] = {}
         # A mão (o M29): a recusa do kernel, que vai à próxima sessão do pedido, e as mãos vencidas
@@ -458,6 +464,8 @@ class OfficeMind:
         proposal.pop("workshop", None)  # a sessão fixa do script é só da reserva sem modelo
         ticket = doing_ticket(view)
         ticket_id = None if ticket is None else str(ticket["entity_id"])
+        if ticket_id is not None:
+            self._retry_due(ticket_id, view)
         if (
             proposal.get("action") == "work"
             and ticket is not None
@@ -659,8 +667,29 @@ class OfficeMind:
         self._computer_down.pop(ticket_id, None)
         self._remember_session(ticket_id, number, outcome, steps, tests, harness, model, cost)
         if outcome.get("action") not in ("deliver", "raise_hand"):
-            self.failed.add(ticket_id)
+            self._fail(ticket_id)
+        else:
+            self._retry.pop(ticket_id, None)
         return dict(outcome)
+
+    def _fail(self, ticket_id: str) -> None:
+        """A sessão não chegou à entrega: o pedido sai da oficina e volta depois da espera da vez,
+        até acabarem as voltas."""
+        self.failed.add(ticket_id)
+        tries, _ = self._retry.get(ticket_id, (0, None))
+        now = None if self._view is None else _sim_now(self._view)
+        if tries >= len(FAILED_RETRY_MINUTES) or now is None:
+            self._retry[ticket_id] = (tries, None)
+            return
+        self._retry[ticket_id] = (tries + 1, now + timedelta(minutes=FAILED_RETRY_MINUTES[tries]))
+
+    def _retry_due(self, ticket_id: str, view: Mapping[str, Any]) -> None:
+        """Chegou a hora da próxima volta de um pedido que falhou: ele volta à oficina."""
+        _, when = self._retry.get(ticket_id, (0, None))
+        now = _sim_now(view)
+        if ticket_id in self.failed and when is not None and now is not None and now >= when:
+            self.failed.discard(ticket_id)
+            self._warn("mind.session_retry", ticket=ticket_id)
 
     def _waiting_computer(self, ticket_id: str, view: Mapping[str, Any]) -> bool:
         """Se o pedido espera o computador voltar (ADR-0100, decisão 5)."""

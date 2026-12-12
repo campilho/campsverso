@@ -430,6 +430,39 @@ async def test_a_sessao_que_nao_chega_ao_pronto_vira_uma_fala(repo: Path, tmp_pa
     assert mind.sessions == 1
 
 
+def _later(minutes: int) -> dict[str, Any]:
+    """A foto do pedido, `minutes` minutos depois das 10:00."""
+    snapshot = _snapshot()
+    hour, minute = divmod(minutes, 60)
+    snapshot["view"]["clock"]["sim_time"] = f"2026-11-16T{10 + hour:02d}:{minute:02d}:00-03:00"
+    return snapshot
+
+
+async def test_o_pedido_que_falhou_volta_a_oficina_tres_vezes(repo: Path, tmp_path: Path) -> None:
+    """12/dez: a sessão que não chega à entrega volta sozinha depois de 10, 30 e 60 minutos do
+    mundo; depois da terceira volta, o pedido fica com a rotina."""
+    port = Scripted(*[[{"type": "text", "text": "hum"}]] * 12)
+    telemetry = MemoryTelemetry()
+    mind, _, _ = _mind(port, repo, tmp_path, telemetry=telemetry)
+    minute = 0
+    for wait in (10, 30, 60):
+        await mind.decide(_later(minute))
+        assert mind._task is not None  # pyright: ignore[reportPrivateUsage]
+        await mind._task  # pyright: ignore[reportPrivateUsage]
+        assert mind.failed == {"pedido-001"}
+        sessions = mind.sessions
+        await mind.decide(_later(minute + wait - 1))  # antes da hora: nada de sessão
+        assert mind.sessions == sessions
+        minute += wait
+    await mind.decide(_later(minute))
+    assert mind._task is not None  # pyright: ignore[reportPrivateUsage]
+    await mind._task  # pyright: ignore[reportPrivateUsage]
+    assert mind.sessions == 4
+    await mind.decide(_later(minute + 600))  # as voltas acabaram
+    assert mind.sessions == 4
+    assert telemetry.events("warning").count("mind.session_retry") == 3
+
+
 async def test_o_teto_estourado_desliga_a_mente_e_o_dev_avisa_uma_vez(
     repo: Path, tmp_path: Path
 ) -> None:
