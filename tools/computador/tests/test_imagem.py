@@ -109,7 +109,7 @@ def test_recipe_version_drift_fails(clone: Path, capsys: pytest.CaptureFixture[s
     recipe["instalar"]["codex"] = "0.172.0"
     file.write_text(yaml.safe_dump(recipe))
     assert imagem.main(["--check"], root=clone) == 1
-    assert "codex: a receita fixa 0.172.0, e não 0.171.0" in capsys.readouterr().err
+    assert "codex: a receita fixa 0.172.0, e não 0.174.0" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(

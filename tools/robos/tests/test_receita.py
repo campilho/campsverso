@@ -39,18 +39,18 @@ def test_project_pin_changed(clone: Path, capsys: pytest.CaptureFixture[str]) ->
 def test_sdk_version_used_as_cli_version(clone: Path, capsys: pytest.CaptureFixture[str]) -> None:
     file = clone / receita.RECIPE
     recipe = yaml.safe_load(file.read_text())
-    recipe["instalar"]["claude-code"] = "0.2.187"
+    recipe["instalar"]["claude-code"] = "0.2.189"
     file.write_text(yaml.safe_dump(recipe))
     assert receita.main() == 1
-    assert "claude-code: a versão esperada é 2.1.330" in capsys.readouterr().out
+    assert "claude-code: a versão esperada é 2.1.332" in capsys.readouterr().out
 
 
 def test_installed_sdk_differs_from_lock(clone: Path, capsys: pytest.CaptureFixture[str]) -> None:
     for name in ("uv.lock", "libs/adapters/pyproject.toml"):
         file = clone / name
-        file.write_text(file.read_text().replace("0.2.187", "0.2.188"))
+        file.write_text(file.read_text().replace("0.2.189", "0.2.190"))
     assert receita.main() == 1
-    assert "o uv.lock fixa 0.2.188, mas está instalado 0.2.187" in capsys.readouterr().out
+    assert "o uv.lock fixa 0.2.190, mas está instalado 0.2.189" in capsys.readouterr().out
 
 
 def test_copy_project_file(clone: Path) -> None:

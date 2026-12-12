@@ -5,8 +5,8 @@ instalar:
   node: '24.23.0'  # package.json, devEngines.runtime
   pnpm: '12.27.0'  # package.json, packageManager
   nats-server: '2.14.10'  # Makefile, NATS_VERSION
-  claude-code: '2.1.330'  # __cli_version__ do claude-agent-sdk 0.2.187 fixado no uv.lock
-  codex: '0.171.0'  # Makefile, CODEX_VERSION
+  claude-code: '2.1.332'  # __cli_version__ do claude-agent-sdk 0.2.189 fixado no uv.lock
+  codex: '0.174.0'  # Makefile, CODEX_VERSION
   agy: '1.5.14'  # Makefile, AGY_VERSION
 copiar: []
 excluir:

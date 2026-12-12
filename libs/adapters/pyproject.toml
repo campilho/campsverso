@@ -17,7 +17,7 @@ dependencies = [
   "websockets>=17.2",
   "anthropic>=1.15,<2",  # a 2.x é um trabalho próprio (ADR-0094, o retrato de 28/nov)
   "httpx2>=2.13",
-  "claude-agent-sdk==0.2.187",
+  "claude-agent-sdk==0.2.189",
 ]
 
 [build-system]

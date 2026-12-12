@@ -25,9 +25,9 @@ NATS_BIN := .tools/bin/nats-server
 # atualiza sozinho ao rodar; no cercado das mãos, sem rede nem escrita fora do espaço, não consegue.
 # O Codex vem no pacote completo do release (o codex-package): o modo código, que é como ele roda
 # comandos, precisa do codex-code-mode-host ao lado do codex (o ensaio de 23/nov).
-CODEX_VERSION := 0.171.0
-CODEX_SHA256_darwin-arm64 := 58c88032ec446e72922d911d8f03773102da20c16a6059cf21f6744bce57f210
-CODEX_SHA256_linux-amd64 := 8391d67757496bfd14893eca6cbf0c96994bf2627566ff1f018f70600c9ef6b3
+CODEX_VERSION := 0.174.0
+CODEX_SHA256_darwin-arm64 := 60613f4f92d319ffc3065b8c07bb1339069eaec7b8e29050c69aed1f59224ef5
+CODEX_SHA256_linux-amd64 := c354d08714521549f1b7f68de00c1eceab1672ef621f421e803ba056a7a51013
 CODEX_DIR := .tools/codex-pacote-v$(CODEX_VERSION)
 AGY_VERSION := 1.5.14
 AGY_BUILD := 1.5.14-5302690847260672
