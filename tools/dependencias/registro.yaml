@@ -86,7 +86,7 @@ componentes:
   - {nome: honcho, ecossistema: pypi, classe: C, papel: "o Procfile do make run", fixado_em: [pyproject.toml, uv.lock], consulta: {pypi: honcho}}
   - {nome: datamodel-code-generator, ecossistema: pypi, classe: C, papel: "o gerador dos contratos em Python", fixado_em: [tools/contracts/pyproject.toml, uv.lock], consulta: {pypi: datamodel-code-generator}}
   - {nome: typescript, ecossistema: npm, classe: C, papel: "o compilador da tela e das ferramentas", fixado_em: [package.json, pnpm-lock.yaml], consulta: {npm: typescript},
-     espera: "o 7 vai na última parte do M31, se o typescript-eslint o aceitar (ADR-0102, decisão 8)"}
+     espera: "o typescript-eslint 8.74 pede o typescript abaixo do 6.1, e só aceita o 7 como a prévia nativa 7.1; o 7 entra quando ele aceitar o 7 estável (a janela de 12/dez)"}
   - {nome: eslint, ecossistema: npm, classe: C, papel: "o lint do TypeScript", fixado_em: [package.json, pnpm-lock.yaml], consulta: {npm: eslint}}
   - {nome: "@eslint/js", ecossistema: npm, classe: C, papel: "as regras do eslint", fixado_em: [package.json, pnpm-lock.yaml], consulta: {npm: "@eslint/js"}}
   - {nome: typescript-eslint, ecossistema: npm, classe: C, papel: "o eslint com os tipos", fixado_em: [package.json, pnpm-lock.yaml], consulta: {npm: typescript-eslint}}
