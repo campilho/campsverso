@@ -1,6 +1,12 @@
 version = 1
 revision = 5
 requires-python = ">=3.14"
+resolution-markers = [
+    "python_full_version >= '3.15' and sys_platform != 'emscripten'",
+    "python_full_version >= '3.15' and sys_platform == 'emscripten'",
+    "python_full_version < '3.15' and sys_platform != 'emscripten'",
+    "python_full_version < '3.15' and sys_platform == 'emscripten'",
+]
 
 [options]
 exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for backwards compatibility when using relative exclude-newer values.
@@ -792,7 +798,7 @@ requires-dist = [
     { name = "campsverso-adapters", editable = "libs/adapters" },
     { name = "campsverso-codehost", editable = "services/codehost" },
     { name = "campsverso-world-view", editable = "libs/world-view" },
-    { name = "datamodel-code-generator", specifier = ">=0.83" },
+    { name = "datamodel-code-generator", specifier = ">=0.108" },
     { name = "jsonschema", specifier = ">=4.25" },
     { name = "pyyaml", specifier = ">=6" },
     { name = "referencing", specifier = ">=0.36" },
@@ -965,7 +971,7 @@ wheels = [
 
 [[package]]
 name = "datamodel-code-generator"
-version = "0.83.0"
+version = "0.108.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "argcomplete" },
@@ -978,9 +984,9 @@ dependencies = [
     { name = "pyyaml" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/cf/ad/bd0c954c4c4671e586b340059139ead38570ba916a237086e245982ab14d/datamodel_code_generator-0.83.0.tar.gz", hash = "sha256:30d841e31b82095c4ef11f3dbfc99525f559a146250b9e685e2a2e4a196ca0a1", size = 3074761, upload-time = "2026-09-24T08:56:40.622Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/83/24/871d4232959b097006a0fc074a91910083fedc103eb9fc8535823de2cb8f/datamodel_code_generator-0.108.0.tar.gz", hash = "sha256:48eb358c61bc6f7086e07339797fbcfe4a5eed4c555bf8a4ed2d6cbdf7d7df26", size = 14658133, upload-time = "2026-12-04T02:40:18.803Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3a/4e/4a0231a7d3d4043cd27a746a50be87bc7637463023d7db9991610cd5fe56/datamodel_code_generator-0.83.0-py3-none-any.whl", hash = "sha256:371d80be360b2a57bc48462169553af57fa30225c0264ad85ae5f0d59b9d143a", size = 751087, upload-time = "2026-09-24T08:56:38.791Z" },
+    { url = "https://files.pythonhosted.org/packages/1c/b2/eae336040667b088a54b4539b140e4cce2d7f31682fe3922acb8a0cbdba7/datamodel_code_generator-0.108.0-py3-none-any.whl", hash = "sha256:853fd1a0c5c94405962d3f954d4b5eacc1cf84e23c11b5695e6135168389748e", size = 2710127, upload-time = "2026-12-04T02:40:16.323Z" },
 ]
 
 [[package]]

@@ -84,8 +84,7 @@ componentes:
   - {nome: types-pyyaml, ecossistema: pypi, classe: C, papel: "os tipos do pyyaml", fixado_em: [pyproject.toml, uv.lock], consulta: {pypi: types-pyyaml},
      espera: "o de 22/nov deixa o safe_dump com um tipo desconhecido, e o pyright estrito recusa; fica o 20260906 até um stub novo (a janela de 12/dez)"}
   - {nome: honcho, ecossistema: pypi, classe: C, papel: "o Procfile do make run", fixado_em: [pyproject.toml, uv.lock], consulta: {pypi: honcho}}
-  - {nome: datamodel-code-generator, ecossistema: pypi, classe: C, papel: "o gerador dos contratos em Python", fixado_em: [tools/contracts/pyproject.toml, uv.lock], consulta: {pypi: datamodel-code-generator},
-     espera: "o salto da série 0.x vai na última parte do M31, com o make contracts sem diferença (ADR-0102, decisão 8)"}
+  - {nome: datamodel-code-generator, ecossistema: pypi, classe: C, papel: "o gerador dos contratos em Python", fixado_em: [tools/contracts/pyproject.toml, uv.lock], consulta: {pypi: datamodel-code-generator}}
   - {nome: typescript, ecossistema: npm, classe: C, papel: "o compilador da tela e das ferramentas", fixado_em: [package.json, pnpm-lock.yaml], consulta: {npm: typescript},
      espera: "o 7 vai na última parte do M31, se o typescript-eslint o aceitar (ADR-0102, decisão 8)"}
   - {nome: eslint, ecossistema: npm, classe: C, papel: "o lint do TypeScript", fixado_em: [package.json, pnpm-lock.yaml], consulta: {npm: eslint}}
