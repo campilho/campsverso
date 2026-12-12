@@ -21,14 +21,14 @@ baixar:
       url: https://github.com/astral-sh/uv/releases/download/0.13.13/uv-x86_64-unknown-linux-gnu.tar.gz
       sha256: f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9
   node:
-    versao: '24.21.0'
+    versao: '24.23.0'
     origem: o SHASUMS256.txt da release do Node, o mesmo hash do node@runtime do pnpm-lock.yaml
     linux-arm64:
-      url: https://nodejs.org/download/release/v24.21.0/node-v24.21.0-linux-arm64.tar.gz
-      sha256: 724282c3b43aec998aa9527380465b45d229e021b58035f5f4f63095eabfe5d5
+      url: https://nodejs.org/download/release/v24.23.0/node-v24.23.0-linux-arm64.tar.gz
+      sha256: bf65da170e4379961830989f2ae8e56cc537797ff836568da955ea66a267a7fd
     linux-amd64:
-      url: https://nodejs.org/download/release/v24.21.0/node-v24.21.0-linux-x64.tar.gz
-      sha256: 6e1db87ef58b8819e5d5402eff1536491b18edd8eb7bee5ef7897876e88dc5ff
+      url: https://nodejs.org/download/release/v24.23.0/node-v24.23.0-linux-x64.tar.gz
+      sha256: 87245483164e626bcc267117435d5642609c53df37a26cc51d9545cc9956b49a
   pnpm:
     versao: '12.27.0'
     origem: o programa sozinho do pnpm no registro do npm (o dist.integrity), o mesmo do pnpm-lock.yaml
@@ -39,14 +39,14 @@ baixar:
       url: https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-12.27.0.tgz
       sha512: b27c0d1a77f6bf23be75ccb4d701e3ede3dc18e5dabe6ed0086021a7371f5b514b9261cdedad8cdcb0f69d0b504ab99b5e66e807df899140e3a87935c5110077
   nats-server:
-    versao: '2.14.8'
+    versao: '2.14.10'
     origem: o SHA256SUMS da release do GitHub da NATS, como o make tools
     linux-arm64:
-      url: https://github.com/nats-io/nats-server/releases/download/v2.14.8/nats-server-v2.14.8-linux-arm64.tar.gz
-      sha256: 0371fa0da81a3f5ea0d64914bb10dbf96c92fea071ff249ee5c1255997fe8be0
+      url: https://github.com/nats-io/nats-server/releases/download/v2.14.10/nats-server-v2.14.10-linux-arm64.tar.gz
+      sha256: d86b596f7fb232e3ba297b5fb9d342d72af1e51feb37d9f777e54f3e02906451
     linux-amd64:
-      url: https://github.com/nats-io/nats-server/releases/download/v2.14.8/nats-server-v2.14.8-linux-amd64.tar.gz
-      sha256: c60504071c86bced5fc1d89410cee2b319a07e01ee64cb14f5934a2238022021
+      url: https://github.com/nats-io/nats-server/releases/download/v2.14.10/nats-server-v2.14.10-linux-amd64.tar.gz
+      sha256: 464f118a8aecf293e405514c1ab2c197a5d9209e58e36a5d05ad9577e5ee9b99
   claude-code:
     versao: '2.1.330'
     origem: >-

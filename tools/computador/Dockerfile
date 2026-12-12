@@ -60,12 +60,12 @@ RUN set -eu; \
     ln -s "$d/uv" "$d/uvx" /opt/campsverso/tools/bin/; \
     rm -f "$f"
 
-# node 24.21.0. O hash: o SHASUMS256.txt da release do Node, o mesmo hash do node@runtime do
+# node 24.23.0. O hash: o SHASUMS256.txt da release do Node, o mesmo hash do node@runtime do
 # pnpm-lock.yaml.
 RUN set -eu; \
     case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
-      arm64) url=https://nodejs.org/download/release/v24.21.0/node-v24.21.0-linux-arm64.tar.gz; hash=724282c3b43aec998aa9527380465b45d229e021b58035f5f4f63095eabfe5d5; check=sha256sum ;; \
-      amd64) url=https://nodejs.org/download/release/v24.21.0/node-v24.21.0-linux-x64.tar.gz; hash=6e1db87ef58b8819e5d5402eff1536491b18edd8eb7bee5ef7897876e88dc5ff; check=sha256sum ;; \
+      arm64) url=https://nodejs.org/download/release/v24.23.0/node-v24.23.0-linux-arm64.tar.gz; hash=bf65da170e4379961830989f2ae8e56cc537797ff836568da955ea66a267a7fd; check=sha256sum ;; \
+      amd64) url=https://nodejs.org/download/release/v24.23.0/node-v24.23.0-linux-x64.tar.gz; hash=87245483164e626bcc267117435d5642609c53df37a26cc51d9545cc9956b49a; check=sha256sum ;; \
       *) echo "node: sem download para esta arquitetura" >&2; exit 1 ;; \
     esac; \
     f=/tmp/node.tar.gz; d=/opt/campsverso/tools/node; \
@@ -92,11 +92,11 @@ RUN set -eu; \
     ln -s "$d/pnpm" /opt/campsverso/tools/bin/; \
     rm -f "$f"
 
-# nats-server 2.14.8. O hash: o SHA256SUMS da release do GitHub da NATS, como o make tools.
+# nats-server 2.14.10. O hash: o SHA256SUMS da release do GitHub da NATS, como o make tools.
 RUN set -eu; \
     case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
-      arm64) url=https://github.com/nats-io/nats-server/releases/download/v2.14.8/nats-server-v2.14.8-linux-arm64.tar.gz; hash=0371fa0da81a3f5ea0d64914bb10dbf96c92fea071ff249ee5c1255997fe8be0; check=sha256sum ;; \
-      amd64) url=https://github.com/nats-io/nats-server/releases/download/v2.14.8/nats-server-v2.14.8-linux-amd64.tar.gz; hash=c60504071c86bced5fc1d89410cee2b319a07e01ee64cb14f5934a2238022021; check=sha256sum ;; \
+      arm64) url=https://github.com/nats-io/nats-server/releases/download/v2.14.10/nats-server-v2.14.10-linux-arm64.tar.gz; hash=d86b596f7fb232e3ba297b5fb9d342d72af1e51feb37d9f777e54f3e02906451; check=sha256sum ;; \
+      amd64) url=https://github.com/nats-io/nats-server/releases/download/v2.14.10/nats-server-v2.14.10-linux-amd64.tar.gz; hash=464f118a8aecf293e405514c1ab2c197a5d9209e58e36a5d05ad9577e5ee9b99; check=sha256sum ;; \
       *) echo "nats-server: sem download para esta arquitetura" >&2; exit 1 ;; \
     esac; \
     f=/tmp/nats-server.tar.gz; d=/opt/campsverso/tools/nats-server; \
@@ -168,9 +168,9 @@ RUN set -eu; \
 ENV PATH=/opt/campsverso/tools/bin:$PATH
 RUN set -eu; \
     uv --version | grep -qF -- 'uv 0.13.13'; \
-    node --version | grep -qF -- 'v24.21.0'; \
+    node --version | grep -qF -- 'v24.23.0'; \
     pnpm --version | grep -qF -- '12.27.0'; \
-    nats-server --version | grep -qF -- 'v2.14.8'
+    nats-server --version | grep -qF -- 'v2.14.10'
 
 # O Python 3.14 pelo uv: o uv 0.13.13 escolhe o patch.
 ENV UV_PYTHON_INSTALL_DIR=/opt/campsverso/python \
@@ -244,8 +244,8 @@ RUN for program in curl wget ssh scp; do \
       fi; \
     done
 # As travas que encheram os caches, no formato do sha256sum.
-RUN printf '%s  %s\n' fa1bf84823a249454379dd5709fec37e09a24f2a7df796fdbf32f1c8a6273f02 uv.lock \
-      fb37b8e1a213fb2f45a3b1665c788ce7180fba08b6d0887c872088449289d27e pnpm-lock.yaml > /opt/campsverso/travas.sha256
+RUN printf '%s  %s\n' 71b73328b884b8731ed497d46e039552693bff8a0fe93721609cb5e14c00681b uv.lock \
+      e15e08c62af16099560de40aaa117a2001638afa331289cc690916afbe2e1e5b pnpm-lock.yaml > /opt/campsverso/travas.sha256
 # O computador não tem internet: o uv e o pnpm já começam sem rede.
 ENV PATH=/opt/campsverso/bin:/opt/campsverso/tools/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     HOME=/home/dev \
@@ -262,10 +262,10 @@ LABEL org.opencontainers.image.title="campsverso-computador" \
       org.opencontainers.image.description="O computador do dev do Campsverso (ADR-0096)" \
       org.opencontainers.image.base.name="docker.io/library/debian:trixie-20261104-slim" \
       org.opencontainers.image.base.digest="sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2" \
-      campsverso.receita.sha256="ef092966296f3e41db0f672c8eed76926797a398dedd0c2b93cd3aca43cf7743" \
-      campsverso.downloads.sha256="8629966f1cc40bb4e6e33327b212046a86026ac2956a4c5a25419ebd1873bc91" \
-      campsverso.uv-lock.sha256="fa1bf84823a249454379dd5709fec37e09a24f2a7df796fdbf32f1c8a6273f02" \
-      campsverso.pnpm-lock.sha256="fb37b8e1a213fb2f45a3b1665c788ce7180fba08b6d0887c872088449289d27e"
+      campsverso.receita.sha256="3113ed45760c0103bc0178c783050c30489009e7abfa48543e75d1850b20366d" \
+      campsverso.downloads.sha256="c6d16eca36f7dbfad50dc7e046010e1e48cc00c3d9309054748e76b13db559d8" \
+      campsverso.uv-lock.sha256="71b73328b884b8731ed497d46e039552693bff8a0fe93721609cb5e14c00681b" \
+      campsverso.pnpm-lock.sha256="e15e08c62af16099560de40aaa117a2001638afa331289cc690916afbe2e1e5b"
 USER 1000:1000
 WORKDIR /home/dev
 # Fica ligado até o dev ir embora; o `docker run --init` cuida dos processos órfãos.

@@ -15,9 +15,9 @@ PYTEST_N ?= auto
 PYTEST := $(PY) pytest -n $(PYTEST_N) --dist worksteal
 
 # nats-server com versão e sha256 fixados (ADR-0024). Os hashes vêm do SHA256SUMS da release.
-NATS_VERSION := 2.14.8
-NATS_SHA256_darwin-arm64 := e54a183a09ffca0e0d9ae1631ebabfbf466dea0945362ad7ad71dbe8c860d45f
-NATS_SHA256_linux-amd64 := c60504071c86bced5fc1d89410cee2b319a07e01ee64cb14f5934a2238022021
+NATS_VERSION := 2.14.10
+NATS_SHA256_darwin-arm64 := b0d66c4461596cc4f09fb2a289eed19ecab6374130a108b586f46ea1a61615e8
+NATS_SHA256_linux-amd64 := 464f118a8aecf293e405514c1ab2c197a5d9209e58e36a5d05ad9577e5ee9b99
 NATS_DIR := .tools/nats-server-v$(NATS_VERSION)
 NATS_BIN := .tools/bin/nats-server
 # As mãos de fora do M27 (ADR-0093, decisão 6): o Codex do GitHub da OpenAI e o Antigravity CLI do

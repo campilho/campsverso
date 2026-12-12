@@ -2,9 +2,9 @@
 instalar:
   python: '3.14'  # .python-version; o uv escolhe o patch da série
   uv: '0.13.13'  # pyproject.toml, required-version
-  node: '24.21.0'  # package.json, devEngines.runtime
+  node: '24.23.0'  # package.json, devEngines.runtime
   pnpm: '12.27.0'  # package.json, packageManager
-  nats-server: '2.14.8'  # Makefile, NATS_VERSION
+  nats-server: '2.14.10'  # Makefile, NATS_VERSION
   claude-code: '2.1.330'  # __cli_version__ do claude-agent-sdk 0.2.187 fixado no uv.lock
   codex: '0.171.0'  # Makefile, CODEX_VERSION
   agy: '1.5.14'  # Makefile, AGY_VERSION
