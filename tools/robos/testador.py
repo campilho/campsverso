@@ -28,13 +28,14 @@ def summarize(output: str) -> str:
     ]
     if counts["error"]:
         lines.append(f"erros: {counts['error']}")
-    for raw in output.splitlines():
-        match = _FAIL_LINE.match(raw.strip())
-        if match:
-            lines.append(f"primeira falha: {match['where']} {match['msg']}".rstrip())
-            break
-    else:
-        if counts["failed"] or counts["error"]:
+    # Só com falha: um aviso (`arquivo.py:12: DeprecationWarning ...`) tem a mesma forma da linha.
+    if counts["failed"] or counts["error"]:
+        for raw in output.splitlines():
+            match = _FAIL_LINE.match(raw.strip())
+            if match:
+                lines.append(f"primeira falha: {match['where']} {match['msg']}".rstrip())
+                break
+        else:
             lines.append("primeira falha: não achei arquivo e linha na saída")
     if not any(counts.values()):
         lines.append("nenhum teste rodou")

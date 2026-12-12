@@ -22,3 +22,12 @@ def test_summarize_all_green_has_no_failure_line() -> None:
 
 def test_summarize_nothing_ran() -> None:
     assert "nenhum teste rodou" in summarize("no tests ran in 0.01s\n")
+
+
+def test_summarize_a_warning_is_not_a_failure() -> None:
+    output = (
+        "..\n"
+        "/x/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: unset.\n"
+        "2 passed, 1 warning in 0.01s\n"
+    )
+    assert summarize(output) == "passaram: 2\nfalharam: 0"
