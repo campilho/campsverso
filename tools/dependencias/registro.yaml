@@ -47,8 +47,7 @@ componentes:
   - {nome: anthropic, ecossistema: pypi, classe: B, papel: "o SDK das mentes (ModelPort, ADR-0058)", fixado_em: [libs/adapters/pyproject.toml, uv.lock], consulta: {pypi: anthropic},
      espera: "o 2.x muda a versão da API que o SDK fala, e as fitas teriam de ser gravadas de novo, pagas; espera um modelo que peça o 2.x (ADR-0102, decisão 8)"}
   - {nome: httpx2, ecossistema: pypi, classe: B, papel: "o cliente HTTP dos adaptadores (OpenRouter, porta das mãos, Telegram, GitHub)", fixado_em: [libs/adapters/pyproject.toml, uv.lock], consulta: {pypi: httpx2}}
-  - {nome: fastapi, ecossistema: pypi, classe: B, papel: "o gateway (a tela) e a porta das mãos", fixado_em: [libs/adapters/pyproject.toml, uv.lock], consulta: {pypi: fastapi},
-     espera: "o salto da série 0.x vai na última parte do M31, antes do login do M33 (ADR-0102, decisão 8)"}
+  - {nome: fastapi, ecossistema: pypi, classe: B, papel: "o gateway (a tela) e a porta das mãos", fixado_em: [libs/adapters/pyproject.toml, uv.lock], consulta: {pypi: fastapi}}
   - {nome: uvicorn, ecossistema: pypi, classe: B, papel: "o servidor do gateway", fixado_em: [libs/adapters/pyproject.toml, uv.lock], consulta: {pypi: uvicorn}}
   - {nome: websockets, ecossistema: pypi, classe: B, papel: "o WebSocket do gateway", fixado_em: [libs/adapters/pyproject.toml, uv.lock], consulta: {pypi: websockets}}
   - {nome: nats-py, ecossistema: pypi, classe: B, papel: "o cliente do barramento", fixado_em: [libs/adapters/pyproject.toml, uv.lock], consulta: {pypi: nats-py}}

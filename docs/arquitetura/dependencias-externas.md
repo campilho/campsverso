@@ -40,7 +40,7 @@ O campo `espera` do registro guarda o motivo. Em 7/dez/2026, revisto na janela d
 | `anthropic` | 1.15.0 | 2.18.0 | o 2.x muda a versão da API que o SDK fala, e as fitas de teste teriam de ser gravadas de novo, pagas; espera um modelo que o peça |
 | o Node | 24 | 26 (LTS desde out/2026) | o 24 tem suporte até abr/2028 |
 | o Python | 3.14 | 3.15 (out/2026) | a 3.14 tem suporte até out/2030 |
-| o FastAPI, o gerador dos contratos e o TypeScript 7 | 0.143, 0.83 e 6.0 | 0.165, 0.109 e 7.0 | entram na última parte do M31, cada um com a prova dele |
+| o gerador dos contratos e o TypeScript 7 | 0.83 e 6.0 | 0.109 e 7.0 | entram na última parte do M31, cada um com a prova dele; o FastAPI 0.165 entrou em 12/dez |
 | `types-pyyaml` | 6.0.12.20260906 | 6.0.12.20261122 | o stub novo deixa o `safe_dump` com um tipo desconhecido, e o `pyright` estrito recusa dez chamadas |
 
 **Na janela de 12/dez também esperaram, só pela idade:** o Phaser 4.3 (10/dez), as fontes `@fontsource` 5.3.1 (6/dez) e o Antigravity CLI 1.5.30 (12/dez; o manifesto do Google só serve a última). O `cryptography` 51, por baixo do App do publicador, é um salto maior: fica para a próxima janela.
