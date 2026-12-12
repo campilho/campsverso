@@ -53,9 +53,19 @@ COMMAND = "campsverso.realtime.command.v1"
 REPLY = "campsverso.realtime.reply.v1"
 NOTICE = "campsverso.realtime.notice.v1"
 ALERTS = "campsverso.realtime.alerts.v1"
-ALERT_KEY = re.compile(r"[a-z0-9_]+:[A-Za-z0-9_.:-]+")
+# A chave do alerta (o pattern do contrato, `tipo:nome`), lida em duas partes pelo primeiro ":":
+# cada parte é uma classe só, e a leitura fica linear, sem o retrocesso que o CodeQL aponta.
+ALERT_KIND = re.compile(r"[a-z0-9_]+")
+ALERT_NAME = re.compile(r"[A-Za-z0-9_.:-]+")
 MAX_ALERTS = 32  # o maxItems do contrato
 NOTICE_KINDS = ("troca", "espera", "volta")
+
+
+def _alert_key(key: str) -> bool:
+    kind, colon, name = key.partition(":")
+    return bool(colon) and bool(ALERT_KIND.fullmatch(kind)) and bool(ALERT_NAME.fullmatch(name))
+
+
 NOTICE_SECONDS = 120.0  # quanto tempo o último aviso vai no welcome de quem reconecta
 
 # O relógio é só do operador (ADR-0050); jogar, assumir e devolver valem nas duas visões (ADR-0051).
@@ -402,7 +412,7 @@ class GatewayService:
         até sair, com `text` nulo. Vai a todas as telas a lista inteira; None se saiu, ou o
         motivo."""
         key, text = given.get("key"), given.get("text")
-        if not isinstance(key, str) or len(key) > 100 or not ALERT_KEY.fullmatch(key):
+        if not isinstance(key, str) or len(key) > 100 or not _alert_key(key):
             return "key é como falta:docker ou servico:phone"
         if text is None:
             if self._alerts.pop(key, None) is None:

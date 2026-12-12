@@ -231,6 +231,9 @@ async def test_os_alertas_do_supervisor_ficam_na_faixa_ate_sair(rig: Rig) -> Non
     assert "alerts" not in quiet
     assert rig.gateway.alert({"key": "falta:docker", "text": None}) is None  # já não estava
     assert rig.gateway.alert({"key": "sem dois pontos", "text": "x"}) is not None
+    for key in ("Falta:docker", "falta:", ":docker", "falta:do cker", "0" * 99):
+        assert rig.gateway.alert({"key": key, "text": "x"}) is not None, key
+    assert rig.gateway.alert({"key": "servico:phone:linha-1.2", "text": "x"}) is None
     assert rig.gateway.alert({"key": "falta:docker", "text": ""}) is not None
 
 

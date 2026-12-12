@@ -529,7 +529,7 @@ function abreFicha(id, aba, origem, focoAba = false) {
   S.ficha = id; S.aba = aba; S.assin.agora = null;
   ficha.style.setProperty("--cor", vaga ? "#b5a684" : cor(id));
   const mesa = vaga ? id.slice(5) : null;
-  const titulo = vaga ? `Mesa ${mesa.slice(1)}` : esc(p.nome);
+  const titulo = vaga ? `Mesa ${esc(mesa.slice(1))}` : esc(p.nome);
   const sub = vaga ? "Esperando um novo membro da equipe" : esc(p.papel);
   const situ = vaga ? `<span class="situ em_breve">vaga</span>` : `<span class="situ">${p.tipo === "robo" ? "robô" : "humano"}</span>`;
   ficha.innerHTML = `
