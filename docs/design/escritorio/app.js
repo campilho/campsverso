@@ -106,7 +106,9 @@ function parametros() {
     if (URLP.get("em")) S.replay.irPara(msDe(S.M.D, URLP.get("em")));
     if (URLP.has("pausa")) S.replay.pausado = true;
   }
-  if (URLP.get("ficha") && (S.M.porId[URLP.get("ficha")] || URLP.get("ficha").startsWith("mesa:"))) setTimeout(() => abreFicha(URLP.get("ficha"), URLP.get("aba")), 60);
+  // A ficha e a aba da URL só abrem quando têm a forma de um id: o resto da página não as escapa.
+  const fichaURL = URLP.get("ficha") || "", abaURL = URLP.get("aba") || "";
+  if (/^[a-z0-9_:-]+$/i.test(fichaURL) && /^[a-z_]*$/.test(abaURL) && (S.M.porId[fichaURL] || fichaURL.startsWith("mesa:"))) setTimeout(() => abreFicha(fichaURL, abaURL || null), 60);
 }
 
 // ------------------------------------------------------------ laço
