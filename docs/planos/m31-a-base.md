@@ -2,7 +2,7 @@
 
 *Proposto em 7/dez/2026, à noite, depois do plano macro da v0.5 (ADR-0101). **Aprovado pelo usuário na mesma noite,** com as 13 decisões como recomendadas; as decisões estão na ADR-0102.*
 
-*O andamento (7/dez, 23:45): feitos, em commits locais, os passos 0 a 6 (a parte 2 inteira), o 15 e o 16 (a parte 5 sem a prova), e a submissão das travas do passo 14, que não depende do robô. Esperam o usuário: o push 1, o passo 7 (os botões do GitHub), a janela (os passos 8 a 12, que baixam pacotes), o pedido "Para todos" (o 13) e a prova da instalação (o 17).*
+*O andamento (12/dez, à tarde): o push 1 em 8/dez; os passos 0 a 12 feitos, em commits locais desde o 8: os botões do GitHub ligados pelo usuário e conferidos pela API, os dois achados do CodeQL consertados, a triagem vazia, e a janela inteira (as ferramentas, os nove avisos do npm, o que roda e as mãos, com o ensaio e a prova paga de US$ 0,64). Mais o 15, o 16 e a submissão do 14. Esperam o usuário: o push 2, o pedido "Para todos" (o 13) e a prova da instalação (o 17).*
 
 **Em uma frase:** o projeto passa a saber o que vem de fora e em que versão, o GitHub passa a vigiar o código e as dependências sem modelo, a constituição do PR do dev passa a cobrir o que a v0.4 deixou de fora, e outra pessoa consegue instalar o Campsverso só com o agente dela.
 
