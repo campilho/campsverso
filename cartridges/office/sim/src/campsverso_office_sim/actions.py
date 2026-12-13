@@ -59,6 +59,9 @@ ARCHIVED = "arquivado"
 # A mão aberta e a mão de um pedido arquivado em andamento (o cancelar, ADR-0103, decisão 14).
 HAND_OPEN_STATE, HAND_CANCELLED = "aberta", "cancelada"
 SIZES = ("P", "M", "G")
+# O que o arquivo do pedido e a devolução limpam da sessão (o M32, `sessions.py`): a sessão aberta
+# e o bloqueio. A devolução traz o comentário do gerente, que é a novidade da próxima sessão.
+SESSION_CLEARED: dict[str, Any] = {"sessao": None, "bloqueio": None, "sessao_jeito": None}
 
 
 def role(view: WorldView, avatar_id: str) -> str | None:
@@ -664,6 +667,7 @@ class ReturnTicket(OfficeAction):
             "dono": None,
             "trabalho": 0,
             "comentario": comment,
+            **SESSION_CLEARED,
         }
         returned: dict[str, Any] = {
             "ticket_id": found.entity_id,
@@ -740,6 +744,8 @@ def archive(
     tem o PR fechado (o plano do M32, §7). Com o PR aberto, o fato leva o número, e o publicador o
     fecha no GitHub; `close_pr` falso: ele já foi fechado lá."""
     visible: dict[str, Any] = {"estado": ARCHIVED, "comentario": comment or None}
+    if found.attributes.get("sessao") is not None:  # a sessão aberta acaba com o pedido
+        visible.update(SESSION_CLEARED)
     archived: dict[str, Any] = {
         "ticket_id": found.entity_id,
         "number": int(cast(int, found.attributes["numero"])),
