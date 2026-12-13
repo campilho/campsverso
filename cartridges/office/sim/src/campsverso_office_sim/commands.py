@@ -9,8 +9,11 @@ o topo, o CI e o estado (`pr_estado`: aberto, mesclado ou fechado).
 - **Aberto:** a entrega virou um PR. Só um pedido entregue, sem outro PR aberto.
 - **Mudou:** um commit novo no ramo (o dev refez o pedido devolvido) ou o resultado do CI.
 - **Mesclado:** o aceite. O pedido vai para "aceito", e sai também o `ticket.accepted`, como se o
-  gerente aceitasse no quadro: quem mescla é o humano, que é o gerente lá dentro.
-- **Fechado sem mesclar:** o pedido volta a "a fazer", e sai também o `ticket.returned`.
+  gerente aceitasse no quadro: quem mescla é o humano, que é o gerente lá dentro. Num "Para todos",
+  os irmãos que não foram aceitos são arquivados, com o PR deles fechado (o plano do M32, §7).
+- **Fechado sem mesclar:** o pedido volta a "a fazer", e sai também o `ticket.returned`. Num "Para
+  todos", o pedido é arquivado, e não volta ao dev: em 12/dez, o #15 fechado devolveu o pedido da
+  Lívia, que abriu o #16. Para refazer um irmão, o gerente devolve pelo quadro.
 """
 
 from collections.abc import Mapping
@@ -24,7 +27,15 @@ from campsverso_cartridge_api import (
     WorldOps,
     WorldView,
 )
-from campsverso_office_sim.actions import ACCEPTED, TODO, manager, ticket
+from campsverso_office_sim.actions import (
+    ACCEPTED,
+    ARCHIVED,
+    TODO,
+    archive,
+    manager,
+    siblings,
+    ticket,
+)
 from campsverso_office_sim.hands import PhoneAnswer, PhoneNote
 from campsverso_office_sim.visits import VisitClose, VisitOpen
 
@@ -128,10 +139,19 @@ class PullRequestReport:
             "campsverso.office.ticket.accepted.v1",
             {"ticket_id": found.entity_id, "number": number, "by": manager(view)},
         )
+        comment = f"O pedido irmão {number} foi mesclado (PR #{pr})."
+        for other in siblings(view, found):
+            if other.attributes.get("estado") not in (ACCEPTED, ARCHIVED):
+                archive(view, other, comment, manager(view), ops)
 
     def _closed(self, view: WorldView, found: EntityView, pr: int, ops: WorldOps) -> None:
         number = _number(found)
         comment = f"O PR #{pr} foi fechado sem mesclar."
+        if siblings(view, found):  # um irmão do "Para todos": arquiva, e não volta ao dev
+            event = {"ticket_id": found.entity_id, "number": number, "pull_request": pr}
+            ops.emit(f"{PR}closed.v1", event)
+            archive(view, found, comment, manager(view), ops, close_pr=False)
+            return
         ops.set_attributes(
             found.entity_id,
             visible={

@@ -253,3 +253,85 @@ def test_o_pedido_em_andamento_se_arquiva_e_a_entrega_depois_e_recusada() -> Non
     _act(core, "gerente", "answer_hand", {"target": "mao-001", "option": 1}, HUMAN["id"])
     answer = _only(core.drain(), "action.rejected")
     assert answer[0]["detail"] == "a mão do pedido 1 já foi cancelada"
+
+
+def _everyone_delivered() -> KernelCore:
+    """Um "Para todos" (os pedidos 1 do Kenji, 2 da Lívia e 3 do Tiago), com o do Tiago entregue
+    e num PR aberto; os outros dois esperam no quadro."""
+    core = _written_by_manager()
+    _act(core, "gerente", "write_ticket", {"title": "Robô", "everyone": True}, HUMAN["id"])
+    _act(core, "tiago", "move", {"near": "quadro"}, DEV)
+    _act(core, "tiago", "take_ticket", {"target": "pedido-003"}, DEV)
+    _act(core, "tiago", "move", {"target": {"x": 4, "y": 5}}, DEV)
+    _act(core, "tiago", "work", {}, DEV)
+    _act(core, "tiago", "deliver", {}, DEV)
+    core.drain()
+    opened = {"url": URL, "branch": "dev/pedido-3", "head": HEAD}
+    _report_on(core, "pedido-003", "opened", **opened)
+    return core
+
+
+def _written_by_manager() -> KernelCore:
+    """O gerente assumido, no quadro, às 9 da segunda, sem pedido."""
+    core = KernelCore(
+        build_world("office_campsverso"), WorldConfig("office-teste", 1, MONDAY), (), "test"
+    )
+    core.start()
+    core.advance(core.world.ticks_until("09:00") + 1, jump=True)
+    core.submit(
+        {
+            "id": "cmd-assumir",
+            "type": "campsverso.cmd.avatar.possess.v1",
+            "actor": "human/operator",
+            "data": {"avatar_id": "gerente", "controller": HUMAN},
+        }
+    )
+    _act(core, "gerente", "move", {"near": "quadro"}, HUMAN["id"])
+    core.drain()
+    return core
+
+
+def _report_on(core: KernelCore, ticket_id: str, state: str, **extra: Any) -> list[Fact]:
+    core.submit(
+        {
+            "id": f"cmd-pr-{ticket_id}-{state}-{core.tick}",
+            "type": REPORT,
+            "data": {"ticket_id": ticket_id, "pull_request": 12, "state": state, **extra},
+        }
+    )
+    return core.drain()
+
+
+def _states(core: KernelCore) -> list[str]:
+    return [str(core.world.entity_map[f"pedido-00{n}"].attributes["estado"]) for n in (1, 2, 3)]
+
+
+def test_mesclar_um_irmao_do_para_todos_arquiva_os_outros() -> None:
+    """O plano do M32, §7: em 12/dez, o #14 do Kenji foi mesclado, e o pedido da Lívia ficou no
+    quadro, à espera de alguém arquivá-lo à mão."""
+    core = _everyone_delivered()
+    facts = _report_on(core, "pedido-003", "merged")
+    assert _states(core) == ["arquivado", "arquivado", "aceito"]
+    archived = _only(facts, "office.ticket.archived")
+    assert [(a["ticket_id"], a["by"], a["comment"]) for a in archived] == [
+        ("pedido-001", "gerente", "O pedido irmão 3 foi mesclado (PR #12)."),
+        ("pedido-002", "gerente", "O pedido irmão 3 foi mesclado (PR #12)."),
+    ]
+
+
+def test_fechar_o_pr_de_um_irmao_arquiva_e_nao_devolve() -> None:
+    """O plano do M32, §7: em 12/dez, fechar o #15 devolveu o pedido à Lívia, que abriu o #16. O
+    PR já está fechado no GitHub: o fato do arquivado não o pede ao publicador."""
+    core = _everyone_delivered()
+    facts = _report_on(core, "pedido-003", "closed")
+    assert _states(core) == ["a_fazer", "a_fazer", "arquivado"]
+    assert _only(facts, "office.ticket.returned.v2") == []
+    (archived,) = _only(facts, "office.ticket.archived")
+    assert archived == {
+        "ticket_id": "pedido-003",
+        "number": 3,
+        "by": "gerente",
+        "comment": "O PR #12 foi fechado sem mesclar.",
+    }
+    assert core.world.entity_map["pedido-003"].attributes["pr_estado"] == "fechado"
+    assert _only(facts, "office.ticket.pr_closed") != []

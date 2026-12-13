@@ -724,28 +724,57 @@ class ArchiveTicket(OfficeAction):
         found, comment = self._found(ctx), self._comment(ctx)
         assert not isinstance(found, Rejection)
         assert not isinstance(comment, Rejection)
-        visible: dict[str, Any] = {"estado": ARCHIVED, "comentario": comment or None}
-        archived: dict[str, Any] = {
-            "ticket_id": found.entity_id,
-            "number": int(cast(int, found.attributes["numero"])),
-            "by": ctx.avatar_id,
-        }
-        if comment:
-            archived["comment"] = comment
-        if found.attributes.get("pr_estado") == "aberto":
-            # O relato do fechamento que o vigia mandar depois é recusado (`pr_not_open`): o
-            # pedido arquivado não volta a "a fazer".
-            visible["pr_estado"] = "fechado"
+        archive(ctx.view, found, comment, ctx.avatar_id, ops)
+
+
+def archive(
+    view: WorldView,
+    found: EntityView,
+    comment: str,
+    by: str,
+    ops: WorldOps,
+    *,
+    close_pr: bool = True,
+) -> None:
+    """Arquiva o pedido: pelo gerente no quadro, ou quando um irmão do "Para todos" é mesclado ou
+    tem o PR fechado (o plano do M32, §7). Com o PR aberto, o fato leva o número, e o publicador o
+    fecha no GitHub; `close_pr` falso: ele já foi fechado lá."""
+    visible: dict[str, Any] = {"estado": ARCHIVED, "comentario": comment or None}
+    archived: dict[str, Any] = {
+        "ticket_id": found.entity_id,
+        "number": int(cast(int, found.attributes["numero"])),
+        "by": by,
+    }
+    if comment:
+        archived["comment"] = comment
+    if found.attributes.get("pr_estado") == "aberto":
+        # O relato do fechamento que o vigia mandar depois é recusado (`pr_not_open`): o pedido
+        # arquivado não volta a "a fazer".
+        visible["pr_estado"] = "fechado"
+        if close_pr:
             archived["pull_request"] = int(cast(int, found.attributes["pr"]))
-        hand = found.attributes.get("mao")
-        if hand is not None:  # a pergunta do pedido cancelado não espera mais resposta
-            visible["mao"] = None
-            if ctx.view.entity(str(hand)).attributes.get("estado") == HAND_OPEN_STATE:
-                ops.set_attributes(
-                    str(hand), visible={"estado": HAND_CANCELLED}, hidden={"restam": 0}
-                )
-        ops.set_attributes(found.entity_id, visible=visible)
-        ops.emit("campsverso.office.ticket.archived.v1", archived)
+    hand = found.attributes.get("mao")
+    if hand is not None:  # a pergunta do pedido cancelado não espera mais resposta
+        visible["mao"] = None
+        if view.entity(str(hand)).attributes.get("estado") == HAND_OPEN_STATE:
+            ops.set_attributes(str(hand), visible={"estado": HAND_CANCELLED}, hidden={"restam": 0})
+    ops.set_attributes(found.entity_id, visible=visible)
+    ops.emit("campsverso.office.ticket.archived.v1", archived)
+
+
+def siblings(view: WorldView, found: EntityView) -> list[EntityView]:
+    """Os outros pedidos do mesmo "Para todos" (o grupo, ADR-0093, decisão 8), em ordem de id."""
+    group = found.attributes.get("grupo")
+    if group is None:
+        return []
+    return sorted(
+        (
+            t
+            for t in view.entities(TICKET)
+            if t.attributes.get("grupo") == group and t.entity_id != found.entity_id
+        ),
+        key=lambda t: t.entity_id,
+    )
 
 
 def _dev(ctx: ActionContext) -> str | Rejection:
