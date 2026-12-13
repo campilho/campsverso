@@ -231,8 +231,7 @@ conferir: ## o que a instalação tem e o que falta, nos quatro níveis do READM
 dependencias: ## o fixado, o publicado e os avisos (ADR-0102): consulta o PyPI, o npm, o GitHub, o endoflife.date e a OSV, sem modelo, grava data/dependencias/<dia>.json e passa ao robô; ESTRITO=1 falha com aviso alto ou crítico sem triagem
 	@arquivo=data/dependencias/$$(date +%F).json; \
 	$(PY) python -m tools.dependencias.consulta --saida $$arquivo || exit 1; \
-	if [ -f tools/robos/dependencias.py ]; then $(PY) python -m tools.robos.dependencias --publicado $$arquivo || exit 1; \
-	else echo "o robô dependencias ainda não existe (é o Para todos do M31); a consulta está em $$arquivo"; fi; \
+	$(PY) python -m tools.robos.dependencias --publicado $$arquivo || exit 1; \
 	$(if $(ESTRITO),$(PY) python -m tools.dependencias.consulta --estrito $$arquivo,true)
 
 percepcao: ## tokens da percepção por dia a partir do arquivo (ADR-0056): make percepcao [ARCHIVE=pasta] [EVERY=20] [CONTAR=20]

@@ -11,6 +11,18 @@
 
 O registro, a consulta e os manifestos são da constituição (ADR-0102, decisão 6): o dev do escritório não os muda.
 
+### Como ler a tabela
+
+Uma linha por componente e por versão travada (um pacote travado em duas versões, como o `ajv` 6 e 8, tem duas linhas), em ordem de classe e de nome:
+- **classe:** a do registro, ou a herdada de quem puxa a dependência indireta;
+- **fixado, publicado e canal estável:** a versão travada, a última publicada e, quando o fornecedor tem um canal estável, a dele (o Claude Code);
+- **salto:** de quanto é a troca até a versão do canal estável, ou a última publicada: `igual`, `correção`, `menor` ou `maior`;
+- **7 dias:** se a versão nova (a do canal estável, ou a última) já tem 7 dias na data da consulta, que vem gravada no arquivo, no lugar do relógio;
+- **puxado por:** quem pede a dependência na trava;
+- **avisos:** os da OSV para essa versão, com a severidade.
+
+Um `—` em publicado quer dizer que a consulta não sabe ler o publicado dele (o `agy`, a imagem do Debian, os modelos e os serviços). `make dependencias ESTRITO=1` sai com 1 se houver um aviso alto ou crítico fora da triagem.
+
 ## As classes
 
 | Classe | O que é | Exemplos | A prova da troca |
@@ -63,6 +75,8 @@ Nenhum aviso aceito em 12/dez/2026. Os nove de 7/dez, todos do desenvolvimento (
 | GHSA-g3hv-75wg-m249 e GHSA-c859-jr93-m5j4 (dois moderados) | `minimatch` 10.2.6, sob o `eslint` | o `eslint` 10.16 pede a série 11 (a 11.0.10); a 3.1.5 que fica, por outro caminho, é de antes das falhas |
 
 Os dois primeiros achados do CodeQL (12/dez), no gateway e no protótipo do escritório, foram consertados no código.
+
+**A primeira triagem completa, em 13/dez/2026,** já com o robô (o PR #14): nenhum aviso aberto nas três fontes. A OSV não achou nenhum nos 56 componentes consultados nem nos pacotes das duas travas; os nove avisos do Dependabot estão todos consertados; o CodeQL não tem alerta aberto. O grafo de dependências do GitHub, alimentado pela submissão, tem 400 pacotes do npm, 139 do PyPI e as actions.
 
 O Python não tinha nenhum aviso em 7/dez/2026.
 

@@ -130,4 +130,4 @@ componentes:
 # A triagem: cada aviso aceito, com o motivo e a data de rever (o texto em
 # docs/arquitetura/dependencias-externas.md). O `make dependencias ESTRITO=1` falha com um aviso alto
 # ou crítico que não esteja aqui.
-triagem: []  # os nove avisos de 7/dez, consertados na janela de 12/dez (o texto)
+triagem: []  # os nove avisos de 7/dez, consertados na janela de 12/dez; nenhum aberto em 13/dez (o texto)
