@@ -39,6 +39,7 @@ import { notesOf, ReadNotes } from "./notes.ts";
 import { OperatorPanel } from "./panels/operator.ts";
 import { Portrait } from "./panels/portrait.ts";
 import { contentsOf, holdTarget, inControl, menuFor, proposal, refusalText, thingAt, tileMenu, walkTo, type MenuEntry, type Tile } from "./play.ts";
+import { IdleWatch } from "./idle.ts";
 import { busyText, progressOf } from "./progress.ts";
 import { ActionQueue, idle, pendingTargets, replacedText, type Step } from "./queue.ts";
 import { MapCanvas } from "./render/canvas.ts";
@@ -714,6 +715,42 @@ function renderControl(state: ObserverState): void {
   }
   wasInControl = mine;
 }
+
+// ---------------------------------------------------------------- a soltura por inatividade (M32)
+
+// Sem mouse, teclado ou toque pelo tempo do welcome, a tela solta o gerente, depois de um minuto de
+// aviso (o plano do M32, §7; ADR-0103): a tela do Mac bloqueada com a aba aberta não o segura.
+const idleWatch = new IdleWatch(Date.now());
+const idleText = el("span");
+const idleNotice = el(
+  "div",
+  { className: "idle-warning" },
+  idleText,
+  button("Continuar aqui", () => { idleWatch.touch(Date.now()); idleNotice.hidden = true; }),
+);
+idleNotice.hidden = true;
+idleNotice.setAttribute("role", "alertdialog");
+document.body.append(idleNotice);
+for (const kind of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"]) {
+  addEventListener(kind, () => { idleWatch.touch(Date.now()); }, { capture: true, passive: true });
+}
+setInterval(() => {
+  const state = store.state;
+  const seconds = store.welcome?.idle_release_seconds;
+  const now = Date.now();
+  const mine = state !== undefined && run === null && store.status === "open" && inControl(state, avatarId());
+  const limit = seconds === undefined ? undefined : seconds * 1000;
+  const step = idleWatch.step(now, mine, limit);
+  if (step === "aviso" && limit !== undefined) {
+    idleText.textContent = `Ninguém mexe na tela: em ${String(idleWatch.left(now, limit))} s o gerente volta para a mente dele.`;
+    idleNotice.hidden = false;
+    return;
+  }
+  if (step === "soltar") {
+    connection.send(RELEASE, { avatar_id: avatarId() });
+  }
+  idleNotice.hidden = true;
+}, 1000);
 
 // ---------------------------------------------------------------- o relógio do jogador (ADR-0074)
 

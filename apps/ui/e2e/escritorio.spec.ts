@@ -415,6 +415,29 @@ test("arquivar: o pedido a fazer sai do quadro, que fica com as quatro abas da p
   await expect(board.getByRole("tab", { name: /^Arquivado/ })).toHaveCount(0);
 });
 
+test("sem uso, a tela avisa e solta o gerente, e um toque o segura (o M32, ADR-0103)", async ({ page }) => {
+  // A tela bloqueada com a aba aberta: o relógio da página corre, e ninguém mexe nela. O
+  // `page.clock` adianta os 10 minutos do escritório (gateway.release.idle_minutes).
+  test.setTimeout(180_000);
+  await page.clock.install();
+  await page.goto("/?assumir=1");
+  const release = page.getByRole("button", { name: "Soltar o gerente" });
+  await expect(release).toBeEnabled({ timeout: 45_000 });
+  const warning = page.getByRole("alertdialog");
+  await page.clock.fastForward("09:10");
+  await expect(warning).toContainText("o gerente volta para a mente dele");
+  await page.screenshot({ path: `${SHOTS}/escritorio-sem-uso.png` });
+  await page.mouse.move(200, 200); // mexer na tela segura: o aviso some sem clicar em nada
+  await expect(warning).toBeHidden();
+  await page.clock.fastForward("02:00");
+  await expect(release).toBeEnabled(); // ainda com o humano: a conta recomeçou
+  await page.clock.fastForward("07:10"); // 9 min e 10 s depois do toque: o aviso de novo
+  await expect(warning).toBeVisible();
+  await page.clock.fastForward("01:10");
+  await expect(page.getByRole("button", { name: "Assumir o gerente" })).toBeEnabled({ timeout: 30_000 });
+  await expect(warning).toBeHidden();
+});
+
 test("a mão levantada: a mãozinha sobre o dev, a fila na conversa e a resposta pelo botão (o M29)", async ({ page }) => {
   test.setTimeout(240_000);
   await page.goto("/?assumir=1");

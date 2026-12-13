@@ -4,6 +4,10 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
 
 ## Depois da v0.4.0
 
+### O escritório que não para (ADR-0103)
+
+- O `realtime/welcome.v1` ganha `idle_release_seconds`, opcional (de 60 a 86.400): quanto tempo a tela espera sem mouse, teclado ou toque, com o avatar assumido, antes de soltá-lo. A tela bloqueada com a aba aberta segurava o gerente, e a mente dele não telefonava. Só vai no escritório.
+
 ### A base (ADR-0102)
 
 - O `campsverso.llm.call.failed.v1` ganha `ticket_id`, opcional, como o `llm.call.completed.v1` já tinha: a porta medida manda o pedido nos dois, e uma chamada da oficina que falhava derrubava a sessão com o evento recusado, em vez de virar uma falha limpa. Apareceu na janela do M31, com a fita do escritório fora de passo.

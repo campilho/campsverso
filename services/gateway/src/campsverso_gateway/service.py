@@ -124,8 +124,8 @@ PULSES_TO_SILENCE = 3  # pulsos perdidos até o kernel ficar "sem sinal" (ADR-00
 BUSY_MINUTES = 5
 # O gerente assumido sem tela (o plano do M32, §7): a última tela fechou, e a posse não volta
 # sozinha. Em 12/dez, a tela foi fechada sem o "Soltar o gerente", e a pergunta da Lívia só foi ao
-# celular quatro horas depois: com o humano no gerente, a mente dele não telefona.
-RELEASE_AFTER_SECONDS = 120.0
+# celular quatro horas depois: com o humano no gerente, a mente dele não telefona. Os tempos vêm
+# da configuração (`gateway.release` no ambiente).
 
 
 @dataclass(eq=False)
@@ -177,6 +177,7 @@ class GatewayService:
         player_clock: bool = False,
         build: Mapping[str, str] | None = None,
         release_after: float | None = None,
+        idle_release_seconds: int | None = None,
     ) -> None:
         self._build = None if build is None else dict(build)  # a placa (ADR-0083)
         self._commands: Mapping[View, tuple[str, ...]] = {
@@ -220,6 +221,8 @@ class GatewayService:
         self.failure: BaseException | None = None
         # Solta o avatar do jogador quando nenhuma tela fica conectada por tanto tempo; None: nunca.
         self._release_after = release_after
+        # E a tela solta sozinha depois de tanto tempo sem uso (vai no welcome); None: nunca.
+        self._idle_release = idle_release_seconds
         self._releaser: asyncio.Task[None] | None = None
 
     # ------------------------------------------------------------- estado em arquivo
@@ -528,6 +531,7 @@ class GatewayService:
             **({} if self._build is None else {"build": self._build}),
             **({} if (notice := self._recent_notice()) is None else {"notice": notice}),
             **({"alerts": self._alert_list()} if self._alerts else {}),
+            **({} if self._idle_release is None else {"idle_release_seconds": self._idle_release}),
             "commands": list(self._commands[view]),
             "state": self._states[view],
             "events": [e for e in self._talk_before() if client.sees(e)]

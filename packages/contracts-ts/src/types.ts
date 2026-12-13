@@ -3629,6 +3629,10 @@ export interface RealtimeWelcomeV1 {
    */
   alerts?: RealtimeAlert[];
   /**
+   * Quanto tempo a tela espera sem mouse, teclado ou toque, com o avatar assumido, antes de soltá-lo (o plano do M32, §7; ADR-0103): a tela bloqueada não segura o gerente, e a mente dele volta a telefonar. A tela avisa um minuto antes. Só vai quando o gateway solta por inatividade (no escritório).
+   */
+  idle_release_seconds?: number;
+  /**
    * Tipos de comando que esta conexão pode mandar.
    */
   commands: string[];

@@ -5616,6 +5616,10 @@ class RealtimeWelcomeV1(BaseModel):
     """
     Os alertas de agora do escritório vivo (ADR-0100): o que falta e o serviço que ficou fora. Só vai quando há algum.
     """
+    idle_release_seconds: Annotated[int | None, Field(ge=60, le=86400)] = None
+    """
+    Quanto tempo a tela espera sem mouse, teclado ou toque, com o avatar assumido, antes de soltá-lo (o plano do M32, §7; ADR-0103): a tela bloqueada não segura o gerente, e a mente dele volta a telefonar. A tela avisa um minuto antes. Só vai quando o gateway solta por inatividade (no escritório).
+    """
     commands: list[Command]
     """
     Tipos de comando que esta conexão pode mandar.

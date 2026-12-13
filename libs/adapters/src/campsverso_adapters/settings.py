@@ -66,6 +66,11 @@ class GatewaySettings:
     maps: dict[str, Path] = field(default_factory=dict[str, Path])  # id do mapa -> arquivo Tiled
     ui_dir: Path | None = None  # UI compilada; sem ela, a UI roda pelo Vite (make ui)
     art: tuple[ArtLayer, ...] = ()  # camadas de arte, do gênero ao cenário (ADR-0053)
+    # No escritório, o gerente assumido volta à mente (o plano do M32, §7; ADR-0103): sem nenhuma
+    # tela conectada por `release_after_seconds`, pelo gateway; e sem mouse, teclado ou toque por
+    # `release_idle_minutes`, pela própria tela. Zero desliga cada um.
+    release_after_seconds: float = 120.0
+    release_idle_minutes: float = 10.0
 
     def art_for(self, cartridge: str) -> tuple[tuple[str, Path], ...]:
         """As camadas que valem para o cartucho do mundo, na ordem."""
@@ -300,6 +305,7 @@ def load_env(path: Path, root: Path | None = None) -> EnvSettings:
     models = cast(Mapping[str, Mapping[str, Any]], doc.get("models") or {})
     maps = cast(Mapping[str, str], gateway.get("maps") or {})
     art = cast(list[Mapping[str, str]], gateway.get("art") or [])
+    release = cast(Mapping[str, Any], gateway.get("release") or {})
     shop = cast(Mapping[str, Any], doc.get("workshop") or {})
     data_dir = base / str(doc["data_dir"])
     forbidden = shop.get("forbidden_words")
@@ -352,6 +358,8 @@ def load_env(path: Path, root: Path | None = None) -> EnvSettings:
             port=int(gateway.get("port", 8765)),
             maps={str(k): base / str(v) for k, v in maps.items()},
             ui_dir=base / str(gateway["ui_dir"]) if gateway.get("ui_dir") else None,
+            release_after_seconds=float(release.get("after_seconds", 120)),
+            release_idle_minutes=float(release.get("idle_minutes", 10)),
             art=tuple(
                 ArtLayer(
                     str(layer["name"]),

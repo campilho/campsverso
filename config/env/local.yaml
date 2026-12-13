@@ -87,6 +87,9 @@ gateway:  # o WebSocket da UI (ADR-0050); só local, sem login
     office_campsverso: cartridges/office_campsverso/sim/src/campsverso_office_campsverso_sim/data/map.tmj  # o escritório (ADR-0078)
     office_campsverso-reforma: cartridges/office_campsverso/sim/src/campsverso_office_campsverso_sim/data/maps/reforma.tmj  # a reforma (ADR-0097)
   ui_dir: apps/ui/dist  # a UI compilada (make ui-build); sem ela, só pelo Vite (make ui)
+  release:  # no escritório, o gerente assumido volta à mente (o M32, ADR-0103); 0 desliga cada um
+    after_seconds: 120  # sem nenhuma tela conectada (a aba fechada, a conexão que caiu)
+    idle_minutes: 10  # sem mouse, teclado ou toque na tela (a tela bloqueada com a aba aberta)
   art:  # arte dos cartuchos, do gênero ao cenário; a tela junta os manifestos nesta ordem (ADR-0053)
     - {name: farm, dir: cartridges/farm/art, only_for: [farm_camps, farm_boavista, farm_morada_do_sol]}  # as fazendas, e não o escritório
     - {name: farm_camps, dir: cartridges/farm_camps/art, only_for: [farm_camps, farm_boavista, farm_morada_do_sol]}

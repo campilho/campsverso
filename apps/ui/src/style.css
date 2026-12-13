@@ -1081,3 +1081,23 @@ pre.diff {
 .banner[hidden] {
   display: none;
 }
+
+/* A soltura por inatividade (o M32, ADR-0103): o aviso do último minuto, por cima de tudo. */
+.idle-warning {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  z-index: 200;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 16px;
+  border: 1px solid var(--bad);
+  background: var(--panel);
+  color: var(--text);
+  transform: translateX(-50%);
+}
+
+.idle-warning[hidden] {
+  display: none;
+}

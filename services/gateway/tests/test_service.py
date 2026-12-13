@@ -47,9 +47,11 @@ class Rig:
         player_clock: bool = False,
         build: Mapping[str, str] | None = None,
         release_after: float | None = None,
+        idle_release_seconds: int | None = None,
     ) -> None:
         self.pipeline = pipeline
         self.release_after = release_after
+        self.idle_release_seconds = idle_release_seconds
         self.blobs = blobs or MemoryBlobStore()
         self.player_clock = player_clock
         self.build = build
@@ -72,6 +74,7 @@ class Rig:
             player_clock=self.player_clock,
             build=self.build,
             release_after=self.release_after,
+            idle_release_seconds=self.idle_release_seconds,
         )
 
     async def connect(self, view: str) -> tuple[MemoryClient, dict[str, Any]]:
@@ -594,13 +597,14 @@ async def test_sem_tela_o_avatar_assumido_volta_sozinho_e_uma_tela_que_volta_o_s
     """O plano do M32, §7: em 12/dez a tela foi fechada sem o "Soltar o gerente", e a posse ficou
     com o humano por horas. Sem nenhuma tela pelo tempo da espera, o gateway solta o avatar."""
     pipeline = Pipeline()
-    rig = Rig(pipeline, release_after=0.3)
+    rig = Rig(pipeline, release_after=0.3, idle_release_seconds=600)
     await rig.gateway.start()
     serving = asyncio.create_task(rig.realtime.serve(rig.gateway.handle))
     await pipeline.start()
     try:
         rig.gateway.flush()
-        player, _ = await rig.connect("player")
+        player, welcome = await rig.connect("player")
+        assert welcome["idle_release_seconds"] == 600  # a tela solta sozinha sem uso
         operator, _ = await rig.connect("operator")
         mode = {"mode": "continuous", "reason": "jogar"}
         assert (await _ask(operator, "campsverso.cmd.clock.set_mode.v1", mode))["ok"]

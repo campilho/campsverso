@@ -29,7 +29,7 @@ from campsverso_adapters import (
 
 # Fora do __init__ dos adaptadores: só o gateway carrega o FastAPI.
 from campsverso_adapters.realtime_fastapi import FastApiRealtime
-from campsverso_gateway.service import RELEASE_AFTER_SECONDS, GatewayService
+from campsverso_gateway.service import GatewayService
 from campsverso_gateway.watch import WatchService
 
 
@@ -125,8 +125,12 @@ async def run(args: argparse.Namespace) -> int:
         ContractValidator(),
         player_clock=args.relogio_do_jogador,
         build=_build(os.environ),
-        # No escritório (o mundo com a oficina), o gerente sem tela volta à mente (o M32, §7).
-        release_after=RELEASE_AFTER_SECONDS if world.workshop else None,
+        # No escritório (o mundo com a oficina), o gerente sem tela ou sem uso volta à mente (o
+        # M32, §7; ADR-0103); fora dele, nunca.
+        release_after=(env.gateway.release_after_seconds or None) if world.workshop else None,
+        idle_release_seconds=(
+            (round(env.gateway.release_idle_minutes * 60) or None) if world.workshop else None
+        ),
     )
     settings = env.gateway
     port = args.port or settings.port

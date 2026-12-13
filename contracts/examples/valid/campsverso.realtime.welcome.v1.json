@@ -3,6 +3,7 @@
   "worldid": "farm-camps-01",
   "view": "operator",
   "avatar_id": "camps",
+  "idle_release_seconds": 600,
   "commands": [
     "campsverso.cmd.clock.pause.v1",
     "campsverso.cmd.clock.resume.v1",
