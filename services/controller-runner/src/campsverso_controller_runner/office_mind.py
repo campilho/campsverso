@@ -415,9 +415,15 @@ class OfficeMind:
         self._guard_at = time.monotonic()
         self._exceeded = {str(x) for x in cast(Sequence[Any], message.get("exceeded") or ())}
         self._stopped = bool(message.get("stopped"))
-        if self._working_on is not None and self._working_on in self._exceeded:
-            self._stop = True  # o teto do pedido: a sessão para entre um passo e outro
+        # O teto de um pedido para só a sessão dele, entre um passo e outro (`_must_stop`), e não
+        # liga o `_stop`, que é da mente inteira: até 13/dez, ele ficava ligado e parava as
+        # sessões de todos os pedidos seguintes (o plano do M32, §7).
         self._update_off()
+
+    def _must_stop(self, ticket_id: str) -> bool:
+        """Se a sessão do pedido para no próximo passo: a mente desligou ou está saindo, ou o
+        pedido bateu no teto dele."""
+        return self._stop or ticket_id in self._exceeded
 
     def _update_off(self) -> None:
         silent = (
@@ -450,7 +456,7 @@ class OfficeMind:
                 return _say(STOPPED_LINE if self._stopped else OFF_LINE)
             proposal = dict(self._script.decide(view))
             proposal.pop("workshop", None)
-            return proposal
+            return self._no_bare_delivery(proposal, view)
         await self._maybe_review()
         heard = heard_from_manager(view)
         if heard and self._may_reply(_sim_now(view)):
@@ -471,6 +477,7 @@ class OfficeMind:
             and ticket is not None
             and ticket_id is not None
             and ticket_id not in self.failed
+            and ticket_id not in self._exceeded
             and not self._waiting_computer(ticket_id, view)
         ):
             if ticket_id == self._asked:  # a mão a caminho do kernel: nada de sessão nova
@@ -483,7 +490,26 @@ class OfficeMind:
                 return await self._session(ticket)  # o mundo espera: a entrega é a decisão
             self._task = asyncio.create_task(self._run_session(ticket))
             return self._keep_working(view, delivery)
-        return proposal
+        return self._no_bare_delivery(proposal, view)
+
+    def _no_bare_delivery(
+        self, proposal: dict[str, Any], view: Mapping[str, Any]
+    ) -> dict[str, Any]:
+        """A rotina não entrega sem patch: com a mente, só a oficina entrega. Quando o tempo
+        simulado do pedido acaba, o dev-script propõe a entrega sem patch, que o kernel aceita (é a
+        entrega do mundo sem modelo); aqui, o pedido que falhou ou estourou o teto sairia
+        "entregue" sem código (o plano do M32, §7). O dev fica pensando, à espera da próxima volta
+        da oficina."""
+        if proposal.get("action") != "deliver":
+            return proposal
+        params = cast(Mapping[str, Any], proposal.get("params") or {})
+        if params.get("patch") is not None:
+            return proposal
+        number = cast(Mapping[str, Any], (doing_ticket(view) or {}).get("attributes") or {}).get(
+            "numero", "?"
+        )
+        intent = f"pensando no pedido {number}: a entrega só sai da oficina"
+        return {"action": "wait", "params": {"seconds": THINK_SECONDS}, "intent": intent}
 
     def _keep_working(self, view: Mapping[str, Any], delivery: Mapping[str, Any]) -> dict[str, Any]:
         """Na mesa, enquanto a sessão corre: o trabalho em blocos e, depois do tamanho simulado do
@@ -617,7 +643,7 @@ class OfficeMind:
                 space,
                 robots,
                 self._memory,
-                lambda: self._stop,
+                lambda: self._must_stop(ticket_id),
                 harness=harness,
                 model=model,
             )

@@ -487,6 +487,74 @@ async def test_o_teto_estourado_desliga_a_mente_e_o_dev_avisa_uma_vez(
     assert not mind.off
 
 
+def _other_ticket() -> dict[str, Any]:
+    """A foto com outro pedido em fazendo, o 2."""
+    snapshot = _snapshot()
+    ticket = snapshot["view"]["entities"][0]
+    ticket["entity_id"] = "pedido-002"
+    ticket["attributes"]["numero"] = 2
+    return snapshot
+
+
+async def test_o_teto_de_um_pedido_para_so_a_sessao_dele(repo: Path, tmp_path: Path) -> None:
+    """O plano do M32, §7: até 13/dez, o teto de um pedido ligava o freio da mente inteira, e toda
+    sessão seguinte, de qualquer pedido, parava no primeiro passo."""
+    port = Scripted(
+        [_use("escrever", path="tools/b.py", content="B = 1\n")],
+        [_use("pronto", resumo="Escrevi o b.")],
+    )
+    mind, proposed, _ = _mind(port, repo, tmp_path)
+    limits = {"usd_per_sim_day": 3.0, "usd_total": 30.0}
+    await mind.decide(_snapshot())
+    mind.on_budget(
+        {"type": "campsverso.live.budget.v1", "limits": limits, "exceeded": ["pedido-001"]}
+    )
+    await _finish(mind)
+    assert proposed[-1]["action"] == "say"  # o pedido 1 parou no teto dele
+    again = await mind.decide(_snapshot())
+    assert again is not None
+    assert mind.sessions == 1  # e não volta à oficina enquanto o teto dele estiver estourado
+    await mind.decide(_other_ticket())
+    await _finish(mind)
+    assert proposed[-1]["action"] == "deliver"  # o pedido 2 trabalha normalmente
+    assert proposed[-1]["params"]["patch"]["files"] == ["tools/b.py"]
+
+
+class _Delivering:
+    """A rotina no fim do tempo simulado do pedido: propõe a entrega sem patch."""
+
+    controller_type = "script"
+    controller_id = "script/dev"
+
+    def decide(self, view: Mapping[str, Any]) -> Mapping[str, Any]:
+        return {"action": "deliver", "params": {}, "intent": "entregar o pedido 1"}
+
+
+async def test_com_a_mente_a_rotina_nao_entrega_sem_patch(repo: Path, tmp_path: Path) -> None:
+    """O plano do M32, §7: o pedido que falhou, ou com a mente desligada, não sai "entregue" sem
+    código; o dev fica pensando, à espera da oficina."""
+    port = Scripted(*[[{"type": "text", "text": "hum"}]] * 3)
+    mind, _, _ = _mind(port, repo, tmp_path)
+    await mind.decide(_snapshot())
+    await _finish(mind)
+    assert mind.failed == {"pedido-001"}
+    mind._script = _Delivering()  # pyright: ignore[reportPrivateUsage, reportAttributeAccessIssue]
+    waiting = await mind.decide(_snapshot())
+    assert waiting == {
+        "action": "wait",
+        "params": {"seconds": 60},
+        "intent": "pensando no pedido 1: a entrega só sai da oficina",
+    }
+    limits = {"usd_per_sim_day": 3.0, "usd_total": 30.0}
+    mind.on_budget({"type": "campsverso.live.budget.v1", "limits": limits, "exceeded": ["day"]})
+    said = await mind.decide(_snapshot())
+    assert said is not None
+    assert said["action"] == "say"
+    off = await mind.decide(_snapshot())  # desligada, a rotina conduz, sem entregar sem patch
+    assert off is not None
+    assert off["action"] == "wait"
+
+
 async def test_o_freio_do_telefone_desliga_a_mente_ate_religar(repo: Path, tmp_path: Path) -> None:
     """O M29: o `/parar` puxa o freio na guarda, e o sinal dela traz `stopped`; a mente desliga
     como no teto, o dev diz por que, e o `/religar` a liga de novo."""
