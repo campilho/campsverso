@@ -122,6 +122,10 @@ PULSES_TO_SILENCE = 3  # pulsos perdidos até o kernel ficar "sem sinal" (ADR-00
 # Uma sessão na oficina conta como em andamento até 5 minutos simulados depois do último passo que
 # não foi a entrega: a troca de versão espera o dev terminar (ADR-0083).
 BUSY_MINUTES = 5
+# O gerente assumido sem tela (o plano do M32, §7): a última tela fechou, e a posse não volta
+# sozinha. Em 12/dez, a tela foi fechada sem o "Soltar o gerente", e a pergunta da Lívia só foi ao
+# celular quatro horas depois: com o humano no gerente, a mente dele não telefona.
+RELEASE_AFTER_SECONDS = 120.0
 
 
 @dataclass(eq=False)
@@ -172,6 +176,7 @@ class GatewayService:
         timeline: int = 500,
         player_clock: bool = False,
         build: Mapping[str, str] | None = None,
+        release_after: float | None = None,
     ) -> None:
         self._build = None if build is None else dict(build)  # a placa (ADR-0083)
         self._commands: Mapping[View, tuple[str, ...]] = {
@@ -213,6 +218,9 @@ class GatewayService:
         self._states = self._views()  # como ficou no último flush, por visão
         self._flusher: asyncio.Task[None] | None = None
         self.failure: BaseException | None = None
+        # Solta o avatar do jogador quando nenhuma tela fica conectada por tanto tempo; None: nunca.
+        self._release_after = release_after
+        self._releaser: asyncio.Task[None] | None = None
 
     # ------------------------------------------------------------- estado em arquivo
 
@@ -277,8 +285,11 @@ class GatewayService:
         self._guard_live = await self._bus.subscribe(f"campsverso.{w}.live.budget", self._on_guard)
         self._line_live = await self._bus.subscribe(f"campsverso.{w}.live.phone", self._on_line)
         self._flusher = asyncio.create_task(self._flush_loop())
+        self._schedule_release()  # a tela que fechou antes de o gateway subir (a troca de versão)
 
     async def stop(self) -> None:
+        if self._releaser is not None:
+            self._releaser.cancel()
         if self._flusher is not None:
             self._flusher.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -524,6 +535,9 @@ class GatewayService:
         }
         client.queue.put_nowait(welcome)
         self._clients.add(client)  # sem await desde o welcome: o próximo flush já vale para ela
+        if self._releaser is not None:  # uma tela voltou: o avatar fica com quem o assumiu
+            self._releaser.cancel()
+            self._releaser = None
         self._telemetry.info("gateway.connected", view=view, clients=len(self._clients))
         writer = asyncio.create_task(self._write(client))
         try:
@@ -536,6 +550,34 @@ class GatewayService:
             self._clients.discard(client)
             writer.cancel()
             self._telemetry.info("gateway.disconnected", view=view, clients=len(self._clients))
+            self._schedule_release()
+
+    def _schedule_release(self) -> None:
+        """Sem nenhuma tela conectada, conta o tempo para soltar o avatar do jogador."""
+        if self._release_after is None or self._clients or self._releaser is not None:
+            return
+        self._releaser = asyncio.create_task(self._release_later(self._release_after))
+
+    async def _release_later(self, seconds: float) -> None:
+        """Passado o tempo sem tela, solta o avatar se o humano ainda o tem: ele volta à mente ou
+        à rotina, como no "Soltar o gerente"."""
+        await asyncio.sleep(seconds)
+        self._releaser = None
+        if self._clients:
+            return
+        controller = self.projection.controllers.get(self._avatar) or {}
+        if controller.get("type") != "human":
+            return
+        message: Message = {
+            "type": COMMAND,
+            "request_id": "soltar-sem-tela",
+            "command": RELEASE,
+            "data": {"avatar_id": self._avatar},
+        }
+        reply = await self._command("player", message)
+        self._telemetry.info(
+            "gateway.released_without_screen", avatar=self._avatar, ok=bool(reply.get("ok"))
+        )
 
     def _talk_before(self) -> list[Envelope]:
         """Os fatos da conversa mais velhos que a linha do tempo: os que ela já perdeu, ou de antes

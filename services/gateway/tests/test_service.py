@@ -46,8 +46,10 @@ class Rig:
         *,
         player_clock: bool = False,
         build: Mapping[str, str] | None = None,
+        release_after: float | None = None,
     ) -> None:
         self.pipeline = pipeline
+        self.release_after = release_after
         self.blobs = blobs or MemoryBlobStore()
         self.player_clock = player_clock
         self.build = build
@@ -69,6 +71,7 @@ class Rig:
             flush_seconds=3600,  # os testes chamam flush() na hora certa
             player_clock=self.player_clock,
             build=self.build,
+            release_after=self.release_after,
         )
 
     async def connect(self, view: str) -> tuple[MemoryClient, dict[str, Any]]:
@@ -585,6 +588,42 @@ async def test_jogador_assume_joga_e_devolve(rig: Rig) -> None:
     await pipeline.kernel.run_ticks(1)
     released = pipeline.of_type("avatar.released.v1")[-1]
     assert released["controller"] == {"type": "script", "id": "script/farmer-v1"}
+
+
+async def test_sem_tela_o_avatar_assumido_volta_sozinho_e_uma_tela_que_volta_o_segura() -> None:
+    """O plano do M32, §7: em 12/dez a tela foi fechada sem o "Soltar o gerente", e a posse ficou
+    com o humano por horas. Sem nenhuma tela pelo tempo da espera, o gateway solta o avatar."""
+    pipeline = Pipeline()
+    rig = Rig(pipeline, release_after=0.3)
+    await rig.gateway.start()
+    serving = asyncio.create_task(rig.realtime.serve(rig.gateway.handle))
+    await pipeline.start()
+    try:
+        rig.gateway.flush()
+        player, _ = await rig.connect("player")
+        operator, _ = await rig.connect("operator")
+        mode = {"mode": "continuous", "reason": "jogar"}
+        assert (await _ask(operator, "campsverso.cmd.clock.set_mode.v1", mode))["ok"]
+        await pipeline.kernel.run_ticks(1)
+        assert (await _ask(player, POSSESS, {"avatar_id": "camps"}))["ok"]
+        await pipeline.kernel.run_ticks(1)
+        await rig.gateway.caught_up()
+        await operator.close()
+        await player.close()
+        await asyncio.sleep(0.1)
+        back, _ = await rig.connect("player")  # voltou antes do tempo: nada muda
+        await asyncio.sleep(0.5)
+        await pipeline.kernel.run_ticks(1)
+        assert pipeline.of_type("avatar.released.v1") == []
+        await back.close()
+        await asyncio.sleep(0.5)  # agora, sem tela pelo tempo todo
+        await pipeline.kernel.run_ticks(1)
+        released = pipeline.of_type("avatar.released.v1")
+        assert [r["avatar_id"] for r in released] == ["camps"]
+    finally:
+        await rig.realtime.stop()
+        await rig.gateway.stop()
+        serving.cancel()
 
 
 async def test_a_tela_so_assume_a_cadeira_do_jogador(rig: Rig) -> None:
