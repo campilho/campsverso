@@ -601,6 +601,10 @@ class HandsGate:
         self._provider_tools = frozenset(provider_tools)
         self.blocked: list[str] = []
         self.provider_used: dict[str, int] = {}
+        # A falha do provedor (o M32): o tipo da última resposta de fora que não veio (o 429, o
+        # 5xx, a conexão, o tempo), até a próxima que veio. A sessão que acaba nela foi
+        # interrompida, e não falhou.
+        self.outage: str | None = None
         self._client: httpx2.AsyncClient | None = None
         self._server: _QuietServer | None = None
         self._task: asyncio.Task[None] | None = None
@@ -719,6 +723,23 @@ class HandsGate:
         message = f"a porta das mãos recusou: {'; '.join(problems)} (a rede fechada, ADR-0095)"
         return self._dialect.error(403, "refused", message)
 
+    def _seen(self, status: int) -> None:
+        """O que a resposta de fora diz da saúde do provedor (o M32)."""
+        if status == 200:
+            self.outage = None
+        elif status == 429:
+            self.outage = "rate_limit"
+        elif status >= 500:
+            self.outage = "server"
+
+    def _unreachable(self, error: Exception) -> Response:
+        """O provedor não respondeu (o tempo, a conexão): o harness vê um erro de servidor, que ele
+        repete como de costume, e a porta guarda a interrupção."""
+        timeout = isinstance(error, httpx2.TimeoutException)
+        self.outage = "timeout" if timeout else "connection"
+        message = f"a porta das mãos não chegou ao provedor: {type(error).__name__}"
+        return self._dialect.error(504 if timeout else 502, "server", message)
+
     def network_reason(self) -> str | None:
         """O motivo do fim da sessão quando a rede fechada a parou; None quando não parou."""
         if self.provider_used:
@@ -750,11 +771,15 @@ class HandsGate:
     ) -> Response:
         assert self._client is not None
         started = time.monotonic()
-        response = await self._client.post(
-            self._dialect.target(request),
-            content=raw,
-            headers=self._dialect.headers(request, self._key),
-        )
+        try:
+            response = await self._client.post(
+                self._dialect.target(request),
+                content=raw,
+                headers=self._dialect.headers(request, self._key),
+            )
+        except httpx2.TransportError as error:
+            return self._unreachable(error)
+        self._seen(response.status_code)
         if response.status_code == 200:
             reader = self._dialect.reader()
             with contextlib.suppress(ValueError):
@@ -778,7 +803,11 @@ class HandsGate:
             content=raw,
             headers=self._dialect.headers(request, self._key),
         )
-        response = await self._client.send(upstream, stream=True)
+        try:
+            response = await self._client.send(upstream, stream=True)
+        except httpx2.TransportError as error:
+            return self._unreachable(error)
+        self._seen(response.status_code)
         if response.status_code != 200:
             content = await response.aread()
             await response.aclose()

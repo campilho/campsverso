@@ -31,6 +31,9 @@ class SessionResult:
     done: bool  # chegou ao `pronto`
     steps: int  # chamadas ao modelo
     reason: str  # pronto, parada, limite de passos, falhas do modelo, sem ferramenta
+    # O tipo da última falha do modelo quando ela é do provedor (repetível: o limite de taxa, o
+    # servidor, a conexão, o tempo) e a sessão acabou nas falhas: uma interrupção (o M32).
+    outage: str | None = None
 
 
 type Execute = Callable[[str, Mapping[str, Any]], Awaitable[StepOutcome]]
@@ -98,10 +101,11 @@ class WorkSession:
                 return SessionResult(False, step, "parada")
             try:
                 response = await self._port.complete(self._request())
-            except ModelCallError:
+            except ModelCallError as error:
                 failures += 1
                 if failures >= self._max_failures:
-                    return SessionResult(False, step + 1, "falhas do modelo")
+                    outage = error.kind if error.retryable else None
+                    return SessionResult(False, step + 1, "falhas do modelo", outage)
                 continue
             failures = 0
             answer = [dict(b) for b in response.content]

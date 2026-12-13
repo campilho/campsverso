@@ -548,6 +548,7 @@ class ClaudeCodeHands:
                     await machine.computer.reap()
             measured = round(gate.cost_usd, 8)
             refused = gate.refused
+            outage = gate.outage
             network = network_warnings(gate, self._warn)
         estimate = None if final is None else final.total_cost_usd
         if estimate and measured and abs(estimate - measured) > 0.25 * max(estimate, measured):
@@ -555,7 +556,7 @@ class ClaudeCodeHands:
         if final is None:
             # Parado pelo mundo, na porta ou entre um passo e outro: o motivo do nosso harness.
             reason = "parada" if refused else (stopped or network or "sem resposta final")
-            return HandsResult(False, "", 0, steps, reason, measured)
+            return HandsResult(False, "", 0, steps, reason, measured, outage=outage)
         reason = REASONS.get(final.subtype, final.subtype)
         if refused:
             reason = "parada"
@@ -571,7 +572,15 @@ class ClaudeCodeHands:
             and network is None
         )
         summary = (final.result or last_text or "").strip()
-        return HandsResult(done, summary[:MAX_RESULT], final.num_turns, steps, reason, measured)
+        return HandsResult(
+            done,
+            summary[:MAX_RESULT],
+            final.num_turns,
+            steps,
+            reason,
+            measured,
+            outage=None if done else outage,
+        )
 
 
 def _no_warning(_event: str, _fields: Mapping[str, Any]) -> None:

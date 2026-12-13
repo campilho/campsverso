@@ -112,7 +112,9 @@ class HandsResult:
     """Como a sessão acabou. `done` é o fim normal (o `pronto`, ou a resposta final do harness);
     `summary` é o resumo do dev para a entrega; `cost_usd` é o que as mãos mediram, quando medem
     (o custo que vale é o da guarda); `tests` é a primeira linha dos últimos testes, quando as mãos
-    os rodam por uma ferramenta própria."""
+    os rodam por uma ferramenta própria. `outage` é o tipo da última falha do provedor (o
+    `rate_limit`, o `server`, a `connection` ou o `timeout`) quando a sessão acabou sem o fim
+    normal e a falha veio de fora: a sessão foi interrompida, e não falhou (o M32)."""
 
     done: bool
     summary: str
@@ -121,6 +123,7 @@ class HandsResult:
     reason: str
     cost_usd: float | None = None
     tests: str = ""
+    outage: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

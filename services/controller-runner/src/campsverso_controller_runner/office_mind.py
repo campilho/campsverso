@@ -129,6 +129,13 @@ CAPS = frozenset(
     {"limite de voltas", "limite de passos", "limite de tempo", "teto da sessão", "teto de custo"}
 )
 NOTE_MAX = 600  # cada campo da nota de passagem, como o kernel confere
+# A falha do provedor, como o dev a diz (o M32).
+OUTAGES = {
+    "rate_limit": "o limite de chamadas",
+    "server": "o servidor do provedor",
+    "connection": "a conexão",
+    "timeout": "o tempo de resposta",
+}
 OPENED_LINE = "abrir a sessão {session} do pedido {number}"
 
 
@@ -947,13 +954,22 @@ class OfficeMind:
             elif result.done:
                 outcome = await self._outcome(space, result, number)
                 ending = "pronto" if outcome.get("action") == "deliver" else "falha"
-            elif reason in CAPS:
-                ending, outcome = "pausa", None
             elif ticket_id in self._exceeded:  # o teto de gasto do pedido: vem de fora
                 ending = "interrupcao"
                 outcome = _say(f"Parei o pedido {number}: o teto de gasto dele estourou.")
             elif self._stop:
                 ending, outcome = "interrupcao", None  # a mente desligou: a fala é a do desligar
+            elif result.outage is not None:  # o provedor do modelo fora do ar: vem de fora
+                ending = "interrupcao"
+                self._warn("mind.provider_outage", ticket=ticket_id, kind=result.outage)
+                outcome = self._outage_line(
+                    ticket,
+                    f"Parei o pedido {number}: o modelo não respondeu"
+                    f" ({OUTAGES.get(result.outage, result.outage)}). Tento de novo daqui a pouco.",
+                )
+                close["reason"] = f"o provedor fora do ar: {result.outage}"
+            elif reason in CAPS:
+                ending, outcome = "pausa", None
             else:
                 ending = "falha"
                 self._warn("mind.session_unfinished", reason=result.reason, steps=result.turns)
@@ -965,7 +981,12 @@ class OfficeMind:
                 close["note"] = _mechanical(session, reason, close, result, outcome)
         except ComputerError as error:  # o computador fora do ar: espera, sem desistir do pedido
             self._warn("mind.computer_down", ticket=ticket_id, error=repr(error)[:300])
-            ending, outcome = "interrupcao", self._computer_line(ticket, number)
+            ending = "interrupcao"
+            outcome = self._outage_line(
+                ticket,
+                f"Não consegui abrir o meu computador para o pedido {number}: ele está fora do"
+                " ar. Tento de novo daqui a pouco.",
+            )
             close.update(reason="o computador do dev fora do ar")
             close["note"] = {"did": "O computador do dev não ligou.", "mechanical": True}
         except Exception as error:  # a oficina caiu: o dev diz, e a próxima volta espera
@@ -985,16 +1006,13 @@ class OfficeMind:
         }
         return proposal, outcome
 
-    def _computer_line(self, ticket: Mapping[str, Any], number: object) -> dict[str, Any] | None:
-        """O computador não ligou: o dev diz uma vez, na primeira interrupção seguida; nas
-        outras, só espera."""
+    def _outage_line(self, ticket: Mapping[str, Any], text: str) -> dict[str, Any] | None:
+        """O que está fora do ar (o computador do dev, o provedor do modelo): o dev diz uma vez,
+        na primeira interrupção seguida; nas outras, só espera."""
         attributes = cast(Mapping[str, Any], ticket.get("attributes") or {})
         if int(attributes.get("interrupcoes") or 0) > 0:
             return None
-        return _say(
-            f"Não consegui abrir o meu computador para o pedido {number}: ele está fora do"
-            " ar. Tento de novo daqui a pouco."
-        )
+        return _say(text)
 
     def _plain_opening(self, ticket: Mapping[str, Any]) -> str:
         """A abertura sem o briefing: a memória, se ligada, e o pedido."""

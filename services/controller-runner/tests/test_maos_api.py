@@ -11,6 +11,7 @@ from campsverso_ports import (
     HandsJob,
     HandsLimits,
     HandsStep,
+    ModelCallError,
     ModelCapabilities,
     ModelRequest,
     ModelResponse,
@@ -22,7 +23,7 @@ from campsverso_ports import (
 
 
 class Scripted:
-    def __init__(self, *answers: Sequence[Mapping[str, Any]]) -> None:
+    def __init__(self, *answers: Sequence[Mapping[str, Any]] | ModelCallError) -> None:
         self.answers = list(answers)
         self.requests: list[ModelRequest] = []
 
@@ -39,6 +40,8 @@ class Scripted:
     async def complete(self, request: ModelRequest) -> ModelResponse:
         self.requests.append(request)
         answer = self.answers.pop(0)
+        if isinstance(answer, ModelCallError):
+            raise answer
         return ModelResponse(
             content=[dict(b) for b in answer],
             stop_reason="tool_use",
@@ -131,3 +134,14 @@ async def test_o_relogio_da_sessao_vale_no_nosso_harness() -> None:
     result = await _hands(port).run(cast(Workspace, None), _job(max_seconds=0), World())
     assert (result.done, result.reason, result.turns) == (False, "limite de tempo", 0)
     assert port.requests == []
+
+
+async def test_as_falhas_do_provedor_viram_a_interrupcao_e_as_outras_nao() -> None:
+    """O M32: a sessão que acaba nas falhas do modelo leva o tipo da última, quando ela é do
+    provedor (repetível); a chave recusada é do nosso lado, e não é interrupção."""
+    down = Scripted(*(ModelCallError("rate_limit", "429") for _ in range(3)))
+    result = await _hands(down).run(cast(Workspace, None), _job(), World())
+    assert (result.reason, result.outage) == ("falhas do modelo", "rate_limit")
+    refused = Scripted(*(ModelCallError("auth", "sem crédito") for _ in range(3)))
+    result = await _hands(refused).run(cast(Workspace, None), _job(), World())
+    assert (result.reason, result.outage) == ("falhas do modelo", None)

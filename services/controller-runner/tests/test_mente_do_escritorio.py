@@ -1520,3 +1520,28 @@ async def test_o_fechamento_recusado_volta_so_com_o_essencial(repo: Path, tmp_pa
     assert bare["params"] == {"target": "pedido-001", "session": 1, "ending": "pronto"}
     deliver = await _decide(mind, _closing(_snapshot(), bare))
     assert deliver["action"] == "deliver"
+
+
+async def test_o_provedor_fora_do_ar_e_uma_interrupcao_e_o_dev_diz_uma_vez(
+    repo: Path, tmp_path: Path
+) -> None:
+    port = Scripted(*(ModelCallError("server", "529") for _ in range(6)))
+    telemetry = MemoryTelemetry()
+    mind, _, _ = _mind(port, repo, tmp_path, background=False, telemetry=telemetry)
+    close = await _decide(mind, _snapshot())
+    params = close["params"]
+    assert (params["ending"], params["reason"]) == ("interrupcao", "o provedor fora do ar: server")
+    assert params["note"]["mechanical"] is True
+    closed = _closing(_snapshot(), close)
+    said = await _decide(mind, closed)
+    assert said["params"]["text"] == (
+        "Parei o pedido 1: o modelo não respondeu (o servidor do provedor)."
+        " Tento de novo daqui a pouco."
+    )
+    assert mind.failed == set()
+    assert "mind.provider_outage" in telemetry.events("warning")
+    assert (await _decide(mind, _later_minute(closed, 1)))["action"] == "open_session"
+    again = await _decide(mind, _opened(_later_minute(_snapshot(), 1), 2, interrupcoes=1))
+    assert again["params"]["ending"] == "interrupcao"
+    quiet = await _decide(mind, _closing(_opened(_snapshot(), 2, interrupcoes=1), again))
+    assert quiet["action"] == "work"  # a segunda interrupção seguida só espera

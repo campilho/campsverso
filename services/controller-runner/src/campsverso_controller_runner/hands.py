@@ -298,4 +298,6 @@ class ApiHands:
         )
         result = await session.run(job.opening, execute, stop)
         reason = "limite de tempo" if late and not result.done else result.reason
-        return HandsResult(result.done, summary, result.steps, steps, reason, None, tests)
+        return HandsResult(
+            result.done, summary, result.steps, steps, reason, None, tests, result.outage
+        )

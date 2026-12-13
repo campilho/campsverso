@@ -260,3 +260,59 @@ async def test_com_a_ferramenta_permitida_a_porta_deixa_passar_e_nao_para() -> N
         responses = [await _post(gate, body), await _post(gate, body)]
     assert [r.status_code for r in responses] == [200, 200]
     assert gate.network_reason() is None
+
+
+# ---------------------------------------------------------------- o provedor fora do ar (o M32)
+
+
+def _down(*answers: int | type[Exception]) -> httpx2.MockTransport:
+    """Um provedor que responde, na ordem, com estes estados ou estas exceções; depois, 200."""
+    queue = list(answers)
+    ok = json.dumps(
+        {
+            "id": "msg_1",
+            "type": "message",
+            "role": "assistant",
+            "model": "claude-opus-5-5",
+            "content": [{"type": "text", "text": "voltei"}],
+            "stop_reason": "end_turn",
+            "usage": dict(USAGE),
+        }
+    )
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        answer = queue.pop(0) if queue else 200
+        if isinstance(answer, type):
+            raise answer("o provedor sumiu")
+        body = ok if answer == 200 else '{"type":"error","error":{"type":"overloaded_error"}}'
+        return httpx2.Response(answer, content=body, headers={"content-type": "application/json"})
+
+    return httpx2.MockTransport(handle)
+
+
+@pytest.mark.parametrize("stream", [False, True], ids=["inteira", "streaming"])
+async def test_a_porta_guarda_a_falha_do_provedor_ate_a_proxima_resposta(stream: bool) -> None:
+    meter = Meter()
+    gate = HandsGate(
+        meter,
+        api_key=KEY,
+        harness="claude_code",
+        avatar_id="camps",
+        ticket_id="pedido-7",
+        transport=_down(429, 529, httpx2.ConnectError, httpx2.ReadTimeout),
+        upstream="http://modelo-falso",
+    )
+    seen: list[tuple[int, str | None]] = []
+    # O 200 em streaming pede uma corrente de verdade, que o transporte falso não tem: o caso
+    # inteiro mostra a volta.
+    async with gate:
+        for _ in range(4 if stream else 5):
+            response = await _post(gate, _body(stream=stream))
+            seen.append((response.status_code, gate.outage))
+    assert seen == [
+        (429, "rate_limit"),
+        (529, "server"),
+        (502, "connection"),  # o harness vê um erro de servidor e repete, como de costume
+        (504, "timeout"),
+        *([] if stream else [(200, None)]),  # o provedor voltou: a interrupção acabou
+    ]
