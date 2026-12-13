@@ -32,6 +32,18 @@ O usuário aprovou o plano em 13/dez, com as 13 decisões como recomendadas. Na 
 12. **O teto do M32 é de US$ 15,** cada etapa paga com o ok do usuário.
 13. **O registro nesta ADR.**
 14. **O cancelar vem na parte 1:** o gerente arquiva um pedido em "fazendo". O kernel aceita, a sessão em voo daquele pedido para no próximo passo, e a entrega que chegar depois é recusada. O "Pausar a sessão" da parte 3 é outro freio: ele guarda o pedido, com a nota, e o arquivar o tira do quadro.
+15. **Como a parte 2 ficou (13/dez).**
+    - As ações da decisão 2 se chamam `open_session` e `close_session`: os ids ficam em inglês, como os das outras ações.
+    - O fechamento é uma ação própria (1 s, sem interrupção). A entrega, a mão ou a fala só saem depois de a foto mostrar a sessão fechada.
+    - Os jeitos de terminar são cinco: `pronto`, `mao`, `pausa`, `interrupcao` e `falha`.
+      - A `pausa` é o `pausar` do dev, com a nota dele, ou um teto da sessão, com a nota mecânica que a mente escreve: o motivo, os arquivos do diff, os últimos testes e o resumo das mãos.
+      - A `interrupcao` é o que vem de fora: o computador do dev fora do ar, o provedor do modelo fora do ar (o 429, o 5xx, a conexão e o tempo, vistos pela porta das mãos ou pela sessão do nosso harness), o teto de gasto do pedido, a mente desligada e a sessão que ficou aberta quando a mente reiniciou.
+    - A interrupção não conta como falha nem zera as falhas seguidas.
+    - As esperas ficam assim:
+      - depois de uma falha, 10, 30 e 60 minutos do mundo, e na quarta falha seguida o dev para e diz;
+      - depois de uma interrupção, 1, 2, 5, 10 e 30 minutos, e daí a cada 30, com uma fala só, na primeira.
+    - As contagens (as sessões, as falhas e as interrupções seguidas, o bloqueio) ficam no pedido, no kernel. A mente guarda só a hora de cada espera, que recomeça depois de um reinício.
+    - Um fechamento recusado pelo kernel volta só com o essencial (o pedido, a sessão e o jeito), para não se repetir para sempre.
 
 ## Consequências
 
