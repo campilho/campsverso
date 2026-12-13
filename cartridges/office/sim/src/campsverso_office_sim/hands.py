@@ -40,7 +40,15 @@ from campsverso_cartridge_api import (
     WorldOps,
     WorldView,
 )
-from campsverso_office_sim.actions import HAND_OPEN, OfficeAction, doing, manager, text, ticket
+from campsverso_office_sim.actions import (
+    HAND_OPEN,
+    HAND_OPEN_STATE,
+    OfficeAction,
+    doing,
+    manager,
+    text,
+    ticket,
+)
 from campsverso_office_sim.config import DEV, HAND, MANAGER, at_lunch, section, ticks_of_minutes
 from campsverso_office_sim.limits import limited
 from campsverso_office_sim.systems import OfficeSystem
@@ -53,7 +61,8 @@ ANSWER = "campsverso.cmd.office.hand.answer.v1"
 NOTE = "campsverso.cmd.office.phone.note.v1"
 NOTED = "campsverso.office.phone.noted.v1"
 # Os estados da mão, no atributo `estado`.
-OPEN, ANSWERED_STATE, EXPIRED_STATE = "aberta", "respondida", "vencida"
+# A mão de um pedido arquivado em andamento fica "cancelada" (`HAND_CANCELLED`, em actions.py).
+OPEN, ANSWERED_STATE, EXPIRED_STATE = HAND_OPEN_STATE, "respondida", "vencida"
 SEP = "\n"  # as opções num atributo só: os atributos são escalares
 _NOTE = "anote no pedido e siga"  # o que a mente lê na recusa pela cota (o plano do M29, §4)
 

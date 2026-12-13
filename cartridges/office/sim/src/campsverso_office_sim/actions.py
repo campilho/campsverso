@@ -56,6 +56,8 @@ from campsverso_office_sim.systems import (
 TODO, DOING, DELIVERED, ACCEPTED = "a_fazer", "fazendo", "entregue", "aceito"
 # O pedido arquivado pelo gerente (a emenda da ADR-0093 de 28/nov): fora do quadro vivo, sem dev.
 ARCHIVED = "arquivado"
+# A mão aberta e a mão de um pedido arquivado em andamento (o cancelar, ADR-0103, decisão 14).
+HAND_OPEN_STATE, HAND_CANCELLED = "aberta", "cancelada"
 SIZES = ("P", "M", "G")
 
 
@@ -678,11 +680,13 @@ class ReturnTicket(OfficeAction):
 
 @dataclass(frozen=True)
 class ArchiveTicket(OfficeAction):
-    """O gerente arquiva um pedido "a fazer" ou "entregue" (a emenda da ADR-0093 de 28/nov): ele
-    sai do quadro vivo sem voltar a nenhum dev. É a saída da entrega que perdeu num "Para todos",
-    e do pedido que ninguém deve fazer. Um pedido "fazendo" não se arquiva: as mãos do dev estão
-    numa sessão. O motivo é opcional; o PR aberto fica marcado como fechado aqui, e o publicador o
-    fecha no GitHub, com um comentário, sem que o fechamento devolva o pedido."""
+    """O gerente arquiva um pedido "a fazer", "fazendo" ou "entregue" (a emenda da ADR-0093 de
+    28/nov): ele sai do quadro vivo sem voltar a nenhum dev. É a saída da entrega que perdeu num
+    "Para todos", e do pedido que ninguém deve fazer. Desde o M32, também o cancelar (ADR-0103,
+    decisão 14): o pedido em "fazendo" se arquiva, a sessão das mãos para no próximo passo, a
+    entrega que chegar depois é recusada (`no_ticket`), e a mão aberta nele é cancelada. O motivo
+    é opcional; o PR aberto fica marcado como fechado aqui, e o publicador o fecha no GitHub, com
+    um comentário, sem que o fechamento devolva o pedido."""
 
     name: str = "archive_ticket"
     role: ClassVar[str] = MANAGER
@@ -692,10 +696,9 @@ class ArchiveTicket(OfficeAction):
         if isinstance(found, Rejection):
             return found
         state = found.attributes.get("estado")
-        if state not in (TODO, DELIVERED):
+        if state not in (TODO, DOING, DELIVERED):
             number = found.attributes["numero"]
             words = {
-                DOING: "está em andamento",
                 ACCEPTED: "já foi aceito",
                 ARCHIVED: "já foi arquivado",
             }
@@ -734,6 +737,13 @@ class ArchiveTicket(OfficeAction):
             # pedido arquivado não volta a "a fazer".
             visible["pr_estado"] = "fechado"
             archived["pull_request"] = int(cast(int, found.attributes["pr"]))
+        hand = found.attributes.get("mao")
+        if hand is not None:  # a pergunta do pedido cancelado não espera mais resposta
+            visible["mao"] = None
+            if ctx.view.entity(str(hand)).attributes.get("estado") == HAND_OPEN_STATE:
+                ops.set_attributes(
+                    str(hand), visible={"estado": HAND_CANCELLED}, hidden={"restam": 0}
+                )
         ops.set_attributes(found.entity_id, visible=visible)
         ops.emit("campsverso.office.ticket.archived.v1", archived)
 

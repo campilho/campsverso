@@ -427,10 +427,11 @@ export class OfficePanel {
           button("Arquivar", () => { this.actions.archive(ticket.id, comment.value.trim()); }),
         ),
       );
-    } else if (manager && ticket.state === "a_fazer" && !underway) {
-      // Arquivar o pedido que ninguém deve fazer: ele sai do quadro vivo sem ir a um dev.
+    } else if (manager && (ticket.state === "a_fazer" || ticket.state === "fazendo") && !underway) {
+      // Arquivar o pedido que ninguém deve fazer: ele sai do quadro vivo sem ir a um dev. Em
+      // andamento, é o cancelar (ADR-0103, decisão 14): o dev para no próximo passo e não entrega.
       const why = el("input");
-      why.placeholder = "Por que arquivar (opcional)";
+      why.placeholder = ticket.state === "fazendo" ? "Por que cancelar (opcional): o dev para" : "Por que arquivar (opcional)";
       why.maxLength = COMMENT_MAX;
       why.addEventListener("keydown", (event) => { event.stopPropagation(); });
       details.append(el("div", { className: "row" }, why, button("Arquivar", () => { this.actions.archive(ticket.id, why.value.trim()); })));

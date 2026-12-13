@@ -226,13 +226,30 @@ def test_o_a_fazer_se_arquiva_sem_motivo_e_nenhum_dev_o_pega() -> None:
     )
 
 
-def test_o_pedido_em_andamento_nao_se_arquiva() -> None:
+def test_o_pedido_em_andamento_se_arquiva_e_a_entrega_depois_e_recusada() -> None:
+    """O cancelar (ADR-0103, decisão 14): em 12/dez, um pedido escrito errado ficou com o dev em
+    "fazendo" sem jeito de parar. Arquivado, a mão aberta nele é cancelada, e nem a entrega nem a
+    resposta da mão passam depois."""
     core = _written()
     _act(core, "tiago", "move", {"near": "quadro"}, DEV)
     _act(core, "tiago", "take_ticket", {}, DEV)
+    question = {"target": "pedido-001", "question": "Qual robô?", "options": ["um", "outro"]}
+    _act(core, "tiago", "raise_hand", question, DEV)
     core.drain()
-    rejected = _only(_archive(core), "action.rejected")
-    assert (rejected[0]["reason"], rejected[0]["detail"]) == (
-        "wrong_state",
-        "o pedido 1 está em andamento",
+    why = "O texto do pedido saiu errado."
+    (archived,) = _only(_archive(core, comment=why), "office.ticket.archived")
+    assert archived == {"ticket_id": "pedido-001", "number": 1, "by": "gerente", "comment": why}
+    attributes = core.world.entity_map["pedido-001"].attributes
+    assert (attributes["estado"], attributes["mao"], attributes["dono"]) == (
+        "arquivado",
+        None,
+        "tiago",
     )
+    assert core.world.entity_map["mao-001"].attributes["estado"] == "cancelada"
+    _act(core, "tiago", "move", {"target": {"x": 4, "y": 5}}, DEV)  # a mesa
+    _act(core, "tiago", "deliver", {}, DEV)
+    late = _only(core.drain(), "action.rejected")
+    assert late[0]["reason"] == "no_ticket"
+    _act(core, "gerente", "answer_hand", {"target": "mao-001", "option": 1}, HUMAN["id"])
+    answer = _only(core.drain(), "action.rejected")
+    assert answer[0]["detail"] == "a mão do pedido 1 já foi cancelada"

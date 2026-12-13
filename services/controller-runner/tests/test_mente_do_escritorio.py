@@ -520,6 +520,32 @@ async def test_o_teto_de_um_pedido_para_so_a_sessao_dele(repo: Path, tmp_path: P
     assert proposed[-1]["params"]["patch"]["files"] == ["tools/b.py"]
 
 
+async def test_o_pedido_arquivado_no_meio_para_a_sessao_sem_entrega(
+    repo: Path, tmp_path: Path
+) -> None:
+    """O cancelar (ADR-0103, decisão 14): o gerente arquiva o pedido em "fazendo", a sessão para
+    no próximo passo, o dev diz, e o pedido não volta à oficina."""
+    port = Scripted(
+        [_use("escrever", path="tools/a.py", content="A = 1\n")],
+        [_use("pronto", resumo="Escrevi o a.")],
+    )
+    mind, proposed, steps = _mind(port, repo, tmp_path)
+    await mind.decide(_snapshot())
+    mind.observe(_snapshot(estado="arquivado"))  # o gerente arquivou antes do primeiro passo
+    await _finish(mind)
+    assert proposed == [
+        {
+            "action": "say",
+            "params": {"text": "O pedido 1 foi arquivado: parei o trabalho nele."},
+            "intent": "avisar sobre o pedido",
+        }
+    ]
+    assert "pronto" not in steps
+    assert mind.failed == set()
+    await mind.decide(_snapshot(estado="arquivado"))
+    assert mind.sessions == 1
+
+
 class _Delivering:
     """A rotina no fim do tempo simulado do pedido: propõe a entrega sem patch."""
 

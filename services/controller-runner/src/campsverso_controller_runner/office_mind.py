@@ -421,9 +421,16 @@ class OfficeMind:
         self._update_off()
 
     def _must_stop(self, ticket_id: str) -> bool:
-        """Se a sessão do pedido para no próximo passo: a mente desligou ou está saindo, ou o
-        pedido bateu no teto dele."""
-        return self._stop or ticket_id in self._exceeded
+        """Se a sessão do pedido para no próximo passo: a mente desligou ou está saindo, o pedido
+        bateu no teto dele, ou o gerente o arquivou (o cancelar, ADR-0103, decisão 14)."""
+        return self._stop or ticket_id in self._exceeded or self._archived(ticket_id)
+
+    def _archived(self, ticket_id: str) -> bool:
+        """Se o pedido está arquivado na última foto."""
+        entities = cast(Sequence[Mapping[str, Any]], (self._view or {}).get("entities") or ())
+        found = next((e for e in entities if e.get("entity_id") == ticket_id), None)
+        attributes = cast(Mapping[str, Any], (found or {}).get("attributes") or {})
+        return attributes.get("estado") == "arquivado"
 
     def _update_off(self) -> None:
         silent = (
@@ -691,6 +698,11 @@ class OfficeMind:
             self._warn("mind.session_failed", ticket=ticket_id, error=repr(error))
             outcome = _say(f"Não consegui trabalhar no pedido {number}: a oficina falhou.")
         self._computer_down.pop(ticket_id, None)
+        if self._archived(ticket_id):  # cancelado no meio: nada a entregar nem a tentar de novo
+            outcome = _say(f"O pedido {number} foi arquivado: parei o trabalho nele.")
+            self._remember_session(ticket_id, number, outcome, steps, tests, harness, model, cost)
+            self._retry.pop(ticket_id, None)
+            return dict(outcome)
         self._remember_session(ticket_id, number, outcome, steps, tests, harness, model, cost)
         if outcome.get("action") not in ("deliver", "raise_hand"):
             self._fail(ticket_id)

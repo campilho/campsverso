@@ -605,9 +605,9 @@ export class Clipboard {
       this.actions.archive(ticket.id, this.comment.value.trim());
       this.close();
     });
-    if (ctx.manager && (ticket.state === "entregue" || ticket.state === "a_fazer") && underway) {
+    if (ctx.manager && (ticket.state === "entregue" || ticket.state === "a_fazer" || ticket.state === "fazendo") && underway) {
       bar.push(el("span", { className: "retro-clip-note" }, "O gerente está indo ao quadro."));
-    } else if (ctx.manager && ticket.state === "a_fazer") {
+    } else if (ctx.manager && (ticket.state === "a_fazer" || ticket.state === "fazendo")) {
       paper.push(
         el(
           "div",
@@ -617,6 +617,10 @@ export class Clipboard {
         ),
       );
       bar.push(archive);
+      // O cancelar (ADR-0103, decisão 14): em andamento, o dev para no próximo passo e não entrega.
+      if (ticket.state === "fazendo") {
+        bar.push(el("span", { className: "retro-clip-note" }, "O dev para no próximo passo e não entrega."));
+      }
     } else if (ctx.manager && ticket.state === "entregue") {
       // A devolução maior (ADR-0092): o "O que falta" no papel, do tamanho do pedido. A volta pode
       // trocar quem programa (ADR-0093, decisão 12): sem escolha, o sistema de antes.
