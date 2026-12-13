@@ -292,7 +292,7 @@ class OfficeMind:
         session_instructions: str,
         chat_instructions: str,
         effort: Effort | None = "medium",
-        max_steps: int = 60,
+        max_steps: int = HandsLimits().max_turns,
         telemetry: Telemetry | None = None,
         memory: Memory | None = None,
         background: bool = True,
@@ -331,6 +331,7 @@ class OfficeMind:
                 robot_tool=mind.robot_tool,
                 note_tool=self._note,
                 hand_tool=mind.hand_tool,
+                pause_tool=mind.pause_tool,
             ),
             **dict(hands or {}),
         }
@@ -661,9 +662,8 @@ class OfficeMind:
                 model=model,
                 avatar_id=self._avatar,
                 effort=self._effort,
-                # O nosso harness segue com os passos dele; as de fora, com os tetos da sessão
-                # (ADR-0089, decisão 8).
-                limits=HandsLimits(max_turns=self._max_steps) if harness == API else HandsLimits(),
+                # Os mesmos tetos para todas as mãos (o M32, §1): as voltas, o custo e o relógio.
+                limits=HandsLimits(max_turns=self._max_steps),
             )
             await self._workshop.computer("trabalhando", running=harness, ticket_id=ticket_id)
             try:

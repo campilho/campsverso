@@ -1,14 +1,15 @@
 """As mãos do dev, do lado do controlador (ADR-0089).
 
 - **`OfficeHandsWorld`** é o que o escritório oferece a qualquer mão, num pedido: os robôs da
-  bancada (que animam na tela pelos fatos da oficina), a memória do dev, a mão levantada (o M29) e
-  o sinal de parar.
+  bancada (que animam na tela pelos fatos da oficina), a memória do dev, a mão levantada (o M29), a
+  pausa com a nota de passagem (o M32) e o sinal de parar.
 - **`ApiHands`** é o nosso harness atrás da porta das mãos: a `WorkSession` da mente, com as oito
   ferramentas da oficina pela porta de modelo. É o que o M24 e o M25 fizeram, só mudado de lugar: os
   passos, os textos e as chamadas ao modelo são os mesmos, e a fita do escritório continua valendo.
 """
 
 import json
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, cast
@@ -19,6 +20,7 @@ from campsverso_ports import (
     HAND_OPTION_MAX,
     HAND_OPTIONS_MAX,
     HAND_TEXT_MAX,
+    Handoff,
     HandsJob,
     HandsResult,
     HandsStep,
@@ -27,6 +29,7 @@ from campsverso_ports import (
     Robot,
     ToolResult,
     Workspace,
+    handoff,
 )
 
 NOTED = "anotado: você vai rever isso de manhã"
@@ -36,6 +39,11 @@ RAISED = (
     " fica como está, e a resposta abre a próxima sessão."
 )
 IGNORED_AFTER_HAND = "Ignorada: a mão está levantada, e a sessão acaba aqui."
+PAUSED = (
+    "sessão pausada: a nota fica no pedido. Termine agora, sem mudar mais nada; a próxima sessão"
+    " deste pedido começa por esta nota."
+)
+IGNORED_AFTER_PAUSE = "Ignorada: a sessão está pausada e acaba aqui."
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,6 +130,7 @@ class OfficeHandsWorld:
         self._harness = harness
         self._model = model
         self.raised: RaisedHand | None = None
+        self.paused: Handoff | None = None
 
     @property
     def robots(self) -> Sequence[Robot]:
@@ -147,24 +156,36 @@ class OfficeHandsWorld:
     async def raise_hand(self, question: str, options: Sequence[str], fallback: str) -> ToolResult:
         if self.raised is not None:
             return ToolResult(False, "a sua mão já está levantada: termine a sessão", "mão: já")
+        if self.paused is not None:
+            return ToolResult(False, "a sessão já está pausada: termine", "mão: depois da pausa")
         hand = raised_hand(question, options, fallback)
         if isinstance(hand, str):
             return ToolResult(False, f"a mão não subiu: {hand}", f"mão: {hand}")
         self.raised = hand
         return ToolResult(True, RAISED, "mão levantada")
 
+    async def pause(self, note: Handoff) -> ToolResult:
+        """A pausa com a nota de passagem (o M32): a sessão para, e a mente a fecha com a nota."""
+        if self.raised is not None:
+            return ToolResult(False, "a sua mão já está levantada: termine a sessão", "pausa: mão")
+        if self.paused is not None:
+            return ToolResult(False, "a sessão já está pausada: termine", "pausa: já")
+        self.paused = note
+        return ToolResult(True, PAUSED, "sessão pausada")
+
     async def step(self, step: HandsStep) -> None:
         await self._workshop.shown(self._space, step, harness=self._harness, model=self._model)
 
     def should_stop(self) -> bool:
-        """O sinal de parar da mente, ou a mão levantada: o dev não trabalha mais no pedido até a
-        resposta."""
-        return self.raised is not None or self._should_stop()
+        """O sinal de parar da mente, a mão levantada ou a pausa: o dev não trabalha mais no pedido
+        nesta sessão."""
+        return self.raised is not None or self.paused is not None or self._should_stop()
 
 
 class ApiHands:
     """O nosso harness: a sessão da mente pela porta de modelo, com as ferramentas da oficina, a da
-    bancada (quando há robôs) e a de anotar (quando há memória)."""
+    bancada (quando há robôs), a de anotar (quando há memória), a mão e a pausa. Os tetos são os
+    das outras mãos (o M32): as voltas e o relógio aqui; o custo, pela guarda, no mundo."""
 
     def __init__(
         self,
@@ -175,13 +196,16 @@ class ApiHands:
         robot_tool: Mapping[str, Any] | None,
         note_tool: str | None,
         hand_tool: Mapping[str, Any] | None = None,
+        pause_tool: Mapping[str, Any] | None = None,
     ) -> None:
         self._port = port
         self._workshop = workshop
-        self._tools = [dict(t) for t in tools] + ([] if hand_tool is None else [dict(hand_tool)])
+        extra = [dict(t) for t in (hand_tool, pause_tool) if t is not None]
+        self._tools = [dict(t) for t in tools] + extra
         self._robot_tool = robot_tool
         self._note = note_tool
         self._hand = None if hand_tool is None else str(hand_tool["name"])
+        self._pause = None if pause_tool is None else str(pause_tool["name"])
 
     @property
     def harness(self) -> str:
@@ -196,12 +220,21 @@ class ApiHands:
         summary = ""
         tests = ""
         steps = 0
-        raised = False
+        raised = paused = False
+        started = time.monotonic()
+        late = False
+
+        def stop() -> bool:
+            nonlocal late
+            late = late or time.monotonic() - started > job.limits.max_seconds
+            return raised or paused or late or world.should_stop()
 
         async def execute(tool: str, args: Mapping[str, Any]) -> StepOutcome:
-            nonlocal summary, tests, steps, raised
+            nonlocal summary, tests, steps, raised, paused
             if raised:  # depois da mão, nada mais roda: o espaço fica como está até a resposta
                 return StepOutcome(IGNORED_AFTER_HAND, False)
+            if paused:
+                return StepOutcome(IGNORED_AFTER_PAUSE, False)
             steps += 1
             if bench is not None and tool == bench["name"]:
                 result = await world.robot(
@@ -225,6 +258,18 @@ class ApiHands:
                 # A mão levantada para a sessão antes do próximo passo, pelo `should_stop` do
                 # mundo (a razão é "parada", e não o pronto); a recusa volta ao modelo, que segue.
                 raised = result.ok
+                return StepOutcome(result.text, result.ok)
+            if tool == self._pause:
+                note = handoff(
+                    str(args.get("feito") or ""),
+                    str(args.get("falta") or ""),
+                    str(args.get("proximo") or ""),
+                    str(args.get("tentado") or ""),
+                )
+                if isinstance(note, str):
+                    return StepOutcome(f"a sessão não pausou: {note}", False)
+                result = await world.pause(note)
+                paused = result.ok
                 return StepOutcome(result.text, result.ok)
             # O que o modelo escreveu antes da ferramenta (ADR-0093, decisão 12).
             note = session.said
@@ -251,5 +296,6 @@ class ApiHands:
             max_steps=job.limits.max_turns,
             effort=job.effort,
         )
-        result = await session.run(job.opening, execute, lambda: raised or world.should_stop())
-        return HandsResult(result.done, summary, result.steps, steps, result.reason, None, tests)
+        result = await session.run(job.opening, execute, stop)
+        reason = "limite de tempo" if late and not result.done else result.reason
+        return HandsResult(result.done, summary, result.steps, steps, reason, None, tests)

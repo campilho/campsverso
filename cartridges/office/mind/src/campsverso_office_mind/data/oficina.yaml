@@ -103,3 +103,22 @@ hand_tool:
         description: "De duas a quatro respostas curtas, que viram botões; [] para texto."
       se_ninguem_responder: { type: string, maxLength: 1000, description: "O que você fará se a mão vencer sem resposta." }
     required: [pergunta]
+
+# A pausa com a nota de passagem (o plano do M32, §1; ADR-0103): a mesma ferramenta que as mãos de
+# fora recebem pelo MCP (libs/adapters/.../hands_world_tools.py). A sessão para depois dela, a mente
+# fecha a sessão no kernel com a nota, e a próxima sessão do pedido abre lendo a nota.
+pause_tool:
+  name: pausar
+  description: >-
+    Pausa a sessão com a nota de passagem: o que você fez, o que falta, o próximo passo e o que
+    tentou e não deu. A sessão termina logo depois, com o espaço como está, e a próxima sessão deste
+    pedido começa lendo a nota. Use perto dos tetos da sessão (as voltas, o custo e o tempo) ou num
+    ponto bom de parar, quando o pedido é grande para uma sessão só.
+  input_schema:
+    type: object
+    properties:
+      feito: { type: string, maxLength: 600, description: "O que você fez nesta sessão, com os arquivos." }
+      falta: { type: string, maxLength: 600, description: "O que falta." }
+      proximo: { type: string, maxLength: 600, description: "O próximo passo, concreto: o que fazer primeiro na próxima sessão." }
+      tentado: { type: string, maxLength: 600, description: "O que você tentou e não deu, para não repetir." }
+    required: [feito, proximo]

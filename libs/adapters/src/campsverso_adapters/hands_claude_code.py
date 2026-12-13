@@ -60,6 +60,7 @@ from campsverso_adapters.hands_gate import ANTHROPIC, HandsGate, Tape, network_w
 from campsverso_adapters.hands_world_tools import (
     HAND,
     NOTE,
+    PAUSE,
     ROBOT,
     SERVER,
     WorldTool,
@@ -82,7 +83,7 @@ HARNESS = "claude_code"
 # As ferramentas do Claude Code na oficina (ADR-0089, decisão 5). A web, os subagentes e os MCPs
 # de fora ficam de fora.
 TOOLS = ("Read", "Write", "Edit", "Glob", "Grep", "TodoWrite", "Bash")
-WORLD_TOOLS = tuple(f"mcp__{SERVER}__{name}" for name in (ROBOT, NOTE, HAND))
+WORLD_TOOLS = tuple(f"mcp__{SERVER}__{name}" for name in (ROBOT, NOTE, HAND, PAUSE))
 PATH_KEYS = ("file_path", "path", "notebook_path")
 # O que o `Bash` não roda na oficina: a rede (que o sandbox já corta, mas a recusa explica), o git
 # que fala com fora, e os alvos do `make` que chamam a API ou sobem o mundo.
@@ -250,6 +251,8 @@ def step_of(
         what = f"robô {given.get('nome', '')}"
     elif short == HAND:
         what = _first_line(str(given.get("pergunta") or ""))
+    elif short == PAUSE:
+        what = _first_line(str(given.get("proximo") or ""))
     elif path is not None:
         what = path
     else:

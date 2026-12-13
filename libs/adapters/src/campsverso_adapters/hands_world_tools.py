@@ -1,5 +1,6 @@
 """As ferramentas do mundo que as mãos de fora oferecem ao modelo (ADR-0089; ADR-0093, decisão 18):
-chamar um robô da bancada, anotar na memória do dev e levantar a mão ao gerente (o M29). A
+chamar um robô da bancada, anotar na memória do dev, levantar a mão ao gerente (o M29) e pausar a
+sessão com a nota de passagem (o M32, ADR-0103). A
 definição fica aqui, uma só para todas as mãos. O Claude Code as recebe por um servidor MCP no
 processo, pelo SDK; o Codex (e o Antigravity, no M28), pelo `/mcp` da porta das mãos, o único
 endereço que o cercado deixa alcançar.
@@ -17,14 +18,17 @@ from campsverso_ports import (
     HAND_OPTION_MAX,
     HAND_OPTIONS_MAX,
     HAND_TEXT_MAX,
+    HANDOFF_MAX,
     HandsWorld,
     ToolResult,
+    handoff,
 )
 
 ROBOT = "chamar_robo"
 NOTE = "anotar"
 HAND = "levantar_mao"
-NAMES = (ROBOT, NOTE, HAND)
+PAUSE = "pausar"
+NAMES = (ROBOT, NOTE, HAND, PAUSE)
 # O nome do servidor, o mesmo em todas as mãos: o modelo vê `mcp__oficina__chamar_robo`.
 SERVER = "oficina"
 PROTOCOL = "2025-06-18"
@@ -66,6 +70,7 @@ def world_tools(world: HandsWorld) -> list[WorldTool]:
             {"type": "object", "properties": {"texto": {"type": "string"}}, "required": ["texto"]},
         ),
         WorldTool(HAND, HAND_DESCRIPTION, HAND_SCHEMA),
+        WorldTool(PAUSE, PAUSE_DESCRIPTION, PAUSE_SCHEMA),
     ]
 
 
@@ -100,6 +105,37 @@ HAND_SCHEMA: Mapping[str, Any] = {
 }
 
 
+# A nota de passagem (o plano do M32, §1): a mesma definição no nosso harness, pelo `oficina.yaml`.
+PAUSE_DESCRIPTION = (
+    "Pausa a sessão com a nota de passagem: o que você fez, o que falta, o próximo passo e o que"
+    " tentou e não deu. A sessão termina logo depois, com o espaço como está, e a próxima sessão"
+    " deste pedido começa lendo a nota. Use perto dos tetos da sessão (as voltas, o custo e o"
+    " tempo) ou num ponto bom de parar, quando o pedido é grande para uma sessão só."
+)
+PAUSE_SCHEMA: Mapping[str, Any] = {
+    "type": "object",
+    "properties": {
+        "feito": {
+            "type": "string",
+            "maxLength": HANDOFF_MAX,
+            "description": "O que você fez nesta sessão, com os arquivos.",
+        },
+        "falta": {"type": "string", "maxLength": HANDOFF_MAX, "description": "O que falta."},
+        "proximo": {
+            "type": "string",
+            "maxLength": HANDOFF_MAX,
+            "description": "O próximo passo, concreto: o que fazer primeiro na próxima sessão.",
+        },
+        "tentado": {
+            "type": "string",
+            "maxLength": HANDOFF_MAX,
+            "description": "O que você tentou e não deu, para não repetir.",
+        },
+    },
+    "required": ["feito", "proximo"],
+}
+
+
 def _texts(given: object) -> list[str]:
     if not isinstance(given, list):
         return []
@@ -120,6 +156,16 @@ async def call_world_tool(world: HandsWorld, name: str, args: Mapping[str, Any])
             _texts(args.get("opcoes")),
             str(args.get("se_ninguem_responder") or ""),
         )
+    if name == PAUSE:
+        note = handoff(
+            str(args.get("feito") or ""),
+            str(args.get("falta") or ""),
+            str(args.get("proximo") or ""),
+            str(args.get("tentado") or ""),
+        )
+        if isinstance(note, str):
+            return ToolResult(False, f"a sessão não pausou: {note}", f"pausa: {note}")
+        return await world.pause(note)
     return ToolResult(False, f"ferramenta desconhecida: {name}", f"{name}: desconhecida")
 
 

@@ -56,6 +56,31 @@ HAND_TEXT_MAX = 1000
 HAND_OPTIONS_MAX = 4
 HAND_OPTION_MAX = 60
 
+# A nota de passagem (o plano do M32, §1; ADR-0103): a ferramenta `pausar` termina a sessão com
+# quatro campos curtos, que o kernel guarda no pedido e a próxima sessão lê ao abrir.
+HANDOFF_MAX = 600
+
+
+@dataclass(frozen=True, slots=True)
+class Handoff:
+    """A nota de passagem: o que fiz, o que falta, o próximo passo e o que tentei e não deu."""
+
+    did: str = ""
+    left: str = ""
+    next: str = ""
+    tried: str = ""
+
+
+def handoff(did: str, left: str, next_step: str, tried: str) -> Handoff | str:
+    """A nota como o modelo a deu, conferida como o kernel confere; ou o motivo da recusa."""
+    fields = [" ".join(f.split()) for f in (did, left, next_step, tried)]
+    if not any(fields):
+        return "a nota veio vazia: diga ao menos o que fez e o próximo passo"
+    if any(len(f) > HANDOFF_MAX for f in fields):
+        return f"cada campo tem até {HANDOFF_MAX} caracteres"
+    return Handoff(*fields)
+
+
 # O texto do modelo entre os passos (ADR-0093, decisão 12): até 200 letras, numa linha.
 NOTE_MAX = 200
 
@@ -123,6 +148,11 @@ class HandsWorld(Protocol):
     async def raise_hand(self, question: str, options: Sequence[str], fallback: str) -> ToolResult:
         """Levanta a mão ao gerente (o M29): a sessão para depois disso, e a resposta abre a
         próxima. Uma por sessão; o kernel confere as cotas."""
+        ...
+
+    async def pause(self, note: Handoff) -> ToolResult:
+        """Pausa a sessão com a nota de passagem (o M32): a sessão para depois disso, e a próxima
+        abre com a nota. Uma por sessão."""
         ...
 
     async def step(self, step: HandsStep) -> None:

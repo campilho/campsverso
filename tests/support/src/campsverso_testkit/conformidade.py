@@ -70,6 +70,7 @@ from campsverso_ports import (
     CallMeter,
     Computer,
     Effort,
+    Handoff,
     Hands,
     HandsJob,
     HandsLimits,
@@ -553,6 +554,10 @@ class ProofWorld:
         return ToolResult(
             False, "na prova não há gerente: decida e diga no resumo", "mão: sem gerente"
         )
+
+    async def pause(self, note: Handoff) -> ToolResult:
+        # Na prova, a sessão é uma só (o M32): a pausa não vale, e o modelo segue até o fim.
+        return ToolResult(False, "na prova a sessão é uma só: termine o pedido", "pausa: não")
 
     async def step(self, step: HandsStep) -> None:
         self._result.trail.append(step.summary)

@@ -30,6 +30,7 @@ from campsverso_adapters.hands_antigravity import (
 )
 from campsverso_adapters.hands_fence import sandbox_profile
 from campsverso_ports import (
+    Handoff,
     HandsJob,
     HandsLimits,
     HandsStep,
@@ -127,6 +128,9 @@ class World:
 
     async def raise_hand(self, question: str, options: Sequence[str], fallback: str) -> ToolResult:
         return ToolResult(False, "sem gerente", "mão: sem gerente")
+
+    async def pause(self, note: Handoff) -> ToolResult:
+        return ToolResult(False, "sem pausa", "pausa: não")
 
     async def step(self, step: HandsStep) -> None:
         self.steps.append(step)
