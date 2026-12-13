@@ -344,7 +344,7 @@ $(AGY_DIR)/.pronto:
 # da internet, e é o único momento com rede do computador.
 IMAGEM_COMPUTADOR := campsverso-computador
 
-computador-imagem: ## a imagem do computador do dev (ADR-0096): o robô confere a receita, o gerador confere o Dockerfile e o docker build a constrói, com a etiqueta do hash da receita e a :atual; baixa da internet, fora do make check
+computador-imagem: ## a imagem do computador do dev (ADR-0096): o robô confere a receita, o gerador confere o Dockerfile e o docker build a constrói, com a etiqueta do hash da receita, dos downloads e das travas, e a :atual; baixa da internet, fora do make check
 	$(PY) python -m tools.robos.receita
 	$(PY) python -m tools.computador.imagem --check
 	@set -euo pipefail; tag=$$($(PY) python -m tools.computador.imagem --etiqueta); \

@@ -75,6 +75,9 @@ class Need:
     why: str
     light: bool = False
     image: str = ""  # docker: a imagem do computador do dev
+    # docker: a imagem das fontes desta versão (a receita, os downloads e as travas), que a do
+    # computador tem de ser (o plano do M32, §7); vazia nas versões de antes.
+    expected: str = ""
     docker: tuple[str, ...] = ("docker",)  # docker: o comando, com o --context se preciso
     path: str = ""  # file: o arquivo
 
@@ -92,6 +95,7 @@ def needs_of(answer: Mapping[str, Any]) -> list[Need]:
                 why=str(item.get("why") or ""),
                 light=bool(item.get("light", False)),
                 image=str(item.get("image") or ""),
+                expected=str(item.get("expected") or ""),
                 docker=tuple(str(x) for x in cast(list[Any], item.get("docker") or ["docker"])),
                 path=str(item.get("path") or ""),
             )
@@ -163,7 +167,8 @@ async def check_needs(needs: Sequence[Need], environ: Mapping[str, str], run: Ru
                 )
                 continue
             image = [*need.docker, "image", "inspect", "--format", "{{.Id}}", need.image]
-            if (await run(image, DOCKER_SECONDS))[0] != 0:
+            code, now = await run(image, DOCKER_SECONDS)
+            if code != 0:
                 found.append(
                     Missing(
                         "imagem",
@@ -173,6 +178,19 @@ async def check_needs(needs: Sequence[Need], environ: Mapping[str, str], run: Ru
                         light=need.light,
                     )
                 )
+            elif need.expected and need.expected != need.image:
+                wanted = [*need.docker, "image", "inspect", "--format", "{{.Id}}", need.expected]
+                code, then = await run(wanted, DOCKER_SECONDS)
+                if code != 0 or then.strip() != now.strip():
+                    found.append(
+                        Missing(
+                            "imagem",
+                            f"A imagem do computador dos devs não é a das travas desta versão "
+                            f"({need.expected}): rode o make computador-imagem.",
+                            "A imagem do computador dos devs voltou.",
+                            light=need.light,
+                        )
+                    )
     return found
 
 
@@ -627,6 +645,13 @@ class ProcessStacks:
             return await self._run_candidate(candidate, data, root, build)
         finally:
             shutil.rmtree(root, ignore_errors=True)
+
+    async def image(self, slot: Path) -> str | None:
+        """O que falta da imagem do computador da versão em `slot`, pela receita dela."""
+        root = self._home / "conferencia"
+        stack = self._stack(slot, None, root / "dados", root, "conferencia-imagem")
+        found = await stack.missing()
+        return next((m.text for m in found if m.name == "imagem"), None)
 
     def _stack(self, slot: Path, build: Build | None, data: Path, root: Path, label: str,
                scale: float | None = None) -> ProcessStack:  # fmt: skip

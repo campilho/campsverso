@@ -128,6 +128,7 @@ class Stacks:
     clock: Clock
     behavior: dict[str, str] = field(default_factory=dict[str, str])  # commit -> comportamento
     smoke_fails: dict[str, str] = field(default_factory=dict[str, str])
+    no_image: dict[str, str] = field(default_factory=dict[str, str])  # worktree -> o que falta
     started: list[Running] = field(default_factory=list[Running])
     machine: Machine = field(default_factory=Machine)
 
@@ -145,6 +146,9 @@ class Stacks:
 
     async def smoke(self, live: Path, candidate: Path, build: Build) -> str | None:
         return self.smoke_fails.get(build.commit)
+
+    async def image(self, slot: Path) -> str | None:
+        return self.no_image.get(slot.name)
 
 
 @dataclass
@@ -253,6 +257,29 @@ async def test_a_fumaca_que_falha_recusa_o_commit_e_nao_toca_no_escritorio(rig: 
     assert await supervisor.turn() == "em_dia"  # não tenta de novo o mesmo commit
     rig.releases.head = NEWER  # até chegar outro
     assert await supervisor.turn() == "trocou"
+
+
+async def test_a_troca_espera_a_imagem_da_versao_nova_sem_recusar_o_commit(rig: Rig) -> None:
+    """O plano do M32, §7: em 12/dez, a versão nova subiu com a imagem velha do computador. Sem a
+    imagem das travas novas, a troca espera, sem preparar de novo, e segue quando ela chega."""
+    supervisor = rig.supervisor()
+    await supervisor.boot()
+    live = rig.stacks.started[0]
+    rig.releases.head = NEW
+    rig.stacks.no_image["b"] = "falta a campsverso-computador:abc"
+    assert await supervisor.turn() == "imagem_falta"
+    assert await supervisor.turn() == "imagem_falta"
+    assert rig.releases.placed == [("a", OLD), ("b", NEW)]  # preparou uma vez só
+    assert rig.steps()[-2:] == ["candidata", "imagem_falta"]
+    ((key, text),) = live.alerts
+    assert key == "falta:imagem_nova"
+    assert text is not None
+    assert "falta a campsverso-computador:abc" in text
+    assert not live.stopped
+    del rig.stacks.no_image["b"]
+    assert await supervisor.turn() == "trocou"
+    assert live.alerts[-1] == ("falta:imagem_nova", None)
+    assert rig.steps()[-5:] == ["imagem_falta", "imagem_chegou", "fumaca_ok", "troca", "trocou"]
 
 
 async def test_a_versao_que_cai_depois_de_subir_volta_com_os_dados_de_antes(rig: Rig) -> None:

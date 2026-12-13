@@ -69,6 +69,9 @@ class Missing:
     engine: bool = False  # o motor do Docker não responde: o supervisor tenta ligá-lo uma vez
 
 
+# A chave do alerta da imagem da versão nova, à parte do "imagem" da versão no ar.
+IMAGE_ALERT = "falta:imagem_nova"
+
 # O CI de um commit no GitHub: "success", "failure", "pending", ou None sem verificação nenhuma.
 type CiCheck = Callable[[str], Awaitable[str | None]]
 
@@ -143,6 +146,11 @@ class Stacks(Protocol):
         """A versão nova numa cópia dos dados: None se passou, ou o motivo."""
         ...
 
+    async def image(self, slot: Path) -> str | None:
+        """O que falta da imagem do computador da versão em `slot`, já preparada (o plano do
+        M32, §7), ou None: a imagem das fontes dela existe e é a :atual."""
+        ...
+
 
 class Vault(Protocol):
     def backup(self, label: str) -> Path: ...
@@ -208,6 +216,9 @@ class Supervisor:
         self._recipe_noted = False  # a pilha nova já disse se usa a receita embutida
         self._ci = ci  # None: sem o portão do CI (o ensaio com um repositório local)
         self._ci_noted: tuple[str, str] | None = None  # o último aviso do CI, para não repetir
+        # A troca segurada pela imagem do computador (o plano do M32, §7): o commit preparado e a
+        # versão dele, à espera do make computador-imagem.
+        self._held: tuple[str, Build] | None = None
 
     def slot(self, name: str) -> Path:
         return self.home / name
@@ -437,19 +448,49 @@ class Supervisor:
         old, live, other = self.state.commit, self.state.live, self.state.other
         assert old is not None
         started = self._monotonic()
-        self.journal.write("candidata", commit=head, slot=other)
-        try:
-            await self._releases.place(self.slot(other), head)
-            await self._releases.prepare(self.slot(other))
-            build = await self._releases.build(head, old)
-        except Exception as error:
-            return self._reject(head, "preparar", str(error))
+        held = self._held if self._held is not None and self._held[0] == head else None
+        if held is None:
+            self.journal.write("candidata", commit=head, slot=other)
+            try:
+                await self._releases.place(self.slot(other), head)
+                await self._releases.prepare(self.slot(other))
+                build = await self._releases.build(head, old)
+            except Exception as error:
+                return self._reject(head, "preparar", str(error))
+        else:
+            build = held[1]
+        if (wait := await self._image_missing(head, build, other, held is not None)) is not None:
+            return wait
         reason = await self._stacks.smoke(self.slot(live), self.slot(other), build)
         if reason is not None:
             return self._reject(head, "fumaca", reason)
         self.journal.write("fumaca_ok", commit=head, seconds=self._since(started))
         await self._wait_quiet(head, build)
         return await self._swap(head, build, old, live, other)
+
+    async def _image_missing(self, head: str, build: Build, other: str, held: bool) -> str | None:
+        """Segura a troca enquanto falta a imagem do computador da versão nova (o plano do M32,
+        §7): em 12/dez, a versão nova subiu com a imagem velha, e os devs não montavam a `.venv`.
+        Não recusa o commit: a cada volta confere de novo, sem preparar de novo, e troca quando o
+        `make computador-imagem` a fizer. Fazê-la baixa da internet, e isso é com o usuário."""
+        assert self.running is not None
+        try:
+            missing = await self._stacks.image(self.slot(other))
+        except Exception as error:  # a conferência falhou: não segura a troca por isso
+            self.journal.write("sem_conferencia", commit=head, error=str(error)[:300])
+            missing = None
+        if missing is None:
+            if held:
+                self._held = None
+                self.journal.write("imagem_chegou", commit=head)
+                await self.running.alert(IMAGE_ALERT, None)
+            return None
+        if not held:
+            self._held = (head, build)
+            self.journal.write("imagem_falta", commit=head, text=missing[:300])
+            text = f"A versão nova ({_version(build)}) espera a imagem do computador: {missing}"
+            await self.running.alert(IMAGE_ALERT, text[:300])
+        return "imagem_falta"
 
     def _reject(self, commit: str, step: str, reason: str) -> str:
         self.state.rejected.append(commit)

@@ -89,6 +89,7 @@ def needs(params: Mapping[str, Any]) -> list[dict[str, Any]]:
     (`docker`, `env` ou `file`), para quê e se é leve."""
     # A configuração vem pelos adaptadores, como numa raiz de composição; só aqui, e não ao montar
     # os serviços, que o supervisor também roda por dentro (a receita embutida).
+    from campsverso_adapters.computer_image import image_tag
     from campsverso_adapters.hands_outside import OUTSIDE_KEYS
     from campsverso_adapters.model_routes import key_variable
     from campsverso_adapters.settings import load_env, load_world
@@ -104,8 +105,12 @@ def needs(params: Mapping[str, Any]) -> list[dict[str, Any]]:
         found[name] = {"name": name, "kind": kind, "why": why, "light": light, **extra}
 
     if world.computer and env.computer is not None:
+        try:  # a imagem das fontes desta versão (o plano do M32, §7)
+            expected = image_tag(Path())
+        except OSError:
+            expected = ""
         add("docker", "docker", "o computador dos devs", image=env.computer.image,
-            docker=list(env.computer.docker))  # fmt: skip
+            docker=list(env.computer.docker), expected=expected)  # fmt: skip
     minds = names(params.get("minds"))
     devs = set(env.computer.gate_ports) if env.computer is not None else set[str]()
     for avatar, mind in sorted(world.minds.items()):

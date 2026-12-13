@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from campsverso_adapters.computer_image import image_tag
 from campsverso_supervisor import receita
 from campsverso_supervisor.stack import (
     COLIMA_PROFILE,
@@ -241,6 +242,7 @@ def test_a_receita_diz_do_que_o_mundo_04_precisa() -> None:
     found = {n["name"]: n for n in receita.needs(params)}
     assert found["docker"]["kind"] == "docker"
     assert found["docker"]["image"] == "campsverso-computador:atual"
+    assert found["docker"]["expected"] == image_tag(Path())  # as fontes da versão (o M32)
     assert not found["ANTHROPIC_API_KEY"]["light"]  # a mente do Tiago e a do gerente
     assert not found["OPENROUTER_API_KEY"]["light"]  # a mente do Kenji
     assert found["OPENAI_API_KEY"]["light"]  # as mãos do Codex: o dev usa outro sistema
@@ -296,6 +298,37 @@ async def test_a_conferencia_olha_o_ambiente_o_arquivo_e_o_motor_sem_ler_valor(
     found = await check_needs(needs[:1] + needs[3:], environ, no_image)
     assert [m.name for m in found] == ["imagem"]
     assert "img:atual" in found[0].text
+
+
+class Images:
+    """O `docker image inspect` falso: o Id de cada imagem que existe."""
+
+    def __init__(self, ids: dict[str, str]) -> None:
+        self.ids = ids
+
+    async def __call__(self, argv: Sequence[str], timeout: float) -> tuple[int, str]:
+        if argv[1:3] != ["image", "inspect"]:
+            return 0, "27.0"
+        found = self.ids.get(argv[-1])
+        return (1, "") if found is None else (0, found + "\n")
+
+
+async def test_a_imagem_do_computador_tem_de_ser_a_das_travas_da_versao() -> None:
+    """O plano do M32, §7: em 12/dez, o uv.lock mudou sem a receita mudar, a :atual ficou com o
+    cache offline velho, e a `.venv` da Lívia não subiu. A conferência compara a :atual com a
+    imagem das fontes da versão."""
+    need = Need("docker", "docker", "o computador dos devs", image="img:atual", expected="img:abc")
+    assert (
+        await check_needs([need], {}, Images({"img:atual": "sha256:1", "img:abc": "sha256:1"}))
+        == []
+    )
+    old = await check_needs([need], {}, Images({"img:atual": "sha256:0", "img:abc": "sha256:1"}))
+    assert [m.name for m in old] == ["imagem"]
+    assert "img:abc" in old[0].text
+    missing = await check_needs([need], {}, Images({"img:atual": "sha256:0"}))
+    assert [m.name for m in missing] == ["imagem"]
+    before = Need("docker", "docker", "o computador dos devs", image="img:atual")  # sem a fonte
+    assert await check_needs([before], {}, Images({"img:atual": "sha256:0"})) == []
 
 
 async def test_o_colima_liga_so_no_mac_e_so_com_o_perfil_do_escritorio() -> None:

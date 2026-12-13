@@ -2,7 +2,7 @@
 
     uv run python -m tools.computador.imagem             # escreve tools/computador/Dockerfile
     uv run python -m tools.computador.imagem --check     # falha se o Dockerfile gravado divergir
-    uv run python -m tools.computador.imagem --etiqueta  # campsverso-computador:<hash da receita>
+    uv run python -m tools.computador.imagem --etiqueta  # campsverso-computador:<hash das fontes>
     uv run python -m tools.computador.imagem --contexto -    # o tar da construção, na saída
 
 As versões vêm da receita (`receita.yaml`); as URLs, os hashes e a base, de `downloads.yaml`. O
@@ -31,12 +31,13 @@ from typing import IO, Any
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from campsverso_adapters import computer_image
 from tools.robos.receita import RECIPE, Recipe
 
 DOWNLOADS = Path("tools/computador/downloads.yaml")
 DOCKERFILE = Path("tools/computador/Dockerfile")
 BIN = Path("tools/computador/bin")
-IMAGE = "campsverso-computador"
+IMAGE = computer_image.IMAGE
 # O nome da arquitetura no downloads.yaml e no dpkg (o mesmo do TARGETARCH do buildx).
 ARCHES = {"linux-arm64": "arm64", "linux-amd64": "amd64"}
 _WHEEL_TAGS = {"linux-arm64": "manylinux_2_17_aarch64", "linux-amd64": "manylinux_2_17_x86_64"}
@@ -329,8 +330,9 @@ def bin_files(root: Path) -> list[str]:
 
 
 def image_tag(root: Path) -> str:
-    """O nome da imagem: campsverso-computador e os 12 primeiros dígitos do sha256 da receita."""
-    return f"{IMAGE}:{_sha256(root / RECIPE)[:12]}"
+    """O nome da imagem: campsverso-computador e 12 dígitos do hash da receita, dos downloads e
+    das duas travas (o plano do M32, §7), o mesmo que o supervisor confere antes de trocar."""
+    return computer_image.image_tag(root)
 
 
 def _comment(text: str) -> list[str]:

@@ -212,10 +212,20 @@ def test_symlink_in_bin_is_refused(clone: Path, capsys: pytest.CaptureFixture[st
     assert "link simbólico" in capsys.readouterr().err
 
 
-def test_tag_is_the_recipe_hash(capsys: pytest.CaptureFixture[str]) -> None:
-    assert imagem.main(["--etiqueta"], root=ROOT) == 0
-    digest = hashlib.sha256((ROOT / RECIPE).read_bytes()).hexdigest()
-    assert capsys.readouterr().out.strip() == f"campsverso-computador:{digest[:12]}"
+def test_tag_is_the_hash_of_the_recipe_the_downloads_and_the_locks(
+    clone: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """O plano do M32, §7: a etiqueta muda quando o uv.lock muda, mesmo sem a receita mudar."""
+    assert imagem.main(["--etiqueta"], root=clone) == 0
+    before = capsys.readouterr().out.strip()
+    assert before.startswith("campsverso-computador:")
+    assert len(before.split(":")[1]) == 12
+    with (clone / "uv.lock").open("a") as lock:
+        lock.write("\n")
+    assert imagem.main(["--etiqueta"], root=clone) == 0
+    after = capsys.readouterr().out.strip()
+    assert after != before
+    assert (clone / RECIPE).read_bytes() == (ROOT / RECIPE).read_bytes()
 
 
 def test_labels_carry_the_hashes_of_the_sources() -> None:
