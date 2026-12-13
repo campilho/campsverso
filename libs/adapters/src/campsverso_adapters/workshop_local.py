@@ -385,15 +385,17 @@ class LocalWorkshop:
             exclude.parent.mkdir(parents=True, exist_ok=True)
             with exclude.open("a", encoding="utf-8") as file:
                 file.write(f"\n{LOCAL}/\n.venv/\n")
-            if self._python_env:
-                code, out = await _run(
-                    ["uv", "sync", "--offline", "--frozen", "--quiet"],
-                    where,
-                    sync_env(os.environ),
-                    600,
-                )
-                if code != 0:
-                    raise WorkshopError(f"o ambiente Python não subiu: {out.strip()[-500:]}")
+        # O ambiente confere o Python, e não só o `.git` (o plano do M32, §7): um sync que falhou
+        # não deixa o espaço sem a `.venv` nas aberturas seguintes.
+        if self._python_env and not (where / ".venv" / "bin" / "python").exists():
+            code, out = await _run(
+                ["uv", "sync", "--offline", "--frozen", "--quiet"],
+                where,
+                sync_env(os.environ),
+                600,
+            )
+            if code != 0:
+                raise WorkshopError(f"o ambiente Python não subiu: {out.strip()[-500:]}")
         code, out = await _run(["git", "-C", str(where), "rev-parse", "HEAD"], where)
         if code != 0:
             raise WorkshopError(f"o espaço não tem commit: {out.strip()}")

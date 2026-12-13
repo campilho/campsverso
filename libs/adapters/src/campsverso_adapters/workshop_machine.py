@@ -361,7 +361,14 @@ class MachineWorkshop:
                 ],
                 "o espaço não nasceu",
             )
-            if self._python_env:
+        # O ambiente confere o Python, e não só o `.git` (o plano do M32, §7): em 12/dez, um sync
+        # que falhou deixou o espaço sem a `.venv`, e toda abertura seguinte pulava o sync; os
+        # robôs da bancada saíam com 127.
+        if self._python_env:
+            venv = await self._computer.run(
+                ["test", "-x", str(inside / ".venv" / "bin" / "python")], timeout=60
+            )
+            if not venv.ok:
                 await self._run(["sh", "-c", UV_SEED], "a semente do cache do uv não entrou")
                 await self._run(
                     ["uv", "sync", "--offline", "--frozen", "--quiet"],

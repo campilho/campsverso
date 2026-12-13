@@ -5,12 +5,14 @@ ferramentas de arquivo rodam lá dentro com as regras da oficina local, e o patc
 import ast
 import subprocess
 import sys
+from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
 
 import pytest
 
 from campsverso_adapters.computer_fake import FakeComputer
 from campsverso_adapters.workshop_machine import MachineWorkshop
+from campsverso_ports import Ran, WorkshopError
 
 GIT = [
     "git",
@@ -142,6 +144,52 @@ async def test_uma_base_nova_chega_por_um_pacote_novo(repo: Path, tmp_path: Path
     assert len(fetched) == 2  # um pacote por base nova, e nenhum para a que já estava lá
     await shop.open("office-teste", "pedido-001")
     assert len([c for c in computer.commands if c[:1] == ["git"] and "fetch" in c]) == 2
+
+
+class _SyncingComputer(FakeComputer):
+    """O computador falso em que o `uv sync` falha da primeira vez e, nas outras, cria a `.venv`."""
+
+    def __init__(self, root: Path) -> None:
+        super().__init__(root)
+        self.syncs = 0
+
+    async def run(
+        self,
+        argv: Sequence[str],
+        *,
+        workdir: PurePosixPath | None = None,
+        env: Mapping[str, str] | None = None,
+        stdin: bytes | None = None,
+        timeout: float | None = None,
+    ) -> Ran:
+        if list(argv[:2]) != ["uv", "sync"]:
+            return await super().run(argv, workdir=workdir, env=env, stdin=stdin, timeout=timeout)
+        self.commands.append(list(argv))
+        self.syncs += 1
+        if self.syncs == 1:
+            return Ran(1, "o uv.lock está mais novo que o cache offline da imagem")
+        assert workdir is not None
+        python = Path(workdir) / ".venv" / "bin" / "python"
+        python.parent.mkdir(parents=True)
+        python.write_text("#!/bin/sh\n")
+        python.chmod(0o755)
+        return Ran(0, "")
+
+
+async def test_o_espaco_sem_a_venv_ganha_o_ambiente_na_abertura_seguinte(
+    repo: Path, tmp_path: Path
+) -> None:
+    """O plano do M32, §7: em 12/dez, o sync falhou no nascimento do espaço, o `.git` ficou, e as
+    aberturas seguintes não rodavam o sync de novo; o briefing saía com 127."""
+    computer = _SyncingComputer(tmp_path / "computador")
+    shop = MachineWorkshop(computer, repo, tmp_path / "mac", python_env=True)
+    with pytest.raises(WorkshopError, match="o ambiente Python não subiu"):
+        await shop.open("office-teste", "pedido-001")
+    space = await shop.open("office-teste", "pedido-001")
+    assert computer.syncs == 2
+    assert space.base
+    await shop.open("office-teste", "pedido-001")
+    assert computer.syncs == 2  # com a `.venv`, nada de sync de novo
 
 
 async def test_nomes_invalidos_sao_recusados(repo: Path, tmp_path: Path) -> None:
