@@ -2,7 +2,7 @@
 
 *Proposto em 7/dez/2026, à noite, depois do plano macro da v0.5 (ADR-0101). **Aprovado pelo usuário na mesma noite,** com as 13 decisões como recomendadas; as decisões estão na ADR-0102.*
 
-*O andamento (13/dez): os pushes 1 e 2 e a parte 6, com o CI verde. Feitos os passos 0 a 16 e a parte 6. O 13: o "Para todos" de 12/dez, com o PR #14 do Kenji mesclado e o #15 da Lívia fechado. O 14, num commit local: o `make dependencias` com o robô; a submissão e o robô usam o mesmo leitor das travas, o de `submissao.py`, que o robô importa; a primeira triagem completa ficou vazia (nenhum aviso aberto na OSV, no Dependabot e no CodeQL). Na parte 6, o FastAPI 0.165.2 e o gerador dos contratos 0.108 entraram; o TypeScript 7 espera o `typescript-eslint`, que só aceita o 7 como a prévia nativa 7.1. Espera o usuário: a prova da instalação (o 17), que pede a máquina de outra pessoa e pode ficar para depois.*
+*O M31 está feito (13/dez), com a prova da instalação pendente: o "Como ficou" na §13.*
 
 **Em uma frase:** o projeto passa a saber o que vem de fora e em que versão, o GitHub passa a vigiar o código e as dependências sem modelo, a constituição do PR do dev passa a cobrir o que a v0.4 deixou de fora, e outra pessoa consegue instalar o Campsverso só com o agente dela.
 
@@ -402,6 +402,22 @@ O preço do dia (a lista pública da OpenRouter, 7/dez, igual à tabela de `conf
 11. **O pedido "Para todos" com o texto do §6,** tamanho G, escrito por você como o Camps. *Recomendo.*
 12. **O teto do M31 é de US$ 10,** cada etapa paga com o seu ok. *Recomendo.*
 13. **O registro na ADR-0102.** *Recomendo.*
+
+## 13. Como ficou (13/dez, o fechamento)
+
+**O M31 está feito, com a prova da instalação pendente.** O "pronto quando" do começo:
+- **o `make dependencias`** mostra a tabela com o robô do Kenji (o PR #14) e não troca nada; a consulta de 13/dez leu 56 componentes;
+- **os avisos do GitHub estão ligados e triados:** a primeira triagem completa ficou vazia (nenhum aviso aberto na OSV, no Dependabot e no CodeQL), e o grafo do GitHub tem as duas travas;
+- **as regras `S` do `ruff`** estão no `make check`, e **a constituição** cobre a lista da decisão 6;
+- **a prova da instalação fica pendente,** por decisão do usuário: pede a máquina limpa de outra pessoa. O README em níveis e o `make conferir` estão prontos, e a prova entra quando houver a máquina, sem segurar o M32.
+
+**A criação:** o "Para todos" de 12/dez, em duas rodadas. A primeira subiu na versão de 6/dez, sem os arquivos do M31, com os computadores dos devs presos na imagem velha; os consertos foram no mesmo dia. Na segunda, o Kenji entregou o #14 (o revisor: "pode mesclar"), a Lívia o #15 (devolvido, com falsos positivos nos avisos) e o Tiago ficou preso no pedido 9. O usuário mesclou o #14, e o #15 foi fechado; fechar devolveu o pedido à Lívia, que o refez no #16, também devolvido.
+
+**O leitor das travas** ficou um só, o da submissão (`submissao.py`), que o robô importa. A §6 dizia o contrário, com o mesmo resultado.
+
+**O custo:** uns US$ 6,99 de API, dentro do teto de US$ 10 (a §9): a prova da janela por US$ 0,64, as mãos e as mentes do "Para todos" por US$ 5,75 (o Kenji US$ 2,02, a Lívia US$ 2,88, o Tiago US$ 0,83 e o gerente US$ 0,01) e o revisor nos três PRs por US$ 0,61. O Claude Code: 1.015 minutos em 97 sessões (`make sessoes`).
+
+**O que deu errado no "Para todos"**, todos no `futuro.md`, para o M32: o pedido que atravessa a troca na base velha, o computador que não renascia com a imagem nova (consertado), a etiqueta da imagem sem o hash dos locks, a sessão que falhou e não voltava (consertado), parar o dev no meio da sessão, o gerente que fica assumido depois que a tela fecha, o espaço sem o ambiente Python (o briefing com saída 127) e o pedido irmão que volta ao dev quando o PR dele é fechado.
 
 ## Fontes
 

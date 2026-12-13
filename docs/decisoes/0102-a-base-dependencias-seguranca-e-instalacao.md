@@ -38,3 +38,17 @@ O usuário aprovou o plano na mesma noite, com as 13 decisões como recomendadas
 - **O `make check` passa a pegar** o `shell=True`, o SQL montado, o `pickle`, o `yaml.load` e os outros perigos da família `S`.
 - **O `make dependencias` não entra no CI** neste marco, porque depende da rede. O CI ganha só a submissão das dependências.
 - **O que o usuário faz:** os três botões do GitHub, o pedido no quadro, a mesclagem, o ok de cada etapa paga e de cada push, a chave que expira em 31/12, o `/setjoingroups` dos bots e a pessoa da prova.
+
+## Como ficou (13/dez, o fechamento)
+
+- **O "pronto quando" do plano:**
+  - **o `make dependencias`** mostra cada componente de fora com a classe, o fixado, o publicado, o salto, os 7 dias e os avisos, e não troca nada. O robô é o PR #14, do Kenji, mesclado pelo usuário em 12/dez;
+  - **os avisos do GitHub estão ligados e triados:** o Dependabot sem os PRs automáticos, o CodeQL padrão, o relato privado e o `SECURITY.md`. A primeira triagem completa, em 13/dez, ficou vazia: os nove avisos de 7/dez foram consertados na janela, e o CodeQL e a OSV não têm nada aberto. O grafo do GitHub tem as duas travas (400 pacotes do npm e 139 do PyPI);
+  - **as regras `S` do `ruff`** estão no `make check`, com cada ponto lido;
+  - **a constituição** cobre a lista da decisão 6;
+  - **a prova da instalação (a decisão 10) fica pendente,** por decisão do usuário em 13/dez: ela pede a máquina limpa de outra pessoa, e o marco fecha sem ela. O README em níveis e o `make conferir` estão prontos; a prova entra quando houver a máquina, sem segurar o M32.
+- **O leitor das travas é um só,** o de `tools/dependencias/submissao.py`: o robô o importa, e o workflow da submissão o usa. O plano dizia o contrário (a submissão usaria o leitor do robô); o resultado é o mesmo, e o leitor ficou do nosso lado da constituição.
+- **A janela (a decisão 7)** entrou inteira em 12/dez, com a prova paga das três mãos por US$ 0,64. **Os saltos grandes (a decisão 8):** o FastAPI 0.165.2 e o gerador dos contratos 0.108 entraram; o TypeScript 7 espera o `typescript-eslint`, com o motivo no registro.
+- **A criação, num "Para todos" em duas rodadas:** a primeira (os pedidos 7, 8 e 9) subiu na versão de 6/dez, sem os arquivos do M31, e os computadores dos devs não renasciam com a imagem nova; os dois consertos foram no mesmo dia. Na segunda (os pedidos 10, 11 e 12), o Kenji entregou o #14, com o revisor dizendo "pode mesclar"; a Lívia entregou o #15, que o revisor devolveu com falsos positivos nos avisos; o Tiago ficou preso no pedido 9. O usuário mesclou o #14, e o #15 foi fechado. Fechar devolveu o pedido à Lívia, que o refez no #16, também devolvido.
+- **O custo:** uns US$ 6,99 de API, abaixo do teto de US$ 10: a prova da janela (US$ 0,64), as mãos e as mentes do "Para todos" (US$ 5,75) e o revisor nos três PRs (US$ 0,61).
+- **Fica para depois, no `futuro.md`:** parar o dev no meio da sessão, o pedido que atravessa a troca de versão na base velha, a etiqueta da imagem com o hash dos locks, o gerente que fica assumido depois que a tela fecha, o espaço sem o ambiente Python e o pedido irmão de um "Para todos" que volta ao dev quando o PR dele é fechado. Todos ficam para o M32.
