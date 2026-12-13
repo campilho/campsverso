@@ -197,8 +197,11 @@ def test_as_falhas_seguidas_se_contam_no_pedido() -> None:
         _close(core, "falha", diff_sha256=_sha(str(n)))
     assert _attrs(core)["falhas"] == 2
     _open(core)
+    _close(core, "interrupcao")  # a interrupção veio de fora: as falhas ficam
+    assert (_attrs(core)["falhas"], _attrs(core)["interrupcoes"]) == (2, 1)
+    _open(core)
     _close(core, "pausa", diff_sha256=_sha("x"))
-    assert _attrs(core)["falhas"] == 0
+    assert (_attrs(core)["falhas"], _attrs(core)["interrupcoes"]) == (0, 0)
 
 
 def test_sem_nota_fica_a_da_sessao_anterior() -> None:

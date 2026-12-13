@@ -278,7 +278,14 @@ class CloseSession(OfficeAction):
             "sessao_mudou": changed,
             "sessao_diff": diff,
             "sessao_testes": before_tests if tests is None else int(tests),
-            "falhas": _int(attributes, "falhas") + 1 if ending == "falha" else 0,
+            # A interrupção veio de fora: não zera as falhas seguidas, nem conta como uma.
+            "falhas": (
+                _int(attributes, "falhas") + 1
+                if ending == "falha"
+                else _int(attributes, "falhas")
+                if ending == "interrupcao"
+                else 0
+            ),
             "interrupcoes": _int(attributes, "interrupcoes") + 1 if ending == "interrupcao" else 0,
         }
         if fields["note"] is not None:  # sem nota, fica a da sessão anterior

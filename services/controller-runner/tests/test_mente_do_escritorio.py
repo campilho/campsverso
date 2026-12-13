@@ -1,6 +1,7 @@
 """A mente com rotina do dev do escritório (ADR-0080): a rotina conduz, o modelo trabalha na
 oficina numa sessão em segundo plano e responde a quem fala; a entrega sai sem pedido de decisão."""
 
+import copy
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
@@ -24,6 +25,7 @@ from campsverso_controller_runner.runner import load_mind
 from campsverso_controller_runner.workshop import WorkshopSession
 from campsverso_mind import Memory, MemorySettings, Mind
 from campsverso_office_mind import hand_tool as office_hand_tool
+from campsverso_office_mind import pause_tool as office_pause_tool
 from campsverso_ports import (
     ComputerError,
     Episode,
@@ -136,7 +138,12 @@ def _snapshot(
     day: int = 1,
     extra: Sequence[dict[str, Any]] = (),
     chosen: Mapping[str, str] | None = None,
+    session: int | None = 1,
+    **attributes: Any,
 ) -> dict[str, Any]:
+    """A foto do pedido 1 do Tiago. Em "fazendo", com a sessão `session` aberta pelo kernel (o
+    M32): a mente dos testes já a pediu (`_mind`), e a sessão começa na primeira decisão."""
+    opened = {"sessoes": session, "sessao": session} if session is not None else {}
     ticket = {
         "entity_id": "pedido-001",
         "kind": "ticket",
@@ -146,7 +153,9 @@ def _snapshot(
             "descricao": "Rodar os testes.",
             "estado": estado,
             "dono": "tiago",
+            **(opened if estado == "fazendo" else {}),
             **(chosen or {}),  # as mãos e o modelo da prancheta (ADR-0089)
+            **attributes,
         },
     }
     view: dict[str, Any] = {
@@ -185,6 +194,7 @@ def _mind(
     memory: Memory | None = None,
     robot_tool: Mapping[str, Any] | None = None,
     hand_tool: Mapping[str, Any] | None = None,
+    pause_tool: Mapping[str, Any] | None = None,
     background: bool = True,
     events: list[tuple[str, Mapping[str, Any]]] | None = None,
     model: str = "claude-sonnet-5-5",
@@ -224,6 +234,7 @@ def _mind(
             tools=(),
             robot_tool=robot_tool,
             hand_tool=hand_tool,
+            pause_tool=pause_tool,
         ),
         port,
         shop,
@@ -238,7 +249,68 @@ def _mind(
         **extra,
     )
     mind.propose = propose
+    # O kernel abriu a sessão 1 que a mente pediu (o M32): a primeira decisão a começa.
+    mind._open_asked = ("pedido-001", 1)  # pyright: ignore[reportPrivateUsage]
     return mind, proposed, steps
+
+
+def _closed(close: Mapping[str, Any], **attributes: Any) -> dict[str, Any]:
+    """A foto depois de o kernel aplicar o fechamento: a sessão fechada, com o jeito dela."""
+    assert close["action"] == "close_session", close
+    params = cast(Mapping[str, Any], close["params"])
+    session = int(params["session"])
+    return _snapshot(
+        session=None,
+        sessoes=session,
+        sessao=None,
+        sessao_jeito=params["ending"],
+        **attributes,
+    )
+
+
+def _closing(delivery: Mapping[str, Any], close: Mapping[str, Any]) -> dict[str, Any]:
+    """A mesma foto depois de o kernel aplicar o fechamento, com as contas dele."""
+    assert close["action"] == "close_session", close
+    params = cast(Mapping[str, Any], close["params"])
+    shown = copy.deepcopy(dict(delivery))
+    for entity in shown["view"]["entities"]:
+        if entity["entity_id"] != params["target"]:
+            continue
+        a = entity["attributes"]
+        ending = params["ending"]
+        failures = int(a.get("falhas") or 0)
+        a.update(
+            sessao=None,
+            sessoes=params["session"],
+            sessao_jeito=ending,
+            falhas=failures + 1
+            if ending == "falha"
+            else failures
+            if ending == "interrupcao"
+            else 0,
+            interrupcoes=int(a.get("interrupcoes") or 0) + 1 if ending == "interrupcao" else 0,
+        )
+    return shown
+
+
+async def _decide(mind: OfficeMind, delivery: Mapping[str, Any]) -> dict[str, Any]:
+    """A decisão que não pode ser nenhuma."""
+    decided = await mind.decide(delivery)
+    assert decided is not None
+    return decided
+
+
+async def _through(mind: OfficeMind, delivery: Mapping[str, Any]) -> Any:
+    """A decisão fora do mundo vivo e, se ela é o fechamento, o que vem depois dele."""
+    result = await mind.decide(delivery)
+    if result is not None and result["action"] == "close_session":
+        result = await mind.decide(_closing(delivery, result))
+    return result
+
+
+async def _then(mind: OfficeMind, close: Mapping[str, Any], **attributes: Any) -> Any:
+    """O que a mente propõe quando a foto mostra a sessão fechada: a entrega, a mão, a fala."""
+    return await mind.decide(_closed(close, **attributes))
 
 
 async def test_o_modelo_trabalha_na_oficina_e_a_entrega_sai_sozinha(
@@ -261,7 +333,12 @@ async def test_o_modelo_trabalha_na_oficina_e_a_entrega_sai_sozinha(
     assert "workshop" not in first  # a sessão fixa do script não sai
     assert mind._task is not None  # pyright: ignore[reportPrivateUsage]
     await mind._task  # pyright: ignore[reportPrivateUsage]
-    (deliver,) = proposed
+    (close,) = proposed  # o fechamento sai primeiro (o M32), com a medida da sessão
+    assert close["params"]["ending"] == "pronto"
+    assert (close["params"]["session"], close["params"]["harness"]) == (1, "api")
+    assert len(close["params"]["diff_sha256"]) == 64
+    assert "note" not in close["params"]
+    deliver = await _then(mind, close)  # e a entrega, quando a foto o mostra
     assert deliver["action"] == "deliver"
     assert deliver["intent"] == "entregar o pedido 1: Escrevi o testador."
     assert deliver["params"]["patch"]["files"] == ["tools/testador.py"]
@@ -280,7 +357,10 @@ async def test_fora_do_mundo_vivo_o_mundo_espera_a_sessao(repo: Path, tmp_path: 
         [_use("pronto", resumo="Escrevi o testador.")],
     )
     mind, proposed, steps = _mind(port, repo, tmp_path, background=False)
-    deliver = await mind.decide(_snapshot())
+    close = await mind.decide(_snapshot())
+    assert close is not None
+    assert close["action"] == "close_session"  # a decisão é o fechamento, e depois a entrega
+    deliver = await _then(mind, close)
     assert deliver is not None
     assert deliver["action"] == "deliver"
     assert deliver["params"]["patch"]["files"] == ["tools/testador.py"]
@@ -420,19 +500,25 @@ async def test_a_sessao_que_nao_chega_ao_pronto_vira_uma_fala(repo: Path, tmp_pa
     await mind.decide(_snapshot())
     assert mind._task is not None  # pyright: ignore[reportPrivateUsage]
     await mind._task  # pyright: ignore[reportPrivateUsage]
-    (said,) = proposed
+    (close,) = proposed
+    assert close["params"]["ending"] == "falha"
+    note = close["params"]["note"]  # a nota mecânica: o motivo e o que a sessão disse
+    assert note["mechanical"] is True
+    assert note["did"] == "A sessão 1 acabou: sem ferramenta."
+    assert "Não consegui terminar" in note["tried"]
+    said = await _then(mind, close, falhas=1)
     assert said["action"] == "say"
     assert said["params"]["text"] == "Não consegui terminar o pedido 1: sem ferramenta."
     assert mind.failed == {"pedido-001"}
-    again = await mind.decide(_snapshot())
+    again = await mind.decide(_closed(close, falhas=1))
     assert again is not None
     assert again["action"] == "work"  # a rotina trabalha, sem recomeçar a sessão
     assert mind.sessions == 1
 
 
-def _later(minutes: int) -> dict[str, Any]:
-    """A foto do pedido, `minutes` minutos depois das 10:00."""
-    snapshot = _snapshot()
+def _later(minutes: int, snapshot: dict[str, Any] | None = None) -> dict[str, Any]:
+    """A foto do pedido (ou a dada), `minutes` minutos depois das 10:00."""
+    snapshot = snapshot or _snapshot()
     hour, minute = divmod(minutes, 60)
     snapshot["view"]["clock"]["sim_time"] = f"2026-11-16T{10 + hour:02d}:{minute:02d}:00-03:00"
     return snapshot
@@ -440,25 +526,36 @@ def _later(minutes: int) -> dict[str, Any]:
 
 async def test_o_pedido_que_falhou_volta_a_oficina_tres_vezes(repo: Path, tmp_path: Path) -> None:
     """12/dez: a sessão que não chega à entrega volta sozinha depois de 10, 30 e 60 minutos do
-    mundo; depois da terceira volta, o pedido fica com a rotina."""
+    mundo; na quarta falha seguida, o dev para e diz. As falhas seguidas são do pedido, no kernel
+    (o M32), e a espera conta de quando a foto mostrou o fechamento."""
     port = Scripted(*[[{"type": "text", "text": "hum"}]] * 12)
     telemetry = MemoryTelemetry()
-    mind, _, _ = _mind(port, repo, tmp_path, telemetry=telemetry)
+    mind, proposed, _ = _mind(port, repo, tmp_path, telemetry=telemetry)
     minute = 0
-    for wait in (10, 30, 60):
-        await mind.decide(_later(minute))
-        assert mind._task is not None  # pyright: ignore[reportPrivateUsage]
-        await mind._task  # pyright: ignore[reportPrivateUsage]
-        assert mind.failed == {"pedido-001"}
-        sessions = mind.sessions
-        await mind.decide(_later(minute + wait - 1))  # antes da hora: nada de sessão
-        assert mind.sessions == sessions
-        minute += wait
     await mind.decide(_later(minute))
-    assert mind._task is not None  # pyright: ignore[reportPrivateUsage]
-    await mind._task  # pyright: ignore[reportPrivateUsage]
+    await _finish(mind)
+    for failures, wait in enumerate((10, 30, 60), start=1):
+        close = proposed[-1]
+        assert close["params"]["ending"] == "falha"
+        said = await _decide(mind, _later(minute, _closed(close, falhas=failures)))
+        assert said["action"] == "say"  # o que a sessão disse sai depois do fechamento
+        early = await _decide(mind, _later(minute + wait - 1, _closed(close, falhas=failures)))
+        assert early["action"] == "work"  # antes da hora: a rotina, sem sessão
+        opened = await _decide(mind, _later(minute + wait, _closed(close, falhas=failures)))
+        assert opened["action"] == "open_session"
+        assert opened["intent"] == f"abrir a sessão {failures + 1} do pedido 1"
+        minute += wait
+        await mind.decide(_later(minute, _snapshot(session=failures + 1, falhas=failures)))
+        await _finish(mind)
     assert mind.sessions == 4
-    await mind.decide(_later(minute + 600))  # as voltas acabaram
+    close = proposed[-1]
+    await mind.decide(_later(minute, _closed(close, falhas=4)))  # a fala da sessão
+    stuck = await _decide(mind, _later(minute + 600, _closed(close, falhas=4)))
+    assert stuck["params"]["text"] == (
+        "Parei: o pedido 1 falhou 4 vezes seguidas. Fico neste pedido até o gerente decidir."
+    )
+    later = await _decide(mind, _later(minute + 700, _closed(close, falhas=4)))
+    assert later["action"] == "work"  # dito uma vez; a rotina segue, sem sessão
     assert mind.sessions == 4
     assert telemetry.events("warning").count("mind.session_retry") == 3
 
@@ -478,7 +575,7 @@ async def test_o_teto_estourado_desliga_a_mente_e_o_dev_avisa_uma_vez(
         "params": {"text": "Fiquei sem bateria: não consigo mais programar hoje."},
         "intent": "avisar sobre o pedido",
     }
-    routine = await mind.decide(_snapshot())  # com pedido: a rotina trabalha, sem modelo
+    routine = await mind.decide(_snapshot(session=None))  # com pedido: a rotina, sem modelo
     assert routine is not None
     assert routine["action"] == "work"
     assert port.requests == []
@@ -509,13 +606,18 @@ async def test_o_teto_de_um_pedido_para_so_a_sessao_dele(repo: Path, tmp_path: P
     mind.on_budget(
         {"type": "campsverso.live.budget.v1", "limits": limits, "exceeded": ["pedido-001"]}
     )
-    await _finish(mind)
-    assert proposed[-1]["action"] == "say"  # o pedido 1 parou no teto dele
-    again = await mind.decide(_snapshot())
+    await _finish(mind, proposed)
+    close, said = proposed
+    assert close["params"]["ending"] == "interrupcao"  # o pedido 1 parou no teto dele
+    assert said["params"]["text"] == "Parei o pedido 1: o teto de gasto dele estourou."
+    again = await mind.decide(_closing(_snapshot(), close))
     assert again is not None
+    assert again["action"] == "work"
     assert mind.sessions == 1  # e não volta à oficina enquanto o teto dele estiver estourado
-    await mind.decide(_other_ticket())
-    await _finish(mind)
+    other = _other_ticket()
+    mind._open_asked = ("pedido-002", 1)  # pyright: ignore[reportPrivateUsage]
+    await mind.decide(other)
+    await _finish(mind, proposed, other)
     assert proposed[-1]["action"] == "deliver"  # o pedido 2 trabalha normalmente
     assert proposed[-1]["params"]["patch"]["files"] == ["tools/b.py"]
 
@@ -544,6 +646,7 @@ async def test_o_pedido_arquivado_no_meio_para_a_sessao_sem_entrega(
     assert mind.failed == set()
     await mind.decide(_snapshot(estado="arquivado"))
     assert mind.sessions == 1
+    assert mind._closing is None  # pyright: ignore[reportPrivateUsage]  # o kernel já fechou
 
 
 class _Delivering:
@@ -560,12 +663,13 @@ async def test_com_a_mente_a_rotina_nao_entrega_sem_patch(repo: Path, tmp_path: 
     """O plano do M32, §7: o pedido que falhou, ou com a mente desligada, não sai "entregue" sem
     código; o dev fica pensando, à espera da oficina."""
     port = Scripted(*[[{"type": "text", "text": "hum"}]] * 3)
-    mind, _, _ = _mind(port, repo, tmp_path)
+    mind, proposed, _ = _mind(port, repo, tmp_path)
     await mind.decide(_snapshot())
-    await _finish(mind)
+    await _finish(mind, proposed)
+    closed = _closing(_snapshot(), proposed[0])
     assert mind.failed == {"pedido-001"}
     mind._script = _Delivering()  # pyright: ignore[reportPrivateUsage, reportAttributeAccessIssue]
-    waiting = await mind.decide(_snapshot())
+    waiting = await mind.decide(closed)
     assert waiting == {
         "action": "wait",
         "params": {"seconds": 60},
@@ -573,10 +677,10 @@ async def test_com_a_mente_a_rotina_nao_entrega_sem_patch(repo: Path, tmp_path: 
     }
     limits = {"usd_per_sim_day": 3.0, "usd_total": 30.0}
     mind.on_budget({"type": "campsverso.live.budget.v1", "limits": limits, "exceeded": ["day"]})
-    said = await mind.decide(_snapshot())
+    said = await mind.decide(closed)
     assert said is not None
     assert said["action"] == "say"
-    off = await mind.decide(_snapshot())  # desligada, a rotina conduz, sem entregar sem patch
+    off = await mind.decide(closed)  # desligada, a rotina conduz, sem entregar sem patch
     assert off is not None
     assert off["action"] == "wait"
 
@@ -599,7 +703,7 @@ async def test_o_freio_do_telefone_desliga_a_mente_ate_religar(repo: Path, tmp_p
     assert said["params"]["text"] == (
         "O gerente pediu para eu parar: sigo só na rotina até ele religar."
     )
-    routine = await mind.decide(_snapshot())
+    routine = await mind.decide(_snapshot(session=None))
     assert routine is not None
     assert routine["action"] == "work"
     assert port.requests == []
@@ -666,8 +770,7 @@ async def test_ao_chegar_o_dev_reve_a_vespera_e_a_sessao_comeca_com_a_memoria(
     )
     mind, proposed, steps = _mind(port, repo, tmp_path, memory)
     await mind.decide(_snapshot(day=2))
-    assert mind._task is not None  # pyright: ignore[reportPrivateUsage]
-    await mind._task  # pyright: ignore[reportPrivateUsage]
+    await _finish(mind, proposed, _snapshot(day=2))
     assert mind.reviews == 1
     review_request, opening = port.requests[0], port.requests[1]
     assert review_request.purpose == "reflection"
@@ -681,7 +784,7 @@ async def test_ao_chegar_o_dev_reve_a_vespera_e_a_sessao_comeca_com_a_memoria(
     assert text.index("## O que você lembra") < text.index("Pedido 1: Testador")
     assert "anotar" in [t["name"] for t in opening.tools]
     assert steps == ["escrever", "pronto", "fim:api:pronto"]  # a anotação não passa pela oficina
-    assert proposed[0]["action"] == "deliver"
+    assert proposed[-1]["action"] == "deliver"
     (note,) = memory.port.notes(2)
     assert note.text == "O gerente sempre pede o caso vazio."
     (line,) = memory.port.episodes(2)
@@ -706,10 +809,9 @@ async def test_a_revisao_que_falha_nao_segura_o_trabalho(repo: Path, tmp_path: P
     port = Scripted(ModelCallError("server", "caiu"), [_use("pronto", resumo="Feito.")])
     mind, proposed, _ = _mind(port, repo, tmp_path, memory)
     await mind.decide(_snapshot(day=2))
-    assert mind._task is not None  # pyright: ignore[reportPrivateUsage]
-    await mind._task  # pyright: ignore[reportPrivateUsage]
+    await _finish(mind, proposed, _snapshot(day=2))
     assert mind.reviews == 0
-    assert proposed[0]["action"] == "deliver"
+    assert proposed[-1]["action"] == "deliver"
     opening = port.requests[1].messages[0]["content"][0]["text"]
     assert "Dia 1, na revisão" not in opening  # sem revisão, a memória ainda vem, sem o resumo
     assert "17:00 gerente devolveu" not in opening  # os momentos são só os de hoje
@@ -755,8 +857,7 @@ async def test_o_dev_chama_o_robo_da_bancada_na_oficina(repo: Path, tmp_path: Pa
     )
     mind, proposed, steps = _mind(port, repo, tmp_path, robot_tool=template)
     await mind.decide(_snapshot(extra=[ROBOT]))
-    assert mind._task is not None  # pyright: ignore[reportPrivateUsage]
-    await mind._task  # pyright: ignore[reportPrivateUsage]
+    await _finish(mind, proposed, _snapshot(extra=[ROBOT]))
     offered = {t["name"]: t for t in port.requests[0].tools}
     bench = offered["chamar_robo"]
     assert bench["input_schema"]["properties"]["nome"]["enum"] == ["eco"]
@@ -769,7 +870,7 @@ async def test_o_dev_chama_o_robo_da_bancada_na_oficina(repo: Path, tmp_path: Pa
     assert "não há robô 'sumido' na bancada" in second["content"]
     called = steps.index("campsverso.workshop.robot_called.v1:robo-eco")
     assert steps[called - 1] == "campsverso.workshop.robot_started.v1:robo-eco"  # antes de rodar
-    assert proposed[0]["action"] == "deliver"
+    assert proposed[-1]["action"] == "deliver"
 
 
 async def test_sem_robo_na_bancada_nao_ha_chamar_robo(repo: Path, tmp_path: Path) -> None:
@@ -823,31 +924,53 @@ def _minute(minutes: int) -> dict[str, Any]:
 async def test_o_computador_fora_do_ar_nao_vira_falha_e_o_dev_tenta_de_novo(
     repo: Path, tmp_path: Path
 ) -> None:
-    """ADR-0100, decisão 5: o erro do computador não marca o pedido como falho. O dev diz uma vez
-    na conversa e tenta de novo depois de 2 e de 5 minutos do mundo; quando o computador volta, a
-    sessão anda como sempre."""
+    """ADR-0100, decisão 5, e o M32: o erro do computador é uma interrupção, não uma falha. A
+    sessão fecha com a nota mecânica, o dev diz uma vez e tenta de novo depois de 1 e de 2
+    minutos do mundo; quando o computador volta, a sessão anda como sempre."""
     hands = DownHands(failures=2)
     mind, _, _ = _mind(Scripted(), repo, tmp_path, background=False, hands={"claude_code": hands})
-    said = await mind.decide(_minute(0))
+    close = await mind.decide(_minute(0))
+    assert close is not None
+    assert close["params"]["ending"] == "interrupcao"
+    assert close["params"]["note"] == {"did": "O computador do dev não ligou.", "mechanical": True}
+    closed = _closing(_minute(0), close)
+    said = await mind.decide(closed)
     assert said is not None
-    assert said["action"] == "say"
     assert said["params"]["text"].startswith("Não consegui abrir o meu computador para o pedido 1")
     assert mind.failed == set()
-    early = await mind.decide(_minute(1))  # dentro da espera: a rotina, sem sessão nova
-    assert early is not None
-    assert early["action"] == "work"
-    assert mind.sessions == 1
-    quiet = await mind.decide(_minute(2))  # a segunda falha só espera, sem outra fala
+    assert (await mind.decide(closed) or {})["action"] == "work"  # dentro da espera
+    opened = await mind.decide(_later_minute(closed, 1))
+    assert opened is not None
+    assert opened["action"] == "open_session"
+    second = await mind.decide(_opened(_minute(1), 2, interrupcoes=1))
+    assert second is not None
+    assert second["params"]["ending"] == "interrupcao"
+    closed = _closing(_opened(_minute(1), 2, interrupcoes=1), second)
+    quiet = await mind.decide(closed)  # a segunda só espera, sem outra fala: agora 2 minutos
     assert quiet is not None
-    assert quiet["action"] == "wait"
+    assert quiet["action"] == "work"
     assert mind.sessions == 2
-    # A espera agora é de 5 minutos.
-    assert (await mind.decide(_minute(6)) or {})["action"] == "work"
-    deliver = await mind.decide(_minute(7))
+    assert (await mind.decide(_later_minute(closed, 2)) or {})["action"] == "work"
+    assert (await mind.decide(_later_minute(closed, 3)) or {})["action"] == "open_session"
+    deliver = await _through(mind, _opened(_minute(3), 3, interrupcoes=2))
     assert deliver is not None
     assert deliver["action"] == "deliver"
     assert mind.sessions == 3
     assert mind.failed == set()
+
+
+def _later_minute(delivery: Mapping[str, Any], minutes: int) -> dict[str, Any]:
+    shown = copy.deepcopy(dict(delivery))
+    shown["view"]["clock"]["sim_time"] = f"2026-11-16T10:{minutes:02d}:00-03:00"
+    return shown
+
+
+def _opened(delivery: Mapping[str, Any], session: int, **attributes: Any) -> dict[str, Any]:
+    """A foto com a sessão `session` aberta pelo kernel, a pedido da mente."""
+    shown = copy.deepcopy(dict(delivery))
+    ticket = shown["view"]["entities"][0]
+    ticket["attributes"].update(sessao=session, sessoes=session, **attributes)
+    return shown
 
 
 async def test_o_pedido_escolhe_as_maos_e_o_modelo(repo: Path, tmp_path: Path) -> None:
@@ -863,7 +986,7 @@ async def test_o_pedido_escolhe_as_maos_e_o_modelo(repo: Path, tmp_path: Path) -
         hands_instructions="Termine com um resumo.",
     )
     chosen = {"maos": "claude_code", "modelo": "claude-opus-5-5"}
-    deliver = await mind.decide(_snapshot(chosen=chosen))
+    deliver = await _through(mind, _snapshot(chosen=chosen))
     assert deliver is not None
     assert deliver["action"] == "deliver"
     assert deliver["params"]["patch"]["files"] == ["ola.py"]
@@ -906,7 +1029,7 @@ async def test_maos_que_nao_estao_ligadas_viram_o_sistema_padrao_do_dev(
         default_harness="claude_code",
         hands_model="claude-opus-5-5",
     )
-    deliver = await mind.decide(_snapshot(chosen={"maos": "codex", "modelo": "gpt-6.2-astra"}))
+    deliver = await _through(mind, _snapshot(chosen={"maos": "codex", "modelo": "gpt-6.2-astra"}))
     assert deliver is not None
     assert deliver["action"] == "deliver"
     assert hands.jobs[0].model == "claude-opus-5-5"
@@ -922,7 +1045,7 @@ async def test_sem_o_padrao_ligado_o_nosso_harness_com_o_modelo_da_mente(
     mind, _, steps = _mind(
         port, repo, tmp_path, background=False, telemetry=telemetry, default_harness="codex"
     )
-    deliver = await mind.decide(_snapshot())
+    deliver = await _through(mind, _snapshot())
     assert deliver is not None
     assert steps == ["escrever", "pronto", "fim:api:pronto"]
     assert port.requests[0].model == "claude-sonnet-5-5"
@@ -935,7 +1058,7 @@ async def test_um_modelo_que_a_porta_nao_atende_vira_o_da_mente(repo: Path, tmp_
     mind, _, steps = _mind(
         port, repo, tmp_path, background=False, telemetry=telemetry, model_ok=_not_outside
     )
-    deliver = await mind.decide(_snapshot(chosen={"maos": "api", "modelo": "gpt-de-fora"}))
+    deliver = await _through(mind, _snapshot(chosen={"maos": "api", "modelo": "gpt-de-fora"}))
     assert deliver is not None
     assert steps == ["escrever", "pronto", "fim:api:pronto"]
     assert port.requests[0].model == "claude-sonnet-5-5"
@@ -951,7 +1074,7 @@ async def test_o_texto_do_modelo_antes_da_ferramenta_vai_no_passo(
     port = Scripted([said, _use("escrever", path="a.py", content="A = 1\n")], [_use("pronto")])
     events: list[tuple[str, Mapping[str, Any]]] = []
     mind, _, _ = _mind(port, repo, tmp_path, background=False, events=events)
-    deliver = await mind.decide(_snapshot())
+    deliver = await _through(mind, _snapshot())
     assert deliver is not None
     notes = [d.get("note") for kind, d in events if kind == "campsverso.workshop.step.v2"]
     assert notes == ["Vou criar o a.py com a constante.", None]
@@ -990,7 +1113,7 @@ async def test_cada_dev_programa_com_cada_sistema(
         port, repo, tmp_path, background=False, card=card, hands=outside, **settings
     )
     chosen = None if system is None else {"maos": system[0], "modelo": system[1]}
-    deliver = await mind.decide(_snapshot(chosen=chosen))
+    deliver = await _through(mind, _snapshot(chosen=chosen))
     assert deliver is not None
     assert deliver["action"] == "deliver"
     default = (settings["default_harness"], settings.get("hands_model", settings["model"]))
@@ -1089,17 +1212,27 @@ def _raised() -> dict[str, Any]:
 
 
 def _waiting(extra: Sequence[dict[str, Any]] = (), mao: str | None = None) -> dict[str, Any]:
-    snapshot = _snapshot(extra=extra)
+    """A foto depois da sessão 1, que fechou com a mão (o M32)."""
+    snapshot = _snapshot(extra=extra, session=None, sessoes=1, sessao_jeito="mao")
     ticket = snapshot["view"]["entities"][0]
     ticket["attributes"]["mao"] = mao
     return snapshot
 
 
-async def _finish(mind: OfficeMind) -> None:
-    """Espera a sessão em segundo plano acabar."""
+async def _finish(
+    mind: OfficeMind,
+    proposed: list[Any] | None = None,
+    delivery: Mapping[str, Any] | None = None,
+) -> None:
+    """Espera a sessão em segundo plano acabar; com `proposed`, mostra o fechamento na foto (a
+    dada, ou a de sempre) e junta o que a mente propõe depois dele."""
     task = mind._task  # pyright: ignore[reportPrivateUsage]
     assert task is not None
     await task
+    if proposed and proposed[-1]["action"] == "close_session":
+        after = await mind.decide(_closing(delivery or _snapshot(), proposed[-1]))
+        if after is not None:
+            proposed.append(after)
 
 
 def _asking_port(*after: Sequence[Mapping[str, Any]]) -> Scripted:
@@ -1123,8 +1256,9 @@ async def test_a_sessao_levanta_a_mao_e_a_mente_a_propoe_ao_kernel(
     port = _asking_port()
     mind, proposed, steps = _mind(port, repo, tmp_path, hand_tool=office_hand_tool())
     await mind.decide(_snapshot())
-    await _finish(mind)
-    (hand,) = proposed
+    await _finish(mind, proposed)
+    close, hand = proposed  # a sessão fecha com a mão, e a mão sobe depois
+    assert close["params"]["ending"] == "mao"
     assert hand == {
         "action": "raise_hand",
         "params": {
@@ -1141,7 +1275,7 @@ async def test_a_sessao_levanta_a_mao_e_a_mente_a_propoe_ao_kernel(
     assert "levantar_mao" in {str(t["name"]) for t in port.requests[0].tools}
     assert mind.failed == set()  # a mão não é falha: o pedido continua do dev
     # Até a mão subir, nada de sessão nova no pedido.
-    waiting = await mind.decide(_snapshot())
+    waiting = await mind.decide(_waiting())
     assert waiting is not None
     assert waiting["action"] == "wait"
     assert mind.sessions == 1
@@ -1157,15 +1291,19 @@ async def test_a_resposta_abre_a_proxima_sessao_no_mesmo_espaco(repo: Path, tmp_
     port = _asking_port([_use("pronto", resumo="Um arquivo só, como o gerente disse.")])
     mind, proposed, _ = _mind(port, repo, tmp_path, hand_tool=office_hand_tool())
     await mind.decide(_snapshot())
-    await _finish(mind)
+    await _finish(mind, proposed)
     await mind.decide({**_waiting([_hand("aberta")], mao="mao-001"), "events": [_raised()]})
     answered = _hand("respondida", resposta="um só", opcao=2, por="gerente")
-    await mind.decide(_waiting([answered]))
+    opening_asked = await mind.decide(_waiting([answered]))
+    assert opening_asked is not None
+    assert opening_asked["action"] == "open_session"
+    await mind.decide(_opened(_waiting([answered]), 2))
     assert mind.sessions == 2
-    await _finish(mind)
+    await _finish(mind, proposed, _opened(_waiting([answered]), 2))
     opening = port.requests[2].messages[0]["content"][0]["text"]
     assert f"Você levantou a mão neste pedido: {QUESTION}" in opening
     assert "O gerente respondeu: um só" in opening
+    assert "Esta é a sessão 2 deste pedido" in opening
     deliver = proposed[-1]
     assert deliver["action"] == "deliver"
     # O espaço é o mesmo: o arquivo da primeira sessão está no patch da segunda.
@@ -1174,12 +1312,13 @@ async def test_a_resposta_abre_a_proxima_sessao_no_mesmo_espaco(repo: Path, tmp_
 
 async def test_a_mao_vencida_segue_pelo_que_o_dev_escreveu(repo: Path, tmp_path: Path) -> None:
     port = _asking_port([_use("pronto", resumo="Fiz um por dia.")])
-    mind, _, _ = _mind(port, repo, tmp_path, hand_tool=office_hand_tool())
+    mind, proposed, _ = _mind(port, repo, tmp_path, hand_tool=office_hand_tool())
     await mind.decide(_snapshot())
-    await _finish(mind)
+    await _finish(mind, proposed)
     await mind.decide({**_waiting([_hand("aberta")], mao="mao-001"), "events": [_raised()]})
     expired = _hand("vencida", se_ninguem_responder="Faço um por dia.")
     await mind.decide(_waiting([expired]))
+    await mind.decide(_opened(_waiting([expired]), 2))
     await _finish(mind)
     opening = port.requests[2].messages[0]["content"][0]["text"]
     assert "Ninguém respondeu a tempo. Siga pelo que você escreveu: Faço um por dia." in opening
@@ -1189,15 +1328,14 @@ async def test_sem_o_se_ninguem_responder_o_dev_larga_o_pedido_e_avisa(
     repo: Path, tmp_path: Path
 ) -> None:
     port = _asking_port()
-    mind, _, _ = _mind(port, repo, tmp_path, hand_tool=office_hand_tool())
+    mind, proposed, _ = _mind(port, repo, tmp_path, hand_tool=office_hand_tool())
     await mind.decide(_snapshot())
-    await _finish(mind)
+    await _finish(mind, proposed)
     await mind.decide({**_waiting([_hand("aberta")], mao="mao-001"), "events": [_raised()]})
     said = await mind.decide(_waiting([_hand("vencida")]))
     assert said is not None
     assert said["action"] == "say"
     assert "larguei o pedido" in said["params"]["text"]
-    assert mind.failed == {"pedido-001"}
     routine = await mind.decide(_waiting([_hand("vencida")]))
     assert routine is not None
     assert routine["action"] == "work"  # a rotina, sem sessão nova e sem avisar de novo
@@ -1208,7 +1346,8 @@ async def test_a_mao_recusada_pelo_kernel_vai_a_proxima_sessao(repo: Path, tmp_p
     port = _asking_port([_use("pronto", resumo="Decidi por um por dia.")])
     mind, _, _ = _mind(port, repo, tmp_path, hand_tool=office_hand_tool())
     await mind.decide(_snapshot())
-    await _finish(mind)
+    await _finish(mind)  # o fechamento subiu; a mão sai na foto de depois
+    await mind.decide(_waiting())
     refused: dict[str, Any] = {
         "type": "campsverso.action.rejected.v1",
         "data": {
@@ -1219,8 +1358,165 @@ async def test_a_mao_recusada_pelo_kernel_vai_a_proxima_sessao(repo: Path, tmp_p
             "detail": "já são 3 mãos nesta hora: anote no pedido e siga",
         },
     }
-    await mind.decide({**_waiting(), "events": [refused]})
+    asked = await mind.decide({**_waiting(), "events": [refused]})
+    assert asked is not None
+    assert asked["action"] == "open_session"
+    await mind.decide(_opened(_waiting(), 2))
     assert mind.sessions == 2
     await _finish(mind)
     opening = port.requests[2].messages[0]["content"][0]["text"]
     assert "A sua mão não subiu: já são 3 mãos nesta hora: anote no pedido e siga." in opening
+
+
+# ---------------------------------------------------------------- a sessão como fato (o M32, §1)
+
+
+async def test_a_sessao_pausada_deixa_a_nota_e_a_proxima_abre_com_ela(
+    repo: Path, tmp_path: Path
+) -> None:
+    """O dev pausa com a nota de passagem: o fechamento a leva ao pedido, a próxima sessão abre
+    sem espera (a pausa não é falha) e começa pela nota, lida da foto."""
+    paused = _use(
+        "pausar",
+        feito="Escrevi o leitor.",
+        falta="O teste do caso vazio.",
+        proximo="Escrever o teste vazio.",
+        tentado="",
+    )
+    port = Scripted(
+        [_use("escrever", path="tools/leitor.py", content="L = 1\n")],
+        [paused],
+        [_use("pronto", resumo="Terminei o leitor.")],
+    )
+    mind, proposed, steps = _mind(port, repo, tmp_path, pause_tool=office_pause_tool())
+    await mind.decide(_snapshot())
+    await _finish(mind, proposed)
+    close = proposed[0]
+    assert close["params"]["ending"] == "pausa"
+    assert close["params"]["note"] == {
+        "did": "Escrevi o leitor.",
+        "left": "O teste do caso vazio.",
+        "next": "Escrever o teste vazio.",
+    }
+    assert steps == ["escrever", "fim:api:parada"]
+    assert "pausar" in {t["name"] for t in port.requests[0].tools}
+    assert proposed[1]["action"] == "open_session"  # sem espera, e sem fala
+    assert proposed[1]["intent"] == "abrir a sessão 2 do pedido 1"
+    note: dict[str, Any] = {
+        "nota_feito": "Escrevi o leitor.",
+        "nota_falta": "O teste do caso vazio.",
+        "nota_proximo": "Escrever o teste vazio.",
+        "nota_sessao": 1,
+    }
+    second = _opened(_snapshot(**note), 2)
+    await mind.decide(second)
+    await _finish(mind, proposed, second)
+    opening = port.requests[2].messages[0]["content"][0]["text"]
+    assert "Esta é a sessão 2 deste pedido, no mesmo espaço das anteriores." in opening
+    assert "A nota de passagem da sessão 1 (a sua):" in opening
+    assert "- O próximo passo: Escrever o teste vazio." in opening
+    assert proposed[-1]["action"] == "deliver"
+    assert proposed[-1]["params"]["patch"]["files"] == ["tools/leitor.py"]
+
+
+async def test_o_teto_de_voltas_vira_pausa_com_a_nota_mecanica(repo: Path, tmp_path: Path) -> None:
+    port = Scripted([_use("escrever", path="tools/a.py", content="A = 1\n")])
+    mind, proposed, _ = _mind(port, repo, tmp_path, max_steps=1)
+    await mind.decide(_snapshot())
+    await _finish(mind)
+    (close,) = proposed
+    params = close["params"]
+    assert (params["ending"], params["turns"], params["reason"]) == ("pausa", 1, "limite de passos")
+    assert params["note"]["mechanical"] is True
+    assert params["note"]["did"] == ("A sessão 1 acabou: limite de passos. O diff toca tools/a.py.")
+    assert len(params["diff_sha256"]) == 64
+    assert "files" not in params
+
+
+async def test_a_sessao_que_ficou_aberta_fecha_como_interrupcao(repo: Path, tmp_path: Path) -> None:
+    """A mente reiniciou no meio da sessão 3: na primeira foto, ela fecha a sessão órfã, com a nota
+    mecânica, e a próxima abre depois de 1 minuto, a espera da interrupção."""
+    telemetry = MemoryTelemetry()
+    mind, _, _ = _mind(Scripted(), repo, tmp_path, telemetry=telemetry)
+    mind._open_asked = None  # pyright: ignore[reportPrivateUsage]  # a mente nova não pediu nada
+    orphan = _opened(_snapshot(), 3)
+    close = await _decide(mind, orphan)
+    assert close == {
+        "action": "close_session",
+        "params": {
+            "target": "pedido-001",
+            "session": 3,
+            "ending": "interrupcao",
+            "note": {
+                "did": "A sessão 3 não fechou: a mente parou ou reiniciou no meio dela.",
+                "mechanical": True,
+            },
+            "reason": "sessão órfã",
+        },
+        "intent": "fechar a sessão 3 do pedido 1",
+    }
+    assert "mind.session_orphan" in telemetry.events("warning")
+    assert await mind.decide(orphan) == close  # até a foto mostrar fechada
+    closed = _closing(orphan, close)
+    assert (await mind.decide(closed) or {})["action"] == "work"  # a espera de 1 minuto
+    again = await mind.decide(_later_minute(closed, 1))
+    assert again is not None
+    assert again["intent"] == "abrir a sessão 4 do pedido 1"
+
+
+async def test_o_bloqueio_do_kernel_para_o_dev_e_ele_diz_uma_vez(
+    repo: Path, tmp_path: Path
+) -> None:
+    mind, _, _ = _mind(Scripted(), repo, tmp_path)
+    mind._open_asked = None  # pyright: ignore[reportPrivateUsage]
+    blocked = _snapshot(session=None, sessoes=3, bloqueio="sessao_sem_mudanca")
+    said = await mind.decide(blocked)
+    assert said is not None
+    assert said["params"]["text"] == (
+        "Parei: a última sessão do pedido 1 não mudou o código nem os testes."
+        " Fico neste pedido até o gerente decidir."
+    )
+    routine = await mind.decide(blocked)
+    assert routine is not None
+    assert routine["action"] == "work"  # sem sessão e sem dizer de novo
+    full = _snapshot(session=None, sessoes=8, bloqueio="sessoes_por_pedido")
+    said = await mind.decide(full)
+    assert said is not None
+    assert "o pedido 1 já teve 8 sessões, o máximo" in said["params"]["text"]
+
+
+async def test_a_abertura_recusada_pelo_kernel_volta_a_decisao(repo: Path, tmp_path: Path) -> None:
+    telemetry = MemoryTelemetry()
+    mind, _, _ = _mind(Scripted(), repo, tmp_path, telemetry=telemetry)
+    mind._open_asked = None  # pyright: ignore[reportPrivateUsage]
+    fresh = _snapshot(session=None)
+    asked = await mind.decide(fresh)
+    assert asked is not None
+    assert asked["action"] == "open_session"
+    assert asked["params"]["harness"] == "api"
+    waiting = await mind.decide(fresh)
+    assert waiting is not None
+    assert waiting["intent"] == "abrindo a sessão"
+    refused: dict[str, Any] = {
+        "type": "campsverso.action.rejected.v1",
+        "data": {"avatar_id": "tiago", "action": "open_session", "params": {}, "reason": "busy"},
+    }
+    again = await mind.decide({**fresh, "events": [refused]})
+    assert again is not None
+    assert again["action"] == "open_session"  # esquecida a abertura, a mente pede de novo
+    assert "mind.session_refused" in telemetry.events("warning")
+
+
+async def test_o_fechamento_recusado_volta_so_com_o_essencial(repo: Path, tmp_path: Path) -> None:
+    port = Scripted([_use("pronto", resumo="Feito.")])
+    mind, _, _ = _mind(port, repo, tmp_path, background=False)
+    close = await _decide(mind, _snapshot())
+    assert "duration_ms" in close["params"]
+    refused: dict[str, Any] = {
+        "type": "campsverso.action.rejected.v1",
+        "data": {"avatar_id": "tiago", "action": "close_session", "params": {}, "reason": "bad"},
+    }
+    bare = await _decide(mind, {**_snapshot(), "events": [refused]})
+    assert bare["params"] == {"target": "pedido-001", "session": 1, "ending": "pronto"}
+    deliver = await _decide(mind, _closing(_snapshot(), bare))
+    assert deliver["action"] == "deliver"

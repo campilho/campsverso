@@ -17,8 +17,18 @@ graça. Para o kernel é um controlador só, `llm`.
   que sobrar: no máximo `REPLIES_PER_HOUR` respostas do modelo por hora do mundo, e, depois de uma
   falha do modelo, a rotina responde por `REPLY_PAUSE_SECONDS`.
 
-Se o modelo falha na conversa, a rotina responde. Uma sessão que não chega ao `pronto` vira uma
-fala com o motivo, e o pedido fica em "fazendo": o dev não recomeça sozinho.
+Se o modelo falha na conversa, a rotina responde.
+
+**A sessão como fato do mundo** (o plano do M32, §1; ADR-0103): antes de abrir a oficina, a mente
+propõe `open_session`, e o kernel confere os freios; no fim, `close_session`, com o jeito de
+terminar (`pronto`, `mao`, `pausa`, `interrupcao` ou `falha`), a nota de passagem (a do `pausar`, ou
+a mecânica que a mente escreve), o hash do diff e os testes. A entrega ou a mão vêm depois de o
+fechamento aparecer na foto. A próxima sessão abre com a nota, lida do pedido. O que decide se e
+quando a próxima sessão abre está no pedido, no kernel (o bloqueio, as falhas e as interrupções
+seguidas), e não na memória do processo: depois de um reinício, a mente fecha a sessão que ficou
+aberta como interrupção e segue. Depois de uma falha, a próxima espera 10, 30 e 60 minutos do mundo,
+e na quarta falha seguida o dev para; depois de uma interrupção, 1, 2, 5, 10 e 30 minutos, e daí a
+cada 30.
 
 **A memória** (o plano do M24, §2.2 e §2.3), quando ligada: cada entrega vira episódios, pelo
 perfil do escritório; cada sessão na oficina vira uma linha; a ferramenta `anotar` guarda o que o
@@ -42,6 +52,8 @@ voltas, os passos, o custo e o tempo.
 
 import asyncio
 import contextlib
+import hashlib
+import re
 import time
 from collections import deque
 from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -60,6 +72,7 @@ from campsverso_mind import Clock, Memory, Mind
 from campsverso_ports import (
     ComputerError,
     Effort,
+    Handoff,
     Hands,
     HandsJob,
     HandsLimits,
@@ -101,14 +114,22 @@ REPLIES_PER_HOUR = 20  # o fusível da conversa: as respostas do modelo numa hor
 LIMIT_REACHED = "campsverso.office.limit.reached.v1"
 REPLY_PAUSE_SECONDS = 600  # depois de uma falha do modelo na conversa, a rotina responde
 REVIEW_WAIT_SECONDS = 120.0  # quanto a sessão de um pedido espera a revisão da manhã acabar
-# O computador do dev fora do ar (ADR-0100, decisão 5): o pedido não vira falha, e o dev tenta de
-# novo depois de tantos minutos do mundo, e daí a cada 15. Só no expediente, porque só nele a rotina
+# A interrupção (o plano do M32, §1): o que parou a sessão veio de fora (o computador do dev fora
+# do ar, ADR-0100, decisão 5; a mente que desligou ou reiniciou). A próxima sessão espera tantos
+# minutos do mundo, e daí a cada 30, sem chamar modelo. Só no expediente, porque só nele a rotina
 # trabalha no pedido. O alarme no telefone vem do supervisor, que confere o motor do Docker.
-COMPUTER_RETRY_MINUTES = (2, 5, 10, 15)
-# A sessão que não chegou à entrega volta sozinha, até três vezes, depois destes minutos do mundo
+INTERRUPTED_RETRY_MINUTES = (1, 2, 5, 10, 30)
+# A sessão que acabou em falha volta sozinha, até três vezes, depois destes minutos do mundo
 # (12/dez: a oficina que não subiu e a entrega recusada deixavam o pedido em "fazendo" até a mente
-# reiniciar, e o dev em blocos de trabalho sem abrir a oficina).
+# reiniciar, e o dev em blocos de trabalho sem abrir a oficina). As falhas seguidas são do pedido,
+# no kernel (`falhas`), e sobrevivem a um reinício.
 FAILED_RETRY_MINUTES = (10, 30, 60)
+# Os motivos de fim das mãos que são um teto da sessão: viram uma pausa com a nota mecânica.
+CAPS = frozenset(
+    {"limite de voltas", "limite de passos", "limite de tempo", "teto da sessão", "teto de custo"}
+)
+NOTE_MAX = 600  # cada campo da nota de passagem, como o kernel confere
+OPENED_LINE = "abrir a sessão {session} do pedido {number}"
 
 
 def _me(view: Mapping[str, Any]) -> str:
@@ -259,9 +280,31 @@ def hand_lines(hands: Sequence[Mapping[str, Any]]) -> list[str]:
     return lines
 
 
+def handoff_lines(attributes: Mapping[str, Any]) -> list[str]:
+    """A nota de passagem que ficou no pedido (o M32), para a sessão seguinte: a do `pausar`, ou a
+    mecânica, que a mente escreveu quando a sessão acabou sem ela."""
+    fields = (
+        ("nota_feito", "O que foi feito"),
+        ("nota_falta", "O que falta"),
+        ("nota_proximo", "O próximo passo"),
+        ("nota_tentado", "O que foi tentado e não deu"),
+    )
+    given = [(label, attributes.get(key)) for key, label in fields if attributes.get(key)]
+    if not given:
+        return []
+    who = (
+        "escrita pela mente: a sessão acabou sem a sua nota"
+        if attributes.get("nota_mecanica")
+        else "a sua"
+    )
+    lines = ["", f"A nota de passagem da sessão {attributes.get('nota_sessao', '?')} ({who}):"]
+    lines += [f"- {label}: {text}" for label, text in given]
+    return lines
+
+
 def brief(ticket: Mapping[str, Any], hands: Sequence[Mapping[str, Any]] = ()) -> str:
-    """O pedido como ele chega à sessão: o número, o título, o que fazer, o aceite, a devolução e
-    as mãos levantadas nele."""
+    """O pedido como ele chega à sessão: o número, o título, o que fazer, o aceite, a devolução,
+    as mãos levantadas nele e, da segunda sessão em diante, o número dela e a nota de passagem."""
     a = cast(Mapping[str, Any], ticket.get("attributes") or {})
     lines = [
         f"Pedido {a.get('numero')}: {a.get('titulo', '')}",
@@ -272,6 +315,10 @@ def brief(ticket: Mapping[str, Any], hands: Sequence[Mapping[str, Any]] = ()) ->
     if a.get("comentario"):
         lines.append(f"O gerente devolveu o pedido, com este comentário: {a['comentario']}")
     lines += hand_lines([h for h in hands if not dropped(h)])
+    session = a.get("sessao")
+    if isinstance(session, int) and session > 1:
+        lines += ["", f"Esta é a sessão {session} deste pedido, no mesmo espaço das anteriores."]
+        lines += handoff_lines(a)
     return "\n".join(lines)
 
 
@@ -348,11 +395,17 @@ class OfficeMind:
         self._task: asyncio.Task[None] | None = None
         self._working_on: str | None = None
         self._stop = False
-        self.failed: set[str] = set()  # pedidos cuja sessão não chegou ao pronto
-        # As voltas de um pedido que falhou: quantas já houve e quando vem a próxima (None: nunca).
-        self._retry: dict[str, tuple[int, datetime | None]] = {}
-        # Os pedidos à espera do computador: quantas vezes ele falhou e até quando o dev espera.
-        self._computer_down: dict[str, tuple[int, datetime | None]] = {}
+        # A sessão como fato (o M32): a abertura à espera do kernel (o pedido e o número), o
+        # fechamento proposto e o que sai depois dele (a entrega, a mão ou uma fala).
+        self._open_asked: tuple[str, int] | None = None
+        self._closing: dict[str, Any] | None = None
+        self._after_close: dict[str, Any] | None = None
+        # A espera antes da próxima sessão de um pedido, contada uma vez por sessão fechada: até
+        # quando, na hora do mundo. Depois de um reinício, a espera recomeça; a contagem fica no
+        # kernel.
+        self._wait_until: dict[tuple[str, int], datetime] = {}
+        self._closed_at: dict[tuple[str, int], datetime] = {}  # quando a foto mostrou o fechamento
+        self._said_stuck: set[tuple[str, int]] = set()  # o pedido parado já foi dito
         # A mão (o M29): a recusa do kernel, que vai à próxima sessão do pedido, e as mãos vencidas
         # sem plano já tratadas.
         self._refused: dict[str, str] = {}
@@ -449,6 +502,19 @@ class OfficeMind:
 
     # ------------------------------------------------------------- a decisão
 
+    @property
+    def failed(self) -> set[str]:
+        """Os pedidos do dev cuja última sessão acabou em falha, pela foto."""
+        mine = _me(self._view) if self._view is not None else None
+        return {
+            str(e["entity_id"])
+            for e in _entities(self._view or {})
+            if e.get("kind") == "ticket"
+            and cast(Mapping[str, Any], e.get("attributes") or {}).get("dono") == mine
+            and cast(Mapping[str, Any], e.get("attributes") or {}).get("estado") == DOING
+            and cast(Mapping[str, Any], e.get("attributes") or {}).get("sessao_jeito") == "falha"
+        }
+
     async def decide(self, delivery: Mapping[str, Any]) -> dict[str, Any] | None:
         view = self._track(delivery)
         if view is None:
@@ -457,7 +523,15 @@ class OfficeMind:
         view = {**view, "decision": decision}
         if self._memory is not None:
             self._memory.observe(delivery)
+        self._settled(delivery)
+        closing = self._after_closing(view)
+        if closing is not None:
+            return closing
         self._update_off()
+        if not self.working:
+            orphan = self._orphan(view)
+            if orphan is not None:
+                return orphan
         if self.off:
             if not self._said_off:
                 self._said_off = True
@@ -471,34 +545,189 @@ class OfficeMind:
             reply = await self._reply(view, heard)
             if reply is not None:
                 return reply
-        self._hand_settled(delivery)
         if self.working:
             return self._keep_working(view, delivery)
         proposal = dict(self._script.decide(view))
         proposal.pop("workshop", None)  # a sessão fixa do script é só da reserva sem modelo
         ticket = doing_ticket(view)
-        ticket_id = None if ticket is None else str(ticket["entity_id"])
-        if ticket_id is not None:
-            self._retry_due(ticket_id, view)
-        if (
-            proposal.get("action") == "work"
-            and ticket is not None
-            and ticket_id is not None
-            and ticket_id not in self.failed
-            and ticket_id not in self._exceeded
-            and not self._waiting_computer(ticket_id, view)
-        ):
-            if ticket_id == self._asked:  # a mão a caminho do kernel: nada de sessão nova
-                return {"action": "wait", "params": {"seconds": 5}, "intent": "esperar a mão subir"}
-            given_up = self._hand_dropped(view, ticket)
-            if given_up is not None:
-                return given_up
+        if proposal.get("action") != "work" or ticket is None:
+            return self._no_bare_delivery(proposal, view)
+        ticket_id = str(ticket["entity_id"])
+        attributes = cast(Mapping[str, Any], ticket.get("attributes") or {})
+        session = attributes.get("sessao")
+        if isinstance(session, int) and self._open_asked == (ticket_id, session):
+            self._open_asked = None  # o kernel abriu a sessão que a mente pediu: a oficina abre
             self._begin(ticket_id)
             if not self._background:
-                return await self._session(ticket)  # o mundo espera: a entrega é a decisão
-            self._task = asyncio.create_task(self._run_session(ticket))
+                return await self._inline(ticket, session)  # o mundo espera a sessão
+            self._task = asyncio.create_task(self._run_session(ticket, session))
             return self._keep_working(view, delivery)
-        return self._no_bare_delivery(proposal, view)
+        if self._open_asked is not None and self._open_asked[0] == ticket_id:
+            return {"action": "wait", "params": {"seconds": 5}, "intent": "abrindo a sessão"}
+        if ticket_id == self._asked:  # a mão a caminho do kernel: nada de sessão nova
+            return {"action": "wait", "params": {"seconds": 5}, "intent": "esperar a mão subir"}
+        given_up = self._hand_dropped(view, ticket)
+        if given_up is not None:
+            return given_up
+        if ticket_id in self._exceeded or not self._may_open(ticket, view):
+            stuck = self._stuck_line(ticket)
+            return stuck if stuck is not None else self._no_bare_delivery(proposal, view)
+        harness, model = self._choose(ticket)
+        number = attributes.get("numero", "?")
+        following = int(attributes.get("sessoes") or 0) + 1
+        self._open_asked = (ticket_id, following)
+        return {
+            "action": "open_session",
+            "params": {"target": ticket_id, "harness": harness, "model": model},
+            "intent": OPENED_LINE.format(session=following, number=number),
+        }
+
+    # ------------------------------------------------------------- a sessão como fato (o M32)
+
+    def _settled(self, delivery: Mapping[str, Any]) -> None:
+        """A abertura recusada pelo kernel (um freio, a mão, o dev ocupado): a mente esquece a
+        abertura e decide de novo pela foto. E a mão proposta que subiu ou foi recusada."""
+        self._hand_settled(delivery)
+        for event in cast(Sequence[Mapping[str, Any]], delivery.get("events") or ()):
+            data = cast(Mapping[str, Any], event.get("data") or {})
+            if event.get("type") != REJECTED or data.get("avatar_id") != self._avatar:
+                continue
+            if data.get("action") == "close_session" and self._closing is not None:
+                self._bare_close(data)
+            if data.get("action") == "open_session" and self._open_asked is not None:
+                ticket_id = self._open_asked[0]
+                self._warn("mind.session_refused", ticket=ticket_id, reason=data.get("reason"))
+                self._open_asked = None
+                return
+
+    def _bare_close(self, data: Mapping[str, Any]) -> None:
+        """O fechamento recusado pelo kernel (um campo fora do formato): a mente o repete só com o
+        essencial, que o kernel sempre aceita com a sessão aberta. Sem isto, ele voltaria para
+        sempre."""
+        closing = cast(dict[str, Any], self._closing)
+        params = cast(Mapping[str, Any], closing["params"])
+        bare = {k: params[k] for k in ("target", "session", "ending") if k in params}
+        if dict(params) == bare:
+            return
+        self._warn(
+            "mind.session_close_refused", reason=data.get("reason"), detail=data.get("detail")
+        )
+        self._closing = {**closing, "params": bare}
+
+    def _after_closing(self, view: Mapping[str, Any]) -> dict[str, Any] | None:
+        """O fechamento proposto: enquanto a sessão está aberta na foto, a mente o propõe de novo
+        (o kernel recusa o repetido); fechada, sai o que vinha depois (a entrega, a mão, a fala)."""
+        closing = self._closing
+        if closing is None:
+            return None
+        params = cast(Mapping[str, Any], closing["params"])
+        ticket_id = str(params["target"])
+        found = next((e for e in _entities(view) if e.get("entity_id") == ticket_id), None)
+        attributes = cast(Mapping[str, Any], (found or {}).get("attributes") or {})
+        still_open = (
+            attributes.get("estado") == DOING
+            and attributes.get("dono") == _me(view)
+            and attributes.get("sessao") == params.get("session")
+        )
+        if still_open:
+            return dict(closing)
+        self._closing = None
+        now = _sim_now(view)
+        if now is not None:  # a espera da próxima sessão conta daqui
+            self._closed_at[(ticket_id, int(params["session"]))] = now
+        after, self._after_close = self._after_close, None
+        if after is None or attributes.get("estado") != DOING:
+            return None  # o pedido saiu de "fazendo" (o arquivo, ADR-0103): nada a entregar
+        return after
+
+    def _orphan(self, view: Mapping[str, Any]) -> dict[str, Any] | None:
+        """A sessão aberta no kernel que nenhuma sessão da mente está fazendo (a mente reiniciou no
+        meio, ou desligou entre a abertura e a oficina): fecha como interrupção, com a nota
+        mecânica, e a próxima abre sem o freio da mudança."""
+        ticket = doing_ticket(view)
+        if ticket is None or self._closing is not None:
+            return None
+        attributes = cast(Mapping[str, Any], ticket.get("attributes") or {})
+        session = attributes.get("sessao")
+        if not isinstance(session, int):
+            return None
+        ticket_id = str(ticket["entity_id"])
+        if self._open_asked == (ticket_id, session) and not self.off:
+            return None  # a abertura desta mente: a sessão começa nesta decisão
+        self._open_asked = None
+        self._warn("mind.session_orphan", ticket=ticket_id, session=session)
+        did = f"A sessão {session} não fechou: a mente parou ou reiniciou no meio dela."
+        close = {
+            "action": "close_session",
+            "params": {
+                "target": ticket_id,
+                "session": session,
+                "ending": "interrupcao",
+                "note": {"did": did, "mechanical": True},
+                "reason": "sessão órfã",
+            },
+            "intent": f"fechar a sessão {session} do pedido {attributes.get('numero', '?')}",
+        }
+        self._closing, self._after_close = close, None
+        return dict(close)
+
+    def _may_open(self, ticket: Mapping[str, Any], view: Mapping[str, Any]) -> bool:
+        """Se a próxima sessão do pedido pode abrir agora, pelo que está no pedido: sem o bloqueio
+        do kernel, sem a última mão largada, com menos de quatro falhas seguidas e depois da espera
+        da falha ou da interrupção."""
+        ticket_id = str(ticket["entity_id"])
+        attributes = cast(Mapping[str, Any], ticket.get("attributes") or {})
+        if attributes.get("bloqueio"):
+            return False
+        hands = hands_of(view, ticket_id)
+        if hands and dropped(hands[-1]):
+            return False
+        failures = int(attributes.get("falhas") or 0)
+        interruptions = int(attributes.get("interrupcoes") or 0)
+        if failures > len(FAILED_RETRY_MINUTES):
+            return False
+        if interruptions:  # a última sessão foi interrompida: a espera dela
+            minutes = INTERRUPTED_RETRY_MINUTES[
+                min(interruptions, len(INTERRUPTED_RETRY_MINUTES)) - 1
+            ]
+        elif failures:
+            minutes = FAILED_RETRY_MINUTES[failures - 1]
+        else:
+            return True
+        now = _sim_now(view)
+        if now is None:
+            return True
+        key = (ticket_id, int(attributes.get("sessoes") or 0))
+        since = self._closed_at.get(key, now)
+        until = self._wait_until.setdefault(key, since + timedelta(minutes=minutes))
+        if now < until:
+            return False
+        if key not in self._said_stuck:  # a volta depois da espera, uma vez por sessão fechada
+            self._said_stuck.add(key)
+            self._warn("mind.session_retry", ticket=ticket_id, failures=failures)
+        return True
+
+    def _stuck_line(self, ticket: Mapping[str, Any]) -> dict[str, Any] | None:
+        """A fala, uma vez por sessão fechada, quando o pedido fica parado: o bloqueio do kernel ou
+        as falhas seguidas. A espera de uma volta não fala."""
+        attributes = cast(Mapping[str, Any], ticket.get("attributes") or {})
+        number = attributes.get("numero", "?")
+        blocked = attributes.get("bloqueio")
+        failures = int(attributes.get("falhas") or 0)
+        if blocked == "sessoes_por_pedido":
+            why = f"o pedido {number} já teve {attributes.get('sessoes')} sessões, o máximo"
+        elif blocked:
+            why = f"a última sessão do pedido {number} não mudou o código nem os testes"
+        elif failures > len(FAILED_RETRY_MINUTES):
+            why = f"o pedido {number} falhou {failures} vezes seguidas"
+        else:
+            return None
+        key = (str(ticket["entity_id"]), -int(attributes.get("sessoes") or 0) - 1)
+        if key in self._said_stuck:
+            return None
+        self._said_stuck.add(key)
+        self._warn("mind.session_stuck", ticket=str(ticket["entity_id"]), why=why)
+        return _say(f"Parei: {why}. Fico neste pedido até o gerente decidir.")
 
     def _no_bare_delivery(
         self, proposal: dict[str, Any], view: Mapping[str, Any]
@@ -563,7 +792,6 @@ class OfficeMind:
         if last is None or not dropped(last) or str(last.get("numero")) in self._dropped:
             return None
         self._dropped.add(str(last.get("numero")))
-        self.failed.add(ticket_id)
         number = cast(Mapping[str, Any], ticket.get("attributes") or {}).get("numero", "?")
         self._warn("mind.hand_dropped", ticket=ticket_id)
         return _say(
@@ -605,11 +833,25 @@ class OfficeMind:
         self._working_on = ticket_id
         self.sessions += 1
 
-    async def _run_session(self, ticket: Mapping[str, Any]) -> None:
-        """A sessão em segundo plano: o que ela devolve sai na hora, pelo runner."""
-        outcome = await self._session(ticket)
+    async def _run_session(self, ticket: Mapping[str, Any], session: int) -> None:
+        """A sessão em segundo plano: o fechamento sai na hora, pelo runner, e o que vem depois
+        dele (a entrega, a mão, a fala) sai na decisão em que a foto mostra a sessão fechada."""
+        close, outcome = await self._session(ticket, session)
+        if close is None:
+            if outcome is not None and self.propose is not None:
+                await self.propose(outcome)
+            return
+        self._closing, self._after_close = close, outcome
         if self.propose is not None:
-            await self.propose(outcome)
+            await self.propose(close)
+
+    async def _inline(self, ticket: Mapping[str, Any], session: int) -> dict[str, Any] | None:
+        """Fora do mundo vivo, a sessão roda dentro da decisão, e a decisão é o fechamento."""
+        close, outcome = await self._session(ticket, session)
+        if close is None:
+            return outcome
+        self._closing, self._after_close = close, outcome
+        return dict(close)
 
     def _choose(self, ticket: Mapping[str, Any]) -> tuple[str, str]:
         """O sistema do pedido (ADR-0089; ADR-0093, decisão 18): o da prancheta, que o kernel já
@@ -630,30 +872,41 @@ class OfficeMind:
             model = self._model
         return harness, model
 
-    async def _session(self, ticket: Mapping[str, Any]) -> dict[str, Any]:
-        """A sessão de um pedido na oficina, pelas mãos: devolve a entrega com o patch, ou a fala
-        com o motivo."""
+    async def _session(
+        self, ticket: Mapping[str, Any], session: int
+    ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+        """A sessão de um pedido na oficina, pelas mãos: devolve o fechamento (o jeito de
+        terminar, a nota e a medida) e o que sai depois dele (a entrega com o patch, a mão, a fala
+        com o motivo). Sem fechamento quando o pedido foi arquivado no meio: o kernel já a
+        fechou."""
         ticket_id = str(ticket["entity_id"])
         number = cast(Mapping[str, Any], ticket.get("attributes") or {}).get("numero", "?")
         harness, model = self._choose(ticket)
         self._session_model = model
-        tests = ""
-        steps = 0
-        cost: float | None = None
+        limits = HandsLimits(max_turns=self._max_steps)
         await self._await_review()
         robots = robots_in(self._view or {})
+        close: dict[str, Any] = {
+            "target": ticket_id,
+            "session": session,
+            "harness": harness,
+            "model": model,
+        }
+        started = time.monotonic()
+        capped = False
         try:
             space = await self._workshop.begin(ticket_id)
-            started = time.monotonic()
             before = None if self._spent is None else self._spent(ticket_id)
+
+            def stop() -> bool:
+                # O teto de custo do nosso harness, pela guarda; as de fora medem o delas.
+                nonlocal capped
+                if harness == API and before is not None and self._spent is not None:
+                    capped = capped or self._spent(ticket_id) - before > limits.max_usd
+                return capped or self._must_stop(ticket_id)
+
             world = OfficeHandsWorld(
-                self._workshop,
-                space,
-                robots,
-                self._memory,
-                lambda: self._must_stop(ticket_id),
-                harness=harness,
-                model=model,
+                self._workshop, space, robots, self._memory, stop, harness=harness, model=model
             )
             job = HandsJob(
                 ticket_id=ticket_id,
@@ -662,94 +915,86 @@ class OfficeMind:
                 model=model,
                 avatar_id=self._avatar,
                 effort=self._effort,
-                # Os mesmos tetos para todas as mãos (o M32, §1): as voltas, o custo e o relógio.
-                limits=HandsLimits(max_turns=self._max_steps),
+                limits=limits,  # os mesmos tetos para todas as mãos (o M32, §1)
             )
             await self._workshop.computer("trabalhando", running=harness, ticket_id=ticket_id)
             try:
                 result = await self._hands[harness].run(space, job, world)
             finally:
                 await self._workshop.computer("ligado")
-            steps = result.turns
-            tests = result.tests
             cost = (
                 result.cost_usd
                 if before is None or self._spent is None
                 else (self._spent(ticket_id) - before)
             )
+            duration = int((time.monotonic() - started) * 1000)
             await self._workshop.finished(
-                space,
-                result,
-                harness=harness,
-                model=model,
-                cost_usd=cost,
-                duration_ms=int((time.monotonic() - started) * 1000),
+                space, result, harness=harness, model=model, cost_usd=cost, duration_ms=duration
             )
-            raised = world.raised
-            outcome = (
-                self._hand_proposal(ticket, raised, number)
-                if raised is not None
-                else await self._outcome(space, result, number)
+            reason = "teto de custo" if capped and not result.done else result.reason
+            close.update(
+                turns=result.turns,
+                duration_ms=duration,
+                reason=reason[:80] or "sem motivo",
+                **({} if cost is None else {"cost_usd": round(max(cost, 0.0), 6)}),
+                **(await _measure(space, result.tests)),
             )
+            if world.raised is not None:
+                ending, outcome = "mao", self._hand_proposal(ticket, world.raised, number)
+            elif world.paused is not None:
+                ending, outcome = "pausa", None
+                close["note"] = _handoff(world.paused)
+            elif result.done:
+                outcome = await self._outcome(space, result, number)
+                ending = "pronto" if outcome.get("action") == "deliver" else "falha"
+            elif reason in CAPS:
+                ending, outcome = "pausa", None
+            elif ticket_id in self._exceeded:  # o teto de gasto do pedido: vem de fora
+                ending = "interrupcao"
+                outcome = _say(f"Parei o pedido {number}: o teto de gasto dele estourou.")
+            elif self._stop:
+                ending, outcome = "interrupcao", None  # a mente desligou: a fala é a do desligar
+            else:
+                ending = "falha"
+                self._warn("mind.session_unfinished", reason=result.reason, steps=result.turns)
+                outcome = _say(f"Não consegui terminar o pedido {number}: {result.reason}.")
+            self._remember_session(
+                ticket_id, number, outcome, result.turns, result.tests, harness, model, cost
+            )
+            if "note" not in close and ending != "pronto":
+                close["note"] = _mechanical(session, reason, close, result, outcome)
         except ComputerError as error:  # o computador fora do ar: espera, sem desistir do pedido
             self._warn("mind.computer_down", ticket=ticket_id, error=repr(error)[:300])
-            return self._computer_failed(ticket_id, number)
-        except Exception as error:  # a oficina caiu: o dev diz, e o pedido fica em fazendo
+            ending, outcome = "interrupcao", self._computer_line(ticket, number)
+            close.update(reason="o computador do dev fora do ar")
+            close["note"] = {"did": "O computador do dev não ligou.", "mechanical": True}
+        except Exception as error:  # a oficina caiu: o dev diz, e a próxima volta espera
             self._warn("mind.session_failed", ticket=ticket_id, error=repr(error))
+            ending = "falha"
             outcome = _say(f"Não consegui trabalhar no pedido {number}: a oficina falhou.")
-        self._computer_down.pop(ticket_id, None)
-        if self._archived(ticket_id):  # cancelado no meio: nada a entregar nem a tentar de novo
-            outcome = _say(f"O pedido {number} foi arquivado: parei o trabalho nele.")
-            self._remember_session(ticket_id, number, outcome, steps, tests, harness, model, cost)
-            self._retry.pop(ticket_id, None)
-            return dict(outcome)
-        self._remember_session(ticket_id, number, outcome, steps, tests, harness, model, cost)
-        if outcome.get("action") not in ("deliver", "raise_hand"):
-            self._fail(ticket_id)
-        else:
-            self._retry.pop(ticket_id, None)
-        return dict(outcome)
+            close.update(reason="a oficina falhou")
+            close["note"] = {"did": f"A oficina falhou: {repr(error)[:300]}", "mechanical": True}
+        if self._archived(ticket_id):  # cancelado no meio: o kernel já fechou a sessão
+            return None, _say(f"O pedido {number} foi arquivado: parei o trabalho nele.")
+        close["ending"] = ending
+        close.pop("files", None)  # só para a nota mecânica
+        proposal = {
+            "action": "close_session",
+            "params": close,
+            "intent": f"fechar a sessão {session} do pedido {number}: {ending}",
+        }
+        return proposal, outcome
 
-    def _fail(self, ticket_id: str) -> None:
-        """A sessão não chegou à entrega: o pedido sai da oficina e volta depois da espera da vez,
-        até acabarem as voltas."""
-        self.failed.add(ticket_id)
-        tries, _ = self._retry.get(ticket_id, (0, None))
-        now = None if self._view is None else _sim_now(self._view)
-        if tries >= len(FAILED_RETRY_MINUTES) or now is None:
-            self._retry[ticket_id] = (tries, None)
-            return
-        self._retry[ticket_id] = (tries + 1, now + timedelta(minutes=FAILED_RETRY_MINUTES[tries]))
-
-    def _retry_due(self, ticket_id: str, view: Mapping[str, Any]) -> None:
-        """Chegou a hora da próxima volta de um pedido que falhou: ele volta à oficina."""
-        _, when = self._retry.get(ticket_id, (0, None))
-        now = _sim_now(view)
-        if ticket_id in self.failed and when is not None and now is not None and now >= when:
-            self.failed.discard(ticket_id)
-            self._warn("mind.session_retry", ticket=ticket_id)
-
-    def _waiting_computer(self, ticket_id: str, view: Mapping[str, Any]) -> bool:
-        """Se o pedido espera o computador voltar (ADR-0100, decisão 5)."""
-        down = self._computer_down.get(ticket_id)
-        now = _sim_now(view)
-        return down is not None and down[1] is not None and now is not None and now < down[1]
-
-    def _computer_failed(self, ticket_id: str, number: object) -> dict[str, Any]:
-        """O computador não ligou: a próxima tentativa fica para depois da espera, e o dev diz uma
-        vez na conversa; nas outras, só espera."""
-        tries, _ = self._computer_down.get(ticket_id, (0, None))
-        minutes = COMPUTER_RETRY_MINUTES[min(tries, len(COMPUTER_RETRY_MINUTES) - 1)]
-        now = None if self._view is None else _sim_now(self._view)
-        until = None if now is None else now + timedelta(minutes=minutes)
-        self._computer_down[ticket_id] = (tries + 1, until)
-        if tries == 0:
-            return _say(
-                f"Não consegui abrir o meu computador para o pedido {number}: ele está fora do"
-                " ar. Tento de novo daqui a pouco."
-            )
-        intent = f"esperar o computador voltar (pedido {number}, tentativa {tries + 1})"
-        return {"action": "wait", "params": {"seconds": 5}, "intent": intent}
+    def _computer_line(self, ticket: Mapping[str, Any], number: object) -> dict[str, Any] | None:
+        """O computador não ligou: o dev diz uma vez, na primeira interrupção seguida; nas
+        outras, só espera."""
+        attributes = cast(Mapping[str, Any], ticket.get("attributes") or {})
+        if int(attributes.get("interrupcoes") or 0) > 0:
+            return None
+        return _say(
+            f"Não consegui abrir o meu computador para o pedido {number}: ele está fora do"
+            " ar. Tento de novo daqui a pouco."
+        )
 
     def _plain_opening(self, ticket: Mapping[str, Any]) -> str:
         """A abertura sem o briefing: a memória, se ligada, e o pedido."""
@@ -794,7 +1039,7 @@ class OfficeMind:
         self,
         ticket_id: str,
         number: object,
-        outcome: Mapping[str, Any],
+        outcome: Mapping[str, Any] | None,
         steps: int,
         tests: str,
         harness: str,
@@ -806,12 +1051,15 @@ class OfficeMind:
         memory = self._memory
         if memory is None or memory.clock is None:
             return
-        params = cast(Mapping[str, Any], outcome.get("params") or {})
-        delivered = outcome.get("action") == "deliver"
-        if outcome.get("action") == "raise_hand":
+        given = outcome or {}
+        params = cast(Mapping[str, Any], given.get("params") or {})
+        delivered = given.get("action") == "deliver"
+        if outcome is None:
+            what = "parei a sessão com uma nota para a próxima"
+        elif given.get("action") == "raise_hand":
             what = "parei para levantar a mão ao gerente"
         elif delivered:
-            what = f"terminei: {str(outcome.get('intent', '')).split(': ', 1)[-1]}"
+            what = f"terminei: {str(given.get('intent', '')).split(': ', 1)[-1]}"
         else:
             what = f"não entreguei: {params.get('text', '')}"
         detail = f"; testes: {tests}" if tests else ""
@@ -1006,6 +1254,58 @@ def _any_model(_model: str) -> bool:
 
 def _say(text: str) -> dict[str, Any]:
     return {"action": "say", "params": {"text": text[:SAY_MAX]}, "intent": "avisar sobre o pedido"}
+
+
+PASSED = re.compile(r"(\d+) passed")
+DIFF_FILE = re.compile(r"^diff --git a/(\S+) b/", re.MULTILINE)
+
+
+async def _measure(space: Workspace, tests: str) -> dict[str, Any]:
+    """O hash do diff do espaço e os testes que passavam na última rodada, para o fechamento: o
+    kernel compara com a sessão anterior (a sessão sem mudança, o M32)."""
+    found: dict[str, Any] = {}
+    with contextlib.suppress(Exception):
+        diff = await space.diff()
+        if diff.ok:
+            found["diff_sha256"] = hashlib.sha256(diff.text.encode("utf-8")).hexdigest()
+            found["files"] = sorted(set(DIFF_FILE.findall(diff.text)))
+    passed = PASSED.search(tests)
+    if passed is not None:
+        found["tests_passed"] = int(passed.group(1))
+    return found
+
+
+def _clip(text: str) -> str:
+    line = " ".join(text.split())
+    return line if len(line) <= NOTE_MAX else line[: NOTE_MAX - 1].rstrip() + "…"
+
+
+def _handoff(note: Handoff) -> dict[str, Any]:
+    fields = {"did": note.did, "left": note.left, "next": note.next, "tried": note.tried}
+    return {k: _clip(v) for k, v in fields.items() if v}
+
+
+def _mechanical(
+    session: int,
+    reason: str,
+    close: Mapping[str, Any],
+    result: HandsResult,
+    outcome: Mapping[str, Any] | None,
+) -> dict[str, Any]:
+    """A nota de passagem que a mente escreve quando a sessão acaba sem a do `pausar` (o M32): o
+    motivo, os arquivos do diff, a última linha dos testes e o resumo das mãos."""
+    files = cast(Sequence[str], close.get("files") or ())
+    did = f"A sessão {session} acabou: {reason}."
+    if files:
+        did += f" O diff toca {', '.join(files[:8])}" + (" e outros." if len(files) > 8 else ".")
+    note: dict[str, Any] = {"did": _clip(did), "mechanical": True}
+    if result.summary:
+        note["left"] = _clip(f"O resumo das mãos: {result.summary}")
+    said = cast(Mapping[str, Any], (outcome or {}).get("params") or {}).get("text")
+    tried = [f"Os últimos testes: {result.tests}" if result.tests else "", str(said or "")]
+    if any(tried):
+        note["tried"] = _clip(" ".join(t for t in tried if t))
+    return note
 
 
 def _rejected_done(delivery: Mapping[str, Any]) -> bool:
