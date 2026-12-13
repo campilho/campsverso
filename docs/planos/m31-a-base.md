@@ -2,7 +2,7 @@
 
 *Proposto em 7/dez/2026, à noite, depois do plano macro da v0.5 (ADR-0101). **Aprovado pelo usuário na mesma noite,** com as 13 decisões como recomendadas; as decisões estão na ADR-0102.*
 
-*O andamento (12/dez, à tarde): o push 1 em 8/dez e o push 2 em 12/dez, com o CI verde. Feitos os passos 0 a 12 (os botões do GitHub conferidos, os achados do CodeQL consertados, a triagem vazia e a janela inteira, com a prova paga de US$ 0,64), o 15, o 16, a submissão do 14 e a parte 6 em commits locais: o FastAPI 0.165.2 e o gerador dos contratos 0.108 entraram; o TypeScript 7 espera o `typescript-eslint`, que só aceita o 7 como a prévia nativa 7.1. Esperam o usuário: o push da parte 6, o pedido "Para todos" (o 13) e a prova da instalação (o 17).*
+*O andamento (13/dez): os pushes 1 e 2 e a parte 6, com o CI verde. Feitos os passos 0 a 16 e a parte 6. O 13: o "Para todos" de 12/dez, com o PR #14 do Kenji mesclado e o #15 da Lívia fechado. O 14, num commit local: o `make dependencias` com o robô; a submissão e o robô usam o mesmo leitor das travas, o de `submissao.py`, que o robô importa; a primeira triagem completa ficou vazia (nenhum aviso aberto na OSV, no Dependabot e no CodeQL). Na parte 6, o FastAPI 0.165.2 e o gerador dos contratos 0.108 entraram; o TypeScript 7 espera o `typescript-eslint`, que só aceita o 7 como a prévia nativa 7.1. Espera o usuário: a prova da instalação (o 17), que pede a máquina de outra pessoa e pode ficar para depois.*
 
 **Em uma frase:** o projeto passa a saber o que vem de fora e em que versão, o GitHub passa a vigiar o código e as dependências sem modelo, a constituição do PR do dev passa a cobrir o que a v0.4 deixou de fora, e outra pessoa consegue instalar o Campsverso só com o agente dela.
 
