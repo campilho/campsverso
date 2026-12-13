@@ -1813,6 +1813,104 @@ export interface OfficePhoneSentV1 {
   today: number;
 }
 /**
+ * O dev fechou a sessão de trabalho num pedido (o M32, ADR-0103), com o jeito de terminar, a nota de passagem e a medida dela. O pedido continua em "fazendo" (a entrega e a mão vêm logo depois, cada uma com o seu fato); `blocked` diz se a próxima sessão está impedida, e por qual freio. O `workshop.session_finished.v1` continua como a medida das mãos.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeSessionClosedV1".
+ */
+export interface OfficeSessionClosedV1 {
+  ticket_id: EntityId;
+  /**
+   * O número do pedido, na ordem em que foi escrito.
+   */
+  number: number;
+  dev: EntityId;
+  /**
+   * O número da sessão no pedido: a primeira é 1.
+   */
+  session: number;
+  harness?: Token;
+  model?: string;
+  /**
+   * Como a sessão terminou: `pronto` (a entrega), `mao` (a pergunta ao gerente), `pausa` (a nota de passagem, pela ferramenta `pausar` ou por um teto da sessão), `interrupcao` (o provedor, a rede, a cota, o Mac que dormiu, a troca de versão: o que vem de fora) e `falha` (o resto).
+   */
+  ending: "pronto" | "mao" | "pausa" | "interrupcao" | "falha";
+  /**
+   * A nota de passagem: o que a próxima sessão do pedido lê ao abrir. Escrita pelo dev com a ferramenta `pausar`, ou pela mente quando a sessão acaba sem ela (`mechanical`).
+   */
+  note?: {
+    /**
+     * O que fiz.
+     */
+    did?: string;
+    /**
+     * O que falta.
+     */
+    left?: string;
+    /**
+     * O próximo passo.
+     */
+    next?: string;
+    /**
+     * O que tentei e não deu.
+     */
+    tried?: string;
+    /**
+     * A nota foi escrita pela mente, sem o modelo: o motivo do fim, os arquivos do diff, a última linha dos testes e o resumo das mãos.
+     */
+    mechanical?: boolean;
+  };
+  /**
+   * O hash do diff do espaço no fim da sessão; o diff vazio também tem hash.
+   */
+  diff_sha256?: string;
+  /**
+   * Quantos testes passavam na última rodada da sessão, quando as mãos rodaram os testes.
+   */
+  tests_passed?: number;
+  /**
+   * Se a sessão mudou o diff ou passou mais testes que a anterior do pedido.
+   */
+  changed: boolean;
+  blocked?: Token;
+  /**
+   * O que a sessão custou pela guarda.
+   */
+  cost_usd?: number;
+  /**
+   * As voltas do modelo na sessão.
+   */
+  turns?: number;
+  /**
+   * O tempo de relógio da sessão.
+   */
+  duration_ms?: number;
+  /**
+   * O motivo do fim como as mãos o deram (`pronto`, `parada`, `limite de voltas`, `provedor fora`).
+   */
+  reason?: string;
+}
+/**
+ * O dev abriu uma sessão de trabalho num pedido (o M32, ADR-0103): o kernel conferiu os freios (as sessões por pedido e a sessão sem mudança) antes de a oficina abrir. Um pedido grande atravessa várias sessões, e cada uma é um fato do mundo, com o número dela.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeSessionOpenedV1".
+ */
+export interface OfficeSessionOpenedV1 {
+  ticket_id: EntityId;
+  /**
+   * O número do pedido, na ordem em que foi escrito.
+   */
+  number: number;
+  dev: EntityId;
+  /**
+   * O número da sessão no pedido: a primeira é 1.
+   */
+  session: number;
+  harness: Token;
+  model?: string;
+}
+/**
  * A convocação de um dev acabou (a parte 5 do M25): ele sai pela porta, se estava lá, e o vigia volta.
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema

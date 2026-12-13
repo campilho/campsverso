@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/session.closed.v1",
+  "title": "OfficeSessionClosedV1",
+  "description": "O dev fechou a sessão de trabalho num pedido (o M32, ADR-0103), com o jeito de terminar, a nota de passagem e a medida dela. O pedido continua em \"fazendo\" (a entrega e a mão vêm logo depois, cada uma com o seu fato); `blocked` diz se a próxima sessão está impedida, e por qual freio. O `workshop.session_finished.v1` continua como a medida das mãos.",
+  "x-type": "campsverso.office.session.closed.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ticket_id",
+    "number",
+    "dev",
+    "session",
+    "ending",
+    "changed"
+  ],
+  "properties": {
+    "ticket_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O pedido da sessão."
+    },
+    "number": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "O número do pedido, na ordem em que foi escrito."
+    },
+    "dev": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O dev dono do pedido."
+    },
+    "session": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 99,
+      "description": "O número da sessão no pedido: a primeira é 1."
+    },
+    "harness": {
+      "$ref": "contracts://common/defs.v1#/$defs/token",
+      "description": "As mãos da sessão: `api` (o nosso harness), `claude_code`, `codex` ou `antigravity`."
+    },
+    "model": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._:/-]*$",
+      "maxLength": 128
+    },
+    "ending": {
+      "enum": [
+        "pronto",
+        "mao",
+        "pausa",
+        "interrupcao",
+        "falha"
+      ],
+      "description": "Como a sessão terminou: `pronto` (a entrega), `mao` (a pergunta ao gerente), `pausa` (a nota de passagem, pela ferramenta `pausar` ou por um teto da sessão), `interrupcao` (o provedor, a rede, a cota, o Mac que dormiu, a troca de versão: o que vem de fora) e `falha` (o resto)."
+    },
+    "note": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A nota de passagem: o que a próxima sessão do pedido lê ao abrir. Escrita pelo dev com a ferramenta `pausar`, ou pela mente quando a sessão acaba sem ela (`mechanical`).",
+      "properties": {
+        "did": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "O que fiz."
+        },
+        "left": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "O que falta."
+        },
+        "next": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "O próximo passo."
+        },
+        "tried": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "O que tentei e não deu."
+        },
+        "mechanical": {
+          "type": "boolean",
+          "description": "A nota foi escrita pela mente, sem o modelo: o motivo do fim, os arquivos do diff, a última linha dos testes e o resumo das mãos."
+        }
+      }
+    },
+    "diff_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "O hash do diff do espaço no fim da sessão; o diff vazio também tem hash."
+    },
+    "tests_passed": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Quantos testes passavam na última rodada da sessão, quando as mãos rodaram os testes."
+    },
+    "changed": {
+      "type": "boolean",
+      "description": "Se a sessão mudou o diff ou passou mais testes que a anterior do pedido."
+    },
+    "blocked": {
+      "$ref": "contracts://common/defs.v1#/$defs/token",
+      "description": "O freio que impede a próxima sessão: `sessoes_por_pedido` ou `sessao_sem_mudanca`. Sem ele, a próxima pode abrir."
+    },
+    "cost_usd": {
+      "type": "number",
+      "minimum": 0,
+      "description": "O que a sessão custou pela guarda."
+    },
+    "turns": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "As voltas do modelo na sessão."
+    },
+    "duration_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "O tempo de relógio da sessão."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "description": "O motivo do fim como as mãos o deram (`pronto`, `parada`, `limite de voltas`, `provedor fora`)."
+    }
+  }
+}

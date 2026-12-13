@@ -2454,7 +2454,7 @@ class OfficeLimitReachedV1(BaseModel):
     )
     limit: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
     """
-    Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`, `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida` e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo` (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada) e `respostas_dev` (o fusível de respostas do dev).
+    Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`, `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida` e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo` (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada) `respostas_dev` (o fusível de respostas do dev), e as do M32 (ADR-0103): `sessoes_por_pedido` e `sessao_sem_mudanca` (os freios da sessão no kernel).
     """
     who: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
     """
@@ -2462,7 +2462,7 @@ class OfficeLimitReachedV1(BaseModel):
     """
     outcome: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
     """
-    O que aconteceu depois: `recusou` (o kernel recusou o pedido), `largou` (a mensagem não saiu), `abriu` e `fechou` (o fusível; fecha só pelo `/religar`), `barrou` (o robô), `ignorou` (a conversa de fora) ou `rotina` (a rotina responde no lugar do modelo).
+    O que aconteceu depois: `recusou` (o kernel recusou o pedido), `largou` (a mensagem não saiu), `abriu` e `fechou` (o fusível; fecha só pelo `/religar`), `barrou` (o robô), `ignorou` (a conversa de fora) ou `rotina` (a rotina responde no lugar do modelo) ou `parou` (o pedido fica sem a próxima sessão).
     """
     threshold: Annotated[int | None, Field(ge=0)] = None
     """
@@ -2562,6 +2562,146 @@ class OfficePhoneSentV1(BaseModel):
     """
     Quantas mensagens da cota já saíram no dia de São Paulo, contando esta; os alarmes não contam.
     """
+
+
+class Note(BaseModel):
+    """
+    A nota de passagem: o que a próxima sessão do pedido lê ao abrir. Escrita pelo dev com a ferramenta `pausar`, ou pela mente quando a sessão acaba sem ela (`mechanical`).
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    did: Annotated[str | None, Field(max_length=600)] = None
+    """
+    O que fiz.
+    """
+    left: Annotated[str | None, Field(max_length=600)] = None
+    """
+    O que falta.
+    """
+    next: Annotated[str | None, Field(max_length=600)] = None
+    """
+    O próximo passo.
+    """
+    tried: Annotated[str | None, Field(max_length=600)] = None
+    """
+    O que tentei e não deu.
+    """
+    mechanical: bool | None = None
+    """
+    A nota foi escrita pela mente, sem o modelo: o motivo do fim, os arquivos do diff, a última linha dos testes e o resumo das mãos.
+    """
+
+
+class OfficeSessionClosedV1(BaseModel):
+    """
+    O dev fechou a sessão de trabalho num pedido (o M32, ADR-0103), com o jeito de terminar, a nota de passagem e a medida dela. O pedido continua em "fazendo" (a entrega e a mão vêm logo depois, cada uma com o seu fato); `blocked` diz se a próxima sessão está impedida, e por qual freio. O `workshop.session_finished.v1` continua como a medida das mãos.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    ticket_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O pedido da sessão.
+    """
+    number: Annotated[int, Field(ge=1)]
+    """
+    O número do pedido, na ordem em que foi escrito.
+    """
+    dev: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
+    """
+    O dev dono do pedido.
+    """
+    session: Annotated[int, Field(ge=1, le=99)]
+    """
+    O número da sessão no pedido: a primeira é 1.
+    """
+    harness: Annotated[
+        str | None, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")
+    ] = None
+    """
+    As mãos da sessão: `api` (o nosso harness), `claude_code`, `codex` ou `antigravity`.
+    """
+    model: Annotated[str | None, Field(max_length=128, pattern="^[a-z0-9][a-z0-9._:/-]*$")] = None
+    ending: Literal["pronto", "mao", "pausa", "interrupcao", "falha"]
+    """
+    Como a sessão terminou: `pronto` (a entrega), `mao` (a pergunta ao gerente), `pausa` (a nota de passagem, pela ferramenta `pausar` ou por um teto da sessão), `interrupcao` (o provedor, a rede, a cota, o Mac que dormiu, a troca de versão: o que vem de fora) e `falha` (o resto).
+    """
+    note: Note | None = None
+    """
+    A nota de passagem: o que a próxima sessão do pedido lê ao abrir. Escrita pelo dev com a ferramenta `pausar`, ou pela mente quando a sessão acaba sem ela (`mechanical`).
+    """
+    diff_sha256: Annotated[str | None, Field(pattern="^[0-9a-f]{64}$")] = None
+    """
+    O hash do diff do espaço no fim da sessão; o diff vazio também tem hash.
+    """
+    tests_passed: Annotated[int | None, Field(ge=0)] = None
+    """
+    Quantos testes passavam na última rodada da sessão, quando as mãos rodaram os testes.
+    """
+    changed: bool
+    """
+    Se a sessão mudou o diff ou passou mais testes que a anterior do pedido.
+    """
+    blocked: Annotated[
+        str | None, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")
+    ] = None
+    """
+    O freio que impede a próxima sessão: `sessoes_por_pedido` ou `sessao_sem_mudanca`. Sem ele, a próxima pode abrir.
+    """
+    cost_usd: Annotated[float | None, Field(ge=0.0)] = None
+    """
+    O que a sessão custou pela guarda.
+    """
+    turns: Annotated[int | None, Field(ge=0)] = None
+    """
+    As voltas do modelo na sessão.
+    """
+    duration_ms: Annotated[int | None, Field(ge=0)] = None
+    """
+    O tempo de relógio da sessão.
+    """
+    reason: Annotated[str | None, Field(max_length=80, min_length=1)] = None
+    """
+    O motivo do fim como as mãos o deram (`pronto`, `parada`, `limite de voltas`, `provedor fora`).
+    """
+
+
+class OfficeSessionOpenedV1(BaseModel):
+    """
+    O dev abriu uma sessão de trabalho num pedido (o M32, ADR-0103): o kernel conferiu os freios (as sessões por pedido e a sessão sem mudança) antes de a oficina abrir. Um pedido grande atravessa várias sessões, e cada uma é um fato do mundo, com o número dela.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    ticket_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O pedido da sessão.
+    """
+    number: Annotated[int, Field(ge=1)]
+    """
+    O número do pedido, na ordem em que foi escrito.
+    """
+    dev: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
+    """
+    O dev dono do pedido.
+    """
+    session: Annotated[int, Field(ge=1, le=99)]
+    """
+    O número da sessão no pedido: a primeira é 1.
+    """
+    harness: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
+    """
+    As mãos da sessão: `api` (o nosso harness), `claude_code`, `codex` ou `antigravity`.
+    """
+    model: Annotated[str | None, Field(max_length=128, pattern="^[a-z0-9][a-z0-9._:/-]*$")] = None
 
 
 class OfficeStaffDismissedV1(BaseModel):

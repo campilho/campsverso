@@ -532,6 +532,22 @@ CONTRACT_TYPES: Final[dict[str, ContractType]] = {
             models.OfficePhoneSentV1,
         ),
         ContractType(
+            "campsverso.office.session.closed.v1",
+            "event",
+            "world",
+            "kernel",
+            "contracts://events/office/session.closed.v1",
+            models.OfficeSessionClosedV1,
+        ),
+        ContractType(
+            "campsverso.office.session.opened.v1",
+            "event",
+            "world",
+            "kernel",
+            "contracts://events/office/session.opened.v1",
+            models.OfficeSessionOpenedV1,
+        ),
+        ContractType(
             "campsverso.office.staff.dismissed.v1",
             "event",
             "world",

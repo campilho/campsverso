@@ -6,6 +6,9 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
 
 ### O escritório que não para (ADR-0103)
 
+- **A sessão como fato do mundo** (o plano do M32, §1): os eventos novos `campsverso.office.session.opened.v1` e `campsverso.office.session.closed.v1`, do kernel. A abertura leva o número da sessão no pedido, as mãos e o modelo; o fechamento, o jeito de terminar (`pronto`, `mao`, `pausa`, `interrupcao` ou `falha`), a nota de passagem (o que fiz, o que falta, o próximo passo e o que tentei, ou a nota mecânica da mente), o hash do diff, os testes que passavam, se a sessão mudou algo e o freio que impede a próxima (`blocked`). O `workshop.session_finished.v1` continua como a medida das mãos.
+- O `office.limit.reached.v1` ganha os nomes `sessoes_por_pedido` e `sessao_sem_mudanca`, e o desfecho `parou`; só mudou o texto, porque o campo já era um token.
+- O pedido travado e a reflexão ficam para a parte 3, com o detector que os produz.
 - O `realtime/welcome.v1` ganha `idle_release_seconds`, opcional (de 60 a 86.400): quanto tempo a tela espera sem mouse, teclado ou toque, com o avatar assumido, antes de soltá-lo. A tela bloqueada com a aba aberta segurava o gerente, e a mente dele não telefonava. Só vai no escritório.
 
 ### A base (ADR-0102)

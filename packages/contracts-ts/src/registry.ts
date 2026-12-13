@@ -390,6 +390,18 @@ export const CONTRACT_TYPES = {
     producer: "phone",
     dataschema: "contracts://events/office/phone.sent.v1",
   },
+  "campsverso.office.session.closed.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/session.closed.v1",
+  },
+  "campsverso.office.session.opened.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/session.opened.v1",
+  },
   "campsverso.office.staff.dismissed.v1": {
     kind: "event",
     visibility: "world",
@@ -806,6 +818,8 @@ export interface PayloadByType {
   "campsverso.office.phone.noted.v1": T.OfficePhoneNotedV1;
   "campsverso.office.phone.received.v1": T.OfficePhoneReceivedV1;
   "campsverso.office.phone.sent.v1": T.OfficePhoneSentV1;
+  "campsverso.office.session.closed.v1": T.OfficeSessionClosedV1;
+  "campsverso.office.session.opened.v1": T.OfficeSessionOpenedV1;
   "campsverso.office.staff.dismissed.v1": T.OfficeStaffDismissedV1;
   "campsverso.office.staff.summoned.v1": T.OfficeStaffSummonedV1;
   "campsverso.office.ticket.accepted.v1": T.OfficeTicketAcceptedV1;

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/session.opened.v1",
+  "title": "OfficeSessionOpenedV1",
+  "description": "O dev abriu uma sessão de trabalho num pedido (o M32, ADR-0103): o kernel conferiu os freios (as sessões por pedido e a sessão sem mudança) antes de a oficina abrir. Um pedido grande atravessa várias sessões, e cada uma é um fato do mundo, com o número dela.",
+  "x-type": "campsverso.office.session.opened.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ticket_id",
+    "number",
+    "dev",
+    "session",
+    "harness"
+  ],
+  "properties": {
+    "ticket_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O pedido da sessão."
+    },
+    "number": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "O número do pedido, na ordem em que foi escrito."
+    },
+    "dev": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O dev dono do pedido."
+    },
+    "session": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 99,
+      "description": "O número da sessão no pedido: a primeira é 1."
+    },
+    "harness": {
+      "$ref": "contracts://common/defs.v1#/$defs/token",
+      "description": "As mãos da sessão: `api` (o nosso harness), `claude_code`, `codex` ou `antigravity`."
+    },
+    "model": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._:/-]*$",
+      "maxLength": 128
+    }
+  }
+}
