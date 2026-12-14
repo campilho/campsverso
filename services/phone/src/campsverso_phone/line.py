@@ -45,6 +45,10 @@ class LineRules:
     attempts: int = 3
     backoff: timedelta = timedelta(seconds=5)  # a espera da primeira falha; dobra a cada uma
     zone: tzinfo = SAO_PAULO
+    # Sem rede (o plano do M32, §3): a mensagem espera a rede voltar, com a espera dobrando até
+    # `offline_cap`, e só é largada depois de `offline_keep` sem conseguir.
+    offline_cap: timedelta = timedelta(minutes=5)
+    offline_keep: timedelta = timedelta(hours=24)
 
 
 @dataclass(frozen=True, slots=True)
@@ -212,6 +216,14 @@ class Line:
             if asked is not None
             else self.rules.backoff * 2 ** (attempts - 1)
         )
+        return Decision("wait", "retry", _aware(now) + wait)
+
+    def offline(self, tries: int, since: datetime, now: datetime) -> Decision:
+        """Depois da tentativa sem rede número `tries`, a primeira em `since`: esperar a rede
+        voltar, com a espera dobrando até o teto, ou largar depois de um dia inteiro."""
+        if _aware(now) - _aware(since) >= self.rules.offline_keep:
+            return Decision("drop", "attempts")
+        wait = min(self.rules.backoff * 2 ** min(tries - 1, 16), self.rules.offline_cap)
         return Decision("wait", "retry", _aware(now) + wait)
 
     def _minutes(self) -> int:

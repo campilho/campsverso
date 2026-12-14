@@ -97,6 +97,28 @@ async def test_a_recusa_por_excesso_diz_quanto_esperar() -> None:
     await phone.aclose()
 
 
+async def test_sem_rede_ou_com_o_servidor_fora_o_erro_diz_que_a_linha_caiu() -> None:
+    """O plano do M32, §3: a central guarda a mensagem até a rede voltar."""
+    fake = FakeTelegram()
+    phone = _phone(fake)
+    fake.refuse_next("sendMessage", 400, "Bad Request: chat not found")
+    with pytest.raises(PhoneError) as refused:
+        await phone.send(PhoneMessage(ME, "Oi"))
+    assert not refused.value.offline  # uma recusa de verdade gasta as tentativas
+    fake.refuse_next("sendMessage", 502, "Bad Gateway")
+    with pytest.raises(PhoneError) as down:
+        await phone.send(PhoneMessage(ME, "Oi"))
+    assert down.value.offline
+    fake.offline = True
+    with pytest.raises(PhoneError) as cut:
+        await phone.send(PhoneMessage(ME, "Oi"))
+    assert cut.value.offline
+    assert "a linha não respondeu (ConnectError)" in str(cut.value)
+    fake.offline = False
+    assert await phone.send(PhoneMessage(ME, "Oi")) == 1
+    await phone.aclose()
+
+
 async def test_os_limites_do_telegram_valem_no_falso() -> None:
     fake = FakeTelegram()
     phone = _phone(fake)

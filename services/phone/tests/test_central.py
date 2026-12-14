@@ -980,3 +980,31 @@ async def test_o_pausar_manda_o_comando_e_responde_com_o_fato() -> None:
     )
     await office.central.pump()
     assert office.telegram.sent[-1].text == "O Kenji não está fazendo nenhum pedido."
+
+
+async def test_o_alarme_sem_rede_espera_a_rede_voltar_e_sai_depois() -> None:
+    """O plano do M32, §3: o Mac acordou sem Wi-Fi. A mensagem não gasta as tentativas nem é
+    largada em segundos; a espera dobra até 5 minutos, e ela sai quando a rede volta."""
+    office = Office(rules=LineRules(attempts=1))
+    await office.central.on_hand(_phoned("mao-001"))
+    office.telegram.offline = True
+    for _ in range(8):  # oito voltas sem rede, cada uma depois da espera
+        assert await office.central.pump() == 0
+        office.clock.advance(300)
+    assert office.facts(LIMIT_REACHED) == []  # nada largado
+    office.telegram.offline = False
+    assert await office.central.pump() == 1
+    assert len(office.telegram.sent) == 1
+    assert office.facts(LIMIT_REACHED) == []
+
+
+async def test_o_alarme_sem_rede_por_um_dia_inteiro_e_largado() -> None:
+    office = Office(rules=LineRules(offline_keep=timedelta(hours=1)))
+    await office.central.on_hand(_phoned("mao-001"))
+    office.telegram.offline = True
+    for _ in range(14):
+        await office.central.pump()
+        office.clock.advance(300)
+    assert [f["limit"] for f in office.facts(LIMIT_REACHED)] == ["linha_tentativas"]
+    office.telegram.offline = False
+    assert await office.central.pump() == 0  # largada, não volta

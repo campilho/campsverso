@@ -202,6 +202,9 @@ class PhoneCentral:
         self._caught_up = False  # depois de alcançar o stream, a visita que acaba avisa
         self._asked: dict[str, Asked] = {}  # pelo id do comando
         self._waits: dict[str, datetime] = {}
+        # A mensagem sem rede (o plano do M32, §3): quando falhou a primeira vez assim e quantas
+        # vezes; essas tentativas não contam para largá-la.
+        self._offline: dict[str, tuple[datetime, int]] = {}
         self._cartridge = "office_campsverso"
         self._seq = 0
         self._consumer: Consumer | None = None
@@ -615,8 +618,14 @@ class PhoneCentral:
         try:
             phone_id = await self._phone.send(PhoneMessage(row.chat_id, row.text, row.buttons))
         except PhoneError as error:
-            retry = self.line.retry(attempts, now, error.retry_after)
+            since, tries = self._offline.get(row.key, (now, 0))
+            if error.offline:  # sem rede: espera ela voltar, sem gastar as tentativas
+                self._offline[row.key] = (since, tries + 1)
+                retry = self.line.offline(tries + 1, since, now)
+            else:
+                retry = self.line.retry(attempts - tries, now, error.retry_after)
             if retry.verdict == "drop":
+                self._offline.pop(row.key, None)
                 self._ledger.mark_failed(row.key)
                 self._telemetry.error("phone.failed", key=row.key, error=str(error))
                 await self._limit(
@@ -634,6 +643,8 @@ class PhoneCentral:
                 self._telemetry.warning("phone.retry", key=row.key, error=str(error))
             return 0
         self._waits.pop(row.key, None)
+        if self._offline.pop(row.key, None) is not None:
+            self._telemetry.info("phone.back_online", key=row.key)
         self._ledger.mark_sent(row.key, phone_id, now)
         self.line.sent(row.kind, now)
         self._telemetry.info("phone.sent", key=row.key, kind=row.kind, phone_id=phone_id)

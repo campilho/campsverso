@@ -28,11 +28,16 @@ type OutgoingState = Literal["queued", "sent", "failed", "canceled"]
 
 
 class PhoneError(Exception):
-    """A linha recusou ou não respondeu. Com `retry_after`, ela pediu para esperar (em segundos)."""
+    """A linha recusou ou não respondeu. Com `retry_after`, ela pediu para esperar (em segundos).
+    Com `offline`, a linha não foi alcançada (a rede ou o servidor dela fora do ar): a mensagem
+    espera a rede voltar, em vez de gastar as tentativas (o plano do M32, §3)."""
 
-    def __init__(self, message: str, retry_after: float | None = None) -> None:
+    def __init__(
+        self, message: str, retry_after: float | None = None, *, offline: bool = False
+    ) -> None:
         super().__init__(message)
         self.retry_after = retry_after
+        self.offline = offline
 
 
 @dataclass(frozen=True, slots=True)

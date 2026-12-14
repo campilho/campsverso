@@ -85,17 +85,23 @@ class TelegramPhone:
             )
         except httpx2.HTTPError as error:
             # Sem encadear: a exceção do cliente pode trazer o endereço, com o token nele.
-            raise PhoneError(f"{method}: a linha não respondeu ({type(error).__name__})") from None
+            raise PhoneError(
+                f"{method}: a linha não respondeu ({type(error).__name__})", offline=True
+            ) from None
         try:
             body = _dict(response.json())
         except ValueError:
-            raise PhoneError(f"{method}: a resposta não é JSON ({response.status_code})") from None
+            raise PhoneError(
+                f"{method}: a resposta não é JSON ({response.status_code})",
+                offline=response.status_code >= 500,
+            ) from None
         if body.get("ok") is not True:
             code = body.get("error_code", response.status_code)
             description = str(body.get("description", ""))[:200]
             retry = _dict(body.get("parameters")).get("retry_after")
             after = float(retry) if isinstance(retry, int | float) else None
-            raise PhoneError(f"{method}: recusado ({code}: {description})", after)
+            offline = isinstance(code, int) and code >= 500  # o servidor da linha fora do ar
+            raise PhoneError(f"{method}: recusado ({code}: {description})", after, offline=offline)
         return body.get("result")
 
     async def send(self, message: PhoneMessage) -> int:

@@ -39,6 +39,7 @@ class FakeTelegram:
     refuse: dict[str, tuple[int, str, int | None]] = field(
         default_factory=dict[str, tuple[int, str, int | None]]
     )
+    offline: bool = False  # a rede caiu: nenhuma chamada chega ao servidor (o M32, §3)
     _next_update: int = 500
     _next_message: int = 1
 
@@ -104,6 +105,8 @@ class FakeTelegram:
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         _, bot, method = request.url.path.split("/", 2)
+        if self.offline:
+            raise httpx2.ConnectError("sem rede", request=request)
         self.calls.append(method)
         if bot != f"bot{self.token}":
             return _error(401, "Unauthorized")
