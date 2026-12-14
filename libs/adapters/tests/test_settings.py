@@ -153,6 +153,15 @@ def test_as_maos_do_mundo(tmp_path: Path) -> None:
     world.write_text(base + ", hands: cursor}\n", encoding="utf-8")
     with pytest.raises(ValueError, match="hands inválido"):
         load_world(world)
+    # O teto de voltas da sessão (o M32, decisão 11): sem a chave, o da porta.
+    world.write_text(base + "}\n", encoding="utf-8")
+    assert load_world(world).minds["camps"].hands_turns is None
+    world.write_text(base + ", hands_turns: 25}\n", encoding="utf-8")
+    assert load_world(world).minds["camps"].hands_turns == 25
+    for wrong in ("0", "true", "'25'"):
+        world.write_text(base + f", hands_turns: {wrong}}}\n", encoding="utf-8")
+        with pytest.raises(ValueError, match="hands_turns inválido"):
+            load_world(world)
 
 
 def test_o_que_fazer_no_teto(tmp_path: Path) -> None:

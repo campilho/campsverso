@@ -59,7 +59,7 @@ from campsverso_controller_runner.runner import (
 )
 from campsverso_controller_runner.workshop import WorkshopSession
 from campsverso_mind import LlmController, Memory, MemoryProfile, MemorySettings
-from campsverso_ports import EventBus, Hands, ModelPort, Telemetry, WorkshopPort
+from campsverso_ports import EventBus, Hands, HandsLimits, ModelPort, Telemetry, WorkshopPort
 
 
 def _parse(argv: Sequence[str]) -> argparse.Namespace:
@@ -267,6 +267,7 @@ async def run(args: argparse.Namespace) -> int:
                 spent=port.ticket_cost,
                 hold_on_cap=world.budget is not None
                 and world.budget.on_exceeded == "pause_sessions",
+                max_steps=settings.hands_turns or HandsLimits().max_turns,
             )
         elif mind.switchboard:
             # O gerente de mente (o M29, o passo 8): a rotina é o telefonista dos ajudantes, e o

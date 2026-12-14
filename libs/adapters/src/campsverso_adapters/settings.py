@@ -203,6 +203,9 @@ class MindSettings:
     # (`model`) e o sistema são independentes; sem `hands_model`, o sistema usa o modelo da mente.
     hands: str = "api"
     hands_model: str | None = None
+    # O teto de voltas de uma sessão das mãos (o M32, ADR-0103, decisão 11): None é o padrão da
+    # porta (80); a prova do pedido grande o baixa para 25, para o pedido atravessar sessões.
+    hands_turns: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -413,6 +416,9 @@ def _mind(avatar: str, raw: Mapping[str, Any], base: Path) -> MindSettings:
     hands = str(raw.get("hands", "api"))
     if hands not in HARNESSES:
         raise ValueError(f"minds.{avatar}.hands inválido: {hands!r} (use {HARNESSES})")
+    turns = raw.get("hands_turns")
+    if turns is not None and (isinstance(turns, bool) or not isinstance(turns, int) or turns < 1):
+        raise ValueError(f"minds.{avatar}.hands_turns inválido: {turns!r} (um inteiro positivo)")
     return MindSettings(
         id=str(raw.get("id") or f"llm/{avatar}"),
         mind=str(raw["mind"]),
@@ -428,6 +434,7 @@ def _mind(avatar: str, raw: Mapping[str, Any], base: Path) -> MindSettings:
         reflection_max_tokens=int(reflection.get("max_tokens", 16384)),
         hands=hands,
         hands_model=cast(str | None, raw.get("hands_model")),
+        hands_turns=turns,
     )
 
 
