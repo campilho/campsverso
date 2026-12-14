@@ -51,6 +51,13 @@ def pause_tool() -> dict[str, Any] | None:
     return None if raw is None else dict(raw)
 
 
+def reflect_tool() -> dict[str, Any] | None:
+    """A ferramenta da reflexão do pedido travado (o plano do M32, §2)."""
+    doc = cast(Mapping[str, Any], yaml.safe_load(WORKSHOP.read_text(encoding="utf-8")))
+    raw = cast(Mapping[str, Any] | None, doc.get("reflect_tool"))
+    return None if raw is None else dict(raw)
+
+
 def session_instructions() -> str:
     return SESSION.read_text(encoding="utf-8")
 
@@ -105,6 +112,7 @@ def mind() -> Mind:
         robot_tool=robot_tool(),
         hand_tool=hand_tool(),
         pause_tool=pause_tool(),
+        reflect_tool=reflect_tool(),
     )
 
 
@@ -125,6 +133,7 @@ __all__ = [
     "memory_profile",
     "mind",
     "pause_tool",
+    "reflect_tool",
     "robot_tool",
     "session_instructions",
     "switchboard_tools",

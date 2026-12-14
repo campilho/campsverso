@@ -52,6 +52,7 @@ voltas, os passos, o custo e o tempo.
 
 import asyncio
 import contextlib
+import copy
 import hashlib
 import re
 import time
@@ -129,6 +130,23 @@ CAPS = frozenset(
     {"limite de voltas", "limite de passos", "limite de tempo", "teto da sessão", "teto de custo"}
 )
 NOTE_MAX = 600  # cada campo da nota de passagem, como o kernel confere
+# A reflexão do pedido travado (o plano do M32, §2): o que cada sinal do detector quer dizer, as
+# saídas e o máximo de "outro jeito" por pedido (o `other_ways_per_ticket` do `office.yaml`; o
+# kernel confere de novo).
+SIGNALS = {
+    "sem_mudanca": "a última sessão não mudou o código nem passou mais testes",
+    "mesmo_erro": "a mesma falha veio pela terceira vez seguida",
+    "falha": "a última sessão acabou em falha",
+}
+REFLECT_CHOICES = ("outro_jeito", "perguntar", "estacionar", "devolver")
+OTHER_WAYS_MAX = 2
+REFLECT_INSTRUCTIONS = (
+    "O pedido em que você trabalha travou, e a próxima sessão só abre depois de você decidir a"
+    " saída. Leia o pedido, a nota de passagem e o sinal, e chame `refletir` uma vez. Prefira"
+    " outro jeito quando há um caminho diferente do que já foi tentado; pergunte ao gerente quando"
+    " falta uma decisão dele; estacione quando o pedido depende de algo que você não tem; devolva"
+    " quando ele não dá para fazer como está escrito."
+)
 # A falha do provedor, como o dev a diz (o M32).
 OUTAGES = {
     "rate_limit": "o limite de chamadas",
@@ -371,6 +389,7 @@ class OfficeMind:
             [] if note_tool is None else [dict(note_tool)]
         )
         self._identity = f"{mind.card.strip()}\n\n{mind.notes.strip()}"
+        self._reflect_tool = mind.reflect_tool
         self._session_system = f"{self._identity}\n\n{session_instructions.strip()}"
         self._chat_system = f"{self._identity}\n\n{chat_instructions.strip()}"
         self._effort: Effort | None = effort
@@ -413,6 +432,11 @@ class OfficeMind:
         self._wait_until: dict[tuple[str, int], datetime] = {}
         self._closed_at: dict[tuple[str, int], datetime] = {}  # quando a foto mostrou o fechamento
         self._said_stuck: set[tuple[str, int]] = set()  # o pedido parado já foi dito
+        # A reflexão proposta e à espera do kernel (o pedido e a reflexão seguinte), a recusa dela
+        # e a pergunta que vem depois do "perguntar".
+        self._reflect_asked: tuple[str, int] | None = None
+        self._reflect_refused: dict[str, str] = {}
+        self._question: dict[str, RaisedHand] = {}
         # A mão (o M29): a recusa do kernel, que vai à próxima sessão do pedido, e as mãos vencidas
         # sem plano já tratadas.
         self._refused: dict[str, str] = {}
@@ -483,15 +507,28 @@ class OfficeMind:
 
     def _must_stop(self, ticket_id: str) -> bool:
         """Se a sessão do pedido para no próximo passo: a mente desligou ou está saindo, o pedido
-        bateu no teto dele, ou o gerente o arquivou (o cancelar, ADR-0103, decisão 14)."""
-        return self._stop or ticket_id in self._exceeded or self._archived(ticket_id)
+        bateu no teto dele, o gerente o arquivou (o cancelar, ADR-0103, decisão 14) ou pediu a
+        pausa dele (o M32)."""
+        return (
+            self._stop
+            or ticket_id in self._exceeded
+            or self._archived(ticket_id)
+            or self._pause_asked(ticket_id)
+        )
+
+    def _attributes(self, ticket_id: str) -> Mapping[str, Any]:
+        """Os atributos do pedido na última foto."""
+        entities = cast(Sequence[Mapping[str, Any]], (self._view or {}).get("entities") or ())
+        found = next((e for e in entities if e.get("entity_id") == ticket_id), None)
+        return cast(Mapping[str, Any], (found or {}).get("attributes") or {})
 
     def _archived(self, ticket_id: str) -> bool:
         """Se o pedido está arquivado na última foto."""
-        entities = cast(Sequence[Mapping[str, Any]], (self._view or {}).get("entities") or ())
-        found = next((e for e in entities if e.get("entity_id") == ticket_id), None)
-        attributes = cast(Mapping[str, Any], (found or {}).get("attributes") or {})
-        return attributes.get("estado") == "arquivado"
+        return self._attributes(ticket_id).get("estado") == "arquivado"
+
+    def _pause_asked(self, ticket_id: str) -> bool:
+        """Se o gerente pediu a pausa do pedido (a ficha ou o `/pausar`)."""
+        return bool(self._attributes(ticket_id).get("pausa_pedida"))
 
     def _update_off(self) -> None:
         silent = (
@@ -576,6 +613,10 @@ class OfficeMind:
         given_up = self._hand_dropped(view, ticket)
         if given_up is not None:
             return given_up
+        # O pedido no teto de gasto não chama o modelo, nem para refletir.
+        unstuck = None if ticket_id in self._exceeded else await self._unstick(ticket, view)
+        if unstuck is not None:
+            return unstuck
         if ticket_id in self._exceeded or not self._may_open(ticket, view):
             stuck = self._stuck_line(ticket)
             return stuck if stuck is not None else self._no_bare_delivery(proposal, view)
@@ -601,6 +642,13 @@ class OfficeMind:
                 continue
             if data.get("action") == "close_session" and self._closing is not None:
                 self._bare_close(data)
+            if data.get("action") == "reflect" and self._reflect_asked is not None:
+                ticket_id = self._reflect_asked[0]
+                detail = str(data.get("detail") or data.get("reason") or "recusada")
+                self._warn("mind.reflection_refused", ticket=ticket_id, detail=detail)
+                self._reflect_refused[ticket_id] = detail
+                self._question.pop(ticket_id, None)
+                self._reflect_asked = None
             if data.get("action") == "open_session" and self._open_asked is not None:
                 ticket_id = self._open_asked[0]
                 self._warn("mind.session_refused", ticket=ticket_id, reason=data.get("reason"))
@@ -713,6 +761,84 @@ class OfficeMind:
             self._said_stuck.add(key)
             self._warn("mind.session_retry", ticket=ticket_id, failures=failures)
         return True
+
+    # ------------------------------------------------------------- a reflexão (o M32, §2)
+
+    async def _unstick(
+        self, ticket: Mapping[str, Any], view: Mapping[str, Any]
+    ) -> dict[str, Any] | None:
+        """O pedido travado: a reflexão, uma vez por trava; e, depois do "perguntar" aplicado, a
+        mão ao gerente. None quando não há nada disso."""
+        ticket_id = str(ticket["entity_id"])
+        attributes = cast(Mapping[str, Any], ticket.get("attributes") or {})
+        number = attributes.get("numero", "?")
+        reflections = int(attributes.get("reflexoes") or 0)
+        if not attributes.get("trava"):
+            if self._reflect_asked is not None and self._reflect_asked[0] == ticket_id:
+                self._reflect_asked = None  # o kernel aplicou a reflexão
+            question = self._question.pop(ticket_id, None)
+            if question is not None:
+                return self._hand_proposal(ticket, question, number)
+            return None
+        if self._reflect_asked == (ticket_id, reflections + 1):
+            return {"action": "wait", "params": {"seconds": 5}, "intent": "pensando no pedido"}
+        refused = self._reflect_refused.pop(ticket_id, None)
+        if refused is not None:
+            chosen = _mechanical_park(f"A reflexão foi recusada: {refused}")
+        else:
+            chosen = await self._reflection(ticket, view)
+        params = {"target": ticket_id, **chosen}
+        self._reflect_asked = (ticket_id, reflections + 1)
+        return {
+            "action": "reflect",
+            "params": params,
+            "intent": f"refletir sobre o pedido {number}: {chosen['choice']}",
+        }
+
+    async def _reflection(
+        self, ticket: Mapping[str, Any], view: Mapping[str, Any]
+    ) -> dict[str, Any]:
+        """A chamada curta do modelo da mente, com `refletir` só; se ela falha, estacionar."""
+        ticket_id = str(ticket["entity_id"])
+        attributes = cast(Mapping[str, Any], ticket.get("attributes") or {})
+        if self._reflect_tool is None:
+            return _mechanical_park("A mente deste dev não reflete: o pedido espera o gerente.")
+        tool = _reflect_offer(self._reflect_tool, int(attributes.get("outros_jeitos") or 0))
+        signal = str(attributes.get("trava"))
+        sessions = int(attributes.get("sessoes") or 0) - int(attributes.get("sessoes_base") or 0)
+        lines = [
+            brief(ticket, hands_of(view, ticket_id)),
+            "",
+            f"O pedido travou: {SIGNALS.get(signal, signal)}.",
+            f"Sessões até aqui: {sessions}; a última acabou em {attributes.get('sessao_jeito')}.",
+            f"Reflexões antes desta: {int(attributes.get('reflexoes') or 0)}.",
+            *handoff_lines(attributes),
+            "",
+            "Escolha a saída com `refletir`.",
+        ]
+        request = ModelRequest(
+            model=self._model,
+            messages=[{"role": "user", "content": [{"type": "text", "text": "\n".join(lines)}]}],
+            system=[{"type": "text", "text": f"{self._identity}\n\n{REFLECT_INSTRUCTIONS}"}],
+            tools=[tool],
+            max_tokens=1024,
+            effort="low",
+            purpose="stuck",
+            avatar_id=self._avatar,
+            ticket_id=ticket_id,
+        )
+        try:
+            response = await self._port.complete(request)
+        except ModelCallError as error:
+            self._warn("mind.reflection_failed", ticket=ticket_id, kind=error.kind)
+            return _mechanical_park(f"Não consegui refletir sobre o pedido: {error.kind}.")
+        use = next((u for u in response.tool_uses() if u.get("name") == tool["name"]), None)
+        given = cast(Mapping[str, Any], (use or {}).get("input") or {})
+        chosen = _chosen(given, ticket_id, self._question)
+        if chosen is None:
+            self._warn("mind.reflection_failed", ticket=ticket_id, kind="sem saída")
+            return _mechanical_park("A reflexão não escolheu uma saída: o pedido espera o gerente.")
+        return {**chosen, "model": self._model}
 
     def _stuck_line(self, ticket: Mapping[str, Any]) -> dict[str, Any] | None:
         """A fala, uma vez por sessão fechada, quando o pedido fica parado: o bloqueio do kernel ou
@@ -957,6 +1083,10 @@ class OfficeMind:
             elif ticket_id in self._exceeded:  # o teto de gasto do pedido: vem de fora
                 ending = "interrupcao"
                 outcome = _say(f"Parei o pedido {number}: o teto de gasto dele estourou.")
+            elif self._pause_asked(ticket_id):  # o gerente pausou: o kernel estaciona o pedido
+                ending, outcome = "pausa", None
+                reason = "o gerente pediu a pausa"
+                close["reason"] = reason
             elif self._stop:
                 ending, outcome = "interrupcao", None  # a mente desligou: a fala é a do desligar
             elif result.outage is not None:  # o provedor do modelo fora do ar: vem de fora
@@ -1272,6 +1402,43 @@ def _any_model(_model: str) -> bool:
 
 def _say(text: str) -> dict[str, Any]:
     return {"action": "say", "params": {"text": text[:SAY_MAX]}, "intent": "avisar sobre o pedido"}
+
+
+def _mechanical_park(reason: str) -> dict[str, Any]:
+    """A saída sem o modelo: estacionar, com o motivo."""
+    return {"choice": "estacionar", "reason": reason[:NOTE_MAX], "mechanical": True}
+
+
+def _reflect_offer(template: Mapping[str, Any], other_ways: int) -> dict[str, Any]:
+    """A ferramenta `refletir`, sem o `outro_jeito` quando o pedido já gastou os dele."""
+    tool = copy.deepcopy(dict(template))
+    if other_ways >= OTHER_WAYS_MAX:
+        exit_field = tool["input_schema"]["properties"]["saida"]
+        exit_field["enum"] = [c for c in exit_field["enum"] if c != "outro_jeito"]
+    return tool
+
+
+def _chosen(
+    given: Mapping[str, Any], ticket_id: str, questions: dict[str, RaisedHand]
+) -> dict[str, Any] | None:
+    """A saída que o modelo escolheu, pronta para o kernel; a pergunta do "perguntar" fica para a
+    mão de depois. None quando a resposta não serve."""
+    choice = given.get("saida")
+    reason = " ".join(str(given.get("motivo") or "").split())
+    if choice not in REFLECT_CHOICES or not reason:
+        return None
+    chosen: dict[str, Any] = {"choice": choice, "reason": _clip(reason)}
+    if choice == "outro_jeito":
+        chosen["path"] = _clip(str(given.get("caminho") or "") or reason)
+    if choice == "perguntar":
+        raw = given.get("opcoes")
+        options = tuple(
+            str(o)[:60] for o in (cast(list[Any], raw) if isinstance(raw, list) else [])[:4]
+        )
+        question = " ".join(str(given.get("pergunta") or reason).split())[:1000]
+        fallback = " ".join(str(given.get("se_ninguem_responder") or "").split())[:1000]
+        questions[ticket_id] = RaisedHand(question, options, fallback)
+    return chosen
 
 
 PASSED = re.compile(r"(\d+) passed")

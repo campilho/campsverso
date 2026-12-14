@@ -26,6 +26,7 @@ from campsverso_controller_runner.workshop import WorkshopSession
 from campsverso_mind import Memory, MemorySettings, Mind
 from campsverso_office_mind import hand_tool as office_hand_tool
 from campsverso_office_mind import pause_tool as office_pause_tool
+from campsverso_office_mind import reflect_tool as office_reflect_tool
 from campsverso_ports import (
     ComputerError,
     Episode,
@@ -195,6 +196,7 @@ def _mind(
     robot_tool: Mapping[str, Any] | None = None,
     hand_tool: Mapping[str, Any] | None = None,
     pause_tool: Mapping[str, Any] | None = None,
+    reflect_tool: Mapping[str, Any] | None = None,
     background: bool = True,
     events: list[tuple[str, Mapping[str, Any]]] | None = None,
     model: str = "claude-sonnet-5-5",
@@ -235,6 +237,7 @@ def _mind(
             robot_tool=robot_tool,
             hand_tool=hand_tool,
             pause_tool=pause_tool,
+            reflect_tool=reflect_tool,
         ),
         port,
         shop,
@@ -1545,3 +1548,152 @@ async def test_o_provedor_fora_do_ar_e_uma_interrupcao_e_o_dev_diz_uma_vez(
     assert again["params"]["ending"] == "interrupcao"
     quiet = await _decide(mind, _closing(_opened(_snapshot(), 2, interrupcoes=1), again))
     assert quiet["action"] == "work"  # a segunda interrupção seguida só espera
+
+
+# ---------------------------------------------------------------- a trava e a reflexão (o M32, §2)
+
+
+def _stuck(**attributes: Any) -> dict[str, Any]:
+    """A foto do pedido 1 travado pelo detector, depois da sessão 2."""
+    given: dict[str, Any] = {
+        "sessoes": 2,
+        "sessao_jeito": "falha",
+        "trava": "sem_mudanca",
+        "reflexoes": 0,
+        "nota_feito": "O leitor.",
+        "nota_sessao": 2,
+        **attributes,
+    }
+    return _snapshot(session=None, **given)
+
+
+async def test_o_pedido_travado_pede_a_reflexao_e_o_outro_jeito_abre_a_proxima(
+    repo: Path, tmp_path: Path
+) -> None:
+    chose = _use(
+        "refletir",
+        saida="outro_jeito",
+        motivo="Repeti o mesmo teste.",
+        caminho="Injetar o relógio.",
+    )
+    port = Scripted([chose])
+    mind, _, _ = _mind(port, repo, tmp_path, reflect_tool=office_reflect_tool())
+    mind._open_asked = None  # pyright: ignore[reportPrivateUsage]
+    reflect = await _decide(mind, _stuck())
+    assert reflect == {
+        "action": "reflect",
+        "params": {
+            "target": "pedido-001",
+            "choice": "outro_jeito",
+            "reason": "Repeti o mesmo teste.",
+            "path": "Injetar o relógio.",
+            "model": "claude-sonnet-5-5",
+        },
+        "intent": "refletir sobre o pedido 1: outro_jeito",
+    }
+    (request,) = port.requests
+    assert (request.purpose, [t["name"] for t in request.tools]) == ("stuck", ["refletir"])
+    text = request.messages[0]["content"][0]["text"]
+    assert "O pedido travou: a última sessão não mudou o código nem passou mais testes." in text
+    assert "- O que foi feito: O leitor." in text
+    assert (await _decide(mind, _stuck()))["intent"] == "pensando no pedido"  # uma vez só
+    applied = _stuck(trava=None, reflexoes=1, nota_proximo="Injetar o relógio.")
+    opened = await _decide(mind, applied)
+    assert opened["intent"] == "abrir a sessão 3 do pedido 1"
+    assert len(port.requests) == 1
+
+
+async def test_perguntar_leva_a_mao_ao_gerente_depois_da_reflexao(
+    repo: Path, tmp_path: Path
+) -> None:
+    chose = _use(
+        "refletir",
+        saida="perguntar",
+        motivo="O pedido é grande para um dev.",
+        pergunta="Divido o pedido em dois?",
+        opcoes=["sim", "não"],
+        se_ninguem_responder="Sigo num só.",
+    )
+    mind, _, _ = _mind(Scripted([chose]), repo, tmp_path, reflect_tool=office_reflect_tool())
+    mind._open_asked = None  # pyright: ignore[reportPrivateUsage]
+    reflect = await _decide(mind, _stuck())
+    assert reflect["params"]["choice"] == "perguntar"
+    hand = await _decide(mind, _stuck(trava=None, reflexoes=1))
+    assert hand["action"] == "raise_hand"
+    assert hand["params"] == {
+        "target": "pedido-001",
+        "question": "Divido o pedido em dois?",
+        "options": ["sim", "não"],
+        "fallback": "Sigo num só.",
+    }
+
+
+async def test_sem_reflexao_possivel_o_dev_estaciona_sem_o_modelo(
+    repo: Path, tmp_path: Path
+) -> None:
+    port = Scripted(ModelCallError("server", "529"), [_use("refletir", saida="dividir")])
+    telemetry = MemoryTelemetry()
+    mind, _, _ = _mind(
+        port, repo, tmp_path, reflect_tool=office_reflect_tool(), telemetry=telemetry
+    )
+    mind._open_asked = None  # pyright: ignore[reportPrivateUsage]
+    failed = await _decide(mind, _stuck())
+    assert failed["params"] == {
+        "target": "pedido-001",
+        "choice": "estacionar",
+        "reason": "Não consegui refletir sobre o pedido: server.",
+        "mechanical": True,
+    }
+    assert "mind.reflection_failed" in telemetry.events("warning")
+    refused: dict[str, Any] = {
+        "type": "campsverso.action.rejected.v1",
+        "data": {
+            "avatar_id": "tiago",
+            "action": "reflect",
+            "params": {},
+            "reason": "limit",
+            "detail": "o pedido 1 já tentou 2 outros jeitos",
+        },
+    }
+    again = await _decide(mind, {**_stuck(), "events": [refused]})
+    assert (
+        again["params"]["reason"] == "A reflexão foi recusada: o pedido 1 já tentou 2 outros jeitos"
+    )
+    assert len(port.requests) == 1  # a recusa não chama o modelo de novo
+    # A resposta que não serve (uma saída fora da lista) também estaciona.
+    mind._reflect_asked = None  # pyright: ignore[reportPrivateUsage]
+    odd = await _decide(mind, _stuck(reflexoes=1))
+    assert odd["params"]["mechanical"] is True
+
+
+async def test_sem_outro_jeito_sobrando_a_ferramenta_nao_o_oferece(
+    repo: Path, tmp_path: Path
+) -> None:
+    port = Scripted([_use("refletir", saida="estacionar", motivo="Não há saída.")])
+    mind, _, _ = _mind(port, repo, tmp_path, reflect_tool=office_reflect_tool())
+    mind._open_asked = None  # pyright: ignore[reportPrivateUsage]
+    await _decide(mind, _stuck(outros_jeitos=2))
+    (tool,) = port.requests[0].tools
+    assert tool["input_schema"]["properties"]["saida"]["enum"] == [
+        "perguntar",
+        "estacionar",
+        "devolver",
+    ]
+
+
+async def test_a_pausa_do_gerente_para_a_sessao_e_fecha_como_pausa(
+    repo: Path, tmp_path: Path
+) -> None:
+    port = Scripted(
+        [_use("escrever", path="tools/a.py", content="A = 1\n")],
+        [_use("pronto", resumo="Feito.")],
+    )
+    mind, proposed, steps = _mind(port, repo, tmp_path)
+    await mind.decide(_snapshot())
+    mind.observe(_snapshot(pausa_pedida=True))  # o gerente pediu a pausa antes do primeiro passo
+    await _finish(mind)
+    (close,) = proposed
+    params = close["params"]
+    assert (params["ending"], params["reason"]) == ("pausa", "o gerente pediu a pausa")
+    assert params["note"]["did"] == "A sessão 1 acabou: o gerente pediu a pausa."
+    assert "pronto" not in steps

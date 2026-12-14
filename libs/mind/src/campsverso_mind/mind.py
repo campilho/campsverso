@@ -74,6 +74,9 @@ class Mind:
     # A pausa com a nota de passagem (o plano do M32, §1), no mesmo formato: a mente a oferece na
     # sessão do nosso harness, e as mãos de fora a recebem pelo MCP.
     pause_tool: Mapping[str, Any] | None = None
+    # A reflexão do pedido travado (o plano do M32, §2): a ferramenta da chamada curta, fora da
+    # sessão, com a lista fechada das saídas.
+    reflect_tool: Mapping[str, Any] | None = None
     # A mesa do gerente de mente (o M29, o passo 8): as duas ferramentas da mão levantada, no mesmo
     # formato, e como usá-las. Só a mente do gerente as tem; com elas, a mente é a do gerente.
     switchboard: tuple[Mapping[str, Any], ...] = ()

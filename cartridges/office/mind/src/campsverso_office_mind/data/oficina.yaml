@@ -122,3 +122,29 @@ pause_tool:
       proximo: { type: string, maxLength: 600, description: "O próximo passo, concreto: o que fazer primeiro na próxima sessão." }
       tentado: { type: string, maxLength: 600, description: "O que você tentou e não deu, para não repetir." }
     required: [feito, proximo]
+
+# A reflexão do pedido travado (o plano do M32, §2; ADR-0103, decisões 4 e 5): uma chamada curta da
+# mente do dev, fora da sessão, com esta ferramenta só. A saída vai ao kernel (`reflect`), que
+# confere os máximos. Dividir o pedido ou pedir outro dev viram a pergunta ao gerente.
+reflect_tool:
+  name: refletir
+  description: >-
+    Escolhe a saída do pedido travado. outro_jeito: a próxima sessão começa pelo caminho novo, que
+    tem de ser diferente do que já foi tentado (no máximo duas vezes por pedido). perguntar: a mão
+    ao gerente, com a pergunta, quando falta uma decisão dele, ou para propor dividir o pedido ou
+    passá-lo a outro dev. estacionar: o pedido sai do seu trabalho, com o motivo, e o gerente decide
+    depois. devolver: o pedido não dá para fazer como está escrito, e o motivo diz por quê.
+  input_schema:
+    type: object
+    properties:
+      saida: { type: string, enum: [outro_jeito, perguntar, estacionar, devolver] }
+      motivo: { type: string, maxLength: 600, description: "Por que esta saída, em uma ou duas frases: o que travou." }
+      caminho: { type: string, maxLength: 600, description: "No outro_jeito: o caminho novo, concreto, o primeiro passo da próxima sessão." }
+      pergunta: { type: string, maxLength: 1000, description: "No perguntar: a pergunta ao gerente, curta e completa." }
+      opcoes:
+        type: array
+        items: { type: string, maxLength: 60 }
+        maxItems: 4
+        description: "No perguntar: de duas a quatro respostas curtas, ou []."
+      se_ninguem_responder: { type: string, maxLength: 1000, description: "No perguntar: o que você fará se ninguém responder." }
+    required: [saida, motivo]
