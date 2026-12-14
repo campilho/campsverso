@@ -56,6 +56,9 @@
     "raise_hand": "Levantando a mão",
     "open_session": "Abrindo a sessão",
     "close_session": "Fechando a sessão",
+    "reflect": "Pensando no pedido travado",
+    "release_ticket": "Soltando o pedido",
+    "pause_ticket": "Pausando o pedido",
     "answer_hand": "Respondendo a mão",
     "phone_hand": "Ligando para o celular"
   },

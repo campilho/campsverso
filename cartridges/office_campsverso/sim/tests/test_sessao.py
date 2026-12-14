@@ -83,6 +83,13 @@ def _attrs(core: KernelCore) -> dict[str, Any]:
     return dict(core.world.entity_map[TICKET].attributes)
 
 
+def _reflect(core: KernelCore, choice: str = "outro_jeito", **params: Any) -> list[Fact]:
+    given = {"choice": choice, "reason": "Fiquei no mesmo lugar.", **params}
+    if choice == "outro_jeito":
+        given.setdefault("path", "Outro caminho.")
+    return _act(core, "tiago", "reflect", given, DEV)
+
+
 def _rejected(facts: Sequence[Fact]) -> dict[str, Any]:
     (rejected,) = _only(facts, "action.rejected")
     return rejected
@@ -143,6 +150,21 @@ def test_a_sessao_sem_mudanca_impede_a_proxima() -> None:
         "value": 2,
         "about": TICKET,
     }
+    assert _only(facts, "office.ticket.stuck")[0]["signal"] == "sem_mudanca"
+    assert _rejected(_open(core))["reason"] == "stuck"  # a trava pede a reflexão antes
+    _reflect(core, "perguntar")  # a reflexão tira a trava, e a resposta é a novidade
+    assert _attrs(core)["bloqueio"] is None
+    assert _only(_open(core), "office.session.opened")[0]["session"] == 3
+
+
+def test_o_freio_da_mudanca_sem_trava_recusa_a_abertura() -> None:
+    core = _doing()
+    _open(core)
+    _close(core, "pausa", diff_sha256=_sha("a"))
+    _open(core)
+    _close(core, "pausa", diff_sha256=_sha("a"))
+    _reflect(core, "outro_jeito")
+    core.world.entity_map[TICKET].attributes["bloqueio"] = "sessao_sem_mudanca"  # o freio só
     facts = _open(core)
     assert _rejected(facts)["reason"] == "blocked"
     assert _only(facts, "office.limit.reached")[0]["outcome"] == "recusou"
@@ -172,22 +194,27 @@ def test_depois_da_mao_ou_da_interrupcao_a_proxima_abre_sem_mudanca() -> None:
     assert _only(_open(core), "office.session.opened")[0]["session"] == 3
 
 
-def test_a_nona_sessao_nao_abre() -> None:
+def test_a_oitava_sessao_sem_o_pronto_estaciona_o_pedido() -> None:
     core = _doing()
-    for n in range(8):
+    for n in range(7):
         _open(core)
         _close(core, "pausa", diff_sha256=_sha(str(n)))
-    assert _attrs(core)["bloqueio"] == "sessoes_por_pedido"
-    facts = _open(core)
-    assert _rejected(facts)["reason"] == "blocked"
-    assert _only(facts, "office.limit.reached")[0] == {
-        "limit": "sessoes_por_pedido",
-        "who": "tiago",
-        "outcome": "recusou",
-        "threshold": 8,
-        "value": 8,
-        "about": TICKET,
-    }
+    _open(core)
+    facts = _close(core, "pausa", diff_sha256=_sha("7"))
+    assert _only(facts, "office.ticket.parked")[0]["why"] == "sessoes"
+    assert _only(facts, "office.limit.reached") == [
+        {
+            "limit": "sessoes_por_pedido",
+            "who": "tiago",
+            "outcome": "estacionou",
+            "threshold": 8,
+            "value": 8,
+            "about": TICKET,
+        }
+    ]
+    attrs = _attrs(core)
+    assert (attrs["estado"], attrs["travado_por"]) == ("travado", "sessoes")
+    assert _rejected(_open(core))["reason"] == "no_ticket"  # o dev está livre para o próximo
 
 
 def test_as_falhas_seguidas_se_contam_no_pedido() -> None:
@@ -195,6 +222,7 @@ def test_as_falhas_seguidas_se_contam_no_pedido() -> None:
     for n in range(2):
         _open(core)
         _close(core, "falha", diff_sha256=_sha(str(n)))
+        _reflect(core, "perguntar")  # a falha trava: a reflexão a solta
     assert _attrs(core)["falhas"] == 2
     _open(core)
     _close(core, "interrupcao")  # a interrupção veio de fora: as falhas ficam
@@ -250,12 +278,16 @@ def test_os_fatos_da_sessao_cabem_no_contrato() -> None:
     facts += _close(
         core, "falha", note=note, diff_sha256=_sha("a"), tests_passed=1, cost_usd=0.5, reason="x"
     )
+    facts += _reflect(core, "estacionar", model="claude-sonnet-5-5")
     validator = ContractValidator()
-    checked = [f for f in facts if ".session." in f.type or ".limit." in f.type]
+    checked = [f for f in facts if f.type.startswith("campsverso.office.")]
     assert {f.type for f in checked} == {
         "campsverso.office.session.opened.v1",
         "campsverso.office.session.closed.v1",
         "campsverso.office.limit.reached.v1",
+        "campsverso.office.ticket.stuck.v1",
+        "campsverso.office.reflection.chosen.v1",
+        "campsverso.office.ticket.parked.v1",
     }
     for n, fact in enumerate(checked):
         kind = fact.type.removeprefix("campsverso.office.")

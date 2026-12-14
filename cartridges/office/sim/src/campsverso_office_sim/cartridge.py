@@ -21,6 +21,7 @@ from campsverso_office_sim.actions import ALL_ACTIONS
 from campsverso_office_sim.commands import COMMANDS
 from campsverso_office_sim.hands import HAND_ACTIONS, HAND_SYSTEM
 from campsverso_office_sim.sessions import SESSION_ACTIONS
+from campsverso_office_sim.stuck import STUCK_ACTIONS, STUCK_COMMANDS
 from campsverso_office_sim.systems import build_systems
 
 INTERRUPTS = ("never", "cancel", "partial")
@@ -140,13 +141,16 @@ class OfficeCartridge:
         world.merge_data(config.NAMESPACE, data)
         for kind in _kinds():
             world.define_kind(kind)
-        for action in (*ALL_ACTIONS, *HAND_ACTIONS, *SESSION_ACTIONS):
+        for action in (*ALL_ACTIONS, *HAND_ACTIONS, *SESSION_ACTIONS, *STUCK_ACTIONS):
             if data["actions"][action.name].get("interrupt") not in INTERRUPTS:  # ADR-0052
                 raise ValueError(f"office.yaml: {action.name} precisa de interrupt em {INTERRUPTS}")
             world.add_action(action)
         for system in (*build_systems(data), HAND_SYSTEM):
             world.add_system(system)
-        for command in COMMANDS:  # o que vem de fora: o PR do dev (ADR-0083, ADR-0084)
+        for command in (
+            *COMMANDS,
+            *STUCK_COMMANDS,
+        ):  # o que vem de fora: o PR do dev (ADR-0083, ADR-0084)
             world.add_command(command)
         for label in labels(data):
             world.add_label(label)

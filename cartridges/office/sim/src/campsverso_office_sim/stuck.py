@@ -1,0 +1,475 @@
+"""A trava, a reflexão e os freios do gerente (o plano do M32, §2; ADR-0103, decisões 2 a 5).
+
+- **O detector** (`detect`), sem modelo: uma função pura do que a sessão deixou no pedido, rodada
+  pelo kernel a cada `close_session`. Os sinais: a sessão que não mudou o diff nem os testes
+  (`sem_mudanca`), a falha (`falha`) e a mesma falha pela terceira vez seguida (`mesmo_erro`). A
+  pronta, a mão e a interrupção nunca disparam; a pausa só sem mudança. O gasto em 80% do teto
+  fica com o teto que pausa (a parte 5).
+- **A trava:** o pedido ganha o atributo `trava`, a próxima sessão não abre, e o dev reflete
+  (`reflect`), escolhendo uma saída da lista fechada: `outro_jeito` (no máximo 2 por pedido),
+  `perguntar`, `estacionar` ou `devolver`. Sem reflexão sobrando (3 por pedido), o kernel
+  estaciona o pedido direto.
+- **O estado `travado`** (`park`): fora do trabalho do dev, com o motivo na ficha e a nota
+  guardada. Vai para ele o pedido que a reflexão estacionou ou devolveu, o que bateu no máximo de
+  sessões ou de reflexões e o que o gerente pausou. O gerente o solta para "a fazer"
+  (`release_ticket`), com as contas zeradas, ou o arquiva.
+- **A pausa do gerente** (`pause_ticket` na ficha, o `/pausar` pelo telefone): sem sessão aberta,
+  o pedido vai para `travado` na hora; com ela, a sessão das mãos para no próximo passo, e o pedido
+  vai quando ela fechar.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any, ClassVar, cast
+
+from campsverso_cartridge_api import (
+    ActionContext,
+    CommandContext,
+    EntityView,
+    Rejection,
+    Scalar,
+    WorldOps,
+    WorldView,
+)
+from campsverso_office_sim.actions import (
+    DOING,
+    HAND_CANCELLED,
+    HAND_OPEN_STATE,
+    PARKED,
+    TODO,
+    OfficeAction,
+    _at_board,  # pyright: ignore[reportPrivateUsage]
+    devs,
+    doing,
+    manager,
+    text,
+    the,
+    ticket,
+)
+from campsverso_office_sim.config import DEV, MANAGER, section
+from campsverso_office_sim.limits import LIMIT_REACHED, limited
+
+STUCK = "campsverso.office.ticket.stuck.v1"
+CHOSEN = "campsverso.office.reflection.chosen.v1"
+PARKED_EVENT = "campsverso.office.ticket.parked.v1"
+RELEASED = "campsverso.office.ticket.released.v1"
+PAUSE_REQUESTED = "campsverso.office.session.pause_requested.v1"
+PAUSE_COMMAND = "campsverso.cmd.office.session.pause.v1"
+
+NO_CHANGE, SAME_ERROR, FAILURE = "sem_mudanca", "mesmo_erro", "falha"
+OTHER_WAY, ASK, PARK, GIVE_BACK = "outro_jeito", "perguntar", "estacionar", "devolver"
+CHOICES = (OTHER_WAY, ASK, PARK, GIVE_BACK)
+REFLECTIONS = "reflexoes_por_pedido"
+OTHER_WAYS = "outro_jeito_por_pedido"
+REASON_MAX = 600
+STUCK_REASON = "stuck"  # o motivo da recusa da abertura com a trava
+PAUSED_REASON = "paused"  # o motivo da recusa da abertura com a pausa pedida
+
+# O que o estacionar, o soltar, a devolução e o arquivo limpam da trava e da pausa.
+STUCK_CLEARED: dict[str, Scalar] = {"trava": None, "pausa_pedida": None}
+
+
+def _int(attributes: Mapping[str, Scalar], key: str) -> int:
+    value = attributes.get(key)
+    return int(value) if isinstance(value, int) and not isinstance(value, bool) else 0
+
+
+def numbers(view: Any) -> Mapping[str, Any]:
+    """Os números da trava, no `office.yaml` (`sessions`)."""
+    return section(view, "sessions")
+
+
+def signature(ending: str, reason: str | None, tests: int | None) -> str:
+    """A assinatura de uma falha: o motivo e os testes que passavam."""
+    return f"{ending}|{reason or ''}|{'' if tests is None else tests}"[:200]
+
+
+def detect(ending: str, changed: bool, *, same_error: int, times: int) -> str | None:
+    """O sinal de trava de uma sessão que acabou de fechar, ou None.
+
+    `times` é quantas vezes seguidas a mesma falha aconteceu, contando esta; `same_error`, a partir
+    de quantas ela é o `mesmo_erro`."""
+    if ending == "falha" and times >= same_error:
+        return SAME_ERROR
+    if ending in ("falha", "pausa") and not changed:
+        return NO_CHANGE
+    return FAILURE if ending == "falha" else None
+
+
+def park(
+    view: WorldView,
+    found: EntityView,
+    by: str,
+    why: str,
+    reason: str,
+    ops: WorldOps,
+    *,
+    extra: Mapping[str, Scalar] | None = None,
+) -> None:
+    """O pedido vai para `travado`, com o motivo na ficha; a nota de passagem fica, e a mão aberta
+    nele é cancelada, como no arquivo (ninguém espera mais a resposta)."""
+    visible: dict[str, Scalar] = {
+        **(extra or {}),
+        "estado": PARKED,
+        "travado_por": why,
+        "motivo_trava": reason[:REASON_MAX],
+        "sessao": None,
+        "bloqueio": None,
+        **STUCK_CLEARED,
+    }
+    hand = found.attributes.get("mao")
+    if hand is not None:
+        visible["mao"] = None
+        if view.entity(str(hand)).attributes.get("estado") == HAND_OPEN_STATE:
+            ops.set_attributes(str(hand), visible={"estado": HAND_CANCELLED}, hidden={"restam": 0})
+    ops.set_attributes(found.entity_id, visible=visible)
+    ops.emit(
+        PARKED_EVENT,
+        {
+            "ticket_id": found.entity_id,
+            "number": int(cast(int, found.attributes["numero"])),
+            "by": by,
+            "why": why,
+            "reason": reason[:REASON_MAX],
+        },
+    )
+
+
+def after_close(
+    view: WorldView,
+    found: EntityView,
+    dev: str,
+    session: int,
+    closed: Mapping[str, Scalar],
+    signal: str | None,
+    ops: WorldOps,
+) -> bool:
+    """O que vem depois do fechamento, no mesmo passo do kernel: a pausa do gerente, o máximo de
+    sessões e o detector, nesta ordem. `closed` são os atributos que o fechamento acabou de
+    escrever; o pedido entregue logo depois (o pronto) nunca estaciona. Devolve se o pedido foi
+    estacionado."""
+    attributes = {**found.attributes, **closed}
+    ending = str(closed["sessao_jeito"])
+    if ending == "pronto":
+        if attributes.get("pausa_pedida"):  # a entrega já vem: a pausa não tem mais o que parar
+            ops.set_attributes(found.entity_id, visible={"pausa_pedida": None})
+        return False
+    if attributes.get("pausa_pedida"):
+        park(view, found, manager(view), "pausa", "O gerente pausou o pedido.", ops)
+        return True
+    limit = int(numbers(view)["per_ticket"])
+    opened = _int(attributes, "sessoes") - _int(attributes, "sessoes_base")
+    if opened >= limit and ending != "mao":
+        reason = f"O pedido teve {opened} sessões, o máximo, sem ficar pronto."
+        park(view, found, dev, "sessoes", reason, ops)
+        ops.emit(
+            LIMIT_REACHED,
+            {
+                "limit": "sessoes_por_pedido",
+                "who": dev,
+                "outcome": "estacionou",
+                "threshold": limit,
+                "value": opened,
+                "about": found.entity_id,
+            },
+        )
+        return True
+    if signal is None:
+        return False
+    reflections = _int(attributes, "reflexoes")
+    most = int(numbers(view)["reflections_per_ticket"])
+    stuck: dict[str, Any] = {
+        "ticket_id": found.entity_id,
+        "number": int(cast(int, attributes["numero"])),
+        "dev": dev,
+        "session": session,
+        "signal": signal,
+        "reflections": reflections,
+    }
+    if reflections >= most:
+        ops.emit(STUCK, {**stuck, "parked": True})
+        reason = f"O pedido travou ({signal}) depois de {reflections} reflexões, o máximo."
+        park(view, found, dev, "reflexoes", reason, ops)
+        ops.emit(
+            LIMIT_REACHED,
+            {
+                "limit": REFLECTIONS,
+                "who": dev,
+                "outcome": "estacionou",
+                "threshold": most,
+                "value": reflections,
+                "about": found.entity_id,
+            },
+        )
+        return True
+    ops.set_attributes(found.entity_id, visible={"trava": signal})
+    ops.emit(STUCK, stuck)
+    return False
+
+
+# ------------------------------------------------------------------ a reflexão
+
+
+def _stuck_ticket(ctx: ActionContext) -> EntityView | Rejection:
+    mine = doing(ctx.view, ctx.avatar_id)
+    if mine is None:
+        return Rejection("no_ticket", "a reflexão é do pedido que você está fazendo")
+    target = ctx.params.get("target")
+    if target is not None and target != mine.entity_id:
+        return Rejection("wrong_state", "a reflexão é do pedido que você está fazendo")
+    if not mine.attributes.get("trava"):
+        number = mine.attributes["numero"]
+        return Rejection("not_stuck", f"o pedido {number} não está travado")
+    return mine
+
+
+def _reflection(ctx: ActionContext) -> dict[str, Any] | Rejection:
+    params = ctx.params
+    choice = params.get("choice")
+    if choice not in CHOICES:
+        return Rejection("invalid_params", f"choice é uma de {list(CHOICES)}")
+    reason = text(params, "reason", REASON_MAX, required=True)
+    if isinstance(reason, Rejection):
+        return reason
+    path = text(params, "path", REASON_MAX, required=choice == OTHER_WAY)
+    if isinstance(path, Rejection):
+        return path
+    mechanical = params.get("mechanical", False)
+    if not isinstance(mechanical, bool):
+        return Rejection("invalid_params", "mechanical é verdadeiro ou falso")
+    model = params.get("model")
+    if model is not None and (not isinstance(model, str) or not model or len(model) > 128):
+        return Rejection("invalid_params", "model é o nome do modelo da reflexão")
+    return {
+        "choice": str(choice),
+        "reason": reason,
+        "path": path,
+        "mechanical": mechanical,
+        "model": model,
+    }
+
+
+@dataclass(frozen=True)
+class Reflect(OfficeAction):
+    """O dev escolhe a saída do pedido travado (o M32, §2)."""
+
+    name: str = "reflect"
+    role: ClassVar[str] = DEV
+
+    def check(self, ctx: ActionContext) -> Rejection | None:
+        found = _stuck_ticket(ctx)
+        if isinstance(found, Rejection):
+            return found
+        given = _reflection(ctx)
+        if isinstance(given, Rejection):
+            return given
+        if given["choice"] == OTHER_WAY:
+            most = int(numbers(ctx.view)["other_ways_per_ticket"])
+            tried = _int(found.attributes, "outros_jeitos")
+            if tried >= most:
+                why = f"o pedido {found.attributes['numero']} já tentou {tried} outros jeitos"
+                return limited(
+                    Rejection("limit", f"{why}: pergunte, estacione ou devolva"),
+                    OTHER_WAYS,
+                    ctx.avatar_id,
+                    threshold=most,
+                    value=tried,
+                    about=found.entity_id,
+                )
+        return None
+
+    def apply(self, ctx: ActionContext, ops: WorldOps) -> None:
+        found, given = _stuck_ticket(ctx), _reflection(ctx)
+        assert not isinstance(found, Rejection)
+        assert not isinstance(given, Rejection)
+        attributes = found.attributes
+        reflection = _int(attributes, "reflexoes") + 1
+        choice = str(given["choice"])
+        chosen: dict[str, Any] = {
+            "ticket_id": found.entity_id,
+            "number": int(cast(int, attributes["numero"])),
+            "dev": ctx.avatar_id,
+            "reflection": reflection,
+            "signal": str(attributes["trava"]),
+            "choice": choice,
+            "reason": given["reason"],
+        }
+        if given["path"]:
+            chosen["path"] = given["path"]
+        if given["mechanical"]:
+            chosen["mechanical"] = True
+        if given["model"]:
+            chosen["model"] = given["model"]
+        counted: dict[str, Scalar] = {"reflexoes": reflection, "trava": None}
+        ops.emit(CHOSEN, chosen)
+        if choice in (PARK, GIVE_BACK):
+            park(ctx.view, found, ctx.avatar_id, choice, str(given["reason"]), ops, extra=counted)
+            return
+        # Outro jeito e perguntar: a próxima sessão abre sem o freio da mudança, que a reflexão
+        # (o caminho novo, ou a resposta do gerente) é a novidade.
+        visible: dict[str, Scalar] = {**counted, "bloqueio": None, "sessao_jeito": None}
+        if choice == OTHER_WAY:
+            visible.update(
+                {
+                    "outros_jeitos": _int(attributes, "outros_jeitos") + 1,
+                    "nota_proximo": str(given["path"]),
+                    "nota_tentado": str(given["reason"]),
+                    "nota_mecanica": False,
+                }
+            )
+        ops.set_attributes(found.entity_id, visible=visible)
+
+
+# ------------------------------------------------------------------ os freios do gerente
+
+
+def _parked(ctx: ActionContext) -> EntityView | Rejection:
+    found = ticket(ctx.view, ctx.params.get("target"))
+    if isinstance(found, Rejection):
+        return found
+    if found.attributes.get("estado") != PARKED:
+        return Rejection("wrong_state", f"o pedido {found.attributes['numero']} não está travado")
+    return found
+
+
+@dataclass(frozen=True)
+class ReleaseTicket(OfficeAction):
+    """O gerente solta um pedido `travado`: ele volta para "a fazer", sem dono, com as contas da
+    sessão zeradas (a contagem das sessões recomeça daqui) e a nota guardada."""
+
+    name: str = "release_ticket"
+    role: ClassVar[str] = MANAGER
+
+    def _comment(self, ctx: ActionContext) -> str | Rejection:
+        limit = int(section(ctx.view, "ticket")["comment_max"])
+        return text(ctx.params, "comment", limit, required=False)
+
+    def check(self, ctx: ActionContext) -> Rejection | None:
+        board = _at_board(ctx)
+        if isinstance(board, Rejection):
+            return board
+        found = _parked(ctx)
+        if isinstance(found, Rejection):
+            return found
+        comment = self._comment(ctx)
+        return comment if isinstance(comment, Rejection) else None
+
+    def apply(self, ctx: ActionContext, ops: WorldOps) -> None:
+        found, comment = _parked(ctx), self._comment(ctx)
+        assert not isinstance(found, Rejection)
+        assert not isinstance(comment, Rejection)
+        visible: dict[str, Scalar] = {
+            "estado": TODO,
+            "dono": None,
+            "trabalho": 0,
+            "travado_por": None,
+            "motivo_trava": None,
+            "sessoes_base": _int(found.attributes, "sessoes"),
+            "reflexoes": 0,
+            "outros_jeitos": 0,
+            "falhas": 0,
+            "interrupcoes": 0,
+            "bloqueio": None,
+            "sessao_jeito": None,
+            **STUCK_CLEARED,
+        }
+        released: dict[str, Any] = {
+            "ticket_id": found.entity_id,
+            "number": int(cast(int, found.attributes["numero"])),
+            "by": ctx.avatar_id,
+        }
+        if comment:
+            visible["comentario"] = comment
+            released["comment"] = comment
+        ops.set_attributes(found.entity_id, visible=visible)
+        ops.emit(RELEASED, released)
+
+
+def request_pause(view: WorldView, found: EntityView, by: str, via: str, ops: WorldOps) -> None:
+    """A pausa do gerente num pedido em "fazendo": sem sessão aberta, ele estaciona agora; com
+    ela, quando ela fechar (`after_close`)."""
+    now = found.attributes.get("sessao") is None
+    ops.emit(
+        PAUSE_REQUESTED,
+        {
+            "ticket_id": found.entity_id,
+            "number": int(cast(int, found.attributes["numero"])),
+            "by": by,
+            "dev": str(found.attributes["dono"]),
+            "via": via,
+            "parked": now,
+        },
+    )
+    if now:
+        park(view, found, by, "pausa", "O gerente pausou o pedido.", ops)
+    else:
+        ops.set_attributes(found.entity_id, visible={"pausa_pedida": True})
+
+
+def _pausable(found: EntityView) -> Rejection | None:
+    number = found.attributes["numero"]
+    if found.attributes.get("estado") != DOING:
+        return Rejection("wrong_state", f"o pedido {number} não está em fazendo")
+    if found.attributes.get("pausa_pedida"):
+        return Rejection("wrong_state", f"a pausa do pedido {number} já foi pedida")
+    return None
+
+
+@dataclass(frozen=True)
+class PauseTicket(OfficeAction):
+    """O gerente pausa um pedido em "fazendo", pela ficha ("Pausar a sessão")."""
+
+    name: str = "pause_ticket"
+    role: ClassVar[str] = MANAGER
+
+    def check(self, ctx: ActionContext) -> Rejection | None:
+        board = _at_board(ctx)
+        if isinstance(board, Rejection):
+            return board
+        found = ticket(ctx.view, ctx.params.get("target"))
+        return found if isinstance(found, Rejection) else _pausable(found)
+
+    def apply(self, ctx: ActionContext, ops: WorldOps) -> None:
+        found = ticket(ctx.view, ctx.params.get("target"))
+        assert not isinstance(found, Rejection)
+        request_pause(ctx.view, found, ctx.avatar_id, "tela", ops)
+
+
+@dataclass(frozen=True)
+class PhonePause:
+    """`cmd.office.session.pause.v1`: o `/pausar <nome>` do telefone."""
+
+    type: str = PAUSE_COMMAND
+
+    def apply(self, ctx: CommandContext, ops: WorldOps) -> Rejection | None:
+        dev = str(ctx.data.get("dev"))
+        if dev not in devs(ctx.view):
+            return Rejection("invalid_params", f"não há dev {dev} no escritório")
+        found = doing(ctx.view, dev)
+        if found is None:
+            who = the(ctx.view, dev)
+            return Rejection(
+                "no_ticket", f"{who[0].upper()}{who[1:]} não está fazendo nenhum pedido"
+            )
+        refused = _pausable(found)
+        if refused is not None:
+            return refused
+        request_pause(ctx.view, found, manager(ctx.view), "telefone", ops)
+        return None
+
+
+STUCK_ACTIONS: tuple[OfficeAction, ...] = (Reflect(), ReleaseTicket(), PauseTicket())
+STUCK_COMMANDS = (PhonePause(),)
+
+__all__ = [
+    "CHOICES",
+    "PARKED",
+    "STUCK_ACTIONS",
+    "STUCK_CLEARED",
+    "STUCK_COMMANDS",
+    "after_close",
+    "detect",
+    "park",
+    "request_pause",
+    "signature",
+]

@@ -101,6 +101,9 @@ actions:
   # mão que vem logo depois não cancelar o fechamento.
   open_session: { seconds: 1, interrupt: never }
   close_session: { seconds: 1, interrupt: never }
+  reflect: { seconds: 2, interrupt: never } # a saída do pedido travado (o M32, §2)
+  release_ticket: { seconds: 6, interrupt: cancel } # o gerente solta o travado
+  pause_ticket: { seconds: 3, interrupt: cancel } # "Pausar a sessão", na ficha
   answer_hand: { seconds: 3, interrupt: cancel }
   phone_hand: { seconds: 5, interrupt: cancel } # o gerente leva a mão ao telefone (o passo 4)
   # A luz da sala (ADR-0088): no interruptor, ao lado da porta.
@@ -122,6 +125,11 @@ hands:
 # anterior mudou o diff ou os testes, salvo depois de uma mão ou de uma interrupção.
 sessions:
   per_ticket: 8
+  # A trava e a reflexão (o M32, §2): as reflexões por pedido (depois, o kernel estaciona), os
+  # "outro jeito" por pedido e a falha igual que vira o `mesmo_erro`.
+  reflections_per_ticket: 3
+  other_ways_per_ticket: 2
+  same_error_times: 3
 
 # A visita pelo telefone (o M29; ADR-0098, decisão 12): quantas vezes por dia o `/abrir` abre o
 # escritório fora do expediente. Uma de cada vez, e só na janela da convocação (`schedule.on_call`).
@@ -154,6 +162,16 @@ labels:
     text: "abriu a sessão {session} do pedido {number}"
   - event: campsverso.office.session.closed.v1
     text: "fechou a sessão {session} do pedido {number}: {ending}"
+  - event: campsverso.office.ticket.stuck.v1
+    text: "o pedido {number} travou: {signal}"
+  - event: campsverso.office.reflection.chosen.v1
+    text: "refletiu sobre o pedido {number}: {choice}"
+  - event: campsverso.office.ticket.parked.v1
+    text: "o pedido {number} foi para travado: {reason}"
+  - event: campsverso.office.ticket.released.v1
+    text: "soltou o pedido {number}"
+  - event: campsverso.office.session.pause_requested.v1
+    text: "pediu a pausa do pedido {number}"
   # A mão levantada (o M29, ADR-0098).
   - event: campsverso.office.hand.raised.v1
     text: "levantou a mão no pedido {ticket_number}: {question}"

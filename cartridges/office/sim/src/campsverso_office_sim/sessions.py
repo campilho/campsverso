@@ -39,6 +39,14 @@ from campsverso_office_sim.actions import (
 )
 from campsverso_office_sim.config import DEV, section
 from campsverso_office_sim.limits import limited
+from campsverso_office_sim.stuck import (
+    PAUSED_REASON,
+    STUCK_REASON,
+    after_close,
+    detect,
+    numbers,
+    signature,
+)
 
 OPENED = "campsverso.office.session.opened.v1"
 CLOSED = "campsverso.office.session.closed.v1"
@@ -101,7 +109,8 @@ def _mine(ctx: ActionContext) -> EntityView | Rejection:
 def blocked_by(attributes: Mapping[str, Scalar], limit: int) -> str | None:
     """O freio que impede a próxima sessão do pedido, pelo que ficou nele: None se ela pode
     abrir."""
-    opened = _int(attributes, "sessoes")
+    # Desde a última vez que o gerente soltou o pedido (`sessoes_base`), que zera a conta.
+    opened = _int(attributes, "sessoes") - _int(attributes, "sessoes_base")
     if opened >= limit:
         return PER_TICKET
     if opened == 0:
@@ -136,11 +145,15 @@ class OpenSession(OfficeAction):
                 return given
         if _token(ctx.params, "harness", HARNESS_MAX) is None:
             return Rejection("invalid_params", "harness diz as mãos da sessão")
+        if found.attributes.get("pausa_pedida"):
+            return Rejection(PAUSED_REASON, f"o gerente pausou o pedido {number}")
+        if found.attributes.get("trava"):
+            return Rejection(STUCK_REASON, f"o pedido {number} travou: reflita antes da sessão")
         limit = per_ticket(ctx.view)
         brake = found.attributes.get("bloqueio") or blocked_by(found.attributes, limit)
         if brake is None:
             return None
-        opened = _int(found.attributes, "sessoes")
+        opened = _int(found.attributes, "sessoes") - _int(found.attributes, "sessoes_base")
         why = (
             f"o pedido {number} já teve {opened} sessões, o máximo"
             if brake == PER_TICKET
@@ -288,6 +301,15 @@ class CloseSession(OfficeAction):
             ),
             "interrupcoes": _int(attributes, "interrupcoes") + 1 if ending == "interrupcao" else 0,
         }
+        # A mesma falha seguida (o detector, o M32 §2): a assinatura e quantas vezes ela veio. A
+        # interrupção não conta nem zera; o resto zera.
+        sig = signature(ending, fields["reason"], tests)
+        times = _int(attributes, "assinatura_vezes")
+        if ending == "falha":
+            times = times + 1 if attributes.get("assinatura") == sig else 1
+            visible.update({"assinatura": sig, "assinatura_vezes": times})
+        elif ending != "interrupcao":
+            visible.update({"assinatura": None, "assinatura_vezes": 0})
         if fields["note"] is not None:  # sem nota, fica a da sessão anterior
             for key, attribute in NOTE_FIELDS:
                 visible[attribute] = note.get(key)
@@ -320,7 +342,10 @@ class CloseSession(OfficeAction):
         }
         data.update({k: v for k, v in optional.items() if v is not None})
         ops.emit(CLOSED, data)
-        if brake is not None:
+        same = int(numbers(ctx.view)["same_error_times"])
+        signal = detect(ending, changed, same_error=same, times=times)
+        parked = after_close(ctx.view, found, ctx.avatar_id, session, visible, signal, ops)
+        if brake is not None and not parked:
             # O registro da trava: o pedido fica sem a próxima sessão (o plano do M32, §1).
             record: dict[str, Any] = {
                 "limit": brake,

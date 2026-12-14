@@ -56,12 +56,20 @@ from campsverso_office_sim.systems import (
 TODO, DOING, DELIVERED, ACCEPTED = "a_fazer", "fazendo", "entregue", "aceito"
 # O pedido arquivado pelo gerente (a emenda da ADR-0093 de 28/nov): fora do quadro vivo, sem dev.
 ARCHIVED = "arquivado"
+# O pedido estacionado (o M32, ADR-0103, decisão 4): fora do trabalho do dev, à espera do gerente.
+PARKED = "travado"
 # A mão aberta e a mão de um pedido arquivado em andamento (o cancelar, ADR-0103, decisão 14).
 HAND_OPEN_STATE, HAND_CANCELLED = "aberta", "cancelada"
 SIZES = ("P", "M", "G")
 # O que o arquivo do pedido e a devolução limpam da sessão (o M32, `sessions.py`): a sessão aberta
 # e o bloqueio. A devolução traz o comentário do gerente, que é a novidade da próxima sessão.
-SESSION_CLEARED: dict[str, Any] = {"sessao": None, "bloqueio": None, "sessao_jeito": None}
+SESSION_CLEARED: dict[str, Any] = {
+    "sessao": None,
+    "bloqueio": None,
+    "sessao_jeito": None,
+    "trava": None,
+    "pausa_pedida": None,
+}
 
 
 def role(view: WorldView, avatar_id: str) -> str | None:
@@ -700,7 +708,7 @@ class ArchiveTicket(OfficeAction):
         if isinstance(found, Rejection):
             return found
         state = found.attributes.get("estado")
-        if state not in (TODO, DOING, DELIVERED):
+        if state not in (TODO, DOING, DELIVERED, PARKED):
             number = found.attributes["numero"]
             words = {
                 ACCEPTED: "já foi aceito",
@@ -744,8 +752,8 @@ def archive(
     tem o PR fechado (o plano do M32, §7). Com o PR aberto, o fato leva o número, e o publicador o
     fecha no GitHub; `close_pr` falso: ele já foi fechado lá."""
     visible: dict[str, Any] = {"estado": ARCHIVED, "comentario": comment or None}
-    if found.attributes.get("sessao") is not None:  # a sessão aberta acaba com o pedido
-        visible.update(SESSION_CLEARED)
+    # A sessão aberta acaba com o pedido; a trava e a pausa pedida também (o M32).
+    visible.update(SESSION_CLEARED)
     archived: dict[str, Any] = {
         "ticket_id": found.entity_id,
         "number": int(cast(int, found.attributes["numero"])),
