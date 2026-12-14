@@ -1,6 +1,7 @@
 """O ciclo do supervisor com peças falsas (ADR-0083): o git, a pilha e os dados de mentira, e o
 estado e o diário de verdade, numa pasta temporária. O relógio só anda quando o ciclo espera."""
 
+import asyncio
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -24,6 +25,11 @@ class Clock:
 
     async def sleep(self, seconds: float) -> None:
         self.now += seconds
+
+    async def yielding_sleep(self, seconds: float) -> None:
+        """O relógio anda e o laço de verdade respira: para os testes do `run`."""
+        self.now += seconds
+        await asyncio.sleep(0.005)
 
 
 @dataclass
@@ -79,6 +85,8 @@ class Running:
     alerts: list[tuple[str, str | None]] = field(default_factory=list[tuple[str, str | None]])
     machine: Machine = field(default_factory=Machine)
     embedded_recipe: bool = False
+    pausable: tuple[str, ...] = ()  # as mentes que pausam com o SIGUSR1 (o M32)
+    paused: int = 0
 
     def dead(self) -> list[str]:
         core = ["kernel"] if self.behavior == "dies" and self.clock.now > 0 else []
@@ -101,6 +109,12 @@ class Running:
         if self.machine.broken is not None:
             raise RuntimeError(self.machine.broken)
         return list(self.machine.missing)
+
+    async def pause_sessions(self) -> list[str]:
+        self.paused += 1
+        if self.pausable and self.behavior.startswith("busy:"):
+            self.behavior = f"busy:{self.clock.now + 15}"  # a sessão fecha no próximo passo
+        return list(self.pausable)
 
     async def start_engine(self) -> bool:
         self.machine.engine_calls += 1
@@ -131,6 +145,8 @@ class Stacks:
     no_image: dict[str, str] = field(default_factory=dict[str, str])  # worktree -> o que falta
     started: list[Running] = field(default_factory=list[Running])
     machine: Machine = field(default_factory=Machine)
+    pausable: tuple[str, ...] = ()
+    falling: set[str] = field(default_factory=set[str])
 
     async def start(self, slot: Path, build: Build, *, archiver: bool) -> Running:
         running = Running(
@@ -139,7 +155,9 @@ class Stacks:
             archiver,
             self.clock,
             self.behavior.get(build.commit, "ok"),
+            falling=set(self.falling),
             machine=self.machine,
+            pausable=self.pausable,
         )
         self.started.append(running)
         return running
@@ -183,7 +201,7 @@ class Rig:
             raise RuntimeError("503")
         return self.ci.get(commit)
 
-    def supervisor(self) -> Supervisor:
+    def supervisor(self, settings: Settings | None = None, *, real: bool = False) -> Supervisor:
         journal = Journal(self.home / "versoes" / "supervisor.jsonl", lambda: datetime.now(UTC))
         return Supervisor(
             self.home,
@@ -191,8 +209,8 @@ class Rig:
             self.stacks,
             self.vault,
             journal,
-            Settings(busy_wait_seconds=600),
-            sleep=self.clock.sleep,
+            settings or Settings(busy_wait_seconds=600),
+            sleep=self.clock.yielding_sleep if real else self.clock.sleep,
             monotonic=self.clock.monotonic,
             ci=None if self.ci is None else self.ci_of,
         )
@@ -586,3 +604,78 @@ async def test_a_pilha_com_a_receita_embutida_deixa_uma_linha_no_diario(rig: Rig
     await supervisor.turn()
     await supervisor.turn()
     assert rig.steps() == ["instalou", "subiu", "receita_embutida"]
+
+
+# ---------------------------------------------------------------- o plano do M32, §4
+
+
+async def test_com_as_mentes_pausaveis_a_troca_pede_a_pausa_e_nao_espera_o_limite(rig: Rig) -> None:
+    rig.stacks.behavior[OLD] = "busy:99999"
+    rig.stacks.pausable = ("mind-tiago_escritorio",)
+    supervisor = rig.supervisor()
+    await supervisor.boot()
+    rig.releases.head = NEW
+    assert await supervisor.turn() == "trocou"
+    old = rig.stacks.started[0]
+    assert old.paused == 1
+    assert rig.clock.now < 300  # a sessão fechou no próximo passo: nada dos 600 s do limite
+    assert "pediu_a_pausa" in rig.steps()
+    assert "espera_estourou" not in rig.steps()
+    assert "o dev pausa a sessão na oficina, com a nota" in old.notices[0]["text"]
+
+
+async def test_sem_mente_pausavel_a_troca_espera_como_antes(rig: Rig) -> None:
+    rig.stacks.behavior[OLD] = "busy:90"
+    supervisor = rig.supervisor()
+    await supervisor.boot()
+    rig.releases.head = NEW
+    assert await supervisor.turn() == "trocou"
+    assert "pediu_a_pausa" not in rig.steps()
+    assert "quando o dev terminar a sessão" in rig.stacks.started[0].notices[0]["text"]
+
+
+async def test_o_laco_vigia_a_pilha_durante_a_espera_e_cancela_a_troca_ao_parar(
+    rig: Rig,
+) -> None:
+    rig.stacks.behavior[OLD] = "busy:99999"
+    rig.stacks.falling = {"phone"}  # a central cai a cada volta, durante a espera do dev
+    settings = Settings(poll_seconds=0.01, busy_wait_seconds=600, busy_every=15)
+    first = rig.supervisor()  # a primeira subida instala o OLD
+    await first.boot()
+    await first.stop()
+    supervisor = rig.supervisor(settings, real=True)
+    rig.releases.head = NEW
+    stop = asyncio.Event()
+    asyncio.get_running_loop().call_later(0.1, stop.set)
+    await supervisor.run(stop)
+    steps = rig.steps()
+    # A primeira queda vem da volta; as outras, do laço, enquanto a volta espera o dev.
+    assert steps.count("servico_caiu") == 2
+    assert "servico_fora" in steps
+    assert "troca_cancelada" in steps
+    assert "troca" not in steps
+    old = rig.stacks.started[-1]
+    assert old.stopped
+    assert old.dropped == ["phone"]
+    assert State.load(rig.home / "estado.json").commit == OLD
+
+
+async def test_na_troca_o_laco_nao_mexe_e_a_parada_espera(rig: Rig) -> None:
+    supervisor = rig.supervisor()
+    await supervisor.boot()
+    supervisor._updating = supervisor._swapping = True  # pyright: ignore[reportPrivateUsage]
+    supervisor.running.falling = {"phone"}  # pyright: ignore[reportOptionalMemberAccess, reportAttributeAccessIssue]
+    assert await supervisor.watch() == "trocando"
+    assert "servico_caiu" not in rig.steps()
+    finished = asyncio.Event()
+
+    async def swap() -> str:
+        await asyncio.sleep(0.01)
+        finished.set()
+        return "trocou"
+
+    current = asyncio.create_task(swap())
+    await supervisor._interrupt(current)  # pyright: ignore[reportPrivateUsage]
+    assert finished.is_set()
+    assert not current.cancelled()
+    assert "parada_espera_a_troca" in rig.steps()

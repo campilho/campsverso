@@ -1697,3 +1697,29 @@ async def test_a_pausa_do_gerente_para_a_sessao_e_fecha_como_pausa(
     assert (params["ending"], params["reason"]) == ("pausa", "o gerente pediu a pausa")
     assert params["note"]["did"] == "A sessão 1 acabou: o gerente pediu a pausa."
     assert "pronto" not in steps
+
+
+async def test_a_troca_de_versao_fecha_a_sessao_como_interrupcao_e_nao_abre_outra(
+    repo: Path, tmp_path: Path
+) -> None:
+    """O plano do M32, §4: o SIGUSR1 do supervisor. A sessão para no próximo passo, fecha como
+    interrupção (vem de fora: não dispara a trava), com a nota, e nenhuma abre até a troca."""
+    port = Scripted(
+        [_use("escrever", path="tools/a.py", content="A = 1\n")],
+        [_use("pronto", resumo="Feito.")],
+    )
+    mind, proposed, steps = _mind(port, repo, tmp_path)
+    await mind.decide(_snapshot())
+    mind.yield_sessions()
+    await _finish(mind)
+    (close,) = proposed
+    params = close["params"]
+    assert (params["ending"], params["reason"]) == (
+        "interrupcao",
+        "o escritório vai trocar de versão",
+    )
+    assert params["note"]["mechanical"] is True
+    assert "pronto" not in steps
+    view = _snapshot(session=None, sessoes=1, interrupcoes=1)["view"]
+    ticket = next(e for e in view["entities"] if e["kind"] == "ticket")
+    assert not mind._may_open(ticket, view)  # pyright: ignore[reportPrivateUsage]

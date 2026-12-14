@@ -457,6 +457,16 @@ class GatewayService:
         shop = self.projection.workshop
         if any(robot.get("state") == "working" for robot in shop.get("robots", {}).values()):
             return True
+        # Desde o M32, a sessão é um fato (ADR-0103): aberta no pedido, em andamento; fechada, não,
+        # e a troca não espera os 5 minutos depois do último passo. Os pedidos de antes da sessão
+        # como fato não têm a contagem, e vale a janela dos passos.
+        tickets = [
+            cast(Mapping[str, Any], e.get("attributes") or {})
+            for e in self.projection.entities.values()
+            if e.get("kind") == "ticket"
+        ]
+        if any("sessoes" in attributes for attributes in tickets):
+            return any(attributes.get("sessao") for attributes in tickets)
         tick_ms = int((self.projection.session or {}).get("tick_ms") or 60_000)
         window = BUSY_MINUTES * 60_000 // tick_ms
         return any(

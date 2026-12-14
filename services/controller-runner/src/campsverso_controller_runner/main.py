@@ -88,12 +88,24 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def _yield_sessions(runners: Sequence[ControllerRunner | ReplayRunner]) -> None:
+    for runner in runners:
+        controller = getattr(runner, "controller", None)
+        pause = getattr(controller, "yield_sessions", None)
+        if callable(pause):
+            pause()
+
+
 async def _until_stopped(
     runners: Sequence[ControllerRunner | ReplayRunner],
 ) -> BaseException | None:
     stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
     for signum in (signal.SIGINT, signal.SIGTERM):
-        asyncio.get_running_loop().add_signal_handler(signum, stop.set)
+        loop.add_signal_handler(signum, stop.set)
+    # A troca de versão pede a pausa (o plano do M32, §4): o supervisor manda o `SIGUSR1` às
+    # mentes, e cada uma fecha a sessão em voo no próximo passo, com a nota.
+    loop.add_signal_handler(signal.SIGUSR1, _yield_sessions, runners)
     while not stop.is_set():
         failed = next((r.failure for r in runners if r.failure is not None), None)
         if failed is not None:

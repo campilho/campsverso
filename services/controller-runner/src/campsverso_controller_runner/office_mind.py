@@ -434,6 +434,9 @@ class OfficeMind:
         self._said_stuck: set[tuple[str, int]] = set()  # o pedido parado já foi dito
         # A reflexão proposta e à espera do kernel (o pedido e a reflexão seguinte), a recusa dela
         # e a pergunta que vem depois do "perguntar".
+        # A troca de versão pediu a pausa (o plano do M32, §4; o `SIGUSR1` do supervisor): a sessão
+        # fecha no próximo passo, com a nota, e nenhuma abre até a troca, que sobe outro processo.
+        self.yielding = False
         self._reflect_asked: tuple[str, int] | None = None
         self._reflect_refused: dict[str, str] = {}
         self._question: dict[str, RaisedHand] = {}
@@ -511,10 +514,19 @@ class OfficeMind:
         pausa dele (o M32)."""
         return (
             self._stop
+            or self.yielding
             or ticket_id in self._exceeded
             or self._archived(ticket_id)
             or self._pause_asked(ticket_id)
         )
+
+    def yield_sessions(self) -> None:
+        """A troca de versão pede a pausa (o plano do M32, §4): a sessão em voo para no próximo
+        passo e fecha como interrupção, com a nota mecânica, e a próxima abre na versão nova."""
+        if not self.yielding:
+            self.yielding = True
+            if self._telemetry is not None:
+                self._telemetry.info("mind.yielding", working=self.working)
 
     def _attributes(self, ticket_id: str) -> Mapping[str, Any]:
         """Os atributos do pedido na última foto."""
@@ -732,7 +744,7 @@ class OfficeMind:
         da falha ou da interrupção."""
         ticket_id = str(ticket["entity_id"])
         attributes = cast(Mapping[str, Any], ticket.get("attributes") or {})
-        if attributes.get("bloqueio"):
+        if attributes.get("bloqueio") or self.yielding:
             return False
         hands = hands_of(view, ticket_id)
         if hands and dropped(hands[-1]):
@@ -1086,6 +1098,10 @@ class OfficeMind:
             elif self._pause_asked(ticket_id):  # o gerente pausou: o kernel estaciona o pedido
                 ending, outcome = "pausa", None
                 reason = "o gerente pediu a pausa"
+                close["reason"] = reason
+            elif self.yielding:  # a troca de versão: vem de fora, e a versão nova continua
+                ending, outcome = "interrupcao", None
+                reason = "o escritório vai trocar de versão"
                 close["reason"] = reason
             elif self._stop:
                 ending, outcome = "interrupcao", None  # a mente desligou: a fala é a do desligar

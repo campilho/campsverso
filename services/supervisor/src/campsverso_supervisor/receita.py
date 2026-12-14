@@ -43,18 +43,26 @@ def _text(params: Mapping[str, Any], key: str, default: str | None = None) -> st
 
 
 def services(params: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Os serviços da versão, na ordem de subir: o nome, os argumentos depois do Python e se ele é
-    da borda."""
+    """Os serviços da versão, na ordem de subir: o nome, os argumentos depois do Python, se ele é
+    da borda e se ele pausa as sessões com o `SIGUSR1` (as mentes, desde o M32): sem a marca, a
+    troca não manda o sinal, que derrubaria o processo sem o tratador."""
     env = _text(params, "env", ENV)
     nats = ["--nats-url", str(params["nats_url"])]
     world = ["--world", str(params["world"]), "--data-dir", str(params["data_dir"])]
     found: list[dict[str, Any]] = []
 
     def add(
-        name: str, module: str, *args: str, with_world: bool = True, edge: bool = False
+        name: str,
+        module: str,
+        *args: str,
+        with_world: bool = True,
+        edge: bool = False,
+        pause: bool = False,
     ) -> None:
         argv = ["-m", module, "--env", str(env), *nats, *(world if with_world else []), *args]
-        found.append({"name": name, "argv": argv, "edge": edge})
+        found.append(
+            {"name": name, "argv": argv, "edge": edge, **({"pause": True} if pause else {})}
+        )
 
     scale = params.get("scale")
     add(KERNEL, "campsverso_kernel.main", *(() if scale is None else ("--scale", str(scale))))
@@ -78,7 +86,7 @@ def services(params: Mapping[str, Any]) -> list[dict[str, Any]]:
     minds = names(params.get("minds"))
     for name in minds:
         label = "mind" if len(minds) == 1 else f"mind-{name}"
-        add(label, "campsverso_controller_runner.main", "--mind", name, edge=True)
+        add(label, "campsverso_controller_runner.main", "--mind", name, edge=True, pause=True)
     add(ARCHIVER, "campsverso_archiver.main", "--archive-dir", str(params["archive_dir"]),
         with_world=False)  # fmt: skip
     return found

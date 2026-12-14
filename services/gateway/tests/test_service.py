@@ -182,6 +182,21 @@ async def test_a_saude_diz_o_tick_o_pulso_e_a_sessao_na_oficina(rig: Rig) -> Non
     assert rig.gateway.health()["busy"] is True
 
 
+async def test_desde_o_m32_a_sessao_aberta_no_pedido_e_o_que_ocupa_o_dev(rig: Rig) -> None:
+    """O plano do M32, §4: com a sessão como fato, a troca espera só a sessão aberta, e não os 5
+    minutos depois do último passo."""
+    await rig.pipeline.run_until(30)
+    rig.gateway.flush()
+    tick = rig.gateway.projection.tick
+    steps = rig.gateway.projection.workshop.setdefault("steps", {})
+    steps["camps"] = {"ticket_id": "pedido-001", "tool": "escrever", "ok": True, "tick": tick}
+    ticket: dict[str, Any] = {"kind": "ticket", "attributes": {"sessoes": 1, "sessao": 1}}
+    rig.gateway.projection.entities["pedido-001"] = ticket
+    assert rig.gateway.health()["busy"] is True
+    ticket["attributes"] = {"sessoes": 1, "sessao": None}
+    assert rig.gateway.health()["busy"] is False  # fechada, mesmo com o passo de agora há pouco
+
+
 async def test_o_aviso_do_supervisor_vai_a_todas_as_telas(rig: Rig) -> None:
     """A parte 5 do M25: antes de trocar de versão, o supervisor avisa as telas pelo gateway."""
     await rig.pipeline.run_until(30)

@@ -48,12 +48,14 @@ RECIPE_SECONDS = 60.0
 
 @dataclass(frozen=True)
 class Service:
-    """Um serviço da receita de uma versão: o nome, os argumentos depois do Python e se é da
-    borda (sobe de novo sozinho, sem derrubar o escritório)."""
+    """Um serviço da receita de uma versão: o nome, os argumentos depois do Python, se é da
+    borda (sobe de novo sozinho, sem derrubar o escritório) e se pausa as sessões com o `SIGUSR1`
+    (o plano do M32, §4)."""
 
     name: str
     argv: tuple[str, ...]
     edge: bool
+    pause: bool = False
 
 
 def services_of(answer: Any) -> dict[str, Service]:
@@ -62,7 +64,9 @@ def services_of(answer: Any) -> dict[str, Service]:
     for item in cast(list[Mapping[str, Any]], answer["services"]):
         name = str(item["name"])
         argv = tuple(str(a) for a in cast(list[Any], item["argv"]))
-        found[name] = Service(name, argv, bool(item.get("edge", False)))
+        found[name] = Service(
+            name, argv, bool(item.get("edge", False)), bool(item.get("pause", False))
+        )
     return found
 
 
@@ -420,6 +424,18 @@ class ProcessStack:
     async def restart_service(self, name: str) -> None:
         """Sobe de novo só um serviço que caiu (a borda, ADR-0100)."""
         await self._service(name)
+
+    async def pause_sessions(self) -> list[str]:
+        """Pede às mentes que pausem a sessão em voo (o plano do M32, §4): o `SIGUSR1` a cada
+        serviço vivo que a receita marca com o `pause`. Devolve os que receberam."""
+        recipe = self._recipe or {}
+        sent: list[str] = []
+        for name, process in sorted(self.processes.items()):
+            service = recipe.get(name)
+            if service is not None and service.pause and process.poll() is None:
+                process.send_signal(signal.SIGUSR1)
+                sent.append(name)
+        return sent
 
     def drop(self, name: str) -> None:
         """Um serviço da borda que caiu demais fica fora até a próxima pilha."""

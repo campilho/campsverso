@@ -34,7 +34,7 @@ import time
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 from campsverso_supervisor.state import Journal, State, Swap
 
@@ -112,6 +112,11 @@ class Running(Protocol):
 
     def drop(self, name: str) -> None:
         """Deixa de olhar um serviço da borda que caiu demais, até a próxima pilha."""
+        ...
+
+    async def pause_sessions(self) -> list[str]:
+        """Pede às mentes que pausem a sessão em voo, com a nota (o plano do M32, §4); devolve as
+        que receberam o pedido (nenhuma nas versões de antes)."""
         ...
 
     async def alert(self, key: str, text: str | None) -> bool:
@@ -219,6 +224,11 @@ class Supervisor:
         # A troca segurada pela imagem do computador (o plano do M32, §7): o commit preparado e a
         # versão dele, à espera do make computador-imagem.
         self._held: tuple[str, Build] | None = None
+        # O laço que não trava (o plano do M32, §4): a volta com a troca roda numa tarefa ao lado.
+        # `_updating`: a volta está na troca, e a pilha viva ainda é a de antes até o `_swapping`,
+        # que é a parada, a subida da nova e a saúde dela, quando o laço não mexe em nada.
+        self._updating = False
+        self._swapping = False
 
     def slot(self, name: str) -> Path:
         return self.home / name
@@ -272,14 +282,65 @@ class Supervisor:
             self.journal.write("parou", commit=self.state.commit)
 
     async def run(self, stop: asyncio.Event) -> None:
+        """O laço: uma volta a cada `poll_seconds`. A volta que entra numa troca (a fumaça, a espera
+        do dev, a troca e a saúde) leva minutos; enquanto ela anda, o laço segue olhando os
+        processos e o que falta da pilha viva, e atende o pedido de parar (o plano do M32, §4)."""
         await self.boot()
         try:
             while not stop.is_set():
-                await self.turn()
+                current = asyncio.create_task(self.turn())
+                while not current.done():
+                    stopping = asyncio.create_task(stop.wait())
+                    await asyncio.wait(
+                        {current, stopping},
+                        timeout=self._settings.poll_seconds,
+                        return_when=asyncio.FIRST_COMPLETED,
+                    )
+                    stopping.cancel()
+                    if current.done():
+                        break
+                    if stop.is_set():
+                        await self._interrupt(current)
+                        break
+                    await self.watch()
+                if current.done() and not current.cancelled() and current.exception() is not None:
+                    raise cast(BaseException, current.exception())
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(stop.wait(), self._settings.poll_seconds)
         finally:
             await self.stop()
+
+    async def _interrupt(self, current: asyncio.Task[str]) -> None:
+        """O pedido de parar no meio de uma volta: antes da troca, ela é cancelada (a fumaça para
+        os processos dela, e o commit fica para a próxima subida); na troca, a parada espera ela
+        acabar, para não deixar a pilha pela metade."""
+        if self._swapping:
+            self.journal.write("parada_espera_a_troca", commit=self.state.commit)
+            with contextlib.suppress(Exception):
+                await current
+            return
+        updating = self._updating  # o `finally` da volta o desliga ao cancelar
+        current.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await current
+        if updating:
+            self.journal.write("troca_cancelada", commit=self.state.commit)
+
+    async def watch(self) -> str:
+        """O que o laço faz enquanto uma volta está numa troca: a pilha viva ainda é a de antes
+        (até a parada dela), e um processo que cai, um serviço da borda ou o que falta não esperam
+        a troca acabar."""
+        if not self._updating or self._swapping or self.running is None:
+            return "trocando"
+        if dead := self.running.dead():
+            core = [name for name in dead if not self.running.edge(name)]
+            if core:
+                if self._may_restart():
+                    return await self._restart(dead)
+            else:
+                await self._edge(dead)
+        await self._needs()
+        return "vigiando"
 
     # ------------------------------------------------------------------ uma volta
 
@@ -445,6 +506,13 @@ class Supervisor:
         return "reiniciou"
 
     async def _update(self, head: str) -> str:
+        self._updating = True
+        try:
+            return await self._update_to(head)
+        finally:
+            self._updating = False
+
+    async def _update_to(self, head: str) -> str:
         old, live, other = self.state.commit, self.state.live, self.state.other
         assert old is not None
         started = self._monotonic()
@@ -466,7 +534,11 @@ class Supervisor:
             return self._reject(head, "fumaca", reason)
         self.journal.write("fumaca_ok", commit=head, seconds=self._since(started))
         await self._wait_quiet(head, build)
-        return await self._swap(head, build, old, live, other)
+        self._swapping = True
+        try:
+            return await self._swap(head, build, old, live, other)
+        finally:
+            self._swapping = False
 
     async def _image_missing(self, head: str, build: Build, other: str, held: bool) -> str | None:
         """Segura a troca enquanto falta a imagem do computador da versão nova (o plano do M32,
@@ -499,8 +571,9 @@ class Supervisor:
         return f"recusou:{step}"
 
     async def _wait_quiet(self, head: str, build: Build) -> None:
-        """Espera o dev sair de uma sessão na oficina, até o limite; passou dele, troca assim
-        mesmo, e a sessão volta no próximo bloco de trabalho."""
+        """Pede a pausa às mentes e espera o dev sair da sessão na oficina, até o limite (o plano do
+        M32, §4): a sessão fecha no próximo passo, com a nota, e a próxima abre na versão nova.
+        Passou do limite, troca assim mesmo, e a sessão aberta fecha como interrupção."""
         assert self.running is not None
         start = self._monotonic()
         warned = False
@@ -510,9 +583,15 @@ class Supervisor:
                 return
             if not warned:  # a tela diz por que a versão nova ainda não subiu
                 warned = True
+                asked = await self.running.pause_sessions()
+                if asked:
+                    self.journal.write("pediu_a_pausa", commit=head, minds=asked)
                 text = (
-                    f"Há uma versão nova ({_version(build)}): o escritório troca quando o dev "
-                    "terminar a sessão na oficina."
+                    f"Há uma versão nova ({_version(build)}): o dev pausa a sessão na oficina, "
+                    "com a nota, e o escritório troca em seguida."
+                    if asked
+                    else f"Há uma versão nova ({_version(build)}): o escritório troca quando o "
+                    "dev terminar a sessão na oficina."
                 )
                 await self.running.notify(_notice("espera", text, build), tries=1)
             waited = self._monotonic() - start

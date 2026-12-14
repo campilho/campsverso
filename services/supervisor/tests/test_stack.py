@@ -2,6 +2,7 @@
 verdade sobe no ensaio do supervisor, fora do `make check`."""
 
 import json
+import signal
 import subprocess
 import sys
 import threading
@@ -17,6 +18,7 @@ from campsverso_supervisor.stack import (
     free_port,
     mind_names,
     reap,
+    services_of,
 )
 
 
@@ -275,3 +277,62 @@ async def test_a_pilha_com_o_gerente_de_mente_sobe_com_o_mundo_derivado(tmp_path
             ["tiago_escritorio", "gerente_escritorio"],
         ),
     ]
+
+
+async def test_a_pausa_da_troca_vai_so_as_mentes_vivas_que_a_receita_marca(tmp_path: Path) -> None:
+    """O plano do M32, §4: o `SIGUSR1` derrubaria um processo sem o tratador, então só vai aos
+    serviços com o `pause` da receita, e só aos vivos."""
+    config = StackConfig(
+        world="w.yaml",
+        data=tmp_path,
+        archive=tmp_path,
+        nats_store=tmp_path,
+        logs=tmp_path,
+        nats_bin=tmp_path / "nats-server",
+        nats_port=1,
+        gateway_port=1,
+        environ={},
+        pids=tmp_path / "pids.json",
+    )
+    stack = ProcessStack(
+        tmp_path,
+        config,
+        None,
+        data=tmp_path,
+        archive=tmp_path,
+        nats_store=tmp_path,
+        nats_port=1,
+        gateway_port=1,
+        label="vivo",
+    )
+
+    class Process:
+        def __init__(self, alive: bool) -> None:
+            self.alive = alive
+            self.signals: list[int] = []
+
+        def poll(self) -> int | None:
+            return None if self.alive else 0
+
+        def send_signal(self, signum: int) -> None:
+            self.signals.append(signum)
+
+    recipe = {
+        "services": [
+            {"name": "kernel", "argv": ["-m", "k"]},
+            {"name": "mind-tiago", "argv": ["-m", "m"], "edge": True, "pause": True},
+            {"name": "mind-kenji", "argv": ["-m", "m"], "edge": True, "pause": True},
+            {"name": "mind-velha", "argv": ["-m", "m"], "edge": True},
+        ]
+    }
+    stack._recipe = services_of(recipe)  # pyright: ignore[reportPrivateUsage]
+    processes = {
+        "kernel": Process(True),
+        "mind-tiago": Process(True),
+        "mind-kenji": Process(False),
+        "mind-velha": Process(True),
+    }
+    stack.processes = processes  # pyright: ignore[reportAttributeAccessIssue]
+    assert await stack.pause_sessions() == ["mind-tiago"]
+    assert processes["mind-tiago"].signals == [signal.SIGUSR1]
+    assert processes["kernel"].signals == processes["mind-velha"].signals == []

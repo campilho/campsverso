@@ -80,6 +80,9 @@ def test_a_receita_da_os_comandos_de_hoje_e_marca_a_borda() -> None:
     ]
     edge = sorted(name for name, s in found.items() if s["edge"])
     assert edge == ["codehost", "mind-gerente_escritorio", "mind-tiago_escritorio", "phone"]
+    # As mentes pausam a sessão com o SIGUSR1 da troca (o M32); os outros, não.
+    pause = sorted(name for name, s in found.items() if s.get("pause"))
+    assert pause == ["mind-gerente_escritorio", "mind-tiago_escritorio"]
 
 
 def test_a_receita_ignora_o_que_nao_conhece_e_usa_o_padrao_do_que_falta() -> None:
