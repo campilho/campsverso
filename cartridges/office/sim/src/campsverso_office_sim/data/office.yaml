@@ -89,7 +89,7 @@ actions:
   tv: { seconds: 600, interrupt: cancel } # ver TV no sofá (ADR-0082)
   videogame: { seconds: 900, interrupt: cancel } # jogar videogame no sofá
   return_ticket: { seconds: 10, interrupt: cancel }
-  archive_ticket: { seconds: 6, interrupt: cancel } # arquivar (a emenda da ADR-0093 de 28/nov)
+  archive_ticket: { seconds: 2, interrupt: cancel } # arquivar (a emenda da ADR-0093 de 28/nov); 2 s desde 14/dez, para arquivar muitos (ADR-0103)
   # A convocação (a parte 5 do M25): o gerente liga para o dev, ou o dispensa, de onde estiver.
   summon: { seconds: 5, interrupt: cancel }
   dismiss: { seconds: 3, interrupt: cancel }
