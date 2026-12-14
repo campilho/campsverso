@@ -142,8 +142,12 @@ async def test_uma_base_nova_chega_por_um_pacote_novo(repo: Path, tmp_path: Path
     assert not (await first.read("NOVO.md")).ok  # o pedido antigo fica na base dele
     fetched = [c for c in computer.commands if c[:1] == ["git"] and "fetch" in c]
     assert len(fetched) == 2  # um pacote por base nova, e nenhum para a que já estava lá
-    await shop.open("office-teste", "pedido-001")
+    # Reaberto depois da base nova (o M32, §4), o pedido antigo vai para ela, sem pacote novo.
+    again = await shop.open("office-teste", "pedido-001")
     assert len([c for c in computer.commands if c[:1] == ["git"] and "fetch" in c]) == 2
+    assert again.moved is not None
+    assert (again.moved.state, again.base) == ("movida", newer)
+    assert (await again.read("NOVO.md")).ok
 
 
 class _SyncingComputer(FakeComputer):

@@ -19,9 +19,13 @@ OLD, NEW, NEWER = "1" * 40, "2" * 40, "3" * 40
 class Clock:
     def __init__(self) -> None:
         self.now = 0.0
+        self.slept = 0.0  # o sono do Mac: o relógio de parede anda, e o monotônico, não
 
     def monotonic(self) -> float:
         return self.now
+
+    def wall(self) -> float:
+        return 1_796_000_000.0 + self.now + self.slept
 
     async def sleep(self, seconds: float) -> None:
         self.now += seconds
@@ -213,6 +217,7 @@ class Rig:
             sleep=self.clock.yielding_sleep if real else self.clock.sleep,
             monotonic=self.clock.monotonic,
             ci=None if self.ci is None else self.ci_of,
+            wall=self.clock.wall,
         )
 
     def steps(self) -> list[str]:
@@ -679,3 +684,28 @@ async def test_na_troca_o_laco_nao_mexe_e_a_parada_espera(rig: Rig) -> None:
     assert finished.is_set()
     assert not current.cancelled()
     assert "parada_espera_a_troca" in rig.steps()
+
+
+async def test_o_sono_do_mac_vai_ao_diario_e_as_telas_e_o_aviso_sai_sozinho(rig: Rig) -> None:
+    supervisor = rig.supervisor()
+    await supervisor.boot()
+    assert await supervisor.turn() == "em_dia"
+    rig.clock.now += 60
+    rig.clock.slept += 60  # um minuto a mais na parede: um atraso, não um sono
+    await supervisor.turn()
+    assert "dormiu" not in rig.steps()
+    rig.clock.now += 60
+    rig.clock.slept += 1800  # a tampa fechada por meia hora
+    await supervisor.turn()
+    assert rig.steps()[-2:] == ["dormiu", "acordou"]
+    journal = Journal(rig.home / "versoes" / "supervisor.jsonl", lambda: datetime.now(UTC))
+    assert journal.entries()[-1]["minutes"] == 30
+    running = rig.stacks.started[0]
+    key, text = running.alerts[-1]
+    assert key == "sono"
+    assert text is not None
+    assert text.startswith("O Mac dormiu das ")
+    assert "(uns 30 minutos)" in text
+    rig.clock.now += 601
+    await supervisor.turn()
+    assert running.alerts[-1] == ("sono", None)

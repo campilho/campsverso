@@ -19,6 +19,7 @@ from campsverso_controller_runner.office_mind import (
     REPLIES_PER_HOUR,
     REPLY_PAUSE_SECONDS,
     OfficeMind,
+    _moved_line,  # pyright: ignore[reportPrivateUsage]
     actions_now,
 )
 from campsverso_controller_runner.runner import load_mind
@@ -1723,3 +1724,15 @@ async def test_a_troca_de_versao_fecha_a_sessao_como_interrupcao_e_nao_abre_outr
     view = _snapshot(session=None, sessoes=1, interrupcoes=1)["view"]
     ticket = next(e for e in view["entities"] if e["kind"] == "ticket")
     assert not mind._may_open(ticket, view)  # pyright: ignore[reportPrivateUsage]
+
+
+def test_a_sessao_diz_ao_dev_se_o_espaco_mudou_de_base() -> None:
+    """O plano do M32, §4: a abertura depois de uma troca de versão."""
+    assert _moved_line(None) is None
+    assert _moved_line("mesma") is None
+    moved = _moved_line("movida")
+    assert moved is not None
+    assert "trazido para a base nova" in moved
+    conflict = _moved_line("conflito")
+    assert conflict is not None
+    assert "ficou na base de antes" in conflict

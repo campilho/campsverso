@@ -21,6 +21,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from campsverso_adapters import workshop_files as files
+from campsverso_adapters.workshop_base import Moved, move_base
 from campsverso_ports import Patch, PatchSummary, ToolResult, WorkshopError
 
 MAX_TEST_LINES = 60
@@ -184,10 +185,12 @@ class LocalWorkspace:
         python: Path | None = None,
         sandbox: bool = True,
         test_seconds: float = TEST_SECONDS,
+        moved: Moved | None = None,
     ) -> None:
         self._root = root.resolve()
         self._ticket_id = ticket_id
         self._base = base
+        self.moved = moved  # a base nova na abertura (o plano do M32, §4)
         self._python = python or self._root / ".venv" / "bin" / "python"
         self._sandbox = sandbox
         self._test_seconds = test_seconds
@@ -373,7 +376,10 @@ class LocalWorkshop:
 
     async def open(self, worldid: str, ticket_id: str) -> LocalWorkspace:
         where = self._where(worldid, ticket_id)
-        if not (where / ".git").is_dir():
+        moved: Moved | None = None
+        if (where / ".git").is_dir():
+            moved = await self._follow(where)
+        else:
             where.parent.mkdir(parents=True, exist_ok=True)
             code, out = await _run(
                 ["git", "clone", "--quiet", "--depth", "1", f"file://{self._repo}", str(where)],
@@ -387,7 +393,8 @@ class LocalWorkshop:
                 file.write(f"\n{LOCAL}/\n.venv/\n")
         # O ambiente confere o Python, e não só o `.git` (o plano do M32, §7): um sync que falhou
         # não deixa o espaço sem a `.venv` nas aberturas seguintes.
-        if self._python_env and not (where / ".venv" / "bin" / "python").exists():
+        stale = moved is not None and moved.sync  # a base nova trouxe outra trava
+        if self._python_env and (stale or not (where / ".venv" / "bin" / "python").exists()):
             code, out = await _run(
                 ["uv", "sync", "--offline", "--frozen", "--quiet"],
                 where,
@@ -406,7 +413,28 @@ class LocalWorkshop:
             python=self._python,
             sandbox=self._sandbox,
             test_seconds=self._test_seconds,
+            moved=moved,
         )
+
+    async def _follow(self, where: Path) -> Moved | None:
+        """O espaço que já existe vai para a base do repositório agora, se ela mudou (a troca de
+        versão; o plano do M32, §4). None quando não dá para saber a base nova."""
+        code, out = await _run(["git", "-C", str(self._repo), "rev-parse", "HEAD"], self._repo)
+        if code != 0:
+            return None
+        new = out.strip()
+
+        async def git(args: Sequence[str]) -> tuple[bool, str]:
+            code, out = await _run(["git", "-C", str(where), *args], where)
+            return code == 0, out
+
+        ok, base = await git(["rev-parse", "HEAD"])
+        if not ok or base.strip() == new:
+            return None
+        ok, _ = await git(["fetch", "--quiet", "--depth", "1", f"file://{self._repo}", "HEAD"])
+        if not ok:
+            return None
+        return await move_base(git, base.strip(), new)
 
     async def close(self, worldid: str, ticket_id: str) -> None:
         shutil.rmtree(self._where(worldid, ticket_id), ignore_errors=True)

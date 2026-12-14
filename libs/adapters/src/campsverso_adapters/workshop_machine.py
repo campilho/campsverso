@@ -27,6 +27,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
 
 from campsverso_adapters import workshop_files
+from campsverso_adapters.workshop_base import Moved, move_base
 from campsverso_adapters.workshop_local import (
     LOCAL,
     TEST_SECONDS,
@@ -77,12 +78,14 @@ class MachineWorkspace:
         python: PurePosixPath,
         prefixes: Sequence[str] = (),
         test_seconds: float = TEST_SECONDS,
+        moved: Moved | None = None,
     ) -> None:
         self._computer = computer
         self._inside = inside
         self._root = root
         self._ticket_id = ticket_id
         self._base = base
+        self.moved = moved  # a base nova na abertura (o plano do M32, §4)
         self._python = python
         self._test_seconds = test_seconds
         # As pastas de lá de dentro que a saída de um processo pode trazer: o espaço vira `.`, e o
@@ -343,7 +346,10 @@ class MachineWorkshop:
         inside = self._inside(worldid, ticket_id)
         await self._computer.start()
         there = await self._computer.run(["test", "-e", str(inside / ".git")], timeout=60)
-        if not there.ok:
+        moved: Moved | None = None
+        if there.ok:
+            moved = await self._follow(inside)
+        else:
             commit = await self._head()
             await self._bring(commit)
             await self._run(["mkdir", "-p", str(inside.parent)], "a pasta da oficina não nasceu")
@@ -368,7 +374,9 @@ class MachineWorkshop:
             venv = await self._computer.run(
                 ["test", "-x", str(inside / ".venv" / "bin" / "python")], timeout=60
             )
-            if not venv.ok:
+            if not venv.ok or (
+                moved is not None and moved.sync
+            ):  # ou a base nova trouxe outra trava
                 await self._run(["sh", "-c", UV_SEED], "a semente do cache do uv não entrou")
                 await self._run(
                     ["uv", "sync", "--offline", "--frozen", "--quiet"],
@@ -392,7 +400,23 @@ class MachineWorkshop:
             python=python,
             prefixes=await self._prefixes(python),
             test_seconds=self._test_seconds,
+            moved=moved,
         )
+
+    async def _follow(self, inside: PurePosixPath) -> Moved | None:
+        """O espaço que já existe vai para a base do repositório agora, se ela mudou (a troca de
+        versão; o plano do M32, §4): o commit novo entra no repositório do dev pelo pacote."""
+
+        async def git(args: Sequence[str]) -> tuple[bool, str]:
+            ran = await self._computer.run(["git", "-C", str(inside), *args], timeout=120)
+            return ran.ok, ran.output
+
+        ok, base = await git(["rev-parse", "HEAD"])
+        new = await self._head()
+        if not ok or base.strip() == new:
+            return None
+        await self._bring(new)
+        return await move_base(git, base.strip(), new)
 
     async def close(self, worldid: str, ticket_id: str) -> None:
         inside = self._inside(worldid, ticket_id)

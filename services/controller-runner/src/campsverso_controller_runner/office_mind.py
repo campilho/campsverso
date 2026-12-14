@@ -1053,9 +1053,13 @@ class OfficeMind:
             world = OfficeHandsWorld(
                 self._workshop, space, robots, self._memory, stop, harness=harness, model=model
             )
+            opening = await self._opening(ticket, space, robots)
+            moved = _moved_line(getattr(getattr(space, "moved", None), "state", None))
+            if moved is not None:
+                opening = f"{opening}\n\n{moved}"
             job = HandsJob(
                 ticket_id=ticket_id,
-                opening=await self._opening(ticket, space, robots),
+                opening=opening,
                 system=self._session_system if harness == API else self._hands_system,
                 model=model,
                 avatar_id=self._avatar,
@@ -1418,6 +1422,23 @@ def _any_model(_model: str) -> bool:
 
 def _say(text: str) -> dict[str, Any]:
     return {"action": "say", "params": {"text": text[:SAY_MAX]}, "intent": "avisar sobre o pedido"}
+
+
+def _moved_line(state: object) -> str | None:
+    """A linha da sessão sobre a base do espaço (o plano do M32, §4): a oficina o trouxe para a
+    base nova da troca de versão, ou o deixou na velha por um conflito. Nada quando não mudou."""
+    if state == "movida":
+        return (
+            "O escritório trocou de versão desde a sua última sessão: o seu espaço foi trazido para"
+            " a base nova, com as suas mudanças por cima. Rode os testes antes de seguir."
+        )
+    if state == "conflito":
+        return (
+            "O escritório trocou de versão desde a sua última sessão, e as suas mudanças conflitam"
+            " com a base nova: o espaço ficou na base de antes, como estava. Termine o pedido"
+            " nela; o PR pode precisar de um ajuste na mesclagem."
+        )
+    return None
 
 
 def _mechanical_park(reason: str) -> dict[str, Any]:

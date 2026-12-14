@@ -349,3 +349,58 @@ async def test_a_saida_nao_traz_as_pastas_desta_maquina(repo: Path, tmp_path: Pa
         assert sys.prefix not in text
         assert sys.base_prefix not in text
     assert "FAILED tests/test_caminhos.py::test_aqui - AssertionError: ." in result.text
+
+
+def _commit(repo: Path, path: str, text: str) -> str:
+    (repo / path).write_text(text)
+    subprocess.run([*GIT, "-C", str(repo), "add", "-A"], check=True)
+    subprocess.run([*GIT, "-C", str(repo), "commit", "-q", "-m", path], check=True)
+    return subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
+async def test_depois_da_troca_o_espaco_vai_para_a_base_nova_com_o_trabalho(
+    repo: Path, tmp_path: Path
+) -> None:
+    """O plano do M32, §4: a troca de versão muda o HEAD do repositório; a próxima abertura traz o
+    espaço para ela, com o que o dev escreveu, e diz que a trava mudou."""
+    workshop = _workshop(repo, tmp_path)
+    first = await workshop.open("office-teste", "pedido-001")
+    assert first.moved is None
+    await first.write("tools/novo.py", "N = 1\n")
+    await first.edit("tools/soma.py", "return a + b", "return b + a")
+    new = _commit(repo, "uv.lock", "versao = 2\n")
+    again = await workshop.open("office-teste", "pedido-001")
+    assert again.moved is not None
+    assert (again.moved.state, again.moved.base, again.moved.sync) == ("movida", new, True)
+    assert again.base == new
+    assert (again.root / "uv.lock").read_text() == "versao = 2\n"
+    assert (again.root / "tools" / "novo.py").read_text() == "N = 1\n"
+    assert "return b + a" in (again.root / "tools" / "soma.py").read_text()
+    patch = await again.patch()
+    assert "uv.lock" not in patch.text  # a entrega é só o trabalho, contra a base nova
+    assert "tools/novo.py" in patch.text
+    same = await workshop.open("office-teste", "pedido-001")
+    assert same.moved is None  # a base não mudou de novo
+
+
+async def test_num_conflito_o_espaco_fica_na_base_velha_como_estava(
+    repo: Path, tmp_path: Path
+) -> None:
+    workshop = _workshop(repo, tmp_path)
+    first = await workshop.open("office-teste", "pedido-001")
+    old = first.base
+    await first.edit("tools/soma.py", "return a + b", "return a + b + 0")
+    await first.write("tools/novo.py", "N = 1\n")
+    _commit(repo, "tools/soma.py", "def soma(a, b):\n    return sum((a, b))\n")
+    again = await workshop.open("office-teste", "pedido-001")
+    assert again.moved is not None
+    assert (again.moved.state, again.moved.base) == ("conflito", old)
+    assert again.base == old
+    assert "return a + b + 0" in (again.root / "tools" / "soma.py").read_text()
+    assert (again.root / "tools" / "novo.py").read_text() == "N = 1\n"
+    stashes = subprocess.run(
+        ["git", "-C", str(again.root), "stash", "list"], capture_output=True, text=True, check=True
+    ).stdout
+    assert stashes == ""  # nada esquecido no stash

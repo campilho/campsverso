@@ -33,6 +33,7 @@ import contextlib
 import time
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol, cast
 
@@ -71,6 +72,11 @@ class Missing:
 
 # A chave do alerta da imagem da versão nova, à parte do "imagem" da versão no ar.
 IMAGE_ALERT = "falta:imagem_nova"
+# O sono do Mac (o plano do M32, §3): o relógio de parede anda no sono, e o monotônico, não. Uma
+# diferença maior que esta entre os dois saltos é um sono; o aviso fica nas telas um tempo.
+SLEEP_GAP_SECONDS = 120.0
+SLEEP_ALERT = "sono"
+SLEEP_ALERT_SECONDS = 600.0
 
 # O CI de um commit no GitHub: "success", "failure", "pending", ou None sem verificação nenhuma.
 type CiCheck = Callable[[str], Awaitable[str | None]]
@@ -196,6 +202,7 @@ class Supervisor:
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         monotonic: Callable[[], float] = time.monotonic,
         ci: CiCheck | None = None,
+        wall: Callable[[], float] = time.time,
     ) -> None:
         self.home = home
         self._releases = releases
@@ -229,6 +236,9 @@ class Supervisor:
         # que é a parada, a subida da nova e a saúde dela, quando o laço não mexe em nada.
         self._updating = False
         self._swapping = False
+        self._wall = wall
+        self._clocks: tuple[float, float] | None = None  # o último par (parede, monotônico)
+        self._sleep_alert_until: float | None = None  # o aviso do sono sai depois disto
 
     def slot(self, name: str) -> Path:
         return self.home / name
@@ -332,6 +342,7 @@ class Supervisor:
         a troca acabar."""
         if not self._updating or self._swapping or self.running is None:
             return "trocando"
+        await self._woke()
         if dead := self.running.dead():
             core = [name for name in dead if not self.running.edge(name)]
             if core:
@@ -347,6 +358,7 @@ class Supervisor:
     async def turn(self) -> str:
         """Uma volta do ciclo; devolve o que aconteceu, para os testes e o diário."""
         assert self.running is not None
+        await self._woke()
         waiting = False
         if dead := self.running.dead():
             core = [name for name in dead if not self.running.edge(name)]
@@ -385,6 +397,37 @@ class Supervisor:
             self._ci_noted = (head, step)
             self.journal.write(step, commit=head, ci=state or "sem verificação")
         return step
+
+    async def _woke(self) -> bool:
+        """O Mac dormiu desde a última olhada? O relógio de parede anda no sono, e o monotônico,
+        não (no macOS e no Linux). Um sono vira `dormiu` e `acordou` no diário, com a hora estimada,
+        e um aviso nas telas, que sai sozinho; a conferência do que falta vem em seguida, na mesma
+        volta. Devolve se acordou agora."""
+        assert self.running is not None
+        wall, mono = self._wall(), self._monotonic()
+        last, self._clocks = self._clocks, (wall, mono)
+        if self._sleep_alert_until is not None and mono >= self._sleep_alert_until:
+            self._sleep_alert_until = None
+            await self.running.alert(SLEEP_ALERT, None)
+        if last is None:
+            return False
+        slept = (wall - last[0]) - (mono - last[1])
+        if slept < SLEEP_GAP_SECONDS:
+            return False
+        fell = datetime.fromtimestamp(last[0]).astimezone()
+        woke = datetime.fromtimestamp(wall).astimezone()
+        minutes = round(slept / 60)
+        self.journal.write(
+            "dormiu", commit=self.state.commit, since=fell.isoformat(timespec="seconds")
+        )
+        self.journal.write("acordou", commit=self.state.commit, minutes=minutes)
+        text = (
+            f"O Mac dormiu das {fell:%H:%M} às {woke:%H:%M} (uns {minutes} minutos), e o "
+            "escritório voltou. Quem estava numa sessão retoma pela nota."
+        )
+        await self.running.alert(SLEEP_ALERT, text)
+        self._sleep_alert_until = mono + SLEEP_ALERT_SECONDS
+        return True
 
     def _may_restart(self) -> bool:
         now = self._monotonic()
