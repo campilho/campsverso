@@ -44,6 +44,20 @@ O usuário aprovou o plano em 13/dez, com as 13 decisões como recomendadas. Na 
       - depois de uma interrupção, 1, 2, 5, 10 e 30 minutos, e daí a cada 30, com uma fala só, na primeira.
     - As contagens (as sessões, as falhas e as interrupções seguidas, o bloqueio) ficam no pedido, no kernel. A mente guarda só a hora de cada espera, que recomeça depois de um reinício.
     - Um fechamento recusado pelo kernel volta só com o essencial (o pedido, a sessão e o jeito), para não se repetir para sempre.
+16. **Como a parte 3 ficou (13/dez).**
+    - O detector roda no kernel a cada fechamento, sem modelo. Três sinais, nesta ordem:
+      - `mesmo_erro`: a falha com a mesma assinatura (o jeito, o motivo e os testes) pela terceira vez seguida;
+      - `sem_mudanca`: a falha ou a pausa que não mudou o diff nem passou um teste a mais (basta uma sessão, e não duas seguidas, como no plano: o freio da parte 2 já recusa a sessão seguinte);
+      - `falha`: o resto das falhas.
+      - O `pronto`, a mão e a interrupção nunca disparam. A interrupção não conta nem zera a assinatura. O sinal dos 80% do gasto fica para a parte 5.
+    - Disparado, o pedido ganha a `trava`, e a sessão seguinte é recusada até a reflexão. A reflexão é a ação `reflect` do dev, que conta no pedido e limpa a `trava`.
+      - O `outro_jeito` põe o caminho na nota e solta o freio da mudança; a terceira vez é recusada, com o fato da trava `outro_jeito_por_pedido`.
+      - O `perguntar` solta o freio, e a mente levanta a mão logo depois, com a pergunta que veio na reflexão.
+      - O `estacionar` e o `devolver` levam o pedido a `travado`. O devolver também estaciona: o gerente lê o porquê e decide.
+      - Se a chamada falha ou a resposta não serve, a mente estaciona com o motivo mecânico. Uma recusa do kernel também vira estacionar, sem chamar o modelo de novo. A chamada é registrada com o propósito `stuck`.
+    - Uma trava depois das 3 reflexões estaciona direto (`reflexoes_por_pedido`). O máximo de 8 sessões também estaciona, em vez de recusar e deixar o pedido em "fazendo"; a mão não conta para isso.
+    - O `travado` guarda o dono e a nota, e cancela a mão aberta, como o arquivar. O soltar (`release_ticket`, no quadro) o põe em "a fazer" sem dono, recomeça as contas (as sessões contam a partir de `sessoes_base`; as reflexões, os outros jeitos e as falhas voltam a zero) e leva o comentário do gerente ao dev. O arquivar também vale para o `travado`.
+    - O "Pausar a sessão" (`pause_ticket`, no quadro) e o `/pausar <nome>` do telefone (o comando `session.pause.v1`) fazem a mesma coisa: sem sessão aberta, o pedido estaciona na hora; com ela, o pedido ganha a `pausa_pedida`, a mente para as mãos no próximo passo e fecha com a `pausa` e a nota mecânica, e o kernel estaciona no fechamento. O `pronto` que chega depois da pausa pedida entrega mesmo assim.
 
 ## Consequências
 
@@ -51,4 +65,5 @@ O usuário aprovou o plano em 13/dez, com as 13 decisões como recomendadas. Na 
 - **A mente perde o estado próprio:** o `failed`, as tentativas e a contagem das sessões saem da memória do processo e passam a vir da visão.
 - **O nosso harness ganha os mesmos tetos das outras mãos** (80 voltas, US$ 4, 45 minutos).
 - **A fita do escritório é gravada de novo** na parte 3, com o ok do usuário.
+- **O travado fica na aba "Fazendo" do quadro,** com a marca "travado" na ficha e o contador em vermelho: com uma quinta aba, os nomes das abas não cabiam (13/dez), como no arquivado de 6/dez. A ficha aberta mostra o carimbo "Travado", o porquê, o próximo passo da nota e os botões "Soltar" e "Arquivar". A conversa mostra a pausa pedida, a trava, a reflexão e o pedido estacionado.
 - **O que o usuário faz:** o ok de cada etapa paga e de cada push, o pedido da prova escrito como o Camps, a prova do sono (fechar a tampa) e a semana útil sem terminal.
