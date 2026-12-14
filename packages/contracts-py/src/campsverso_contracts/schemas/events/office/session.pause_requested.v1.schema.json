@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/session.pause_requested.v1",
+  "title": "OfficeSessionPauseRequestedV1",
+  "description": "O gerente pediu a pausa de um pedido em \"fazendo\" (o M32, ADR-0103; o freio que faltou em 12/dez): a sessão das mãos termina no próximo passo, com a nota mecânica, e o pedido vai para `travado` com a nota guardada. O gerente o solta quando quiser, e a próxima sessão começa pela nota.",
+  "x-type": "campsverso.office.session.pause_requested.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ticket_id",
+    "number",
+    "by",
+    "dev",
+    "via",
+    "parked"
+  ],
+  "properties": {
+    "ticket_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O pedido."
+    },
+    "number": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "O número do pedido, na ordem em que foi escrito."
+    },
+    "by": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O gerente, na tela ou pelo telefone."
+    },
+    "dev": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O dev que está fazendo o pedido."
+    },
+    "via": {
+      "type": "string",
+      "enum": [
+        "tela",
+        "telefone"
+      ],
+      "description": "De onde veio o pedido de pausa: o botão \"Pausar a sessão\" na ficha ou o `/pausar` do telefone."
+    },
+    "parked": {
+      "type": "boolean",
+      "description": "Verdadeiro quando não havia sessão aberta: o pedido foi para `travado` na hora. Com a sessão aberta, ele vai quando ela fechar, no próximo passo das mãos."
+    }
+  }
+}

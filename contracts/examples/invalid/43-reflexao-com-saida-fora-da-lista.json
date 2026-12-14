@@ -1,0 +1,29 @@
+{
+  "expect_error": "payload_schema",
+  "description": "A reflexão com uma saída que não está na lista fechada (dividir o pedido vira uma mão ao gerente).",
+  "event": {
+    "specversion": "1.0",
+    "id": "01a12d2b-6c40-7a02-8b12-1a2b3c4d5f07",
+    "source": "/kernel/office-campsverso-04",
+    "type": "campsverso.office.reflection.chosen.v1",
+    "time": "2026-12-14T13:00:00Z",
+    "datacontenttype": "application/json",
+    "dataschema": "contracts://events/office/reflection.chosen.v1",
+    "worldid": "office-campsverso-04",
+    "cartridge": "office_campsverso",
+    "tick": 18300,
+    "simtime": "2026-12-14T10:00:00-03:00",
+    "seq": 5207,
+    "provenance": "simulated",
+    "visibility": "world",
+    "data": {
+      "ticket_id": "pedido-017",
+      "number": 17,
+      "dev": "livia",
+      "reflection": 1,
+      "signal": "falha",
+      "choice": "dividir",
+      "reason": "É grande demais."
+    }
+  }
+}

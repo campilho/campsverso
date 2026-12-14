@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/ticket.released.v1",
+  "title": "OfficeTicketReleasedV1",
+  "description": "O gerente soltou um pedido `travado` (o M32, ADR-0103): ele volta para \"a fazer\", sem dono, com as contas das sessões, das falhas e das reflexões zeradas e a nota de passagem guardada, que a primeira sessão de quem o pegar recebe.",
+  "x-type": "campsverso.office.ticket.released.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ticket_id",
+    "number",
+    "by"
+  ],
+  "properties": {
+    "ticket_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O pedido."
+    },
+    "number": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "O número do pedido, na ordem em que foi escrito."
+    },
+    "by": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O gerente."
+    },
+    "comment": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "O que o gerente diz ao soltar, opcional: a próxima sessão o recebe como o comentário do pedido."
+    }
+  }
+}

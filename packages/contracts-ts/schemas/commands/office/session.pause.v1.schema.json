@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://commands/office/session.pause.v1",
+  "title": "CmdOfficeSessionPauseV1",
+  "description": "O `/pausar <nome>` do telefone (o M32, ADR-0103): o gerente pausa o pedido que o dev está fazendo, como o botão \"Pausar a sessão\" da ficha. A central da linha manda; o kernel publica o office.session.pause_requested. A recusa (o dev sem pedido em \"fazendo\") sai no world.command.rejected, com o motivo em português, que a central leva ao usuário.",
+  "x-type": "campsverso.cmd.office.session.pause.v1",
+  "x-visibility": "observer",
+  "x-producer": "phone",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dev"
+  ],
+  "properties": {
+    "dev": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O dev cujo pedido em \"fazendo\" pausa."
+    }
+  }
+}

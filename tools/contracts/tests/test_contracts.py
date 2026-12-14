@@ -32,10 +32,11 @@ def test_catalogo_tem_77_eventos_e_11_comandos(contracts: catalog.Contracts) -> 
     e a visita aberta e fechada pelo telefone, com os dois comandos dela, e o recado, com o comando
     dele (o passo 5 do M29), e a trava atingida e as mensagens mandada e recebida pela linha (o
     passo 6), e o pedido do código do telefone pela tela (o passo 7), e a sessão aberta e
-    fechada (o M32, ADR-0103)."""
+    fechada, a trava, a reflexão, o pedido estacionado e solto e a pausa do gerente, com o comando
+    do `/pausar` (o M32, ADR-0103)."""
     kinds = [f.kind for f in contracts.by_type.values()]
-    assert kinds.count("event") == 104
-    assert kinds.count("command") == 19
+    assert kinds.count("event") == 109
+    assert kinds.count("command") == 20
 
 
 def test_exemplo_invalido_em_valid_quebra_o_check(contracts_copy: Path) -> None:

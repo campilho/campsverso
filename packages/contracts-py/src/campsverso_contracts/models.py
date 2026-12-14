@@ -804,6 +804,20 @@ class CmdOfficePullRequestReportV1(BaseModel):
     """
 
 
+class CmdOfficeSessionPauseV1(BaseModel):
+    """
+    O `/pausar <nome>` do telefone (o M32, ADR-0103): o gerente pausa o pedido que o dev está fazendo, como o botão "Pausar a sessão" da ficha. A central da linha manda; o kernel publica o office.session.pause_requested. A recusa (o dev sem pedido em "fazendo") sai no world.command.rejected, com o motivo em português, que a central leva ao usuário.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    dev: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
+    """
+    O dev cujo pedido em "fazendo" pausa.
+    """
+
+
 class CmdOfficeVisitCloseV1(BaseModel):
     """
     O `/fechar` do telefone (o M29, ADR-0098, decisão 12): acaba a visita que o `/abrir` abriu. Os devs que ele chamou vão embora, dispensados pelo gerente, e o gerente sai quando a sala fica sem dev. O kernel publica o office.visit.closed; sem visita aberta pelo telefone, a recusa sai no world.command.rejected.
@@ -2454,7 +2468,7 @@ class OfficeLimitReachedV1(BaseModel):
     )
     limit: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
     """
-    Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`, `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida` e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo` (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada) `respostas_dev` (o fusível de respostas do dev), e as do M32 (ADR-0103): `sessoes_por_pedido` e `sessao_sem_mudanca` (os freios da sessão no kernel).
+    Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`, `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida` e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo` (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada) `respostas_dev` (o fusível de respostas do dev), e as do M32 (ADR-0103): `sessoes_por_pedido` e `sessao_sem_mudanca` (os freios da sessão no kernel), `reflexoes_por_pedido` e `outro_jeito_por_pedido` (os freios da reflexão).
     """
     who: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
     """
@@ -2462,7 +2476,7 @@ class OfficeLimitReachedV1(BaseModel):
     """
     outcome: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
     """
-    O que aconteceu depois: `recusou` (o kernel recusou o pedido), `largou` (a mensagem não saiu), `abriu` e `fechou` (o fusível; fecha só pelo `/religar`), `barrou` (o robô), `ignorou` (a conversa de fora) ou `rotina` (a rotina responde no lugar do modelo) ou `parou` (o pedido fica sem a próxima sessão).
+    O que aconteceu depois: `recusou` (o kernel recusou o pedido), `largou` (a mensagem não saiu), `abriu` e `fechou` (o fusível; fecha só pelo `/religar`), `barrou` (o robô), `ignorou` (a conversa de fora) ou `rotina` (a rotina responde no lugar do modelo) ou `parou` (o pedido fica sem a próxima sessão) ou `estacionou` (o pedido foi para `travado`).
     """
     threshold: Annotated[int | None, Field(ge=0)] = None
     """
@@ -2561,6 +2575,58 @@ class OfficePhoneSentV1(BaseModel):
     today: Annotated[int, Field(ge=0)]
     """
     Quantas mensagens da cota já saíram no dia de São Paulo, contando esta; os alarmes não contam.
+    """
+
+
+class OfficeReflectionChosenV1(BaseModel):
+    """
+    O dev refletiu sobre o pedido travado e escolheu uma saída (o M32, ADR-0103, decisões 4 e 5): uma chamada curta do modelo da mente dele, com uma ferramenta só e a lista fechada das saídas. O kernel confere o máximo de reflexões e de `outro_jeito` por pedido; dividir o pedido ou pedir outro dev viram uma mão ao gerente.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    ticket_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O pedido.
+    """
+    number: Annotated[int, Field(ge=1)]
+    """
+    O número do pedido, na ordem em que foi escrito.
+    """
+    dev: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
+    """
+    O dev que refletiu.
+    """
+    reflection: Annotated[int, Field(ge=1, le=99)]
+    """
+    O número da reflexão no pedido: a primeira é 1.
+    """
+    signal: Literal["sem_mudanca", "mesmo_erro", "falha"]
+    """
+    O sinal do detector: `sem_mudanca` (a sessão não mudou o diff nem passou mais testes), `mesmo_erro` (o mesmo motivo e a mesma linha dos testes pela terceira vez seguida) ou `falha` (a sessão acabou em falha, sem o pronto, a mão ou a pausa).
+    """
+    choice: Literal["outro_jeito", "perguntar", "estacionar", "devolver"]
+    """
+    A saída: `outro_jeito` (a próxima sessão abre pelo caminho novo, que vai na nota), `perguntar` (a mão ao gerente, logo depois), `estacionar` (o pedido vai para `travado`, e o dev pega o próximo) ou `devolver` (também para `travado`, dizendo por que não dá).
+    """
+    reason: Annotated[str, Field(max_length=600, min_length=1)]
+    """
+    Por que o dev escolheu esta saída, nas palavras dele, ou o motivo mecânico.
+    """
+    path: Annotated[str | None, Field(max_length=600, min_length=1)] = None
+    """
+    No `outro_jeito`: o caminho novo, que a próxima sessão recebe como o próximo passo da nota.
+    """
+    mechanical: bool | None = None
+    """
+    Verdadeiro quando a mente não conseguiu refletir (o modelo falhou ou a saída foi recusada) e escolheu estacionar sem o modelo.
+    """
+    model: Annotated[str | None, Field(max_length=128, pattern="^[a-z0-9][a-z0-9._:/-]*$")] = None
+    """
+    O modelo da reflexão.
     """
 
 
@@ -2702,6 +2768,42 @@ class OfficeSessionOpenedV1(BaseModel):
     As mãos da sessão: `api` (o nosso harness), `claude_code`, `codex` ou `antigravity`.
     """
     model: Annotated[str | None, Field(max_length=128, pattern="^[a-z0-9][a-z0-9._:/-]*$")] = None
+
+
+class OfficeSessionPauseRequestedV1(BaseModel):
+    """
+    O gerente pediu a pausa de um pedido em "fazendo" (o M32, ADR-0103; o freio que faltou em 12/dez): a sessão das mãos termina no próximo passo, com a nota mecânica, e o pedido vai para `travado` com a nota guardada. O gerente o solta quando quiser, e a próxima sessão começa pela nota.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    ticket_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O pedido.
+    """
+    number: Annotated[int, Field(ge=1)]
+    """
+    O número do pedido, na ordem em que foi escrito.
+    """
+    by: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
+    """
+    O gerente, na tela ou pelo telefone.
+    """
+    dev: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
+    """
+    O dev que está fazendo o pedido.
+    """
+    via: Literal["tela", "telefone"]
+    """
+    De onde veio o pedido de pausa: o botão "Pausar a sessão" na ficha ou o `/pausar` do telefone.
+    """
+    parked: bool
+    """
+    Verdadeiro quando não havia sessão aberta: o pedido foi para `travado` na hora. Com a sessão aberta, ele vai quando ela fechar, no próximo passo das mãos.
+    """
 
 
 class OfficeStaffDismissedV1(BaseModel):
@@ -2939,6 +3041,38 @@ class OfficeTicketDeliveredV1(BaseModel):
     """
 
 
+class OfficeTicketParkedV1(BaseModel):
+    """
+    O pedido foi para o estado `travado` (o M32, ADR-0103, decisão 4): fora do trabalho do dev, com o motivo na ficha e a nota de passagem guardada, à espera do gerente, que o solta para "a fazer" (`office.ticket.released.v1`) ou o arquiva. O dev fica livre para pegar o próximo.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    ticket_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O pedido.
+    """
+    number: Annotated[int, Field(ge=1)]
+    """
+    O número do pedido, na ordem em que foi escrito.
+    """
+    by: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
+    """
+    Quem estacionou: o dev (a saída da reflexão, ou um freio) ou o gerente (a pausa que ele pediu).
+    """
+    why: Literal["estacionar", "devolver", "reflexoes", "sessoes", "falhas", "pausa"]
+    """
+    Por que o pedido foi para `travado`: a saída da reflexão (`estacionar`, `devolver`), o máximo de reflexões (`reflexoes`) ou de sessões (`sessoes`) do pedido, as falhas seguidas (`falhas`) ou a pausa pedida pelo gerente (`pausa`).
+    """
+    reason: Annotated[str, Field(max_length=600, min_length=1)]
+    """
+    O motivo na ficha, para o gerente.
+    """
+
+
 class OfficeTicketPrClosedV1(BaseModel):
     """
     O PR do dev foi fechado sem mesclar (ADR-0083): o pedido volta a "a fazer", e o kernel publica também o `office.ticket.returned.v1`.
@@ -3061,6 +3195,34 @@ class OfficeTicketPrUpdatedV1(BaseModel):
     """
 
 
+class OfficeTicketReleasedV1(BaseModel):
+    """
+    O gerente soltou um pedido `travado` (o M32, ADR-0103): ele volta para "a fazer", sem dono, com as contas das sessões, das falhas e das reflexões zeradas e a nota de passagem guardada, que a primeira sessão de quem o pegar recebe.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    ticket_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O pedido.
+    """
+    number: Annotated[int, Field(ge=1)]
+    """
+    O número do pedido, na ordem em que foi escrito.
+    """
+    by: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
+    """
+    O gerente.
+    """
+    comment: Annotated[str | None, Field(max_length=1000, min_length=1)] = None
+    """
+    O que o gerente diz ao soltar, opcional: a próxima sessão o recebe como o comentário do pedido.
+    """
+
+
 class OfficeTicketReturnedV1(BaseModel):
     """
     O gerente devolveu um pedido entregue (ADR-0078): o pedido volta para "a fazer", com o comentário.
@@ -3124,6 +3286,46 @@ class OfficeTicketReturnedV2(BaseModel):
     model: Annotated[str | None, Field(max_length=128, pattern="^[a-z0-9][a-z0-9._:/-]*$")] = None
     """
     O modelo da volta, com o harness, como um par que o kernel confere. Sem o campo, o padrão do harness escolhido, ou o mesmo de antes.
+    """
+
+
+class OfficeTicketStuckV1(BaseModel):
+    """
+    O detector de trava do kernel disparou num pedido, no fechamento de uma sessão (o M32, ADR-0103, decisão 2). É uma função do cartucho, sem modelo: o pedido ganha a trava, a próxima sessão não abre, e o dev reflete e escolhe uma saída (`office.reflection.chosen.v1`). Sem reflexão sobrando, o kernel estaciona o pedido.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    ticket_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O pedido.
+    """
+    number: Annotated[int, Field(ge=1)]
+    """
+    O número do pedido, na ordem em que foi escrito.
+    """
+    dev: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
+    """
+    O dev dono do pedido.
+    """
+    session: Annotated[int, Field(ge=1, le=99)]
+    """
+    A sessão que acabou de fechar e disparou o detector.
+    """
+    signal: Literal["sem_mudanca", "mesmo_erro", "falha"]
+    """
+    O sinal do detector: `sem_mudanca` (a sessão não mudou o diff nem passou mais testes), `mesmo_erro` (o mesmo motivo e a mesma linha dos testes pela terceira vez seguida) ou `falha` (a sessão acabou em falha, sem o pronto, a mão ou a pausa).
+    """
+    reflections: Annotated[int, Field(ge=0, le=99)]
+    """
+    As reflexões que o pedido já teve antes desta trava.
+    """
+    parked: bool | None = None
+    """
+    Verdadeiro quando o pedido já não tem reflexão (o máximo do `office.yaml`) e o kernel o estacionou direto, sem chamar a mente: o `office.ticket.parked.v1` vem junto.
     """
 
 

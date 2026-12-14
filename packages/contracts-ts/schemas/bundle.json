@@ -1166,6 +1166,21 @@
         }
       }
     },
+    "CmdOfficeSessionPauseV1": {
+      "title": "CmdOfficeSessionPauseV1",
+      "description": "O `/pausar <nome>` do telefone (o M32, ADR-0103): o gerente pausa o pedido que o dev está fazendo, como o botão \"Pausar a sessão\" da ficha. A central da linha manda; o kernel publica o office.session.pause_requested. A recusa (o dev sem pedido em \"fazendo\") sai no world.command.rejected, com o motivo em português, que a central leva ao usuário.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dev"
+      ],
+      "properties": {
+        "dev": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O dev cujo pedido em \"fazendo\" pausa."
+        }
+      }
+    },
     "CmdOfficeVisitCloseV1": {
       "title": "CmdOfficeVisitCloseV1",
       "description": "O `/fechar` do telefone (o M29, ADR-0098, decisão 12): acaba a visita que o `/abrir` abriu. Os devs que ele chamou vão embora, dispensados pelo gerente, e o gerente sai quando a sala fica sem dev. O kernel publica o office.visit.closed; sem visita aberta pelo telefone, a recusa sai no world.command.rejected.",
@@ -3160,7 +3175,7 @@
       "properties": {
         "limit": {
           "$ref": "#/$defs/Token",
-          "description": "Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`, `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida` e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo` (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada) `respostas_dev` (o fusível de respostas do dev), e as do M32 (ADR-0103): `sessoes_por_pedido` e `sessao_sem_mudanca` (os freios da sessão no kernel)."
+          "description": "Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`, `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida` e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo` (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada) `respostas_dev` (o fusível de respostas do dev), e as do M32 (ADR-0103): `sessoes_por_pedido` e `sessao_sem_mudanca` (os freios da sessão no kernel), `reflexoes_por_pedido` e `outro_jeito_por_pedido` (os freios da reflexão)."
         },
         "who": {
           "$ref": "#/$defs/EntityId",
@@ -3168,7 +3183,7 @@
         },
         "outcome": {
           "$ref": "#/$defs/Token",
-          "description": "O que aconteceu depois: `recusou` (o kernel recusou o pedido), `largou` (a mensagem não saiu), `abriu` e `fechou` (o fusível; fecha só pelo `/religar`), `barrou` (o robô), `ignorou` (a conversa de fora) ou `rotina` (a rotina responde no lugar do modelo) ou `parou` (o pedido fica sem a próxima sessão)."
+          "description": "O que aconteceu depois: `recusou` (o kernel recusou o pedido), `largou` (a mensagem não saiu), `abriu` e `fechou` (o fusível; fecha só pelo `/religar`), `barrou` (o robô), `ignorou` (a conversa de fora) ou `rotina` (a rotina responde no lugar do modelo) ou `parou` (o pedido fica sem a próxima sessão) ou `estacionou` (o pedido foi para `travado`)."
         },
         "threshold": {
           "type": "integer",
@@ -3281,6 +3296,83 @@
           "type": "integer",
           "minimum": 0,
           "description": "Quantas mensagens da cota já saíram no dia de São Paulo, contando esta; os alarmes não contam."
+        }
+      }
+    },
+    "OfficeReflectionChosenV1": {
+      "title": "OfficeReflectionChosenV1",
+      "description": "O dev refletiu sobre o pedido travado e escolheu uma saída (o M32, ADR-0103, decisões 4 e 5): uma chamada curta do modelo da mente dele, com uma ferramenta só e a lista fechada das saídas. O kernel confere o máximo de reflexões e de `outro_jeito` por pedido; dividir o pedido ou pedir outro dev viram uma mão ao gerente.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ticket_id",
+        "number",
+        "dev",
+        "reflection",
+        "signal",
+        "choice",
+        "reason"
+      ],
+      "properties": {
+        "ticket_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O pedido."
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número do pedido, na ordem em que foi escrito."
+        },
+        "dev": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O dev que refletiu."
+        },
+        "reflection": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 99,
+          "description": "O número da reflexão no pedido: a primeira é 1."
+        },
+        "signal": {
+          "type": "string",
+          "enum": [
+            "sem_mudanca",
+            "mesmo_erro",
+            "falha"
+          ],
+          "description": "O sinal do detector: `sem_mudanca` (a sessão não mudou o diff nem passou mais testes), `mesmo_erro` (o mesmo motivo e a mesma linha dos testes pela terceira vez seguida) ou `falha` (a sessão acabou em falha, sem o pronto, a mão ou a pausa)."
+        },
+        "choice": {
+          "type": "string",
+          "enum": [
+            "outro_jeito",
+            "perguntar",
+            "estacionar",
+            "devolver"
+          ],
+          "description": "A saída: `outro_jeito` (a próxima sessão abre pelo caminho novo, que vai na nota), `perguntar` (a mão ao gerente, logo depois), `estacionar` (o pedido vai para `travado`, e o dev pega o próximo) ou `devolver` (também para `travado`, dizendo por que não dá)."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "description": "Por que o dev escolheu esta saída, nas palavras dele, ou o motivo mecânico."
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "description": "No `outro_jeito`: o caminho novo, que a próxima sessão recebe como o próximo passo da nota."
+        },
+        "mechanical": {
+          "type": "boolean",
+          "description": "Verdadeiro quando a mente não conseguiu refletir (o modelo falhou ou a saída foi recusada) e escolheu estacionar sem o modelo."
+        },
+        "model": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._:/-]*$",
+          "maxLength": 128,
+          "description": "O modelo da reflexão."
         }
       }
     },
@@ -3448,6 +3540,51 @@
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9._:/-]*$",
           "maxLength": 128
+        }
+      }
+    },
+    "OfficeSessionPauseRequestedV1": {
+      "title": "OfficeSessionPauseRequestedV1",
+      "description": "O gerente pediu a pausa de um pedido em \"fazendo\" (o M32, ADR-0103; o freio que faltou em 12/dez): a sessão das mãos termina no próximo passo, com a nota mecânica, e o pedido vai para `travado` com a nota guardada. O gerente o solta quando quiser, e a próxima sessão começa pela nota.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ticket_id",
+        "number",
+        "by",
+        "dev",
+        "via",
+        "parked"
+      ],
+      "properties": {
+        "ticket_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O pedido."
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número do pedido, na ordem em que foi escrito."
+        },
+        "by": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O gerente, na tela ou pelo telefone."
+        },
+        "dev": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O dev que está fazendo o pedido."
+        },
+        "via": {
+          "type": "string",
+          "enum": [
+            "tela",
+            "telefone"
+          ],
+          "description": "De onde veio o pedido de pausa: o botão \"Pausar a sessão\" na ficha ou o `/pausar` do telefone."
+        },
+        "parked": {
+          "type": "boolean",
+          "description": "Verdadeiro quando não havia sessão aberta: o pedido foi para `travado` na hora. Com a sessão aberta, ele vai quando ela fechar, no próximo passo das mãos."
         }
       }
     },
@@ -3730,6 +3867,52 @@
         }
       }
     },
+    "OfficeTicketParkedV1": {
+      "title": "OfficeTicketParkedV1",
+      "description": "O pedido foi para o estado `travado` (o M32, ADR-0103, decisão 4): fora do trabalho do dev, com o motivo na ficha e a nota de passagem guardada, à espera do gerente, que o solta para \"a fazer\" (`office.ticket.released.v1`) ou o arquiva. O dev fica livre para pegar o próximo.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ticket_id",
+        "number",
+        "by",
+        "why",
+        "reason"
+      ],
+      "properties": {
+        "ticket_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O pedido."
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número do pedido, na ordem em que foi escrito."
+        },
+        "by": {
+          "$ref": "#/$defs/EntityId",
+          "description": "Quem estacionou: o dev (a saída da reflexão, ou um freio) ou o gerente (a pausa que ele pediu)."
+        },
+        "why": {
+          "type": "string",
+          "enum": [
+            "estacionar",
+            "devolver",
+            "reflexoes",
+            "sessoes",
+            "falhas",
+            "pausa"
+          ],
+          "description": "Por que o pedido foi para `travado`: a saída da reflexão (`estacionar`, `devolver`), o máximo de reflexões (`reflexoes`) ou de sessões (`sessoes`) do pedido, as falhas seguidas (`falhas`) ou a pausa pedida pelo gerente (`pausa`)."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "description": "O motivo na ficha, para o gerente."
+        }
+      }
+    },
     "OfficeTicketPrClosedV1": {
       "title": "OfficeTicketPrClosedV1",
       "description": "O PR do dev foi fechado sem mesclar (ADR-0083): o pedido volta a \"a fazer\", e o kernel publica também o `office.ticket.returned.v1`.",
@@ -3871,6 +4054,38 @@
         }
       }
     },
+    "OfficeTicketReleasedV1": {
+      "title": "OfficeTicketReleasedV1",
+      "description": "O gerente soltou um pedido `travado` (o M32, ADR-0103): ele volta para \"a fazer\", sem dono, com as contas das sessões, das falhas e das reflexões zeradas e a nota de passagem guardada, que a primeira sessão de quem o pegar recebe.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ticket_id",
+        "number",
+        "by"
+      ],
+      "properties": {
+        "ticket_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O pedido."
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número do pedido, na ordem em que foi escrito."
+        },
+        "by": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O gerente."
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "O que o gerente diz ao soltar, opcional: a próxima sessão o recebe como o comentário do pedido."
+        }
+      }
+    },
     "OfficeTicketReturnedV1": {
       "title": "OfficeTicketReturnedV1",
       "description": "O gerente devolveu um pedido entregue (ADR-0078): o pedido volta para \"a fazer\", com o comentário.",
@@ -3942,6 +4157,60 @@
           "pattern": "^[a-z0-9][a-z0-9._:/-]*$",
           "maxLength": 128,
           "description": "O modelo da volta, com o harness, como um par que o kernel confere. Sem o campo, o padrão do harness escolhido, ou o mesmo de antes."
+        }
+      }
+    },
+    "OfficeTicketStuckV1": {
+      "title": "OfficeTicketStuckV1",
+      "description": "O detector de trava do kernel disparou num pedido, no fechamento de uma sessão (o M32, ADR-0103, decisão 2). É uma função do cartucho, sem modelo: o pedido ganha a trava, a próxima sessão não abre, e o dev reflete e escolhe uma saída (`office.reflection.chosen.v1`). Sem reflexão sobrando, o kernel estaciona o pedido.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ticket_id",
+        "number",
+        "dev",
+        "session",
+        "signal",
+        "reflections"
+      ],
+      "properties": {
+        "ticket_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O pedido."
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número do pedido, na ordem em que foi escrito."
+        },
+        "dev": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O dev dono do pedido."
+        },
+        "session": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 99,
+          "description": "A sessão que acabou de fechar e disparou o detector."
+        },
+        "signal": {
+          "type": "string",
+          "enum": [
+            "sem_mudanca",
+            "mesmo_erro",
+            "falha"
+          ],
+          "description": "O sinal do detector: `sem_mudanca` (a sessão não mudou o diff nem passou mais testes), `mesmo_erro` (o mesmo motivo e a mesma linha dos testes pela terceira vez seguida) ou `falha` (a sessão acabou em falha, sem o pronto, a mão ou a pausa)."
+        },
+        "reflections": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99,
+          "description": "As reflexões que o pedido já teve antes desta trava."
+        },
+        "parked": {
+          "type": "boolean",
+          "description": "Verdadeiro quando o pedido já não tem reflexão (o máximo do `office.yaml`) e o kernel o estacionou direto, sem chamar a mente: o `office.ticket.parked.v1` vem junto."
         }
       }
     },

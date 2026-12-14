@@ -180,6 +180,12 @@ export const CONTRACT_TYPES = {
     producer: "codehost",
     dataschema: "contracts://commands/office/pull_request.report.v1",
   },
+  "campsverso.cmd.office.session.pause.v1": {
+    kind: "command",
+    visibility: "observer",
+    producer: "phone",
+    dataschema: "contracts://commands/office/session.pause.v1",
+  },
   "campsverso.cmd.office.visit.close.v1": {
     kind: "command",
     visibility: "observer",
@@ -390,6 +396,12 @@ export const CONTRACT_TYPES = {
     producer: "phone",
     dataschema: "contracts://events/office/phone.sent.v1",
   },
+  "campsverso.office.reflection.chosen.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/reflection.chosen.v1",
+  },
   "campsverso.office.session.closed.v1": {
     kind: "event",
     visibility: "world",
@@ -401,6 +413,12 @@ export const CONTRACT_TYPES = {
     visibility: "world",
     producer: "kernel",
     dataschema: "contracts://events/office/session.opened.v1",
+  },
+  "campsverso.office.session.pause_requested.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/session.pause_requested.v1",
   },
   "campsverso.office.staff.dismissed.v1": {
     kind: "event",
@@ -438,6 +456,12 @@ export const CONTRACT_TYPES = {
     producer: "kernel",
     dataschema: "contracts://events/office/ticket.delivered.v1",
   },
+  "campsverso.office.ticket.parked.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/ticket.parked.v1",
+  },
   "campsverso.office.ticket.pr_closed.v1": {
     kind: "event",
     visibility: "world",
@@ -462,6 +486,12 @@ export const CONTRACT_TYPES = {
     producer: "kernel",
     dataschema: "contracts://events/office/ticket.pr_updated.v1",
   },
+  "campsverso.office.ticket.released.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/ticket.released.v1",
+  },
   "campsverso.office.ticket.returned.v1": {
     kind: "event",
     visibility: "world",
@@ -473,6 +503,12 @@ export const CONTRACT_TYPES = {
     visibility: "world",
     producer: "kernel",
     dataschema: "contracts://events/office/ticket.returned.v2",
+  },
+  "campsverso.office.ticket.stuck.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/ticket.stuck.v1",
   },
   "campsverso.office.ticket.taken.v1": {
     kind: "event",
@@ -783,6 +819,7 @@ export interface PayloadByType {
   "campsverso.cmd.office.hand.answer.v1": T.CmdOfficeHandAnswerV1;
   "campsverso.cmd.office.phone.note.v1": T.CmdOfficePhoneNoteV1;
   "campsverso.cmd.office.pull_request.report.v1": T.CmdOfficePullRequestReportV1;
+  "campsverso.cmd.office.session.pause.v1": T.CmdOfficeSessionPauseV1;
   "campsverso.cmd.office.visit.close.v1": T.CmdOfficeVisitCloseV1;
   "campsverso.cmd.office.visit.open.v1": T.CmdOfficeVisitOpenV1;
   "campsverso.cmd.ops.budget.set.v1": T.CmdOpsBudgetSetV1;
@@ -818,20 +855,25 @@ export interface PayloadByType {
   "campsverso.office.phone.noted.v1": T.OfficePhoneNotedV1;
   "campsverso.office.phone.received.v1": T.OfficePhoneReceivedV1;
   "campsverso.office.phone.sent.v1": T.OfficePhoneSentV1;
+  "campsverso.office.reflection.chosen.v1": T.OfficeReflectionChosenV1;
   "campsverso.office.session.closed.v1": T.OfficeSessionClosedV1;
   "campsverso.office.session.opened.v1": T.OfficeSessionOpenedV1;
+  "campsverso.office.session.pause_requested.v1": T.OfficeSessionPauseRequestedV1;
   "campsverso.office.staff.dismissed.v1": T.OfficeStaffDismissedV1;
   "campsverso.office.staff.summoned.v1": T.OfficeStaffSummonedV1;
   "campsverso.office.ticket.accepted.v1": T.OfficeTicketAcceptedV1;
   "campsverso.office.ticket.archived.v1": T.OfficeTicketArchivedV1;
   "campsverso.office.ticket.created.v1": T.OfficeTicketCreatedV1;
   "campsverso.office.ticket.delivered.v1": T.OfficeTicketDeliveredV1;
+  "campsverso.office.ticket.parked.v1": T.OfficeTicketParkedV1;
   "campsverso.office.ticket.pr_closed.v1": T.OfficeTicketPrClosedV1;
   "campsverso.office.ticket.pr_merged.v1": T.OfficeTicketPrMergedV1;
   "campsverso.office.ticket.pr_opened.v1": T.OfficeTicketPrOpenedV1;
   "campsverso.office.ticket.pr_updated.v1": T.OfficeTicketPrUpdatedV1;
+  "campsverso.office.ticket.released.v1": T.OfficeTicketReleasedV1;
   "campsverso.office.ticket.returned.v1": T.OfficeTicketReturnedV1;
   "campsverso.office.ticket.returned.v2": T.OfficeTicketReturnedV2;
+  "campsverso.office.ticket.stuck.v1": T.OfficeTicketStuckV1;
   "campsverso.office.ticket.taken.v1": T.OfficeTicketTakenV1;
   "campsverso.office.visit.closed.v1": T.OfficeVisitClosedV1;
   "campsverso.office.visit.opened.v1": T.OfficeVisitOpenedV1;

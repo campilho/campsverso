@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/ticket.parked.v1",
+  "title": "OfficeTicketParkedV1",
+  "description": "O pedido foi para o estado `travado` (o M32, ADR-0103, decisão 4): fora do trabalho do dev, com o motivo na ficha e a nota de passagem guardada, à espera do gerente, que o solta para \"a fazer\" (`office.ticket.released.v1`) ou o arquiva. O dev fica livre para pegar o próximo.",
+  "x-type": "campsverso.office.ticket.parked.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ticket_id",
+    "number",
+    "by",
+    "why",
+    "reason"
+  ],
+  "properties": {
+    "ticket_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O pedido."
+    },
+    "number": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "O número do pedido, na ordem em que foi escrito."
+    },
+    "by": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "Quem estacionou: o dev (a saída da reflexão, ou um freio) ou o gerente (a pausa que ele pediu)."
+    },
+    "why": {
+      "type": "string",
+      "enum": [
+        "estacionar",
+        "devolver",
+        "reflexoes",
+        "sessoes",
+        "falhas",
+        "pausa"
+      ],
+      "description": "Por que o pedido foi para `travado`: a saída da reflexão (`estacionar`, `devolver`), o máximo de reflexões (`reflexoes`) ou de sessões (`sessoes`) do pedido, as falhas seguidas (`falhas`) ou a pausa pedida pelo gerente (`pausa`)."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600,
+      "description": "O motivo na ficha, para o gerente."
+    }
+  }
+}

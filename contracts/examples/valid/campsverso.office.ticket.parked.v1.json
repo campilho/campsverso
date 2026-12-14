@@ -1,0 +1,23 @@
+{
+  "specversion": "1.0",
+  "id": "01a12d2b-6c40-7a02-8b12-1a2b3c4d5f03",
+  "source": "/kernel/office-campsverso-04",
+  "type": "campsverso.office.ticket.parked.v1",
+  "time": "2026-12-14T13:00:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts://events/office/ticket.parked.v1",
+  "worldid": "office-campsverso-04",
+  "cartridge": "office_campsverso",
+  "tick": 18300,
+  "simtime": "2026-12-14T10:00:00-03:00",
+  "seq": 5203,
+  "provenance": "simulated",
+  "visibility": "world",
+  "data": {
+    "ticket_id": "pedido-017",
+    "number": 17,
+    "by": "livia",
+    "why": "estacionar",
+    "reason": "O teste depende de rede, e o computador não tem: preciso que o gerente decida."
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/ticket.stuck.v1",
+  "title": "OfficeTicketStuckV1",
+  "description": "O detector de trava do kernel disparou num pedido, no fechamento de uma sessão (o M32, ADR-0103, decisão 2). É uma função do cartucho, sem modelo: o pedido ganha a trava, a próxima sessão não abre, e o dev reflete e escolhe uma saída (`office.reflection.chosen.v1`). Sem reflexão sobrando, o kernel estaciona o pedido.",
+  "x-type": "campsverso.office.ticket.stuck.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ticket_id",
+    "number",
+    "dev",
+    "session",
+    "signal",
+    "reflections"
+  ],
+  "properties": {
+    "ticket_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O pedido."
+    },
+    "number": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "O número do pedido, na ordem em que foi escrito."
+    },
+    "dev": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O dev dono do pedido."
+    },
+    "session": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 99,
+      "description": "A sessão que acabou de fechar e disparou o detector."
+    },
+    "signal": {
+      "type": "string",
+      "enum": [
+        "sem_mudanca",
+        "mesmo_erro",
+        "falha"
+      ],
+      "description": "O sinal do detector: `sem_mudanca` (a sessão não mudou o diff nem passou mais testes), `mesmo_erro` (o mesmo motivo e a mesma linha dos testes pela terceira vez seguida) ou `falha` (a sessão acabou em falha, sem o pronto, a mão ou a pausa)."
+    },
+    "reflections": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 99,
+      "description": "As reflexões que o pedido já teve antes desta trava."
+    },
+    "parked": {
+      "type": "boolean",
+      "description": "Verdadeiro quando o pedido já não tem reflexão (o máximo do `office.yaml`) e o kernel o estacionou direto, sem chamar a mente: o `office.ticket.parked.v1` vem junto."
+    }
+  }
+}

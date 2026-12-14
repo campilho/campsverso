@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/reflection.chosen.v1",
+  "title": "OfficeReflectionChosenV1",
+  "description": "O dev refletiu sobre o pedido travado e escolheu uma saída (o M32, ADR-0103, decisões 4 e 5): uma chamada curta do modelo da mente dele, com uma ferramenta só e a lista fechada das saídas. O kernel confere o máximo de reflexões e de `outro_jeito` por pedido; dividir o pedido ou pedir outro dev viram uma mão ao gerente.",
+  "x-type": "campsverso.office.reflection.chosen.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ticket_id",
+    "number",
+    "dev",
+    "reflection",
+    "signal",
+    "choice",
+    "reason"
+  ],
+  "properties": {
+    "ticket_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O pedido."
+    },
+    "number": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "O número do pedido, na ordem em que foi escrito."
+    },
+    "dev": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O dev que refletiu."
+    },
+    "reflection": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 99,
+      "description": "O número da reflexão no pedido: a primeira é 1."
+    },
+    "signal": {
+      "type": "string",
+      "enum": [
+        "sem_mudanca",
+        "mesmo_erro",
+        "falha"
+      ],
+      "description": "O sinal do detector: `sem_mudanca` (a sessão não mudou o diff nem passou mais testes), `mesmo_erro` (o mesmo motivo e a mesma linha dos testes pela terceira vez seguida) ou `falha` (a sessão acabou em falha, sem o pronto, a mão ou a pausa)."
+    },
+    "choice": {
+      "type": "string",
+      "enum": [
+        "outro_jeito",
+        "perguntar",
+        "estacionar",
+        "devolver"
+      ],
+      "description": "A saída: `outro_jeito` (a próxima sessão abre pelo caminho novo, que vai na nota), `perguntar` (a mão ao gerente, logo depois), `estacionar` (o pedido vai para `travado`, e o dev pega o próximo) ou `devolver` (também para `travado`, dizendo por que não dá)."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600,
+      "description": "Por que o dev escolheu esta saída, nas palavras dele, ou o motivo mecânico."
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600,
+      "description": "No `outro_jeito`: o caminho novo, que a próxima sessão recebe como o próximo passo da nota."
+    },
+    "mechanical": {
+      "type": "boolean",
+      "description": "Verdadeiro quando a mente não conseguiu refletir (o modelo falhou ou a saída foi recusada) e escolheu estacionar sem o modelo."
+    },
+    "model": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._:/-]*$",
+      "maxLength": 128,
+      "description": "O modelo da reflexão."
+    }
+  }
+}

@@ -252,6 +252,14 @@ CONTRACT_TYPES: Final[dict[str, ContractType]] = {
             models.CmdOfficePullRequestReportV1,
         ),
         ContractType(
+            "campsverso.cmd.office.session.pause.v1",
+            "command",
+            "observer",
+            "phone",
+            "contracts://commands/office/session.pause.v1",
+            models.CmdOfficeSessionPauseV1,
+        ),
+        ContractType(
             "campsverso.cmd.office.visit.close.v1",
             "command",
             "observer",
@@ -532,6 +540,14 @@ CONTRACT_TYPES: Final[dict[str, ContractType]] = {
             models.OfficePhoneSentV1,
         ),
         ContractType(
+            "campsverso.office.reflection.chosen.v1",
+            "event",
+            "world",
+            "kernel",
+            "contracts://events/office/reflection.chosen.v1",
+            models.OfficeReflectionChosenV1,
+        ),
+        ContractType(
             "campsverso.office.session.closed.v1",
             "event",
             "world",
@@ -546,6 +562,14 @@ CONTRACT_TYPES: Final[dict[str, ContractType]] = {
             "kernel",
             "contracts://events/office/session.opened.v1",
             models.OfficeSessionOpenedV1,
+        ),
+        ContractType(
+            "campsverso.office.session.pause_requested.v1",
+            "event",
+            "world",
+            "kernel",
+            "contracts://events/office/session.pause_requested.v1",
+            models.OfficeSessionPauseRequestedV1,
         ),
         ContractType(
             "campsverso.office.staff.dismissed.v1",
@@ -596,6 +620,14 @@ CONTRACT_TYPES: Final[dict[str, ContractType]] = {
             models.OfficeTicketDeliveredV1,
         ),
         ContractType(
+            "campsverso.office.ticket.parked.v1",
+            "event",
+            "world",
+            "kernel",
+            "contracts://events/office/ticket.parked.v1",
+            models.OfficeTicketParkedV1,
+        ),
+        ContractType(
             "campsverso.office.ticket.pr_closed.v1",
             "event",
             "world",
@@ -628,6 +660,14 @@ CONTRACT_TYPES: Final[dict[str, ContractType]] = {
             models.OfficeTicketPrUpdatedV1,
         ),
         ContractType(
+            "campsverso.office.ticket.released.v1",
+            "event",
+            "world",
+            "kernel",
+            "contracts://events/office/ticket.released.v1",
+            models.OfficeTicketReleasedV1,
+        ),
+        ContractType(
             "campsverso.office.ticket.returned.v1",
             "event",
             "world",
@@ -642,6 +682,14 @@ CONTRACT_TYPES: Final[dict[str, ContractType]] = {
             "kernel",
             "contracts://events/office/ticket.returned.v2",
             models.OfficeTicketReturnedV2,
+        ),
+        ContractType(
+            "campsverso.office.ticket.stuck.v1",
+            "event",
+            "world",
+            "kernel",
+            "contracts://events/office/ticket.stuck.v1",
+            models.OfficeTicketStuckV1,
         ),
         ContractType(
             "campsverso.office.ticket.taken.v1",
