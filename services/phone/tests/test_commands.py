@@ -44,3 +44,11 @@ def test_o_abrir_le_os_nomes_pelo_id_ou_pelo_nome_da_tela() -> None:
     assert parse("/abrir joana", NAMES) == Command("abrir", devs=("joana",))
     assert parse("/abrir a/b", NAMES) == Command("ajuda", problem="não conheço 'a/b'")
     assert plain(" Lívia ") == "livia"
+
+
+def test_o_pausar_quer_um_dev_so() -> None:
+    assert parse("/pausar Lívia", NAMES) == Command("pausar", devs=("livia",))
+    assert parse("/pausar", NAMES) == Command("ajuda", problem="o /pausar quer o nome de um dev")
+    two = parse("/pausar tiago livia", NAMES)
+    assert two == Command("ajuda", problem="o /pausar quer o nome de um dev")
+    assert parse("/pausar a/b", NAMES) == Command("ajuda", problem="não conheço 'a/b'")

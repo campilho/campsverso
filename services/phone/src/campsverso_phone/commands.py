@@ -5,14 +5,15 @@ uma barra. Função pura do texto: quem age é a central.
 - `/parar` e `/religar`: o freio das mentes, na guarda; o `/religar` também fecha o fusível;
 - `/quieto [horas]`: as mãos esperam (2 horas, se não diz; até 24); `/quieto 0` acaba;
 - `/abrir [nomes]` e `/fechar`: a visita fora do expediente, no kernel;
+- `/pausar <nome>`: a pausa do pedido que o dev está fazendo (o M32, ADR-0103), no kernel;
 - `/resumo`: o resumo de hoje até agora, pelo robô `resumo` (o mesmo das 18:00);
 - `/ajuda`, e qualquer outro comando: a lista.
 
 O texto sem barra não é comando: é a resposta a uma pergunta, se a cita, ou um recado.
 
-Os nomes do `/abrir` valem pelo id ou pelo nome da tela, sem acento nem maiúscula (`/abrir Lívia`
-chama a `livia`), separados por vírgula ou espaço. O nome que a central não conhece segue como veio,
-e o kernel o recusa.
+Os nomes do `/abrir` e do `/pausar` valem pelo id ou pelo nome da tela, sem acento nem maiúscula
+(`/abrir Lívia` chama a `livia`), separados por vírgula ou espaço. O nome que a central não conhece
+segue como veio, e o kernel o recusa.
 """
 
 import re
@@ -25,13 +26,14 @@ QUIET_MAX = 24.0
 _COMMAND = re.compile(r"^/(?P<name>[A-Za-z]+)(?:@\w+)?(?:\s+(?P<rest>.*))?$", re.DOTALL)
 _ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 _ALIASES = {"start": "ajuda", "help": "ajuda", "status": "estado"}
-NAMES = ("estado", "parar", "religar", "quieto", "abrir", "fechar", "resumo", "ajuda")
+NAMES = ("estado", "parar", "religar", "quieto", "abrir", "fechar", "pausar", "resumo", "ajuda")
 
 HELP = (
     "Os comandos do escritório:\n"
     "/estado: quem está, os pedidos, as mãos e o gasto do dia\n"
     "/abrir: fora do expediente, chama o gerente e os devs (ou /abrir tiago, livia)\n"
     "/fechar: manda embora quem o /abrir chamou\n"
+    "/pausar tiago: a sessão do dev para no próximo passo, e o pedido vai para travado\n"
     "/resumo: o resumo de hoje até agora (nos dias de expediente, ele chega sozinho às 18:00)\n"
     "/parar: desliga as mentes dos devs, e a rotina conduz\n"
     "/religar: religa as mentes e, depois do fusível, a linha\n"
@@ -70,6 +72,13 @@ def _hours(rest: str) -> Command:
     return Command("quieto", hours=hours)
 
 
+def _pause(rest: str, names: Mapping[str, str]) -> Command:
+    found = _devs(rest, names)
+    if found.name != "abrir" or len(found.devs) != 1:
+        return Command("ajuda", problem=found.problem or "o /pausar quer o nome de um dev")
+    return Command("pausar", devs=found.devs)
+
+
 def _devs(rest: str, names: Mapping[str, str]) -> Command:
     known = {plain(avatar): avatar for avatar in names} | {
         plain(name): avatar for avatar, name in names.items()
@@ -100,6 +109,8 @@ def parse(text: str, names: Mapping[str, str] | None = None) -> Command | None:
         return _hours(rest)
     if name == "abrir":
         return _devs(rest, names or {})
+    if name == "pausar":
+        return _pause(rest, names or {})
     if name not in NAMES:
         return Command("ajuda", problem=f"não conheço o /{name[:30]}")
     return Command(name)

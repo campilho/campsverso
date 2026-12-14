@@ -88,6 +88,8 @@ VISIT_OPEN = "campsverso.cmd.office.visit.open.v1"
 VISIT_CLOSE = "campsverso.cmd.office.visit.close.v1"
 VISIT_OPENED = "campsverso.office.visit.opened.v1"
 VISIT_CLOSED = "campsverso.office.visit.closed.v1"
+PAUSE = "campsverso.cmd.office.session.pause.v1"
+PAUSE_REQUESTED = "campsverso.office.session.pause_requested.v1"
 REJECTED = "campsverso.world.command.rejected.v1"
 GUARD_PULSE = "campsverso.live.budget.v1"
 LIMIT_REACHED = "campsverso.office.limit.reached.v1"
@@ -119,9 +121,9 @@ VISIT_ENDED = {
 
 @dataclass(frozen=True, slots=True)
 class Asked:
-    """Um comando que espera o kernel: o que foi (`abrir`, `fechar`, `resposta`, `recado`), o fato
-    que diz que deu certo, o update do usuário a responder e quando saiu. A resposta e o recado só
-    voltam ao celular quando o kernel os recusa."""
+    """Um comando que espera o kernel: o que foi (`abrir`, `fechar`, `pausar`, `resposta`,
+    `recado`), o fato que diz que deu certo, o update do usuário a responder e quando saiu. A
+    resposta e o recado só voltam ao celular quando o kernel os recusa."""
 
     what: str
     fact: str
@@ -423,10 +425,21 @@ class PhoneCentral:
             elif kind == VISIT_CLOSED:
                 text = "Fechei o escritório: quem o /abrir chamou foi para casa."
                 self._reply(asked.update_id, text, now)
+            elif kind == PAUSE_REQUESTED:
+                self._reply(asked.update_id, self._paused(data), now)
             return
         if kind == VISIT_CLOSED and self._caught_up:
             text = VISIT_ENDED.get(str(data.get("reason")), "A visita pelo telefone acabou.")
             self._enqueue(f"visita:{envelope['id']}", "reply", text, now)
+
+    def _paused(self, data: Mapping[str, Any]) -> str:
+        head = f"Pausei o pedido {data.get('number')} de {self._name(str(data.get('dev')))}"
+        if data.get("parked"):
+            return f"{head}: ele foi para travado, com a nota. Solte-o pelo quadro."
+        return (
+            f"{head}: a sessão para no próximo passo, e o pedido vai para travado, com a nota."
+            " Solte-o pelo quadro."
+        )
 
     def _opened(self, data: Mapping[str, Any]) -> str:
         devs = ", ".join(self._name(str(d)) for d in cast(Sequence[Any], data.get("devs") or ()))
@@ -472,7 +485,7 @@ class PhoneCentral:
                 continue
             del self._asked[command_id]
             self._telemetry.warning("phone.no_answer", what=asked.what)
-            if asked.what in ("abrir", "fechar"):
+            if asked.what in ("abrir", "fechar", "pausar"):
                 text = f"O escritório não respondeu ao /{asked.what}: pode estar fora do ar."
                 self._reply(asked.update_id, text, now)
 
@@ -760,6 +773,9 @@ class PhoneCentral:
             case "fechar":
                 command_id = await self._publish(VISIT_CLOSE, {})
                 self._asked[command_id] = Asked("fechar", VISIT_CLOSED, update_id, now)
+            case "pausar":
+                command_id = await self._publish(PAUSE, {"dev": command.devs[0]})
+                self._asked[command_id] = Asked("pausar", PAUSE_REQUESTED, update_id, now)
             case "resumo":
                 if self._summary is None:
                     self._reply(update_id, "O resumo do dia não está ligado nesta central.", now)

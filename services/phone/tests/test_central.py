@@ -26,6 +26,8 @@ from campsverso_phone.central import (
     LIMIT_REACHED,
     NOTE,
     PAIR,
+    PAUSE,
+    PAUSE_REQUESTED,
     PHONED,
     RECEIVED,
     SENT,
@@ -946,3 +948,35 @@ async def test_as_travas_do_dia_vao_ao_estado_e_o_fusivel_do_dev_avisa() -> None
         "- mão acima da cota da hora, 1 vez (Lívia)"
     )
     assert office.blobs.get("travas.json")  # o dia fica gravado para uma subida
+
+
+async def test_o_pausar_manda_o_comando_e_responde_com_o_fato() -> None:
+    office = Office()
+    office.telegram.says(USER, "/pausar Lívia")
+    await office.central.listen(0)
+    (pause,) = office.commands(PAUSE)
+    assert pause["data"] == {"dev": "livia"}
+    fact = _fact(
+        PAUSE_REQUESTED,
+        ticket_id="pedido-004",
+        number=4,
+        by="gerente",
+        dev="livia",
+        via="telefone",
+        parked=False,
+    )
+    office.central.on_fact(fact | {"causationid": pause["id"]})
+    await office.central.pump()
+    assert office.telegram.sent[-1].text == (
+        "Pausei o pedido 4 de Lívia: a sessão para no próximo passo, e o pedido vai para travado,"
+        " com a nota. Solte-o pelo quadro."
+    )
+    office.telegram.says(USER, "/pausar kenji")
+    await office.central.listen(0)
+    second = office.commands(PAUSE)[-1]
+    detail = "o Kenji não está fazendo nenhum pedido"
+    office.central.on_rejected(
+        {"command_id": second["id"], "reason": "no_ticket", "detail": detail}
+    )
+    await office.central.pump()
+    assert office.telegram.sent[-1].text == "O Kenji não está fazendo nenhum pedido."
