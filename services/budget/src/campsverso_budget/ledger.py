@@ -18,6 +18,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 THRESHOLDS: tuple[int, ...] = (50, 80, 100)
+NEAR = 80  # o aviso antes do teto (o M32): o telefone avisa aqui e no 100
 MAX_SEEN = 2000  # ids recentes, para não contar duas vezes uma reentrega
 type Scope = Literal["day", "ticket", "total"]
 
@@ -158,6 +159,23 @@ class BudgetLedger:
             key.removeprefix("ticket:")
             for key, announced in self.reached.items()
             if key.startswith("ticket:") and THRESHOLDS[-1] in announced
+        )
+        return out
+
+    def near_now(self) -> list[str]:
+        """Os tetos em 80% ou mais, sem estourar: os mesmos nomes do `exceeded_now`."""
+        out: list[str] = []
+        keys = ([("day", f"day:{self.last_day}")] if self.last_day is not None else []) + [
+            ("total", "total")
+        ]
+        for name, key in keys:
+            announced = self.reached.get(key, [])
+            if NEAR in announced and THRESHOLDS[-1] not in announced:
+                out.append(name)
+        out += sorted(
+            key.removeprefix("ticket:")
+            for key, announced in self.reached.items()
+            if key.startswith("ticket:") and NEAR in announced and THRESHOLDS[-1] not in announced
         )
         return out
 

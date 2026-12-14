@@ -2468,7 +2468,7 @@ class OfficeLimitReachedV1(BaseModel):
     )
     limit: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
     """
-    Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`, `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida` e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo` (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada) `respostas_dev` (o fusível de respostas do dev), e as do M32 (ADR-0103): `sessoes_por_pedido` e `sessao_sem_mudanca` (os freios da sessão no kernel), `reflexoes_por_pedido` e `outro_jeito_por_pedido` (os freios da reflexão).
+    Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`, `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida` e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo` (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada) `respostas_dev` (o fusível de respostas do dev), e as do M32 (ADR-0103): `sessoes_por_pedido` e `sessao_sem_mudanca` (os freios da sessão no kernel), `reflexoes_por_pedido` e `outro_jeito_por_pedido` (os freios da reflexão), e `teto_do_pedido` (o pedido estacionado no teto de gasto).
     """
     who: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
     """
@@ -5005,6 +5005,10 @@ class ExceededItem(RootModel[str]):
     root: Annotated[str, Field(max_length=64, min_length=1)]
 
 
+class NearItem(RootModel[str]):
+    root: Annotated[str, Field(max_length=64, min_length=1)]
+
+
 class LiveBudgetV1(BaseModel):
     """
     O sinal de vida da guarda de orçamento (ADR-0080), como o pulso do kernel (ADR-0051): os tetos e o gasto, a cada pulse_seconds de tempo real. Vai para campsverso.<mundo>.live.budget, que nenhum stream guarda. Sem ele, ou com o freio puxado (`stopped`), a mente do escritório desliga e a rotina assume.
@@ -5031,6 +5035,10 @@ class LiveBudgetV1(BaseModel):
     exceeded: Annotated[list[ExceededItem], Field(max_length=64)]
     """
     Os tetos estourados agora: day (o do último dia), total, ou o id de um pedido.
+    """
+    near: Annotated[list[NearItem] | None, Field(max_length=64)] = None
+    """
+    Os tetos em 80% ou mais, sem estourar (o M32, ADR-0103), com os mesmos nomes do exceeded: o telefone avisa antes do teto.
     """
     stopped: bool | None = None
     """

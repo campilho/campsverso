@@ -8,9 +8,11 @@ no total é do mundo (`budget.on_exceeded`):
 - `pause` (as fazendas): a guarda pede `cmd.clock.pause` com `reason: budget`. Só o operador
   retoma; se o teto continuar estourado, a próxima chamada cobrada pausa de novo, sem repetir o
   limiar;
-- `mind_off` (o escritório): o mundo segue, e a mente, ao ler o aviso, desliga e deixa a rotina
-  conduzir o dev.
-No teto de um pedido, o mundo nunca pausa: a mente larga aquele pedido.
+- `mind_off`: o mundo segue, e a mente, ao ler o aviso, desliga e deixa a rotina conduzir o dev;
+- `pause_sessions` (o escritório desde o M32, ADR-0103): o mundo segue, e a mente para as sessões
+  das mãos e segue na conversa.
+No teto de um pedido, o mundo nunca pausa: o dev estaciona aquele pedido. O sinal de vida leva
+também o que passou de 80% sem estourar (`near`), para o telefone avisar antes.
 
 O operador muda os tetos com o mundo vivo (`cmd.ops.budget.set`); a guarda responde com
 `ops.budget.limits_changed`. O freio das mentes (`cmd.ops.minds.switch`, o `/parar` e o `/religar`
@@ -50,7 +52,7 @@ SWITCHED = "campsverso.ops.minds.switched.v1"
 PAUSE = "campsverso.cmd.clock.pause.v1"
 PULSE = "campsverso.live.budget.v1"
 DEFAULT_TICK_MS = 60_000
-type OnExceeded = Literal["pause", "mind_off"]
+type OnExceeded = Literal["pause", "mind_off", "pause_sessions"]
 
 
 class BudgetService:
@@ -263,6 +265,7 @@ class BudgetService:
             "limits": ledger.limits.export(),
             "spent_total_usd": ledger.total,
             "exceeded": ledger.exceeded_now(),
+            "near": ledger.near_now(),
             "stopped": ledger.stopped,
             "pulse_seconds": pulse_seconds,
             "sent_at": self._clock.now().isoformat(timespec="milliseconds").replace("+00:00", "Z"),

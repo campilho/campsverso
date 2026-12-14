@@ -175,6 +175,7 @@ class PhoneCentral:
         codes: Callable[[], str] = new_code,
         blobs: BlobStore | None = None,
         summary: DaySummary | None = None,
+        hold_on_cap: bool = False,
     ) -> None:
         self._worldid = worldid
         self._bus, self._phone, self._ledger, self._check = bus, phone, ledger, check
@@ -192,6 +193,7 @@ class PhoneCentral:
         )
         self._blobs = blobs
         self._summary = summary
+        self._hold_on_cap = hold_on_cap  # o teto do dia para só as sessões (o M32, §5)
         self.world = Projection(self._load_world())
         self._world_consumer: Consumer | None = None
         self._rejections: Consumer | None = None
@@ -525,7 +527,7 @@ class PhoneCentral:
         first = self._ledger.mark("guarda") is None
         if first:
             self._ledger.set_mark("guarda", now)
-        for alarm in budget_alarms(pulse):
+        for alarm in budget_alarms(pulse, hold=self._hold_on_cap):
             self._alarm(alarm, now, send=not first)
 
     def on_journal(self, entries: Sequence[Mapping[str, Any]]) -> None:

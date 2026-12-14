@@ -107,15 +107,16 @@ def test_o_controlador_padrao_do_mundo(tmp_path: Path) -> None:
 
 
 def test_o_orcamento_do_escritorio() -> None:
-    """ADR-0080: o escritório tem teto por pedido e, no teto do dia ou do total, desliga a mente em
-    vez de pausar o mundo. Sem orçamento, a guarda não sobe, e o `make escritorio` caía junto."""
+    """ADR-0080: o escritório tem teto por pedido e, no teto do dia ou do total, não pausa o mundo:
+    desde o M32 (ADR-0103), para só as sessões das mãos, e a conversa segue. Sem orçamento, a
+    guarda não sobe, e o `make escritorio` caía junto."""
     for name in ("office-campsverso-02", "office-campsverso-demo"):
         world = load_world(REPO / "config" / "worlds" / f"{name}.yaml", root=REPO)
         budget = world.budget
         assert budget is not None
         # Os tetos do M26 (ADR-0089, decisão 8): US$ 5 por pedido e US$ 10 por dia.
         assert (budget.usd_per_ticket, budget.usd_per_sim_day) == (5.0, 10.0)
-        assert budget.on_exceeded == "mind_off"
+        assert budget.on_exceeded == "pause_sessions"
     # Quem programa sem escolha na prancheta: no escritório vivo, o Claude Code com o Opus 5.5, como
     # recomendou a comparação das mãos (22/nov); na demonstração, o nosso harness.
     live = load_world(REPO / "config" / "worlds" / "office-campsverso-02.yaml", root=REPO)

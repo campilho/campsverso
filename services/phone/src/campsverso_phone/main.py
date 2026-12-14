@@ -194,6 +194,7 @@ async def run(args: argparse.Namespace) -> int:
         callers=settings.callers,
         blobs=DiskBlobStore(home),
         summary=RobotDaySummary(Path.cwd(), (args.archive_dir or env.archive_dir) / world.worldid),
+        hold_on_cap=world.budget is not None and world.budget.on_exceeded == "pause_sessions",
     )
     tasks: list[asyncio.Task[None]] = []
     try:

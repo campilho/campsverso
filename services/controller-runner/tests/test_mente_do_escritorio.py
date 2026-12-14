@@ -616,7 +616,12 @@ async def test_o_teto_de_um_pedido_para_so_a_sessao_dele(repo: Path, tmp_path: P
     assert said["params"]["text"] == "Parei o pedido 1: o teto de gasto dele estourou."
     again = await mind.decide(_closing(_snapshot(), close))
     assert again is not None
-    assert again["action"] == "work"
+    assert again["action"] == "park_ticket"  # o M32, §5: o dev estaciona o pedido no teto
+    assert again["params"]["limit"] == "teto_do_pedido"
+    assert again["params"]["reason"].startswith("O teto de gasto do pedido 1 estourou")
+    waiting = await mind.decide(_closing(_snapshot(), close))
+    assert waiting is not None
+    assert waiting["action"] == "wait"  # uma vez só, à espera do kernel
     assert mind.sessions == 1  # e não volta à oficina enquanto o teto dele estiver estourado
     other = _other_ticket()
     mind._open_asked = ("pedido-002", 1)  # pyright: ignore[reportPrivateUsage]
@@ -1736,3 +1741,30 @@ def test_a_sessao_diz_ao_dev_se_o_espaco_mudou_de_base() -> None:
     conflict = _moved_line("conflito")
     assert conflict is not None
     assert "ficou na base de antes" in conflict
+
+
+async def test_no_teto_do_dia_as_sessoes_param_e_a_conversa_segue(
+    repo: Path, tmp_path: Path
+) -> None:
+    """O M32, §5 (`on_exceeded: pause_sessions`): o teto do dia para a sessão em voo, que fecha
+    como interrupção, e nenhuma abre; a mente não desliga, e o dev diz uma vez."""
+    port = Scripted(
+        [_use("escrever", path="tools/b.py", content="B = 1\n")],
+        [_use("pronto", resumo="Escrevi o b.")],
+    )
+    mind, proposed, _ = _mind(port, repo, tmp_path, hold_on_cap=True)
+    limits = {"usd_per_sim_day": 3.0, "usd_total": 30.0}
+    await mind.decide(_snapshot())
+    mind.on_budget({"type": "campsverso.live.budget.v1", "limits": limits, "exceeded": ["day"]})
+    assert not mind.off
+    await _finish(mind, proposed)
+    close, said = proposed
+    assert close["params"]["ending"] == "interrupcao"
+    assert close["params"]["reason"] == "o teto de gasto do dia"
+    assert said["params"]["text"].startswith("Parei as sessões: o teto de gasto do dia estourou.")
+    routine = await mind.decide(_closing(_snapshot(), close))
+    assert routine is not None
+    assert routine["action"] == "work"  # dito uma vez; nenhuma sessão nem reflexão
+    assert mind.sessions == 1
+    mind.on_budget({"type": "campsverso.live.budget.v1", "limits": limits, "exceeded": []})
+    assert not mind.held

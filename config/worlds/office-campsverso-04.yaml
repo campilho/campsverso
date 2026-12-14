@@ -35,7 +35,7 @@ budget:
   usd_per_sim_day: 20.00  # três devs; eram US$ 15 com dois
   usd_per_ticket: 5.00
   usd_total: 30.00
-  on_exceeded: mind_off
+  on_exceeded: pause_sessions  # o teto do dia e o total param as sessões; a conversa segue (o M32)
 
 # A oficina do dev (ADR-0080), agora no computador dele (ADR-0096): o repositório mora no volume do
 # dev, entra por um pacote do git, e o patch sai como texto.

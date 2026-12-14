@@ -103,3 +103,17 @@ def test_os_tetos_novos_desfazem_o_estouro_e_voltam_depois_de_uma_queda() -> Non
         file_limits, json.loads(json.dumps(BudgetLedger(file_limits).export()))
     )
     assert "limits" not in untouched.export()  # sem comando, vale o arquivo
+
+
+def test_o_que_passou_de_80_sem_estourar_vai_no_near() -> None:
+    """O M32, §5: o telefone avisa aos 80%, antes do teto; o que estourou sai do near."""
+    ledger = BudgetLedger(BudgetLimits(usd_per_sim_day=10.0, usd_total=100.0, usd_per_ticket=5.0))
+    ledger.record("a", 1, 4.1, "pedido-1")
+    assert ledger.near_now() == ["pedido-1"]
+    ledger.record("b", 1, 4.0, "pedido-2")
+    assert ledger.near_now() == ["day", "pedido-1", "pedido-2"]  # o dia em 8,1 de 10
+    ledger.record("c", 1, 1.0, "pedido-1")
+    assert ledger.near_now() == ["day", "pedido-2"]  # o pedido 1 estourou; o dia em 9,1
+    assert ledger.exceeded_now() == ["pedido-1"]
+    ledger.record("d", 2, 0.5)
+    assert ledger.near_now() == ["pedido-2"]  # outro dia: o dia novo está longe do teto

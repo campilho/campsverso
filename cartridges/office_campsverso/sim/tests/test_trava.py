@@ -238,3 +238,32 @@ def test_o_gerente_arquiva_o_pedido_travado() -> None:
     _act(core, "gerente", "move", {"near": "quadro"}, HUMAN["id"])
     _act(core, "gerente", "archive_ticket", {"target": TICKET}, HUMAN["id"])
     assert _attrs(core)["estado"] == "arquivado"
+
+
+def _park(core: KernelCore, **params: Any) -> list[Any]:
+    given = {"limit": "teto_do_pedido", "reason": "O teto de gasto do pedido estourou.", **params}
+    return _act(core, "tiago", "park_ticket", given, DEV)
+
+
+def test_o_dev_estaciona_o_pedido_no_teto_de_gasto_sem_sessao_aberta() -> None:
+    """O teto que pausa (o M32, §5): o kernel não vê o gasto; o dev estaciona, com o fato."""
+    core = _doing()
+    _open(core)
+    assert _rejected(_park(core))["reason"] == "session_open"
+    _close(core, "interrupcao", reason="o teto de gasto do pedido")
+    assert _rejected(_park(core, limit="outro"))["reason"] == "invalid_params"
+    facts = _park(core)
+    (parked,) = _only(facts, "office.ticket.parked")
+    assert (parked["why"], parked["by"]) == ("estacionar", "tiago")
+    assert parked["reason"] == "O teto de gasto do pedido estourou."
+    (limit,) = _only(facts, "office.limit.reached")
+    assert limit == {
+        "limit": "teto_do_pedido",
+        "who": "tiago",
+        "outcome": "estacionou",
+        "about": TICKET,
+        "detail": "O teto de gasto do pedido estourou.",
+    }
+    assert _attrs(core)["estado"] == "travado"
+    assert _attrs(core)["dono"] == "tiago"
+    assert _rejected(_park(core))["reason"] == "no_ticket"  # já estacionado

@@ -16,6 +16,10 @@
 - **A pausa do gerente** (`pause_ticket` na ficha, o `/pausar` pelo telefone): sem sessão aberta,
   o pedido vai para `travado` na hora; com ela, a sessão das mãos para no próximo passo, e o pedido
   vai quando ela fechar.
+- **O teto que estaciona** (`park_ticket`, o M32, §5): o pedido que bateu num freio de fora do
+  kernel (o teto de gasto, que a guarda soma) é estacionado pelo próprio dev, sem sessão aberta,
+  com o motivo e o fato da trava. O kernel não vê o gasto; o freio é do dev, e o gerente vê o
+  porquê na ficha.
 """
 
 from collections.abc import Mapping
@@ -458,7 +462,63 @@ class PhonePause:
         return None
 
 
-STUCK_ACTIONS: tuple[OfficeAction, ...] = (Reflect(), ReleaseTicket(), PauseTicket())
+# Os freios de fora do kernel com que o dev estaciona o pedido (`park_ticket`).
+OUTSIDE_LIMITS = ("teto_do_pedido",)
+
+
+def _parkable(ctx: ActionContext) -> tuple[EntityView, str, str] | Rejection:
+    mine = doing(ctx.view, ctx.avatar_id)
+    if mine is None:
+        return Rejection("no_ticket", "estacionar é do pedido que você está fazendo")
+    target = ctx.params.get("target")
+    if target is not None and target != mine.entity_id:
+        return Rejection("wrong_state", "estacionar é do pedido que você está fazendo")
+    if mine.attributes.get("sessao") is not None:
+        number = mine.attributes["numero"]
+        return Rejection("session_open", f"feche a sessão do pedido {number} antes")
+    limit = ctx.params.get("limit")
+    if limit not in OUTSIDE_LIMITS:
+        return Rejection("invalid_params", f"limit é um de {list(OUTSIDE_LIMITS)}")
+    reason = text(ctx.params, "reason", REASON_MAX, required=True)
+    if isinstance(reason, Rejection):
+        return reason
+    return mine, str(limit), reason
+
+
+@dataclass(frozen=True)
+class ParkTicket(OfficeAction):
+    """O dev estaciona o pedido que bateu num freio de fora do kernel (o teto de gasto, M32 §5)."""
+
+    name: str = "park_ticket"
+    role: ClassVar[str] = DEV
+
+    def check(self, ctx: ActionContext) -> Rejection | None:
+        given = _parkable(ctx)
+        return given if isinstance(given, Rejection) else None
+
+    def apply(self, ctx: ActionContext, ops: WorldOps) -> None:
+        given = _parkable(ctx)
+        assert not isinstance(given, Rejection)
+        found, limit, reason = given
+        park(ctx.view, found, ctx.avatar_id, PARK, reason, ops)
+        ops.emit(
+            LIMIT_REACHED,
+            {
+                "limit": limit,
+                "who": ctx.avatar_id,
+                "outcome": "estacionou",
+                "about": found.entity_id,
+                "detail": reason[:200],
+            },
+        )
+
+
+STUCK_ACTIONS: tuple[OfficeAction, ...] = (
+    Reflect(),
+    ReleaseTicket(),
+    PauseTicket(),
+    ParkTicket(),
+)
 STUCK_COMMANDS = (PhonePause(),)
 
 __all__ = [

@@ -102,6 +102,7 @@ actions:
   open_session: { seconds: 1, interrupt: never }
   close_session: { seconds: 1, interrupt: never }
   reflect: { seconds: 2, interrupt: never } # a saída do pedido travado (o M32, §2)
+  park_ticket: { seconds: 2, interrupt: never } # o pedido no teto de gasto (o M32, §5)
   release_ticket: { seconds: 6, interrupt: cancel } # o gerente solta o travado
   pause_ticket: { seconds: 3, interrupt: cancel } # "Pausar a sessão", na ficha
   answer_hand: { seconds: 3, interrupt: cancel }

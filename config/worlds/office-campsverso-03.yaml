@@ -30,7 +30,7 @@ budget:
   usd_per_sim_day: 15.00  # dois devs (ADR-0093); era US$ 10 com o Tiago só
   usd_per_ticket: 5.00
   usd_total: 40.00
-  on_exceeded: mind_off
+  on_exceeded: pause_sessions  # o teto do dia e o total param as sessões; a conversa segue (o M32)
 
 # A oficina do dev (ADR-0080): na entrega, o controlador roda a sessão num clone deste repositório
 # (data/oficina/<mundo>/<pedido>/) e guarda o patch em data/entregas/. `make aplicar PEDIDO=N` o

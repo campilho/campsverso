@@ -5046,7 +5046,7 @@ components:
             (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada)
             `respostas_dev` (o fusível de respostas do dev), e as do M32 (ADR-0103): `sessoes_por_pedido`
             e `sessao_sem_mudanca` (os freios da sessão no kernel), `reflexoes_por_pedido` e `outro_jeito_por_pedido`
-            (os freios da reflexão).'
+            (os freios da reflexão), e `teto_do_pedido` (o pedido estacionado no teto de gasto).'
         who:
           $ref: '#/components/schemas/EntityId'
           description: 'Quem a atingiu: o dev (`tiago`), a linha (`linha`) ou o usuário pelo telefone
@@ -7676,6 +7676,15 @@ components:
         exceeded:
           type: array
           description: 'Os tetos estourados agora: day (o do último dia), total, ou o id de um pedido.'
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+          maxItems: 64
+        near:
+          type: array
+          description: 'Os tetos em 80% ou mais, sem estourar (o M32, ADR-0103), com os mesmos nomes do
+            exceeded: o telefone avisa antes do teto.'
           items:
             type: string
             minLength: 1

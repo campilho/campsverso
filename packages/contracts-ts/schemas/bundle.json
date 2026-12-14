@@ -3175,7 +3175,7 @@
       "properties": {
         "limit": {
           "$ref": "#/$defs/Token",
-          "description": "Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`, `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida` e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo` (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada) `respostas_dev` (o fusível de respostas do dev), e as do M32 (ADR-0103): `sessoes_por_pedido` e `sessao_sem_mudanca` (os freios da sessão no kernel), `reflexoes_por_pedido` e `outro_jeito_por_pedido` (os freios da reflexão)."
+          "description": "Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`, `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida` e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo` (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada) `respostas_dev` (o fusível de respostas do dev), e as do M32 (ADR-0103): `sessoes_por_pedido` e `sessao_sem_mudanca` (os freios da sessão no kernel), `reflexoes_por_pedido` e `outro_jeito_por_pedido` (os freios da reflexão), e `teto_do_pedido` (o pedido estacionado no teto de gasto)."
         },
         "who": {
           "$ref": "#/$defs/EntityId",
@@ -6365,6 +6365,16 @@
         "exceeded": {
           "type": "array",
           "description": "Os tetos estourados agora: day (o do último dia), total, ou o id de um pedido.",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "maxItems": 64
+        },
+        "near": {
+          "type": "array",
+          "description": "Os tetos em 80% ou mais, sem estourar (o M32, ADR-0103), com os mesmos nomes do exceeded: o telefone avisa antes do teto.",
           "items": {
             "type": "string",
             "minLength": 1,

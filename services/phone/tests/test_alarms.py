@@ -6,7 +6,7 @@ from typing import Any
 from campsverso_phone.alarms import Alarm, budget_alarms, supervisor_alarm, ticket_number, usd
 
 
-def _pulse(*exceeded: str, **extra: Any) -> dict[str, Any]:
+def _pulse(*exceeded: str, **extra: Any) -> dict[str, Any]:  # o `near` vem no extra
     return {
         "type": "campsverso.live.budget.v1",
         "worldid": "office-campsverso-04",
@@ -37,9 +37,29 @@ def test_cada_teto_estourado_e_um_alarme_com_a_chave_dele() -> None:
     assert "US$ 40,50 de US$ 40,00" in total.text
     assert ticket == Alarm(
         "teto:pedido-004:3.0",
-        "Bateu o teto do pedido 4 (US$ 3,00 por pedido): o dev largou o pedido.",
+        "Bateu o teto do pedido 4 (US$ 3,00 por pedido): o dev o estacionou. Para seguir, suba o"
+        " teto do pedido na tela do operador e solte o pedido 4 no quadro; para encerrar, arquive.",
     )
     assert budget_alarms(_pulse()) == []
+
+
+def test_no_escritorio_que_para_as_sessoes_o_teto_do_dia_diz_isso() -> None:
+    """O M32, §5 (`pause_sessions`): as sessões param, e a conversa segue."""
+    day, total = budget_alarms(_pulse("day", "total"), hold=True)
+    assert day.text.endswith("As sessões dos devs param até amanhã, e a conversa segue.")
+    assert total.text.endswith("As sessões dos devs param até o teto subir, na tela do operador.")
+
+
+def test_aos_80_por_cento_cada_teto_avisa_uma_vez_com_o_que_fazer() -> None:
+    day, total, ticket = budget_alarms(_pulse(near=["day", "total", "pedido-004"]))
+    assert day == Alarm(
+        "quase:dia:4:12.0",
+        "O gasto do dia chegou a US$ 12,40 de US$ 12,00 (80%). Para subir o teto, use a tela do"
+        " operador; o /parar desliga as mentes.",
+    )
+    assert total.key == "quase:total:40.0"
+    assert ticket.key == "quase:pedido-004:3.0"
+    assert ticket.text.startswith("O pedido 4 passou de 80% do teto dele (US$ 3,00), sem entrega.")
 
 
 def test_o_teto_que_sobe_e_estoura_de_novo_e_outra_chave() -> None:

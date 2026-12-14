@@ -287,6 +287,7 @@ async def test_o_operador_sobe_o_teto_com_o_mundo_vivo_e_a_guarda_da_sinal_de_vi
         "spent_day_usd",
         "day",
         "exceeded",
+        "near",
         "stopped",
         "pulse_seconds",
         "sent_at",

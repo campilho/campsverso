@@ -3672,6 +3672,12 @@ export interface LiveBudgetV1 {
    */
   exceeded: string[];
   /**
+   * Os tetos em 80% ou mais, sem estourar (o M32, ADR-0103), com os mesmos nomes do exceeded: o telefone avisa antes do teto.
+   *
+   * @maxItems 64
+   */
+  near?: string[];
+  /**
    * As mentes paradas pelo freio (cmd.ops.minds.switch, o M29): a mente desliga como no teto do dia, até o freio soltar.
    */
   stopped?: boolean;

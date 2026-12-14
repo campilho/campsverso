@@ -265,6 +265,8 @@ async def run(args: argparse.Namespace) -> int:
                     model in env.models and (model in env.routes) == (settings.model in env.routes)
                 ),
                 spent=port.ticket_cost,
+                hold_on_cap=world.budget is not None
+                and world.budget.on_exceeded == "pause_sessions",
             )
         elif mind.switchboard:
             # O gerente de mente (o M29, o passo 8): a rotina é o telefonista dos ajudantes, e o

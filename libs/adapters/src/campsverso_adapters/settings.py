@@ -137,8 +137,9 @@ class BudgetSettings:
     usd_total: float  # teto do mundo inteiro
     usd_per_ticket: float | None = None  # teto por pedido do escritório (ADR-0080)
     # No teto do dia e no total: `pause` pausa o mundo (as fazendas); `mind_off` deixa o mundo
-    # seguir, e a mente desliga (o escritório, ADR-0080).
-    on_exceeded: Literal["pause", "mind_off"] = "pause"
+    # seguir, e a mente desliga (o escritório, ADR-0080); `pause_sessions` para só as sessões das
+    # mãos, e a conversa segue (o escritório desde o M32, ADR-0103).
+    on_exceeded: Literal["pause", "mind_off", "pause_sessions"] = "pause"
 
 
 @dataclass(frozen=True, slots=True)
@@ -549,8 +550,10 @@ def _branch_prefix(prefix: str) -> str:
 
 def _budget(doc: Mapping[str, Any]) -> BudgetSettings:
     on_exceeded = doc.get("on_exceeded", "pause")
-    if on_exceeded not in ("pause", "mind_off"):
-        raise ValueError(f"budget.on_exceeded inválido: {on_exceeded!r} (use pause ou mind_off)")
+    if on_exceeded not in ("pause", "mind_off", "pause_sessions"):
+        raise ValueError(
+            f"budget.on_exceeded inválido: {on_exceeded!r} (use pause, mind_off ou pause_sessions)"
+        )
     ticket = doc.get("usd_per_ticket")
     return BudgetSettings(
         usd_per_sim_day=float(doc["usd_per_sim_day"]),

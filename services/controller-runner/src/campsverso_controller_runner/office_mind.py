@@ -374,8 +374,14 @@ class OfficeMind:
         hands_instructions: str = "",
         model_ok: Callable[[str], bool] | None = None,
         spent: Callable[[str], float] | None = None,
+        hold_on_cap: bool = False,
     ) -> None:
         self._script = script
+        # O teto do dia e o total (o M32, §5; `budget.on_exceeded: pause_sessions`): as sessões
+        # das mãos param, e a conversa segue. Sem ele, a mente desliga, como antes.
+        self._hold_on_cap = hold_on_cap
+        self._said_held = False
+        self._park_asked: str | None = None  # o pedido no teto de gasto, estacionado pelo dev
         self._background = background
         self._port = port
         self._workshop = workshop
@@ -515,6 +521,7 @@ class OfficeMind:
         return (
             self._stop
             or self.yielding
+            or self.held
             or ticket_id in self._exceeded
             or self._archived(ticket_id)
             or self._pause_asked(ticket_id)
@@ -542,11 +549,59 @@ class OfficeMind:
         """Se o gerente pediu a pausa do pedido (a ficha ou o `/pausar`)."""
         return bool(self._attributes(ticket_id).get("pausa_pedida"))
 
+    @property
+    def held(self) -> bool:
+        """As sessões paradas pelo teto do dia ou pelo total, com a conversa viva (o M32, §5)."""
+        return self._hold_on_cap and bool(self._exceeded & {"day", "total"})
+
+    def _held_line(self) -> dict[str, Any] | None:
+        """A fala, uma vez, quando o teto do dia ou o total para as sessões."""
+        if self._said_held:
+            return None
+        self._said_held = True
+        self._warn("mind.sessions_held", exceeded=sorted(self._exceeded))
+        if "total" in self._exceeded:
+            return _say(
+                "Parei as sessões: o teto total de gasto do mundo estourou. Sigo na conversa, e"
+                " volto ao pedido quando o teto subir."
+            )
+        return _say(
+            "Parei as sessões: o teto de gasto do dia estourou. Sigo na conversa, e volto ao"
+            " pedido amanhã."
+        )
+
+    def _park_over_budget(self, ticket: Mapping[str, Any]) -> dict[str, Any] | None:
+        """O pedido no teto de gasto dele (o M32, §5): sem sessão aberta, o dev o estaciona, uma
+        vez; o gerente sobe o teto do pedido na tela do operador e o solta."""
+        ticket_id = str(ticket["entity_id"])
+        attributes = cast(Mapping[str, Any], ticket.get("attributes") or {})
+        if ticket_id not in self._exceeded or attributes.get("sessao") is not None:
+            return None
+        if self._park_asked == ticket_id:
+            return {"action": "wait", "params": {"seconds": 5}, "intent": "estacionando o pedido"}
+        self._park_asked = ticket_id
+        number = attributes.get("numero", "?")
+        spent = None if self._spent is None else self._spent(ticket_id)
+        cost = "" if spent is None else f" (US$ {spent:.2f})".replace(".", ",")
+        reason = (
+            f"O teto de gasto do pedido {number} estourou{cost}. Para seguir, suba o teto do"
+            " pedido na tela do operador e solte o pedido."
+        )
+        self._warn("mind.ticket_over_budget", ticket=ticket_id)
+        return {
+            "action": "park_ticket",
+            "params": {"target": ticket_id, "limit": "teto_do_pedido", "reason": reason},
+            "intent": f"estacionar o pedido {number}: o teto de gasto",
+        }
+
     def _update_off(self) -> None:
         silent = (
             self._guard_at is not None and time.monotonic() - self._guard_at > GUARD_SILENCE_SECONDS
         )
-        off = silent or bool(self._exceeded & {"day", "total"}) or self._stopped
+        capped = bool(self._exceeded & {"day", "total"}) and not self._hold_on_cap
+        off = silent or capped or self._stopped
+        if not self.held:
+            self._said_held = False
         if off and not self.off:
             self._stop = True
             exceeded = sorted(self._exceeded)
@@ -595,7 +650,8 @@ class OfficeMind:
             proposal = dict(self._script.decide(view))
             proposal.pop("workshop", None)
             return self._no_bare_delivery(proposal, view)
-        await self._maybe_review()
+        if not self.held:  # a revisão da manhã chama o modelo: o teto a segura também
+            await self._maybe_review()
         heard = heard_from_manager(view)
         if heard and self._may_reply(_sim_now(view)):
             reply = await self._reply(view, heard)
@@ -609,6 +665,8 @@ class OfficeMind:
         if proposal.get("action") != "work" or ticket is None:
             return self._no_bare_delivery(proposal, view)
         ticket_id = str(ticket["entity_id"])
+        if self._park_asked is not None and self._park_asked != ticket_id:
+            self._park_asked = None  # o pedido estacionado saiu do dev: outro teto, outra vez
         attributes = cast(Mapping[str, Any], ticket.get("attributes") or {})
         session = attributes.get("sessao")
         if isinstance(session, int) and self._open_asked == (ticket_id, session):
@@ -625,6 +683,12 @@ class OfficeMind:
         given_up = self._hand_dropped(view, ticket)
         if given_up is not None:
             return given_up
+        parking = self._park_over_budget(ticket)
+        if parking is not None:
+            return parking
+        if self.held and attributes.get("sessao") is None:  # nem sessão nem reflexão: o teto
+            held = self._held_line()
+            return held if held is not None else self._no_bare_delivery(proposal, view)
         # O pedido no teto de gasto não chama o modelo, nem para refletir.
         unstuck = None if ticket_id in self._exceeded else await self._unstick(ticket, view)
         if unstuck is not None:
@@ -744,7 +808,7 @@ class OfficeMind:
         da falha ou da interrupção."""
         ticket_id = str(ticket["entity_id"])
         attributes = cast(Mapping[str, Any], ticket.get("attributes") or {})
-        if attributes.get("bloqueio") or self.yielding:
+        if attributes.get("bloqueio") or self.yielding or self.held:
             return False
         hands = hands_of(view, ticket_id)
         if hands and dropped(hands[-1]):
@@ -1099,6 +1163,12 @@ class OfficeMind:
             elif ticket_id in self._exceeded:  # o teto de gasto do pedido: vem de fora
                 ending = "interrupcao"
                 outcome = _say(f"Parei o pedido {number}: o teto de gasto dele estourou.")
+                close["reason"] = "o teto de gasto do pedido"
+            elif self.held:  # o teto do dia ou o total: a conversa segue, e a sessão para
+                ending, outcome = "interrupcao", self._held_line()
+                close["reason"] = "o teto de gasto " + (
+                    "total" if "total" in self._exceeded else "do dia"
+                )
             elif self._pause_asked(ticket_id):  # o gerente pausou: o kernel estaciona o pedido
                 ending, outcome = "pausa", None
                 reason = "o gerente pediu a pausa"

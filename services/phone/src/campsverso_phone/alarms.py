@@ -2,8 +2,10 @@
 telefone, sem modelo nenhum. Os alarmes passam a qualquer hora, fora da cota do dia.
 
 - **O teto de gasto,** do sinal de vida da guarda (`live.budget.v1`): o do dia, o total e o de um
-  pedido. O sinal diz o que está estourado agora, e não quando estourou: a central guarda o que já
-  avisou (`visto:<chave>`), e o primeiro sinal que ela ouve só marca o que já estava estourado.
+  pedido, aos 80% (`near`) e aos 100% (`exceeded`), com o gasto e o que dá para fazer (o M32, §5).
+  O teto sobe só pela tela do operador, nunca pelo telefone (ADR-0103, decisão 9). O sinal diz o
+  que está estourado agora, e não quando estourou: a central guarda o que já avisou
+  (`visto:<chave>`), e o primeiro sinal que ela ouve só marca o que já estava estourado.
 - **A troca recusada, a volta e o laço de quedas,** do diário do supervisor
   (`versoes/supervisor.jsonl`), que a pilha viva passa à central. O motivo da recusa fica no
   diário: pode trazer a saída de um comando, que não vai ao telefone.
@@ -41,35 +43,67 @@ def ticket_number(ticket_id: str) -> str:
     return found["number"] if found else ticket_id
 
 
-def budget_alarms(pulse: Mapping[str, Any]) -> list[Alarm]:
-    """Os tetos estourados que o sinal da guarda traz, um alarme por teto."""
+RAISE = "Para subir o teto, use a tela do operador; o /parar desliga as mentes."
+
+
+def budget_alarms(pulse: Mapping[str, Any], *, hold: bool = False) -> list[Alarm]:
+    """Os tetos estourados e os que passaram de 80% que o sinal da guarda traz, um alarme por
+    teto. `hold`: o teto do dia e o total param só as sessões (`pause_sessions`, o M32)."""
     limits = cast(Mapping[str, Any], pulse.get("limits") or {})
     alarms: list[Alarm] = []
+    for item in (str(x) for x in cast(Sequence[Any], pulse.get("near") or ())):
+        alarms.append(_near(item, pulse, limits))
     for item in (str(x) for x in cast(Sequence[Any], pulse.get("exceeded") or ())):
         if item == "day":
             limit = float(limits.get("usd_per_sim_day") or 0)
             spent = float(pulse.get("spent_day_usd") or 0)
-            text = (
-                f"Bateu o teto do dia: {usd(spent)} de {usd(limit)}. As mentes ficam desligadas "
-                "até amanhã, e a rotina conduz os devs."
+            then = (
+                "As sessões dos devs param até amanhã, e a conversa segue."
+                if hold
+                else "As mentes ficam desligadas até amanhã, e a rotina conduz os devs."
             )
+            text = f"Bateu o teto do dia: {usd(spent)} de {usd(limit)}. {then}"
             alarms.append(Alarm(f"teto:dia:{pulse.get('day')}:{limit}", text))
         elif item == "total":
             limit = float(limits.get("usd_total") or 0)
             spent = float(pulse.get("spent_total_usd") or 0)
-            text = (
-                f"Bateu o teto total do mundo: {usd(spent)} de {usd(limit)}. As mentes ficam "
-                "desligadas até o teto subir, na tela do operador."
+            then = (
+                "As sessões dos devs param até o teto subir, na tela do operador."
+                if hold
+                else "As mentes ficam desligadas até o teto subir, na tela do operador."
             )
+            text = f"Bateu o teto total do mundo: {usd(spent)} de {usd(limit)}. {then}"
             alarms.append(Alarm(f"teto:total:{limit}", text))
         else:
             limit = float(limits.get("usd_per_ticket") or 0)
+            number = ticket_number(item)
             text = (
-                f"Bateu o teto do pedido {ticket_number(item)} ({usd(limit)} por pedido): "
-                "o dev largou o pedido."
+                f"Bateu o teto do pedido {number} ({usd(limit)} por pedido): o dev o estacionou."
+                f" Para seguir, suba o teto do pedido na tela do operador e solte o pedido"
+                f" {number} no quadro; para encerrar, arquive."
             )
             alarms.append(Alarm(f"teto:{item}:{limit}", text))
     return alarms
+
+
+def _near(item: str, pulse: Mapping[str, Any], limits: Mapping[str, Any]) -> Alarm:
+    """O aviso dos 80%: o gasto, o teto e o que dá para fazer."""
+    if item == "day":
+        limit = float(limits.get("usd_per_sim_day") or 0)
+        spent = float(pulse.get("spent_day_usd") or 0)
+        text = f"O gasto do dia chegou a {usd(spent)} de {usd(limit)} (80%). {RAISE}"
+        return Alarm(f"quase:dia:{pulse.get('day')}:{limit}", text)
+    if item == "total":
+        limit = float(limits.get("usd_total") or 0)
+        spent = float(pulse.get("spent_total_usd") or 0)
+        text = f"O gasto total do mundo chegou a {usd(spent)} de {usd(limit)} (80%). {RAISE}"
+        return Alarm(f"quase:total:{limit}", text)
+    limit = float(limits.get("usd_per_ticket") or 0)
+    text = (
+        f"O pedido {ticket_number(item)} passou de 80% do teto dele ({usd(limit)}), sem entrega."
+        " Na tela, dá para subir o teto; na ficha, pausar o pedido."
+    )
+    return Alarm(f"quase:{item}:{limit}", text)
 
 
 def _short(commit: Any) -> str:
