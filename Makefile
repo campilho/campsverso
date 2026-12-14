@@ -231,6 +231,9 @@ metrics: ## métricas da bíblia §13 a partir do arquivo: make metrics [ARCHIVE
 travas: ## as travas por dia, os freios e a linha, a partir do arquivo (ADR-0098): make travas MUNDO=office-campsverso-04 [ARCHIVE=pasta] [DE=AAAA-MM-DD] [ATE=AAAA-MM-DD]
 	$(PY) python -m campsverso_tools.limits_report $(ARCHIVE) $(if $(DE),--de $(DE),) $(if $(ATE),--ate $(ATE),)
 
+medida: ## a medida do escritório (o M32, ADR-0103), a partir do arquivo e do diário do supervisor, sem modelo: por pedido (as sessões e o jeito de cada uma, as travas e as reflexões, as mãos, as devoluções, o que o gerente fez, o custo e o tempo) e por dia (com as trocas, as quedas e o sono do Mac); make medida MUNDO=office-campsverso-04 ARCHIVE=../campsverso-vivo/arquivo/office-campsverso-04 [DIARIO=../campsverso-vivo/versoes/supervisor.jsonl] [DE=AAAA-MM-DD] [ATE=AAAA-MM-DD]
+	$(PY) python -m campsverso_tools.medida $(ARCHIVE) $(if $(DIARIO),--diario $(DIARIO),) $(if $(DE),--de $(DE),) $(if $(ATE),--ate $(ATE),)
+
 conferir: ## o que a instalação tem e o que falta, nos quatro níveis do README (ADR-0102): sem rede, sem modelo e sem escrever nada; das chaves, só o nome; NIVEL=2 falha se faltar algo até o nível 2; MUNDO_VIVO= escolhe o mundo do nível 4 (padrão: office-campsverso-04)
 	$(PY) python -m campsverso_supervisor.conferir --nivel $(or $(NIVEL),1) $(if $(MUNDO_VIVO),--mundo $(MUNDO_VIVO),)
 

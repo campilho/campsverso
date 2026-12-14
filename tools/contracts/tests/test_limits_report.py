@@ -80,7 +80,7 @@ def test_o_relatorio_por_dia_as_travas_os_freios_e_a_linha() -> None:
         "|---|---:|---|---|---|---|\n"
         "| `mao_por_hora` | 2 | 10:02 | 11:40 | kenji, livia | recusou |\n"
         "| `fusivel_saida` | 1 | 10:05 | 10:40 | linha | abriu (1), fechou (1) |\n"
-        "| `teto_do_dia` | 1 | 17:00 | 17:00 | guarda | rotina |\n"
+        "| `teto_do_dia` | 1 | 17:00 | 17:00 | guarda | seguiu |\n"
         "\n"
         "Os freios: 10:15 as mentes pararam; 10:40 as mentes voltaram; 11:00 /quieto por 1,5 h.\n"
         "\n"

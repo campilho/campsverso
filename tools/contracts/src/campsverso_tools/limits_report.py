@@ -2,8 +2,10 @@
 
 Lê o arquivo de um mundo e escreve, por dia, cada trava que disparou: quantas vezes, a primeira e
 a última hora, quem e o que aconteceu. Lê também os tetos de gasto da guarda, os freios que o
-usuário puxou (o `/parar`, o `/religar` e o `/quieto`) e a conta das mensagens da linha. Não chama
-modelo nenhum.
+usuário puxou (o `/parar`, o `/religar` e o `/quieto`, e desde o M32 a pausa e o soltar de um
+pedido) e a conta das mensagens da linha. Não chama modelo nenhum. O teto do dia ou o total que
+não pausa o mundo aparece como `seguiu` (no escritório, as mentes desligam ou as sessões param); o
+teto de um pedido, como `estourou`, e o dev que o estaciona, na mesma linha, como `estacionou`.
 
 O dia e a hora são os do mundo (o `simtime`); um fato sem ele, de um serviço que ainda não viu o
 mundo, fica no dia e na hora de São Paulo. `--de` e `--ate` limitam o período, os dois inclusive.
@@ -26,6 +28,8 @@ BUDGET_EXCEEDED = ("campsverso.ops.budget.exceeded.v1", "campsverso.ops.budget.e
 MINDS_SWITCHED = "campsverso.ops.minds.switched.v1"
 PHONE_SENT = "campsverso.office.phone.sent.v1"
 PHONE_RECEIVED = "campsverso.office.phone.received.v1"
+PAUSE_REQUESTED = "campsverso.office.session.pause_requested.v1"
+RELEASED = "campsverso.office.ticket.released.v1"
 SAO_PAULO = ZoneInfo("America/Sao_Paulo")
 WEEKDAYS = ("Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo")
 CEILINGS = {"day": "teto_do_dia", "ticket": "teto_do_pedido", "total": "teto_total"}
@@ -91,6 +95,8 @@ def collect(
             MINDS_SWITCHED,
             PHONE_SENT,
             PHONE_RECEIVED,
+            PAUSE_REQUESTED,
+            RELEASED,
             *BUDGET_EXCEEDED,
         ):
             continue
@@ -106,8 +112,13 @@ def collect(
             if data.get("paused"):
                 outcome = "pausou"
             else:
-                outcome = "largou" if scope == "ticket" else "rotina"
+                outcome = "estourou" if scope == "ticket" else "seguiu"
             _limit(day, CEILINGS.get(scope, f"teto_{scope}"), at, "guarda", outcome)
+        elif kind == PAUSE_REQUESTED:
+            via = "pelo telefone" if data.get("via") == "telefone" else "pela tela"
+            day.brakes.append(f"{at} o gerente pausou o pedido {data['number']} {via}")
+        elif kind == RELEASED:
+            day.brakes.append(f"{at} o gerente soltou o pedido {data['number']}")
         elif kind == MINDS_SWITCHED:
             day.brakes.append(f"{at} as mentes {'voltaram' if data.get('on') else 'pararam'}")
         elif kind == PHONE_SENT:

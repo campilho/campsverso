@@ -1,0 +1,336 @@
+"""A medida do escritório (o plano do M32, §6; ADR-0103): `make medida`.
+
+Lê o arquivo de um mundo e, se houver, o diário do supervisor, e escreve, sem chamar modelo:
+
+- **por pedido:** o dev, as sessões e o jeito de cada uma (pronto, mão, pausa, interrupção e
+  falha), as travas e a saída de cada reflexão, as mãos e quem respondeu, as devoluções, o que o
+  gerente fez (pausar, soltar, arquivar), o custo das chamadas do pedido, o tempo da primeira
+  sessão ao fim, e onde ele terminou;
+- **por dia:** as sessões, as interrupções, as travas, as mãos, as devoluções, as vezes que o
+  humano assumiu um avatar e o custo; do diário do supervisor, as trocas de versão, as quedas e o
+  sono do Mac (quantas vezes e quantos minutos).
+
+O dia é o do mundo (o `simtime`); a linha do diário, a hora de São Paulo. `--de` e `--ate` limitam
+os dias, os dois inclusive.
+"""
+
+import argparse
+import json
+import sys
+from collections import Counter
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Any, cast
+from zoneinfo import ZoneInfo
+
+from campsverso_tools.limits_report import WEEKDAYS, when
+from campsverso_tools.metrics import read_archive
+
+SAO_PAULO = ZoneInfo("America/Sao_Paulo")
+OFFICE = "campsverso.office."
+CREATED = OFFICE + "ticket.created.v1"
+TAKEN = OFFICE + "ticket.taken.v1"
+OPENED = OFFICE + "session.opened.v1"
+CLOSED = OFFICE + "session.closed.v1"
+STUCK = OFFICE + "ticket.stuck.v1"
+CHOSEN = OFFICE + "reflection.chosen.v1"
+PARKED = OFFICE + "ticket.parked.v1"
+RELEASED = OFFICE + "ticket.released.v1"
+PAUSE = OFFICE + "session.pause_requested.v1"
+RAISED = OFFICE + "hand.raised.v1"
+ANSWERED = OFFICE + "hand.answered.v1"
+EXPIRED = OFFICE + "hand.expired.v1"
+DELIVERED = OFFICE + "ticket.delivered.v1"
+RETURNED = (OFFICE + "ticket.returned.v1", OFFICE + "ticket.returned.v2")
+ACCEPTED = OFFICE + "ticket.accepted.v1"
+ARCHIVED = OFFICE + "ticket.archived.v1"
+MERGED = OFFICE + "ticket.pr_merged.v1"
+POSSESSED = "campsverso.avatar.possessed.v1"
+LLM = "campsverso.llm.call.completed.v1"
+ENDINGS = ("pronto", "mao", "pausa", "interrupcao", "falha")
+SHORT = {"pronto": "pr", "mao": "mão", "pausa": "pa", "interrupcao": "int", "falha": "f"}
+
+
+@dataclass
+class Ticket:
+    number: int
+    title: str = ""
+    dev: str = ""
+    endings: Counter[str] = field(default_factory=Counter[str])
+    signals: list[str] = field(default_factory=list[str])
+    choices: list[str] = field(default_factory=list[str])
+    hands: int = 0
+    answered_by: Counter[str] = field(default_factory=Counter[str])
+    expired: int = 0
+    returns: int = 0
+    manager: Counter[str] = field(default_factory=Counter[str])
+    cost: float = 0.0
+    first: datetime | None = None
+    last: datetime | None = None
+    end: str = "aberto"
+
+    @property
+    def sessions(self) -> int:
+        return sum(self.endings.values())
+
+
+@dataclass
+class Day:
+    sessions: int = 0
+    interruptions: int = 0
+    stucks: int = 0
+    hands: int = 0
+    returns: int = 0
+    possessions: int = 0
+    cost: float = 0.0
+    swaps: int = 0
+    falls: int = 0
+    sleeps: int = 0
+    slept_minutes: int = 0
+
+    def empty(self) -> bool:
+        return not any(
+            (self.sessions, self.stucks, self.hands, self.returns, self.possessions, self.cost)
+        ) and not any((self.swaps, self.falls, self.sleeps))
+
+
+@dataclass
+class Measure:
+    tickets: dict[str, Ticket] = field(default_factory=dict[str, Ticket])
+    days: dict[str, Day] = field(default_factory=dict[str, Day])
+
+
+def _at(envelope: Mapping[str, Any]) -> datetime | None:
+    simtime = envelope.get("simtime")
+    return datetime.fromisoformat(str(simtime)) if simtime else None
+
+
+def collect(
+    events: Iterable[Mapping[str, Any]],
+    journal: Iterable[Mapping[str, Any]] = (),
+    *,
+    since: str | None = None,
+    until: str | None = None,
+) -> Measure:
+    """Os pedidos e os dias do período. Um pedido entra se algo dele aconteceu no período."""
+    measure = Measure()
+
+    def inside(date: str) -> bool:
+        return not ((since and date < since) or (until and date > until))
+
+    for envelope in events:
+        kind = str(envelope.get("type"))
+        if not (kind.startswith(OFFICE) or kind in (POSSESSED, LLM)):
+            continue
+        date, _ = when(envelope)
+        if not inside(date):
+            continue
+        data = cast(Mapping[str, Any], envelope.get("data") or {})
+        day = measure.days.setdefault(date, Day())
+        if kind == POSSESSED:
+            day.possessions += 1
+            continue
+        if kind == LLM:
+            cost = float(data.get("cost_usd") or 0) if data.get("charged") else 0.0
+            day.cost += cost
+            if (ticket_id := data.get("ticket_id")) is not None:
+                _ticket(measure, str(ticket_id), None).cost += cost
+            continue
+        ticket_id = data.get("ticket_id")
+        if not isinstance(ticket_id, str):
+            continue
+        number = data.get("ticket_number") if kind in (RAISED, ANSWERED, EXPIRED) else None
+        ticket = _ticket(measure, ticket_id, data.get("number") if number is None else number)
+        _ticket_event(ticket, day, kind, data, _at(envelope))
+    for entry in journal:
+        _journal(measure, entry, inside)
+    return measure
+
+
+def _ticket(measure: Measure, ticket_id: str, number: Any) -> Ticket:
+    found = measure.tickets.get(ticket_id)
+    if found is None:
+        found = measure.tickets[ticket_id] = Ticket(int(number) if isinstance(number, int) else 0)
+    elif not found.number and isinstance(number, int):
+        found.number = number
+    return found
+
+
+def _ticket_event(
+    ticket: Ticket, day: Day, kind: str, data: Mapping[str, Any], at: datetime | None
+) -> None:
+    if kind == CREATED:
+        ticket.title = str(data.get("title") or "")
+    elif kind == TAKEN:
+        ticket.dev = str(data.get("by") or data.get("dev") or ticket.dev)
+        ticket.end = "fazendo"
+    elif kind == OPENED:
+        ticket.dev = str(data.get("dev") or ticket.dev)
+        if ticket.first is None and at is not None:
+            ticket.first = at
+    elif kind == CLOSED:
+        ending = str(data.get("ending"))
+        ticket.endings[ending] += 1
+        day.sessions += 1
+        day.interruptions += ending == "interrupcao"
+    elif kind == STUCK:
+        ticket.signals.append(str(data.get("signal")))
+        day.stucks += 1
+    elif kind == CHOSEN:
+        ticket.choices.append(str(data.get("choice")))
+    elif kind == PARKED:
+        ticket.end = f"travado ({data.get('why')})"
+    elif kind == RELEASED:
+        ticket.manager["soltou"] += 1
+        ticket.end = "a fazer"
+    elif kind == PAUSE:
+        ticket.manager[f"pausou pelo {data.get('via')}"] += 1
+    elif kind == RAISED:
+        ticket.hands += 1
+        day.hands += 1
+    elif kind == ANSWERED:
+        ticket.answered_by[str(data.get("by"))] += 1
+    elif kind == EXPIRED:
+        ticket.expired += 1
+    elif kind in RETURNED:
+        ticket.returns += 1
+        day.returns += 1
+        ticket.end = "devolvido"
+    elif kind == DELIVERED:
+        ticket.end = "entregue"
+    elif kind == ACCEPTED:
+        ticket.end = "aceito"
+    elif kind == MERGED:
+        ticket.end = "mesclado"
+    elif kind == ARCHIVED:
+        ticket.manager["arquivou"] += 1
+        ticket.end = "arquivado"
+    if at is not None and kind in (DELIVERED, ACCEPTED, ARCHIVED, PARKED, MERGED, CLOSED):
+        ticket.last = at
+
+
+def _journal(measure: Measure, entry: Mapping[str, Any], inside: Any) -> None:
+    try:
+        at = datetime.fromisoformat(str(entry.get("at"))).astimezone(SAO_PAULO)
+    except ValueError:
+        return
+    date = at.date().isoformat()
+    if not inside(date):
+        return
+    step = entry.get("step")
+    day = measure.days.setdefault(date, Day())
+    if step == "troca":
+        day.swaps += 1
+    elif step in ("caiu", "servico_caiu"):
+        day.falls += 1
+    elif step == "acordou":
+        day.sleeps += 1
+        day.slept_minutes += int(entry.get("minutes") or 0)
+
+
+def read_journal(path: Path | None) -> list[dict[str, Any]]:
+    if path is None or not path.is_file():
+        return []
+    entries: list[dict[str, Any]] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            entries.append(json.loads(line))
+        except ValueError:
+            continue
+    return entries
+
+
+def _usd(value: float) -> str:
+    return f"US$ {value:.2f}".replace(".", ",")
+
+
+def _duration(ticket: Ticket) -> str:
+    if ticket.first is None or ticket.last is None or ticket.last < ticket.first:
+        return "—"
+    minutes = round((ticket.last - ticket.first).total_seconds() / 60)
+    return f"{minutes // 60} h {minutes % 60:02d}" if minutes >= 60 else f"{minutes} min"
+
+
+def _counts(counter: Counter[str], order: Sequence[str] = ()) -> str:
+    keys = [k for k in order if counter.get(k)] + sorted(set(counter) - set(order))
+    return ", ".join(f"{SHORT.get(k, k)} {counter[k]}" for k in keys) or "—"
+
+
+def render(world: str, folder: Path, measure: Measure) -> str:
+    lines = [f"# A medida de {world}", "", f"Lido de `{folder}`, sem chamar modelo nenhum.", ""]
+    lines += ["## Por pedido", ""]
+    tickets = sorted(measure.tickets.values(), key=lambda t: t.number)
+    worked = [t for t in tickets if t.sessions or t.hands or t.returns or t.manager or t.cost]
+    if not worked:
+        lines += ["Nenhum pedido com sessão, mão, devolução ou gasto no período.", ""]
+    else:
+        lines += [
+            "| Pedido | Dev | Sessões | Travas → reflexões | Mãos | Devoluções | Gerente"
+            " | Custo | Tempo | Fim |",
+            "|---:|---|---|---|---|---:|---|---:|---|---|",
+        ]
+        for t in worked:
+            sessions = f"{t.sessions} ({_counts(t.endings, ENDINGS)})" if t.sessions else "0"
+            stuck = f"{', '.join(t.signals)} → {', '.join(t.choices) or '—'}" if t.signals else "—"
+            hands = str(t.hands)
+            if t.answered_by:
+                hands += f" ({_counts(t.answered_by)})"
+            if t.expired:
+                hands += f", {t.expired} vencida{'s' if t.expired > 1 else ''}"
+            lines.append(
+                f"| {t.number} | {t.dev or '—'} | {sessions} | {stuck} | {hands} | {t.returns}"
+                f" | {_counts(t.manager)} | {_usd(t.cost)} | {_duration(t)} | {t.end} |"
+            )
+        lines.append("")
+    lines += ["## Por dia", ""]
+    days = {d: v for d, v in sorted(measure.days.items()) if not v.empty()}
+    if not days:
+        lines += ["Nada no período.", ""]
+        return "\n".join(lines)
+    lines += [
+        "| Dia | Sessões | Interrupções | Travas | Mãos | Devoluções | Posse | Custo | Trocas"
+        " | Quedas | Sono |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+    ]
+    for date, d in days.items():
+        weekday = WEEKDAYS[datetime.fromisoformat(date).weekday()][:3].lower()
+        sleep = f"{d.sleeps} ({d.slept_minutes} min)" if d.sleeps else "—"
+        lines.append(
+            f"| {weekday} {date[8:10]}/{date[5:7]} | {d.sessions} | {d.interruptions}"
+            f" | {d.stucks} | {d.hands} | {d.returns} | {d.possessions} | {_usd(d.cost)}"
+            f" | {d.swaps} | {d.falls} | {sleep} |"
+        )
+    total = sum(d.cost for d in days.values())
+    lines += ["", f"O custo do período: {_usd(total)}.", ""]
+    return "\n".join(lines)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="campsverso_tools.medida")
+    parser.add_argument("archive", type=Path, help="a pasta do arquivo do mundo")
+    parser.add_argument("--diario", type=Path, help="o diário do supervisor (supervisor.jsonl)")
+    parser.add_argument("--de", dest="since", help="o primeiro dia, AAAA-MM-DD")
+    parser.add_argument("--ate", dest="until", help="o último dia, AAAA-MM-DD")
+    args = parser.parse_args(argv)
+    folder = cast(Path, args.archive)
+    if not folder.is_dir():
+        print(f"medida: não achei o arquivo do mundo em {folder}", file=sys.stderr)
+        return 1
+    for value in (args.since, args.until):
+        if value is not None:
+            try:
+                datetime.strptime(str(value), "%Y-%m-%d")
+            except ValueError:
+                print(f"medida: o dia {value!r} não é AAAA-MM-DD", file=sys.stderr)
+                return 2
+    measure = collect(
+        read_archive(folder), read_journal(args.diario), since=args.since, until=args.until
+    )
+    sys.stdout.write(render(folder.name, folder, measure))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
