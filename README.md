@@ -185,6 +185,8 @@ Cada dev programa num contêiner do Docker sem internet (ADR-0096).
 
 O escritório vivo precisa de um GitHub App instalado num repositório, de um bot do Telegram e de um mundo próprio em `config/worlds/`. Hoje os mundos 02 a 04 são deste escritório, com o nosso App e o nosso repositório; um mundo para outra pessoa fica para quando houver a segunda organização (ADR-0094). O `make conferir NIVEL=4` mostra a lista que o supervisor confere antes de subir.
 
+O supervisor sobe numa aba do terminal (`make escritorio`) ou como serviço do usuário, que sobe com o login e volta sozinho se cair: `make escritorio-instalar` (no Mac, um agente do `launchd`; no Linux, a unidade do `systemd` do usuário; sem `sudo`). Pare antes o supervisor da aba do terminal. `make escritorio-instalar SECO=1` só mostra o arquivo, os logs ficam em `../campsverso-vivo/logs`, e `make escritorio-remover` tira o serviço. Uma configuração errada (o mundo, a chave do App) faz o serviço sair e ficar parado: o motivo está no log.
+
 ## Como começar
 
 Para instalar, veja a seção anterior. Requisitos: [uv](https://docs.astral.sh/uv/) e [pnpm](https://pnpm.io/). O uv instala o Python 3.14; o pnpm usa o Node 24 fixado no projeto.
@@ -199,6 +201,7 @@ make sandbox MUNDO=farm-morada-do-sol-01  # a Fazenda Morada do Sol (v0.3), com 
 make jogar   # o sandbox de quem joga: começa pausado e a tela do jogador assume o Camps; RETOMAR=data/sandbox/<pasta> continua
 make sandbox MUNDO=office-campsverso-demo  # o escritório a 72×, na planta da reforma: os três devs com o dev-script, sem modelo
 make escritorio     # o escritório vivo, em tempo real, sob o supervisor; entre como o gerente em http://127.0.0.1:8765/?assumir=1
+make escritorio-instalar  # o mesmo, como serviço do usuário (launchd no Mac, systemd no Linux): sobe com o login e volta se cair
 make travas MUNDO=office-campsverso-04  # as travas do telefone e das mentes por dia, lidas do arquivo
 make run     # o mundo oficial: NATS, kernel, percepção, fazendeiro-script, arquivador, gateway e guarda de orçamento
 make stop    # derruba o NATS

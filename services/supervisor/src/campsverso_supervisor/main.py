@@ -71,6 +71,11 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument(
         "--sem-ci", action="store_true", help="troca sem olhar o CI (o ensaio com um repo local)"
     )
+    parser.add_argument(
+        "--servico",
+        action="store_true",
+        help="sob o launchd ou o systemd (o M32): a configuração errada sai com 0, para não voltar",
+    )
     return parser.parse_args(argv)
 
 
@@ -152,18 +157,21 @@ def compose(args: argparse.Namespace, ci: CiCheck | None = None) -> Supervisor:
 
 async def run(args: argparse.Namespace) -> int:
     telemetry = JsonTelemetry("supervisor")
+    # Uma configuração errada não se conserta sozinha: no terminal, sai com 2; como serviço, com 0,
+    # e o launchd (o KeepAlive com SuccessfulExit falso) não a repete em laço (o plano do M32, §3).
+    wrong = 0 if args.servico else 2
     try:
         settle(args)
     except OtherWorldError as error:
         telemetry.error("supervisor.other_world", hint=str(error))
-        return 2
+        return wrong
     gate = None if args.sem_ci else ci_check(args, args.repo.resolve())
     if gate is None and not args.sem_ci:
         telemetry.error(
             "supervisor.no_ci",
             hint="sem o codehost do GitHub e a chave do App, não há CI; --sem-ci desliga",
         )
-        return 2
+        return wrong
     supervisor = compose(args, None if gate is None else gate[0])
     if killed := reap(supervisor.home / "pids.json", str(supervisor.home)):
         telemetry.warning("supervisor.reaped", pids=killed)

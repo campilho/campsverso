@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from campsverso_supervisor.receita import ENV, needs
+from campsverso_supervisor.servico import installed
 
 # Um comando local, com o prazo: (o código de saída, a saída); 127 sem o programa, 124 no prazo.
 type Run = Callable[[Sequence[str], float], tuple[int, str]]
@@ -158,7 +159,7 @@ def level_3(docker: Sequence[str], image: str, run: Run, platform: str) -> Level
     return level
 
 
-def level_4(root: Path, world: str, names: set[str]) -> Level:
+def level_4(root: Path, world: str, names: set[str], service: bool | None = None) -> Level:
     level = Level(4, f"o escritório vivo (o mundo {world})")
     path = root / "config" / "worlds" / f"{world}.yaml"
     if not path.is_file():
@@ -179,6 +180,9 @@ def level_4(root: Path, world: str, names: set[str]) -> Level:
             fix = PERSON + "baixar a chave do GitHub App e guardá-la em privado/"
             level.items.append(Item("o arquivo da chave do App", found, fix, optional=light))
         # o docker é o nível 3
+    # O serviço é opcional: o make escritorio numa aba do terminal também sobe o escritório (o M32).
+    on = installed() if service is None else service
+    level.items.append(Item("o supervisor como serviço", on, "make escritorio-instalar", True))
     return level
 
 
@@ -204,6 +208,7 @@ def check(
     platform: str = sys.platform,
     world: str = WORLD,
     env_file: Path | None = None,
+    service: bool | None = None,
 ) -> list[Level]:
     names = env_names(env_file or root / ".env", environ)
     docker, image = _docker(root)
@@ -211,7 +216,7 @@ def check(
         level_1(root, names, run),
         level_2(names),
         level_3(docker, image, run, platform),
-        level_4(root, world, names),
+        level_4(root, world, names, service),
     ]
 
 

@@ -46,7 +46,7 @@ def _env(tmp_path: Path, *names: str) -> Path:
 
 
 def _levels(env: Path, run: Commands, platform: str = "darwin") -> list[conferir.Level]:
-    return conferir.check(ROOT, {}, run, platform=platform, env_file=env)
+    return conferir.check(ROOT, {}, run, platform=platform, env_file=env, service=False)
 
 
 def test_os_nomes_do_env_sem_os_valores(tmp_path: Path) -> None:
@@ -134,3 +134,13 @@ def test_o_relatorio_nunca_mostra_um_valor(tmp_path: Path) -> None:
 def test_um_mundo_que_nao_existe(tmp_path: Path, world: str) -> None:
     levels = conferir.check(ROOT, {}, _all_there(), world=world, env_file=_env(tmp_path))
     assert [i.ok for i in levels[3].items] == [False]
+
+
+def test_o_servico_e_opcional_no_nivel_4(tmp_path: Path) -> None:
+    """O plano do M32, §3: sem o serviço, o nível 4 fica pronto; o conserto é o alvo do make."""
+    off = conferir.check(ROOT, {}, _all_there(), env_file=_env(tmp_path), service=False)
+    item = off[3].items[-1]
+    assert (item.what, item.ok, item.optional) == ("o supervisor como serviço", False, True)
+    assert item.fix == "make escritorio-instalar"
+    on = conferir.check(ROOT, {}, _all_there(), env_file=_env(tmp_path), service=True)
+    assert on[3].items[-1].ok

@@ -121,6 +121,12 @@ run: up ui-build ## sobe os cinco processos com o honcho (Procfile); UI em http:
 escritorio: tools secrets ## o escritório vivo sob o supervisor (ADR-0083): numa pasta só dele (../campsverso-vivo; CASA= troca), preso no origin/main, que ele testa numa cópia e troca sozinho a cada mesclagem, e volta se falhar; entre como o gerente em http://127.0.0.1:8765/?assumir=1; o diário da troca em ../campsverso-vivo/versoes/supervisor.jsonl; o mundo e as mentes ficam no estado.json, e a subida sem eles repete os da última (o mundo 04 na primeira); MENTE=tiago_escritorio,kenji_escritorio,livia_escritorio troca as mentes, uma por dev (ADR-0093), com ,gerente_escritorio o gerente de mente atende as mãos (ADR-0098), e SEM_MENTE=1 volta ao dev-script; MUNDO_VIVO=office-campsverso-NN TROCAR_MUNDO=1 troca de mundo
 	uv run --locked --env-file .env python -m campsverso_supervisor.main $(if $(CASA),--home $(CASA),) $(if $(MUNDO_VIVO),--world config/worlds/$(MUNDO_VIVO).yaml,) $(if $(TROCAR_MUNDO),--trocar-mundo,) $(if $(MENTE),--mind $(MENTE),) $(if $(SEM_MENTE),--sem-mente,)
 
+escritorio-instalar: ## o escritório vivo como serviço do usuário (o M32): no Mac, um agente do launchd (~/Library/LaunchAgents/local.campsverso.escritorio.plist), no Linux, a unidade do systemd do usuário; sobe com o login, volta se cair e não volta numa configuração errada; os logs em ../campsverso-vivo/logs; pare antes o supervisor da aba do terminal; SECO=1 só mostra o arquivo; CASA= troca a casa
+	$(PY) python -m campsverso_supervisor.servico $(if $(SECO),mostrar,instalar) $(if $(CASA),--home $(CASA),)
+
+escritorio-remover: ## tira o serviço do escritório vivo: o supervisor desce em ordem, e o make escritorio volta a ser o jeito de subir
+	$(PY) python -m campsverso_supervisor.servico remover
+
 escritorio-aqui: up ui-build ## o escritório vivo a partir desta pasta, sem o supervisor (o de antes do M25), para ver uma mudança antes de publicá-la: a 1×, no relógio de São Paulo
 	MUNDO=office-campsverso-03 SCRIPT=dev $(PY) honcho start -f Procfile
 
