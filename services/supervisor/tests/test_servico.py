@@ -67,7 +67,15 @@ def test_instalar_escreve_e_carrega_e_remover_tira(tmp_path: Path) -> None:
         return 0
 
     user = tmp_path / "usuario"
-    code = install(service, "darwin", run=run, busy=lambda _: False, user_home=user, uid=501)
+    code = install(
+        service,
+        "darwin",
+        run=run,
+        busy=lambda _: False,
+        loaded=lambda _: True,
+        user_home=user,
+        uid=501,
+    )
     assert code == 0
     assert installed("darwin", user)
     assert target("darwin", user).parent == user / "Library" / "LaunchAgents"
@@ -122,3 +130,18 @@ async def test_como_servico_a_configuracao_errada_sai_com_zero(tmp_path: Path) -
     assert await supervisor_main.run(supervisor_main._parse(other)) == 2  # pyright: ignore[reportPrivateUsage]
     service = supervisor_main._parse([*other, "--servico"])  # pyright: ignore[reportPrivateUsage]
     assert await supervisor_main.run(service) == 0
+
+
+def test_sem_o_servico_de_antes_nao_ha_bootout(tmp_path: Path) -> None:
+    ran: list[list[str]] = []
+    code = install(
+        _service(tmp_path),
+        "darwin",
+        run=lambda a: ran.append(list(a)) or 0,
+        busy=lambda _: False,
+        loaded=lambda _: False,
+        user_home=tmp_path / "user",
+        uid=501,
+    )
+    assert code == 0
+    assert [a[1] for a in ran] == ["bootstrap"]

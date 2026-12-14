@@ -168,12 +168,19 @@ def _run(argv: Sequence[str]) -> int:
     return subprocess.run(list(argv), check=False).returncode
 
 
+def _loaded(name: str) -> bool:
+    """O agente já está carregado no `launchd`? Calado: sem ele, o `print` sai com erro."""
+    done = subprocess.run(["launchctl", "print", name], check=False, capture_output=True)
+    return done.returncode == 0
+
+
 def install(
     service: Service,
     platform: str = sys.platform,
     *,
     run: Run = _run,
     busy: Callable[[int], bool] = _busy,
+    loaded: Callable[[str], bool] = _loaded,
     user_home: Path | None = None,
     uid: int | None = None,
 ) -> int:
@@ -190,7 +197,8 @@ def install(
     if platform == "darwin":
         path.write_bytes(plist(service))
         domain = f"gui/{os.getuid() if uid is None else uid}"
-        run(["launchctl", "bootout", f"{domain}/{LABEL}"])  # o de antes, se houver; falha sem ele
+        if loaded(f"{domain}/{LABEL}"):  # o de antes; sem ele, o bootout só assusta com um erro
+            run(["launchctl", "bootout", f"{domain}/{LABEL}"])
         code = run(["launchctl", "bootstrap", domain, str(path)])
     else:
         path.write_text(unit(service), encoding="utf-8")
