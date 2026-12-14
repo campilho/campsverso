@@ -4,7 +4,7 @@ import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 import { describe, expect, it } from "vitest";
 
 import { deliveryUrl, diffLines, summaryOf, summaryRef } from "./panels/delivery.ts";
-import { isOffice, pullRequestLine, summonLine, summonsOf, ticketsOf } from "./panels/office.ts";
+import { isOffice, parkedLine, pullRequestLine, summonLine, summonsOf, ticketsOf } from "./panels/office.ts";
 import { BALLOON_CHARS, Balloons, balloonMs, balloonText } from "./speech.ts";
 import { clockText, realTime } from "./simclock.ts";
 
@@ -91,6 +91,22 @@ describe("o quadro dos pedidos", () => {
     expect(pullRequestLine({ number: 7, url, state: "aberto", ci: "success" })).toBe("PR #7 · aberto · CI verde");
     expect(pullRequestLine({ number: 7, url, state: "aberto", ci: "pending" })).toBe("PR #7 · aberto · CI rodando");
     expect(pullRequestLine({ number: 7, url, state: "mesclado", ci: "success" })).toBe("PR #7 · mesclado");
+  });
+
+  it("lê o pedido travado, a pausa pedida e o próximo passo da nota (o M32)", () => {
+    const stuck = state({
+      entities: {
+        "pedido-001": {
+          kind: "ticket",
+          attributes: { numero: 1, titulo: "Busca", estado: "travado", dono: "tiago", travado_por: "reflexoes", motivo_trava: "Sem rede.", nota_proximo: "Gravar a resposta." },
+        },
+        "pedido-002": { kind: "ticket", attributes: { numero: 2, titulo: "Lista", estado: "fazendo", pausa_pedida: true, travado_por: "pausa" } },
+      },
+    });
+    const [parked, pausing] = ticketsOf(stuck);
+    expect(parked).toMatchObject({ parked: { why: "reflexoes", reason: "Sem rede." }, pausing: false, next: "Gravar a resposta." });
+    expect(parkedLine({ why: "reflexoes", reason: "Sem rede." })).toBe("Travado: travou de novo depois de três reflexões. Sem rede.");
+    expect(pausing).toMatchObject({ parked: undefined, pausing: true, next: undefined });
   });
 });
 

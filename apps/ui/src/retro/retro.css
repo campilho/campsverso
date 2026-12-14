@@ -1654,6 +1654,12 @@ body.retro .retro-board-write .retro-write:disabled .retro-pin {
   color: var(--contorno);
 }
 
+/* Com um pedido travado na aba "Fazendo" (o M32), o contador fica vermelho. */
+.retro-tab-count.stuck {
+  background: var(--verm);
+  color: var(--cremeCl);
+}
+
 .retro-tab-count {
   flex: none;
   min-width: 22px;
@@ -2866,6 +2872,12 @@ body.retro:has(.retro-drawer.open) .retro-toasts {
 .retro-stamp.arquivado {
   --carimbo: var(--grafite);
 }
+
+/* O travado (o M32, ADR-0103): em vermelho, à espera do gerente soltar ou arquivar. */
+.retro-stamp.travado {
+  --carimbo: var(--verm);
+}
+
 
 .retro-paper-when {
   font-size: 12px;

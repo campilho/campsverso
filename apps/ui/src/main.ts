@@ -213,7 +213,7 @@ function devOf(state: ObserverState): string | undefined {
 }
 
 /** O que o gerente faz num pedido do quadro e que leva até ele (aceitar, devolver). */
-const TICKET_STEPS = ["accept_ticket", "return_ticket", "archive_ticket"];
+const TICKET_STEPS = ["accept_ticket", "return_ticket", "archive_ticket", "release_ticket", "pause_ticket"];
 
 /** Os pedidos a que o gerente já está indo, para o quadro não oferecer o botão de novo (18/nov). */
 function ticketsUnderway(state: ObserverState): Set<string> {
@@ -246,6 +246,13 @@ const ticketSteps = {
   archive: (ticketId: string, comment: string): void => {
     // O motivo é opcional (a emenda da ADR-0093 de 28/nov): vazio, o kernel arquiva sem ele.
     officeStep(`Arquivar ${ticketId}`, "archive_ticket", comment === "" ? { target: ticketId } : { target: ticketId, comment });
+  },
+  release: (ticketId: string, comment: string): void => {
+    // Soltar o pedido travado (o M32, ADR-0103): o comentário é opcional e vai ao dev.
+    officeStep(`Soltar ${ticketId}`, "release_ticket", comment === "" ? { target: ticketId } : { target: ticketId, comment });
+  },
+  pause: (ticketId: string): void => {
+    officeStep(`Pausar ${ticketId}`, "pause_ticket", { target: ticketId });
   },
 };
 

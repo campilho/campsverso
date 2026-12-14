@@ -36,15 +36,28 @@ export interface Tab {
   readonly id: string;
   readonly label: string;
   readonly count: number;
+  /** Quantos destes estão travados (só na aba "Fazendo"). */
+  readonly stuck: number;
+}
+
+/** O pedido travado (o M32, ADR-0103) fica na aba "Fazendo", com a marca "travado" na ficha: com uma
+ * quinta aba, os nomes não cabiam (13/dez), como no arquivado de 6/dez. */
+const PARKED = "travado";
+const DOING = "fazendo";
+
+/** A aba de um pedido: o travado vai com os em andamento. */
+export function tabOf(state: string): string {
+  return state === PARKED ? DOING : state;
 }
 
 /** As abas, uma por coluna do quadro vivo, com quantos pedidos cada uma tem: as quatro da parede, sem
- * a do arquivado (6/dez). */
+ * a do arquivado (6/dez) e sem a do travado, que conta em "Fazendo" (13/dez). */
 export function tabsOf(tickets: readonly TicketView[]): Tab[] {
-  return COLUMNS.filter(([id]) => id !== ARCHIVED).map(([id, label]) => ({
+  return COLUMNS.filter(([id]) => id !== ARCHIVED && id !== PARKED).map(([id, label]) => ({
     id,
     label,
-    count: tickets.filter((t) => t.state === id).length,
+    count: tickets.filter((t) => tabOf(t.state) === id).length,
+    stuck: id === DOING ? tickets.filter((t) => t.state === PARKED).length : 0,
   }));
 }
 
@@ -144,14 +157,17 @@ export interface SquareCard {
   readonly sealTitle: string | undefined;
   /** O pedido voltou do gerente e ainda não foi aceito: "devolvido", em letra de mão vermelha. */
   readonly returned: boolean;
+  /** O pedido está travado (o M32): "travado", em letra de mão vermelha. */
+  readonly parked: boolean;
 }
 
 export function squareOf(ticket: TicketView, nameOfDev: (id: string) => string = (id) => id): SquareCard {
   const number = `#${String(ticket.number)}`;
-  const returned = ticket.comment !== undefined && ticket.state !== "aceito" && ticket.state !== "arquivado";
+  const parked = ticket.state === PARKED;
+  const returned = !parked && ticket.comment !== undefined && ticket.state !== "aceito" && ticket.state !== "arquivado";
   const dev = ticket.assignee ?? ticket.owner;
   const to = ticket.group !== undefined ? "para todos" : ticket.assignee === undefined ? undefined : `para ${nameOfDev(ticket.assignee)}`;
-  const parts = [`Pedido ${String(ticket.number)}: ${ticket.title}`, to, returned ? "devolvido" : undefined];
+  const parts = [`Pedido ${String(ticket.number)}: ${ticket.title}`, to, returned ? "devolvido" : undefined, parked ? "travado" : undefined];
   return {
     number,
     dev,
@@ -161,6 +177,7 @@ export function squareOf(ticket: TicketView, nameOfDev: (id: string) => string =
     seal: badgeOfPullRequest(ticket.pr),
     sealTitle: ticket.pr === undefined ? undefined : pullRequestLine(ticket.pr),
     returned,
+    parked,
   };
 }
 

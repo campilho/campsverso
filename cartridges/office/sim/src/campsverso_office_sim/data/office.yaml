@@ -163,11 +163,11 @@ labels:
   - event: campsverso.office.session.closed.v1
     text: "fechou a sessão {session} do pedido {number}: {ending}"
   - event: campsverso.office.ticket.stuck.v1
-    text: "o pedido {number} travou: {signal}"
+    text: "travou no pedido {number}: {signal}" # a tela põe o dev antes (o `dev` do fato)
   - event: campsverso.office.reflection.chosen.v1
     text: "refletiu sobre o pedido {number}: {choice}"
   - event: campsverso.office.ticket.parked.v1
-    text: "o pedido {number} foi para travado: {reason}"
+    text: "estacionou o pedido {number}: {reason}"
   - event: campsverso.office.ticket.released.v1
     text: "soltou o pedido {number}"
   - event: campsverso.office.session.pause_requested.v1

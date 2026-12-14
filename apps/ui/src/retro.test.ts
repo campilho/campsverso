@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { bannerOf, type Banner, type Notice } from "./banner.ts";
 import { articleOf, choicesOf, ofName, setLocale, theName } from "./locale.ts";
-import { summonsOf, type TicketView } from "./panels/office.ts";
+import { parkedLine, summonsOf, type TicketView } from "./panels/office.ts";
 import type { Step } from "./queue.ts";
 import { chipsOf, clockView, lightOf, robotLine, summonShort, versionLine } from "./retro/model.ts";
 import { overHead } from "./progress.ts";
@@ -233,6 +233,9 @@ describe("o quadro de cortiça (§3.4)", () => {
     model: undefined,
     assignee: undefined,
     group: undefined,
+    parked: undefined,
+    pausing: false,
+    next: undefined,
     ...extra,
   });
   const open = { number: 7, url: "https://github.com/campilho/campsverso/pull/7", state: "aberto", ci: "success" };
@@ -244,7 +247,7 @@ describe("o quadro de cortiça (§3.4)", () => {
     ticket(5, "a_fazer"),
   ];
 
-  it("conta os pedidos de cada aba, as quatro da parede; o arquivado não tem aba (6/dez)", () => {
+  it("conta os pedidos de cada aba, as quatro da parede; o arquivado não tem aba (6/dez), e o travado conta em Fazendo (o M32)", () => {
     expect(tabsOf(tickets).map((t) => [t.label, t.count])).toEqual([
       ["A fazer", 2],
       ["Fazendo", 1],
@@ -252,6 +255,13 @@ describe("o quadro de cortiça (§3.4)", () => {
       ["Aceito", 1],
     ]);
     expect(tabsOf([...tickets, ticket(6, "arquivado")]).map((t) => t.label)).toEqual(["A fazer", "Fazendo", "Entregue", "Aceito"]);
+    const parked = tabsOf([...tickets, ticket(7, "travado")]).find((t) => t.id === "fazendo");
+    expect(parked).toEqual({ id: "fazendo", label: "Fazendo", count: 2, stuck: 1 });
+    expect(squareOf(ticket(7, "travado", { comment: "Siga." }))).toMatchObject({ parked: true, returned: false, label: "Pedido 7: Pedido 7, travado" });
+    expect(stateLabel("travado")).toBe("TRAVADO");
+    expect(parkedLine({ why: "estacionar", reason: "Depende de rede." })).toBe("Travado: o dev estacionou. Depende de rede.");
+    expect(parkedLine({ why: "pausa", reason: "O gerente pausou o pedido." })).toBe("Travado: o gerente pausou.");
+    expect(parkedLine({ why: "novo", reason: "" })).toBe("Travado: novo.");
     expect(tabsOf([]).every((t) => t.count === 0)).toBe(true);
   });
 
@@ -330,6 +340,9 @@ describe("a ficha quadrada e a ficha aberta (briefing-tela-2.md, §7; ADR-0092)"
     model: undefined,
     assignee: undefined,
     group: undefined,
+    parked: undefined,
+    pausing: false,
+    next: undefined,
   };
   const open = { number: 11, url: "https://github.com/campilho/campsverso/pull/11", state: "aberto", ci: "success" };
 
@@ -343,6 +356,7 @@ describe("a ficha quadrada e a ficha aberta (briefing-tela-2.md, §7; ADR-0092)"
       seal: undefined,
       sealTitle: undefined,
       returned: false,
+      parked: false,
     });
     // Fazendo, com o rosto do dono.
     expect(squareOf({ ...base, state: "fazendo", owner: "tiago" }).owner).toBe("tiago");

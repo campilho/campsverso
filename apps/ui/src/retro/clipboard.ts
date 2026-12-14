@@ -15,7 +15,7 @@ import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 import type { ArtManifest } from "../art/manifest.ts";
 import { el } from "../dom.ts";
 import { choiceName, choicesOf } from "../locale.ts";
-import { ACCEPTANCE_MAX, COMMENT_MAX, DESCRIPTION_MAX, PR_URL, TITLE_MAX, ticketsOf, type NewTicket, type PullRequestView, type System, type TicketView } from "../panels/office.ts";
+import { ACCEPTANCE_MAX, COMMENT_MAX, DESCRIPTION_MAX, PR_URL, TITLE_MAX, parkedLine, ticketsOf, type NewTicket, type PullRequestView, type System, type TicketView } from "../panels/office.ts";
 import { sealOf } from "./board.ts";
 import type { FaceCache } from "./faces.ts";
 import {
@@ -39,6 +39,10 @@ export interface ClipboardActions {
   giveBack(ticketId: string, comment: string, system?: System): void;
   /** Arquivar (a emenda da ADR-0093 de 28/nov): o motivo é opcional. */
   archive(ticketId: string, comment: string): void;
+  /** Soltar o pedido travado (o M32, ADR-0103): o comentário, opcional, vai ao dev. */
+  release(ticketId: string, comment: string): void;
+  /** Pausar a sessão do pedido em andamento: o dev para no próximo passo, e o pedido estaciona. */
+  pause(ticketId: string): void;
   patch(heading: string, ref: string): void;
 }
 
@@ -591,6 +595,13 @@ export class Clipboard {
       const word = ticket.state === "arquivado" ? "Arquivado" : "Devolvido";
       paper.push(el("p", { className: "retro-hand retro-returned" }, `${word}: ${ticket.comment}`));
     }
+    // O pedido travado (o M32, ADR-0103): por que estacionou e, da nota, o próximo passo.
+    if (ticket.parked !== undefined) {
+      paper.push(el("p", { className: "retro-hand retro-returned retro-parked" }, parkedLine(ticket.parked)));
+      if (ticket.next !== undefined) {
+        paper.push(el("div", { className: "retro-field" }, label("Próximo passo", undefined, "da nota de passagem"), text(ticket.next, "retro-lined")));
+      }
+    }
     // O PR e o patch num recorte grampeado no papel.
     const staple = this.staple(ticket, number, ctx.art);
     if (staple !== undefined) {
@@ -605,7 +616,7 @@ export class Clipboard {
       this.actions.archive(ticket.id, this.comment.value.trim());
       this.close();
     });
-    if (ctx.manager && (ticket.state === "entregue" || ticket.state === "a_fazer" || ticket.state === "fazendo") && underway) {
+    if (ctx.manager && (ticket.state === "entregue" || ticket.state === "a_fazer" || ticket.state === "fazendo" || ticket.state === "travado") && underway) {
       bar.push(el("span", { className: "retro-clip-note" }, "O gerente está indo ao quadro."));
     } else if (ctx.manager && (ticket.state === "a_fazer" || ticket.state === "fazendo")) {
       paper.push(
@@ -618,9 +629,37 @@ export class Clipboard {
       );
       bar.push(archive);
       // O cancelar (ADR-0103, decisão 14): em andamento, o dev para no próximo passo e não entrega.
-      if (ticket.state === "fazendo") {
-        bar.push(el("span", { className: "retro-clip-note" }, "O dev para no próximo passo e não entrega."));
+      // A pausa (o M32): ele para no próximo passo, escreve a nota, e o pedido vai para Travado.
+      if (ticket.state === "fazendo" && ticket.pausing) {
+        bar.push(el("span", { className: "retro-clip-note" }, "Pausa pedida: o pedido vai para Travado quando a sessão fechar."));
+      } else if (ticket.state === "fazendo") {
+        const pause = el("button", { className: "retro-button retro-pause" }, "Pausar a sessão");
+        pause.type = "button";
+        pause.title = "O dev para no próximo passo, com a nota, e o pedido vai para Travado";
+        pause.addEventListener("click", () => {
+          this.actions.pause(ticket.id);
+          this.close();
+        });
+        bar.push(pause, el("span", { className: "retro-clip-note" }, "Arquivar: o dev para e não entrega."));
       }
+    } else if (ctx.manager && ticket.state === "travado") {
+      // Soltar (o M32): o pedido volta a "A fazer", e a conta das sessões recomeça; o texto do campo
+      // vai ao dev. Arquivar o tira do quadro, com o mesmo texto como motivo.
+      paper.push(
+        el(
+          "div",
+          { className: "retro-field retro-giveback" },
+          el("div", { className: "retro-field-top" }, label("O que mudar", "retro-missing-label", "opcional: vai ao dev ao soltar; ou o motivo, para arquivar"), this.commentCounter),
+          this.comment,
+        ),
+      );
+      const release = el("button", { className: "retro-take retro-put retro-release" }, "Soltar");
+      release.type = "button";
+      release.addEventListener("click", () => {
+        this.actions.release(ticket.id, this.comment.value.trim());
+        this.close();
+      });
+      bar.push(archive, release);
     } else if (ctx.manager && ticket.state === "entregue") {
       // A devolução maior (ADR-0092): o "O que falta" no papel, do tamanho do pedido. A volta pode
       // trocar quem programa (ADR-0093, decisão 12): sem escolha, o sistema de antes.

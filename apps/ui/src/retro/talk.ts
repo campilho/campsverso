@@ -19,7 +19,8 @@ const TESTS = /pytest|\btests?\b/i;
 // Os fatos que viram uma linha do sistema na conversa: o quadro, o PR, a convocação e os robôs.
 // Os fatos do quadro, da convocação, da luz e da mão levantada (o M29), em qualquer versão: o
 // `ticket.returned.v2` (ADR-0092) entra como o v1 dos dias antigos.
-const SYSTEM = /^campsverso\.office\.(ticket|staff|light|hand|visit)\.[a-z_]+\.v\d+$/;
+// A reflexão e a pausa pedida (o M32) também; a sessão aberta e fechada, não: seriam muitas linhas.
+const SYSTEM = /^campsverso\.office\.((ticket|staff|light|hand|visit|reflection)\.[a-z_]+|session\.pause_requested)\.v\d+$/;
 const LIGHT = "campsverso.office.light.switched.v1";
 // A mão levantada: quem levantou é o dev do fato, e não um `by`.
 const HAND = /^campsverso\.office\.hand\.[a-z_]+\.v\d+$/;
@@ -391,7 +392,7 @@ export function linesOf(
         // A luz que o temporizador do prédio acende ou apaga não tem quem (ADR-0088); a mão vencida
         // também não, e a frase começa por ela: "A mão do pedido 2 venceu".
         const ended = event.type === VISIT_CLOSED && data.reason !== "fechado";
-        const who = ended ? undefined : (data.by ?? data.author);
+        const who = ended ? undefined : (data.by ?? data.author ?? data.dev);
         const actor = nameOf(state, who) ?? (event.type === LIGHT ? "O temporizador" : undefined);
         const alone = HAND.test(event.type) || ended ? text.charAt(0).toUpperCase() + text.slice(1) : text;
         lines.push({ kind: "system", id: event.id, text: actor === undefined ? alone : `${actor} ${text}`, time });

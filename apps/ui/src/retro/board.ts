@@ -10,7 +10,7 @@ import { el } from "../dom.ts";
 import { choicesOf } from "../locale.ts";
 import type { TicketView } from "../panels/office.ts";
 import type { FaceCache } from "./faces.ts";
-import { boardSummary, nextTab, pinOf, squareOf, tabsOf, type Ghost } from "./tickets.ts";
+import { boardSummary, nextTab, pinOf, squareOf, tabOf, tabsOf, type Ghost } from "./tickets.ts";
 
 export interface BoardInput {
   readonly state: ObserverState;
@@ -86,7 +86,7 @@ export class RetroBoard {
     this.shown = key;
     this.summary.textContent = boardSummary(input.tickets);
     this.renderTabs(input.tickets);
-    const mine = input.tickets.filter((ticket) => ticket.state === this.active).reverse(); // a mais nova em cima
+    const mine = input.tickets.filter((ticket) => tabOf(ticket.state) === this.active).reverse(); // a mais nova em cima
     const ghosts = this.active === "a_fazer" ? input.ghosts.map((ghost) => this.ghost(ghost)) : [];
     const cards = mine.map((ticket) => this.card(ticket));
     this.cards.replaceChildren(...ghosts, ...cards);
@@ -100,12 +100,14 @@ export class RetroBoard {
     const focused = this.tablist.contains(document.activeElement);
     const buttons = tabs.map((tab, index) => {
       const selected = tab.id === this.active;
-      const node = el("button", { className: "retro-tab" }, el("span", {}, tab.label), el("span", { className: "retro-tab-count" }, String(tab.count)));
+      const count = el("span", { className: `retro-tab-count${tab.stuck > 0 ? " stuck" : ""}` }, String(tab.count));
+      const node = el("button", { className: "retro-tab" }, el("span", {}, tab.label), count);
       node.type = "button";
       node.title = tab.label; // o nome inteiro, quando a aba estreita o corta
       node.id = `retro-tab-${tab.id}`;
       node.setAttribute("role", "tab");
-      node.setAttribute("aria-label", `${tab.label}, ${String(tab.count)} ${tab.count === 1 ? "pedido" : "pedidos"}`);
+      const stuck = tab.stuck === 0 ? "" : `, ${String(tab.stuck)} ${tab.stuck === 1 ? "travado" : "travados"}`;
+      node.setAttribute("aria-label", `${tab.label}, ${String(tab.count)} ${tab.count === 1 ? "pedido" : "pedidos"}${stuck}`);
       node.setAttribute("aria-selected", selected ? "true" : "false");
       node.setAttribute("aria-controls", this.panel.id);
       node.tabIndex = selected ? 0 : -1;
@@ -158,6 +160,9 @@ export class RetroBoard {
     }
     if (square.returned) {
       icons.push(el("span", { className: "retro-hand retro-ficha-returned" }, "devolvido"));
+    }
+    if (square.parked) {
+      icons.push(el("span", { className: "retro-hand retro-ficha-returned retro-ficha-parked" }, "travado"));
     }
     const open = el(
       "button",

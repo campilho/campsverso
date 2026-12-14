@@ -597,6 +597,10 @@ aside.office .entregue .ticket {
   border-left-color: #7bd88f;
 }
 
+aside.office .travado .ticket {
+  border-left-color: var(--bad);
+}
+
 aside.office .aceito .ticket,
 aside.office .arquivado .ticket {
   opacity: 0.6;

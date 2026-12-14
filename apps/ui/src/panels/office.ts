@@ -119,6 +119,40 @@ export interface TicketView {
   readonly assignee: string | undefined;
   /** O grupo de um "para todos": as fichas do mesmo pedido, uma por dev. */
   readonly group: string | undefined;
+  /** O pedido travado (o M32, ADR-0103): por que estacionou e o motivo, que o gerente lê. */
+  readonly parked: ParkedView | undefined;
+  /** O gerente pediu a pausa, e a sessão aberta ainda não fechou. */
+  readonly pausing: boolean;
+  /** A nota de passagem da última sessão: o próximo passo, que a próxima sessão lê. */
+  readonly next: string | undefined;
+}
+
+/** Por que o pedido estacionou: a saída do dev, o máximo do pedido ou a pausa do gerente. */
+export interface ParkedView {
+  readonly why: string;
+  readonly reason: string;
+}
+
+const PARKED_WHY: Readonly<Record<string, string>> = {
+  estacionar: "o dev estacionou",
+  devolver: "o dev devolveu: não dá como está escrito",
+  reflexoes: "travou de novo depois de três reflexões",
+  sessoes: "chegou ao máximo de sessões",
+  falhas: "falhou demais",
+  pausa: "o gerente pausou",
+};
+
+/** "Travado: o dev estacionou. Depende de rede." Na pausa, o motivo só repete o porquê. */
+export function parkedLine(parked: ParkedView): string {
+  const why = PARKED_WHY[parked.why] ?? parked.why;
+  return parked.reason === "" || parked.why === "pausa" ? `Travado: ${why}.` : `Travado: ${why}. ${parked.reason}`;
+}
+
+function parkedOf(a: Readonly<Record<string, unknown>>): ParkedView | undefined {
+  if (a.estado !== "travado") {
+    return undefined;
+  }
+  return { why: text(a.travado_por), reason: text(a.motivo_trava) };
 }
 
 export interface PullRequestView {
@@ -153,6 +187,8 @@ export function pullRequestLine(pr: PullRequestView): string {
 export const COLUMNS: readonly (readonly [string, string])[] = [
   ["a_fazer", "A fazer"],
   ["fazendo", "Fazendo"],
+  // O pedido travado (o M32, ADR-0103): fora do dev, à espera do gerente soltar ou arquivar.
+  ["travado", "Travado"],
   ["entregue", "Entregue"],
   ["aceito", "Aceito"],
   // O pedido arquivado pelo gerente (a emenda da ADR-0093 de 28/nov): fora do quadro vivo.
@@ -208,6 +244,9 @@ export function ticketsOf(state: ObserverState): TicketView[] {
       model: typeof a.modelo === "string" && a.modelo !== "" ? a.modelo : undefined,
       assignee: typeof a.para === "string" && a.para !== "" ? a.para : undefined,
       group: typeof a.grupo === "string" && a.grupo !== "" ? a.grupo : undefined,
+      parked: parkedOf(a),
+      pausing: a.pausa_pedida === true,
+      next: typeof a.nota_proximo === "string" && a.nota_proximo !== "" ? a.nota_proximo : undefined,
     });
   }
   return found.sort((a, b) => a.number - b.number);
@@ -238,6 +277,10 @@ export interface OfficeActions {
   giveBack(ticketId: string, comment: string, system?: System): void;
   /** Arquivar (a emenda da ADR-0093 de 28/nov): o motivo é opcional, e vazio não vai. */
   archive(ticketId: string, comment: string): void;
+  /** Soltar o pedido travado (o M32): ele volta a "A fazer", com o comentário, se houver. */
+  release(ticketId: string, comment: string): void;
+  /** Pausar a sessão do pedido em andamento: o dev para no próximo passo, e o pedido estaciona. */
+  pause(ticketId: string): void;
   speak(text: string): void;
   leave(): void;
   summon(devId: string): void;
@@ -387,6 +430,8 @@ export class OfficePanel {
       ...(ticket.acceptance === "" ? [] : [el("p", { className: "acceptance" }, `Pronto quando: ${ticket.acceptance}`)]),
       ...(owner === "" ? [] : [el("p", { className: "hint" }, `com ${owner}`)]),
       ...(ticket.comment === undefined ? [] : [el("p", { className: "comment" }, `${ticket.state === "arquivado" ? "Arquivado" : "Devolvido"}: ${ticket.comment}`)]),
+      ...(ticket.parked === undefined ? [] : [el("p", { className: "comment parked" }, parkedLine(ticket.parked))]),
+      ...(ticket.next === undefined || ticket.state !== "travado" ? [] : [el("p", { className: "hint" }, `Próximo passo, na nota: ${ticket.next}`)]),
     );
     const pr = ticket.pr;
     if (pr !== undefined) {
@@ -434,7 +479,30 @@ export class OfficePanel {
       why.placeholder = ticket.state === "fazendo" ? "Por que cancelar (opcional): o dev para" : "Por que arquivar (opcional)";
       why.maxLength = COMMENT_MAX;
       why.addEventListener("keydown", (event) => { event.stopPropagation(); });
-      details.append(el("div", { className: "row" }, why, button("Arquivar", () => { this.actions.archive(ticket.id, why.value.trim()); })));
+      const pause =
+        ticket.state !== "fazendo"
+          ? []
+          : ticket.pausing
+            ? [el("span", { className: "hint" }, "Pausa pedida: o pedido vai para Travado quando a sessão fechar.")]
+            : [button("Pausar a sessão", () => { this.actions.pause(ticket.id); })];
+      details.append(el("div", { className: "row" }, why, button("Arquivar", () => { this.actions.archive(ticket.id, why.value.trim()); }), ...pause));
+    } else if (manager && ticket.state === "travado" && !underway) {
+      // Soltar (o M32): o pedido volta a "A fazer", e a conta das sessões recomeça; o comentário
+      // vai ao dev. Arquivar o tira do quadro.
+      const say = el("input");
+      say.placeholder = "O que mudar (opcional): vai ao dev, ou o motivo de arquivar";
+      say.maxLength = COMMENT_MAX;
+      say.addEventListener("keydown", (event) => { event.stopPropagation(); });
+      details.open = true;
+      details.append(
+        el(
+          "div",
+          { className: "row" },
+          say,
+          button("Soltar", () => { this.actions.release(ticket.id, say.value.trim()); }),
+          button("Arquivar", () => { this.actions.archive(ticket.id, say.value.trim()); }),
+        ),
+      );
     }
     return details;
   }

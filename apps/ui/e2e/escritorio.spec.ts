@@ -415,6 +415,41 @@ test("arquivar: o pedido a fazer sai do quadro, que fica com as quatro abas da p
   await expect(board.getByRole("tab", { name: /^Arquivado/ })).toHaveCount(0);
 });
 
+test("pausar e soltar: o pedido em andamento fica travado, e o soltar o põe em A fazer (o M32, ADR-0103)", async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.goto("/?assumir=1");
+  const board = page.locator(".retro-board");
+  await expect(page.getByRole("button", { name: "Soltar o gerente" })).toBeEnabled({ timeout: 45_000 });
+  const understood = page.getByRole("button", { name: "Entendi" });
+  if (await understood.isVisible()) {
+    await understood.click();
+  }
+  await page.getByRole("button", { name: "72×", exact: true }).click();
+  // O pedido que o dev está fazendo: sem sessão aberta (o dev-script), a pausa o estaciona na hora.
+  const doing = board.getByRole("tab", { name: /^Fazendo, [1-9]/ });
+  await expect(doing).toBeVisible({ timeout: 60_000 });
+  await doing.click();
+  await board.locator(".retro-cards").getByRole("button").first().click();
+  const card = page.getByRole("dialog", { name: /^Pedido #\d+$/ });
+  const title = (await card.getByRole("heading").first().textContent()) ?? "";
+  await card.getByRole("button", { name: "Pausar a sessão" }).click();
+  await expect(card).toBeHidden();
+  const talk = page.locator(".retro-talk").getByRole("log");
+  await expect(talk).toContainText("pediu a pausa do pedido", { timeout: 30_000 });
+  await expect(talk).toContainText("estacionou o pedido", { timeout: 30_000 });
+  // O travado fica na aba "Fazendo", com a marca na ficha e o contador em vermelho (13/dez).
+  await expect(board.getByRole("tab", { name: /^Fazendo, [1-9]\d* pedidos?, 1 travado$/ })).toBeVisible({ timeout: 30_000 });
+  await board.getByRole("button", { name: /, travado$/ }).click();
+  const stuck = page.getByRole("dialog", { name: title });
+  await expect(stuck).toContainText("Travado: o gerente pausou.");
+  await stuck.getByRole("textbox", { name: /O que mudar/ }).fill("Siga pelo teste menor.");
+  await page.screenshot({ path: `${SHOTS}/escritorio-travado.png` });
+  await stuck.getByRole("button", { name: "Soltar" }).click();
+  await expect(stuck).toBeHidden();
+  await expect(talk).toContainText("soltou o pedido", { timeout: 30_000 });
+  await expect(board.getByRole("button", { name: /, travado$/ })).toHaveCount(0, { timeout: 30_000 });
+});
+
 test("sem uso, a tela avisa e solta o gerente, e um toque o segura (o M32, ADR-0103)", async ({ page }) => {
   // A tela bloqueada com a aba aberta: o relógio da página corre, e ninguém mexe nela. O
   // `page.clock` adianta os 10 minutos do escritório (gateway.release.idle_minutes).

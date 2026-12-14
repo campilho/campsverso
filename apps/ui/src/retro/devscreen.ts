@@ -43,6 +43,7 @@ const STATE_WORDS: Readonly<Record<string, string>> = {
   aceito: "aceito",
   a_fazer: "de volta em A fazer",
   arquivado: "arquivado",
+  travado: "travado",
 };
 
 function money(value: number): string {
