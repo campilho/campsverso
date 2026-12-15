@@ -54,7 +54,7 @@ O registro de cada sessão de trabalho: o que foi feito, o que deu errado, as de
 | [12/dez/2026](2026-12-12.md) | os avisos do GitHub ligados e os dois achados do CodeQL consertados; a janela do M31 sozinho, numa tarde: as ferramentas, os nove avisos do npm, o que roda e as mãos, com a imagem nova e a prova paga (US$ 0,64); o pytest-asyncio 1.5 que derrubou a fita e o contrato do `llm.call.failed` que não aceitava o pedido; à tarde e à noite, o "Para todos" do robô `dependencias`: duas rodadas, o #14 do Kenji mesclado e o #15 da Lívia com falsos positivos, a pergunta que esperou o gerente ser solto |
 | [13/dez/2026](2026-12-13.md) | o fechamento do M31 (ADR-0102): o `make dependencias` com o robô, a primeira triagem completa vazia, a prova da instalação pendente e o M31 por uns US$ 6,99 de API; o M32 das partes 1 a 5 no mesmo dia, com o push à noite |
 | [14/dez/2026](2026-12-14.md) | o escritório vivo como serviço do `launchd`, o passo 21 do M32; o plano do M33 aprovado (ADR-0104) e a parte 1, as pessoas e a sessão |
-| [15/dez/2026](2026-12-15.md) | o M33, a parte 2: os papéis no servidor, o convidado que só assiste, o comando em nome da pessoa e um assento por vez no kernel (o `take` e o `seat_taken`) |
+| [15/dez/2026](2026-12-15.md) | o M33, as partes 2 e 3: os papéis no servidor, o convidado que só assiste, o comando em nome da pessoa e um assento por vez no kernel (o `take` e o `seat_taken`); o `make certificado`, a rede de casa só por HTTPS e o toque longo |
 
 ## A v0.1 em números
 
