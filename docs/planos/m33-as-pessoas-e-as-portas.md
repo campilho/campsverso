@@ -1,6 +1,6 @@
 # M33 — As pessoas e as portas
 
-**Rascunho de 14/dez/2026, à espera da aprovação do usuário.** Nada do código começa antes dela.
+**Aprovado pelo usuário em 14/dez/2026,** com as sete decisões como recomendadas (ADR-0104).
 
 **Em uma frase:** o escritório passa a saber quem está na tela. Cada pessoa entra com a senha dela e um papel, e o papel decide, no servidor, o que ela vê e o que ela pode fazer. O gerente tem um assento, de uma pessoa por vez. A rede de casa abre o escritório ao tablet e ao celular, só com o login e com HTTPS.
 
