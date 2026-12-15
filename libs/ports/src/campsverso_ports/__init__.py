@@ -48,6 +48,15 @@ from campsverso_ports.hands import (
     handoff,
     note_of,
 )
+from campsverso_ports.identity import (
+    LOGIN,
+    NAME_MAX,
+    PASSWORD_MIN,
+    ROLES,
+    IdentityPort,
+    Person,
+    Role,
+)
 from campsverso_ports.ids import IdGenerator
 from campsverso_ports.memory import (
     Belief,
@@ -133,9 +142,13 @@ __all__ = [
     "HAND_OPTION_MAX",
     "HAND_TEXT_MAX",
     "HARNESSES",
+    "LOGIN",
+    "NAME_MAX",
+    "PASSWORD_MIN",
     "PHONE_DATA_MAX",
     "PHONE_TEXT_MAX",
     "RETRYABLE_ERRORS",
+    "ROLES",
     "TOOLS",
     "BatchHandler",
     "Belief",
@@ -177,6 +190,7 @@ __all__ = [
     "HandsStep",
     "HandsWorld",
     "IdGenerator",
+    "IdentityPort",
     "InputKind",
     "InputRow",
     "Meal",
@@ -196,6 +210,7 @@ __all__ = [
     "Patch",
     "PatchSummary",
     "PermissionDeniedError",
+    "Person",
     "PhoneButton",
     "PhoneCheck",
     "PhoneError",
@@ -212,6 +227,7 @@ __all__ = [
     "RealtimeGateway",
     "Reflection",
     "Robot",
+    "Role",
     "RuleConfig",
     "SnapshotRef",
     "SourceKind",

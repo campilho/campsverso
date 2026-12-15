@@ -587,6 +587,9 @@ ignore_imports = [
   "campsverso_supervisor.receita -> campsverso_adapters.settings",
   # O make conferir (ADR-0102) é uma linha de comando: lê a configuração como a receita.
   "campsverso_supervisor.conferir -> campsverso_adapters.settings",
+  # O make pessoa (o M33, ADR-0104) é uma linha de comando que escreve o arquivo das pessoas.
+  "campsverso_gateway.pessoa -> campsverso_adapters",
+  "campsverso_gateway.pessoa -> campsverso_adapters.identity_file",
   "campsverso_phone.main -> campsverso_adapters",
   "campsverso_phone.main -> campsverso_adapters.**",
 ]

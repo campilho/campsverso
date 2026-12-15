@@ -42,7 +42,7 @@ NATS_ROLES := KERNEL ARCHIVER PERCEPTION CONTROLLER GATEWAY OPERATOR BUDGET MIND
 .PHONY: help setup contracts check check-rapido lint fmt types test arch contracts-check compat escritorio aplicar mundo-novo \
         up stop run ui ui-build sandbox jogar escritorio-aqui soak replay metrics travas ui-e2e mapa-visual mapa-variantes arte-escritorio sessoes tools secrets fita corrida \
         arena arena-report arena-humano assistir juiz conformidade maos maos-relatorio revisar revisor-calibrar \
-        tools-maos ensaio-maos computador-imagem dependencias conferir
+        tools-maos ensaio-maos computador-imagem dependencias conferir pessoa
 
 help: ## lista os alvos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-16s %s\n", $$1, $$2}'
@@ -236,6 +236,9 @@ medida: ## a medida do escritório (o M32, ADR-0103), a partir do arquivo e do d
 
 conferir: ## o que a instalação tem e o que falta, nos quatro níveis do README (ADR-0102): sem rede, sem modelo e sem escrever nada; das chaves, só o nome; NIVEL=2 falha se faltar algo até o nível 2; MUNDO_VIVO= escolhe o mundo do nível 4 (padrão: office-campsverso-04)
 	$(PY) python -m campsverso_supervisor.conferir --nivel $(or $(NIVEL),1) $(if $(MUNDO_VIVO),--mundo $(MUNDO_VIVO),)
+
+pessoa: ## as pessoas que entram no escritório (o M33, ADR-0104), em privado/pessoas.json (fora do git, 600): sem QUEM, a lista; QUEM=ana PAPEL=player cria e pede a senha duas vezes no terminal (12 caracteres ou mais; nunca por argumento); TROCAR=1 troca a senha; PAPEL= e NOME= mudam; SAIR=1 derruba as sessões abertas; ENSINA=sim|nao; REMOVER=1 tira; PESSOAS= escolhe o arquivo; os papéis: owner, operator, player e guest
+	@$(PY) python -m campsverso_gateway.pessoa $(QUEM) --arquivo $(or $(PESSOAS),privado/pessoas.json) $(if $(PAPEL),--papel $(PAPEL),) $(if $(NOME),--nome "$(NOME)",) $(if $(TROCAR),--trocar,) $(if $(SAIR),--sair,) $(if $(ENSINA),--ensina $(ENSINA),) $(if $(REMOVER),--remover,)
 
 dependencias: ## o fixado, o publicado e os avisos (ADR-0102): consulta o PyPI, o npm, o GitHub, o endoflife.date e a OSV, sem modelo, grava data/dependencias/<dia>.json e passa ao robô; ESTRITO=1 falha com aviso alto ou crítico sem triagem
 	@arquivo=data/dependencias/$$(date +%F).json; \
