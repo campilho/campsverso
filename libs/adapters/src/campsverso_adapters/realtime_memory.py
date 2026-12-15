@@ -3,7 +3,8 @@
 import asyncio
 from collections.abc import AsyncIterator
 
-from campsverso_ports import ConnectionClosedError, ConnectionHandler, Message, View
+from campsverso_adapters.access import LOCAL_OWNER
+from campsverso_ports import ConnectionClosedError, ConnectionHandler, Message, Person, View
 
 _CLOSED: Message = {}
 
@@ -11,9 +12,10 @@ _CLOSED: Message = {}
 class MemoryClient:
     """O lado da UI num teste: manda mensagens e espera as do gateway."""
 
-    def __init__(self, view: View, run: str | None = None) -> None:
+    def __init__(self, view: View, run: str | None = None, person: Person = LOCAL_OWNER) -> None:
         self.view: View = view
         self.run = run  # a corrida pedida no modo de assistir (ADR-0068)
+        self.person = person  # quem está na tela (o M33, ADR-0104)
         self.inbox: asyncio.Queue[Message] = asyncio.Queue()  # do gateway para a UI
         self.outbox: asyncio.Queue[Message | None] = asyncio.Queue()  # da UI para o gateway
         self.closed = False
@@ -48,6 +50,10 @@ class _MemoryConnection:
     def run(self) -> str | None:
         return self._client.run
 
+    @property
+    def person(self) -> Person:
+        return self._client.person
+
     async def send(self, message: Message) -> None:
         if self._client.closed:
             raise ConnectionClosedError
@@ -78,10 +84,12 @@ class MemoryRealtime:
         for task in self._tasks:
             task.cancel()
 
-    async def connect(self, view: View = "player", run_name: str | None = None) -> MemoryClient:
+    async def connect(
+        self, view: View = "player", run_name: str | None = None, person: Person = LOCAL_OWNER
+    ) -> MemoryClient:
         await self._ready.wait()
         assert self._handler is not None
-        client = MemoryClient(view, run_name)
+        client = MemoryClient(view, run_name, person)
         connection = _MemoryConnection(client)
         handler = self._handler
 

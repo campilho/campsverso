@@ -7,6 +7,8 @@ A porta só transporta mensagens JSON já decodificadas. O que cada mensagem sig
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from typing import Any, Literal, Protocol
 
+from campsverso_ports.identity import Person
+
 type View = Literal["player", "operator"]
 type Message = Mapping[str, Any]
 
@@ -24,6 +26,12 @@ class RealtimeConnection(Protocol):
     @property
     def run(self) -> str | None:
         """A corrida pedida no modo de assistir (`/ws?run=<nome>`; ADR-0068), ou None."""
+        ...
+
+    @property
+    def person(self) -> Person:
+        """Quem está na tela, pela sessão conferida ao abrir (o M33, ADR-0104); sem login, o
+        proprietário local."""
         ...
 
     async def send(self, message: Message) -> None:

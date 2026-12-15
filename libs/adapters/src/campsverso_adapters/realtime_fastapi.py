@@ -9,26 +9,40 @@
 - `/content/entregas/<mundo>/<pedido>/<carimbo>.patch` e `.json`: o patch que o dev entregou da
   oficina e o resumo dele (ADR-0080), para o gerente ver antes de aceitar. Só leitura, e só esses.
 - `/`: a UI compilada, quando há uma pasta para ela (fora do modo de desenvolvimento).
+- `/entrar` e `/sair`: a entrada com o login e a senha, e a saída (o M33, ADR-0104).
 
-Só escuta no endereço dado (127.0.0.1 na v0.1): não há login. Escutar só na própria máquina não
+Só escuta no endereço dado (127.0.0.1, fora da rede de casa). Escutar só na própria máquina não
 basta contra o navegador: uma página de qualquer site pode abrir um WebSocket para 127.0.0.1. Por
 isso o `/ws` confere a origem, e só aceita a tela servida por esta máquina.
+
+**Com o login ligado** (o M33), tudo pede a sessão, menos a entrada, a saída, o `/health` do
+supervisor e o `/aviso` e o `/alerta`, que já só atendem a própria máquina. Sem a sessão, a página
+vai à entrada, o resto recebe 401, e o WebSocket fecha antes de abrir.
 """
 
 import contextlib
+import html
 import json
 import re
-from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, cast
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from campsverso_ports import ConnectionClosedError, ConnectionHandler, Message, View
+from campsverso_adapters.access import COOKIE, Access
+from campsverso_ports import (
+    ConnectionClosedError,
+    ConnectionHandler,
+    Message,
+    Person,
+    Telemetry,
+    View,
+)
 
 VIEWS: tuple[View, ...] = ("player", "operator")
 POLICY_VIOLATION = 1008  # código WebSocket para pedido fora das regras
@@ -36,6 +50,66 @@ LOOPBACK = frozenset({"localhost", "127.0.0.1", "::1"})  # os nomes desta máqui
 LANGUAGE_FILE = re.compile(r"[a-z]{2}(-[A-Z]{2})?\.json")  # pt-BR.json, en.json
 # O que o depósito de entregas mostra (ADR-0080): o patch, em texto, e o resumo dele.
 DELIVERY_TYPES = {".patch": "text/plain; charset=utf-8", ".json": "application/json"}
+
+
+# Sem a sessão, só estes atendem (o M33): a entrada, a saída e os do supervisor.
+OPEN_PATHS = frozenset({"/entrar", "/sair", "/health", "/aviso", "/alerta"})
+FORM_MAX = 4096  # bytes do formulário da entrada
+
+
+def safe_next(target: str | None) -> str:
+    """Para onde voltar depois de entrar: só um caminho desta máquina, nunca outro site."""
+    if not target or not target.startswith("/") or target.startswith("//") or "\\" in target:
+        return "/"
+    return target
+
+
+def same_site(origin: str | None, host: str | None) -> bool:
+    """O formulário veio de uma página deste gateway? Sem `Origin`, não é um navegador."""
+    if origin is None:
+        return True
+    try:
+        return urlsplit(origin).netloc == (host or "")
+    except ValueError:
+        return False
+
+
+def entry_page(next_path: str, message: str = "", login: str = "") -> str:
+    """A página de entrada, fora do Phaser: só o login e a senha."""
+    warning = f'<p class="erro" role="alert">{html.escape(message)}</p>' if message else ""
+    return f"""<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campsverso — entrar</title>
+<style>
+  body {{ margin: 0; min-height: 100vh; display: grid; place-items: center;
+         background: #10141a; color: #d8e6d0; font: 16px/1.4 system-ui, sans-serif; }}
+  form {{ width: min(20rem, 90vw); display: grid; gap: .75rem; padding: 1.5rem;
+         border: 1px solid #2e3a2a; border-radius: .5rem; background: #161c22; }}
+  h1 {{ margin: 0 0 .5rem; font-size: 1.25rem; color: #7fd36b; }}
+  label {{ display: grid; gap: .25rem; font-size: .9rem; }}
+  input {{ font: inherit; padding: .5rem; border-radius: .25rem; border: 1px solid #3a4636;
+          background: #0c1014; color: inherit; }}
+  button {{ font: inherit; padding: .6rem; border: 0; border-radius: .25rem;
+           background: #3f7d33; color: #fff; cursor: pointer; }}
+  .erro {{ margin: 0; color: #ffb4a8; font-size: .9rem; }}
+</style>
+</head>
+<body>
+<form method="post" action="/entrar">
+  <h1>Campsverso</h1>
+  {warning}
+  <label>Login <input name="login" autocomplete="username" autocapitalize="none"
+    value="{html.escape(login)}" required autofocus></label>
+  <label>Senha <input name="senha" type="password" autocomplete="current-password" required></label>
+  <input type="hidden" name="next" value="{html.escape(next_path)}">
+  <button type="submit">Entrar</button>
+</form>
+</body>
+</html>
+"""
 
 
 # Os mapas e a arte mudam com o repositório (as margens da água do ADR-0070 ficaram pretas numa
@@ -61,10 +135,17 @@ def local_origin(origin: str | None, host: str) -> bool:
 
 
 class _WsConnection:
-    def __init__(self, websocket: WebSocket, view: View, run: str | None = None) -> None:
+    def __init__(
+        self, websocket: WebSocket, view: View, person: Person, run: str | None = None
+    ) -> None:
         self._ws = websocket
         self._view: View = view
+        self._person = person
         self._run = run
+
+    @property
+    def person(self) -> Person:
+        return self._person
 
     @property
     def view(self) -> View:
@@ -110,8 +191,14 @@ class FastApiRealtime:
         status: Callable[[], Mapping[str, Any]] | None = None,
         notice: Callable[[Mapping[str, Any]], str | None] | None = None,
         alert: Callable[[Mapping[str, Any]], str | None] | None = None,
+        access: Access | None = None,
+        secure: bool = False,
+        telemetry: Telemetry | None = None,
     ) -> None:
         self.host, self.port = host, port
+        self._access = access or Access.open()  # sem login: toda tela é o proprietário local
+        self._secure = secure  # o cookie só vai por HTTPS (a rede de casa)
+        self._telemetry = telemetry
         self._status = status  # o que o /health diz além do ok (o supervisor, ADR-0083)
         self._notice = notice  # o aviso do supervisor às telas (a parte 5 do M25)
         self._alert = alert  # o alerta do supervisor, que fica na faixa até sair (ADR-0100)
@@ -124,6 +211,75 @@ class FastApiRealtime:
 
     def app(self, handler: ConnectionHandler) -> FastAPI:
         app = FastAPI(title="Campsverso gateway", docs_url=None, redoc_url=None)
+        access = self._access
+
+        @app.middleware("http")
+        async def session(  # pyright: ignore[reportUnusedFunction]
+            request: Request, call_next: Callable[[Request], Awaitable[Response]]
+        ) -> Response:
+            path = request.url.path
+            if not access.required or path in OPEN_PATHS:
+                return await call_next(request)
+            if access.who(request.cookies.get(COOKIE)) is not None:
+                return await call_next(request)
+            if request.method == "GET" and "text/html" in request.headers.get("accept", ""):
+                target = path + (f"?{request.url.query}" if request.url.query else "")
+                return RedirectResponse(f"/entrar?next={quote(target, safe='')}", 303)
+            return JSONResponse({"detail": "entre primeiro em /entrar"}, status_code=401)
+
+        @app.get("/entrar")
+        async def entry_form(  # pyright: ignore[reportUnusedFunction]
+            request: Request, next: str = "/"
+        ) -> Response:
+            if not access.required or access.who(request.cookies.get(COOKIE)) is not None:
+                return RedirectResponse(safe_next(next), 303)
+            return HTMLResponse(entry_page(safe_next(next)))
+
+        @app.post("/entrar")
+        async def enter(request: Request) -> Response:  # pyright: ignore[reportUnusedFunction]
+            if not same_site(request.headers.get("origin"), request.headers.get("host")):
+                raise HTTPException(status_code=403, detail="a entrada vem desta página")
+            body = await request.body()
+            if len(body) > FORM_MAX:
+                raise HTTPException(status_code=413, detail="formulário grande demais")
+            form = parse_qs(body.decode("utf-8", "replace"), max_num_fields=8)
+            login = (form.get("login") or [""])[0]
+            target = safe_next((form.get("next") or ["/"])[0])
+            address = request.client.host if request.client is not None else ""
+            entry = access.enter(login, (form.get("senha") or [""])[0], address)
+            if entry.person is None or entry.token is None:
+                if not access.required:
+                    return RedirectResponse(target, 303)
+                self._log("gateway.entry_failed", login=login[:40], address=address)
+                seconds = max(1, round(entry.wait))
+                message = f"Login ou senha errados. Espere {seconds} s para tentar de novo."
+                return HTMLResponse(
+                    entry_page(target, message, login[:40]),
+                    status_code=429 if entry.held else 401,
+                )
+            self._log("gateway.entered", login=entry.person.login, address=address)
+            response = RedirectResponse(target, 303)
+            response.set_cookie(
+                COOKIE,
+                entry.token,
+                max_age=access.max_age,
+                httponly=True,
+                samesite="strict",
+                secure=self._secure,
+                path="/",
+            )
+            return response
+
+        @app.api_route("/sair", methods=["GET", "POST"])
+        async def leave(request: Request) -> Response:  # pyright: ignore[reportUnusedFunction]
+            person = access.who(request.cookies.get(COOKIE)) if access.required else None
+            if person is not None:
+                self._log("gateway.left", login=person.login)
+            response = RedirectResponse("/entrar" if access.required else "/", 303)
+            response.delete_cookie(
+                COOKIE, path="/", httponly=True, samesite="strict", secure=self._secure
+            )
+            return response
 
         @app.websocket("/ws")
         async def ws(  # pyright: ignore[reportUnusedFunction]
@@ -132,8 +288,13 @@ class FastApiRealtime:
             if view not in VIEWS or not local_origin(websocket.headers.get("origin"), self.host):
                 await websocket.close(code=POLICY_VIOLATION)
                 return
+            # A sessão é conferida a cada abertura, e a tela reconecta depois de cada queda.
+            person = access.who(websocket.cookies.get(COOKIE))
+            if person is None:
+                await websocket.close(code=POLICY_VIOLATION)
+                return
             await websocket.accept()
-            connection = _WsConnection(websocket, view, run)
+            connection = _WsConnection(websocket, view, person, run)
             try:
                 await handler(connection)
             finally:
@@ -233,6 +394,10 @@ class FastApiRealtime:
         if self._ui_dir is not None and self._ui_dir.is_dir():
             app.mount("/", StaticFiles(directory=self._ui_dir, html=True), name="ui")
         return app
+
+    def _log(self, event: str, **fields: Any) -> None:
+        if self._telemetry is not None:
+            self._telemetry.info(event, **fields)
 
     async def serve(self, handler: ConnectionHandler) -> None:
         config = uvicorn.Config(

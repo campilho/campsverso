@@ -268,13 +268,14 @@ arte-escritorio: ## copia as folhas da arte do escritório (docs/design/escritor
 sessoes: ## tempo e tokens por turno e por marco em docs/custos (MARCO=M5 marca os turnos novos)
 	$(PY) python -m campsverso_tools.sessions $(if $(MARCO),--marco $(MARCO),)
 
-secrets: ## gera em .env (fora do git) as senhas do NATS que ainda faltam
+secrets: ## gera em .env (fora do git) as senhas do NATS e a chave da sessão do gateway (o M33, ADR-0104) que ainda faltam
 	@touch .env && chmod 600 .env
 	@# Uma última linha sem quebra (uma chave colada à mão) receberia a senha nova grudada nela.
 	@[ -z "$$(tail -c1 .env)" ] || echo >> .env
 	@for role in $(NATS_ROLES); do \
 	  grep -q "^NATS_$${role}_PASSWORD=" .env || echo "NATS_$${role}_PASSWORD=$$(openssl rand -hex 24)" >> .env; \
 	done
+	@grep -q "^GATEWAY_SESSION_KEY=" .env || echo "GATEWAY_SESSION_KEY=$$(openssl rand -hex 32)" >> .env
 	@grep -q "ANTHROPIC_API_KEY=" .env || { echo "# ANTHROPIC_API_KEY=cole-aqui-a-chave-da-console (ADR-0058; o make llm-smoke, o CONTAR=20, o make fita e o sandbox com MENTE usam)" >> .env; echo "aviso: ANTHROPIC_API_KEY ausente em .env; o make llm-smoke precisa dela"; }
 	@grep -q "OPENROUTER_API_KEY=" .env || echo "# OPENROUTER_API_KEY=cole-aqui-a-chave-da-openrouter (ADR-0074; o GPT-6 Astra e o Gemini 4 Argon)" >> .env
 	@grep -q "OPENAI_API_KEY=" .env || echo "# OPENAI_API_KEY=cole-aqui-a-chave-da-openai, com limite de gasto no painel (ADR-0093; as mãos do Codex)" >> .env
