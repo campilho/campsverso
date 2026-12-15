@@ -1234,7 +1234,12 @@ body.retro .action-menu.retro-menu[hidden] {
 }
 
 .retro-menu .retro-window-title {
+  /* O nome comprido (a cadeira com quem está nela) não passa sob o botão de fechar (o M33). */
+  max-width: calc(100% - 72px);
+  overflow: hidden;
   font: 700 14px var(--pixel);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .retro-menu .retro-close {

@@ -686,3 +686,72 @@ test("no celular, a câmera segue o gerente num recorte da sala, e as abas troca
   await expect(page.getByRole("button", { name: "sala", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".retro-follow-tag")).toBeHidden();
 });
+
+test("no toque, o dedo parado abre o menu como o botão direito, e a prancheta cabe no celular (o M33)", async ({ page }) => {
+  await page.setViewportSize({ width: 402, height: 874 });
+  await page.goto("/?assumir=1");
+  await expect(page.getByRole("button", { name: "Soltar o gerente" })).toBeEnabled({ timeout: 45_000 });
+  const understood = page.getByRole("button", { name: "Entendi" });
+  if (await understood.isVisible()) {
+    await understood.click();
+  }
+  // O dedo no próprio gerente, parado: o tile dele está sempre no recorte da câmera, que o segue,
+  // e o menu dele sempre abre (o chão vazio não tem menu).
+  const drawn = (): Promise<{ x: number; y: number } | undefined> =>
+    page.evaluate(() => {
+      type Hook = { drawn(id: string): { x: number; y: number } | undefined };
+      return (window as unknown as { campsverso: Hook }).campsverso.drawn("gerente");
+    });
+  let where: { x: number; y: number } | undefined;
+  await expect
+    .poll(
+      async () => {
+        const before = await drawn();
+        await page.waitForTimeout(400);
+        where = await drawn();
+        return before !== undefined && where !== undefined && before.x === where.x && before.y === where.y;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
+  const spot = await tile(page, Math.round(where?.x ?? 0), Math.round(where?.y ?? 0));
+  const press = (type: string): Promise<void> =>
+    page.locator(".retro-screen .phaser canvas").first().evaluate(
+      (canvas, [kind, x, y]) => {
+        const init = { pointerId: 7, pointerType: "touch", clientX: x, clientY: y, bubbles: true, isPrimary: true };
+        canvas.dispatchEvent(new PointerEvent(kind, init));
+      },
+      [type, spot.x, spot.y] as const,
+    );
+  // O toque curto não abre o menu.
+  await press("pointerdown");
+  await page.waitForTimeout(150);
+  await press("pointerup");
+  await page.waitForTimeout(600);
+  await expect(page.getByRole("menu")).toBeHidden();
+  // Meio segundo parado abre.
+  await press("pointerdown");
+  await page.waitForTimeout(700);
+  await press("pointerup");
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  const box = await menu.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box === null ? -1 : box.x).toBeGreaterThanOrEqual(0);
+  expect(box === null ? Infinity : box.x + box.width).toBeLessThanOrEqual(402); // cabe na tela
+  await page.screenshot({ path: `${SHOTS}/escritorio-toque-longo.png` });
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+
+  // A prancheta no celular: a largura toda, menos as margens, e nada passa da tela.
+  await page.getByRole("button", { name: "Escrever pedido" }).click();
+  const clipboard = page.getByRole("dialog", { name: "Novo pedido" });
+  await expect(clipboard).toBeVisible();
+  const sheet = await clipboard.locator(".retro-clipboard").boundingBox();
+  expect(sheet === null ? Infinity : sheet.x + sheet.width).toBeLessThanOrEqual(402);
+  expect(sheet === null ? 0 : sheet.width).toBeGreaterThanOrEqual(402 - 40);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(402);
+  await page.screenshot({ path: `${SHOTS}/escritorio-prancheta-celular.png` });
+  await page.keyboard.press("Escape");
+  await expect(clipboard).toBeHidden();
+});

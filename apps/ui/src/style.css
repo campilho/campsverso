@@ -87,6 +87,10 @@ canvas {
 /* Num mapa maior que a tela (ADR-0067): seguir o Camps e ver o mapa inteiro, no canto do mapa. */
 .phaser {
   position: relative;
+  /* O toque longo é o botão direito (o M33): sem a lupa, o menu do iPhone e a seleção de texto. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .map-buttons {

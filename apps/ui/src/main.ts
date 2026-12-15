@@ -40,6 +40,7 @@ import { OperatorPanel } from "./panels/operator.ts";
 import { Portrait } from "./panels/portrait.ts";
 import { contentsOf, holdTarget, inControl, menuFor, proposal, refusalText, seatOf, thingAt, tileMenu, walkTo, type MenuEntry, type Seat, type Tile } from "./play.ts";
 import { IdleWatch } from "./idle.ts";
+import { listenLongPress, type Press } from "./longpress.ts";
 import { busyText, progressOf } from "./progress.ts";
 import { ActionQueue, idle, pendingTargets, replacedText, type Step } from "./queue.ts";
 import { MapCanvas } from "./render/canvas.ts";
@@ -984,6 +985,15 @@ map.element.addEventListener("click", (event) => {
 
 map.element.addEventListener("contextmenu", (event) => {
   event.preventDefault();
+  contextAt(event, event.shiftKey);
+});
+// No toque, o dedo parado por meio segundo é o botão direito (o M33, a parte 3).
+listenLongPress(map.element, (press) => {
+  contextAt(press, false);
+});
+
+/** O botão direito, ou o toque longo, num ponto do mapa. */
+function contextAt(event: Press, queued: boolean): void {
   const state = store.state;
   const tile = map.tileAt(event.clientX, event.clientY);
   if (state === undefined || tile === undefined) {
@@ -1009,8 +1019,8 @@ map.element.addEventListener("contextmenu", (event) => {
     say(`Assuma o controle de ${avatarName(state)} para jogar.`);
     return;
   }
-  openMenu(state, tile, event.pageX, event.pageY, event.shiftKey);
-});
+  openMenu(state, tile, event.pageX, event.pageY, queued);
+}
 
 /** O menu do clique direito: o do avatar, o da coisa no tile, o do terreno vazio, ou só andar. */
 function openMenu(state: ObserverState, tile: Tile, pageX: number, pageY: number, queued: boolean): void {
