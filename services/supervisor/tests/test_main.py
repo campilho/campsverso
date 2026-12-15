@@ -1,5 +1,6 @@
 """A raiz de composição do supervisor (ADR-0083)."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -10,7 +11,13 @@ from campsverso_supervisor.main import (
     settle,
     world_source,
 )
-from campsverso_supervisor.state import DEFAULT_WORLD, OtherWorldError, State, remember
+from campsverso_supervisor.state import (
+    DEFAULT_WORLD,
+    LanWithoutLoginError,
+    OtherWorldError,
+    State,
+    remember,
+)
 
 
 def test_cada_worktree_ve_a_chave_e_os_programas_fixados() -> None:
@@ -82,3 +89,43 @@ def test_as_chaves_das_pilhas_vem_do_mundo_da_worktree_viva(tmp_path: Path) -> N
     (home / "b" / W04).parent.mkdir(parents=True)
     (home / "b" / W04).write_text("worldid: office-campsverso-04\n")
     assert world_source(home, repo, W04) == home / "b" / W04
+
+
+# ------------------------------------------------- o login e a rede de casa (o M33, ADR-0104)
+
+
+def test_o_login_e_a_rede_ficam_desligados_e_lembrados() -> None:
+    state = State(world=W04, mind=MINDS)
+    remember(state, None, None)
+    assert (state.login, state.lan) == (False, False)
+    remember(state, None, None, login=True)
+    remember(state, None, None)
+    assert (state.login, state.lan) == (True, False)  # ligado fica ligado
+    remember(state, None, None, lan=True)
+    assert state.lan
+    remember(state, None, None, login=False, lan=False)
+    assert (state.login, state.lan) == (False, False)
+
+
+def test_a_rede_de_casa_sem_o_login_e_uma_configuracao_errada() -> None:
+    state = State(world=W04, mind=MINDS)
+    with pytest.raises(LanWithoutLoginError, match="LOGIN=sim"):
+        remember(state, None, None, lan=True)
+    state = State(world=W04, login=True, lan=True)
+    with pytest.raises(OtherWorldError):  # o serviço sai com 0, como no mundo errado
+        remember(state, None, None, login=False)
+
+
+def test_so_lembrar_anota_e_o_estado_antigo_nasce_desligado(tmp_path: Path) -> None:
+    home = tmp_path / "vivo"
+    path = home / "estado.json"
+    State(live="b", commit="45ddef1", world=W04, mind=MINDS).save(path)
+    raw = json.loads(path.read_text())
+    del raw["login"], raw["lan"]  # o estado.json de antes do M33
+    path.write_text(json.dumps(raw))
+    args = _parse(["--home", str(home)])
+    settle(args)
+    assert (args.login, args.rede) == (False, False)
+    settle(_parse(["--home", str(home), "--login", "sim", "--rede", "sim", "--so-lembrar"]))
+    assert (State.load(path).login, State.load(path).lan) == (True, True)
+    assert State.load(path).mind == MINDS

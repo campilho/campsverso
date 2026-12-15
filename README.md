@@ -196,7 +196,8 @@ Desligada por padrão. Ligada (`gateway.lan: true` no ambiente), o gateway escut
 3. **A autoridade no aparelho** (passo seu): só o `privado/certificado/autoridade.crt` sai do Mac; as chaves, nunca.
    - **iPhone e iPad:** mande o arquivo para o aparelho (pelo AirDrop ou por e-mail para você mesmo), abra-o e instale o perfil pelos Ajustes. Depois, em **Ajustes > Geral > Sobre > Certificados Confiáveis**, ligue a autoridade do Campsverso em **Ativar Confiabilidade Total para Certificados Raiz** ([a ajuda da Apple](https://support.apple.com/pt-br/102390)).
    - **Android:** em **Configurações > Segurança e privacidade > Mais configurações de segurança > Criptografia e credenciais > Instalar um certificado**, escolha o certificado de CA e o arquivo ([a ajuda do Pixel](https://support.google.com/pixelphone/answer/2844832?hl=pt-BR); os nomes mudam de um fabricante para outro).
-4. **Entrar:** no aparelho, `https://<nome>.local:8766/`, com o login e a senha. No celular, o toque longo (meio segundo com o dedo parado) é o botão direito: abre o menu de ações.
+4. **No escritório vivo,** o login e a rede de casa ficam no `estado.json` do supervisor, como as mentes. Com o serviço: `make escritorio-remover`, depois `make escritorio LOGIN=sim REDE=sim LEMBRAR=1` (só anota e sai) e `make escritorio-instalar`. O supervisor confere a chave da sessão, o arquivo das pessoas e o certificado antes de subir cada versão. `LOGIN=nao` desliga.
+5. **Entrar:** no aparelho, `https://<nome>.local:8766/`, com o login e a senha. No celular, o toque longo (meio segundo com o dedo parado) é o botão direito: abre o menu de ações.
 
 ## Como começar
 

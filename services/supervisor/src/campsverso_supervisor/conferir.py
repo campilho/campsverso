@@ -176,16 +176,21 @@ def level_4(
     params = {"env": str(root / ENV), "world": str(path), "minds": minds}
     for need in needs(params):
         light = bool(need["light"])
+        told = str(need.get("fix") or "")  # o conserto que a receita diz (o M33)
         if need["kind"] == "env":
             name = str(need["name"])
-            fix = PERSON + f"escrever {name}= no .env"
+            fix = told or PERSON + f"escrever {name}= no .env"
             what = f"a chave {name}, para {need['why']}"
             level.items.append(Item(what, name in names, fix, optional=light))
         elif need["kind"] == "file":
             app = Path(str(need["path"]))
             found = (app if app.is_absolute() else root / app).is_file()
-            fix = PERSON + "baixar a chave do GitHub App e guardá-la em privado/"
-            level.items.append(Item("o arquivo da chave do App", found, fix, optional=light))
+            if need["name"] == "app":
+                fix = PERSON + "baixar a chave do GitHub App e guardá-la em privado/"
+                level.items.append(Item("o arquivo da chave do App", found, fix, optional=light))
+            else:
+                what = f"o arquivo de {need['why']}"
+                level.items.append(Item(what, found, told, optional=light))
         # o docker é o nível 3
     level.items.append(home_network(root, certificate))
     # O serviço é opcional: o make escritorio numa aba do terminal também sobe o escritório (o M32).

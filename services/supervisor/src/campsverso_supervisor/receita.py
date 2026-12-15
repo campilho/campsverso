@@ -70,7 +70,13 @@ def services(params: Mapping[str, Any]) -> list[dict[str, Any]]:
     script = _text(params, "script", "dev")
     add("controller", "campsverso_controller_runner.main", "--controller", str(script))
     add("helpers", "campsverso_controller_runner.main", "--helpers")
-    add("gateway", "campsverso_gateway.main", "--port", str(params["gateway_port"]))
+    # A entrada com a senha e a rede de casa (o M33, ADR-0104): as pessoas e o certificado vêm do
+    # ambiente da versão, em `privado/`, que a worktree vê pelo link.
+    door = (
+        *(("--login",) if params.get("login") else ()),
+        *(("--rede",) if params.get("lan") else ()),
+    )
+    add("gateway", "campsverso_gateway.main", "--port", str(params["gateway_port"]), *door)
     if params.get("budget", True):
         add("budget", "campsverso_budget.main")
     if params.get("codehost", True):
@@ -138,6 +144,13 @@ def needs(params: Mapping[str, Any]) -> list[dict[str, Any]]:
             add("app", "file", "o publicador", path=app)
     if params.get("phone", True) and world.phone is not None:
         add("TELEGRAM_BOT_TOKEN", "env", "a central do telefone", light=True)
+    if params.get("login"):  # sem elas, o gateway não sobe: nada aqui é leve
+        add("GATEWAY_SESSION_KEY", "env", "a sessão de quem entra", fix="make secrets")
+        add("pessoas", "file", "a entrada com a senha", path=str(env.gateway.people.resolve()),
+            fix="make pessoa QUEM=<login> PAPEL=owner")  # fmt: skip
+    if params.get("lan"):
+        cert = env.gateway.certificate.resolve() / "gateway.crt"
+        add("certificado", "file", "a rede de casa", path=str(cert), fix="make certificado")
     return list(found.values())
 
 

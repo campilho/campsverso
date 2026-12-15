@@ -1,6 +1,7 @@
 """A receita dos serviços de uma versão (ADR-0100, decisão 1): a linha de comando de cada serviço
 sai da própria versão, e não do código do supervisor."""
 
+import dataclasses
 import json
 import stat
 import sys
@@ -17,6 +18,7 @@ from campsverso_supervisor.stack import (
     RECIPE,
     Need,
     ProcessStack,
+    ProcessStacks,
     StackConfig,
     check_needs,
     needs_of,
@@ -352,3 +354,67 @@ def test_a_lista_da_receita_e_o_erro_dela() -> None:
     assert needs_of({}) == []
     with pytest.raises(RuntimeError, match="KeyError"):
         needs_of({"needs_error": "KeyError: 'world'"})
+
+
+def test_o_gateway_com_o_login_e_a_rede_de_casa() -> None:
+    """O M33 (ADR-0104): a receita põe o `--login` e o `--rede` no gateway, e uma versão sem eles
+    nos parâmetros (um supervisor mais velho) sobe o gateway como antes."""
+
+    def gateway(params: dict[str, Any]) -> list[str]:
+        return next(s["argv"] for s in receita.services(params) if s["name"] == "gateway")
+
+    assert "--login" not in gateway(PARAMS)
+    assert gateway({**PARAMS, "login": True})[-1] == "--login"
+    assert gateway({**PARAMS, "login": True, "lan": True})[-2:] == ["--login", "--rede"]
+
+
+def test_com_o_login_a_versao_precisa_da_chave_da_sessao_e_das_pessoas() -> None:
+    quiet: dict[str, Any] = {**PARAMS, "minds": [], "codehost": False, "phone": False}
+    found = {n["name"]: n for n in receita.needs({**quiet, "login": True, "lan": True})}
+    assert found["GATEWAY_SESSION_KEY"]["fix"] == "make secrets"
+    assert not found["GATEWAY_SESSION_KEY"]["light"]  # sem ela, o gateway não sobe
+    assert found["pessoas"]["path"].endswith("privado/pessoas.json")
+    assert found["certificado"]["path"].endswith("privado/certificado/gateway.crt")
+    assert found["certificado"]["fix"] == "make certificado"
+    assert "pessoas" not in {n["name"] for n in receita.needs(quiet)}
+
+
+async def test_a_falta_das_pessoas_diz_o_conserto(tmp_path: Path) -> None:
+    needs = [
+        Need("GATEWAY_SESSION_KEY", "env", "a sessão de quem entra", fix="make secrets"),
+        Need(
+            "pessoas",
+            "file",
+            "a entrada com a senha",
+            path=str(tmp_path / "p.json"),
+            fix="make pessoa QUEM=<login> PAPEL=owner",
+        ),
+    ]
+    found = await check_needs(needs, {}, Commands({}))
+    assert (
+        found[0].text
+        == "Falta a chave GATEWAY_SESSION_KEY no .env, para a sessão de quem entra (make secrets)."
+    )
+    assert found[1].text.endswith(
+        "para a entrada com a senha (make pessoa QUEM=<login> PAPEL=owner)."
+    )
+    assert "App" not in found[1].text
+
+
+def test_a_rede_de_casa_so_na_pilha_viva(tmp_path: Path) -> None:
+    """A porta da rede de casa é fixa: a fumaça, ao lado da pilha viva, sobe só com o login."""
+    config = dataclasses.replace(_config(tmp_path), login=True, lan=True)
+    live = ProcessStack(
+        tmp_path, config, None, data=tmp_path, archive=tmp_path, nats_store=tmp_path,
+        nats_port=4232, gateway_port=8765, label="vivo-a", lan=True,
+    )  # fmt: skip
+    smoke = ProcessStacks(tmp_path, config)._stack(  # pyright: ignore[reportPrivateUsage]
+        tmp_path, None, tmp_path, tmp_path, "fumaca"
+    )
+    assert (live.params()["login"], live.params()["lan"]) == (True, True)
+    assert (smoke.params()["login"], smoke.params()["lan"]) == (True, False)
+    off = ProcessStack(
+        tmp_path, _config(tmp_path), None, data=tmp_path, archive=tmp_path, nats_store=tmp_path,
+        nats_port=4232, gateway_port=8765, label="vivo-a", lan=True,
+    )  # fmt: skip
+    assert (off.params()["login"], off.params()["lan"]) == (False, False)

@@ -45,6 +45,9 @@ class State:
     swap: Swap | None = None
     world: str | None = None
     mind: str | None = None
+    # A entrada com a senha e a rede de casa (o M33, ADR-0104): desligadas até a pessoa ligar.
+    login: bool = False
+    lan: bool = False
 
     @property
     def other(self) -> str:
@@ -63,6 +66,8 @@ class State:
             swap=None if swap is None else Swap(**cast(dict[str, str], swap)),
             world=None if raw.get("world") is None else str(raw["world"]),
             mind=None if raw.get("mind") is None else str(raw["mind"]),
+            login=raw.get("login") is True,
+            lan=raw.get("lan") is True,
         )
 
     def save(self, path: Path) -> None:
@@ -79,6 +84,10 @@ class OtherWorldError(Exception):
     """A subida pediu um mundo diferente do que o escritório vivo roda, sem pedir a troca."""
 
 
+class LanWithoutLoginError(OtherWorldError):
+    """A subida pediu a rede de casa sem o login (o M33): uma configuração errada, como o mundo."""
+
+
 def remember(
     state: State,
     world: str | None,
@@ -86,9 +95,13 @@ def remember(
     *,
     switch: bool = False,
     no_mind: bool = False,
+    login: bool | None = None,
+    lan: bool | None = None,
 ) -> None:
     """O mundo e as mentes desta subida, anotados no estado: os da linha de comando, ou os da
-    última subida. Um mundo novo só com `switch`, e as recusas do outro mundo saem."""
+    última subida. Um mundo novo só com `switch`, e as recusas do outro mundo saem. O login e a
+    rede de casa (o M33) ficam como estavam, a não ser que a subida diga outra coisa; a rede de
+    casa sem o login não existe (o gateway recusaria subir)."""
     chosen = world or state.world or DEFAULT_WORLD
     if state.world is not None and chosen != state.world:
         if not switch:
@@ -99,6 +112,12 @@ def remember(
         state.rejected = []
     state.world = chosen
     state.mind = None if no_mind else (mind or state.mind)
+    if login is not None:
+        state.login = login
+    if lan is not None:
+        state.lan = lan
+    if state.lan and not state.login:
+        raise LanWithoutLoginError("a rede de casa só com o login: LOGIN=sim REDE=sim")
 
 
 class Journal:

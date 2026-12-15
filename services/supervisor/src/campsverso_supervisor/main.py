@@ -66,6 +66,21 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
     )
     parser.add_argument("--sem-mente", action="store_true", help="desliga as mentes: o dev-script")
     parser.add_argument(
+        "--login",
+        choices=["sim", "nao"],
+        help="a entrada com a senha no gateway (o M33, ADR-0104); lembrada como as mentes",
+    )
+    parser.add_argument(
+        "--rede",
+        choices=["sim", "nao"],
+        help="a rede de casa, por HTTPS, só com o login (o M33); lembrada como as mentes",
+    )
+    parser.add_argument(
+        "--so-lembrar",
+        action="store_true",
+        help="só anota o mundo, as mentes, o login e a rede no estado.json, e sai",
+    )
+    parser.add_argument(
         "--offline", action="store_true", help="preparar as worktrees sem rede (uv e pnpm)"
     )
     parser.add_argument(
@@ -100,9 +115,22 @@ def settle(args: argparse.Namespace) -> None:
     """O mundo e as mentes desta subida, lembrados da última no `estado.json`, que os guarda."""
     path = _home(args) / "estado.json"
     state = State.load(path)
-    remember(state, args.world, args.mind, switch=args.trocar_mundo, no_mind=args.sem_mente)
+    remember(
+        state,
+        args.world,
+        args.mind,
+        switch=args.trocar_mundo,
+        no_mind=args.sem_mente,
+        login=_yes(args.login),
+        lan=_yes(args.rede),
+    )
     state.save(path)
     args.world, args.mind = state.world, state.mind
+    args.login, args.rede = state.login, state.lan
+
+
+def _yes(answer: str | None) -> bool | None:
+    return None if answer is None else answer == "sim"
 
 
 def world_source(home: Path, repo: Path, world: str) -> Path:
@@ -136,6 +164,8 @@ def compose(args: argparse.Namespace, ci: CiCheck | None = None) -> Supervisor:
         phone=world.phone is not None,
         journal=journal,
         mind=args.mind,
+        login=bool(args.login),
+        lan=bool(args.rede),
         world_for=world_with_minds,  # o gerente de mente (o M29): a mente dele vira o padrão
         smoke_seconds=args.smoke,
     )
@@ -165,6 +195,12 @@ async def run(args: argparse.Namespace) -> int:
     except OtherWorldError as error:
         telemetry.error("supervisor.other_world", hint=str(error))
         return wrong
+    if args.so_lembrar:
+        telemetry.info(
+            "supervisor.remembered", world=args.world, mind=args.mind, login=args.login,
+            lan=args.rede,
+        )  # fmt: skip
+        return 0
     gate = None if args.sem_ci else ci_check(args, args.repo.resolve())
     if gate is None and not args.sem_ci:
         telemetry.error(
@@ -185,6 +221,8 @@ async def run(args: argparse.Namespace) -> int:
         ci=gate is not None,
         world=args.world,
         mind=args.mind,
+        login=args.login,
+        lan=args.rede,
     )
     try:
         await supervisor.run(stop)

@@ -84,6 +84,7 @@ class Need:
     expected: str = ""
     docker: tuple[str, ...] = ("docker",)  # docker: o comando, com o --context se preciso
     path: str = ""  # file: o arquivo
+    fix: str = ""  # o conserto, quando a receita o diz (o M33); sem ele, o de cada tipo
 
 
 def needs_of(answer: Mapping[str, Any]) -> list[Need]:
@@ -102,6 +103,7 @@ def needs_of(answer: Mapping[str, Any]) -> list[Need]:
                 expected=str(item.get("expected") or ""),
                 docker=tuple(str(x) for x in cast(list[Any], item.get("docker") or ["docker"])),
                 path=str(item.get("path") or ""),
+                fix=str(item.get("fix") or ""),
             )
         )
     return found
@@ -140,8 +142,19 @@ async def check_needs(needs: Sequence[Need], environ: Mapping[str, str], run: Ru
             found.append(
                 Missing(
                     need.name,
-                    f"Falta a chave {need.name} no .env, para {need.why}.",
+                    f"Falta a chave {need.name} no .env, para {need.why}"
+                    + (f" ({need.fix})." if need.fix else "."),
                     f"A chave {need.name} voltou.",
+                    light=need.light,
+                )
+            )
+        elif need.kind == "file" and not Path(need.path).is_file() and need.name != "app":
+            found.append(
+                Missing(
+                    need.name,
+                    f"Falta {need.path}, para {need.why}"
+                    + (f" ({need.fix})." if need.fix else "."),
+                    f"O arquivo de {need.why} voltou.",
                     light=need.light,
                 )
             )
@@ -273,6 +286,10 @@ class StackConfig:
     phone: bool = True  # a central do telefone (o M29): só na pilha viva, nunca na fumaça
     journal: Path | None = None  # o diário do supervisor, que a central lê para os alarmes
     mind: str | None = None
+    # A entrada com a senha e a rede de casa no gateway (o M33, ADR-0104): a rede só na pilha
+    # viva, que tem a porta fixa dela; a fumaça sobe só com o login.
+    login: bool = False
+    lan: bool = False
     # O mundo de uma pilha com as mentes dela (o M29, o passo 8): (o arquivo da worktree, a cópia,
     # as mentes) -> a cópia com a mente de um ajudante como o padrão do avatar, ou None. Vem da
     # raiz de composição, que lê o YAML; sem ela, toda pilha usa o arquivo da worktree.
@@ -302,6 +319,7 @@ class ProcessStack:
         phone: bool = True,
         mind: str | None = None,
         run_minds: bool = True,
+        lan: bool = False,
     ) -> None:
         self.slot = slot.resolve()
         self._config = config
@@ -314,6 +332,7 @@ class ProcessStack:
         self._phone = phone and config.phone
         self._mind = mind
         self._run_minds = run_minds
+        self._lan = lan and config.lan and config.login
         self._world: str | None = None
         self.processes: dict[str, subprocess.Popen[bytes]] = {}
         self._env: dict[str, str] = {}
@@ -381,6 +400,8 @@ class ProcessStack:
             "phone": self._phone,
             "journal": None if c.journal is None else str(c.journal),
             "minds": mind_names(self._mind) if self._run_minds else [],
+            "login": c.login,
+            "lan": self._lan,
         }
 
     async def recipe(self) -> dict[str, Service]:
@@ -637,6 +658,7 @@ class ProcessStacks:
             gateway_port=c.gateway_port,
             label=f"vivo-{slot.name}",
             mind=c.mind,
+            lan=True,  # a rede de casa só na pilha viva (com o lan da configuração)
         )
         try:
             await stack.start(archiver=archiver)
