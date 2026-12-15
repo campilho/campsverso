@@ -64,9 +64,35 @@ export interface Contents {
   readonly capacity: number;
 }
 
-/** O avatar está com um humano? Na v0.1, o único humano é quem está no browser. */
-export function inControl(state: ObserverState, avatarId: string): boolean {
-  return state.controllers[avatarId]?.type === "human";
+/** O avatar está com quem está nesta tela? `me` é o controlador da pessoa (`human/<login>`, o M33);
+ * sem ele (um gateway de antes do login), qualquer humano é quem está no browser. */
+export function inControl(state: ObserverState, avatarId: string, me?: string): boolean {
+  const controller = state.controllers[avatarId];
+  return controller?.type === "human" && (me === undefined || controller.id === me);
+}
+
+/** O assento do avatar para quem está na tela (o M33, ADR-0104): dele, livre (com a mente ou o
+ * script) ou com outra pessoa, pelo nome. */
+export type Seat =
+  | { readonly kind: "mine" }
+  | { readonly kind: "free" }
+  | { readonly kind: "taken"; readonly name: string };
+
+export function seatOf(
+  state: ObserverState,
+  avatarId: string,
+  me?: string,
+  people?: Readonly<Record<string, string | undefined>>,
+): Seat {
+  const controller = state.controllers[avatarId];
+  if (controller?.type !== "human") {
+    return { kind: "free" };
+  }
+  if (me === undefined || controller.id === me) {
+    return { kind: "mine" };
+  }
+  const login = controller.id.replace(/^human\//, "");
+  return { kind: "taken", name: people?.[login] ?? login };
 }
 
 function stock(state: ObserverState, containerId: string | undefined): Readonly<Record<string, number | undefined>> {

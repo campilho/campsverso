@@ -2,10 +2,11 @@
  *
  *     make ui-e2e
  *
- * Três servidores próprios, um por projeto, em portas separadas (ADR-0068):
+ * Servidores próprios, um por projeto, em portas separadas (ADR-0068):
  * - `fazenda`: um sandbox (NATS, kernel, script, gateway) da fazenda 1, com as duas visões;
  * - `morada`: um sandbox da Morada do Sol com o relógio parado, para a névoa e o menu da grama;
- * - `arena`: uma rodada sintética de duas corridas, no gateway no modo de assistir.
+ * - `arena`: uma rodada sintética de duas corridas, no gateway no modo de assistir;
+ * - `escritorio` e `pessoas`: o demo do escritório, o segundo com o login e as pessoas de teste.
  * No CI usa o Chromium que o Playwright baixa; na máquina local, o Chrome já instalado.
  */
 import { defineConfig } from "@playwright/test";
@@ -14,6 +15,7 @@ const PORT = Number(process.env.CAMPSVERSO_E2E_PORT ?? "8799");
 const MORADA = PORT - 1;
 const ARENA = PORT - 2;
 const OFFICE = PORT - 3; // o escritório (ADR-0078)
+const PEOPLE = PORT - 4; // o escritório com o login e as pessoas de teste (o M33, ADR-0104)
 const WORLD = process.env.MUNDO ?? "farm-camps-01"; // MUNDO=farm-boavista-01 abre a fazenda 2 (ADR-0062)
 const ci = process.env.CI !== undefined;
 const stamp = String(Date.now());
@@ -36,9 +38,9 @@ function server(command: string, port: number): {
   };
 }
 
-function sandbox(world: string, port: number, paused = false): string {
-  const out = `data/sandbox/e2e-${world}-${stamp}`;
-  return `uv run --locked python -m campsverso_testkit.sandbox --world config/worlds/${world}.yaml --out ${out} --port ${String(port)}${paused ? " --pausado" : ""}`;
+function sandbox(world: string, port: number, paused = false, people = false): string {
+  const out = `data/sandbox/e2e-${world}-${people ? "pessoas-" : ""}${stamp}`;
+  return `uv run --locked python -m campsverso_testkit.sandbox --world config/worlds/${world}.yaml --out ${out} --port ${String(port)}${paused ? " --pausado" : ""}${people ? " --pessoas-de-teste" : ""}`;
 }
 
 export default defineConfig({
@@ -60,11 +62,13 @@ export default defineConfig({
     { name: "morada", testMatch: /morada\.spec\.ts/, use: { baseURL: `http://127.0.0.1:${String(MORADA)}` } },
     { name: "arena", testMatch: /arena\.spec\.ts/, use: { baseURL: `http://127.0.0.1:${String(ARENA)}` } },
     { name: "escritorio", testMatch: /escritorio\.spec\.ts/, use: { baseURL: `http://127.0.0.1:${String(OFFICE)}` } },
+    { name: "pessoas", testMatch: /pessoas\.spec\.ts/, use: { baseURL: `http://127.0.0.1:${String(PEOPLE)}` } },
   ],
   webServer: [
     server(sandbox(WORLD, PORT), PORT),
     server(sandbox("farm-morada-do-sol-01", MORADA, true), MORADA),
     server(`uv run --locked python -m campsverso_testkit.assistir --out data/sandbox/e2e-arena-${stamp} --port ${String(ARENA)}`, ARENA),
     server(sandbox("office-campsverso-demo", OFFICE), OFFICE),
+    server(sandbox("office-campsverso-demo", PEOPLE, false, true), PEOPLE),
   ],
 });

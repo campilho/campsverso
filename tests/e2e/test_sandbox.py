@@ -13,8 +13,10 @@ from typing import cast
 import pytest
 import yaml
 
+from campsverso_adapters import FileIdentity
 from campsverso_testkit import sandbox
 from campsverso_testkit.nats_server import REPO
+from campsverso_testkit.pessoas import TEST_PEOPLE, write_test_people
 
 BOAVISTA = Path(__file__).parents[2] / "config" / "worlds" / "farm-boavista-01.yaml"
 
@@ -152,3 +154,21 @@ def test_o_sandbox_parado_e_retomado_continua_do_mesmo_mundo(tmp_path: Path) -> 
         _stop(second)
     assert (out / "world.yaml").read_text(encoding="utf-8") == world  # o arquivo não se regrava
     assert int(cast(int, recovered["to_tick"])) > 0  # continua de onde parou, não do zero
+
+
+def test_as_pessoas_de_teste_entram_e_a_chave_descartavel_so_entra_se_faltar(
+    tmp_path: Path,
+) -> None:
+    """O M33: o sandbox com o login ligado escreve as pessoas de teste na pasta dele."""
+    environ: dict[str, str] = {}
+    path = write_test_people(tmp_path, environ)
+
+    identity = FileIdentity(path)
+    for login, _name, role, password in TEST_PEOPLE:
+        person = identity.check(login, password)
+        assert person is not None
+        assert person.role == role
+    key = environ["GATEWAY_SESSION_KEY"]
+    assert len(bytes.fromhex(key)) == 32
+    write_test_people(tmp_path, environ)
+    assert environ["GATEWAY_SESSION_KEY"] == key

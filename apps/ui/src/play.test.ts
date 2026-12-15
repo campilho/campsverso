@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { setLocale } from "./locale.ts";
 import { optionText } from "./panels/menu.ts";
-import { contentsOf, holdTarget, inControl, menuFor, passable, proposal, refusalText, thingAt, walkTo } from "./play.ts";
+import { contentsOf, holdTarget, inControl, menuFor, passable, proposal, refusalText, seatOf, thingAt, walkTo } from "./play.ts";
 
 const AFFORDANCES: Affordance[] = [
   { action: "plant", label: "Plantar", on: ["plot"], target: true, params: [{ name: "crop", label: "Cultura", choices: ["rabanete", "batata"], source: "any" }] },
@@ -370,3 +370,28 @@ describe("as pausas do escritório pelo menu (ADR-0082)", () => {
   });
 });
 
+
+describe("o assento (o M33, ADR-0104)", () => {
+  const ana = state({ controllers: { camps: { type: "human", id: "human/ana" } } });
+
+  it("é meu quando o controlador sou eu", () => {
+    expect(seatOf(ana, "camps", "human/ana")).toEqual({ kind: "mine" });
+    expect(inControl(ana, "camps", "human/ana")).toBe(true);
+  });
+
+  it("está com outra pessoa, pelo nome", () => {
+    expect(seatOf(ana, "camps", "human/camps", { ana: "Ana" })).toEqual({ kind: "taken", name: "Ana" });
+    expect(seatOf(ana, "camps", "human/camps")).toEqual({ kind: "taken", name: "ana" });
+    expect(inControl(ana, "camps", "human/camps")).toBe(false);
+  });
+
+  it("está livre com a mente ou o script", () => {
+    const mind = state({ controllers: { camps: { type: "llm", id: "llm/camps" } } });
+    expect(seatOf(mind, "camps", "human/ana")).toEqual({ kind: "free" });
+  });
+
+  it("sem a pessoa no welcome (um gateway de antes), qualquer humano sou eu", () => {
+    expect(seatOf(ana, "camps")).toEqual({ kind: "mine" });
+    expect(inControl(ana, "camps")).toBe(true);
+  });
+});

@@ -53,6 +53,7 @@ import yaml
 
 from campsverso_adapters import helper_minds_as_default
 from campsverso_testkit.nats_server import nats_server
+from campsverso_testkit.pessoas import write_test_people
 from campsverso_testkit.soak import WORLD, Processes
 
 PORT = 8765
@@ -162,6 +163,7 @@ def run(
     github: bool = False,
     key: Path | None = None,
     phone: bool = False,
+    people: bool = False,
 ) -> int:
     if phone and (problem := phone_token_problem(os.environ)) is not None:
         print(f"sem telefone: {problem} (ADR-0098)", file=sys.stderr, flush=True)
@@ -190,6 +192,7 @@ def run(
             "--port",
             str(port),
             "--relogio-do-jogador",  # quem joga o sandbox também pausa (ADR-0074)
+            *(("--login", "--pessoas", str(write_test_people(out))) if people else ()),
         )
         wanted = mind_names(mind)
         if wanted:
@@ -288,6 +291,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--chave", type=Path, help="a chave do App, fora de privado/")
     parser.add_argument(
+        "--pessoas-de-teste",
+        action="store_true",
+        help="o login ligado, com as pessoas de teste do testkit (o M33; o make ui-e2e)",
+    )
+    parser.add_argument(
         "--telefone",
         action="store_true",
         help="no escritório, a central da linha com o bot de testes (TELEGRAM_BOT_TOKEN_TESTE)",
@@ -304,6 +312,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         github=args.github,
         key=args.chave,
         phone=args.telefone,
+        people=args.pessoas_de_teste,
     )
 
 

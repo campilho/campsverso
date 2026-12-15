@@ -38,7 +38,7 @@ import { openHands } from "./hand.ts";
 import { notesOf, ReadNotes } from "./notes.ts";
 import { OperatorPanel } from "./panels/operator.ts";
 import { Portrait } from "./panels/portrait.ts";
-import { contentsOf, holdTarget, inControl, menuFor, proposal, refusalText, thingAt, tileMenu, walkTo, type MenuEntry, type Tile } from "./play.ts";
+import { contentsOf, holdTarget, inControl, menuFor, proposal, refusalText, seatOf, thingAt, tileMenu, walkTo, type MenuEntry, type Seat, type Tile } from "./play.ts";
 import { IdleWatch } from "./idle.ts";
 import { busyText, progressOf } from "./progress.ts";
 import { ActionQueue, idle, pendingTargets, replacedText, type Step } from "./queue.ts";
@@ -324,7 +324,7 @@ function clipboardContext(state: ObserverState): ClipboardContext {
   return {
     state,
     me: avatarId(),
-    manager: run === null && store.status === "open" && inControl(state, avatarId()),
+    manager: run === null && store.status === "open" && inControl(state, avatarId(), me()),
     underway: ticketsUnderway(state),
     when: `Dia ${String(state.day)} · ${clockText(state, shownTick).slice(0, 5)}`,
     art: art?.manifest,
@@ -378,6 +378,7 @@ const retro = new RetroFrame(view, debug, {
     }
   },
   release: () => { leaveOffice(); },
+  take: () => { take(); },
   write: () => {
     if (store.state !== undefined) {
       clipboard.openNew(clipboardContext(store.state));
@@ -463,7 +464,7 @@ function renderRetro(state: ObserverState): void {
     requestAnimationFrame(fitScreen); // depois de a moldura ter tamanho
   }
   retro.mount(appRoot, world, [board.element, talk.element], view === "operator" ? drawerOf(aside) : undefined, board.writeSlot);
-  const mine = inControl(state, avatarId());
+  const mine = inControl(state, avatarId(), me());
   const shown = clockText(state, shownTick);
   const banner = bannerOf({ status: store.status, everOpen: store.everOpen, notice: store.notice, fresh: store.fresh, alerts: store.alerts, now: Date.now() });
   const clockable = playerClock();
@@ -491,6 +492,9 @@ function renderRetro(state: ObserverState): void {
     live: store.status === "open" ? "ao vivo" : store.status === "connecting" ? "conectando…" : "sem conexão",
     chips: chipsOf(state, avatarId(), shownTick, store.timeline),
     mine,
+    seat: seat(state),
+    mayAssume: mayAssume(),
+    mayTake: mayTake(),
     connected: store.status === "open",
     hint: mine ? "Sua vez: clique esquerdo anda; clique direito abre o menu; shift enfileira." : "Assuma o gerente para jogar.",
     clockButtons: () => (clockable ? clockButtons(state) : []),
@@ -519,6 +523,43 @@ let wasInControl = false;
 
 function avatarId(): string {
   return store.welcome?.avatar_id ?? "camps";
+}
+
+/** O controlador de quem está nesta tela (`human/<login>`, o M33, ADR-0104); sem o login no
+ * gateway, nenhum: qualquer humano no avatar é quem está no browser. */
+function me(): string | undefined {
+  const person = store.welcome?.person;
+  return person === undefined ? undefined : `human/${person.login}`;
+}
+
+/** O assento do avatar para esta tela: dele, livre ou com outra pessoa, pelo nome. */
+function seat(state: ObserverState): Seat {
+  return seatOf(state, avatarId(), me(), store.welcome?.people);
+}
+
+/** Esta tela pode assumir (o convidado só assiste) e tomar (só o proprietário)? */
+function mayAssume(): boolean {
+  return (store.welcome?.commands ?? []).includes(POSSESS);
+}
+
+function mayTake(): boolean {
+  return mayAssume() && store.welcome?.person?.take === true;
+}
+
+/** Tomar o assento de outra pessoa (o M33): só o proprietário, com o `take`. */
+function take(): void {
+  connection.send(POSSESS, { avatar_id: avatarId(), take: true });
+}
+
+// Quem perdeu o assento fica sabendo quem o tomou (o plano do M33, §6).
+let seatBefore: Seat["kind"] = "free";
+
+function watchSeat(state: ObserverState): void {
+  const now = seat(state);
+  if (seatBefore === "mine" && now.kind === "taken") {
+    say(`${now.name} tomou ${isOffice(state) ? "o gerente" : avatarName(state)}.`);
+  }
+  seatBefore = now.kind;
 }
 
 /** O nome do avatar do jogador, como o mundo o mostra (ADR-0072: o Camps não é o único avatar). */
@@ -598,6 +639,9 @@ store.onChange(() => {
   if (id !== undefined && id !== mapId) {
     mapId = id;
     void loadMap(id);
+  }
+  if (state !== undefined && run === null) {
+    watchSeat(state);
   }
   const reply = store.lastReply;
   if (reply?.ok === false && reply.error !== undefined && reply.request_id !== lastReply) {
@@ -679,7 +723,7 @@ function assume(state: ObserverState): void {
 function renderControl(state: ObserverState): void {
   if (autoAssume && store.status === "open" && store.welcome !== undefined) {
     autoAssume = false; // uma vez por tela: devolver ao script continua valendo
-    if (!inControl(state, avatarId())) {
+    if (!inControl(state, avatarId(), me())) {
       assume(state);
     }
   }
@@ -694,25 +738,38 @@ function renderControl(state: ObserverState): void {
     }
     return;
   }
-  const mine = inControl(state, avatarId());
+  const mine = inControl(state, avatarId(), me());
   const controller = state.controllers[avatarId()];
   const busy = state.actions[avatarId()] !== undefined || state.asleep[avatarId()] === true;
   const clockable = playerClock(); // no escritório, só o sandbox aceita (ADR-0079)
   const { paused, scale } = state.clock;
-  const key = JSON.stringify([mine, controller, busy, store.status, state.clock.mode, clockable, paused, scale]);
+  const where = seat(state);
+  const key = JSON.stringify([mine, controller, where, mayAssume(), mayTake(), busy, store.status, state.clock.mode, clockable, paused, scale]);
   if (key === lastControl) {
     return; // refazer o botão sem mudança engoliria cliques
   }
   lastControl = key;
   const hint = !mine
-    ? `${avatarName(state)} está com ${controller === undefined ? "ninguém" : controller.id}. Assuma para jogar.`
+    ? where.kind === "taken"
+      ? `${avatarName(state)} está com ${where.name}.`
+      : mayAssume()
+        ? `${avatarName(state)} está com ${controller === undefined ? "ninguém" : controller.id}. Assuma para jogar.`
+        : "Você assiste: o convidado não assume."
     : busy
       ? `Você controla ${avatarName(state)}.`
       : "Sua vez: clique esquerdo anda; clique direito abre o menu; shift enfileira.";
+  const open = store.status === "open";
+  const seatButton = mine
+    ? [button("Devolver ao script", () => { connection.send(RELEASE, { avatar_id: avatarId() }); }, open)]
+    : where.kind === "taken"
+      ? mayTake()
+        ? [button(`Tomar ${avatarName(state)}`, () => { take(); }, open)]
+        : []
+      : mayAssume()
+        ? [button(`Assumir ${avatarName(state)}`, () => { assume(state); }, open)]
+        : [];
   control.replaceChildren(
-    mine
-      ? button("Devolver ao script", () => { connection.send(RELEASE, { avatar_id: avatarId() }); }, store.status === "open")
-      : button(`Assumir ${avatarName(state)}`, () => { assume(state); }, store.status === "open"),
+    ...seatButton,
     el("span", { className: "hint", title: hint }, hint),
     ...(mine ? [button("Comandos", () => { help.show(); })] : []),
     ...(clockable ? clockButtons(state) : []),
@@ -745,7 +802,7 @@ setInterval(() => {
   const state = store.state;
   const seconds = store.welcome?.idle_release_seconds;
   const now = Date.now();
-  const mine = state !== undefined && run === null && store.status === "open" && inControl(state, avatarId());
+  const mine = state !== undefined && run === null && store.status === "open" && inControl(state, avatarId(), me());
   const limit = seconds === undefined ? undefined : seconds * 1000;
   const step = idleWatch.step(now, mine, limit);
   if (step === "aviso" && limit !== undefined) {
@@ -917,7 +974,7 @@ map.element.addEventListener("click", (event) => {
     devScreen.open(dev, state, shownTick);
     return;
   }
-  if (!inControl(state, avatarId())) {
+  if (!inControl(state, avatarId(), me())) {
     say(`Assuma o controle de ${avatarName(state)} para jogar.`);
     return;
   }
@@ -933,7 +990,7 @@ map.element.addEventListener("contextmenu", (event) => {
     return;
   }
   const dev = screenOf(state, tile);
-  if (dev !== undefined && !inControl(state, avatarId())) {
+  if (dev !== undefined && !inControl(state, avatarId(), me())) {
     // Sem o gerente, o computador do dev ainda abre a tela pelo menu: ver não é jogar.
     const desk = deskOf(state, dev);
     menu.open(
@@ -948,7 +1005,7 @@ map.element.addEventListener("contextmenu", (event) => {
     );
     return;
   }
-  if (!inControl(state, avatarId())) {
+  if (!inControl(state, avatarId(), me())) {
     say(`Assuma o controle de ${avatarName(state)} para jogar.`);
     return;
   }
@@ -1233,7 +1290,7 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   const state = store.state;
-  if (state === undefined || run !== null || !inControl(state, avatarId())) {
+  if (state === undefined || run !== null || !inControl(state, avatarId(), me())) {
     return;
   }
   const delta = STEPS[key];
@@ -1269,7 +1326,7 @@ function frame(now: number): void {
       map.motion.pace(avatarId(), undefined); // a caminhada do teclado acabou: o desenho volta a seguir o kernel
       paced = false;
     }
-    if (run === null && inControl(state, avatarId())) {
+    if (run === null && inControl(state, avatarId(), me())) {
       const next = queue.next(state, avatarId());
       if (next !== undefined) {
         connection.send(PROPOSE, { ...next });
@@ -1291,14 +1348,14 @@ function frame(now: number): void {
     }
     if (leaving && queue.list.length === 0 && idle(state, avatarId())) {
       leaving = false;
-      if (inControl(state, avatarId())) {
+      if (inControl(state, avatarId(), me())) {
         connection.send(RELEASE, { avatar_id: avatarId() }); // na porta: sai do escritório
       }
     }
     if (panelDue) {
       officeAside.hidden = !isOffice(state);
       if (!officeAside.hidden) {
-        office.render(state, run === null && inControl(state, avatarId()), ticketsUnderway(state), store.timeline);
+        office.render(state, run === null && inControl(state, avatarId(), me()), ticketsUnderway(state), store.timeline);
       }
       if (retro.isMounted) {
         board.render({ state, tickets: ticketsOf(state), ghosts: ghostsOf(queue.list, state, avatarId()) });
@@ -1306,7 +1363,7 @@ function frame(now: number): void {
         devScreen.update(state, shownTick);
         const lines = linesOf(talkLog, state, avatarId(), state.session?.labels ?? []);
         talkCount = lines.filter((line) => line.kind === "speech").length;
-        const manager = run === null && store.status === "open" && inControl(state, avatarId());
+        const manager = run === null && store.status === "open" && inControl(state, avatarId(), me());
         talk.render({ manager, lines, people: peopleOf(state, avatarId()) });
         const notes = notesOf(talkLog.events, state, readNotes()?.set ?? new Set<string>());
         raised.render({ state, hands: openHands(state), manager, notes });

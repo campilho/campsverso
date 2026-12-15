@@ -19,12 +19,15 @@ import { Portrait } from "../panels/portrait.ts";
 import { actionIcon } from "./icons.ts";
 import { BIG, roomLayout, SHRINK, shrinkSteps, type Shrink } from "./layout.ts";
 import type { Chip, ClockView, Light } from "./model.ts";
+import type { Seat } from "../play.ts";
 import { SevenSeg } from "./sevenseg.ts";
 
 export interface FrameActions {
   assume(): void;
   /** Soltar o gerente: ele vai até a porta, e a tela o devolve (o `leave()` de hoje). */
   release(): void;
+  /** Tomar o gerente de outra pessoa: só o proprietário (o M33, ADR-0104). */
+  take(): void;
   write(): void;
   summon(devId: string): void;
   dismiss(devId: string): void;
@@ -59,6 +62,11 @@ export interface FrameInput {
   readonly chips: readonly Chip[];
   /** O gerente está com quem joga. */
   readonly mine: boolean;
+  /** O assento do gerente: desta tela, livre ou com outra pessoa (o M33, ADR-0104). */
+  readonly seat: Seat;
+  /** O papel desta tela assume (o convidado só assiste) e toma (só o proprietário)? */
+  readonly mayAssume: boolean;
+  readonly mayTake: boolean;
   readonly connected: boolean;
   /** O texto de dica da vez, que vai no `title` do "?". */
   readonly hint: string;
@@ -554,14 +562,18 @@ export class RetroFrame {
 
   private renderCommands(input: FrameInput, summons: readonly Summon[]): void {
     const arrangement = this.arrangement();
-    const key = JSON.stringify([input.mine, input.connected, summons.map((s) => [s.id, s.summoned, s.name]), arrangement]);
+    const key = JSON.stringify([input.mine, input.seat, input.mayAssume, input.mayTake, input.connected, summons.map((s) => [s.id, s.summoned, s.name]), arrangement]);
     if (key === this.shownCommands) {
       return; // refazer o botão sem mudança engoliria cliques
     }
     this.shownCommands = key;
     const take = input.mine
       ? button("Soltar o gerente", "retro-take release", () => { this.actions.release(); }, input.connected)
-      : button("Assumir o gerente", "retro-take", () => { this.actions.assume(); }, input.connected);
+      : input.seat.kind === "taken"
+        ? input.mayTake
+          ? button("Tomar o gerente", "retro-take", () => { this.actions.take(); }, input.connected)
+          : button(`O gerente está com ${input.seat.name}`, "retro-take", () => undefined, false)
+        : button("Assumir o gerente", "retro-take", () => { this.actions.assume(); }, input.connected && input.mayAssume);
     pressed(take, input.mine);
     const write = button("Escrever pedido", "retro-small retro-write", () => { this.actions.write(); }, input.mine && input.connected);
     this.summonButtons = new Map(summons.map((s) => [s.id, this.summonAction(s, input.connected)]));
