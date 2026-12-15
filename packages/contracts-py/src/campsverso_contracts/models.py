@@ -5229,6 +5229,31 @@ class RealtimeUpdateV1(BaseModel):
     events: Annotated[list[EnvelopeV1], Field(max_length=5000)]
 
 
+class Person(BaseModel):
+    """
+    Quem está na tela, pela sessão (o M33, ADR-0104): sem o login, o proprietário local. O papel decide a visão e os comandos no servidor.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    login: Annotated[str, Field(pattern="^[a-z][a-z0-9_-]{1,31}$")]
+    name: Annotated[str, Field(max_length=40, min_length=1)]
+    role: Literal["owner", "operator", "player", "guest"]
+    """
+    owner: o proprietário; operator: o operador; player: o jogador; guest: o convidado, que só assiste.
+    """
+    take: bool
+    """
+    O papel toma um assento ocupado por outra pessoa (o proprietário).
+    """
+
+
+PeopleAdditionalProperty = TypeAliasType(
+    "PeopleAdditionalProperty", Annotated[str, Field(max_length=40, min_length=1)]
+)
+
+
 class Build(BaseModel):
     """
     A versão do código que o gateway roda (ADR-0083), quando o supervisor a diz: a placa da parede e o HUD. Sem ela, a tela não mostra placa.
@@ -5953,6 +5978,14 @@ class RealtimeWelcomeV1(BaseModel):
     ]
     """
     O avatar que esta conexão acompanha.
+    """
+    person: Person | None = None
+    """
+    Quem está na tela, pela sessão (o M33, ADR-0104): sem o login, o proprietário local. O papel decide a visão e os comandos no servidor.
+    """
+    people: Annotated[dict[str, PeopleAdditionalProperty] | None, Field(max_length=100)] = None
+    """
+    O nome de cada pessoa pelo login, para a tela dizer com quem está o avatar ("o gerente está com Fulano").
     """
     build: Build | None = None
     """

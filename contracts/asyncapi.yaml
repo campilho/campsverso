@@ -7967,6 +7967,44 @@ components:
         avatar_id:
           $ref: '#/components/schemas/EntityId'
           description: O avatar que esta conexão acompanha.
+        person:
+          type: object
+          additionalProperties: false
+          required:
+          - login
+          - name
+          - role
+          - take
+          description: 'Quem está na tela, pela sessão (o M33, ADR-0104): sem o login, o proprietário
+            local. O papel decide a visão e os comandos no servidor.'
+          properties:
+            login:
+              type: string
+              pattern: ^[a-z][a-z0-9_-]{1,31}$
+            name:
+              type: string
+              minLength: 1
+              maxLength: 40
+            role:
+              enum:
+              - owner
+              - operator
+              - player
+              - guest
+              description: 'owner: o proprietário; operator: o operador; player: o jogador; guest: o convidado,
+                que só assiste.'
+            take:
+              type: boolean
+              description: O papel toma um assento ocupado por outra pessoa (o proprietário).
+        people:
+          type: object
+          maxProperties: 100
+          description: O nome de cada pessoa pelo login, para a tela dizer com quem está o avatar ("o
+            gerente está com Fulano").
+          additionalProperties:
+            type: string
+            minLength: 1
+            maxLength: 40
         build:
           type: object
           additionalProperties: false

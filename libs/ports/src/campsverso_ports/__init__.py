@@ -54,6 +54,7 @@ from campsverso_ports.identity import (
     PASSWORD_MIN,
     ROLES,
     IdentityPort,
+    Permissions,
     Person,
     Role,
 )
@@ -210,6 +211,7 @@ __all__ = [
     "Patch",
     "PatchSummary",
     "PermissionDeniedError",
+    "Permissions",
     "Person",
     "PhoneButton",
     "PhoneCheck",

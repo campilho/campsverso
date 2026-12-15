@@ -22,13 +22,13 @@ import contextlib
 import json
 import re
 from collections import deque
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
 from typing import Any, cast
 
 from campsverso_contracts import CONTRACT_TYPES, subject
-from campsverso_gateway.state import merge_diff, observer_state, player_state
+from campsverso_gateway.state import guest_state, merge_diff, observer_state, player_state
 from campsverso_ports import (
     BlobStore,
     BusUnavailableError,
@@ -39,7 +39,10 @@ from campsverso_ports import (
     EventBus,
     IdGenerator,
     Message,
+    Permissions,
+    Person,
     RealtimeConnection,
+    Role,
     Subscription,
     Telemetry,
     View,
@@ -88,9 +91,18 @@ COMMANDS: Mapping[View, tuple[str, ...]] = {
 # No sandbox, quem joga também opera: pausar e mudar a velocidade pela tela do jogador (ADR-0074,
 # decisão 16). Avançar tick a tick e trocar o modo seguem só do operador.
 PLAYER_CLOCK = tuple(f"campsverso.cmd.clock.{verb}.v1" for verb in ("pause", "resume", "set_scale"))
-# Quem joga pelo browser. Na v0.1 é sempre a mesma pessoa, nas duas visões (ADR-0051).
+# Quem joga pelo browser sem o login: a mesma pessoa, nas duas visões (ADR-0051). Com o login (o
+# M33, ADR-0104), o controlador e o autor de cada comando são a pessoa da tela, `human/<login>`.
 HUMAN_ID = "human/camps-browser"
-ACTORS: Mapping[View, str] = {"player": "human/jogador", "operator": "human/operador"}
+# Os papéis de `config/papeis.yaml`, para quem não os passa (os testes); um teste confere os dois.
+_ALL = frozenset((*CLOCK_COMMANDS, *PLAY_COMMANDS, BUDGET_SET, PHONE_PAIR))
+DEFAULT_ROLES: Mapping[Role, Permissions] = {
+    "owner": Permissions(views=("operator", "player"), commands=_ALL, take=True),
+    "operator": Permissions(views=("operator", "player"), commands=_ALL),
+    "player": Permissions(views=("player",), commands=frozenset(PLAY_COMMANDS)),
+    "guest": Permissions(views=("player",), commands=frozenset(), guest=True),
+}
+GUEST = "guest"  # a chave do estado do convidado, ao lado das duas visões
 VISIBLE: Mapping[View, frozenset[str]] = {
     "player": frozenset({"world", "agent"}),
     "operator": frozenset({"world", "agent", "internal", "observer"}),
@@ -132,14 +144,21 @@ BUSY_MINUTES = 5
 class _Client:
     connection: RealtimeConnection
     avatar_id: str  # o avatar do jogador: só os eventos `agent` dele chegam à visão do jogador
+    view: View  # a que o papel permite, e não a que o endereço pediu (o M33)
+    commands: tuple[str, ...]  # os da visão que o papel também tem
+    guest: bool = False  # só assiste
     queue: asyncio.Queue[Message] = field(
         default_factory=lambda: asyncio.Queue[Message](QUEUE_LIMIT)
     )
     sent: set[str] = field(default_factory=set[str])  # ids dos comandos que esta conexão mandou
 
     @property
-    def view(self) -> View:
-        return self.connection.view
+    def person(self) -> Person:
+        return self.connection.person
+
+    @property
+    def state_key(self) -> str:
+        return GUEST if self.guest else self.view
 
     def sees(self, envelope: Envelope) -> bool:
         """O que a visão vê, mais a recusa dos próprios comandos: quem joga precisa saber por que
@@ -150,8 +169,10 @@ class _Client:
         if envelope["visibility"] in VISIBLE[self.view]:
             mine = data.get("avatar_id") in (None, self.avatar_id)
             return self.view == "operator" or envelope["visibility"] != "agent" or mine
-        if str(envelope["type"]).startswith(WORKSHOP) or envelope["type"] == PHONE_NOTED:
+        if str(envelope["type"]).startswith(WORKSHOP):
             return True
+        if envelope["type"] == PHONE_NOTED:  # o recado do usuário não é para o convidado
+            return not self.guest
         return envelope["type"] == COMMAND_REJECTED and data.get("command_id") in self.sent
 
 
@@ -178,7 +199,11 @@ class GatewayService:
         build: Mapping[str, str] | None = None,
         release_after: float | None = None,
         idle_release_seconds: int | None = None,
+        roles: Mapping[Role, Permissions] | None = None,
+        names: Callable[[], Mapping[str, str]] | None = None,
     ) -> None:
+        self._roles = roles or DEFAULT_ROLES  # o M33 (ADR-0104)
+        self._names = names  # login -> o nome que a tela mostra, para "o gerente está com Fulano"
         self._build = None if build is None else dict(build)  # a placa (ADR-0083)
         self._commands: Mapping[View, tuple[str, ...]] = {
             **COMMANDS,
@@ -502,13 +527,15 @@ class GatewayService:
             await asyncio.sleep(self._flush_seconds)
             self.flush()
 
-    def _views(self) -> dict[View, dict[str, Any]]:
+    def _views(self) -> dict[str, dict[str, Any]]:
         pulse = self._pulse_state()
+        player = player_state(self.projection, self._avatar, pulse)
         return {
             "operator": observer_state(
                 self.projection, pulse, self._guard_state(), self._line_state()
             ),
-            "player": player_state(self.projection, self._avatar, pulse),
+            "player": player,
+            GUEST: guest_state(player),
         }
 
     def flush(self) -> None:
@@ -522,7 +549,7 @@ class GatewayService:
         self._states = states
         self._timeline.extend(events)
         for client in list(self._clients):
-            patch = patches[client.view]
+            patch = patches[client.state_key]
             visible = [e for e in events if client.sees(e)]
             if patch or visible:
                 self._enqueue(client, {"type": UPDATE, "patch": patch, "events": visible})
@@ -531,66 +558,93 @@ class GatewayService:
 
     async def handle(self, connection: RealtimeConnection) -> None:
         """Uma UI conectada: welcome, updates e os comandos que ela mandar, até desconectar."""
-        client = _Client(connection, self._avatar)
+        client = self._client(connection)
         view = client.view
+        person = client.person
         welcome: Message = {
             "type": WELCOME,
             "worldid": self._worldid,
             "view": view,
             "avatar_id": self._avatar,
+            "person": {
+                "login": person.login,
+                "name": person.name,
+                "role": person.role,
+                "take": self._roles[person.role].take,
+            },
+            **({} if self._names is None else {"people": dict(self._names())}),
             **({} if self._build is None else {"build": self._build}),
             **({} if (notice := self._recent_notice()) is None else {"notice": notice}),
             **({"alerts": self._alert_list()} if self._alerts else {}),
             **({} if self._idle_release is None else {"idle_release_seconds": self._idle_release}),
-            "commands": list(self._commands[view]),
-            "state": self._states[view],
+            "commands": list(client.commands),
+            "state": self._states[client.state_key],
             "events": [e for e in self._talk_before() if client.sees(e)]
             + [e for e in self._timeline if client.sees(e)],
         }
         client.queue.put_nowait(welcome)
         self._clients.add(client)  # sem await desde o welcome: o próximo flush já vale para ela
-        if self._releaser is not None:  # uma tela voltou: o avatar fica com quem o assumiu
+        if self._releaser is not None and person.controller == self._holder():
+            # Quem tem o avatar voltou: ele fica com essa pessoa.
             self._releaser.cancel()
             self._releaser = None
-        self._telemetry.info("gateway.connected", view=view, clients=len(self._clients))
+        self._telemetry.info(
+            "gateway.connected", view=view, person=person.login, clients=len(self._clients)
+        )
         writer = asyncio.create_task(self._write(client))
         try:
             async for message in connection.messages():
-                reply = await self._command(view, message)
+                reply = await self._command(client, message)
                 if reply.get("ok"):
                     client.sent.add(str(reply["command_id"]))
                 self._enqueue(client, reply)
         finally:
             self._clients.discard(client)
             writer.cancel()
-            self._telemetry.info("gateway.disconnected", view=view, clients=len(self._clients))
+            self._telemetry.info(
+                "gateway.disconnected", view=view, person=person.login, clients=len(self._clients)
+            )
             self._schedule_release()
 
+    def _client(self, connection: RealtimeConnection) -> _Client:
+        """A tela com a visão e os comandos que o papel permite: o `?view=` é só um pedido."""
+        policy = self._roles[connection.person.role]
+        view: View = cast(
+            View, connection.view if connection.view in policy.views else policy.views[0]
+        )
+        commands = tuple(c for c in self._commands[view] if c in policy.commands)
+        return _Client(connection, self._avatar, view, commands, guest=policy.guest)
+
+    def _holder(self) -> str | None:
+        """O controlador humano que tem o avatar do jogador agora, ou None."""
+        controller = self.projection.controllers.get(self._avatar) or {}
+        return str(controller["id"]) if controller.get("type") == "human" else None
+
+    def _holder_away(self) -> bool:
+        holder = self._holder()
+        return holder is not None and all(c.person.controller != holder for c in self._clients)
+
     def _schedule_release(self) -> None:
-        """Sem nenhuma tela conectada, conta o tempo para soltar o avatar do jogador."""
-        if self._release_after is None or self._clients or self._releaser is not None:
+        """Sem nenhuma tela de quem tem o avatar, conta o tempo para soltá-lo (por pessoa, desde
+        o M33: a tela de outra pessoa aberta não segura o assento de quem saiu)."""
+        if self._release_after is None or self._releaser is not None or not self._holder_away():
             return
         self._releaser = asyncio.create_task(self._release_later(self._release_after))
 
     async def _release_later(self, seconds: float) -> None:
-        """Passado o tempo sem tela, solta o avatar se o humano ainda o tem: ele volta à mente ou
-        à rotina, como no "Soltar o gerente"."""
+        """Passado o tempo sem a tela de quem tem o avatar, solta-o em nome dessa pessoa: ele volta
+        à mente ou à rotina, como no "Soltar o gerente"."""
         await asyncio.sleep(seconds)
         self._releaser = None
-        if self._clients:
+        holder = self._holder()
+        if holder is None or not self._holder_away():
             return
-        controller = self.projection.controllers.get(self._avatar) or {}
-        if controller.get("type") != "human":
-            return
-        message: Message = {
-            "type": COMMAND,
-            "request_id": "soltar-sem-tela",
-            "command": RELEASE,
-            "data": {"avatar_id": self._avatar},
-        }
-        reply = await self._command("player", message)
+        reply = await self._send("soltar-sem-tela", RELEASE, {"avatar_id": self._avatar}, holder)
         self._telemetry.info(
-            "gateway.released_without_screen", avatar=self._avatar, ok=bool(reply.get("ok"))
+            "gateway.released_without_screen",
+            avatar=self._avatar,
+            holder=holder,
+            ok=bool(reply.get("ok")),
         )
 
     def _talk_before(self) -> list[Envelope]:
@@ -627,7 +681,7 @@ class GatewayService:
             "error": {"code": code, "message": text[:500]},
         }
 
-    async def _command(self, view: View, message: Message) -> Message:
+    async def _command(self, client: _Client, message: Message) -> Message:
         raw_id = message.get("request_id")
         request_id = raw_id if isinstance(raw_id, str) and 0 < len(raw_id) <= 64 else "desconhecido"
         command, data = message.get("command"), message.get("data")
@@ -635,13 +689,24 @@ class GatewayService:
             return self._reply(request_id, "invalid_message", "esperado um command com `command`")
         if not isinstance(data, Mapping):
             return self._reply(request_id, "invalid_message", "`data` precisa ser um objeto")
-        if command not in self._commands[view]:
-            return self._reply(request_id, "not_allowed", f"a visão {view} não manda {command}")
+        if command not in client.commands:
+            role, view = client.person.role, client.view
+            return self._reply(
+                request_id, "not_allowed", f"o papel {role}, na visão {view}, não manda {command}"
+            )
         target = cast(Mapping[str, Any], data).get("avatar_id")
         if command in (POSSESS, RELEASE) and target != self._avatar:
             # A cadeira do jogador é uma só (ADR-0078): no escritório, o gerente, e nunca o dev.
             return self._reply(request_id, "not_allowed", f"esta tela só assume {self._avatar}")
-        envelope = self._envelope(view, command, dict(cast(Mapping[str, Any], data)))
+        return await self._send(
+            request_id, command, dict(cast(Mapping[str, Any], data)), client.person.controller
+        )
+
+    async def _send(
+        self, request_id: str, command: str, data: dict[str, Any], actor: str
+    ) -> Message:
+        """Monta, valida e publica um comando em nome de `actor` (a pessoa, `human/<login>`)."""
+        envelope = self._envelope(actor, command, data)
         problems = self._validator.validate(envelope)
         if problems:
             text = "; ".join(str(p) for p in problems)
@@ -659,11 +724,12 @@ class GatewayService:
         self._telemetry.info("gateway.command", command=command, id=envelope["id"])
         return {"type": REPLY, "request_id": request_id, "ok": True, "command_id": envelope["id"]}
 
-    def _envelope(self, view: View, command: str, data: dict[str, Any]) -> dict[str, Any]:
-        """O envelope completo. Quem é o humano é o gateway que diz, nunca a UI (ADR-0051)."""
+    def _envelope(self, actor: str, command: str, data: dict[str, Any]) -> dict[str, Any]:
+        """O envelope completo. Quem é o humano é o gateway que diz, nunca a UI (ADR-0051): o
+        controlador e o autor são a pessoa da sessão (o M33)."""
         info = CONTRACT_TYPES[command]
         if command == POSSESS:
-            data = {**data, "controller": {"type": "human", "id": HUMAN_ID}}
+            data = {**data, "controller": {"type": "human", "id": actor}}
         envelope: dict[str, Any] = {
             "specversion": "1.0",
             "id": self._ids.new_id(),
@@ -675,11 +741,11 @@ class GatewayService:
             "worldid": self._worldid,
             "cartridge": self.projection.cartridge or self._cartridge,
             "seq": self._out_seq,
-            "actor": ACTORS[view],
+            "actor": actor,
             "provenance": "simulated",
             "visibility": info.visibility,
             "data": data,
         }
         if command == PROPOSE:
-            envelope |= {"controller": "human", "controllerid": HUMAN_ID}
+            envelope |= {"controller": "human", "controllerid": actor}
         return envelope

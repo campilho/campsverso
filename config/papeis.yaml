@@ -1,0 +1,33 @@
+# Os papéis do escritório (o M33, ADR-0104): o que cada pessoa vê e os comandos que ela manda.
+# Quem decide é o servidor: o `?view=` do endereço é só um pedido, e a tela recebe a primeira
+# visão da lista quando pede uma que o papel não tem. Os comandos de uma tela são os da visão
+# dela que o papel também tem; o gateway confere cada um. `take` deixa tomar um assento ocupado
+# por outra pessoa (o proprietário); `guest` corta da tela as memórias, as decisões e o custo.
+roles:
+  owner:
+    views: [operator, player]
+    take: true
+    commands: &tudo
+      - campsverso.cmd.clock.pause.v1
+      - campsverso.cmd.clock.resume.v1
+      - campsverso.cmd.clock.step.v1
+      - campsverso.cmd.clock.set_scale.v1
+      - campsverso.cmd.clock.set_mode.v1
+      - campsverso.cmd.action.propose.v1
+      - campsverso.cmd.avatar.possess.v1
+      - campsverso.cmd.avatar.release.v1
+      - campsverso.cmd.ops.budget.set.v1
+      - campsverso.cmd.ops.phone.pair.v1
+  operator:
+    views: [operator, player]
+    commands: *tudo
+  player:
+    views: [player]
+    commands:
+      - campsverso.cmd.action.propose.v1
+      - campsverso.cmd.avatar.possess.v1
+      - campsverso.cmd.avatar.release.v1
+  guest:
+    views: [player]
+    guest: true
+    commands: []

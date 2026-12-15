@@ -3863,6 +3863,27 @@ export interface RealtimeWelcomeV1 {
   view: "player" | "operator";
   avatar_id: EntityId;
   /**
+   * Quem está na tela, pela sessão (o M33, ADR-0104): sem o login, o proprietário local. O papel decide a visão e os comandos no servidor.
+   */
+  person?: {
+    login: string;
+    name: string;
+    /**
+     * owner: o proprietário; operator: o operador; player: o jogador; guest: o convidado, que só assiste.
+     */
+    role: "owner" | "operator" | "player" | "guest";
+    /**
+     * O papel toma um assento ocupado por outra pessoa (o proprietário).
+     */
+    take: boolean;
+  };
+  /**
+   * O nome de cada pessoa pelo login, para a tela dizer com quem está o avatar ("o gerente está com Fulano").
+   */
+  people?: {
+    [k: string]: string | undefined;
+  };
+  /**
    * A versão do código que o gateway roda (ADR-0083), quando o supervisor a diz: a placa da parede e o HUD. Sem ela, a tela não mostra placa.
    */
   build?: {

@@ -102,6 +102,19 @@ def player_state(
     return state
 
 
+# O convidado só assiste (o M33, ADR-0104, decisão 5): nem o que a mente do avatar lembra nem o que
+# ela decidiu, além do custo que a visão do jogador já não leva. As decisões são obrigatórias no
+# contrato e vão vazias.
+_GUEST_HIDDEN = ("memory", "costs", "phone")
+
+
+def guest_state(player: Mapping[str, Any]) -> dict[str, Any]:
+    """A visão do convidado, a partir da do jogador: a mesma sala, sem a cabeça do avatar."""
+    state = {k: v for k, v in player.items() if k not in _GUEST_HIDDEN}
+    state["decisions"] = {}
+    return state
+
+
 def merge_diff(old: Mapping[str, Any], new: Mapping[str, Any]) -> dict[str, Any]:
     """O merge patch que leva `old` a `new`. Vazio quando não mudou nada."""
     patch: dict[str, Any] = {key: None for key in old if key not in new}

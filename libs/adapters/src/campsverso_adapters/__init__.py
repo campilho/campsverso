@@ -36,6 +36,7 @@ from campsverso_adapters.settings import (
     WorldSettings,
     helper_minds_as_default,
     load_env,
+    load_roles,
     load_world,
     world_with_minds,
 )
@@ -93,6 +94,7 @@ __all__ = [
     "helper_minds_as_default",
     "key_variable",
     "load_env",
+    "load_roles",
     "load_world",
     "model_port",
     "moved_copy",

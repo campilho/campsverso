@@ -15,7 +15,7 @@ import yaml
 from campsverso_adapters.bus_nats import StreamSpec
 from campsverso_adapters.model_metered import ModelPrices
 from campsverso_adapters.model_recording import RecordingMode
-from campsverso_ports import HARNESSES, Effort
+from campsverso_ports import HARNESSES, ROLES, Effort, Permissions, Role
 
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 RECORDING_MODES = ("live", "record", "replay")
@@ -262,6 +262,34 @@ class WorldSettings:
 
 def _read(path: Path) -> Mapping[str, Any]:
     return cast(Mapping[str, Any], yaml.safe_load(path.read_text(encoding="utf-8")))
+
+
+ROLE_VIEWS = ("operator", "player")
+COMMAND_TYPE = re.compile(r"^campsverso\.cmd\.[a-z0-9_]+(\.[a-z0-9_]+)+\.v[0-9]+$")
+
+
+def load_roles(path: Path) -> dict[Role, Permissions]:
+    """Os papéis do escritório (`config/papeis.yaml`; o M33, ADR-0104): os quatro, cada um com
+    as visões e os comandos. Um papel a mais, a menos ou com uma visão que não existe é recusado."""
+    doc = cast(Mapping[str, Any], _read(path).get("roles") or {})
+    if set(doc) != set(ROLES):
+        raise ValueError(f"{path}: os papéis são {', '.join(ROLES)}, e não {', '.join(doc)}")
+    roles: dict[Role, Permissions] = {}
+    for role in ROLES:
+        spec = cast(Mapping[str, Any], doc[role])
+        views = tuple(str(v) for v in cast(list[Any], spec.get("views") or []))
+        commands = frozenset(str(c) for c in cast(list[Any], spec.get("commands") or []))
+        if not views or any(v not in ROLE_VIEWS for v in views):
+            raise ValueError(f"{path}: {role}.views é uma lista de {', '.join(ROLE_VIEWS)}")
+        if any(not COMMAND_TYPE.match(c) for c in commands):
+            raise ValueError(f"{path}: {role}.commands tem um tipo de comando errado")
+        roles[role] = Permissions(
+            views=views,
+            commands=commands,
+            take=_flag(spec.get("take", False), f"{role}.take"),
+            guest=_flag(spec.get("guest", False), f"{role}.guest"),
+        )
+    return roles
 
 
 def _flag(value: object, name: str) -> bool:

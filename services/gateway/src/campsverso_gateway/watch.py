@@ -232,7 +232,8 @@ class WatchService:
         if run is None:
             await connection.close()
             return
-        client = _Client(connection, "camps")  # o modo de assistir vê como o operador
+        # O modo de assistir não tem login nem papéis: a visão é a que a tela pede.
+        client = _Client(connection, "camps", connection.view, ())
         if not run.clients and not run.state:
             self.advance(run, 0.0)
             run.state = self._state(run)

@@ -14,11 +14,14 @@ from campsverso_adapters import (
     MemoryRealtime,
     MemoryTelemetry,
     ValidatingBus,
+    load_roles,
 )
+from campsverso_adapters.access import LOCAL_OWNER
 from campsverso_contracts import CONTRACT_TYPES
 from campsverso_gateway.service import (
     BUDGET_SET,
     COMMAND,
+    DEFAULT_ROLES,
     HUMAN_ID,
     PHONE_PAIR,
     PLAY_COMMANDS,
@@ -28,7 +31,7 @@ from campsverso_gateway.service import (
     GatewayService,
 )
 from campsverso_gateway.state import apply_merge_patch, observer_state
-from campsverso_ports import Envelope, EventBus
+from campsverso_ports import Envelope, EventBus, Person
 from campsverso_testkit.farm import WORLD
 from campsverso_testkit.pipeline import DAY, Pipeline
 from campsverso_tools.contracts import catalog
@@ -77,8 +80,10 @@ class Rig:
             idle_release_seconds=self.idle_release_seconds,
         )
 
-    async def connect(self, view: str) -> tuple[MemoryClient, dict[str, Any]]:
-        client = await self.realtime.connect(view)  # pyright: ignore[reportArgumentType]
+    async def connect(
+        self, view: str, person: Person = LOCAL_OWNER
+    ) -> tuple[MemoryClient, dict[str, Any]]:
+        client = await self.realtime.connect(view, person=person)  # pyright: ignore[reportArgumentType]
         welcome = dict(await client.receive())
         assert MESSAGES.validate(welcome) == []
         return client, welcome
@@ -110,6 +115,7 @@ class YieldingBus(ValidatingBus):
         await super().publish(subject, envelope)
 
 
+PAUSE_TYPE = "campsverso.cmd.clock.pause.v1"
 PAUSE = {"type": COMMAND, "command": "campsverso.cmd.clock.pause.v1", "data": {"reason": "debug"}}
 
 
@@ -424,10 +430,13 @@ async def test_comando_nunca_repete_o_seq(rig: Rig) -> None:
     do publish nem dois comandos ao mesmo tempo, de conexões diferentes, o repetem."""
     dying = rig.new_gateway(DyingBus(rig.pipeline.inner))
     with pytest.raises(Killed):
-        await dying._command("operator", {**PAUSE, "request_id": "ui-1"})  # pyright: ignore[reportPrivateUsage]
+        await dying._send("ui-1", PAUSE_TYPE, {"reason": "debug"}, HUMAN_ID)  # pyright: ignore[reportPrivateUsage]
     again = rig.new_gateway(YieldingBus(rig.pipeline.inner))
     replies = await asyncio.gather(
-        *(again._command("operator", {**PAUSE, "request_id": f"ui-{n}"}) for n in (2, 3))  # pyright: ignore[reportPrivateUsage]
+        *(
+            again._send(f"ui-{n}", PAUSE_TYPE, {"reason": "debug"}, HUMAN_ID)  # pyright: ignore[reportPrivateUsage]
+            for n in (2, 3)
+        )
     )
     assert all(reply["ok"] for reply in replies)
     sent = [e for e in rig.pipeline.envelopes if str(e["source"]).startswith("/gateway/")]
@@ -511,7 +520,7 @@ async def test_sinal_da_guarda_e_os_tetos_pela_tela_do_operador(rig: Rig) -> Non
     reply = await _ask(operator, BUDGET_SET, limits)
     assert reply["ok"] is True
     (sent,) = [e for e in rig.pipeline.envelopes if e["type"] == BUDGET_SET]
-    assert (sent["actor"], sent["data"]) == ("human/operador", limits)
+    assert (sent["actor"], sent["data"]) == (HUMAN_ID, limits)  # a pessoa da tela (o M33)
     nothing = await _ask(operator, BUDGET_SET, {"reason": "sem teto"})
     assert nothing["error"]["code"] == "invalid_command"
 
@@ -528,7 +537,7 @@ async def test_ligar_o_telefone_pela_tela_do_operador(rig: Rig) -> None:
     assert (await _ask(player, PHONE_PAIR, asked))["error"]["code"] == "not_allowed"
     assert (await _ask(operator, PHONE_PAIR, asked))["ok"] is True
     (sent,) = [e for e in rig.pipeline.envelopes if e["type"] == PHONE_PAIR]
-    assert (sent["actor"], sent["data"]) == ("human/operador", asked)
+    assert (sent["actor"], sent["data"]) == (HUMAN_ID, asked)
     signal = {
         "type": "campsverso.live.phone.v1",
         "worldid": WORLD,
@@ -601,7 +610,7 @@ async def test_jogador_assume_joga_e_devolve(rig: Rig) -> None:
     sent = [
         e for e in pipeline.envelopes if e["type"] == PROPOSE and e["source"] == f"/gateway/{WORLD}"
     ]
-    assert (sent[-1]["controllerid"], sent[-1]["actor"]) == (HUMAN_ID, "human/jogador")
+    assert (sent[-1]["controllerid"], sent[-1]["actor"]) == (HUMAN_ID, HUMAN_ID)
     assert (await _ask(player, RELEASE, {"avatar_id": "camps"}))["ok"]
     await pipeline.kernel.run_ticks(1)
     released = pipeline.of_type("avatar.released.v1")[-1]
@@ -770,4 +779,99 @@ async def test_a_conversa_volta_na_chegada_depois_de_o_gateway_reiniciar(rig: Ri
         assert [e["id"] for e in welcome["events"]] == ids
     finally:
         await again.realtime.stop()
+        serving.cancel()
+
+
+# ----------------------------------------------------------------- os papéis (o M33, ADR-0104)
+
+ANA = Person(login="ana", name="Ana", role="player", generation=1)
+BIA = Person(login="bia", name="Bia", role="guest", generation=1)
+OPERADORA = Person(login="lu", name="Lu", role="operator", generation=1)
+
+
+def test_os_papeis_do_arquivo_sao_os_do_gateway() -> None:
+    repo = Path(__file__).resolve().parents[3]
+    assert load_roles(repo / "config" / "papeis.yaml") == DEFAULT_ROLES
+
+
+async def test_o_jogador_que_pede_a_visao_do_operador_recebe_a_do_jogador(rig: Rig) -> None:
+    rig.gateway.flush()
+    ana, welcome = await rig.connect("operator", ANA)
+
+    assert welcome["view"] == "player"
+    assert welcome["person"] == {"login": "ana", "name": "Ana", "role": "player", "take": False}
+    assert set(welcome["commands"]) == {PROPOSE, POSSESS, RELEASE}
+    assert "costs" not in welcome["state"]
+    reply = await _ask(ana, "campsverso.cmd.clock.pause.v1", {"reason": "debug"})
+    assert reply["error"]["code"] == "not_allowed"
+
+
+async def test_o_operador_tem_a_visao_do_operador(rig: Rig) -> None:
+    rig.gateway.flush()
+    _, welcome = await rig.connect("operator", OPERADORA)
+
+    assert welcome["view"] == "operator"
+    assert "campsverso.cmd.ops.budget.set.v1" in welcome["commands"]
+
+
+async def test_o_convidado_so_assiste(rig: Rig) -> None:
+    await rig.pipeline.run_until(30)
+    rig.gateway.flush()
+    bia, welcome = await rig.connect("operator", BIA)
+
+    assert welcome["view"] == "player"
+    assert welcome["commands"] == []
+    assert not {"memory", "costs", "phone"} & set(welcome["state"])
+    assert welcome["state"]["decisions"] == {}
+    assert "entities" in welcome["state"]
+    for command, data in (
+        (POSSESS, {"avatar_id": "camps"}),
+        (PROPOSE, {"avatar_id": "camps", "action": "move", "params": {"near": "well"}}),
+    ):
+        assert (await _ask(bia, command, data))["error"]["code"] == "not_allowed"
+    sent = [e for e in rig.pipeline.envelopes if str(e["source"]).startswith("/gateway/")]
+    assert sent == []
+
+
+async def test_o_comando_sai_em_nome_da_pessoa(rig: Rig) -> None:
+    rig.gateway.flush()
+    lu, _ = await rig.connect("operator", OPERADORA)
+    mode = {"mode": "continuous", "reason": "jogar"}
+    assert (await _ask(lu, "campsverso.cmd.clock.set_mode.v1", mode))["ok"]
+    await rig.pipeline.kernel.run_ticks(1)
+
+    assert (await _ask(lu, POSSESS, {"avatar_id": "camps"}))["ok"]
+    await rig.pipeline.kernel.run_ticks(1)
+
+    possessed = rig.pipeline.of_type("avatar.possessed.v1")[-1]
+    assert possessed["controller"] == {"type": "human", "id": "human/lu"}
+    assert possessed["by"] == "human/lu"
+
+
+async def test_a_tela_de_outra_pessoa_nao_segura_o_assento_de_quem_saiu() -> None:
+    """A soltura sem tela conta por pessoa (o M33): a Lu assume e sai; a tela da Ana, aberta, não
+    segura o gerente da Lu."""
+    pipeline = Pipeline()
+    rig = Rig(pipeline, release_after=0.3)
+    await rig.gateway.start()
+    serving = asyncio.create_task(rig.realtime.serve(rig.gateway.handle))
+    await pipeline.start()
+    try:
+        rig.gateway.flush()
+        lu, _ = await rig.connect("operator", OPERADORA)
+        await rig.connect("player", ANA)
+        mode = {"mode": "continuous", "reason": "jogar"}
+        assert (await _ask(lu, "campsverso.cmd.clock.set_mode.v1", mode))["ok"]
+        await pipeline.kernel.run_ticks(1)
+        assert (await _ask(lu, POSSESS, {"avatar_id": "camps"}))["ok"]
+        await pipeline.kernel.run_ticks(1)
+        await rig.gateway.caught_up()
+        await lu.close()
+        await asyncio.sleep(0.6)
+        await pipeline.kernel.run_ticks(1)
+        released = pipeline.of_type("avatar.released.v1")
+        assert [(r["avatar_id"], r["by"]) for r in released] == [("camps", "human/lu")]
+    finally:
+        await rig.realtime.stop()
+        await rig.gateway.stop()
         serving.cancel()

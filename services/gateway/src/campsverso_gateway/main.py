@@ -13,7 +13,7 @@ import contextlib
 import os
 import signal
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from campsverso_adapters import (
@@ -24,9 +24,16 @@ from campsverso_adapters import (
     SystemWallClock,
     Uuid7Ids,
     load_env,
+    load_roles,
     load_world,
 )
-from campsverso_adapters.access import Access, AccessError, SessionSigner, session_key
+from campsverso_adapters.access import (
+    LOCAL_OWNER,
+    Access,
+    AccessError,
+    SessionSigner,
+    session_key,
+)
 from campsverso_adapters.identity_file import FileIdentity, IdentityFileError
 
 # Fora do __init__ dos adaptadores: só o gateway carrega o FastAPI.
@@ -54,6 +61,12 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
         help="pede o login e a senha, mesmo com gateway.login falso (o M33, ADR-0104)",
     )
     parser.add_argument("--pessoas", type=Path, help="substitui gateway.people do ambiente")
+    parser.add_argument(
+        "--papeis",
+        type=Path,
+        default=Path("config/papeis.yaml"),
+        help="os papéis: a visão e os comandos de cada um (o M33, ADR-0104)",
+    )
     parser.add_argument(
         "--relogio-do-jogador",
         action="store_true",
@@ -117,15 +130,22 @@ def access(login: bool, people: Path, environ: Mapping[str, str]) -> Access:
     return Access(identity, SessionSigner(session_key(environ.get("GATEWAY_SESSION_KEY"))))
 
 
+def names(login: bool, people: Path) -> Callable[[], dict[str, str]]:
+    """O nome de cada pessoa pelo login, para a tela dizer com quem está o gerente."""
+    if not login:
+        return lambda: {LOCAL_OWNER.login: LOCAL_OWNER.name}
+    identity = FileIdentity(people)
+    return lambda: {person.login: person.name for person in identity.people()}
+
+
 async def run(args: argparse.Namespace) -> int:
     if args.watch is not None:
         return await watch(args)
     telemetry = JsonTelemetry("gateway")
     env, world = load_env(args.env), load_world(args.world)
+    login, people = env.gateway.login or bool(args.login), args.pessoas or env.gateway.people
     try:
-        entry = access(
-            env.gateway.login or bool(args.login), args.pessoas or env.gateway.people, os.environ
-        )
+        entry = access(login, people, os.environ)
     except AccessError as error:
         telemetry.error("gateway.no_login", reason=str(error))
         return 2
@@ -160,6 +180,8 @@ async def run(args: argparse.Namespace) -> int:
         idle_release_seconds=(
             (round(env.gateway.release_idle_minutes * 60) or None) if world.workshop else None
         ),
+        roles=load_roles(args.papeis),
+        names=names(login, people),
     )
     settings = env.gateway
     port = args.port or settings.port

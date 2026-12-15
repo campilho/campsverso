@@ -34,6 +34,16 @@ class Person:
         return f"human/{self.login}"
 
 
+@dataclass(frozen=True, slots=True)
+class Permissions:
+    """O que um papel vê e manda (`config/papeis.yaml`; o plano do M33, §2)."""
+
+    views: tuple[str, ...]  # as visões que o papel pode ter; a primeira é a de quem pede outra
+    commands: frozenset[str]  # os tipos de comando que o papel manda
+    take: bool = False  # toma um assento ocupado por outra pessoa
+    guest: bool = False  # só assiste: sem as memórias, as decisões e o custo
+
+
 class IdentityPort(Protocol):
     def check(self, login: str, password: str) -> Person | None:
         """A pessoa, se o login existe e a senha confere; senão `None`, sem dizer qual dos dois."""

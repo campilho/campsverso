@@ -4,6 +4,11 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
 
 ## Depois da v0.4.0
 
+### As pessoas e as portas (ADR-0104)
+
+- O `realtime/welcome.v1` ganha `person`, opcional: quem está na tela pela sessão (o login, o nome, o papel e se ele toma um assento ocupado). Sem o login, o proprietário local. A visão continua `player` ou `operator`: a do convidado é a do jogador recortada no servidor, e a tela a reconhece pelo papel.
+- O `realtime/welcome.v1` ganha `people`, opcional: o nome de cada pessoa pelo login, para a tela dizer com quem está o avatar.
+
 ### O escritório que não para (ADR-0103)
 
 - **A sessão como fato do mundo** (o plano do M32, §1): os eventos novos `campsverso.office.session.opened.v1` e `campsverso.office.session.closed.v1`, do kernel. A abertura leva o número da sessão no pedido, as mãos e o modelo; o fechamento, o jeito de terminar (`pronto`, `mao`, `pausa`, `interrupcao` ou `falha`), a nota de passagem (o que fiz, o que falta, o próximo passo e o que tentei, ou a nota mecânica da mente), o hash do diff, os testes que passavam, se a sessão mudou algo e o freio que impede a próxima (`blocked`). O `workshop.session_finished.v1` continua como a medida das mãos.
