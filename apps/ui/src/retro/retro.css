@@ -3669,17 +3669,24 @@ textarea.retro-missing {
     gap: 8px;
   }
 
+  /* O nome em cima e o número embaixo: na tela do celular, as quatro abas lado a lado não têm
+     largura para os dois numa linha, e o nome saía cortado ("A fa…"; os achados do toque, o M33). */
   .retro-tab {
-    gap: 4px;
-    padding: 0 6px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    height: auto;
+    min-height: 44px;
+    padding: 3px 2px;
     font-size: 12px;
   }
 
   .retro-tab-count {
-    min-width: 20px;
-    height: 20px;
+    min-width: 18px;
+    height: 16px;
     padding: 0 4px;
-    line-height: 20px;
+    font-size: 11px;
+    line-height: 16px;
   }
 
   .retro-slots,
@@ -3877,8 +3884,38 @@ textarea.retro-missing {
     max-width: none;
   }
 
+  /* A prancheta inteira na tela do celular (os achados do toque, o M33): a folha deixa lugar
+     para a barra, o aviso numa linha só dele, em cima, e os botões lado a lado embaixo; e, se a
+     barra crescer (a ficha aberta tem mais botões), a janela rola, e nenhum botão fica fora. */
+  .retro-clipboard-dialog {
+    box-sizing: border-box;
+    max-height: 100dvh;
+    overflow-y: auto;
+  }
+
   .retro-paper {
-    max-height: calc(100vh - 200px);
+    max-height: calc(100dvh - 224px);
+  }
+
+  .retro-clip-bar {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    margin-top: 12px;
+  }
+
+  .retro-clip-bar .retro-clip-spacer {
+    display: none;
+  }
+
+  .retro-clip-bar .retro-clip-missing,
+  .retro-clip-bar .retro-clip-note {
+    flex: 1 0 100%;
+    order: -1;
+    text-align: right;
+  }
+
+  .retro-clip-bar .retro-put {
+    margin-left: auto;
   }
 
   .retro-drawer {

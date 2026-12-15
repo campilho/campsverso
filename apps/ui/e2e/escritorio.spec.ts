@@ -739,9 +739,20 @@ test("no toque, o dedo parado abre o menu como o botão direito, e a prancheta c
   expect(box).not.toBeNull();
   expect(box === null ? -1 : box.x).toBeGreaterThanOrEqual(0);
   expect(box === null ? Infinity : box.x + box.width).toBeLessThanOrEqual(402); // cabe na tela
+  // Sem ação no tile do gerente, o menu ensina onde elas estão (os achados do toque).
+  const empty = menu.locator(".retro-menu-empty");
+  if (await empty.isVisible()) {
+    await expect(empty).toContainText("Aqui não há o que fazer");
+  }
   await page.screenshot({ path: `${SHOTS}/escritorio-toque-longo.png` });
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
+
+  // As abas do quadro: o nome inteiro, sem reticências (o número vai embaixo dele).
+  const cut = await page.locator(".retro-tab > span:first-child").evaluateAll((spans) =>
+    spans.filter((span) => span.scrollWidth > span.clientWidth).map((span) => span.textContent),
+  );
+  expect(cut).toEqual([]);
 
   // A prancheta no celular: a largura toda, menos as margens, e nada passa da tela.
   await page.getByRole("button", { name: "Escrever pedido" }).click();
@@ -752,6 +763,18 @@ test("no toque, o dedo parado abre o menu como o botão direito, e a prancheta c
   expect(sheet === null ? 0 : sheet.width).toBeGreaterThanOrEqual(402 - 40);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(402);
   await page.screenshot({ path: `${SHOTS}/escritorio-prancheta-celular.png` });
+  // Os botões dentro da madeira e da tela, também num celular baixo (375 × 667).
+  for (const height of [874, 667]) {
+    await page.setViewportSize({ width: height === 874 ? 402 : 375, height });
+    const board = await clipboard.locator(".retro-clipboard").boundingBox();
+    for (const name of ["Fechar", "Pôr no quadro"]) {
+      const spot = await clipboard.getByRole("button", { name }).boundingBox();
+      expect(spot).not.toBeNull();
+      expect(spot === null ? Infinity : spot.y + spot.height).toBeLessThanOrEqual(height);
+      expect(spot === null || board === null ? Infinity : spot.y + spot.height).toBeLessThanOrEqual(board === null ? 0 : board.y + board.height);
+    }
+  }
+  await page.screenshot({ path: `${SHOTS}/escritorio-prancheta-celular-baixo.png` });
   await page.keyboard.press("Escape");
   await expect(clipboard).toBeHidden();
 });

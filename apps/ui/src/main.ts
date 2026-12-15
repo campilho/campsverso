@@ -32,7 +32,7 @@ import { bannerOf } from "./banner.ts";
 import { CreditsDialog, RetroCredits } from "./panels/credits.ts";
 import { CommandsHelp } from "./panels/help.ts";
 import { renderHud } from "./panels/hud.ts";
-import { ActionMenu, type MenuExtras } from "./panels/menu.ts";
+import { ActionMenu, selfHint, type MenuExtras } from "./panels/menu.ts";
 import { OfficePanel, isOffice, ticketsOf, type NewTicket, type System } from "./panels/office.ts";
 import { openHands } from "./hand.ts";
 import { notesOf, ReadNotes } from "./notes.ts";
@@ -1065,9 +1065,11 @@ function openMenu(state: ObserverState, tile: Tile, pageX: number, pageY: number
     ...(clicked === "self" ? menuFor(state, avatarId(), "self") : []),
   ];
   const contents = thing === undefined ? undefined : contentsOf(state, thing);
+  const touch = matchMedia("(pointer: coarse)").matches;
   menu.open(pageX, pageY, `${title}${suffix}`, entries, choose, {
     ...menuExtras(state, thing),
     ...(contents === undefined ? {} : { contents }),
+    ...(clicked === "self" ? { empty: selfHint(touch) } : {}),
     icon: (item) => icons.url(item),
     portrait: (option) => portraitOf(option),
   });

@@ -7,11 +7,13 @@ O plano do M33 (§6) pede o mínimo do toque para testar: o toque longo que abre
 - **O toque longo** (meio segundo com o dedo parado, até 10 px de folga) abre o menu de ações, como o botão direito. O iPhone e o iPad não mandam o `contextmenu` num toque longo; o Android manda, e aí quem abre é ele (`apps/ui/src/longpress.ts`). No mapa, a lupa, o menu do iPhone e a seleção de texto ficam desligados.
 - **O título comprido do menu** ("Cadeira · Camps (você)") passava sob o botão de fechar, no celular e no computador: agora para antes dele, com reticências.
 
-## Vistos no emulador (o Playwright, 402 × 874), a conferir nos aparelhos
+## Feito antes da prova (15/dez, à tarde)
 
-1. **As abas do quadro cortam os nomes:** "A fa…", "Faze…", "Ent…", "Acei…". No celular, as quatro abas não cabem com o número ao lado. Talvez só o número com um ícone, ou a aba rolando.
-2. **Os botões da prancheta ficam fora da folha:** o "Fechar" e o "Pôr no quadro" ficam embaixo da prancheta, e o "Pôr no quadro" encosta na borda da tela de 874 px. Num celular mais baixo, ele pode ficar sob a barra do navegador.
-3. **O menu do próprio gerente diz "Nada a fazer aqui."** na cadeira da reunião: no toque, o menu do avatar é o caminho para as ações dele, e vazio ele não ensina nada.
+Vistos no emulador (o Playwright, 402 × 874) e consertados, porque são o "os painéis cabem na tela pequena" do plano (§6):
+
+1. **As abas do quadro cortavam os nomes** ("A fa…", "Faze…"): no celular, o nome vai em cima e o número embaixo, e os quatro nomes cabem inteiros.
+2. **Os botões da prancheta ficavam fora da tela:** a barra quebrava em duas linhas, e a prancheta passava da altura da tela. Agora o aviso ("Falta o título") fica numa linha só dele, em cima, os botões ficam lado a lado embaixo, e a folha usa a altura da tela visível (`dvh`), que desconta a barra do navegador. Se a barra crescer (a ficha aberta tem mais botões), a janela rola. O teste confere a 402 × 874 e a 375 × 667.
+3. **O menu do próprio gerente dizia só "Nada a fazer aqui."**: agora ensina onde estão as ações (o chão para andar, o dedo parado numa coisa, como a copa ou o sofá), com "toque" no celular e "clique" no computador.
 
 ## A conferir com os aparelhos (a parte 4)
 

@@ -29,6 +29,16 @@ export interface MenuExtras {
   readonly bounds?: { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number };
   /** Chamado quando o menu fecha: quem abriu apaga o contorno da coisa clicada. */
   readonly onClose?: () => void;
+  /** O texto do menu sem ação, no lugar do "Nada a fazer aqui." (o menu do próprio avatar ensina
+   * onde estão as ações; os achados do toque, o M33). */
+  readonly empty?: string;
+}
+
+/** O texto do menu vazio do próprio avatar: no toque, é por ele que a pessoa procura o que fazer. */
+export function selfHint(touch: boolean): string {
+  return touch
+    ? "Aqui não há o que fazer. Toque no chão para andar e segure o dedo numa coisa, como a copa ou o sofá, para ver as ações dela."
+    : "Aqui não há o que fazer. Clique no chão para andar e use o botão direito numa coisa, como a copa ou o sofá, para ver as ações dela.";
 }
 
 /** O rabicho do menu do escritório, em px. */
@@ -171,7 +181,7 @@ export class ActionMenu {
         "div",
         { className: "retro-menu-body" },
         ...(extras.contents === undefined ? [] : [this.retroContents(extras.contents)]),
-        ...(empty ? [el("p", { className: "retro-menu-empty" }, "Nada a fazer aqui.")] : items),
+        ...(empty ? [el("p", { className: "retro-menu-empty" }, extras.empty ?? "Nada a fazer aqui.")] : items),
       ),
       ...(empty
         ? []
