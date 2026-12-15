@@ -51,7 +51,9 @@ async def test_a4_mesma_seed_mesmo_hash_pelo_ciclo_inteiro(cartridge: str) -> No
 # ----------------------------------------------------------------- posse (A9)
 
 
-def _control(pipeline: Pipeline, command: str, data: Mapping[str, Any]) -> dict[str, Any]:
+def _control(
+    pipeline: Pipeline, command: str, data: Mapping[str, Any], actor: str = "human/operador"
+) -> dict[str, Any]:
     return {
         "specversion": "1.0",
         "id": pipeline.ids.new_id(),
@@ -63,7 +65,7 @@ def _control(pipeline: Pipeline, command: str, data: Mapping[str, Any]) -> dict[
         "worldid": "farm-camps-01",
         "cartridge": "farm_camps",
         "seq": 0,
-        "actor": "human/operador",
+        "actor": actor,
         "provenance": "simulated",
         "visibility": "observer",
         "data": dict(data),
@@ -105,7 +107,9 @@ async def test_a9_humano_assume_joga_e_devolve() -> None:
     await pipeline.run_until(pipeline.core.tick + 1)
     assert pipeline.of_type("action.accepted.v1")[-1]["action"] == "move"
     assert len(pipeline.of_type("cmd.action.propose.v1")) == answered + 2  # o script calou
-    await _send(pipeline, _control(pipeline, "avatar.release", {"avatar_id": "camps"}))
+    # Quem está no assento solta (o M33, ADR-0104).
+    release = _control(pipeline, "avatar.release", {"avatar_id": "camps"}, actor=human["id"])
+    await _send(pipeline, release)
     await _send(
         pipeline, _control(pipeline, "clock.set_mode", {"mode": "max", "reason": "experiment"})
     )

@@ -639,6 +639,11 @@ class KernelCore:
         controller = ControllerRef(raw["type"], str(raw["id"]))
         if controller == avatar.controller:
             return "no_change"
+        held = avatar.controller
+        if held.type == "human" and controller.type == "human" and not data.get("take"):
+            # Um assento, uma pessoa por vez (o M33, ADR-0104): só com `take` uma pessoa toma o
+            # avatar de outra. Vale para qualquer cartucho e para qualquer gateway.
+            return f"seat_taken:{avatar.avatar_id} está com {held.id}"
         if not self._accepts(avatar.avatar_id, controller):
             kind = controller.type
             return f"controller_not_allowed:{avatar.avatar_id} não aceita um controlador {kind}"
@@ -684,6 +689,15 @@ class KernelCore:
             return "unknown_avatar"
         if avatar.controller == avatar.default_controller:
             return "no_change"
+        held, asker = avatar.controller, self._by(command)
+        if (
+            held.type == "human"
+            and asker.startswith("human/")
+            and asker != held.id
+            and not data.get("take")
+        ):
+            # Só quem está no assento solta (o M33, ADR-0104); o `take` é do proprietário.
+            return f"seat_taken:{avatar.avatar_id} está com {held.id}"
         previous, avatar.controller = avatar.controller, avatar.default_controller
         avatar.awaiting = False
         self.world.emit_fact(

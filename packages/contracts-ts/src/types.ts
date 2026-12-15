@@ -696,6 +696,10 @@ export interface CmdActionProposeV1 {
 export interface CmdAvatarPossessV1 {
   avatar_id: EntityId;
   controller: ControllerRef;
+  /**
+   * Toma o assento de outra pessoa (o M33, ADR-0104): sem ele, o kernel recusa com `seat_taken` a posse de um avatar que já está com outro controlador humano. Só o gateway o põe, para quem o papel deixa tomar (o proprietário).
+   */
+  take?: boolean;
 }
 /**
  * Devolve o avatar ao controlador padrão do cartucho.
@@ -705,6 +709,10 @@ export interface CmdAvatarPossessV1 {
  */
 export interface CmdAvatarReleaseV1 {
   avatar_id: EntityId;
+  /**
+   * Solta o avatar de outra pessoa (o M33, ADR-0104): sem ele, o kernel recusa com `seat_taken` a soltura pedida por um humano que não é o controlador do avatar. Só o gateway o põe, para quem o papel deixa tomar (o proprietário).
+   */
+  take?: boolean;
 }
 /**
  * O relógio ancorado no real (ADR-0078): ao subir, o mundo salta até o tick de agora, pulando o que não acontece e rodando o que vence no caminho. A raiz de composição do kernel o manda, e o diário o guarda para o replay.

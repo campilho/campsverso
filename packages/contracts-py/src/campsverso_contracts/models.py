@@ -623,6 +623,10 @@ class CmdAvatarPossessV1(BaseModel):
     Avatar (o corpo), independente de quem o controla (ADR-0027).
     """
     controller: ControllerRef
+    take: bool | None = None
+    """
+    Toma o assento de outra pessoa (o M33, ADR-0104): sem ele, o kernel recusa com `seat_taken` a posse de um avatar que já está com outro controlador humano. Só o gateway o põe, para quem o papel deixa tomar (o proprietário).
+    """
 
 
 class CmdAvatarReleaseV1(BaseModel):
@@ -638,6 +642,10 @@ class CmdAvatarReleaseV1(BaseModel):
     ]
     """
     Avatar (o corpo), independente de quem o controla (ADR-0027).
+    """
+    take: bool | None = None
+    """
+    Solta o avatar de outra pessoa (o M33, ADR-0104): sem ele, o kernel recusa com `seat_taken` a soltura pedida por um humano que não é o controlador do avatar. Só o gateway o põe, para quem o papel deixa tomar (o proprietário).
     """
 
 

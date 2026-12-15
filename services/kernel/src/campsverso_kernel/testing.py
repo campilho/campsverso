@@ -287,10 +287,12 @@ def command(
     }
 
 
-def control(command_type: str, data: Mapping[str, Any]) -> dict[str, Any]:
+def control(
+    command_type: str, data: Mapping[str, Any], actor: str = "human/operator"
+) -> dict[str, Any]:
     return {
         "id": "cmd-control",
         "type": f"campsverso.cmd.{command_type}.v1",
-        "actor": "human/operator",
+        "actor": actor,
         "data": dict(data),
     }

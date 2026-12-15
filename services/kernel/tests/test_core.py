@@ -3,6 +3,8 @@ from collections.abc import Sequence
 from typing import Any
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from campsverso_cartridge_api import Position
 from campsverso_kernel.core import KernelCore
@@ -306,9 +308,105 @@ def test_posse_modo_maximo_e_devolucao(core: KernelCore) -> None:
     assert _only(core.drain(), "avatar.possessed")[0]["controller"] == human
     core.submit(command("wait", {"ticks": 1}))
     assert _only(_run(core), "action.rejected")[0]["reason"] == "not_in_control"
-    core.submit(control("avatar.release", {"avatar_id": "ana"}))
+    core.submit(control("avatar.release", {"avatar_id": "ana"}, actor="human/camps-browser"))
     released = _only(core.drain(), "avatar.released")
     assert released[0]["controller"] == {"type": "script", "id": "script/lab-v1"}
+
+
+# ----------------------------------------------------------------- os assentos (o M33, ADR-0104)
+
+ANA_SEAT = {"type": "human", "id": "human/ana"}
+BIA_SEAT = {"type": "human", "id": "human/bia"}
+
+
+def _possess(core: KernelCore, who: dict[str, str], take: bool = False) -> list[Fact]:
+    data: dict[str, Any] = {"avatar_id": "ana", "controller": who}
+    if take:
+        data["take"] = True
+    core.submit(control("avatar.possess", data, actor=who["id"]))
+    return core.drain()
+
+
+def _release(core: KernelCore, actor: str, take: bool = False) -> list[Fact]:
+    data: dict[str, Any] = {"avatar_id": "ana", **({"take": True} if take else {})}
+    core.submit(control("avatar.release", data, actor=actor))
+    return core.drain()
+
+
+def test_a_segunda_pessoa_nao_toma_o_assento_sem_take(core: KernelCore) -> None:
+    _possess(core, ANA_SEAT)
+
+    rejected = _only(_possess(core, BIA_SEAT), "world.command.rejected")
+
+    assert rejected[0]["reason"] == "seat_taken"
+    assert "human/ana" in rejected[0]["detail"]
+    taken = _only(_possess(core, BIA_SEAT, take=True), "avatar.possessed")
+    assert (taken[0]["previous_controller"], taken[0]["controller"]) == (ANA_SEAT, BIA_SEAT)
+
+
+def test_a_mesma_pessoa_de_novo_nao_muda_nada(core: KernelCore) -> None:
+    _possess(core, ANA_SEAT)
+
+    assert _only(_possess(core, ANA_SEAT), "world.command.rejected")[0]["reason"] == "no_change"
+
+
+def test_so_quem_esta_no_assento_solta(core: KernelCore) -> None:
+    _possess(core, ANA_SEAT)
+
+    assert _only(_release(core, "human/bia"), "world.command.rejected")[0]["reason"] == (
+        "seat_taken"
+    )
+    assert _only(_release(core, "human/ana"), "avatar.released")
+
+
+def test_o_proprietario_solta_com_take(core: KernelCore) -> None:
+    _possess(core, ANA_SEAT)
+
+    assert _only(_release(core, "human/camps", take=True), "avatar.released")
+
+
+def test_um_controlador_que_nao_e_humano_continua_soltando(core: KernelCore) -> None:
+    """A regra é entre pessoas: a mente que se desliga ainda devolve o avatar (o runner)."""
+    _possess(core, ANA_SEAT)
+
+    assert _only(_release(core, "llm/tiago"), "avatar.released")
+
+
+SEAT_STEPS = st.lists(
+    st.tuples(
+        st.sampled_from(["possess", "release"]),
+        st.sampled_from(["human/ana", "human/bia", "human/caio"]),
+        st.booleans(),
+    ),
+    max_size=25,
+)
+
+
+@given(SEAT_STEPS)
+@settings(max_examples=60, deadline=None)
+def test_ninguem_fica_com_o_assento_sem_te_lo_assumido_por_ultimo(
+    steps: list[tuple[str, str, bool]],
+) -> None:
+    """O plano do M33, §9: nenhuma sequência de posses e solturas deixa o avatar com uma pessoa
+    que não o assumiu por último; e só sai do dono do assento quem tem `take` ou é ele."""
+    core = make_core(RULES)
+    core.start()
+    holder: str | None = None
+    for kind, who, take in steps:
+        if kind == "possess":
+            facts = _possess(core, {"type": "human", "id": who}, take)
+            possessed = _only(facts, "avatar.possessed")
+            if possessed:
+                assert holder is None or take
+                holder = who
+        else:
+            facts = _release(core, who, take)
+            if _only(facts, "avatar.released"):
+                assert holder is not None
+                assert holder == who or take
+                holder = None
+        controller = core.world.avatar_map["ana"].controller
+        assert (controller.id if controller.type == "human" else None) == holder
 
 
 def _scripted_run(jump: bool) -> list[tuple[int, str, Any]]:

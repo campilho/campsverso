@@ -384,7 +384,7 @@ def _release(core: KernelCore) -> None:
         {
             "id": f"cmd-devolver-{core.tick}",
             "type": "campsverso.cmd.avatar.release.v1",
-            "actor": "human/operator",
+            "actor": HUMAN["id"],  # quem está no assento solta (o M33)
             "data": {"avatar_id": "gerente"},
         }
     )

@@ -182,7 +182,7 @@ def test_o_gerente_entra_pela_porta_ao_ser_assumido_e_sai_ao_ser_devolvido() -> 
     (entered,) = _only(facts, "avatar.entered")
     assert entered == {"avatar_id": "gerente", "position": {"x": 1, "y": 1}, "reason": "possessed"}
     assert core.world.avatar_map["gerente"].present
-    core.submit(control("avatar.release", {"avatar_id": "gerente"}))
+    core.submit(control("avatar.release", {"avatar_id": "gerente"}, actor=HUMAN["id"]))
     (left,) = _only(core.drain(), "avatar.left")
     assert left["reason"] == "released"
     assert not core.world.avatar_map["gerente"].present
@@ -196,7 +196,7 @@ def test_o_gerente_que_fica_ao_ser_devolvido_e_o_assumido_para_o_cartucho() -> N
     core.submit(control("avatar.possess", {"avatar_id": "gerente", "controller": HUMAN}))
     assert _only(core.drain(), "avatar.entered")[0]["reason"] == "possessed"
     assert core.world.possessed("gerente")
-    core.submit(control("avatar.release", {"avatar_id": "gerente"}))
+    core.submit(control("avatar.release", {"avatar_id": "gerente"}, actor=HUMAN["id"]))
     facts = core.drain()
     assert _only(facts, "avatar.released")
     assert not _only(facts, "avatar.left")
@@ -243,7 +243,7 @@ def test_o_arquivo_do_mundo_escolhe_o_padrao_e_o_humano_devolve_para_ele() -> No
     core.submit(control("avatar.possess", {"avatar_id": "gerente", "controller": HUMAN}))
     assert _only(core.drain(), "avatar.entered")[0]["reason"] == "possessed"
     assert core.world.possessed("gerente")
-    core.submit(control("avatar.release", {"avatar_id": "gerente"}))
+    core.submit(control("avatar.release", {"avatar_id": "gerente"}, actor=HUMAN["id"]))
     (released,) = _only(core.drain(), "avatar.released")
     assert released["controller"] == {"type": "llm", "id": "llm/gerente"}
     assert (gerente.controller, core.world.possessed("gerente")) == (mind, False)

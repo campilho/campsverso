@@ -875,3 +875,30 @@ async def test_a_tela_de_outra_pessoa_nao_segura_o_assento_de_quem_saiu() -> Non
         await rig.realtime.stop()
         await rig.gateway.stop()
         serving.cancel()
+
+
+async def test_so_o_proprietario_toma_o_assento(rig: Rig) -> None:
+    """O M33 (ADR-0104): a Ana assume; a Lu, operadora, não toma; o Camps, proprietário, toma."""
+    rig.gateway.flush()
+    camps = Person(login="camps", name="Camps", role="owner", generation=1)
+    owner, welcome = await rig.connect("operator", camps)
+    assert welcome["person"]["take"]
+    lu, _ = await rig.connect("operator", OPERADORA)
+    ana, _ = await rig.connect("player", ANA)
+    mode = {"mode": "continuous", "reason": "jogar"}
+    assert (await _ask(owner, "campsverso.cmd.clock.set_mode.v1", mode))["ok"]
+    await rig.pipeline.kernel.run_ticks(1)
+    assert (await _ask(ana, POSSESS, {"avatar_id": "camps"}))["ok"]
+    await rig.pipeline.kernel.run_ticks(1)
+
+    refused = await _ask(lu, POSSESS, {"avatar_id": "camps", "take": True})
+    assert refused["error"]["code"] == "not_allowed"
+    assert (await _ask(lu, POSSESS, {"avatar_id": "camps"}))["ok"]
+    await rig.pipeline.kernel.run_ticks(1)
+    assert rig.pipeline.of_type("world.command.rejected.v1")[-1]["reason"] == "seat_taken"
+
+    assert (await _ask(owner, POSSESS, {"avatar_id": "camps", "take": True}))["ok"]
+    await rig.pipeline.kernel.run_ticks(1)
+    taken = rig.pipeline.of_type("avatar.possessed.v1")[-1]
+    assert taken["controller"]["id"] == "human/camps"
+    assert taken["previous_controller"]["id"] == "human/ana"

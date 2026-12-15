@@ -3236,6 +3236,11 @@ components:
           description: Avatar (o corpo), independente de quem o controla (ADR-0027).
         controller:
           $ref: '#/components/schemas/ControllerRef'
+        take:
+          type: boolean
+          description: 'Toma o assento de outra pessoa (o M33, ADR-0104): sem ele, o kernel recusa com
+            `seat_taken` a posse de um avatar que já está com outro controlador humano. Só o gateway o
+            põe, para quem o papel deixa tomar (o proprietário).'
     CmdAvatarReleaseV1:
       title: CmdAvatarReleaseV1
       description: Devolve o avatar ao controlador padrão do cartucho.
@@ -3247,6 +3252,11 @@ components:
         avatar_id:
           $ref: '#/components/schemas/EntityId'
           description: Avatar (o corpo), independente de quem o controla (ADR-0027).
+        take:
+          type: boolean
+          description: 'Solta o avatar de outra pessoa (o M33, ADR-0104): sem ele, o kernel recusa com
+            `seat_taken` a soltura pedida por um humano que não é o controlador do avatar. Só o gateway
+            o põe, para quem o papel deixa tomar (o proprietário).'
     CmdClockCatchUpV1:
       title: CmdClockCatchUpV1
       description: 'O relógio ancorado no real (ADR-0078): ao subir, o mundo salta até o tick de agora,

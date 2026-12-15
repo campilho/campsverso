@@ -698,6 +698,11 @@ class GatewayService:
         if command in (POSSESS, RELEASE) and target != self._avatar:
             # A cadeira do jogador é uma só (ADR-0078): no escritório, o gerente, e nunca o dev.
             return self._reply(request_id, "not_allowed", f"esta tela só assume {self._avatar}")
+        if "take" in data and (
+            command not in (POSSESS, RELEASE) or not self._roles[client.person.role].take
+        ):
+            # Tomar o assento de outra pessoa é do proprietário (o M33, ADR-0104, decisão 4).
+            return self._reply(request_id, "not_allowed", "só o proprietário toma um assento")
         return await self._send(
             request_id, command, dict(cast(Mapping[str, Any], data)), client.person.controller
         )

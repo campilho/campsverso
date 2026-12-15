@@ -19,6 +19,10 @@
     },
     "controller": {
       "$ref": "contracts://common/defs.v1#/$defs/controller_ref"
+    },
+    "take": {
+      "type": "boolean",
+      "description": "Toma o assento de outra pessoa (o M33, ADR-0104): sem ele, o kernel recusa com `seat_taken` a posse de um avatar que já está com outro controlador humano. Só o gateway o põe, para quem o papel deixa tomar (o proprietário)."
     }
   }
 }

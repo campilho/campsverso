@@ -8,6 +8,7 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
 
 - O `realtime/welcome.v1` ganha `person`, opcional: quem está na tela pela sessão (o login, o nome, o papel e se ele toma um assento ocupado). Sem o login, o proprietário local. A visão continua `player` ou `operator`: a do convidado é a do jogador recortada no servidor, e a tela a reconhece pelo papel.
 - O `realtime/welcome.v1` ganha `people`, opcional: o nome de cada pessoa pelo login, para a tela dizer com quem está o avatar.
+- **Os assentos:** o `cmd.avatar.possess.v1` e o `cmd.avatar.release.v1` ganham `take`, opcional. Um avatar com um controlador humano não passa a outro humano, nem é solto por outro humano, sem ele: o kernel recusa com o motivo novo `seat_taken` (o `reason` do `world.command.rejected.v1` já era um token). O gateway só o põe para o proprietário.
 
 ### O escritório que não para (ADR-0103)
 

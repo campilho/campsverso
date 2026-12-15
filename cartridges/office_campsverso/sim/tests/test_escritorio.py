@@ -132,7 +132,7 @@ def test_o_humano_assume_o_telefonista_e_ao_devolver_o_gerente_fica() -> None:
         {
             "id": "cmd-devolver",
             "type": "campsverso.cmd.avatar.release.v1",
-            "actor": "human/operator",
+            "actor": HUMAN["id"],  # quem está no assento solta (o M33)
             "data": {"avatar_id": "gerente"},
         }
     )
