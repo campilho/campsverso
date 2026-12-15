@@ -18,13 +18,20 @@ isso o `/ws` confere a origem, e só aceita a tela servida por esta máquina.
 **Com o login ligado** (o M33), tudo pede a sessão, menos a entrada, a saída, o `/health` do
 supervisor e o `/aviso` e o `/alerta`, que já só atendem a própria máquina. Sem a sessão, a página
 vai à entrada, o resto recebe 401, e o WebSocket fecha antes de abrir.
+
+**A rede de casa** (o M33, ADR-0104) é um segundo endereço, na rede, só por HTTPS e só com o
+login: lá, só a entrada e a saída atendem sem a sessão (o `/health` também a pede), o `/aviso` e o
+`/alerta` nunca atendem, o cookie vai com `Secure` e o WebSocket só aceita a origem pelos nomes do
+certificado. O endereço local continua igual, para o supervisor e a tela do Mac.
 """
 
+import asyncio
 import contextlib
 import html
 import json
 import re
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Generator, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import parse_qs, quote, urlsplit
@@ -54,6 +61,8 @@ DELIVERY_TYPES = {".patch": "text/plain; charset=utf-8", ".json": "application/j
 
 # Sem a sessão, só estes atendem (o M33): a entrada, a saída e os do supervisor.
 OPEN_PATHS = frozenset({"/entrar", "/sair", "/health", "/aviso", "/alerta"})
+LAN_OPEN_PATHS = frozenset({"/entrar", "/sair"})  # na rede de casa, só a entrada e a saída
+SECURE_SCHEMES = frozenset({"https", "wss"})  # o pedido chegou pela rede de casa
 FORM_MAX = 4096  # bytes do formulário da entrada
 
 
@@ -117,7 +126,7 @@ def entry_page(next_path: str, message: str = "", login: str = "") -> str:
 REVALIDATE = {"Cache-Control": "no-cache"}
 
 
-def local_origin(origin: str | None, host: str) -> bool:
+def local_origin(origin: str | None, host: str | frozenset[str]) -> bool:
     """A origem do pedido de WebSocket é esta máquina (ou o endereço em que o gateway escuta)?
 
     Todo navegador manda `Origin` ao abrir um WebSocket, e a página não consegue trocá-lo: a tela
@@ -131,7 +140,29 @@ def local_origin(origin: str | None, host: str) -> bool:
         name = urlsplit(origin).hostname
     except ValueError:
         return False
-    return name is not None and (name in LOOPBACK or name == host)
+    hosts = frozenset({host}) if isinstance(host, str) else host
+    return name is not None and (name in LOOPBACK or name in hosts)
+
+
+@dataclass(frozen=True, slots=True)
+class Lan:
+    """A rede de casa (o M33): a porta, o certificado do `make certificado` e os nomes dele, que
+    são as origens aceitas no WebSocket."""
+
+    port: int
+    cert: Path
+    key: Path
+    names: tuple[str, ...]
+    host: str = "0.0.0.0"  # noqa: S104 - a rede de casa é o motivo; só com o login e o HTTPS
+
+
+class _Server(uvicorn.Server):
+    """O servidor sem os sinais: quem os trata é a raiz de composição, que para os dois endereços
+    juntos. (O uvicorn trocaria o tratador de cada sinal, e o segundo servidor, o do primeiro.)"""
+
+    @contextlib.contextmanager
+    def capture_signals(self) -> Generator[None]:
+        yield
 
 
 class _WsConnection:
@@ -194,9 +225,14 @@ class FastApiRealtime:
         access: Access | None = None,
         secure: bool = False,
         telemetry: Telemetry | None = None,
+        lan: Lan | None = None,
     ) -> None:
         self.host, self.port = host, port
         self._access = access or Access.open()  # sem login: toda tela é o proprietário local
+        if lan is not None and not self._access.required:
+            raise ValueError("a rede de casa só com o login (o M33, ADR-0104)")
+        self._lan = lan
+        self._origins = frozenset({host, *(lan.names if lan is not None else ())})
         self._secure = secure  # o cookie só vai por HTTPS (a rede de casa)
         self._telemetry = telemetry
         self._status = status  # o que o /health diz além do ok (o supervisor, ADR-0083)
@@ -207,7 +243,7 @@ class FastApiRealtime:
         self._maps = dict(maps or {})
         self._ui_dir = ui_dir
         self._art = [(name, folder.resolve()) for name, folder in art]
-        self._server: uvicorn.Server | None = None
+        self._servers: list[uvicorn.Server] = []
 
     def app(self, handler: ConnectionHandler) -> FastAPI:
         app = FastAPI(title="Campsverso gateway", docs_url=None, redoc_url=None)
@@ -218,7 +254,10 @@ class FastApiRealtime:
             request: Request, call_next: Callable[[Request], Awaitable[Response]]
         ) -> Response:
             path = request.url.path
-            if not access.required or path in OPEN_PATHS:
+            lan = request.url.scheme in SECURE_SCHEMES
+            if not lan and (not access.required or path in OPEN_PATHS):
+                return await call_next(request)
+            if lan and path in LAN_OPEN_PATHS:
                 return await call_next(request)
             if access.who(request.cookies.get(COOKIE)) is not None:
                 return await call_next(request)
@@ -265,7 +304,7 @@ class FastApiRealtime:
                 max_age=access.max_age,
                 httponly=True,
                 samesite="strict",
-                secure=self._secure,
+                secure=self._secure or request.url.scheme in SECURE_SCHEMES,
                 path="/",
             )
             return response
@@ -276,8 +315,9 @@ class FastApiRealtime:
             if person is not None:
                 self._log("gateway.left", login=person.login)
             response = RedirectResponse("/entrar" if access.required else "/", 303)
+            secure = self._secure or request.url.scheme in SECURE_SCHEMES
             response.delete_cookie(
-                COOKIE, path="/", httponly=True, samesite="strict", secure=self._secure
+                COOKIE, path="/", httponly=True, samesite="strict", secure=secure
             )
             return response
 
@@ -285,7 +325,8 @@ class FastApiRealtime:
         async def ws(  # pyright: ignore[reportUnusedFunction]
             websocket: WebSocket, view: str = "player", run: str | None = None
         ) -> None:
-            if view not in VIEWS or not local_origin(websocket.headers.get("origin"), self.host):
+            origin = websocket.headers.get("origin")
+            if view not in VIEWS or not local_origin(origin, self._origins):
                 await websocket.close(code=POLICY_VIOLATION)
                 return
             # A sessão é conferida a cada abertura, e a tela reconecta depois de cada queda.
@@ -370,6 +411,7 @@ class FastApiRealtime:
             media = request.headers.get("content-type", "").split(";")[0].strip().lower()
             if (
                 handle is None
+                or request.url.scheme in SECURE_SCHEMES  # nunca pela rede de casa
                 or client not in ("127.0.0.1", "::1", "localhost")
                 or browser
                 or media != "application/json"
@@ -400,21 +442,40 @@ class FastApiRealtime:
             self._telemetry.info(event, **fields)
 
     async def serve(self, handler: ConnectionHandler) -> None:
-        config = uvicorn.Config(
-            self.app(handler),
-            host=self.host,
-            port=self.port,
-            ws="websockets-sansio",
-            lifespan="off",
-            log_level="warning",
-        )
-        self._server = uvicorn.Server(config)
-        await self._server.serve()
+        """O endereço local e, com a rede de casa, o da rede, juntos: se um cai, o outro para."""
+        app = self.app(handler)
+        common: dict[str, Any] = {
+            "ws": "websockets-sansio",
+            "lifespan": "off",
+            "log_level": "warning",
+        }
+        configs = [uvicorn.Config(app, host=self.host, port=self.port, **common)]
+        if self._lan is not None:
+            configs.append(
+                uvicorn.Config(
+                    app,
+                    host=self._lan.host,
+                    port=self._lan.port,
+                    ssl_certfile=self._lan.cert,
+                    ssl_keyfile=self._lan.key,
+                    **common,
+                )
+            )
+        self._servers = [_Server(config) for config in configs]
+        tasks = [asyncio.create_task(server.serve()) for server in self._servers]
+        try:
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            for server in self._servers:
+                server.should_exit = True
+            await asyncio.gather(*tasks, return_exceptions=True)
+        for task in done:
+            task.result()  # a falha de um servidor sobe a quem o esperava
 
     @property
     def started(self) -> bool:
-        return self._server is not None and self._server.started
+        return bool(self._servers) and all(server.started for server in self._servers)
 
     async def stop(self) -> None:
-        if self._server is not None:
-            self._server.should_exit = True
+        for server in self._servers:
+            server.should_exit = True

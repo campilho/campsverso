@@ -14,6 +14,7 @@ import os
 import signal
 import sys
 from collections.abc import Callable, Mapping, Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 
 from campsverso_adapters import (
@@ -34,10 +35,11 @@ from campsverso_adapters.access import (
     SessionSigner,
     session_key,
 )
+from campsverso_adapters.certificate import CertificateError, read_server
 from campsverso_adapters.identity_file import FileIdentity, IdentityFileError
 
 # Fora do __init__ dos adaptadores: só o gateway carrega o FastAPI.
-from campsverso_adapters.realtime_fastapi import FastApiRealtime
+from campsverso_adapters.realtime_fastapi import FastApiRealtime, Lan
 from campsverso_gateway.service import GatewayService
 from campsverso_gateway.watch import WatchService
 
@@ -61,6 +63,14 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
         help="pede o login e a senha, mesmo com gateway.login falso (o M33, ADR-0104)",
     )
     parser.add_argument("--pessoas", type=Path, help="substitui gateway.people do ambiente")
+    parser.add_argument(
+        "--rede",
+        action="store_true",
+        help="escuta também na rede de casa, por HTTPS, mesmo com gateway.lan falso (o M33)",
+    )
+    parser.add_argument(
+        "--certificado", type=Path, help="substitui gateway.certificate do ambiente"
+    )
     parser.add_argument(
         "--papeis",
         type=Path,
@@ -130,6 +140,23 @@ def access(login: bool, people: Path, environ: Mapping[str, str]) -> Access:
     return Access(identity, SessionSigner(session_key(environ.get("GATEWAY_SESSION_KEY"))))
 
 
+def home_network(on: bool, login: bool, port: int, folder: Path, now: datetime) -> Lan | None:
+    """A rede de casa (o M33, ADR-0104): só com o login e com um certificado que ainda vale.
+    Levanta AccessError com o motivo e o conserto, para o gateway recusar subir."""
+    if not on:
+        return None
+    if not login:
+        raise AccessError("a rede de casa só com o login: gateway.login: true e make pessoa")
+    try:
+        made = read_server(folder)
+    except CertificateError as error:
+        raise AccessError(str(error)) from error
+    if made.days_left(now) <= 0:
+        raise AccessError(f"o certificado venceu em {made.expires:%d/%m/%Y}; make certificado")
+    hosts = (*made.names.dns, *(str(ip) for ip in made.names.ips))
+    return Lan(port, made.cert, made.key, hosts)
+
+
 def names(login: bool, people: Path) -> Callable[[], dict[str, str]]:
     """O nome de cada pessoa pelo login, para a tela dizer com quem está o gerente."""
     if not login:
@@ -148,6 +175,18 @@ async def run(args: argparse.Namespace) -> int:
         entry = access(login, people, os.environ)
     except AccessError as error:
         telemetry.error("gateway.no_login", reason=str(error))
+        return 2
+    settings = env.gateway
+    try:
+        lan = home_network(
+            settings.lan or bool(args.rede),
+            login,
+            settings.lan_port,
+            args.certificado or settings.certificate,
+            datetime.now(UTC),
+        )
+    except AccessError as error:
+        telemetry.error("gateway.no_lan", reason=str(error))
         return 2
     password = os.environ.get("NATS_GATEWAY_PASSWORD")
     if not password:
@@ -183,7 +222,6 @@ async def run(args: argparse.Namespace) -> int:
         roles=load_roles(args.papeis),
         names=names(login, people),
     )
-    settings = env.gateway
     port = args.port or settings.port
     # As entregas da oficina (ADR-0080), para o "ver o patch" do gerente: as do sandbox ficam na
     # pasta dele, como a oficina do controlador.
@@ -202,6 +240,7 @@ async def run(args: argparse.Namespace) -> int:
         alert=service.alert,
         access=entry,
         telemetry=telemetry,
+        lan=lan,
     )
     stop = asyncio.Event()
     for signum in (signal.SIGINT, signal.SIGTERM):
@@ -215,6 +254,7 @@ async def run(args: argparse.Namespace) -> int:
             worldid=world.worldid,
             url=f"ws://{settings.host}:{port}/ws",
             login=entry.required,
+            lan=None if lan is None else f"https://{lan.names[0]}:{lan.port}/",
         )
         while not stop.is_set() and service.failure is None and not server.done():
             with contextlib.suppress(TimeoutError):
