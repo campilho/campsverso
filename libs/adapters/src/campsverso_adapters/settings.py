@@ -75,6 +75,12 @@ class GatewaySettings:
     # é o proprietário local; ligada no escritório vivo. As pessoas ficam fora do git.
     login: bool = False
     people: Path = Path("privado/pessoas.json")
+    # A rede de casa (o M33, ADR-0104): desligada, o gateway só escuta na própria máquina; ligada,
+    # escuta também na rede, em `lan_port`, só com o login e só com HTTPS, pelo certificado do
+    # `make certificado`. O endereço local continua para o supervisor e a tela do Mac.
+    lan: bool = False
+    lan_port: int = 8766
+    certificate: Path = Path("privado/certificado")
 
     def art_for(self, cartridge: str) -> tuple[tuple[str, Path], ...]:
         """As camadas que valem para o cartucho do mundo, na ordem."""
@@ -405,6 +411,9 @@ def load_env(path: Path, root: Path | None = None) -> EnvSettings:
             release_idle_minutes=float(release.get("idle_minutes", 10)),
             login=_flag(gateway.get("login", False), "gateway.login"),
             people=base / str(gateway.get("people", "privado/pessoas.json")),
+            lan=_flag(gateway.get("lan", False), "gateway.lan"),
+            lan_port=int(gateway.get("lan_port", 8766)),
+            certificate=base / str(gateway.get("certificate", "privado/certificado")),
             art=tuple(
                 ArtLayer(
                     str(layer["name"]),

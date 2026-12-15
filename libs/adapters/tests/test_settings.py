@@ -318,3 +318,12 @@ def test_o_login_do_gateway(tmp_path: Path) -> None:
     wrong.write_text(text.replace("gateway:  #", "gateway:\n  login: sim  #", 1), encoding="utf-8")
     with pytest.raises(ValueError, match=r"gateway\.login"):
         load_env(wrong, root=tmp_path)
+
+
+def test_a_rede_de_casa_do_gateway() -> None:
+    """O M33 (ADR-0104): a rede de casa desligada, com a porta e a pasta do certificado."""
+    gateway = load_env(REPO / "config" / "env" / "local.yaml", root=REPO).gateway
+    assert not gateway.lan
+    assert gateway.lan_port == 8766
+    assert gateway.certificate == REPO / "privado" / "certificado"
+    assert gateway.host == "127.0.0.1"  # o endereço local fica, para o supervisor e o Mac

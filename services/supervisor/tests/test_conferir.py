@@ -1,10 +1,13 @@
 """O `make conferir` (ADR-0102): os níveis, com comandos e um .env falsos, nunca o de verdade."""
 
+import ipaddress
 from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
+from campsverso_adapters.certificate import Names, write
 from campsverso_supervisor import conferir
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -46,7 +49,9 @@ def _env(tmp_path: Path, *names: str) -> Path:
 
 
 def _levels(env: Path, run: Commands, platform: str = "darwin") -> list[conferir.Level]:
-    return conferir.check(ROOT, {}, run, platform=platform, env_file=env, service=False)
+    return conferir.check(
+        ROOT, {}, run, platform=platform, env_file=env, service=False, certificate=env.parent
+    )
 
 
 def test_os_nomes_do_env_sem_os_valores(tmp_path: Path) -> None:
@@ -132,15 +137,39 @@ def test_o_relatorio_nunca_mostra_um_valor(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("world", ["nao-existe"])
 def test_um_mundo_que_nao_existe(tmp_path: Path, world: str) -> None:
-    levels = conferir.check(ROOT, {}, _all_there(), world=world, env_file=_env(tmp_path))
+    env = _env(tmp_path)
+    levels = conferir.check(ROOT, {}, _all_there(), world=world, env_file=env, certificate=tmp_path)
     assert [i.ok for i in levels[3].items] == [False]
 
 
 def test_o_servico_e_opcional_no_nivel_4(tmp_path: Path) -> None:
     """O plano do M32, §3: sem o serviço, o nível 4 fica pronto; o conserto é o alvo do make."""
-    off = conferir.check(ROOT, {}, _all_there(), env_file=_env(tmp_path), service=False)
+    env = _env(tmp_path)
+    off = conferir.check(ROOT, {}, _all_there(), env_file=env, service=False, certificate=tmp_path)
     item = off[3].items[-1]
     assert (item.what, item.ok, item.optional) == ("o supervisor como serviço", False, True)
     assert item.fix == "make escritorio-instalar"
-    on = conferir.check(ROOT, {}, _all_there(), env_file=_env(tmp_path), service=True)
+    on = conferir.check(ROOT, {}, _all_there(), env_file=env, service=True, certificate=tmp_path)
     assert on[3].items[-1].ok
+
+
+NOW = datetime(2026, 12, 15, 12, tzinfo=UTC)
+
+
+def test_sem_a_rede_de_casa_o_certificado_e_opcional(tmp_path: Path) -> None:
+    item = conferir.home_network(ROOT, tmp_path, NOW)
+    assert (item.ok, item.optional, item.fix) == (False, True, "make certificado")
+
+
+def test_o_certificado_avisa_um_mes_antes_de_vencer(tmp_path: Path) -> None:
+    write(tmp_path, Names(("mac.local",), (ipaddress.ip_address("192.168.0.20"),)), NOW)
+    fine = conferir.home_network(ROOT, tmp_path, NOW)
+    near = conferir.home_network(ROOT, tmp_path, NOW + timedelta(days=345))
+    gone = conferir.home_network(ROOT, tmp_path, NOW + timedelta(days=400))
+
+    assert fine.ok
+    assert "vale até 15/12/2027" in fine.what
+    assert (near.ok, near.optional) == (False, True)
+    assert "daqui a 20 dias" in near.what
+    assert "venceu em 15/12/2027" in gone.what
+    assert not gone.ok

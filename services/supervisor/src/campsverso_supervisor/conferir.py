@@ -22,6 +22,7 @@ import sys
 import tomllib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
@@ -159,7 +160,13 @@ def level_3(docker: Sequence[str], image: str, run: Run, platform: str) -> Level
     return level
 
 
-def level_4(root: Path, world: str, names: set[str], service: bool | None = None) -> Level:
+def level_4(
+    root: Path,
+    world: str,
+    names: set[str],
+    service: bool | None = None,
+    certificate: Path | None = None,
+) -> Level:
     level = Level(4, f"o escritório vivo (o mundo {world})")
     path = root / "config" / "worlds" / f"{world}.yaml"
     if not path.is_file():
@@ -180,10 +187,34 @@ def level_4(root: Path, world: str, names: set[str], service: bool | None = None
             fix = PERSON + "baixar a chave do GitHub App e guardá-la em privado/"
             level.items.append(Item("o arquivo da chave do App", found, fix, optional=light))
         # o docker é o nível 3
+    level.items.append(home_network(root, certificate))
     # O serviço é opcional: o make escritorio numa aba do terminal também sobe o escritório (o M32).
     on = installed() if service is None else service
     level.items.append(Item("o supervisor como serviço", on, "make escritorio-instalar", True))
     return level
+
+
+def home_network(root: Path, folder: Path | None = None, now: datetime | None = None) -> Item:
+    """O certificado da rede de casa (o M33, ADR-0104): obrigatório só com o `gateway.lan`
+    ligado; avisa um mês antes de vencer."""
+    from campsverso_adapters.certificate import WARN_DAYS, CertificateError, read_server
+    from campsverso_adapters.settings import load_env
+
+    gateway = load_env(root / ENV, root).gateway
+    try:
+        made = read_server(folder or gateway.certificate)
+    except CertificateError:
+        what = "o certificado da rede de casa"
+        return Item(what, False, "make certificado", optional=not gateway.lan)
+    days = made.days_left(now or datetime.now(UTC))
+    until = f"{made.expires:%d/%m/%Y}"
+    if days <= 0:
+        what = f"o certificado da rede de casa (venceu em {until})"
+        return Item(what, False, "make certificado", optional=not gateway.lan)
+    if days <= WARN_DAYS:
+        what = f"o certificado da rede de casa (vence em {until}, daqui a {int(days)} dias)"
+        return Item(what, False, "make certificado (a mesma autoridade)", optional=True)
+    return Item(f"o certificado da rede de casa (vale até {until})", True)
 
 
 def _minds(root: Path, world: Path) -> list[str]:
@@ -209,6 +240,7 @@ def check(
     world: str = WORLD,
     env_file: Path | None = None,
     service: bool | None = None,
+    certificate: Path | None = None,
 ) -> list[Level]:
     names = env_names(env_file or root / ".env", environ)
     docker, image = _docker(root)
@@ -216,7 +248,7 @@ def check(
         level_1(root, names, run),
         level_2(names),
         level_3(docker, image, run, platform),
-        level_4(root, world, names, service),
+        level_4(root, world, names, service, certificate),
     ]
 
 

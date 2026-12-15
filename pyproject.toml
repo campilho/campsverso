@@ -158,6 +158,7 @@ known-first-party = ["campsverso_*"]
 "httpx2".msg = "SDK externo: só em libs/adapters ou no main.py do serviço (princípio 3)."
 "claude_agent_sdk".msg = "SDK externo: só em libs/adapters ou no main.py do serviço (princípio 3; ADR-0089)."
 "mcp".msg = "SDK externo: só em libs/adapters ou no main.py do serviço (princípio 3; ADR-0089)."
+"cryptography".msg = "Biblioteca externa: só em libs/adapters (princípio 3; o certificado, ADR-0104)."
 
 [tool.ruff.lint.per-file-ignores]
 "libs/adapters/**" = ["TID251"]
@@ -587,8 +588,11 @@ ignore_imports = [
   "campsverso_supervisor.receita -> campsverso_adapters.settings",
   # O make conferir (ADR-0102) é uma linha de comando: lê a configuração como a receita.
   "campsverso_supervisor.conferir -> campsverso_adapters.settings",
+  "campsverso_supervisor.conferir -> campsverso_adapters.certificate",  # a validade (o M33)
   # O make pessoa (o M33, ADR-0104) é uma linha de comando que escreve o arquivo das pessoas.
   "campsverso_gateway.pessoa -> campsverso_adapters",
+  # O make certificado (o M33, ADR-0104) é uma linha de comando que escreve o certificado.
+  "campsverso_gateway.certificado -> campsverso_adapters.certificate",
   "campsverso_gateway.pessoa -> campsverso_adapters.identity_file",
   "campsverso_phone.main -> campsverso_adapters",
   "campsverso_phone.main -> campsverso_adapters.**",

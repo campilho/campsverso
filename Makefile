@@ -42,7 +42,7 @@ NATS_ROLES := KERNEL ARCHIVER PERCEPTION CONTROLLER GATEWAY OPERATOR BUDGET MIND
 .PHONY: help setup contracts check check-rapido lint fmt types test arch contracts-check compat escritorio aplicar mundo-novo \
         up stop run ui ui-build sandbox jogar escritorio-aqui soak replay metrics travas ui-e2e mapa-visual mapa-variantes arte-escritorio sessoes tools secrets fita corrida \
         arena arena-report arena-humano assistir juiz conformidade maos maos-relatorio revisar revisor-calibrar \
-        tools-maos ensaio-maos computador-imagem dependencias conferir pessoa
+        tools-maos ensaio-maos computador-imagem dependencias conferir pessoa certificado
 
 help: ## lista os alvos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-16s %s\n", $$1, $$2}'
@@ -239,6 +239,9 @@ conferir: ## o que a instalação tem e o que falta, nos quatro níveis do READM
 
 pessoa: ## as pessoas que entram no escritório (o M33, ADR-0104), em privado/pessoas.json (fora do git, 600): sem QUEM, a lista; QUEM=ana PAPEL=player cria e pede a senha duas vezes no terminal (12 caracteres ou mais; nunca por argumento); TROCAR=1 troca a senha; PAPEL= e NOME= mudam; SAIR=1 derruba as sessões abertas; ENSINA=sim|nao; REMOVER=1 tira; PESSOAS= escolhe o arquivo; os papéis: owner, operator, player e guest
 	@$(PY) python -m campsverso_gateway.pessoa $(QUEM) --arquivo $(or $(PESSOAS),privado/pessoas.json) $(if $(PAPEL),--papel $(PAPEL),) $(if $(NOME),--nome "$(NOME)",) $(if $(TROCAR),--trocar,) $(if $(SAIR),--sair,) $(if $(ENSINA),--ensina $(ENSINA),) $(if $(REMOVER),--remover,)
+
+certificado: ## a rede de casa (o M33, ADR-0104): a autoridade local, presa ao nome do Mac e à rede de casa, e o certificado do gateway, por um ano, em privado/certificado (fora do git; as chaves em 600); rodar de novo renova pela mesma autoridade; NOME=mac.local e IP=192.168.0.20 trocam o que ele acha sozinho; AUTORIDADE=1 refaz a autoridade (e a instalação nos aparelhos); PASTA= escolhe a pasta; só o autoridade.crt vai ao tablet e ao celular (README, nível 4)
+	@$(PY) python -m campsverso_gateway.certificado --pasta $(or $(PASTA),privado/certificado) $(if $(NOME),--nome $(NOME),) $(if $(IP),--ip $(IP),) $(if $(AUTORIDADE),--autoridade,)
 
 dependencias: ## o fixado, o publicado e os avisos (ADR-0102): consulta o PyPI, o npm, o GitHub, o endoflife.date e a OSV, sem modelo, grava data/dependencias/<dia>.json e passa ao robô; ESTRITO=1 falha com aviso alto ou crítico sem triagem
 	@arquivo=data/dependencias/$$(date +%F).json; \
