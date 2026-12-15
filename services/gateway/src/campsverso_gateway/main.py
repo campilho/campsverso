@@ -26,6 +26,8 @@ from campsverso_adapters import (
     load_env,
     load_world,
 )
+from campsverso_adapters.access import Access, AccessError, SessionSigner, session_key
+from campsverso_adapters.identity_file import FileIdentity, IdentityFileError
 
 # Fora do __init__ dos adaptadores: só o gateway carrega o FastAPI.
 from campsverso_adapters.realtime_fastapi import FastApiRealtime
@@ -46,6 +48,12 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument(
         "--watch", type=Path, help="assistir as corridas de uma rodada da arena (ADR-0068)"
     )
+    parser.add_argument(
+        "--login",
+        action="store_true",
+        help="pede o login e a senha, mesmo com gateway.login falso (o M33, ADR-0104)",
+    )
+    parser.add_argument("--pessoas", type=Path, help="substitui gateway.people do ambiente")
     parser.add_argument(
         "--relogio-do-jogador",
         action="store_true",
@@ -95,11 +103,32 @@ def _build(environ: Mapping[str, str]) -> dict[str, str] | None:
     return {"commit": commit, "date": date} if commit and date else None
 
 
+def access(login: bool, people: Path, environ: Mapping[str, str]) -> Access:
+    """A entrada (o M33, ADR-0104): sem login, toda tela é o proprietário local; com ele, as
+    pessoas do arquivo e a chave da sessão do `.env`. Levanta AccessError se faltar uma delas."""
+    if not login:
+        return Access.open()
+    identity = FileIdentity(people)
+    try:
+        if not identity.people():
+            raise AccessError(f"nenhuma pessoa em {people}; make pessoa QUEM=<login> PAPEL=owner")
+    except IdentityFileError as error:
+        raise AccessError(str(error)) from error
+    return Access(identity, SessionSigner(session_key(environ.get("GATEWAY_SESSION_KEY"))))
+
+
 async def run(args: argparse.Namespace) -> int:
     if args.watch is not None:
         return await watch(args)
     telemetry = JsonTelemetry("gateway")
     env, world = load_env(args.env), load_world(args.world)
+    try:
+        entry = access(
+            env.gateway.login or bool(args.login), args.pessoas or env.gateway.people, os.environ
+        )
+    except AccessError as error:
+        telemetry.error("gateway.no_login", reason=str(error))
+        return 2
     password = os.environ.get("NATS_GATEWAY_PASSWORD")
     if not password:
         telemetry.error("gateway.no_credentials", hint="rode `make secrets`")
@@ -149,6 +178,8 @@ async def run(args: argparse.Namespace) -> int:
         status=service.health,
         notice=service.notice,
         alert=service.alert,
+        access=entry,
+        telemetry=telemetry,
     )
     stop = asyncio.Event()
     for signum in (signal.SIGINT, signal.SIGTERM):
@@ -158,7 +189,10 @@ async def run(args: argparse.Namespace) -> int:
         await service.start()
         server = asyncio.create_task(realtime.serve(service.handle))
         telemetry.info(
-            "gateway.running", worldid=world.worldid, url=f"ws://{settings.host}:{port}/ws"
+            "gateway.running",
+            worldid=world.worldid,
+            url=f"ws://{settings.host}:{port}/ws",
+            login=entry.required,
         )
         while not stop.is_set() and service.failure is None and not server.done():
             with contextlib.suppress(TimeoutError):

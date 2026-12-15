@@ -296,3 +296,25 @@ def test_sem_a_mente_entre_as_que_sobem_o_ajudante_fica() -> None:
     assert world["controllers"] == {
         "gerente": {"type": "llm", "id": "llm/gerente", "default": True}
     }
+
+
+def test_o_login_do_gateway(tmp_path: Path) -> None:
+    """O M33 (ADR-0104): desligado por padrão, com as pessoas fora do git."""
+    env = load_env(REPO / "config" / "env" / "local.yaml", root=REPO)
+    assert not env.gateway.login
+    assert env.gateway.people == REPO / "privado" / "pessoas.json"
+
+    text = (REPO / "config" / "env" / "local.yaml").read_text(encoding="utf-8")
+    for value, expected in (("true", True), ("false", False)):
+        path = tmp_path / f"{value}.yaml"
+        path.write_text(
+            text.replace("gateway:  #", f"gateway:\n  login: {value}\n  people: p.json  #", 1),
+            encoding="utf-8",
+        )
+        gateway = load_env(path, root=tmp_path).gateway
+        assert (gateway.login, gateway.people) == (expected, tmp_path / "p.json")
+
+    wrong = tmp_path / "errado.yaml"
+    wrong.write_text(text.replace("gateway:  #", "gateway:\n  login: sim  #", 1), encoding="utf-8")
+    with pytest.raises(ValueError, match=r"gateway\.login"):
+        load_env(wrong, root=tmp_path)

@@ -71,6 +71,10 @@ class GatewaySettings:
     # `release_idle_minutes`, pela própria tela. Zero desliga cada um.
     release_after_seconds: float = 120.0
     release_idle_minutes: float = 10.0
+    # A entrada com a senha (o M33, ADR-0104): desligada no sandbox e nos testes, em que toda tela
+    # é o proprietário local; ligada no escritório vivo. As pessoas ficam fora do git.
+    login: bool = False
+    people: Path = Path("privado/pessoas.json")
 
     def art_for(self, cartridge: str) -> tuple[tuple[str, Path], ...]:
         """As camadas que valem para o cartucho do mundo, na ordem."""
@@ -260,6 +264,13 @@ def _read(path: Path) -> Mapping[str, Any]:
     return cast(Mapping[str, Any], yaml.safe_load(path.read_text(encoding="utf-8")))
 
 
+def _flag(value: object, name: str) -> bool:
+    """Um sim ou não da configuração: só `true` ou `false`, para um "no" do YAML não virar sim."""
+    if not isinstance(value, bool):
+        raise ValueError(f"{name} é true ou false, e não {value!r}")
+    return value
+
+
 def helper_minds_as_default(world: dict[str, Any], wanted: Sequence[str]) -> list[str]:
     """A mente de um ajudante, como o gerente de mente (o M29, o passo 8; ADR-0098, o adendo de
     6/dez), vira o padrão do avatar no arquivo do mundo, e o processo dos ajudantes o deixa: o
@@ -364,6 +375,8 @@ def load_env(path: Path, root: Path | None = None) -> EnvSettings:
             ui_dir=base / str(gateway["ui_dir"]) if gateway.get("ui_dir") else None,
             release_after_seconds=float(release.get("after_seconds", 120)),
             release_idle_minutes=float(release.get("idle_minutes", 10)),
+            login=_flag(gateway.get("login", False), "gateway.login"),
+            people=base / str(gateway.get("people", "privado/pessoas.json")),
             art=tuple(
                 ArtLayer(
                     str(layer["name"]),

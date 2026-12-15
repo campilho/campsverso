@@ -14,6 +14,23 @@ type Incoming = RealtimeWelcomeV1 | RealtimeUpdateV1 | RealtimeReplyV1 | Realtim
 export type View = RealtimeWelcomeV1["view"];
 
 const RETRY_MS = [500, 1000, 2000, 5000];
+/** O código com que o gateway fecha o WebSocket fora das regras: sem a sessão, ou de outro site. */
+const POLICY_VIOLATION = 1008;
+
+/** Para onde ir quando a sessão acabou (o M33, ADR-0104): a entrada, voltando a esta tela depois. */
+export function entryUrl(location: { pathname: string; search: string }): string {
+  return `/entrar?next=${encodeURIComponent(location.pathname + location.search)}`;
+}
+
+/** A sessão acabou? Um pedido qualquer do gateway diz: sem ela, ele responde 401. */
+async function sessionLost(): Promise<boolean> {
+  try {
+    const response = await fetch("/content/art/index.json", { cache: "no-store" });
+    return response.status === 401;
+  } catch {
+    return false; // o gateway fora do ar: a tela continua tentando
+  }
+}
 
 export class Connection {
   private socket: WebSocket | undefined;
@@ -57,7 +74,14 @@ export class Connection {
     socket.addEventListener("message", (event: MessageEvent<string>) => {
       this.receive(JSON.parse(event.data) as Incoming);
     });
-    socket.addEventListener("close", () => {
+    socket.addEventListener("close", (event: CloseEvent) => {
+      if (event.code === POLICY_VIOLATION) {
+        void sessionLost().then((lost) => {
+          if (lost) {
+            window.location.assign(entryUrl(window.location));
+          }
+        });
+      }
       this.store.setStatus("closed");
       const delay = RETRY_MS[Math.min(this.attempts, RETRY_MS.length - 1)] ?? 5000;
       this.attempts += 1;
