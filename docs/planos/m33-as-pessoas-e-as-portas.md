@@ -124,6 +124,15 @@ Cada passo é um commit, com o `check-rapido` verde. Os pushes ficam no fim de c
 12. O convidado de verdade, que só assiste, e a segunda pessoa que tenta assumir o gerente.
 13. A lista de achados do toque.
 
+**O roteiro da prova (a parte 4),** escrito em 15/dez para a noite, depois do push e do login ligado no escritório vivo:
+
+1. **A rede de casa no vivo.** O usuário roda o `make certificado` (a autoridade e o certificado em `privado/certificado`). Depois: `make escritorio-remover`, `make escritorio REDE=sim LEMBRAR=1` e `make escritorio-instalar`. O firewall do Mac está desligado (conferido em 15/dez), então não aparece o pedido de "aceitar conexões".
+2. **As pessoas de teste:** `make pessoa QUEM=jogador PAPEL=player NOME="Jogador"` e, para quem da casa for assistir, `make pessoa QUEM=<login> PAPEL=guest`. Depois da prova, `REMOVER=1` tira as que não ficam.
+3. **A autoridade nos aparelhos.** No iPhone e no iPad: o `autoridade.crt` pelo AirDrop, o perfil em Ajustes, depois a confiança total em Ajustes > Geral > Sobre > Certificados Confiáveis. No Android, sem AirDrop: o arquivo pelo e-mail para si mesmo ou pelo Drive, depois o instalador de certificados de CA do sistema (pede o bloqueio da tela). Anotar se o aparelho aceitou a autoridade com as restrições de nome (o risco do §12) e qual é o caminho do menu no aparelho.
+4. **O passo 11:** o Camps (o proprietário) no Mac, em `http://127.0.0.1:8765/`, na visão do operador; o `jogador` no tablet, em `https://<nome>.local:8766/`, assume o gerente, anda pelo toque, abre o menu com o toque longo e escreve um pedido curto na prancheta. O Mac vê o mesmo mundo e o `human/jogador` na posse.
+5. **O passo 12:** a pessoa convidada, no celular dela, entra e só assiste: sem "Assumir", sem memórias e sem custo. Com o gerente no tablet, a convidada vê "O gerente está com Jogador", e o Camps, que é o proprietário, vê "Tomar o gerente" no celular; ele toma, e o tablet vê "Camps tomou o gerente".
+6. **O que anotar em `docs/design/achados-do-toque.md`:** a lista "a conferir" de lá, e tudo o que travar, cortar ou sumir na tela pequena, com o aparelho e o navegador.
+
 **O fechamento:** o "Como ficou" na ADR-0104 e neste plano, o diário, o `CLAUDE.md`, o README, o `make sessoes MARCO=M33` e o print do marco.
 
 ## 9. Testes do marco
