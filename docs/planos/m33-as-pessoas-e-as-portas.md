@@ -169,3 +169,9 @@ Consultadas em 14/dez/2026:
 - mkcert, as versões (a v1.4.4 é a última) e o uso no iOS e no Android — https://github.com/FiloSottile/mkcert/releases e https://github.com/FiloSottile/mkcert
 - uvicorn, o publicado no PyPI (0.56.0) — https://pypi.org/project/uvicorn/; os parâmetros de HTTPS conferidos na versão instalada (0.55.0), porque a documentação não abriu
 - o levantamento do gateway, do kernel e da UI neste repositório, em 14/dez
+
+Consultadas em 15/dez/2026, para a parte 3:
+- Apple, "Confiar nos perfis de certificado instalados manualmente no iOS, iPadOS e visionOS" (26/mar/2025): Ajustes > Geral > Sobre > Certificados Confiáveis, e "Ativar Confiabilidade Total para Certificados Raiz" — https://support.apple.com/pt-br/102390
+- Google, "Adicionar e remover certificados" (a ajuda do Pixel): Configurações > Segurança e privacidade > Mais configurações de segurança > Criptografia e credenciais > Instalar um certificado; a página só mostra o de Wi-Fi, e o de CA fica para a prova da parte 4 — https://support.google.com/pixelphone/answer/2844832?hl=pt-BR
+- uvicorn 0.55.0 instalado: o `ssl_certfile` e o `ssl_keyfile` do `Config`, e o `capture_signals` que cada servidor instala (por isso os dois endereços sobem sem ele)
+- cryptography 50.0.2, já no `uv.lock`: o `NameConstraints` e a verificação com o `PolicyBuilder`, que os testes usam para provar que a autoridade não assina outro nome

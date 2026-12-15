@@ -187,6 +187,17 @@ O escritório vivo precisa de um GitHub App instalado num repositório, de um bo
 
 O supervisor sobe numa aba do terminal (`make escritorio`) ou como serviço do usuário, que sobe com o login e volta sozinho se cair: `make escritorio-instalar` (no Mac, um agente do `launchd`; no Linux, a unidade do `systemd` do usuário; sem `sudo`). Pare antes o supervisor da aba do terminal. `make escritorio-instalar SECO=1` só mostra o arquivo, os logs ficam em `../campsverso-vivo/logs`, e `make escritorio-remover` tira o serviço. Uma configuração errada (o mundo, a chave do App) faz o serviço sair e ficar parado: o motivo está no log.
 
+#### A rede de casa: o tablet e o celular
+
+Desligada por padrão. Ligada (`gateway.lan: true` no ambiente), o gateway escuta também na rede de casa, na porta 8766, só por HTTPS e só com o login; sem um dos dois, ele não sobe e diz o motivo. O endereço `127.0.0.1:8765` continua igual, para o supervisor e a tela do Mac.
+
+1. **As pessoas** (passo seu): `make secrets` põe a chave da sessão no `.env`, e `make pessoa QUEM=<login> PAPEL=<papel>` cria cada pessoa, pedindo a senha no terminal. Os papéis: `owner`, `operator`, `player` e `guest` (só assiste).
+2. **O certificado:** `make certificado` cria, em `privado/certificado/` (fora do git), uma autoridade nossa e o certificado do gateway, para o nome do Mac na rede (`<nome>.local`) e o endereço dele. A autoridade só assina esse nome e os endereços da rede de casa (as restrições de nome do X.509): se a chave dela vazar, ela não assina um site da internet. O certificado vale um ano, e o `make conferir NIVEL=4` avisa um mês antes; rodar de novo renova pela mesma autoridade, sem mexer nos aparelhos.
+3. **A autoridade no aparelho** (passo seu): só o `privado/certificado/autoridade.crt` sai do Mac; as chaves, nunca.
+   - **iPhone e iPad:** mande o arquivo para o aparelho (pelo AirDrop ou por e-mail para você mesmo), abra-o e instale o perfil pelos Ajustes. Depois, em **Ajustes > Geral > Sobre > Certificados Confiáveis**, ligue a autoridade do Campsverso em **Ativar Confiabilidade Total para Certificados Raiz** ([a ajuda da Apple](https://support.apple.com/pt-br/102390)).
+   - **Android:** em **Configurações > Segurança e privacidade > Mais configurações de segurança > Criptografia e credenciais > Instalar um certificado**, escolha o certificado de CA e o arquivo ([a ajuda do Pixel](https://support.google.com/pixelphone/answer/2844832?hl=pt-BR); os nomes mudam de um fabricante para outro).
+4. **Entrar:** no aparelho, `https://<nome>.local:8766/`, com o login e a senha. No celular, o toque longo (meio segundo com o dedo parado) é o botão direito: abre o menu de ações.
+
 ## Como começar
 
 Para instalar, veja a seção anterior. Requisitos: [uv](https://docs.astral.sh/uv/) e [pnpm](https://pnpm.io/). O uv instala o Python 3.14; o pnpm usa o Node 24 fixado no projeto.
@@ -202,6 +213,8 @@ make jogar   # o sandbox de quem joga: começa pausado e a tela do jogador assum
 make sandbox MUNDO=office-campsverso-demo  # o escritório a 72×, na planta da reforma: os três devs com o dev-script, sem modelo
 make escritorio     # o escritório vivo, em tempo real, sob o supervisor; entre como o gerente em http://127.0.0.1:8765/?assumir=1
 make escritorio-instalar  # o mesmo, como serviço do usuário (launchd no Mac, systemd no Linux): sobe com o login e volta se cair
+make pessoa QUEM=ana PAPEL=player  # uma pessoa que entra no escritório, com a senha pedida no terminal
+make certificado    # a rede de casa: a autoridade local e o certificado do gateway, em privado/certificado
 make travas MUNDO=office-campsverso-04  # as travas do telefone e das mentes por dia, lidas do arquivo
 make run     # o mundo oficial: NATS, kernel, percepção, fazendeiro-script, arquivador, gateway e guarda de orçamento
 make stop    # derruba o NATS
@@ -225,7 +238,7 @@ make help    # todos os alvos
 
 O `make run` gera as senhas locais do NATS em `.env`, fora do git. O mundo fica em `data/farm-camps-01/` (estado e snapshots) e o histórico de eventos em `data/archive/`. A UI abre em `http://127.0.0.1:8765/?view=player` (jogador) ou `?view=operator` (operador, com relógio e linha do tempo). O `make sandbox` faz o mesmo numa pasta própria em `data/sandbox/`, sem tocar no mundo oficial; com `MENTE=camps`, a mente assume o Camps (na Boa Vista, `MENTE=camps_boavista`; precisa de `ANTHROPIC_API_KEY` no `.env`). `MUNDO=farm-boavista-01` escolhe a Fazenda Boa Vista no `sandbox`, no `run`, no `soak`, no `replay` e no `metrics`. Na Morada do Sol, a visão do jogador mostra só o que o Camps vê (a névoa) e quem joga tem o menu da grama, a fila com o shift e o teclado. A economia segue a oferta e a procura: vender muito derruba o preço por dias, comprar muita semente sobe o dela, e o que está fora da estação vale mais; há encomendas no quadro ao lado do quiosque, feira a cada 7 dias na entrada da fazenda, o tacho que faz geleia, molho e farinha, e a previsão do tempo às 18:00, com tempestade e seca. O `make assistir` abre as corridas de uma rodada da arena lado a lado, montadas do arquivo de eventos de cada uma, com a velocidade da reprodução; um clique abre a corrida na visão do operador, só para ler.
 
-Para jogar, clique em "Assumir o Camps". O clique esquerdo anda; o clique direito abre o menu de ações da coisa clicada, ou o do próprio Camps. "Devolver ao script" devolve o controle ao fazendeiro-script.
+Para jogar, clique em "Assumir o Camps". O clique esquerdo anda; o clique direito (no toque, o dedo parado por meio segundo) abre o menu de ações da coisa clicada, ou o do próprio Camps. "Devolver ao script" devolve o controle ao fazendeiro-script.
 
 O mapa é desenhado pelo [Phaser](https://phaser.io/) com pixel art do [Liberated Pixel Cup](https://lpc.opengameart.org/). O link "canvas de depuração" volta ao desenho simples, com ids e rótulos, e o link "créditos" lista os autores de cada peça de arte.
 
