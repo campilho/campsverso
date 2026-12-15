@@ -14,9 +14,6 @@ type Incoming = RealtimeWelcomeV1 | RealtimeUpdateV1 | RealtimeReplyV1 | Realtim
 export type View = RealtimeWelcomeV1["view"];
 
 const RETRY_MS = [500, 1000, 2000, 5000];
-/** O código com que o gateway fecha o WebSocket fora das regras: sem a sessão, ou de outro site. */
-const POLICY_VIOLATION = 1008;
-
 /** Para onde ir quando a sessão acabou (o M33, ADR-0104): a entrada, voltando a esta tela depois. */
 export function entryUrl(location: { pathname: string; search: string }): string {
   return `/entrar?next=${encodeURIComponent(location.pathname + location.search)}`;
@@ -67,15 +64,19 @@ export class Connection {
     this.store.setStatus("connecting");
     const socket = new WebSocket(this.url);
     this.socket = socket;
+    let opened = false;
     socket.addEventListener("open", () => {
+      opened = true;
       this.attempts = 0;
       this.store.setStatus("open");
     });
     socket.addEventListener("message", (event: MessageEvent<string>) => {
       this.receive(JSON.parse(event.data) as Incoming);
     });
-    socket.addEventListener("close", (event: CloseEvent) => {
-      if (event.code === POLICY_VIOLATION) {
+    socket.addEventListener("close", () => {
+      // O gateway sem a sessão recusa o WebSocket antes de abrir, e o navegador só diz 1006,
+      // como numa queda: um pedido comum separa os dois casos.
+      if (!opened) {
         void sessionLost().then((lost) => {
           if (lost) {
             window.location.assign(entryUrl(window.location));
