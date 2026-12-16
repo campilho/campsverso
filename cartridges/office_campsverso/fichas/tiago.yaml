@@ -5,6 +5,8 @@ id: tiago
 name: Tiago
 role: dev
 order: 1  # a ordem nas listas da tela (o "Para quem")
+# Os papéis na equipe (o M34, ADR-0105, decisão 6): os três programam até o plano do projeto (M35).
+functions: [programar]
 mind: {model: claude-opus-5-5, effort: medium, memory: true}
 hands: {system: claude_code}  # o Claude Code com o Opus 5.5 (ADR-0093, decisão 18)
 card: |

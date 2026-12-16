@@ -41,6 +41,21 @@ def ficha_of(avatar_id: str, folder: Path = FICHAS) -> DataFichaV1:
     return DataFichaV1.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
 
 
+def limits_of(ficha: DataFichaV1) -> dict[str, dict[str, int]]:
+    """Os limites da ficha que o simulador lê, nos nomes do `office.yaml` (o M34, ADR-0105): as
+    cotas da mão (`hands`) e os freios do pedido (`sessions`). Os tetos da sessão das mãos são do
+    controlador, que os lê da ficha pelas configurações."""
+    found: dict[str, dict[str, int]] = {}
+    limits = ficha.limits
+    if limits is not None and limits.hands is not None:
+        found["hands"] = limits.hands.model_dump(exclude_none=True)
+    if limits is not None and limits.tickets is not None:
+        tickets = limits.tickets
+        named = {"per_ticket": tickets.sessions, "reflections_per_ticket": tickets.reflections}
+        found["sessions"] = {k: v for k, v in named.items() if v is not None}
+    return {k: v for k, v in found.items() if v}
+
+
 def permissions_of(ficha: DataFichaV1) -> dict[str, frozenset[str]]:
     """As permissões do avatar, da ficha e da tabela dos papéis do gênero (o M34, ADR-0105)."""
     given = None if ficha.permissions is None else ficha.permissions.model_dump(exclude_none=True)
@@ -198,6 +213,9 @@ class OfficeCampsversoCartridge:
             if ficha.on_call is not None:  # o acordo de convocação próprio (a parte 5 do M25)
                 agreement = ficha.on_call.model_dump(mode="json", exclude_none=True)
                 world.merge_data("office", {"agreements": {avatar_id: agreement}})
+            limits = limits_of(ficha)
+            if limits:  # as cotas e os freios próprios (o M34): o resto é o padrão do gênero
+                world.merge_data("office", {"limits": {avatar_id: limits}})
             # O telefonista (o M29): sem ninguém nele, o gerente fica na sala com os devs e leva as
             # mãos ao telefone; ao ser devolvido, não sai pela porta, e o expediente decide.
             telephonist = bool(member.get("telephonist"))

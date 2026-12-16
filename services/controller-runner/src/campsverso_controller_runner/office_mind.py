@@ -263,6 +263,7 @@ def robots_in(view: Mapping[str, Any]) -> list[BenchRobot]:
     return sorted(found, key=lambda r: r.entity_id)
 
 
+HANDS_LIMITS = HandsLimits()  # os tetos da porta, quando a ficha e o mundo não dizem (o M34)
 HAND = "hand"
 HAND_ANSWERED, HAND_EXPIRED = "respondida", "vencida"
 HAND_RAISED = "campsverso.office.hand.raised.v1"
@@ -364,7 +365,7 @@ class OfficeMind:
         session_instructions: str,
         chat_instructions: str,
         effort: Effort | None = "medium",
-        max_steps: int = HandsLimits().max_turns,
+        limits: HandsLimits = HANDS_LIMITS,
         telemetry: Telemetry | None = None,
         memory: Memory | None = None,
         background: bool = True,
@@ -399,7 +400,7 @@ class OfficeMind:
         self._session_system = f"{self._identity}\n\n{session_instructions.strip()}"
         self._chat_system = f"{self._identity}\n\n{chat_instructions.strip()}"
         self._effort: Effort | None = effort
-        self._max_steps = max_steps
+        self._limits = limits  # os tetos de cada sessão, da ficha e do mundo (o M34)
         # As mãos (ADR-0089): o nosso harness sempre, e as de fora que a raiz de composição der. O
         # pedido escolhe; sem escolha, `default_harness`. As de fora leem as instruções delas.
         self._hands: dict[str, Hands] = {
@@ -1092,7 +1093,7 @@ class OfficeMind:
         number = cast(Mapping[str, Any], ticket.get("attributes") or {}).get("numero", "?")
         harness, model = self._choose(ticket)
         self._session_model = model
-        limits = HandsLimits(max_turns=self._max_steps)
+        limits = self._limits
         await self._await_review()
         robots = robots_in(self._view or {})
         close: dict[str, Any] = {

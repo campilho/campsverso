@@ -210,6 +210,90 @@
           "description": "Nunca."
         }
       }
+    },
+    "functions": {
+      "type": "array",
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,31}$"
+      },
+      "description": "Os papéis na equipe (o M34, ADR-0105, decisão 6): nomes do catálogo das funções do gênero (no escritório, `planejar`, `programar`, `testar` e `tela`). O texto de cada uma entra nas instruções da sessão de quem a tem. Sem este campo, nenhuma além das instruções de sempre."
+    },
+    "limits": {
+      "title": "DataFichaLimitsV1",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Os limites da pessoa (o M34, ADR-0105): o que a ficha não diz é o padrão do gênero. O teto de gasto é do mundo.",
+      "properties": {
+        "session": {
+          "title": "DataFichaSessionLimitsV1",
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Os tetos de uma sessão das mãos (ADR-0089, decisão 8). O arquivo do mundo pode trocar as voltas por cima (`hands_turns`).",
+          "properties": {
+            "turns": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "description": "As voltas."
+            },
+            "usd": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 100,
+              "description": "O custo estimado pelo harness, em dólares."
+            },
+            "minutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 600,
+              "description": "O relógio, em minutos."
+            }
+          }
+        },
+        "hands": {
+          "title": "DataFichaHandQuotaV1",
+          "type": "object",
+          "additionalProperties": false,
+          "description": "As cotas da mão levantada (ADR-0098, decisão 7).",
+          "properties": {
+            "per_hour": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Por hora."
+            },
+            "per_day": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Por dia."
+            }
+          }
+        },
+        "tickets": {
+          "title": "DataFichaTicketLimitsV1",
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Os freios de um pedido do dev (ADR-0103).",
+          "properties": {
+            "sessions": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "As sessões por pedido."
+            },
+            "reflections": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "As reflexões por pedido, antes de o kernel estacionar."
+            }
+          }
+        }
+      }
     }
   }
 }

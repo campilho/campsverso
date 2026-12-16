@@ -77,6 +77,16 @@ def section(view: WorldView, *path: str) -> Mapping[str, Any]:
     return cast(Mapping[str, Any], node)
 
 
+def own(view: Any, avatar_id: str, name: str) -> Mapping[str, Any]:
+    """Uma seção de números do `office.yaml` com os limites da ficha de uma pessoa por cima (o
+    M34, ADR-0105): o cenário põe os da ficha em `limits.<avatar>.<seção>`, e o que ela não diz é
+    o padrão do gênero."""
+    limits = cast(Mapping[str, Mapping[str, Any]], view.data(NAMESPACE).get("limits") or {})
+    person = limits.get(avatar_id)
+    mine = cast(Mapping[str, Any], (person.get(name) if person else None) or {})
+    return {**section(view, name), **mine}
+
+
 def tick_ms(view: WorldView) -> int:
     """O passo do escritório em milissegundos (ADR-0081)."""
     return round(float(section(view, "clock")["tick_seconds"]) * 1000)

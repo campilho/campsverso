@@ -4,7 +4,8 @@ from typing import Any
 import pytest
 
 from campsverso_adapters import helper_minds_as_default, load_env, load_world, world_with_minds
-from campsverso_adapters.settings import PhoneSettings, duration_seconds, size_bytes
+from campsverso_adapters.settings import PhoneSettings, duration_seconds, size_bytes, with_ficha
+from campsverso_contracts.models import DataFichaV1
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -380,3 +381,19 @@ def test_a_mente_e_as_maos_vem_da_ficha_e_o_mundo_troca(tmp_path: Path) -> None:
     lab.write_text(base + "minds: {camps: {mind: camps}}\n", encoding="utf-8")
     with pytest.raises(ValueError, match="sem o modelo"):
         load_world(lab)
+
+
+def test_os_tetos_da_sessao_vem_da_ficha_e_o_mundo_troca() -> None:
+    """O M34 (ADR-0105): os tetos da sessão das mãos na ficha, com as voltas do mundo por cima."""
+    ficha = DataFichaV1.model_validate(
+        {
+            "type": "campsverso.data.ficha.v1",
+            "id": "tiago",
+            "name": "Tiago",
+            "role": "dev",
+            "limits": {"session": {"turns": 50, "usd": 2.5, "minutes": 30}},
+        }
+    )
+    assert with_ficha({}, ficha) == {"hands_turns": 50, "hands_usd": 2.5, "hands_minutes": 30}
+    assert with_ficha({"hands_turns": 25}, ficha)["hands_turns"] == 25
+    assert with_ficha({}, None) == {}

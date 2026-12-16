@@ -50,7 +50,7 @@ from campsverso_office_sim.actions import (
     the,
     ticket,
 )
-from campsverso_office_sim.config import section
+from campsverso_office_sim.config import own, section
 from campsverso_office_sim.limits import LIMIT_REACHED, limited
 
 STUCK = "campsverso.office.ticket.stuck.v1"
@@ -161,7 +161,7 @@ def after_close(
     if attributes.get("pausa_pedida"):
         park(view, found, manager(view), "pausa", "O gerente pausou o pedido.", ops)
         return True
-    limit = int(numbers(view)["per_ticket"])
+    limit = int(own(view, dev, "sessions")["per_ticket"])
     opened = _int(attributes, "sessoes") - _int(attributes, "sessoes_base")
     if opened >= limit and ending != "mao":
         reason = f"O pedido teve {opened} sessões, o máximo, sem ficar pronto."
@@ -181,7 +181,7 @@ def after_close(
     if signal is None:
         return False
     reflections = _int(attributes, "reflexoes")
-    most = int(numbers(view)["reflections_per_ticket"])
+    most = int(own(view, dev, "sessions")["reflections_per_ticket"])
     stuck: dict[str, Any] = {
         "ticket_id": found.entity_id,
         "number": int(cast(int, attributes["numero"])),

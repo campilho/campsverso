@@ -37,7 +37,7 @@ from campsverso_office_sim.actions import (
     ticket,
     waiting,
 )
-from campsverso_office_sim.config import section
+from campsverso_office_sim.config import own
 from campsverso_office_sim.limits import limited
 from campsverso_office_sim.stuck import (
     PAUSED_REASON,
@@ -72,9 +72,9 @@ SESSION_OPEN = "session_open"  # o motivo da recusa com uma sessão ainda aberta
 BLOCKED = "blocked"  # o motivo da recusa por um freio
 
 
-def per_ticket(view: Any) -> int:
-    """Quantas sessões um pedido pode ter."""
-    return int(section(view, "sessions")["per_ticket"])
+def per_ticket(view: Any, dev: str) -> int:
+    """Quantas sessões um pedido do dev pode ter: o padrão do gênero, ou o da ficha (o M34)."""
+    return int(own(view, dev, "sessions")["per_ticket"])
 
 
 def _int(attributes: Mapping[str, Scalar], key: str) -> int:
@@ -148,7 +148,7 @@ class OpenSession(OfficeAction):
             return Rejection(PAUSED_REASON, f"o gerente pausou o pedido {number}")
         if found.attributes.get("trava"):
             return Rejection(STUCK_REASON, f"o pedido {number} travou: reflita antes da sessão")
-        limit = per_ticket(ctx.view)
+        limit = per_ticket(ctx.view, ctx.avatar_id)
         brake = found.attributes.get("bloqueio") or blocked_by(found.attributes, limit)
         if brake is None:
             return None
@@ -313,7 +313,7 @@ class CloseSession(OfficeAction):
                 visible[attribute] = note.get(key)
             visible["nota_mecanica"] = bool(note.get("mechanical"))
             visible["nota_sessao"] = session
-        limit = per_ticket(ctx.view)
+        limit = per_ticket(ctx.view, ctx.avatar_id)
         brake = None if ending == "pronto" else blocked_by({**attributes, **visible}, limit)
         visible["bloqueio"] = brake
         ops.set_attributes(found.entity_id, visible=visible)

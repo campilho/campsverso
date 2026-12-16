@@ -5,6 +5,8 @@ id: kenji
 name: Kenji
 role: dev
 order: 2
+# Os papéis na equipe (o M34, ADR-0105, decisão 6): os três programam até o plano do projeto (M35).
+functions: [programar]
 mind: {model: openai/gpt-6.2-astra, effort: medium, memory: true}  # pela OpenRouter (decisão 3)
 hands: {system: codex, model: gpt-6.2-astra}  # o Codex, pela chave da OpenAI
 # Fora do expediente, o Kenji vem só pelo botão do chip: ao entrar como o gerente, quem vem é o

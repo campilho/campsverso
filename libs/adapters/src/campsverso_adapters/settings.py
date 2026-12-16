@@ -218,6 +218,10 @@ class MindSettings:
     # O teto de voltas de uma sessão das mãos (o M32, ADR-0103, decisão 11): None é o padrão da
     # porta (80); a prova do pedido grande o baixa para 25, para o pedido atravessar sessões.
     hands_turns: int | None = None
+    # Os outros tetos da sessão (o M34, ADR-0105), da ficha ou do mundo: o custo estimado pelo
+    # harness, em dólares, e o relógio, em minutos; None é o padrão da porta (US$ 4 e 45 minutos).
+    hands_usd: float | None = None
+    hands_minutes: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -470,6 +474,15 @@ def with_ficha(raw: Mapping[str, Any], ficha: DataFichaV1 | None) -> dict[str, A
             memory = dict(cast(Mapping[str, Any], raw.get("memory") or {}))
             memory.setdefault("enabled", ficha.mind.memory)
             merged["memory"] = memory
+    session = None if ficha.limits is None else ficha.limits.session
+    if session is not None:  # os tetos da sessão das mãos (o M34): o mundo troca por cima
+        for key, value in (
+            ("hands_turns", session.turns),
+            ("hands_usd", session.usd),
+            ("hands_minutes", session.minutes),
+        ):
+            if value is not None:
+                merged.setdefault(key, value)
     if ficha.hands is not None and "hands" not in raw:
         # As mãos vão juntas: o mundo que troca o sistema não herda o modelo do sistema da ficha.
         merged["hands"] = ficha.hands.system
@@ -499,6 +512,14 @@ def _mind(avatar: str, raw: Mapping[str, Any], base: Path) -> MindSettings:
     turns = raw.get("hands_turns")
     if turns is not None and (isinstance(turns, bool) or not isinstance(turns, int) or turns < 1):
         raise ValueError(f"minds.{avatar}.hands_turns inválido: {turns!r} (um inteiro positivo)")
+    usd = raw.get("hands_usd")
+    if usd is not None and (isinstance(usd, bool) or not isinstance(usd, int | float) or usd <= 0):
+        raise ValueError(f"minds.{avatar}.hands_usd inválido: {usd!r} (um número positivo)")
+    minutes = raw.get("hands_minutes")
+    if minutes is not None and (
+        isinstance(minutes, bool) or not isinstance(minutes, int) or minutes < 1
+    ):
+        raise ValueError(f"minds.{avatar}.hands_minutes inválido: {minutes!r} (minutos inteiros)")
     return MindSettings(
         id=str(raw.get("id") or f"llm/{avatar}"),
         mind=str(raw["mind"]),
@@ -515,6 +536,8 @@ def _mind(avatar: str, raw: Mapping[str, Any], base: Path) -> MindSettings:
         hands=hands,
         hands_model=cast(str | None, raw.get("hands_model")),
         hands_turns=turns,
+        hands_usd=None if usd is None else float(usd),
+        hands_minutes=minutes,
     )
 
 

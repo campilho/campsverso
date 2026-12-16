@@ -5,8 +5,9 @@ o dev é, nunca com que sistema ele programa: o dev e o sistema são independent
 18). E a mente do gerente (o M29, o passo 8), `gerente_escritorio`: o Camps à mesa de reunião, que
 responde o que o quadro diz e liga para o resto.
 
-O cartão vem da ficha da pessoa (o M34, ADR-0105), em `cartridges/office_campsverso/fichas/`. Os
-adaptadores conferem a ficha pelo schema ao ler o mundo; aqui, só se lê o cartão."""
+O cartão e os papéis na equipe vêm da ficha da pessoa (o M34, ADR-0105), em
+`cartridges/office_campsverso/fichas/`. Os adaptadores conferem a ficha pelo schema ao ler o mundo;
+aqui, só se leem o cartão e as funções."""
 
 from pathlib import Path
 from typing import Any, cast
@@ -19,17 +20,25 @@ from campsverso_mind import Mind
 FICHAS = Path(__file__).resolve().parents[3] / "fichas"
 
 
+def _ficha(avatar_id: str) -> dict[str, Any]:
+    return cast(dict[str, Any], yaml.safe_load((FICHAS / f"{avatar_id}.yaml").read_text("utf-8")))
+
+
+def functions_of(avatar_id: str) -> tuple[str, ...]:
+    """Os papéis na equipe da ficha de uma pessoa (o M34, ADR-0105, decisão 6)."""
+    return tuple(str(f) for f in cast(list[Any], _ficha(avatar_id).get("functions") or ()))
+
+
 def card_of(avatar_id: str) -> str:
     """O cartão de identidade da ficha de uma pessoa."""
-    ficha = cast(dict[str, Any], yaml.safe_load((FICHAS / f"{avatar_id}.yaml").read_text("utf-8")))
-    card = ficha.get("card")
+    card = _ficha(avatar_id).get("card")
     if not isinstance(card, str) or not card.strip():
         raise ValueError(f"a ficha {avatar_id} não tem cartão: ninguém com modelo a assume")
     return card
 
 
 def load(avatar_id: str = "tiago") -> Mind:
-    return campsverso_office_mind.mind().extend(card=card_of(avatar_id))
+    return campsverso_office_mind.mind(functions_of(avatar_id)).extend(card=card_of(avatar_id))
 
 
 mind = load()  # entry point campsverso.minds: tiago_escritorio
@@ -38,4 +47,4 @@ livia = load("livia")  # entry point campsverso.minds: livia_escritorio
 # entry point campsverso.minds: gerente_escritorio
 gerente = campsverso_office_mind.manager().extend(card=card_of("gerente"))
 
-__all__ = ["FICHAS", "card_of", "gerente", "kenji", "livia", "load", "mind"]
+__all__ = ["FICHAS", "card_of", "functions_of", "gerente", "kenji", "livia", "load", "mind"]

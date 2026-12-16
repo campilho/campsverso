@@ -267,7 +267,7 @@ async def run(args: argparse.Namespace) -> int:
                 spent=port.ticket_cost,
                 hold_on_cap=world.budget is not None
                 and world.budget.on_exceeded == "pause_sessions",
-                max_steps=settings.hands_turns or HandsLimits().max_turns,
+                limits=hands_limits(settings),
             )
         elif mind.switchboard:
             # O gerente de mente (o M29, o passo 8): a rotina é o telefonista dos ajudantes, e o
@@ -430,6 +430,19 @@ def _shop(env: EnvSettings, world: WorldSettings, avatar: str, root: Path) -> Wo
     )
     computer = DockerComputers(settings).computer(world.worldid, avatar)
     return MachineWorkshop(computer, Path.cwd(), root / "computador")
+
+
+def hands_limits(settings: MindSettings) -> HandsLimits:
+    """Os tetos de cada sessão das mãos (o M34, ADR-0105): da ficha e do mundo, e o que nenhum
+    dos dois diz é o padrão da porta."""
+    base = HandsLimits()
+    return HandsLimits(
+        max_turns=settings.hands_turns or base.max_turns,
+        max_usd=settings.hands_usd or base.max_usd,
+        max_seconds=base.max_seconds
+        if settings.hands_minutes is None
+        else settings.hands_minutes * 60.0,
+    )
 
 
 def main() -> None:

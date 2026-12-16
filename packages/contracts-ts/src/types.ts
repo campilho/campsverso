@@ -986,6 +986,22 @@ export interface DataFichaV1 {
   on_call?: DataFichaOnCallV1;
   permissions?: DataFichaPermissionsV1;
   authority?: DataFichaAuthorityV1;
+  /**
+   * Os papéis na equipe (o M34, ADR-0105, decisão 6): nomes do catálogo das funções do gênero (no escritório, `planejar`, `programar`, `testar` e `tela`). O texto de cada uma entra nas instruções da sessão de quem a tem. Sem este campo, nenhuma além das instruções de sempre.
+   *
+   * @maxItems 8
+   */
+  functions?:
+    | []
+    | [string]
+    | [string, string]
+    | [string, string, string]
+    | [string, string, string, string]
+    | [string, string, string, string, string]
+    | [string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string];
+  limits?: DataFichaLimitsV1;
 }
 /**
  * A mente padrão: o modelo da conversa e das decisões. O mundo pode trocar.
@@ -1597,6 +1613,57 @@ export interface DataFichaAuthorityV1 {
         string,
         string,
       ];
+}
+/**
+ * Os limites da pessoa (o M34, ADR-0105): o que a ficha não diz é o padrão do gênero. O teto de gasto é do mundo.
+ */
+export interface DataFichaLimitsV1 {
+  session?: DataFichaSessionLimitsV1;
+  hands?: DataFichaHandQuotaV1;
+  tickets?: DataFichaTicketLimitsV1;
+}
+/**
+ * Os tetos de uma sessão das mãos (ADR-0089, decisão 8). O arquivo do mundo pode trocar as voltas por cima (`hands_turns`).
+ */
+export interface DataFichaSessionLimitsV1 {
+  /**
+   * As voltas.
+   */
+  turns?: number;
+  /**
+   * O custo estimado pelo harness, em dólares.
+   */
+  usd?: number;
+  /**
+   * O relógio, em minutos.
+   */
+  minutes?: number;
+}
+/**
+ * As cotas da mão levantada (ADR-0098, decisão 7).
+ */
+export interface DataFichaHandQuotaV1 {
+  /**
+   * Por hora.
+   */
+  per_hour?: number;
+  /**
+   * Por dia.
+   */
+  per_day?: number;
+}
+/**
+ * Os freios de um pedido do dev (ADR-0103).
+ */
+export interface DataFichaTicketLimitsV1 {
+  /**
+   * As sessões por pedido.
+   */
+  sessions?: number;
+  /**
+   * As reflexões por pedido, antes de o kernel estacionar.
+   */
+  reflections?: number;
 }
 /**
  * Envelope CloudEvents 1.0 com as extensões do Campsverso (contratos §5; ADR-0012, ADR-0013, ADR-0031). Os nomes dos atributos seguem o CloudEvents: minúsculas sem separador (ADR-0030).

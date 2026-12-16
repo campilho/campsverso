@@ -49,7 +49,7 @@ from campsverso_office_sim.actions import (
     text,
     ticket,
 )
-from campsverso_office_sim.config import HAND, at_lunch, section, ticks_of_minutes
+from campsverso_office_sim.config import HAND, at_lunch, own, section, ticks_of_minutes
 from campsverso_office_sim.limits import limited
 from campsverso_office_sim.systems import OfficeSystem
 
@@ -120,8 +120,9 @@ def _options(params: Mapping[str, Any], view: WorldView) -> list[str] | Rejectio
 
 def _quota(view: WorldView, avatar_id: str, about: str) -> Rejection | None:
     """As cotas do dev (ADR-0098, decisão 7): tantas mãos por hora do mundo e por dia. A recusa
-    deixa o registro da trava (`mao_por_hora` ou `mao_por_dia`), com o pedido."""
-    limits = rules(view)
+    deixa o registro da trava (`mao_por_hora` ou `mao_por_dia`), com o pedido. A ficha do dev pode
+    trocar as cotas (o M34)."""
+    limits = own(view, avatar_id, "hands")
     mine = [h for h in hands(view) if h.attributes.get("dev") == avatar_id]
     hour = ticks_of_minutes(view, 60)
     last_hour = [h for h in mine if view.tick - int(cast(int, h.attributes["tick"])) < hour]

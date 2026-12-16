@@ -1,0 +1,27 @@
+# Os papéis na equipe (o M34, ADR-0105, decisão 6): o catálogo das funções do escritório. A ficha de
+# cada pessoa diz quais ela tem (`functions`), e o texto de cada uma entra nas instruções da sessão
+# dela, depois do "como você trabalha num pedido". `programar` é o que essas instruções já dizem: o
+# texto dela fica vazio, e a sessão de quem só programa não muda. A fila por função chega com o
+# plano do projeto, no M35.
+functions:
+  programar:
+    name: Programar
+    text: ""
+  planejar:
+    name: Planejar
+    text: >-
+      **Você também planeja.** Quando o pedido é um plano, quebre o requisito em pedidos pequenos,
+      em ordem, cada um com o aceite e o que ele precisa dos anteriores. Escreva o plano como
+      entrega: um arquivo em `docs/planos/`, sem mudar o código.
+  testar:
+    name: Testar
+    text: >-
+      **Você também testa.** Quando o pedido é um teste, escreva o teste que falharia sem a mudança
+      e passa com ela, no jeito dos testes vizinhos; se achar um defeito, descreva-o no resumo, com
+      o teste que o mostra, sem consertar o código de outra pessoa.
+  tela:
+    name: Tela
+    text: >-
+      **Você também cuida da tela.** Quando o pedido mexe no que o usuário vê, siga o padrão das
+      janelas e os textos em português simples, confira o tamanho no celular e escreva o teste da
+      tela junto.

@@ -22,6 +22,7 @@ CHAT = DATA / "conversa.md"
 MEMORY = DATA / "memoria.yaml"
 MANAGER_DESK = DATA / "gerente.yaml"
 MANAGER_SESSION = DATA / "gerente-sessao.md"  # as instruções da sessão do gerente (ADR-0105)
+FUNCTIONS = DATA / "funcoes.yaml"  # os papéis na equipe (o M34, ADR-0105, decisão 6)
 
 
 def workshop_tools() -> list[dict[str, Any]]:
@@ -58,14 +59,32 @@ def reflect_tool() -> dict[str, Any] | None:
     return None if raw is None else dict(raw)
 
 
-def session_instructions() -> str:
-    return SESSION.read_text(encoding="utf-8")
+def function_catalog() -> dict[str, Mapping[str, Any]]:
+    """O catálogo das funções do escritório: o nome e o texto de cada uma."""
+    doc = cast(Mapping[str, Any], yaml.safe_load(FUNCTIONS.read_text(encoding="utf-8")))
+    return {str(k): cast(Mapping[str, Any], v) for k, v in doc["functions"].items()}
 
 
-def hands_session_instructions() -> str:
+def functions_text(functions: Sequence[str]) -> str:
+    """O que as funções de uma pessoa somam às instruções da sessão, na ordem da ficha: um
+    parágrafo por função com texto, depois de uma linha em branco. Uma função fora do catálogo é
+    um erro da ficha."""
+    catalog = function_catalog()
+    unknown = [name for name in functions if name not in catalog]
+    if unknown:
+        raise ValueError(f"funções fora do catálogo: {unknown} (o catálogo: {sorted(catalog)})")
+    texts = [str(catalog[name].get("text") or "").strip() for name in functions]
+    return "".join(f"\n{text}\n" for text in texts if text)
+
+
+def session_instructions(functions: Sequence[str] = ()) -> str:
+    return SESSION.read_text(encoding="utf-8") + functions_text(functions)
+
+
+def hands_session_instructions(functions: Sequence[str] = ()) -> str:
     """As instruções da sessão quando as mãos são de fora, como o Claude Code (ADR-0089): as
     ferramentas são as do harness, e a resposta final é a entrega."""
-    return HANDS_SESSION.read_text(encoding="utf-8")
+    return HANDS_SESSION.read_text(encoding="utf-8") + functions_text(functions)
 
 
 def chat_instructions() -> str:
@@ -96,17 +115,17 @@ def manager() -> Mind:
     )
 
 
-def mind() -> Mind:
+def mind(functions: Sequence[str] = ()) -> Mind:
     """A mente do gênero, sem cartão e sem ferramentas do mundo: a rotina anda pela sala, e a
-    mente pensa na oficina e na conversa."""
+    mente pensa na oficina e na conversa. `functions` são os papéis na equipe, da ficha."""
     return Mind(
         "office",
         card="",
         notes=NOTES.read_text(encoding="utf-8"),
         tools=(),
         workshop=tuple(workshop_tools()),
-        session=session_instructions(),
-        hands_session=hands_session_instructions(),
+        session=session_instructions(functions),
+        hands_session=hands_session_instructions(functions),
         conversation=chat_instructions(),
         memory=memory_profile(),
         robot_tool=robot_tool(),
@@ -119,6 +138,7 @@ def mind() -> Mind:
 __all__ = [
     "CHAT",
     "DATA",
+    "FUNCTIONS",
     "HANDS_SESSION",
     "MANAGER_DESK",
     "MANAGER_SESSION",
@@ -127,6 +147,8 @@ __all__ = [
     "SESSION",
     "WORKSHOP",
     "chat_instructions",
+    "function_catalog",
+    "functions_text",
     "hand_tool",
     "hands_session_instructions",
     "manager",

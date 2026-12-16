@@ -8,6 +8,9 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
 
 - **Uma pasta nova, `contracts/data/`:** dados sem envelope, lidos de arquivo e não de um canal, validados como as mensagens (o `type` com o nome do schema). Os dois validadores e o gerador a conhecem.
 - **A ficha de cada pessoa,** `campsverso.data.ficha.v1` (`data/ficha.v1`): o id, o nome, o artigo, o papel no gênero, a ordem nas listas da tela, o cartão, a mente e as mãos padrão e o acordo de convocação. Um arquivo por pessoa, em `cartridges/<cenário>/fichas/<id>.yaml`. O modelo gerado (`DataFichaV1`) é o leitor; a conferência estrita, com o schema, é dos adaptadores ao ler o mundo.
+- **A alçada** (`authority`, na ficha): o que a pessoa decide sozinha, o que leva ao proprietário pelo telefone e o que nunca faz, em frases, para as instruções da mente; o kernel faz valer a parte que é ação, pelas permissões do `llm`.
+- **Os papéis na equipe** (`functions`, na ficha): nomes do catálogo das funções do gênero, cujo texto entra nas instruções da sessão.
+- **Os limites** (`limits`, na ficha): os tetos da sessão das mãos (`session`), as cotas da mão (`hands`) e os freios do pedido (`tickets`); o que a ficha não diz é o padrão do gênero.
 - **As permissões** (`permissions`, na ficha): o que cada tipo de controlador (`human`, `llm`, `script`) pode propor no corpo da pessoa, com `papel` para as ações do papel dela na tabela do gênero. O kernel recusa o resto com o motivo novo `not_permitted` no `action.rejected.v1` (o `reason` já era um token). A recusa por papel do escritório (`not_allowed`, "só o gerente faz…") saiu do cartucho: é a mesma regra, agora no kernel.
 
 ### As pessoas e as portas (ADR-0104)

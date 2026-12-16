@@ -1,6 +1,7 @@
 """A mão levantada (o plano do M29, §2; ADR-0098, decisão 6 e o adendo de 5/dez): o dev pergunta ao
 gerente o que não é dele decidir, e espera no pedido até a resposta, ou até a mão vencer."""
 
+import importlib
 import re
 from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
@@ -9,6 +10,7 @@ from typing import Any
 import pytest
 
 from campsverso_contracts import CONTRACT_TYPES
+from campsverso_contracts.models import DataFichaLimitsV1, DataFichaV1
 from campsverso_kernel.core import KernelCore, WorldConfig
 from campsverso_kernel.errors import WorldRuleError
 from campsverso_kernel.facts import Fact
@@ -18,6 +20,8 @@ SAO_PAULO = timezone(timedelta(hours=-3))
 MONDAY = datetime(2026, 11, 16, tzinfo=SAO_PAULO)
 HUMAN = {"type": "human", "id": "human/camps-browser"}
 DEV = "script/dev"
+# O módulo do cartucho do cenário (o pacote exporta o cartucho com o mesmo nome).
+scenario = importlib.import_module("campsverso_office_campsverso_sim.cartridge")
 QUESTION = "O robô grava a mensagem num arquivo novo por dia ou num só?"
 DESK = {"x": 4, "y": 5}  # ao lado da mesa do Tiago, como no teste do PR
 
@@ -471,3 +475,40 @@ def test_o_registro_de_uma_recusa_so_pode_ser_observer() -> None:
         core.world.record("campsverso.office.hand.expired.v1", {"hand_id": "mao-001"})
     with pytest.raises(WorldRuleError, match="domínio"):
         core.world.record("campsverso.ops.minds.switched.v1", {"on": True, "reason": "x"})
+
+
+def test_a_ficha_troca_as_cotas_do_dev(monkeypatch: pytest.MonkeyPatch) -> None:
+    """O M34 (ADR-0105): os limites da ficha valem por cima do padrão do gênero, só para a pessoa
+    dela. Com uma mão por hora na ficha do Tiago, a segunda é recusada."""
+    own: DataFichaV1 = scenario.ficha_of("tiago").model_copy(
+        update={"limits": DataFichaLimitsV1.model_validate({"hands": {"per_hour": 1}})}
+    )
+    real = scenario.ficha_of
+
+    def ficha_of(avatar_id: str) -> DataFichaV1:
+        return own if avatar_id == "tiago" else real(avatar_id)
+
+    monkeypatch.setattr(scenario, "ficha_of", ficha_of)
+    world = build_world("office_campsverso")
+    assert world.data["office"]["limits"] == {"tiago": {"hands": {"per_hour": 1}}}
+    core = KernelCore(world, WorldConfig("office-teste", 1, MONDAY), (), "test")
+    core.start()
+    core.advance(core.world.ticks_until("09:00") + 1, jump=True)
+    core.submit(
+        {
+            "id": "cmd-assumir",
+            "type": "campsverso.cmd.avatar.possess.v1",
+            "actor": "human/operator",
+            "data": {"avatar_id": "gerente", "controller": HUMAN},
+        }
+    )
+    _act(core, "gerente", "move", {"near": "quadro"}, HUMAN["id"])
+    ticket = {"title": "Recados", "description": "O robô.", "acceptance": "Passa.", "size": "G"}
+    _act(core, "gerente", "write_ticket", ticket, HUMAN["id"])
+    _act(core, "tiago", "move", {"near": "quadro"}, DEV)
+    _act(core, "tiago", "take_ticket", {}, DEV)
+    _act(core, "tiago", "move", {"target": DESK}, DEV)
+    _raise(core)
+    _act(core, "gerente", "answer_hand", {"target": "mao-001", "text": "Ok."}, HUMAN["id"])
+    (record,) = _only(_raise(core), "office.limit.reached")
+    assert (record["limit"], record["threshold"]) == ("mao_por_hora", 1)

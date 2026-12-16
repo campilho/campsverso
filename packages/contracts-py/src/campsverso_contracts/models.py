@@ -1078,6 +1078,94 @@ class DataFichaAuthorityV1(BaseModel):
     """
 
 
+class Function(RootModel[str]):
+    root: Annotated[str, Field(pattern="^[a-z][a-z0-9_]{0,31}$")]
+
+
+class DataFichaSessionLimitsV1(BaseModel):
+    """
+    Os tetos de uma sessão das mãos (ADR-0089, decisão 8). O arquivo do mundo pode trocar as voltas por cima (`hands_turns`).
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    turns: Annotated[int | None, Field(ge=1, le=1000)] = None
+    """
+    As voltas.
+    """
+    usd: Annotated[float | None, Field(gt=0.0, le=100.0)] = None
+    """
+    O custo estimado pelo harness, em dólares.
+    """
+    minutes: Annotated[int | None, Field(ge=1, le=600)] = None
+    """
+    O relógio, em minutos.
+    """
+
+
+class DataFichaHandQuotaV1(BaseModel):
+    """
+    As cotas da mão levantada (ADR-0098, decisão 7).
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    per_hour: Annotated[int | None, Field(ge=0, le=100)] = None
+    """
+    Por hora.
+    """
+    per_day: Annotated[int | None, Field(ge=0, le=100)] = None
+    """
+    Por dia.
+    """
+
+
+class DataFichaTicketLimitsV1(BaseModel):
+    """
+    Os freios de um pedido do dev (ADR-0103).
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    sessions: Annotated[int | None, Field(ge=1, le=100)] = None
+    """
+    As sessões por pedido.
+    """
+    reflections: Annotated[int | None, Field(ge=0, le=100)] = None
+    """
+    As reflexões por pedido, antes de o kernel estacionar.
+    """
+
+
+class DataFichaLimitsV1(BaseModel):
+    """
+    Os limites da pessoa (o M34, ADR-0105): o que a ficha não diz é o padrão do gênero. O teto de gasto é do mundo.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    session: Annotated[DataFichaSessionLimitsV1 | None, Field(title="DataFichaSessionLimitsV1")] = (
+        None
+    )
+    """
+    Os tetos de uma sessão das mãos (ADR-0089, decisão 8). O arquivo do mundo pode trocar as voltas por cima (`hands_turns`).
+    """
+    hands: Annotated[DataFichaHandQuotaV1 | None, Field(title="DataFichaHandQuotaV1")] = None
+    """
+    As cotas da mão levantada (ADR-0098, decisão 7).
+    """
+    tickets: Annotated[DataFichaTicketLimitsV1 | None, Field(title="DataFichaTicketLimitsV1")] = (
+        None
+    )
+    """
+    Os freios de um pedido do dev (ADR-0103).
+    """
+
+
 class DataFichaV1(BaseModel):
     """
     A ficha de uma pessoa do mundo (o M34, ADR-0105): um dado só, feito à mão, num arquivo por pessoa no cenário (`cartridges/<cenário>/fichas/<id>.yaml`). Diz quem ela é (o nome, o artigo e o cartão), o papel dela no gênero, a mente e as mãos padrão e o acordo de convocação. O mundo pode pôr outra mente ou outras mãos por cima. As fichas entram na constituição: o dev não muda a própria ficha nem a de outro.
@@ -1132,6 +1220,14 @@ class DataFichaV1(BaseModel):
     authority: Annotated[DataFichaAuthorityV1 | None, Field(title="DataFichaAuthorityV1")] = None
     """
     A alçada (o plano macro da v0.5, §7; o M34, ADR-0105, decisão 5): o que a pessoa decide sozinha, o que leva ao proprietário pelo telefone e o que nunca faz, em frases. Vai inteira para as instruções da mente; o kernel faz valer a parte que é ação, pelas permissões do `llm`.
+    """
+    functions: Annotated[list[Function] | None, Field(max_length=8)] = None
+    """
+    Os papéis na equipe (o M34, ADR-0105, decisão 6): nomes do catálogo das funções do gênero (no escritório, `planejar`, `programar`, `testar` e `tela`). O texto de cada uma entra nas instruções da sessão de quem a tem. Sem este campo, nenhuma além das instruções de sempre.
+    """
+    limits: Annotated[DataFichaLimitsV1 | None, Field(title="DataFichaLimitsV1")] = None
+    """
+    Os limites da pessoa (o M34, ADR-0105): o que a ficha não diz é o padrão do gênero. O teto de gasto é do mundo.
     """
 
 

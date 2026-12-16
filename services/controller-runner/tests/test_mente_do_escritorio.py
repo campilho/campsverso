@@ -5,15 +5,20 @@ import copy
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
 import yaml
 
+import campsverso_office_campsverso_mind
+import campsverso_office_mind as office_mind
 from campsverso_adapters import MemoryBlobStore, MemoryTelemetry, SqliteMemory
+from campsverso_adapters.settings import MindSettings
 from campsverso_adapters.workshop_local import LocalWorkshop
 from campsverso_adapters.workshop_review import review
+from campsverso_controller_runner.main import hands_limits
 from campsverso_controller_runner.office_mind import (
     LIMIT_REACHED,
     REPLIES_PER_HOUR,
@@ -32,6 +37,7 @@ from campsverso_ports import (
     ComputerError,
     Episode,
     HandsJob,
+    HandsLimits,
     HandsResult,
     HandsStep,
     HandsWorld,
@@ -1430,7 +1436,7 @@ async def test_a_sessao_pausada_deixa_a_nota_e_a_proxima_abre_com_ela(
 
 async def test_o_teto_de_voltas_vira_pausa_com_a_nota_mecanica(repo: Path, tmp_path: Path) -> None:
     port = Scripted([_use("escrever", path="tools/a.py", content="A = 1\n")])
-    mind, proposed, _ = _mind(port, repo, tmp_path, max_steps=1)
+    mind, proposed, _ = _mind(port, repo, tmp_path, limits=HandsLimits(max_turns=1))
     await mind.decide(_snapshot())
     await _finish(mind)
     (close,) = proposed
@@ -1768,3 +1774,39 @@ async def test_no_teto_do_dia_as_sessoes_param_e_a_conversa_segue(
     assert mind.sessions == 1
     mind.on_budget({"type": "campsverso.live.budget.v1", "limits": limits, "exceeded": []})
     assert not mind.held
+
+
+def test_as_funcoes_da_ficha_entram_nas_instrucoes_da_sessao() -> None:
+    """O M34 (ADR-0105, decisão 6): `programar` é o que a sessão já diz; as outras funções somam o
+    texto delas, na ordem da ficha. Os três devs programam, e a sessão deles não muda."""
+    base = office_mind.session_instructions()
+    hands_base = office_mind.hands_session_instructions()
+    for dev in ("tiago", "kenji", "livia"):
+        assert campsverso_office_campsverso_mind.functions_of(dev) == ("programar",)
+        loaded = campsverso_office_campsverso_mind.load(dev)
+        assert (loaded.session, loaded.hands_session) == (base, hands_base)
+    catalog = office_mind.function_catalog()
+    assert set(catalog) == {"planejar", "programar", "testar", "tela"}
+    both = office_mind.session_instructions(("testar", "planejar"))
+    assert both.startswith(base)
+    testing, planning = str(catalog["testar"]["text"]), str(catalog["planejar"]["text"])
+    assert both.index(testing) < both.index(planning)
+    with pytest.raises(ValueError, match="fora do catálogo"):
+        office_mind.functions_text(("cozinhar",))
+
+
+def test_os_tetos_da_sessao_saem_das_configuracoes() -> None:
+    """O M34 (ADR-0105): os tetos de cada sessão das mãos, da ficha e do mundo; o que nenhum dos
+    dois diz é o padrão da porta."""
+    base = MindSettings(
+        id="llm/tiago",
+        mind="tiago_escritorio",
+        model="m",
+        effort="low",
+        max_tokens=1,
+        cassette_path=Path("x.jsonl"),
+        cassette_mode="live",
+    )
+    assert hands_limits(base) == HandsLimits()
+    own = replace(base, hands_turns=25, hands_usd=2.0, hands_minutes=30)
+    assert hands_limits(own) == HandsLimits(max_turns=25, max_usd=2.0, max_seconds=1800.0)
