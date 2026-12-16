@@ -39,6 +39,7 @@ NOTE_DESCRIPTION = (
     'Algo que vale lembrar amanhã (uma observação, um número, uma dúvida), ou "" se nada.'
 )
 NOTE_MAX = 500
+LISTING_MAX = 200  # os episódios, as anotações e as crenças da ficha da tela (o M34)
 REFLECT = "reflect"
 # Marcação de ferramenta que o modelo às vezes escreve dentro de um texto da reflexão, com o plano
 # repetido depois (`</summary> <parameter name="plan">`; ADR-0070): o texto acaba antes dela.
@@ -652,6 +653,49 @@ class Memory:
     def drain_events(self) -> list[dict[str, Any]]:
         events, self._events = self._events, []
         return events
+
+    def listing(self, day: int, limit: int = LISTING_MAX) -> dict[str, Any]:
+        """O que a memória guarda, para a ficha da tela (o M34, ADR-0105, decisão 7): os episódios
+        e as anotações do dia, as crenças com a confiança e o último dia revisto, e a última
+        reflexão. Só lê; os textos vão como estão guardados."""
+        episodes = self.port.episodes(day)
+        notes = self.port.notes(day)
+        found: dict[str, Any] = {
+            "avatar_id": self.avatar_id,
+            "day": day,
+            "episodes": [
+                {
+                    "tick": e.tick,
+                    "sim_time": e.sim_time,
+                    "text": e.text,
+                    "importance": e.importance,
+                    "kind": e.kind,
+                }
+                for e in episodes[-limit:]
+            ],
+            "notes": [
+                {"tick": n.tick, "sim_time": n.sim_time, "text": n.text} for n in notes[-limit:]
+            ],
+            "beliefs": [
+                {
+                    "belief_id": b.belief_id,
+                    "statement": b.statement,
+                    "confidence": b.confidence,
+                    "source_kind": b.source_kind,
+                    "first_day": b.first_day,
+                    "last_day": b.last_day,
+                    "retracted": b.retracted,
+                }
+                for b in self.port.beliefs()[:limit]
+            ],
+            "truncated": len(episodes) > limit or len(notes) > limit,
+        }
+        last = self.port.last_reflection()
+        if last is not None:
+            found["reflection"] = {"day": last.day, "summary": last.summary}
+            if last.plan:
+                found["reflection"]["plan"] = last.plan
+        return found
 
     # ------------------------------------------------------------- lembrar
 

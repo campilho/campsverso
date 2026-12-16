@@ -28,6 +28,7 @@ import time
 from collections.abc import Mapping, Sequence
 from typing import Any, cast
 
+from campsverso_controller_runner import instructions
 from campsverso_controller_runner.runner import Controller
 from campsverso_mind import Mind
 from campsverso_ports import Effort, ModelCallError, ModelPort, ModelRequest, Telemetry
@@ -165,6 +166,8 @@ class ManagerMind:
         self._max_tokens = max_tokens
         self._telemetry = telemetry
         self._system = f"{mind.card.strip()}\n\n{mind.switchboard_session.strip()}"
+        # As instruções como o modelo as recebe, para a ficha da tela (o M34, ADR-0105).
+        self._events = [instructions.published(avatar_id, (("mesa", self._system),))]
         self._tools = [dict(t) for t in mind.switchboard]
         self._view: dict[str, Any] | None = None
         self._considered: set[str] = set()  # as mãos que o modelo já olhou: uma vez por mão
@@ -338,7 +341,8 @@ class ManagerMind:
         return None
 
     def drain_events(self) -> list[dict[str, Any]]:
-        return []
+        own, self._events = self._events, []
+        return own
 
     def _info(self, event: str, **fields: Any) -> None:
         if self._telemetry is not None:

@@ -228,6 +228,12 @@ export const CONTRACT_TYPES = {
     producer: "kernel",
     dataschema: "contracts://commands/world/version.record.v1",
   },
+  "campsverso.cognition.instructions.published.v1": {
+    kind: "event",
+    visibility: "observer",
+    producer: "controller",
+    dataschema: "contracts://events/cognition/instructions.published.v1",
+  },
   "campsverso.economy.labor.dismissed.v1": {
     kind: "event",
     visibility: "world",
@@ -827,6 +833,7 @@ export interface PayloadByType {
   "campsverso.cmd.ops.phone.pair.v1": T.CmdOpsPhonePairV1;
   "campsverso.cmd.rules.toggle.v1": T.CmdRulesToggleV1;
   "campsverso.cmd.world.version.record.v1": T.CmdWorldVersionRecordV1;
+  "campsverso.cognition.instructions.published.v1": T.CognitionInstructionsPublishedV1;
   "campsverso.economy.labor.dismissed.v1": T.EconomyLaborDismissedV1;
   "campsverso.economy.labor.ended.v1": T.EconomyLaborEndedV1;
   "campsverso.economy.labor.hired.v1": T.EconomyLaborHiredV1;

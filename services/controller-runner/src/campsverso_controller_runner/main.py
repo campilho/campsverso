@@ -48,6 +48,7 @@ from campsverso_adapters.settings import EnvSettings, MindSettings, WorldSetting
 from campsverso_adapters.workshop_local import LocalWorkshop
 from campsverso_adapters.workshop_machine import MachineWorkshop
 from campsverso_adapters.workshop_review import review
+from campsverso_controller_runner import memories
 from campsverso_controller_runner.manager_mind import ManagerMind
 from campsverso_controller_runner.office_mind import OfficeMind
 from campsverso_controller_runner.replay import ReplayRunner, recorded_proposals
@@ -59,7 +60,15 @@ from campsverso_controller_runner.runner import (
 )
 from campsverso_controller_runner.workshop import WorkshopSession
 from campsverso_mind import LlmController, Memory, MemoryProfile, MemorySettings
-from campsverso_ports import EventBus, Hands, HandsLimits, ModelPort, Telemetry, WorkshopPort
+from campsverso_ports import (
+    EventBus,
+    Hands,
+    HandsLimits,
+    ModelPort,
+    Subscription,
+    Telemetry,
+    WorkshopPort,
+)
 
 
 def _parse(argv: Sequence[str]) -> argparse.Namespace:
@@ -146,6 +155,7 @@ async def run(args: argparse.Namespace) -> int:
     bus: EventBus = ValidatingBus(nats) if env.validate_events else nats
     clock, ids = SystemWallClock(), Uuid7Ids()
     runners: list[ControllerRunner | ReplayRunner] = []
+    listing: Memory | None = None  # a memória que responde à ficha da tela (o M34)
     if args.helpers:
         runners = [
             ControllerRunner(
@@ -311,6 +321,7 @@ async def run(args: argparse.Namespace) -> int:
             brain.propose = runner.propose_now
             workshop.publish = runner.publish_observed
         runners = [runner]
+        listing = memory  # a resposta à pergunta das memórias, para a ficha da tela (o M34)
         telemetry.info(
             "mind.loaded",
             mind=args.mind,
@@ -330,9 +341,15 @@ async def run(args: argparse.Namespace) -> int:
                 session.publish = runner.publish_observed
                 telemetry.info("controller.workshop", world=world.worldid, avatar=dev)
             runners.append(runner)
+    answering: Subscription | None = None
     try:
         for each in runners:
             await each.start()
+        if listing is not None:
+            answering = await bus.answer(
+                memories.subject(world.worldid, args.avatar),
+                memories.responder(world.worldid, listing, telemetry),
+            )
         telemetry.info("controller.running", avatars=[r.avatar_id for r in runners])
         failure = await _until_stopped(runners)
         if failure is not None:
@@ -340,6 +357,8 @@ async def run(args: argparse.Namespace) -> int:
             return 1
         telemetry.info("controller.stopped")
     finally:
+        if answering is not None:
+            await answering.unsubscribe()
         for each in runners:
             await each.stop()
         await nats.close()

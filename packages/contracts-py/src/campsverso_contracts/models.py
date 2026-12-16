@@ -1766,6 +1766,38 @@ class AvatarSpokeV1(BaseModel):
     """
 
 
+class Part(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    name: Annotated[str, Field(pattern="^[a-z][a-z0-9_]{0,31}$")]
+    text: Annotated[str, Field(max_length=60000, min_length=1)]
+
+
+class CognitionInstructionsPublishedV1(BaseModel):
+    """
+    As instruções que a mente de um avatar dá ao modelo, como ela as montou (o M34, ADR-0105, decisão 7): o cartão, as notas e as instruções de cada conversa, com o hash do todo. A mente publica ao subir; o gateway guarda a última de cada avatar e a mostra na ficha. Nunca leva a regra oculta (princípio 5), porque ela nunca está nas instruções.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    avatar_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O avatar desta mente.
+    """
+    parts: Annotated[list[Part], Field(max_length=8, min_length=1)]
+    """
+    Uma parte por conversa da mente, na ordem dela: no dev, a sessão no nosso harness (`sessao`), a sessão pelas mãos de fora (`maos`) e a conversa na sala (`conversa`); no gerente, a mesa da mão levantada (`mesa`).
+    """
+    sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+    """
+    O sha256 das partes, cada uma como `nome` e texto, em ordem.
+    """
+
+
 class EconomyLaborDismissedV1(BaseModel):
     """
     Quem contratou dispensou o ajudante antes do fim (ADR-0072): ele vai embora, e os dias pagos não voltam.
@@ -5370,6 +5402,102 @@ class LiveKernelV1(BaseModel):
     sent_at: AwareDatetime
     """
     Relógio de parede de quem mandou.
+    """
+
+
+class LiveMemoriesAskV1(BaseModel):
+    """
+    A pergunta do gateway à mente de um avatar pelas memórias de um dia (o M34, ADR-0105, decisão 7), em campsverso.<mundo>.live.mind.memories.<avatar>: pergunta e resposta do NATS, sem stream. Só o gateway pode perguntar (a permissão do assunto), e a resposta é a `campsverso.live.memories.v1`.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    type: Literal["campsverso.live.memories.ask.v1"]
+    worldid: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
+    avatar_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    Id legível e estável de uma entidade: camps, plot-e-03, bed.
+    """
+    day: Annotated[int, Field(ge=1, title="Day")]
+    """
+    O dia dos episódios e das anotações.
+    """
+
+
+class LiveMemoriesEpisode(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    tick: Annotated[int, Field(ge=0)]
+    sim_time: Annotated[str | None, Field(max_length=40)] = None
+    text: Annotated[str, Field(max_length=2000)]
+    importance: Annotated[int, Field(ge=1, le=10)]
+    kind: Annotated[str, Field(max_length=80)]
+
+
+class LiveMemoriesNote(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    tick: Annotated[int, Field(ge=0)]
+    sim_time: Annotated[str | None, Field(max_length=40)] = None
+    text: Annotated[str, Field(max_length=2000)]
+
+
+class LiveMemoriesBelief(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    belief_id: Annotated[str, Field(max_length=80)]
+    statement: Annotated[str, Field(max_length=2000)]
+    confidence: Annotated[float, Field(ge=0.0, le=1.0)]
+    source_kind: Annotated[str | None, Field(max_length=40)] = None
+    first_day: Annotated[int, Field(ge=0)]
+    last_day: Annotated[int, Field(ge=0)]
+    retracted: bool | None = None
+
+
+class LiveMemoriesReflection(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    day: Annotated[int, Field(ge=0)]
+    summary: Annotated[str, Field(max_length=4000)]
+    plan: Annotated[str | None, Field(max_length=4000)] = None
+
+
+class LiveMemoriesV1(BaseModel):
+    """
+    A resposta da mente à pergunta das memórias (o M34, ADR-0105, decisão 7): os episódios e as anotações do dia, as crenças com a confiança e o último dia revisto, e a última reflexão. Para o proprietário e o operador, na ficha da tela: as memórias guardam o que o usuário respondeu pelo telefone.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    type: Literal["campsverso.live.memories.v1"]
+    worldid: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
+    avatar_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    Id legível e estável de uma entidade: camps, plot-e-03, bed.
+    """
+    day: Annotated[int, Field(ge=1, title="Day")]
+    """
+    Dia simulado (dia agrícola, ADR-0018), começando em 1.
+    """
+    episodes: Annotated[list[LiveMemoriesEpisode], Field(max_length=500)]
+    notes: Annotated[list[LiveMemoriesNote], Field(max_length=500)]
+    beliefs: Annotated[list[LiveMemoriesBelief], Field(max_length=500)]
+    reflection: Annotated[LiveMemoriesReflection | None, Field(title="LiveMemoriesReflection")] = (
+        None
+    )
+    truncated: bool | None = None
+    """
+    Havia mais episódios ou anotações do que a resposta leva.
     """
 
 

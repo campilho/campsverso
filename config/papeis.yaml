@@ -3,10 +3,14 @@
 # visão da lista quando pede uma que o papel não tem. Os comandos de uma tela são os da visão
 # dela que o papel também tem; o gateway confere cada um. `take` deixa tomar um assento ocupado
 # por outra pessoa (o proprietário); `guest` corta da tela as memórias, as decisões e o custo.
+# `fichas` diz as partes da ficha de cada pessoa que o papel vê (o M34, ADR-0105, decisão 8): a
+# `ficha`, as `instrucoes` que o modelo recebe e as `memorias`, que guardam o que o usuário
+# respondeu pelo telefone (só o proprietário e o operador).
 roles:
   owner:
     views: [operator, player]
     take: true
+    fichas: [ficha, instrucoes, memorias]
     commands: &tudo
       - campsverso.cmd.clock.pause.v1
       - campsverso.cmd.clock.resume.v1
@@ -20,9 +24,11 @@ roles:
       - campsverso.cmd.ops.phone.pair.v1
   operator:
     views: [operator, player]
+    fichas: [ficha, instrucoes, memorias]
     commands: *tudo
   player:
     views: [player]
+    fichas: [ficha, instrucoes]
     commands:
       - campsverso.cmd.action.propose.v1
       - campsverso.cmd.avatar.possess.v1
@@ -30,4 +36,5 @@ roles:
   guest:
     views: [player]
     guest: true
+    fichas: [ficha]
     commands: []

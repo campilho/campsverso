@@ -2308,6 +2308,53 @@
         }
       }
     },
+    "CognitionInstructionsPublishedV1": {
+      "title": "CognitionInstructionsPublishedV1",
+      "description": "As instruções que a mente de um avatar dá ao modelo, como ela as montou (o M34, ADR-0105, decisão 7): o cartão, as notas e as instruções de cada conversa, com o hash do todo. A mente publica ao subir; o gateway guarda a última de cada avatar e a mostra na ficha. Nunca leva a regra oculta (princípio 5), porque ela nunca está nas instruções.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "avatar_id",
+        "parts",
+        "sha256"
+      ],
+      "properties": {
+        "avatar_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O avatar desta mente."
+        },
+        "parts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "description": "Uma parte por conversa da mente, na ordem dela: no dev, a sessão no nosso harness (`sessao`), a sessão pelas mãos de fora (`maos`) e a conversa na sala (`conversa`); no gerente, a mesa da mão levantada (`mesa`).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "text"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,31}$"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60000
+              }
+            }
+          }
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "O sha256 das partes, cada uma como `nome` e texto, em ordem."
+        }
+      }
+    },
     "EconomyLaborDismissedV1": {
       "title": "EconomyLaborDismissedV1",
       "description": "Quem contratou dispensou o ajudante antes do fim (ADR-0072): ele vai embora, e os dias pagos não voltam.",
@@ -6754,6 +6801,204 @@
           "type": "string",
           "format": "date-time",
           "description": "Relógio de parede de quem mandou."
+        }
+      }
+    },
+    "LiveMemoriesAskV1": {
+      "title": "LiveMemoriesAskV1",
+      "description": "A pergunta do gateway à mente de um avatar pelas memórias de um dia (o M34, ADR-0105, decisão 7), em campsverso.<mundo>.live.mind.memories.<avatar>: pergunta e resposta do NATS, sem stream. Só o gateway pode perguntar (a permissão do assunto), e a resposta é a `campsverso.live.memories.v1`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "worldid",
+        "avatar_id",
+        "day"
+      ],
+      "properties": {
+        "type": {
+          "const": "campsverso.live.memories.ask.v1"
+        },
+        "worldid": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 64
+        },
+        "avatar_id": {
+          "$ref": "#/$defs/EntityId"
+        },
+        "day": {
+          "$ref": "#/$defs/Day",
+          "description": "O dia dos episódios e das anotações."
+        }
+      }
+    },
+    "LiveMemoriesV1": {
+      "title": "LiveMemoriesV1",
+      "description": "A resposta da mente à pergunta das memórias (o M34, ADR-0105, decisão 7): os episódios e as anotações do dia, as crenças com a confiança e o último dia revisto, e a última reflexão. Para o proprietário e o operador, na ficha da tela: as memórias guardam o que o usuário respondeu pelo telefone.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "worldid",
+        "avatar_id",
+        "day",
+        "episodes",
+        "notes",
+        "beliefs"
+      ],
+      "properties": {
+        "type": {
+          "const": "campsverso.live.memories.v1"
+        },
+        "worldid": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 64
+        },
+        "avatar_id": {
+          "$ref": "#/$defs/EntityId"
+        },
+        "day": {
+          "$ref": "#/$defs/Day"
+        },
+        "episodes": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "title": "LiveMemoriesEpisode",
+            "additionalProperties": false,
+            "required": [
+              "tick",
+              "text",
+              "importance",
+              "kind"
+            ],
+            "properties": {
+              "tick": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "sim_time": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "importance": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10
+              },
+              "kind": {
+                "type": "string",
+                "maxLength": 80
+              }
+            }
+          }
+        },
+        "notes": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "title": "LiveMemoriesNote",
+            "additionalProperties": false,
+            "required": [
+              "tick",
+              "text"
+            ],
+            "properties": {
+              "tick": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "sim_time": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            }
+          }
+        },
+        "beliefs": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "title": "LiveMemoriesBelief",
+            "additionalProperties": false,
+            "required": [
+              "belief_id",
+              "statement",
+              "confidence",
+              "first_day",
+              "last_day"
+            ],
+            "properties": {
+              "belief_id": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "statement": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "source_kind": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "first_day": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "last_day": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "retracted": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "reflection": {
+          "type": "object",
+          "title": "LiveMemoriesReflection",
+          "additionalProperties": false,
+          "required": [
+            "day",
+            "summary"
+          ],
+          "properties": {
+            "day": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "summary": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "plan": {
+              "type": "string",
+              "maxLength": 4000
+            }
+          }
+        },
+        "truncated": {
+          "type": "boolean",
+          "description": "Havia mais episódios ou anotações do que a resposta leva."
         }
       }
     },

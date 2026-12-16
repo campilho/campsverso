@@ -39,7 +39,7 @@ from campsverso_adapters.certificate import CertificateError, read_server
 from campsverso_adapters.identity_file import FileIdentity, IdentityFileError
 
 # Fora do __init__ dos adaptadores: só o gateway carrega o FastAPI.
-from campsverso_adapters.realtime_fastapi import FastApiRealtime, Lan
+from campsverso_adapters.realtime_fastapi import FastApiRealtime, FichaRoutes, Lan
 from campsverso_gateway.service import GatewayService
 from campsverso_gateway.watch import WatchService
 
@@ -201,6 +201,7 @@ async def run(args: argparse.Namespace) -> int:
         telemetry=telemetry,
     )
     data_dir: Path = args.data_dir or env.data_dir
+    roles = load_roles(args.papeis)
     service = GatewayService(
         world.worldid,
         args.avatar or world.player,
@@ -219,8 +220,15 @@ async def run(args: argparse.Namespace) -> int:
         idle_release_seconds=(
             (round(env.gateway.release_idle_minutes * 60) or None) if world.workshop else None
         ),
-        roles=load_roles(args.papeis),
+        roles=roles,
         names=names(login, people),
+    )
+    # A ficha de cada pessoa na tela (o M34, ADR-0105): o que cada papel vê está nos papéis.
+    fichas = FichaRoutes(
+        people={k: f.model_dump(mode="json", exclude_none=True) for k, f in world.fichas.items()},
+        sees=lambda person: roles[person.role].fichas,
+        instructions=service.instructions,
+        memories=service.memories,
     )
     port = args.port or settings.port
     # As entregas da oficina (ADR-0080), para o "ver o patch" do gerente: as do sandbox ficam na
@@ -241,6 +249,7 @@ async def run(args: argparse.Namespace) -> int:
         access=entry,
         telemetry=telemetry,
         lan=lan,
+        fichas=fichas if world.fichas else None,
     )
     stop = asyncio.Event()
     for signum in (signal.SIGINT, signal.SIGTERM):

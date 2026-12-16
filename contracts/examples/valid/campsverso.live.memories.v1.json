@@ -1,0 +1,38 @@
+{
+  "type": "campsverso.live.memories.v1",
+  "worldid": "office-campsverso-04",
+  "avatar_id": "tiago",
+  "day": 12,
+  "episodes": [
+    {
+      "tick": 1200,
+      "sim_time": "2026-12-16T09:05:00-03:00",
+      "text": "09:05 cheguei ao escritório",
+      "importance": 2,
+      "kind": "proposal"
+    }
+  ],
+  "notes": [
+    {
+      "tick": 1300,
+      "sim_time": "2026-12-16T09:10:00-03:00",
+      "text": "O gerente sempre pede o caso vazio."
+    }
+  ],
+  "beliefs": [
+    {
+      "belief_id": "b-001",
+      "statement": "O gerente devolve o pedido sem o caso vazio.",
+      "confidence": 0.8,
+      "source_kind": "observation",
+      "first_day": 3,
+      "last_day": 11,
+      "retracted": false
+    }
+  ],
+  "reflection": {
+    "day": 11,
+    "summary": "Entreguei o testador.",
+    "plan": "Cobrir o caso vazio."
+  }
+}

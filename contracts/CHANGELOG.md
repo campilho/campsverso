@@ -12,6 +12,8 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
 - **Os papéis na equipe** (`functions`, na ficha): nomes do catálogo das funções do gênero, cujo texto entra nas instruções da sessão.
 - **Os limites** (`limits`, na ficha): os tetos da sessão das mãos (`session`), as cotas da mão (`hands`) e os freios do pedido (`tickets`); o que a ficha não diz é o padrão do gênero.
 - **As permissões** (`permissions`, na ficha): o que cada tipo de controlador (`human`, `llm`, `script`) pode propor no corpo da pessoa, com `papel` para as ações do papel dela na tabela do gênero. O kernel recusa o resto com o motivo novo `not_permitted` no `action.rejected.v1` (o `reason` já era um token). A recusa por papel do escritório (`not_allowed`, "só o gerente faz…") saiu do cartucho: é a mesma regra, agora no kernel.
+- **`campsverso.cognition.instructions.published.v1`** (novo, `observer`, do controlador): as instruções que a mente dá ao modelo, como ela as montou, em partes, com o sha256; a mente publica ao subir, e o gateway mostra a última na ficha.
+- **`campsverso.live.memories.ask.v1` e `campsverso.live.memories.v1`** (novos, em `live/`): a pergunta do gateway à mente pelas memórias de um dia, e a resposta, pela pergunta e resposta do NATS em `live.mind.memories.<avatar>`; só o gateway pergunta.
 
 ### As pessoas e as portas (ADR-0104)
 

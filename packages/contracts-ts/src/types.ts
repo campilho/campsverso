@@ -1940,6 +1940,186 @@ export interface AvatarSpokeV1 {
   position?: Position;
 }
 /**
+ * As instruções que a mente de um avatar dá ao modelo, como ela as montou (o M34, ADR-0105, decisão 7): o cartão, as notas e as instruções de cada conversa, com o hash do todo. A mente publica ao subir; o gateway guarda a última de cada avatar e a mostra na ficha. Nunca leva a regra oculta (princípio 5), porque ela nunca está nas instruções.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "CognitionInstructionsPublishedV1".
+ */
+export interface CognitionInstructionsPublishedV1 {
+  avatar_id: EntityId;
+  /**
+   * Uma parte por conversa da mente, na ordem dela: no dev, a sessão no nosso harness (`sessao`), a sessão pelas mãos de fora (`maos`) e a conversa na sala (`conversa`); no gerente, a mesa da mão levantada (`mesa`).
+   *
+   * @minItems 1
+   * @maxItems 8
+   */
+  parts:
+    | [
+        {
+          name: string;
+          text: string;
+        },
+      ]
+    | [
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+      ]
+    | [
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+      ]
+    | [
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+      ]
+    | [
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+      ]
+    | [
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+      ]
+    | [
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+      ]
+    | [
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+        {
+          name: string;
+          text: string;
+        },
+      ];
+  /**
+   * O sha256 das partes, cada uma como `nome` e texto, em ordem.
+   */
+  sha256: string;
+}
+/**
  * Quem contratou dispensou o ajudante antes do fim (ADR-0072): ele vai embora, e os dias pagos não voltam.
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
@@ -4451,6 +4631,73 @@ export interface LiveKernelV1 {
    * Relógio de parede de quem mandou.
    */
   sent_at: string;
+}
+/**
+ * A pergunta do gateway à mente de um avatar pelas memórias de um dia (o M34, ADR-0105, decisão 7), em campsverso.<mundo>.live.mind.memories.<avatar>: pergunta e resposta do NATS, sem stream. Só o gateway pode perguntar (a permissão do assunto), e a resposta é a `campsverso.live.memories.v1`.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "LiveMemoriesAskV1".
+ */
+export interface LiveMemoriesAskV1 {
+  type: "campsverso.live.memories.ask.v1";
+  worldid: string;
+  avatar_id: EntityId;
+  day: Day;
+}
+/**
+ * A resposta da mente à pergunta das memórias (o M34, ADR-0105, decisão 7): os episódios e as anotações do dia, as crenças com a confiança e o último dia revisto, e a última reflexão. Para o proprietário e o operador, na ficha da tela: as memórias guardam o que o usuário respondeu pelo telefone.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "LiveMemoriesV1".
+ */
+export interface LiveMemoriesV1 {
+  type: "campsverso.live.memories.v1";
+  worldid: string;
+  avatar_id: EntityId;
+  day: Day;
+  /**
+   * @maxItems 500
+   */
+  episodes: LiveMemoriesEpisode[];
+  /**
+   * @maxItems 500
+   */
+  notes: LiveMemoriesNote[];
+  /**
+   * @maxItems 500
+   */
+  beliefs: LiveMemoriesBelief[];
+  reflection?: LiveMemoriesReflection;
+  /**
+   * Havia mais episódios ou anotações do que a resposta leva.
+   */
+  truncated?: boolean;
+}
+export interface LiveMemoriesEpisode {
+  tick: number;
+  sim_time?: string;
+  text: string;
+  importance: number;
+  kind: string;
+}
+export interface LiveMemoriesNote {
+  tick: number;
+  sim_time?: string;
+  text: string;
+}
+export interface LiveMemoriesBelief {
+  belief_id: string;
+  statement: string;
+  confidence: number;
+  source_kind?: string;
+  first_day: number;
+  last_day: number;
+  retracted?: boolean;
+}
+export interface LiveMemoriesReflection {
+  day: number;
+  summary: string;
+  plan?: string;
 }
 /**
  * O sinal de vida da central do telefone (o M29, ADR-0098, passo 7), como o da guarda (ADR-0080): se há um telefone pareado e, enquanto vale, o código de uma vez do "Ligar o telefone". Vai a cada pulse_seconds de tempo real, e logo depois de um pedido, de um pareamento ou de um código queimado, para campsverso.<mundo>.live.phone, que nenhum stream guarda e só o gateway ouve: o código não fica gravado em lugar nenhum.

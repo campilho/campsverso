@@ -220,6 +220,28 @@ class _WsConnection:
             await self._ws.close()
 
 
+# O que a ficha mostra a quem não vê as instruções (o M34, ADR-0105, decisão 8): o cartão e a
+# alçada são parte do texto que o modelo recebe.
+FICHA_PRIVATE = ("card", "authority")
+
+
+@dataclass(frozen=True, slots=True)
+class FichaRoutes:
+    """A ficha de cada pessoa para a tela (o M34, ADR-0105): as fichas, as partes que o papel de
+    quem pergunta vê (`ficha`, `instrucoes`, `memorias`), as últimas instruções que a mente
+    publicou e a pergunta das memórias à mente, pelo barramento."""
+
+    people: Mapping[str, Mapping[str, Any]]  # pelo id, na ordem das listas da tela
+    sees: Callable[[Person], frozenset[str]]
+    instructions: Callable[[str], Mapping[str, Any] | None]
+    memories: Callable[[str, int | None], Awaitable[Mapping[str, Any] | None]]
+
+    def shown(self, ficha: Mapping[str, Any], parts: frozenset[str]) -> dict[str, Any]:
+        if "instrucoes" in parts:
+            return dict(ficha)
+        return {k: v for k, v in ficha.items() if k not in FICHA_PRIVATE}
+
+
 class FastApiRealtime:
     def __init__(
         self,
@@ -237,8 +259,10 @@ class FastApiRealtime:
         secure: bool = False,
         telemetry: Telemetry | None = None,
         lan: Lan | None = None,
+        fichas: FichaRoutes | None = None,
     ) -> None:
         self.host, self.port = host, port
+        self._fichas = fichas  # as rotas da ficha (o M34); sem elas, nenhuma
         self._access = access or Access.open()  # sem login: toda tela é o proprietário local
         if lan is not None and not self._access.required:
             raise ValueError("a rede de casa só com o login (o M33, ADR-0104)")
@@ -351,6 +375,55 @@ class FastApiRealtime:
                 await handler(connection)
             finally:
                 await connection.close()
+
+        def _parts(request: Request, avatar_id: str | None, part: str) -> FichaRoutes:
+            """A guarda das rotas da ficha: a pessoa da sessão, o papel dela e a ficha pedida."""
+            book = self._fichas
+            if book is None:
+                raise HTTPException(status_code=404, detail="este mundo não tem fichas")
+            person = access.who(request.cookies.get(COOKIE))
+            if person is None:
+                raise HTTPException(status_code=401, detail="entre primeiro em /entrar")
+            if part not in book.sees(person):
+                raise HTTPException(status_code=403, detail=f"o seu papel não vê {part}")
+            if avatar_id is not None and avatar_id not in book.people:
+                raise HTTPException(status_code=404, detail=f"não há a ficha {avatar_id}")
+            return book
+
+        def _seen(request: Request, book: FichaRoutes) -> frozenset[str]:
+            person = access.who(request.cookies.get(COOKIE))
+            return frozenset() if person is None else book.sees(person)
+
+        @app.get("/fichas")
+        async def fichas(request: Request) -> list[dict[str, Any]]:  # pyright: ignore[reportUnusedFunction]
+            book = _parts(request, None, "ficha")
+            parts = _seen(request, book)
+            return [book.shown(f, parts) for f in book.people.values()]
+
+        @app.get("/fichas/{avatar_id}")
+        async def ficha(request: Request, avatar_id: str) -> dict[str, Any]:  # pyright: ignore[reportUnusedFunction]
+            book = _parts(request, avatar_id, "ficha")
+            return book.shown(book.people[avatar_id], _seen(request, book))
+
+        @app.get("/fichas/{avatar_id}/instrucoes")
+        async def ficha_instructions(  # pyright: ignore[reportUnusedFunction]
+            request: Request, avatar_id: str
+        ) -> Mapping[str, Any]:
+            found = _parts(request, avatar_id, "instrucoes").instructions(avatar_id)
+            if found is None:
+                raise HTTPException(status_code=404, detail=f"a mente de {avatar_id} não publicou")
+            return found
+
+        @app.get("/fichas/{avatar_id}/memorias")
+        async def ficha_memories(  # pyright: ignore[reportUnusedFunction]
+            request: Request, avatar_id: str, dia: int | None = None
+        ) -> Mapping[str, Any]:
+            if dia is not None and dia < 0:
+                raise HTTPException(status_code=422, detail="o dia é um número a partir de 0")
+            found = await _parts(request, avatar_id, "memorias").memories(avatar_id, dia)
+            if found is None:
+                raise HTTPException(status_code=503, detail=f"a mente de {avatar_id} não respondeu")
+            return found
 
         @app.get("/arena/runs")
         async def runs() -> list[dict[str, Any]]:  # pyright: ignore[reportUnusedFunction]

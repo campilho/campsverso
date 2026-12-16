@@ -14,10 +14,12 @@ import yaml
 
 import campsverso_office_campsverso_mind
 import campsverso_office_mind as office_mind
-from campsverso_adapters import MemoryBlobStore, MemoryTelemetry, SqliteMemory
+from campsverso_adapters import InMemoryBus, MemoryBlobStore, MemoryTelemetry, SqliteMemory
 from campsverso_adapters.settings import MindSettings
 from campsverso_adapters.workshop_local import LocalWorkshop
 from campsverso_adapters.workshop_review import review
+from campsverso_contracts.models import CognitionInstructionsPublishedV1, LiveMemoriesV1
+from campsverso_controller_runner import instructions, memories
 from campsverso_controller_runner.main import hands_limits
 from campsverso_controller_runner.office_mind import (
     LIMIT_REACHED,
@@ -46,6 +48,7 @@ from campsverso_ports import (
     ModelRequest,
     ModelResponse,
     ModelUsage,
+    Note,
     Workspace,
 )
 
@@ -813,6 +816,7 @@ async def test_ao_chegar_o_dev_reve_a_vespera_e_a_sessao_comeca_com_a_memoria(
         "campsverso.memory.reflected.v1",
         "campsverso.memory.belief.formed.v1",
         "campsverso.memory.noted.v1",
+        "campsverso.cognition.instructions.published.v1",  # as instruções, ao subir (o M34)
     ]
     # No mesmo dia, nada a rever de novo.
     await mind.decide(_snapshot(day=2, estado="aceito"))
@@ -1810,3 +1814,41 @@ def test_os_tetos_da_sessao_saem_das_configuracoes() -> None:
     assert hands_limits(base) == HandsLimits()
     own = replace(base, hands_turns=25, hands_usd=2.0, hands_minutes=30)
     assert hands_limits(own) == HandsLimits(max_turns=25, max_usd=2.0, max_seconds=1800.0)
+
+
+def test_a_mente_publica_as_instrucoes_como_o_modelo_as_recebe(repo: Path, tmp_path: Path) -> None:
+    """O M34 (ADR-0105, decisão 7): ao subir, a mente publica as três partes que ela dá ao modelo,
+    com o hash; o fato vale pelo contrato, e sai uma vez só."""
+    mind, _, _ = _mind(Scripted([]), repo, tmp_path)
+    (event,) = mind.drain_events()
+    assert event["type"] == instructions.PUBLISHED
+    data = event["data"]
+    names = [p["name"] for p in data["parts"]]
+    assert names == ["sessao", "maos", "conversa"]
+    session = data["parts"][0]["text"]
+    assert session.startswith("Você é o Camps.")
+    assert session.endswith("Trabalhe.")
+    assert data["sha256"] == instructions.digest([(p["name"], p["text"]) for p in data["parts"]])
+    CognitionInstructionsPublishedV1.model_validate(data)
+    assert mind.drain_events() == []
+
+
+async def test_a_mente_responde_a_pergunta_das_memorias_pelo_contrato(tmp_path: Path) -> None:
+    """O M34 (ADR-0105, decisão 7): o gateway pergunta pelo barramento, e a mente responde do
+    caderno, no contrato; a pergunta de outro avatar ou sem o dia recebe o erro."""
+    memory = Memory(SqliteMemory(tmp_path / "tiago.sqlite"), "tiago")
+    memory.port.note(
+        Note(10, 2, "O gerente sempre pede o caso vazio.", "2026-12-16T09:10:00-03:00")
+    )
+    memory.port.record(Episode(5, 2, "09:05 cheguei", 2, "proposal"))
+    bus = InMemoryBus()
+    subject = memories.subject("office-teste", "tiago")
+    await bus.answer(subject, memories.responder("office-teste", memory))
+    ask = {"type": memories.ASK, "worldid": "office-teste", "avatar_id": "tiago", "day": 2}
+    reply = await bus.ask(subject, ask, timeout=1)
+    LiveMemoriesV1.model_validate(reply)
+    assert [n["text"] for n in reply["notes"]] == ["O gerente sempre pede o caso vazio."]
+    assert [e["text"] for e in reply["episodes"]] == ["09:05 cheguei"]
+    assert (reply["day"], reply["beliefs"], reply["truncated"]) == (2, [], False)
+    for wrong in ({**ask, "avatar_id": "kenji"}, {**ask, "day": True}, {**ask, "day": None}):
+        assert await bus.ask(subject, wrong, timeout=1) == {"error": "pergunta fora do contrato"}

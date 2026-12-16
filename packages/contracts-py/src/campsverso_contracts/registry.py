@@ -316,6 +316,14 @@ CONTRACT_TYPES: Final[dict[str, ContractType]] = {
             models.CmdWorldVersionRecordV1,
         ),
         ContractType(
+            "campsverso.cognition.instructions.published.v1",
+            "event",
+            "observer",
+            "controller",
+            "contracts://events/cognition/instructions.published.v1",
+            models.CognitionInstructionsPublishedV1,
+        ),
+        ContractType(
             "campsverso.economy.labor.dismissed.v1",
             "event",
             "world",

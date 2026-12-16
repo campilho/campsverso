@@ -10,6 +10,7 @@ from campsverso_ports.bus import (
     EventBus,
     Handler,
     PermissionDeniedError,
+    Responder,
     Subscription,
 )
 from campsverso_ports.clock import WallClock
@@ -228,6 +229,7 @@ __all__ = [
     "RealtimeConnection",
     "RealtimeGateway",
     "Reflection",
+    "Responder",
     "Robot",
     "Role",
     "RuleConfig",

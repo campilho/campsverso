@@ -6,6 +6,7 @@ from typing import Any, Protocol
 type Envelope = Mapping[str, Any]
 type Handler = Callable[[str, Envelope], Awaitable[None]]
 type BatchHandler = Callable[[Sequence[tuple[str, Envelope]]], Awaitable[None]]
+type Responder = Callable[[str, Mapping[str, Any]], Awaitable[Mapping[str, Any]]]
 
 
 class BusUnavailableError(Exception):
@@ -49,6 +50,18 @@ class EventBus(Protocol):
 
     async def subscribe(self, pattern: str, handler: Handler) -> Subscription:
         """Assinatura efêmera: só recebe o que for publicado enquanto estiver ativa."""
+        ...
+
+    async def ask(
+        self, subject: str, message: Mapping[str, Any], timeout: float
+    ) -> Mapping[str, Any]:
+        """Uma pergunta com resposta, sem histórico (o M34, ADR-0105, decisão 7): quem responde é
+        quem assina o assunto com `answer`, e a permissão do assunto diz quem pode perguntar. Sem
+        ninguém para responder ou sem resposta no tempo, `BusUnavailableError`."""
+        ...
+
+    async def answer(self, pattern: str, responder: Responder) -> Subscription:
+        """Responde às perguntas dos assuntos que casam com o padrão, uma de cada vez."""
         ...
 
     async def consume(self, pattern: str, durable: str, handler: BatchHandler) -> Consumer:

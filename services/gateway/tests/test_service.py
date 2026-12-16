@@ -17,7 +17,7 @@ from campsverso_adapters import (
     load_roles,
 )
 from campsverso_adapters.access import LOCAL_OWNER
-from campsverso_contracts import CONTRACT_TYPES
+from campsverso_contracts import CONTRACT_TYPES, subject
 from campsverso_gateway.service import (
     BUDGET_SET,
     COMMAND,
@@ -902,3 +902,62 @@ async def test_so_o_proprietario_toma_o_assento(rig: Rig) -> None:
     taken = rig.pipeline.of_type("avatar.possessed.v1")[-1]
     assert taken["controller"]["id"] == "human/camps"
     assert taken["previous_controller"]["id"] == "human/ana"
+
+
+async def test_as_instrucoes_ficam_para_a_ficha_e_fora_da_linha_do_tempo(rig: Rig) -> None:
+    """O M34 (ADR-0105, decisão 7): o gateway guarda a última instrução de cada mente, num
+    arquivo próprio que sobrevive ao reinício, e o fato não vai para a linha do tempo da tela."""
+    kind = "campsverso.cognition.instructions.published.v1"
+    data = {"avatar_id": "camps", "parts": [{"name": "sessao", "text": "Você é o Camps."}]}
+    envelope = {
+        "specversion": "1.0",
+        "id": "01a12d2b-6c40-7c10-8a00-1e6802771b72",
+        "source": "/controller-runner/llm/camps",
+        "type": kind,
+        "time": "2026-10-10T12:00:00Z",
+        "datacontenttype": "application/json",
+        "dataschema": "contracts://events/cognition/instructions.published.v1",
+        "worldid": WORLD,
+        "cartridge": "farm_camps",
+        "tick": 1,
+        "simtime": "2026-10-10T06:00:00-03:00",
+        "seq": 1,
+        "provenance": "simulated",
+        "visibility": "observer",
+        "actor": "llm/camps",
+        "data": {**data, "sha256": "a" * 64},
+    }
+    await rig.pipeline.bus.publish(subject(kind, WORLD), envelope)
+    rig.gateway.flush()
+    kept = rig.gateway.instructions("camps")
+    assert kept is not None
+    assert (kept["sha256"], kept["parts"]) == ("a" * 64, data["parts"])
+    _, welcome = await rig.connect("operator")
+    assert all(e["type"] != kind for e in welcome["events"])
+    assert rig.new_gateway().instructions("camps") == kept  # o arquivo próprio
+
+
+async def test_o_gateway_pergunta_as_memorias_a_mente(rig: Rig) -> None:
+    """A pergunta vai pelo barramento, com o dia de hoje do mundo quando a tela não diz; sem
+    ninguém para responder, ou com a resposta de outro avatar, a ficha fica sem as memórias."""
+    asked: list[Mapping[str, Any]] = []
+
+    async def mind(_: str, message: Mapping[str, Any]) -> Mapping[str, Any]:
+        asked.append(message)
+        return {"type": "campsverso.live.memories.v1", "avatar_id": "camps", "day": message["day"]}
+
+    assert await rig.gateway.memories("camps") is None  # ninguém responde
+    await rig.pipeline.bus.answer(f"campsverso.{WORLD}.live.mind.memories.camps", mind)
+    found = await rig.gateway.memories("camps", 4)
+    assert found is not None
+    assert found["day"] == 4
+    today = await rig.gateway.memories("camps")
+    assert today is not None
+    assert today["day"] == rig.gateway.projection.day
+    assert asked[0] == {
+        "type": "campsverso.live.memories.ask.v1",
+        "worldid": WORLD,
+        "avatar_id": "camps",
+        "day": 4,
+    }
+    assert await rig.gateway.memories("tiao") is None

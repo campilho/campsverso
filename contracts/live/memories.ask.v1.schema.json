@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://live/memories.ask.v1",
+  "title": "LiveMemoriesAskV1",
+  "description": "A pergunta do gateway à mente de um avatar pelas memórias de um dia (o M34, ADR-0105, decisão 7), em campsverso.<mundo>.live.mind.memories.<avatar>: pergunta e resposta do NATS, sem stream. Só o gateway pode perguntar (a permissão do assunto), e a resposta é a `campsverso.live.memories.v1`.",
+  "x-message": "campsverso.live.memories.ask.v1",
+  "x-producer": "gateway",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "worldid",
+    "avatar_id",
+    "day"
+  ],
+  "properties": {
+    "type": {
+      "const": "campsverso.live.memories.ask.v1"
+    },
+    "worldid": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "avatar_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id"
+    },
+    "day": {
+      "$ref": "contracts://common/defs.v1#/$defs/day",
+      "description": "O dia dos episódios e das anotações."
+    }
+  }
+}

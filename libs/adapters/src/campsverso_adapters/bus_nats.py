@@ -31,6 +31,7 @@ from campsverso_ports import (
     Envelope,
     Handler,
     PermissionDeniedError,
+    Responder,
     Telemetry,
 )
 
@@ -274,6 +275,38 @@ class NatsBus:
                 if "permissions violation" in text.lower() and f'"{pattern}"' in text:
                     raise PermissionDeniedError(f"{self._user} não pode assinar {pattern}: {text}")
             await asyncio.sleep(0.005)
+
+    async def ask(
+        self, subject: str, message: Mapping[str, Any], timeout: float
+    ) -> Mapping[str, Any]:
+        """O pedido do NATS puro (o M34): a resposta chega pela caixa de entrada desta credencial
+        (`_INBOX_<usuário>`), e a permissão de publicar no assunto diz quem pergunta."""
+        payload = json.dumps(message, ensure_ascii=False, separators=(",", ":")).encode()
+        try:
+            reply = await self._nc.request(subject, payload, timeout=timeout)
+        except _UNAVAILABLE as error:
+            raise BusUnavailableError(f"sem resposta em {subject}: {error!r}") from error
+        return cast(dict[str, Any], json.loads(reply.data))
+
+    async def answer(self, pattern: str, responder: Responder) -> _CoreSubscription:
+        """Responde às perguntas de um assunto (o M34): a resposta vai para o `reply` do pedido, e
+        a credencial que responde precisa de `allow_responses` no servidor."""
+
+        async def respond(msg: Msg) -> None:
+            if not msg.reply:
+                return
+            found = await responder(msg.subject, cast(dict[str, Any], json.loads(msg.data)))
+            payload = json.dumps(found, ensure_ascii=False, separators=(",", ":")).encode()
+            with contextlib.suppress(*_UNAVAILABLE):
+                await msg.respond(payload)
+
+        inner = await self._nc.subscribe(pattern, cb=respond)  # pyright: ignore[reportUnknownMemberType]
+        try:
+            await self._check_permission(pattern)
+        except PermissionDeniedError:
+            await _CoreSubscription(inner).unsubscribe()
+            raise
+        return _CoreSubscription(inner)
 
     async def subscribe(self, pattern: str, handler: Handler) -> _CoreSubscription:
         async def deliver(msg: Msg) -> None:

@@ -12,8 +12,9 @@ describe("contratos vistos pela UI", () => {
     // os três da mão levantada e o comando da resposta pelo telefone (ADR-0098), e o resto do M29:
     // a mão ligada, o freio das mentes, a visita, o recado, a trava atingida, as mensagens da linha
     // e o "Ligar o telefone"; no M32 (ADR-0103), a sessão aberta e fechada, a trava, a reflexão,
-    // o pedido estacionado e solto, a pausa do gerente e o comando do `/pausar`.
-    expect(Object.keys(CONTRACT_TYPES)).toHaveLength(129);
+    // o pedido estacionado e solto, a pausa do gerente e o comando do `/pausar`; no M34
+    // (ADR-0105), as instruções da mente.
+    expect(Object.keys(CONTRACT_TYPES)).toHaveLength(130);
     expect(CONTRACT_TYPES["campsverso.office.ticket.parked.v1"].visibility).toBe("world");
     expect(CONTRACT_TYPES["campsverso.office.session.closed.v1"].visibility).toBe("world");
     expect(CONTRACT_TYPES["campsverso.office.hand.answered.v1"].visibility).toBe("world");

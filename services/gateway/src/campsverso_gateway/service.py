@@ -96,10 +96,17 @@ PLAYER_CLOCK = tuple(f"campsverso.cmd.clock.{verb}.v1" for verb in ("pause", "re
 HUMAN_ID = "human/camps-browser"
 # Os papéis de `config/papeis.yaml`, para quem não os passa (os testes); um teste confere os dois.
 _ALL = frozenset((*CLOCK_COMMANDS, *PLAY_COMMANDS, BUDGET_SET, PHONE_PAIR))
+_EVERYTHING = frozenset({"ficha", "instrucoes", "memorias"})  # as partes da ficha (o M34)
 DEFAULT_ROLES: Mapping[Role, Permissions] = {
-    "owner": Permissions(views=("operator", "player"), commands=_ALL, take=True),
-    "operator": Permissions(views=("operator", "player"), commands=_ALL),
-    "player": Permissions(views=("player",), commands=frozenset(PLAY_COMMANDS)),
+    "owner": Permissions(
+        views=("operator", "player"), commands=_ALL, take=True, fichas=_EVERYTHING
+    ),
+    "operator": Permissions(views=("operator", "player"), commands=_ALL, fichas=_EVERYTHING),
+    "player": Permissions(
+        views=("player",),
+        commands=frozenset(PLAY_COMMANDS),
+        fichas=frozenset({"ficha", "instrucoes"}),
+    ),
     "guest": Permissions(views=("player",), commands=frozenset(), guest=True),
 }
 GUEST = "guest"  # a chave do estado do convidado, ao lado das duas visões
@@ -130,6 +137,13 @@ TALK = re.compile(
     r"|office\.(ticket|staff|light|hand|visit)\.[a-z_]+)\.v\d+$"
 )
 TALK_LIMIT = 200
+# As instruções de cada mente (o M34, ADR-0105, decisão 7): o gateway guarda a última de cada
+# avatar, num arquivo próprio, para a ficha da tela; o fato não vai para a linha do tempo.
+INSTRUCTIONS = "campsverso.cognition.instructions.published.v1"
+# A pergunta das memórias à mente, pelo NATS: o assunto, os tipos e quanto o gateway espera.
+MEMORIES_ASK = "campsverso.live.memories.ask.v1"
+MEMORIES = "campsverso.live.memories.v1"
+MEMORIES_SECONDS = 3.0
 PULSES_TO_SILENCE = 3  # pulsos perdidos até o kernel ficar "sem sinal" (ADR-0051)
 # Uma sessão na oficina conta como em andamento até 5 minutos simulados depois do último passo que
 # não foi a entrega: a troca de versão espera o dev terminar (ADR-0083).
@@ -229,8 +243,11 @@ class GatewayService:
         self._recent: deque[str] = deque(maxlen=RECENT_IDS)  # ids vistos fora da projeção
         self._recent_ids: set[str] = set()
         self._out_seq = 0  # seq dos comandos publicados pelo gateway
+        self._instructions_key = f"{worldid}/gateway-instrucoes.json"
+        self._instructions: dict[str, dict[str, Any]] = {}
         self._load()
         self._load_talk()
+        self._load_instructions()
         self._timeline: deque[Envelope] = deque(maxlen=timeline)
         self._pending: list[Envelope] = []
         self._clients: set[_Client] = set()
@@ -281,6 +298,44 @@ class GatewayService:
         self._talk.append(envelope)
         self._talk_ids.add(event_id)
         return True
+
+    def _load_instructions(self) -> None:
+        try:
+            raw = json.loads(self._blobs.get(self._instructions_key))
+        except FileNotFoundError, KeyError:
+            return
+        self._instructions = {str(k): dict(v) for k, v in dict(raw.get("avatars", {})).items()}
+
+    def _keep_instructions(self, envelope: Envelope) -> None:
+        data = cast(Mapping[str, Any], envelope["data"])
+        kept = {**data, "time": envelope.get("time"), "simtime": envelope.get("simtime")}
+        self._instructions[str(data["avatar_id"])] = kept
+        document = {"avatars": self._instructions}
+        text = json.dumps(document, ensure_ascii=False, separators=(",", ":"))
+        self._blobs.put(self._instructions_key, text.encode())
+
+    def instructions(self, avatar_id: str) -> Mapping[str, Any] | None:
+        """As últimas instruções que a mente do avatar publicou, ou None (sem mente)."""
+        return self._instructions.get(avatar_id)
+
+    async def memories(self, avatar_id: str, day: int | None = None) -> Mapping[str, Any] | None:
+        """As memórias do avatar, perguntadas à mente dele pelo NATS (o M34, ADR-0105, decisão 7);
+        o dia de hoje do mundo quando a tela não diz. None quando nenhuma mente responde."""
+        ask = {
+            "type": MEMORIES_ASK,
+            "worldid": self._worldid,
+            "avatar_id": avatar_id,
+            "day": self.projection.day if day is None else day,
+        }
+        where = f"campsverso.{self._worldid}.live.mind.memories.{avatar_id}"
+        try:
+            reply = await self._bus.ask(where, ask, MEMORIES_SECONDS)
+        except BusUnavailableError:
+            return None
+        if reply.get("type") != MEMORIES or reply.get("avatar_id") != avatar_id:
+            self._telemetry.warning("gateway.memories_refused", avatar=avatar_id)
+            return None
+        return reply
 
     def _save_talk(self) -> None:
         data = json.dumps({"events": list(self._talk)}, ensure_ascii=False, separators=(",", ":"))
@@ -342,6 +397,10 @@ class GatewayService:
             talked = False
             for _, envelope in batch:
                 if envelope["type"] in SKIPPED or self._seen_before(stream, envelope):
+                    continue
+                if envelope["type"] == INSTRUCTIONS:  # para a ficha, e não para a linha do tempo
+                    self._remember(str(envelope["id"]))
+                    self._keep_instructions(envelope)
                     continue
                 talked = self._keep_talk(envelope) or talked
                 if stream in PROJECTED:

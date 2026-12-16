@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://live/memories.v1",
+  "title": "LiveMemoriesV1",
+  "description": "A resposta da mente à pergunta das memórias (o M34, ADR-0105, decisão 7): os episódios e as anotações do dia, as crenças com a confiança e o último dia revisto, e a última reflexão. Para o proprietário e o operador, na ficha da tela: as memórias guardam o que o usuário respondeu pelo telefone.",
+  "x-message": "campsverso.live.memories.v1",
+  "x-producer": "controller",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "worldid",
+    "avatar_id",
+    "day",
+    "episodes",
+    "notes",
+    "beliefs"
+  ],
+  "properties": {
+    "type": {
+      "const": "campsverso.live.memories.v1"
+    },
+    "worldid": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "avatar_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id"
+    },
+    "day": {
+      "$ref": "contracts://common/defs.v1#/$defs/day"
+    },
+    "episodes": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "title": "LiveMemoriesEpisode",
+        "additionalProperties": false,
+        "required": [
+          "tick",
+          "text",
+          "importance",
+          "kind"
+        ],
+        "properties": {
+          "tick": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sim_time": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "importance": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "kind": {
+            "type": "string",
+            "maxLength": 80
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "title": "LiveMemoriesNote",
+        "additionalProperties": false,
+        "required": [
+          "tick",
+          "text"
+        ],
+        "properties": {
+          "tick": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sim_time": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        }
+      }
+    },
+    "beliefs": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "title": "LiveMemoriesBelief",
+        "additionalProperties": false,
+        "required": [
+          "belief_id",
+          "statement",
+          "confidence",
+          "first_day",
+          "last_day"
+        ],
+        "properties": {
+          "belief_id": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "statement": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "source_kind": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "first_day": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_day": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "retracted": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "reflection": {
+      "type": "object",
+      "title": "LiveMemoriesReflection",
+      "additionalProperties": false,
+      "required": [
+        "day",
+        "summary"
+      ],
+      "properties": {
+        "day": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "plan": {
+          "type": "string",
+          "maxLength": 4000
+        }
+      }
+    },
+    "truncated": {
+      "type": "boolean",
+      "description": "Havia mais episódios ou anotações do que a resposta leva."
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "specversion": "1.0",
+  "id": "01a12d2b-6c40-7c10-8a00-1e6802771b71",
+  "source": "/controller-runner/llm/gerente",
+  "type": "campsverso.cognition.instructions.published.v1",
+  "time": "2026-12-16T12:00:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts://events/cognition/instructions.published.v1",
+  "worldid": "office-campsverso-04",
+  "cartridge": "office_campsverso",
+  "tick": 0,
+  "simtime": "2026-12-16T09:00:00-03:00",
+  "seq": 1,
+  "provenance": "simulated",
+  "visibility": "observer",
+  "actor": "llm/gerente",
+  "data": {
+    "avatar_id": "gerente",
+    "parts": [
+      {
+        "name": "mesa",
+        "text": "Você é o Camps, o gerente do escritório.\n\nResponda pelo quadro ou ligue."
+      }
+    ],
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  }
+}

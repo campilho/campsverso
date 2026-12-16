@@ -42,6 +42,9 @@ class Permissions:
     commands: frozenset[str]  # os tipos de comando que o papel manda
     take: bool = False  # toma um assento ocupado por outra pessoa
     guest: bool = False  # só assiste: sem as memórias, as decisões e o custo
+    # As partes da ficha de cada pessoa que o papel vê (o M34, ADR-0105, decisão 8): `ficha`,
+    # `instrucoes` e `memorias`.
+    fichas: frozenset[str] = frozenset({"ficha"})
 
 
 class IdentityPort(Protocol):

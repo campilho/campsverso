@@ -422,6 +422,17 @@ channels:
     messages:
       CmdWorldVersionRecordV1:
         $ref: '#/components/messages/CmdWorldVersionRecordV1'
+  CognitionInstructionsPublishedV1:
+    address: campsverso.{worldid}.observer.cognition.instructions.published.v1
+    title: campsverso.cognition.instructions.published.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      CognitionInstructionsPublishedV1:
+        $ref: '#/components/messages/CognitionInstructionsPublishedV1'
   EconomyLaborDismissedV1:
     address: campsverso.{worldid}.world.economy.labor.dismissed.v1
     title: campsverso.economy.labor.dismissed.v1
@@ -1496,6 +1507,30 @@ channels:
     messages:
       LiveKernelV1:
         $ref: '#/components/messages/LiveKernelV1'
+  LiveMemoriesAskV1:
+    address: campsverso.{worldid}.live.memories.ask
+    title: campsverso.live.memories.ask.v1
+    description: 'Fora dos streams: não fica no histórico nem no arquivo JSONL.'
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      LiveMemoriesAskV1:
+        $ref: '#/components/messages/LiveMemoriesAskV1'
+  LiveMemoriesV1:
+    address: campsverso.{worldid}.live.memories
+    title: campsverso.live.memories.v1
+    description: 'Fora dos streams: não fica no histórico nem no arquivo JSONL.'
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      LiveMemoriesV1:
+        $ref: '#/components/messages/LiveMemoriesV1'
   LivePhoneV1:
     address: campsverso.{worldid}.live.phone
     title: campsverso.live.phone.v1
@@ -1761,6 +1796,13 @@ operations:
     messages:
     - $ref: '#/channels/CmdWorldVersionRecordV1/messages/CmdWorldVersionRecordV1'
     x-producer: kernel
+  sendCognitionInstructionsPublishedV1:
+    action: send
+    channel:
+      $ref: '#/channels/CognitionInstructionsPublishedV1'
+    messages:
+    - $ref: '#/channels/CognitionInstructionsPublishedV1/messages/CognitionInstructionsPublishedV1'
+    x-producer: controller
   sendEconomyLaborDismissedV1:
     action: send
     channel:
@@ -2471,6 +2513,20 @@ operations:
     messages:
     - $ref: '#/channels/LiveKernelV1/messages/LiveKernelV1'
     x-producer: kernel
+  sendLiveMemoriesAskV1:
+    action: send
+    channel:
+      $ref: '#/channels/LiveMemoriesAskV1'
+    messages:
+    - $ref: '#/channels/LiveMemoriesAskV1/messages/LiveMemoriesAskV1'
+    x-producer: gateway
+  sendLiveMemoriesV1:
+    action: send
+    channel:
+      $ref: '#/channels/LiveMemoriesV1'
+    messages:
+    - $ref: '#/channels/LiveMemoriesV1/messages/LiveMemoriesV1'
+    x-producer: controller
   sendLivePhoneV1:
     action: send
     channel:
@@ -4344,6 +4400,47 @@ components:
         position:
           $ref: '#/components/schemas/Position'
           description: Onde ele estava ao falar.
+    CognitionInstructionsPublishedV1:
+      title: CognitionInstructionsPublishedV1
+      description: 'As instruções que a mente de um avatar dá ao modelo, como ela as montou (o M34, ADR-0105,
+        decisão 7): o cartão, as notas e as instruções de cada conversa, com o hash do todo. A mente publica
+        ao subir; o gateway guarda a última de cada avatar e a mostra na ficha. Nunca leva a regra oculta
+        (princípio 5), porque ela nunca está nas instruções.'
+      type: object
+      additionalProperties: false
+      required:
+      - avatar_id
+      - parts
+      - sha256
+      properties:
+        avatar_id:
+          $ref: '#/components/schemas/EntityId'
+          description: O avatar desta mente.
+        parts:
+          type: array
+          minItems: 1
+          maxItems: 8
+          description: 'Uma parte por conversa da mente, na ordem dela: no dev, a sessão no nosso harness
+            (`sessao`), a sessão pelas mãos de fora (`maos`) e a conversa na sala (`conversa`); no gerente,
+            a mesa da mão levantada (`mesa`).'
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - name
+            - text
+            properties:
+              name:
+                type: string
+                pattern: ^[a-z][a-z0-9_]{0,31}$
+              text:
+                type: string
+                minLength: 1
+                maxLength: 60000
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          description: O sha256 das partes, cada uma como `nome` e texto, em ordem.
     EconomyLaborDismissedV1:
       title: EconomyLaborDismissedV1
       description: 'Quem contratou dispensou o ajudante antes do fim (ADR-0072): ele vai embora, e os
@@ -8011,6 +8108,161 @@ components:
           type: string
           format: date-time
           description: Relógio de parede de quem mandou.
+    LiveMemoriesAskV1:
+      title: LiveMemoriesAskV1
+      description: 'A pergunta do gateway à mente de um avatar pelas memórias de um dia (o M34, ADR-0105,
+        decisão 7), em campsverso.<mundo>.live.mind.memories.<avatar>: pergunta e resposta do NATS, sem
+        stream. Só o gateway pode perguntar (a permissão do assunto), e a resposta é a `campsverso.live.memories.v1`.'
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      - worldid
+      - avatar_id
+      - day
+      properties:
+        type:
+          const: campsverso.live.memories.ask.v1
+        worldid:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          maxLength: 64
+        avatar_id:
+          $ref: '#/components/schemas/EntityId'
+        day:
+          $ref: '#/components/schemas/Day'
+          description: O dia dos episódios e das anotações.
+    LiveMemoriesV1:
+      title: LiveMemoriesV1
+      description: 'A resposta da mente à pergunta das memórias (o M34, ADR-0105, decisão 7): os episódios
+        e as anotações do dia, as crenças com a confiança e o último dia revisto, e a última reflexão.
+        Para o proprietário e o operador, na ficha da tela: as memórias guardam o que o usuário respondeu
+        pelo telefone.'
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      - worldid
+      - avatar_id
+      - day
+      - episodes
+      - notes
+      - beliefs
+      properties:
+        type:
+          const: campsverso.live.memories.v1
+        worldid:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          maxLength: 64
+        avatar_id:
+          $ref: '#/components/schemas/EntityId'
+        day:
+          $ref: '#/components/schemas/Day'
+        episodes:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            title: LiveMemoriesEpisode
+            additionalProperties: false
+            required:
+            - tick
+            - text
+            - importance
+            - kind
+            properties:
+              tick:
+                type: integer
+                minimum: 0
+              sim_time:
+                type: string
+                maxLength: 40
+              text:
+                type: string
+                maxLength: 2000
+              importance:
+                type: integer
+                minimum: 1
+                maximum: 10
+              kind:
+                type: string
+                maxLength: 80
+        notes:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            title: LiveMemoriesNote
+            additionalProperties: false
+            required:
+            - tick
+            - text
+            properties:
+              tick:
+                type: integer
+                minimum: 0
+              sim_time:
+                type: string
+                maxLength: 40
+              text:
+                type: string
+                maxLength: 2000
+        beliefs:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            title: LiveMemoriesBelief
+            additionalProperties: false
+            required:
+            - belief_id
+            - statement
+            - confidence
+            - first_day
+            - last_day
+            properties:
+              belief_id:
+                type: string
+                maxLength: 80
+              statement:
+                type: string
+                maxLength: 2000
+              confidence:
+                type: number
+                minimum: 0
+                maximum: 1
+              source_kind:
+                type: string
+                maxLength: 40
+              first_day:
+                type: integer
+                minimum: 0
+              last_day:
+                type: integer
+                minimum: 0
+              retracted:
+                type: boolean
+        reflection:
+          type: object
+          title: LiveMemoriesReflection
+          additionalProperties: false
+          required:
+          - day
+          - summary
+          properties:
+            day:
+              type: integer
+              minimum: 0
+            summary:
+              type: string
+              maxLength: 4000
+            plan:
+              type: string
+              maxLength: 4000
+        truncated:
+          type: boolean
+          description: Havia mais episódios ou anotações do que a resposta leva.
     LivePhoneV1:
       title: LivePhoneV1
       description: 'O sinal de vida da central do telefone (o M29, ADR-0098, passo 7), como o da guarda
@@ -9407,6 +9659,18 @@ components:
         $ref: '#/components/schemas/CmdWorldVersionRecordV1'
       x-visibility: observer
       x-producer: kernel
+    CognitionInstructionsPublishedV1:
+      name: campsverso.cognition.instructions.published.v1
+      title: CognitionInstructionsPublishedV1
+      summary: 'As instruções que a mente de um avatar dá ao modelo, como ela as montou (o M34, ADR-0105,
+        decisão 7): o cartão, as notas e as instruções de cada conversa, com o hash do todo. A mente publica
+        ao subir; o gateway guarda a última de cada avatar e a mostra na ficha. Nunca leva a regra oculta
+        (princípio 5), porque ela nunca está nas instruções.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/CognitionInstructionsPublishedV1'
+      x-visibility: observer
+      x-producer: controller
     EconomyLaborDismissedV1:
       name: campsverso.economy.labor.dismissed.v1
       title: EconomyLaborDismissedV1
@@ -10437,6 +10701,27 @@ components:
       payload:
         $ref: '#/components/schemas/LiveKernelV1'
       x-producer: kernel
+    LiveMemoriesAskV1:
+      name: campsverso.live.memories.ask.v1
+      title: LiveMemoriesAskV1
+      summary: 'A pergunta do gateway à mente de um avatar pelas memórias de um dia (o M34, ADR-0105,
+        decisão 7), em campsverso.<mundo>.live.mind.memories.<avatar>: pergunta e resposta do NATS, sem
+        stream. Só o gateway pode perguntar (a permissão do assunto), e a resposta é a `campsverso.live.memories.v1`.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/LiveMemoriesAskV1'
+      x-producer: gateway
+    LiveMemoriesV1:
+      name: campsverso.live.memories.v1
+      title: LiveMemoriesV1
+      summary: 'A resposta da mente à pergunta das memórias (o M34, ADR-0105, decisão 7): os episódios
+        e as anotações do dia, as crenças com a confiança e o último dia revisto, e a última reflexão.
+        Para o proprietário e o operador, na ficha da tela: as memórias guardam o que o usuário respondeu
+        pelo telefone.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/LiveMemoriesV1'
+      x-producer: controller
     LivePhoneV1:
       name: campsverso.live.phone.v1
       title: LivePhoneV1

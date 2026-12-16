@@ -4,14 +4,14 @@ import asyncio
 import random
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from campsverso_adapters import NatsBus, load_env
-from campsverso_ports import Envelope, PermissionDeniedError
+from campsverso_ports import BusUnavailableError, Envelope, PermissionDeniedError
 from campsverso_testkit.nats_server import REPO, NatsServer
 
 STREAMS = load_env(REPO / "config" / "env" / "local.yaml", root=REPO).nats.streams
@@ -226,6 +226,31 @@ async def test_gateway_so_publica_relogio_e_comandos_do_humano(nats: NatsServer)
     with pytest.raises(PermissionDeniedError):  # regras ocultas: nunca pela UI
         await gateway.publish("campsverso.w.cmd.rules.toggle.v1", _event(_ID3, 2))
     await gateway.close()
+
+
+async def test_so_o_gateway_pergunta_a_mente_pelas_memorias(nats: NatsServer) -> None:
+    """O M34 (ADR-0105, decisão 7): a mente responde em `live.mind.memories.<avatar>`, a resposta
+    volta à caixa de quem perguntou, e só o gateway pode perguntar. Ninguém mais ouve a pergunta."""
+    await (await _connect(nats, "kernel", manage=True)).close()
+    mind, gateway, controller = (
+        await _connect(nats, "mind"),
+        await _connect(nats, "gateway"),
+        await _connect(nats, "controller"),
+    )
+    subject = "campsverso.w.live.mind.memories.tiago"
+
+    async def memories(_: str, message: Mapping[str, Any]) -> Mapping[str, Any]:
+        return {"avatar_id": "tiago", "day": message["day"], "notes": ["o caso vazio"]}
+
+    await mind.answer("campsverso.w.live.mind.memories.tiago", memories)
+    reply = await gateway.ask(subject, {"day": 3}, timeout=2)
+    assert reply == {"avatar_id": "tiago", "day": 3, "notes": ["o caso vazio"]}
+    with pytest.raises((BusUnavailableError, PermissionDeniedError)):
+        await controller.ask(subject, {"day": 3}, timeout=0.5)
+    with pytest.raises(PermissionDeniedError):  # a pergunta não é de quem ouve
+        await controller.subscribe("campsverso.w.live.mind.memories.*", _ignore)
+    for bus in (mind, gateway, controller):
+        await bus.close()
 
 
 _ID = "01a12d2b-6c1d-7670-9f5b-49c93d5575ea"

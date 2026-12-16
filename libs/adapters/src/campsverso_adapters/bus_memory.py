@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from campsverso_ports import BatchHandler, Envelope, Handler
+from campsverso_ports import BatchHandler, BusUnavailableError, Envelope, Handler, Responder
 
 
 def subject_matches(pattern: str, subject: str) -> bool:
@@ -16,6 +16,16 @@ def subject_matches(pattern: str, subject: str) -> bool:
         if index >= len(actual) or (piece != "*" and piece != actual[index]):
             return False
     return len(wanted) == len(actual)
+
+
+@dataclass(eq=False)
+class _Answer:
+    bus: InMemoryBus
+    pattern: str
+    responder: Responder
+
+    async def unsubscribe(self) -> None:
+        self.bus.answers.remove(self)
 
 
 @dataclass(eq=False)
@@ -38,6 +48,8 @@ class InMemoryBus:
         self._subscriptions: list[_Subscription] = []
         self.published: list[tuple[str, Envelope]] = []
         self.announced: list[tuple[str, Mapping[str, Any]]] = []  # avisos: fora do `published`
+        self.answers: list[_Answer] = []  # quem responde às perguntas (o M34)
+        self.asked: list[tuple[str, Mapping[str, Any]]] = []
 
     async def announce(self, subject: str, message: Mapping[str, Any]) -> None:
         self.announced.append((subject, message))
@@ -55,6 +67,21 @@ class InMemoryBus:
         subscription = _Subscription(self, pattern, handler)
         self._subscriptions.append(subscription)
         return subscription
+
+    async def ask(
+        self, subject: str, message: Mapping[str, Any], timeout: float
+    ) -> Mapping[str, Any]:
+        """A primeira resposta que casa com o assunto; sem ninguém, como o NATS sem resposta."""
+        self.asked.append((subject, message))
+        for answer in list(self.answers):
+            if subject_matches(answer.pattern, subject):
+                return await answer.responder(subject, message)
+        raise BusUnavailableError(f"ninguém responde em {subject}")
+
+    async def answer(self, pattern: str, responder: Responder) -> _Answer:
+        answer = _Answer(self, pattern, responder)
+        self.answers.append(answer)
+        return answer
 
     async def consume(self, pattern: str, durable: str, handler: BatchHandler) -> _Subscription:
         """Sem durabilidade em memória: entrega cada mensagem como um lote de uma."""

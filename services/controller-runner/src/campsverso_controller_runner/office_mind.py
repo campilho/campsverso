@@ -61,6 +61,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Any, cast
 
+from campsverso_controller_runner import instructions
 from campsverso_controller_runner.hands import (
     ApiHands,
     BenchRobot,
@@ -463,6 +464,17 @@ class OfficeMind:
         self._reply_paused_until: datetime | None = None
         self._fuse_warned = False
         self._events: list[dict[str, Any]] = []  # o que a mente publica além do caderno
+        # As instruções como o modelo as recebe, para a ficha da tela (o M34, ADR-0105).
+        self._events.append(
+            instructions.published(
+                avatar_id,
+                (
+                    ("sessao", self._session_system),
+                    ("maos", self._hands_system),
+                    ("conversa", self._chat_system),
+                ),
+            )
+        )
         # O orçamento (ADR-0080, decisão 15): o teto do dia ou do total desliga a mente, e a rotina
         # conduz o dev; o de um pedido para a sessão dele. Sem sinal da guarda, a mente desliga. O
         # freio da guarda (o `/parar` do telefone, o M29) também.
