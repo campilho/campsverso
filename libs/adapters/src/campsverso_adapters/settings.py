@@ -455,6 +455,29 @@ def load_env(path: Path, root: Path | None = None) -> EnvSettings:
     )
 
 
+def with_ficha(raw: Mapping[str, Any], ficha: DataFichaV1 | None) -> dict[str, Any]:
+    """A mente de um avatar no mundo, com a ficha por baixo (o M34, ADR-0105, decisão 2): o modelo,
+    o esforço, a memória e as mãos vêm da ficha, e o que o mundo diz vale por cima. O sandbox, as
+    provas e a arena continuam trocando o modelo pelo mundo."""
+    merged = dict(raw)
+    if ficha is None:
+        return merged
+    if ficha.mind is not None:
+        merged.setdefault("model", ficha.mind.model)
+        if ficha.mind.effort is not None:
+            merged.setdefault("effort", ficha.mind.effort)
+        if ficha.mind.memory is not None:
+            memory = dict(cast(Mapping[str, Any], raw.get("memory") or {}))
+            memory.setdefault("enabled", ficha.mind.memory)
+            merged["memory"] = memory
+    if ficha.hands is not None and "hands" not in raw:
+        # As mãos vão juntas: o mundo que troca o sistema não herda o modelo do sistema da ficha.
+        merged["hands"] = ficha.hands.system
+        if ficha.hands.model is not None:
+            merged.setdefault("hands_model", ficha.hands.model)
+    return merged
+
+
 def _mind(avatar: str, raw: Mapping[str, Any], base: Path) -> MindSettings:
     effort = cast(Effort | None, raw.get("effort", "low"))
     if effort is not None and effort not in EFFORTS:
@@ -468,6 +491,8 @@ def _mind(avatar: str, raw: Mapping[str, Any], base: Path) -> MindSettings:
     reflection_effort = cast(Effort | None, reflection.get("effort", "medium"))
     if reflection_effort is not None and reflection_effort not in EFFORTS:
         raise ValueError(f"minds.{avatar}.reflection.effort inválido: {reflection_effort!r}")
+    if not raw.get("model"):
+        raise ValueError(f"minds.{avatar}: sem o modelo, no mundo ou na ficha")
     hands = str(raw.get("hands", "api"))
     if hands not in HARNESSES:
         raise ValueError(f"minds.{avatar}.hands inválido: {hands!r} (use {HARNESSES})")
@@ -552,7 +577,9 @@ def load_world(path: Path, root: Path | None = None) -> WorldSettings:
         codehost=_codehost(doc.get("codehost"), root or Path.cwd(), names),
         phone=_phone(doc.get("phone"), names),
         minds={
-            str(avatar): _mind(str(avatar), raw, root or Path.cwd())
+            str(avatar): _mind(
+                str(avatar), with_ficha(raw, fichas.get(str(avatar))), root or Path.cwd()
+            )
             for avatar, raw in cast(Mapping[str, Mapping[str, Any]], doc.get("minds") or {}).items()
         },
     )

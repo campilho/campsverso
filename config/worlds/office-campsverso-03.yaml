@@ -64,27 +64,15 @@ perception:
   snapshot_events: true
 
 minds:  # as mentes com rotina dos devs (ADR-0080): `make escritorio MENTE=tiago_escritorio,kenji_escritorio`
+  # O modelo, o esforço, a memória e as mãos de cada um vêm da ficha dele (o M34, ADR-0105), em
+  # cartridges/office_campsverso/fichas/; o que está aqui vale por cima dela.
   tiago:
     id: llm/tiago
     mind: tiago_escritorio  # entry point do grupo campsverso.minds (cartridges/office_campsverso/mind)
-    model: claude-opus-5-5  # a conversa e o plano: a mente do Tiago
-    # O sistema padrão do Tiago (ADR-0093, decisão 18): o Claude Code com o Opus 5.5, o da comparação
-    # das mãos do M26 (docs/arena/m26-as-maos.md). Sem a chave da Anthropic, o nosso harness.
-    hands: claude_code
-    effort: medium
     max_tokens: 8192
     cassette: {path: data/llm/office-campsverso-03-tiago.jsonl, mode: record}
-    memory: {enabled: true}  # a memória do escritório e a revisão da manhã (o plano do M24, §2.3)
   kenji:
     id: llm/kenji
     mind: kenji_escritorio
-    model: openai/gpt-6.2-astra  # a mente do Kenji, pela OpenRouter, como o revisor (ADR-0093, decisão 3)
-    # O sistema padrão do Kenji: o Codex com o GPT-6.2 Astra, pela chave da OpenAI (a prova de
-    # conformidade de 23/nov, docs/arena/conformidade-2026-11-23-codex.md). Sem a chave, o nosso
-    # harness com o modelo da mente.
-    hands: codex
-    hands_model: gpt-6.2-astra
-    effort: medium
     max_tokens: 8192
     cassette: {path: data/llm/office-campsverso-03-kenji.jsonl, mode: record}
-    memory: {enabled: true}

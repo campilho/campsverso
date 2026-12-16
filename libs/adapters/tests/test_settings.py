@@ -342,3 +342,41 @@ def test_a_rede_de_casa_do_gateway() -> None:
     assert gateway.lan_port == 8766
     assert gateway.certificate == REPO / "privado" / "certificado"
     assert gateway.host == "127.0.0.1"  # o endereço local fica, para o supervisor e o Mac
+
+
+def test_a_mente_e_as_maos_vem_da_ficha_e_o_mundo_troca(tmp_path: Path) -> None:
+    """O M34 (ADR-0105, decisão 2): o mundo 04 só diz a fita e o teto de tokens; o modelo, o
+    esforço, a memória e as mãos de cada um vêm da ficha. O demo troca o modelo e as mãos dele."""
+    live = load_world(REPO / "config" / "worlds" / "office-campsverso-04.yaml", root=REPO).minds
+    seen = {
+        a: (m.model, m.effort, m.memory_enabled, m.hands, m.hands_model) for a, m in live.items()
+    }
+    assert seen == {
+        "tiago": ("claude-opus-5-5", "medium", True, "claude_code", None),
+        "kenji": ("openai/gpt-6.2-astra", "medium", True, "codex", "gpt-6.2-astra"),
+        "livia": ("google/gemini-4-neon", "medium", True, "antigravity", "gemini-4-neon"),
+        "gerente": ("claude-sonnet-5-5", "low", False, "api", None),
+    }
+    demo = load_world(REPO / "config" / "worlds" / "office-campsverso-demo.yaml", root=REPO).minds
+    assert (demo["tiago"].model, demo["tiago"].hands, demo["tiago"].effort) == (
+        "claude-sonnet-5-5",
+        "api",
+        "medium",
+    )
+    # O mundo que troca o sistema não herda o modelo do sistema da ficha.
+    office = (REPO / "config" / "worlds" / "office-campsverso-04.yaml").read_text("utf-8")
+    other = tmp_path / "04.yaml"
+    other.write_text(
+        office.replace(
+            "    mind: kenji_escritorio\n", "    mind: kenji_escritorio\n    hands: api\n"
+        ),
+        encoding="utf-8",
+    )
+    kenji = load_world(other, root=REPO).minds["kenji"]
+    assert (kenji.model, kenji.hands, kenji.hands_model) == ("openai/gpt-6.2-astra", "api", None)
+    # Sem ficha e sem o modelo no mundo, o mundo não sobe.
+    base = "worldid: lab-01\ncartridge: lab\nseed: 1\nstart: 2026-11-16T00:00:00-03:00\n"
+    lab = tmp_path / "lab.yaml"
+    lab.write_text(base + "minds: {camps: {mind: camps}}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="sem o modelo"):
+        load_world(lab)

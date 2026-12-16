@@ -644,3 +644,22 @@ def test_a_reserva_do_registro_vai_no_robo_para_o_dev_script() -> None:
     assert robots([entry], Position(8, 4))[0].attributes["reserva"] == "a/tests b"
     core = _core()
     assert core.world.entity_map["robo-testador"].attributes["reserva"] == "tools/robos/tests"
+
+
+def test_o_elenco_vem_das_fichas_como_antes() -> None:
+    """O M34 (ADR-0105): o nome, o papel, o artigo e o acordo de convocação de cada um saem da
+    ficha, iguais aos do elenco de antes. Em 16/dez, o mundo construído e um dia do escritório
+    (11.584 fatos) deram o mesmo hash no commit de antes da ficha e no de depois."""
+    world = build_world("office_campsverso")
+    avatars = {k: (s.display_name, dict(s.attributes)) for k, s in world.spawns.items()}
+    assert {k: v for k, v in avatars.items() if k in world.avatars} == {
+        "gerente": ("Camps", {"papel": "gerente"}),
+        "kenji": ("Kenji", {"papel": "dev"}),
+        "livia": ("Lívia", {"papel": "dev", "artigo": "a"}),
+        "tiago": ("Tiago", {"papel": "dev"}),
+        "vigia": ("Vigia", {"papel": "vigia"}),
+    }
+    assert world.data["office"]["agreements"] == {
+        "kenji": {"on_manager_enter": False},
+        "livia": {"on_manager_enter": False},
+    }
