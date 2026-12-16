@@ -196,8 +196,9 @@ def test_o_codehost_do_escritorio_vivo_e_o_prefixo_dos_ramos(tmp_path: Path) -> 
 
 
 def test_o_nome_de_cada_dev_no_pr(tmp_path: Path) -> None:
-    """O nome no título do PR e no autor do commit (3/dez): o mundo 04 diz o da Lívia, com acento;
-    sem a lista, nenhum nome, e o publicador usa o id com a maiúscula."""
+    """O nome no título do PR e no autor do commit (3/dez): no escritório, da ficha de cada dev (o
+    M34, ADR-0105), com o acento da Lívia; sem fichas nem a lista, nenhum nome, e o publicador usa o
+    id com a maiúscula. O mundo pode pôr outro nome por cima."""
     live = load_world(REPO / "config" / "worlds" / "office-campsverso-04.yaml", root=REPO).codehost
     assert live is not None
     assert live.names == {"tiago": "Tiago", "kenji": "Kenji", "livia": "Lívia"}
@@ -207,17 +208,31 @@ def test_o_nome_de_cada_dev_no_pr(tmp_path: Path) -> None:
     codehost = load_world(world).codehost
     assert codehost is not None
     assert codehost.names == {}
+    office = REPO / "config" / "worlds" / "office-campsverso-04.yaml"
+    over = tmp_path / "04.yaml"
+    text = office.read_text("utf-8").replace(
+        "  host: github\n", "  host: github\n  names: {tiago: T}\n"
+    )
+    over.write_text(text, encoding="utf-8")
+    other = load_world(over, root=REPO).codehost
+    assert other is not None
+    assert other.names == {"tiago": "T", "kenji": "Kenji", "livia": "Lívia"}
     world.write_text(base + "codehost: {host: memory, repo: a/b, names: {Lívia: x}}\n", "utf-8")
     with pytest.raises(ValueError, match="names inválido"):
         load_world(world)
 
 
 def test_a_linha_do_telefone(tmp_path: Path) -> None:
-    """O M29: só o escritório vivo (o mundo 04) tem a linha; os nomes vêm do `codehost`, e a seção
-    do telefone pode trocar algum."""
+    """O M29: só o escritório vivo (o mundo 04) tem a linha; os nomes vêm das fichas (o M34,
+    ADR-0105), e a seção do telefone pode trocar algum."""
     live = load_world(REPO / "config" / "worlds" / "office-campsverso-04.yaml", root=REPO)
     assert live.phone is not None
-    assert (live.phone.names, live.phone.wait_seconds, live.phone.callers) == ({}, 25, ("gerente",))
+    names = {"tiago": "Tiago", "kenji": "Kenji", "livia": "Lívia"}
+    assert (live.phone.names, live.phone.wait_seconds, live.phone.callers) == (
+        names,
+        25,
+        ("gerente",),
+    )
     for other in ("office-campsverso-03", "office-campsverso-demo", "farm-camps-01"):
         assert load_world(REPO / "config" / "worlds" / f"{other}.yaml", root=REPO).phone is None
     base = "worldid: lab-01\ncartridge: lab\nseed: 1\nstart: 2026-11-16T00:00:00-03:00\n"

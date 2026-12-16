@@ -60,6 +60,16 @@ async def server(tmp_path: Path) -> AsyncIterator[str]:
     scenario.mkdir(parents=True)
     (scenario / "art.json").write_text('{"version": 1}', encoding="utf-8")
     (tmp_path / "segredo.txt").write_text("fora da arte", encoding="utf-8")
+    # Um cenário com fichas e sem a tradução (o M34, ADR-0105): os nomes vêm das fichas.
+    (tmp_path / "office_x" / "art").mkdir(parents=True)
+    (tmp_path / "office_x" / "fichas").mkdir()
+    for who, name, article in (("livia", "Lívia", "a"), ("vigia", "Vigia", "o")):
+        role = "dev" if who == "livia" else "vigia"
+        (tmp_path / "office_x" / "fichas" / f"{who}.yaml").write_text(
+            f"type: campsverso.data.ficha.v1\nid: {who}\nname: {name}\narticle: {article}\n"
+            f"role: {role}\n",
+            encoding="utf-8",
+        )
     delivered = tmp_path / "entregas" / "office-x" / "pedido-001"
     delivered.mkdir(parents=True)
     (delivered / "abc-1.patch").write_text("diff --git a/x b/x\n+olá\n", encoding="utf-8")
@@ -69,7 +79,12 @@ async def server(tmp_path: Path) -> AsyncIterator[str]:
         "127.0.0.1",
         _free_port(),
         maps={"farm_camps": tmj},
-        art=(("farm", genre), ("farm_camps", scenario), ("sem_pasta", tmp_path / "nada")),
+        art=(
+            ("farm", genre),
+            ("farm_camps", scenario),
+            ("sem_pasta", tmp_path / "nada"),
+            ("office_x", tmp_path / "office_x" / "art"),
+        ),
         deliveries=tmp_path / "entregas",
         notice=_notice,
         alert=_alert,
@@ -143,7 +158,7 @@ async def test_arte_em_camadas_sem_sair_da_pasta(server: str) -> None:
             return error.code, ""
 
     index = await asyncio.to_thread(get, "/content/art/index.json")
-    assert index == (200, '{"layers":["farm","farm_camps"]}')
+    assert index == (200, '{"layers":["farm","farm_camps","office_x"]}')
     assert await asyncio.to_thread(get, "/content/art/farm/tiles/grass.png") == (200, "png")
     assert await asyncio.to_thread(get, "/content/art/farm_camps/art.json") == (
         200,
@@ -178,6 +193,13 @@ async def test_os_nomes_por_lingua_ao_lado_da_arte(server: str) -> None:
     assert (await asyncio.to_thread(get, "/content/locale/farm_camps/pt-BR.json"))[0] == 404
     assert (await asyncio.to_thread(get, "/content/locale/farm/..%2F..%2Fsegredo.txt"))[0] == 404
     assert (await asyncio.to_thread(get, "/content/locale/outra/pt-BR.json"))[0] == 404
+    # O nome de cada dev e o artigo que não é "o" vêm das fichas da camada (o M34, ADR-0105).
+    status, text = await asyncio.to_thread(get, "/content/locale/office_x/pt-BR.json")
+    assert status == 200
+    assert json.loads(text) == {
+        "choices": {"assignee": {"livia": "Lívia"}},
+        "articles": {"livia": "a"},
+    }
 
 
 async def test_o_patch_entregue_so_para_ler(server: str) -> None:

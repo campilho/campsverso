@@ -4,3 +4,4 @@ type: campsverso.data.ficha.v1
 id: vigia
 name: Vigia
 role: vigia
+order: 5

@@ -18,13 +18,25 @@ from campsverso_cartridge_api import (
     SpawnDef,
     WorldBuilder,
 )
+from campsverso_contracts.models import DataFichaV1
 
 DATA = Path(__file__).parent / "data"
+# As fichas das pessoas (o M34, ADR-0105): o nome, o artigo, o papel e o acordo de convocação. Os
+# adaptadores as conferem pelo schema ao ler o mundo; aqui, o modelo gerado as lê.
+FICHAS = Path(__file__).resolve().parents[3] / "fichas"
 ROBOT_NAME = re.compile(r"[a-z][a-z0-9_]{0,23}")
 ROBOT_MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*")
 BENCH_SLOTS = 3  # os apoios da bancada: um por tile da pegada dela
 RESERVE_ARGS = 8  # os argumentos do script de reserva (`reserva`), no máximo
 RESERVE_ARG = re.compile(r"[^\s]{1,200}")  # um caminho, sem espaço: a lista vai num atributo só
+
+
+def ficha_of(avatar_id: str, folder: Path = FICHAS) -> DataFichaV1:
+    """A ficha de uma pessoa do elenco."""
+    path = folder / f"{avatar_id}.yaml"
+    if not path.is_file():
+        raise ValueError(f"o elenco tem {avatar_id!r}, e não há a ficha {path.name}")
+    return DataFichaV1.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
 
 
 def bench_of(tmj: Mapping[str, Any]) -> Position:
@@ -174,23 +186,25 @@ class OfficeCampsversoCartridge:
         for member in cast(list[Mapping[str, Any]], state["cast"]):
             controller = cast(Mapping[str, str], member["controller"])
             avatar_id = str(member["id"])
-            if member.get("on_call"):  # o acordo de convocação próprio do dev (a parte 5 do M25)
-                world.merge_data("office", {"agreements": {avatar_id: member["on_call"]}})
+            ficha = ficha_of(avatar_id)
+            if ficha.on_call is not None:  # o acordo de convocação próprio (a parte 5 do M25)
+                agreement = ficha.on_call.model_dump(mode="json", exclude_none=True)
+                world.merge_data("office", {"agreements": {avatar_id: agreement}})
             # O telefonista (o M29): sem ninguém nele, o gerente fica na sala com os devs e leva as
             # mãos ao telefone; ao ser devolvido, não sai pela porta, e o expediente decide.
             telephonist = bool(member.get("telephonist"))
             if telephonist:
                 tellers.append(avatar_id)
             # O artigo do nome, só quando não é "o" (ADR-0096): as falas do kernel dizem "da Lívia".
-            article = {"artigo": str(member["article"])} if member.get("article") else {}
+            article = {"artigo": ficha.article} if ficha.article not in (None, "o") else {}
             # Todos começam fora: o expediente põe o dev, o vigia e o telefonista; o gerente também
             # entra ao ser assumido.
             world.spawn(
                 SpawnDef(
                     avatar_id,
                     "avatar",
-                    display_name=str(member["name"]),
-                    attributes={"papel": str(member["role"]), **article},
+                    display_name=ficha.name,
+                    attributes={"papel": ficha.role, **article},
                 )
             )
             world.add_avatar(

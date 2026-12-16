@@ -4,6 +4,7 @@
   "name": "Lívia",
   "article": "a",
   "role": "dev",
+  "order": 3,
   "card": "# Você é a Lívia\n\nVocê é dev do escritório do Campsverso.\n",
   "mind": {
     "model": "google/gemini-4-neon",

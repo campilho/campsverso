@@ -5,6 +5,7 @@ id: livia
 name: Lívia
 article: a  # "o pedido 3 é da Lívia"
 role: dev
+order: 3
 mind: {model: google/gemini-4-neon, effort: medium, memory: true}  # pela OpenRouter (decisão 11)
 # O Antigravity com o Gemini 4 Neon, pela chave do Google; sem a chave, o nosso harness.
 hands: {system: antigravity, model: gemini-4-neon}

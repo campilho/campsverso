@@ -13,8 +13,10 @@ from typing import Any, Literal, cast
 import yaml
 
 from campsverso_adapters.bus_nats import StreamSpec
+from campsverso_adapters.fichas import dev_names, fichas_dir, read_fichas
 from campsverso_adapters.model_metered import ModelPrices
 from campsverso_adapters.model_recording import RecordingMode
+from campsverso_contracts.models import DataFichaV1
 from campsverso_ports import HARNESSES, ROLES, Effort, Permissions, Role
 
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
@@ -264,6 +266,9 @@ class WorldSettings:
     # O computador do dev (ADR-0096): a oficina e as mãos moram num contêiner de cada dev, e não no
     # Mac. Pede a seção `computador` do ambiente.
     computer: bool = False
+    # As fichas das pessoas do cenário (o M34, ADR-0105), conferidas pelo schema: o nome de cada
+    # dev, a mente e as mãos padrão. Um cartucho sem a pasta `fichas/` não tem nenhuma.
+    fichas: Mapping[str, DataFichaV1] = field(default_factory=dict[str, DataFichaV1])
 
 
 def _read(path: Path) -> Mapping[str, Any]:
@@ -507,7 +512,10 @@ def load_world(path: Path, root: Path | None = None) -> WorldSettings:
         raise ValueError("clock.anchor: wall pede o modo contínuo (o mundo em tempo real)")
     perception = cast(Mapping[str, Any], doc.get("perception") or {})
     avatar = str(doc.get("avatar") or doc.get("player") or "camps")
+    fichas = read_fichas(fichas_dir(root or Path.cwd(), str(doc["cartridge"])))
+    names = dev_names(fichas)  # o nome de cada dev, da ficha; o mundo pode pôr outro por cima
     return WorldSettings(
+        fichas=fichas,
         anchor=anchor,
         workshop=bool(doc.get("workshop", False)),
         computer=bool(doc.get("computador", False)),
@@ -541,8 +549,8 @@ def load_world(path: Path, root: Path | None = None) -> WorldSettings:
             if ref.get("default") is True
         },
         budget=None if budget is None else _budget(budget),
-        codehost=_codehost(doc.get("codehost"), root or Path.cwd()),
-        phone=_phone(doc.get("phone")),
+        codehost=_codehost(doc.get("codehost"), root or Path.cwd(), names),
+        phone=_phone(doc.get("phone"), names),
         minds={
             str(avatar): _mind(str(avatar), raw, root or Path.cwd())
             for avatar, raw in cast(Mapping[str, Mapping[str, Any]], doc.get("minds") or {}).items()
@@ -550,7 +558,9 @@ def load_world(path: Path, root: Path | None = None) -> WorldSettings:
     )
 
 
-def _codehost(raw: Any, base: Path) -> CodeHostSettings | None:
+def _codehost(
+    raw: Any, base: Path, names: Mapping[str, str] | None = None
+) -> CodeHostSettings | None:
     if raw is None:
         return None
     doc = cast(Mapping[str, Any], raw)
@@ -572,7 +582,7 @@ def _codehost(raw: Any, base: Path) -> CodeHostSettings | None:
         reviewers=tuple(str(m) for m in cast(list[Any], doc.get("reviewers") or [])),
         branch_prefix=_branch_prefix(str(doc.get("branch_prefix", "dev/"))),
         branch_by_dev=bool(doc.get("branch_by_dev", False)),
-        names=_dev_names(doc.get("names")),
+        names={**(names or {}), **_dev_names(doc.get("names"))},
     )
 
 
@@ -584,7 +594,7 @@ def _dev_names(raw: Any, where: str = "codehost") -> dict[str, str]:
     return names
 
 
-def _phone(raw: Any) -> PhoneSettings | None:
+def _phone(raw: Any, names: Mapping[str, str] | None = None) -> PhoneSettings | None:
     if raw is None:
         return None
     doc = cast(Mapping[str, Any], raw)
@@ -595,7 +605,9 @@ def _phone(raw: Any) -> PhoneSettings | None:
     if not all(re.fullmatch(r"[a-z0-9][a-z0-9_-]*", a) for a in callers):
         raise ValueError(f"phone.callers inválido: {list(callers)} (ids de avatares)")
     return PhoneSettings(
-        names=_dev_names(doc.get("names"), "phone"), wait_seconds=wait, callers=callers
+        names={**(names or {}), **_dev_names(doc.get("names"), "phone")},
+        wait_seconds=wait,
+        callers=callers,
     )
 
 

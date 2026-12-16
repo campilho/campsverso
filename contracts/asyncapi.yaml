@@ -3619,6 +3619,12 @@ components:
           type: string
           pattern: ^[a-z][a-z0-9_]{0,31}$
           description: 'O papel da pessoa no gênero do cartucho (no escritório: `dev`, `gerente` ou `vigia`).'
+        order:
+          type: integer
+          minimum: 1
+          maximum: 999
+          description: A ordem da pessoa nas listas da tela, como o "Para quem" da prancheta. Sem ela,
+            depois das que têm, pelo id.
         card:
           type: string
           minLength: 1

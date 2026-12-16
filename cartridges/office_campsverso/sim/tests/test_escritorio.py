@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 import yaml
 
+from campsverso_adapters.fichas import locale_of_fichas, read_fichas
 from campsverso_cartridge_api import Position
 from campsverso_kernel.core import KernelCore, WorldConfig
 from campsverso_kernel.facts import Fact
@@ -233,18 +234,19 @@ def test_a_tela_mostra_as_escolhas_que_o_cartucho_oferece() -> None:
 
 
 def test_o_para_quem_da_tela_e_o_elenco_dos_devs() -> None:
-    """ADR-0093, decisão 8: o "para quem" da prancheta, no locale do cenário, são os devs do
-    elenco, na mesma ordem e com os mesmos nomes."""
+    """ADR-0093, decisão 8: o "para quem" da prancheta são os devs do elenco, na mesma ordem e com
+    os mesmos nomes. Desde o M34 (ADR-0105), os nomes e a ordem vêm das fichas, e o gateway os põe
+    na tradução do cenário."""
     scenario = Path(__file__).parents[2]
     data = scenario / "sim/src/campsverso_office_campsverso_sim/data/escritorio.yaml"
     cast = yaml.safe_load(data.read_text(encoding="utf-8"))["cast"]
-    devs = {m["id"]: m["name"] for m in cast if m["role"] == "dev"}
-    locale = json.loads((scenario / "locale/pt-BR.json").read_text(encoding="utf-8"))
-    assert locale["choices"]["assignee"] == devs
-    assert list(locale["choices"]["assignee"]) == list(devs)
-    # O artigo de cada nome (ADR-0096): o do elenco, nas falas do kernel, é o da língua, na tela.
-    articles = {m["id"]: m["article"] for m in cast if m.get("article")}
-    assert locale["articles"] == articles == {"livia": "a"}
+    fichas = read_fichas(scenario / "fichas")
+    assert [m["id"] for m in cast] == list(fichas)  # o elenco na ordem das fichas
+    locale = locale_of_fichas({}, fichas)
+    assert locale["choices"]["assignee"] == {"tiago": "Tiago", "kenji": "Kenji", "livia": "Lívia"}
+    assert list(locale["choices"]["assignee"]) == ["tiago", "kenji", "livia"]
+    # O artigo de cada nome (ADR-0096): o da ficha, nas falas do kernel e na tela.
+    assert locale["articles"] == {"livia": "a"}
 
 
 def test_cada_papel_faz_o_que_e_dele_e_perto_do_lugar_certo() -> None:

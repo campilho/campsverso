@@ -974,6 +974,10 @@ export interface DataFichaV1 {
    */
   role: string;
   /**
+   * A ordem da pessoa nas listas da tela, como o "Para quem" da prancheta. Sem ela, depois das que têm, pelo id.
+   */
+  order?: number;
+  /**
    * O cartão de identidade, em Markdown: quem a pessoa é, como a mente a recebe. Sem ele, ninguém com modelo a assume.
    */
   card?: string;

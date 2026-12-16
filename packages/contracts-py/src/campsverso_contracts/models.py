@@ -1035,6 +1035,10 @@ class DataFichaV1(BaseModel):
     """
     O papel da pessoa no gênero do cartucho (no escritório: `dev`, `gerente` ou `vigia`).
     """
+    order: Annotated[int | None, Field(ge=1, le=999)] = None
+    """
+    A ordem da pessoa nas listas da tela, como o "Para quem" da prancheta. Sem ela, depois das que têm, pelo id.
+    """
     card: Annotated[str | None, Field(max_length=2000, min_length=1)] = None
     """
     O cartão de identidade, em Markdown: quem a pessoa é, como a mente a recebe. Sem ele, ninguém com modelo a assume.

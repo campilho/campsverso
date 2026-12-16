@@ -4,6 +4,7 @@ type: campsverso.data.ficha.v1
 id: tiago
 name: Tiago
 role: dev
+order: 1  # a ordem nas listas da tela (o "Para quem")
 mind: {model: claude-opus-5-5, effort: medium, memory: true}
 hands: {system: claude_code}  # o Claude Code com o Opus 5.5 (ADR-0093, decisão 18)
 card: |

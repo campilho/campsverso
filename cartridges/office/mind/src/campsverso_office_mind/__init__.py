@@ -21,7 +21,7 @@ HANDS_SESSION = DATA / "sessao-maos.md"
 CHAT = DATA / "conversa.md"
 MEMORY = DATA / "memoria.yaml"
 MANAGER_DESK = DATA / "gerente.yaml"
-MANAGER_SESSION = DATA / "gerente.md"
+MANAGER_SESSION = DATA / "gerente-sessao.md"  # as instruções da sessão do gerente (ADR-0105)
 
 
 def workshop_tools() -> list[dict[str, Any]]:

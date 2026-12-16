@@ -43,6 +43,8 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 
 from campsverso_adapters.access import COOKIE, Access
+from campsverso_adapters.fichas import FOLDER as FICHAS
+from campsverso_adapters.fichas import locale_of_fichas, read_fichas
 from campsverso_ports import (
     ConnectionClosedError,
     ConnectionHandler,
@@ -376,19 +378,24 @@ class FastApiRealtime:
             return FileResponse(target, headers=REVALIDATE)
 
         @app.get("/content/locale/{layer}/{name}")
-        async def locale_file(layer: str, name: str) -> FileResponse:  # pyright: ignore[reportUnusedFunction]
+        async def locale_file(layer: str, name: str) -> Response:  # pyright: ignore[reportUnusedFunction]
             art = dict(self._art).get(layer)
             folder = None if art is None else art.parent / "locale"
             target = None if folder is None else (folder / name).resolve()
+            fichas = {} if art is None else read_fichas(art.parent / FICHAS)
             if (
                 target is None
                 or folder is None
                 or not LANGUAGE_FILE.fullmatch(name)
                 or not target.is_relative_to(folder)
-                or not target.is_file()
+                or not (target.is_file() or fichas)
             ):
                 raise HTTPException(status_code=404, detail=f"língua {layer}/{name} desconhecida")
-            return FileResponse(target, media_type="application/json", headers=REVALIDATE)
+            if not fichas:
+                return FileResponse(target, media_type="application/json", headers=REVALIDATE)
+            # Os nomes das pessoas vêm das fichas da camada (o M34, ADR-0105), por cima do arquivo.
+            given: Any = json.loads(target.read_text("utf-8")) if target.is_file() else {}
+            return JSONResponse(locale_of_fichas(given, fichas), headers=REVALIDATE)
 
         @app.get("/content/entregas/{path:path}")
         async def delivery_file(path: str) -> FileResponse:  # pyright: ignore[reportUnusedFunction]
