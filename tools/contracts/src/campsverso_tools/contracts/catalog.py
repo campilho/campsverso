@@ -21,6 +21,8 @@ _KIND_BY_DIR: dict[str, Kind] = {
     # no histórico, como o pulso do kernel (ADR-0051).
     "realtime": "message",
     "live": "message",
+    # Dados sem envelope, lidos de arquivo e não de um canal: a ficha de cada pessoa (ADR-0105).
+    "data": "message",
 }
 MESSAGE_PREFIXES = tuple(f"campsverso.{d}." for d, k in _KIND_BY_DIR.items() if k == "message")
 

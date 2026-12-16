@@ -3582,6 +3582,113 @@ components:
             minimum: 1
           maxItems: 100
           description: Os PRs mesclados desde a versão de antes, quando o supervisor os conhece.
+    DataFichaV1:
+      title: DataFichaV1
+      description: 'A ficha de uma pessoa do mundo (o M34, ADR-0105): um dado só, feito à mão, num arquivo
+        por pessoa no cenário (`cartridges/<cenário>/fichas/<id>.yaml`). Diz quem ela é (o nome, o artigo
+        e o cartão), o papel dela no gênero, a mente e as mãos padrão e o acordo de convocação. O mundo
+        pode pôr outra mente ou outras mãos por cima. As fichas entram na constituição: o dev não muda
+        a própria ficha nem a de outro.'
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      - id
+      - name
+      - role
+      properties:
+        type:
+          const: campsverso.data.ficha.v1
+        id:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{0,31}$
+          description: O id do avatar, o mesmo do nome do arquivo.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+          description: O nome que a tela, o PR e o telefone mostram.
+        article:
+          type: string
+          enum:
+          - o
+          - a
+          default: o
+          description: O artigo do nome nas falas ("o pedido 3 é da Lívia").
+        role:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{0,31}$
+          description: 'O papel da pessoa no gênero do cartucho (no escritório: `dev`, `gerente` ou `vigia`).'
+        card:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: 'O cartão de identidade, em Markdown: quem a pessoa é, como a mente a recebe. Sem
+            ele, ninguém com modelo a assume.'
+        mind:
+          title: DataFichaMindV1
+          type: object
+          additionalProperties: false
+          required:
+          - model
+          description: 'A mente padrão: o modelo da conversa e das decisões. O mundo pode trocar.'
+          properties:
+            model:
+              type: string
+              minLength: 1
+              maxLength: 100
+            effort:
+              type: string
+              pattern: ^[a-z]{1,16}$
+              description: O esforço do modelo (`low`, `medium`, `high`, `xhigh` ou `max`).
+            memory:
+              type: boolean
+              description: A memória do escritório e a revisão da manhã (ADR-0060).
+        hands:
+          title: DataFichaHandsV1
+          type: object
+          additionalProperties: false
+          required:
+          - system
+          description: 'As mãos padrão: o sistema que programa os pedidos e o modelo dele (ADR-0093, decisão
+            18). Sem o modelo, o da mente.'
+          properties:
+            system:
+              type: string
+              pattern: ^[a-z][a-z0-9_]{0,31}$
+              description: O harness (`api`, `claude_code`, `codex` ou `antigravity`).
+            model:
+              type: string
+              minLength: 1
+              maxLength: 100
+        on_call:
+          title: DataFichaOnCallV1
+          type: object
+          additionalProperties: false
+          description: O acordo de convocação próprio (a parte 5 do M25), por cima do padrão do cenário.
+          properties:
+            enabled:
+              type: boolean
+            on_manager_enter:
+              type: boolean
+              description: Vem sozinho quando o gerente entra fora do expediente.
+            window:
+              type: array
+              minItems: 2
+              maxItems: 2
+              items:
+                title: DataFichaHourV1
+                type: string
+                pattern: ^([01][0-9]|2[0-4]):[0-5][0-9]$
+              description: As horas do dia em que a convocação vale.
+            arrive_minutes:
+              type: integer
+              minimum: 0
+              maximum: 120
+            max_hours:
+              type: integer
+              minimum: 1
+              maximum: 24
     EnvelopeV1:
       title: EnvelopeV1
       description: 'Envelope CloudEvents 1.0 com as extensões do Campsverso (contratos §5; ADR-0012, ADR-0013,

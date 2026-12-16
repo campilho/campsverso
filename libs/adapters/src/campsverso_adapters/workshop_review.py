@@ -38,6 +38,9 @@ CONSTITUTION = (
     "libs/adapters/src/campsverso_adapters/phone_",
     "tools/computador/",
     "tools/dependencias/",
+    # As fichas (o M34, ADR-0105): o dev não muda a própria ficha nem a de outro.
+    "cartridges/office_campsverso/fichas/",
+    "libs/adapters/src/campsverso_adapters/fichas.py",
 )
 # Os manifestos e as travas, pelo nome, em qualquer pasta (ADR-0102, decisão 6): o dev não troca
 # uma versão nem traz uma dependência. Numa pasta `fixtures/`, são só dados de um teste.

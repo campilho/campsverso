@@ -9,6 +9,7 @@ uma escala infinita derrubava o relógio do kernel.
 
 import json
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from importlib.resources import files
 from importlib.resources.abc import Traversable
@@ -114,3 +115,19 @@ class ContractValidator:
             if published_subject != expected:
                 problems.append(Problem("subject_mismatch", f"assunto esperado: {expected}"))
         return problems
+
+
+def message_validator(schema_id: str) -> Callable[[Any], list[Problem]]:
+    """A conferência estrita de um documento sem envelope pelo schema dele (`contracts://data/...`,
+    ADR-0105): o modelo gerado é tolerante e ignora o campo que não conhece; aqui, não."""
+    schemas = _schema_files(files("campsverso_contracts").joinpath("schemas"))
+    registry: Registry[Any] = Registry[Any]().with_resources(
+        (str(s["$id"]), DRAFT202012.create_resource(s)) for s in schemas
+    )
+    by_id = {str(s["$id"]): s for s in schemas}
+    validator = _validator(by_id[schema_id], registry)
+
+    def problems(document: Any) -> list[Problem]:
+        return sorted(Problem("message_schema", _describe(e)) for e in _errors(validator, document))
+
+    return problems

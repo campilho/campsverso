@@ -1,0 +1,14 @@
+{
+  "expect_error": "message_schema",
+  "description": "Uma ficha com um campo que o schema não tem (um erro de digitação no arquivo feito à mão): a ficha não sobe.",
+  "message": {
+    "type": "campsverso.data.ficha.v1",
+    "id": "tiago",
+    "name": "Tiago",
+    "role": "dev",
+    "mind": {
+      "model": "claude-opus-5-5",
+      "efort": "medium"
+    }
+  }
+}

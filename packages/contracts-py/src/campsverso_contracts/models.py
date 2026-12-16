@@ -951,6 +951,108 @@ class CmdWorldVersionRecordV1(BaseModel):
     """
 
 
+class DataFichaMindV1(BaseModel):
+    """
+    A mente padrão: o modelo da conversa e das decisões. O mundo pode trocar.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    model: Annotated[str, Field(max_length=100, min_length=1)]
+    effort: Annotated[str | None, Field(pattern="^[a-z]{1,16}$")] = None
+    """
+    O esforço do modelo (`low`, `medium`, `high`, `xhigh` ou `max`).
+    """
+    memory: bool | None = None
+    """
+    A memória do escritório e a revisão da manhã (ADR-0060).
+    """
+
+
+class DataFichaHandsV1(BaseModel):
+    """
+    As mãos padrão: o sistema que programa os pedidos e o modelo dele (ADR-0093, decisão 18). Sem o modelo, o da mente.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    system: Annotated[str, Field(pattern="^[a-z][a-z0-9_]{0,31}$")]
+    """
+    O harness (`api`, `claude_code`, `codex` ou `antigravity`).
+    """
+    model: Annotated[str | None, Field(max_length=100, min_length=1)] = None
+
+
+class DataFichaHourV1(RootModel[str]):
+    root: Annotated[str, Field(pattern="^([01][0-9]|2[0-4]):[0-5][0-9]$", title="DataFichaHourV1")]
+
+
+class DataFichaOnCallV1(BaseModel):
+    """
+    O acordo de convocação próprio (a parte 5 do M25), por cima do padrão do cenário.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    enabled: bool | None = None
+    on_manager_enter: bool | None = None
+    """
+    Vem sozinho quando o gerente entra fora do expediente.
+    """
+    window: Annotated[list[DataFichaHourV1] | None, Field(max_length=2, min_length=2)] = None
+    """
+    As horas do dia em que a convocação vale.
+    """
+    arrive_minutes: Annotated[int | None, Field(ge=0, le=120)] = None
+    max_hours: Annotated[int | None, Field(ge=1, le=24)] = None
+
+
+class DataFichaV1(BaseModel):
+    """
+    A ficha de uma pessoa do mundo (o M34, ADR-0105): um dado só, feito à mão, num arquivo por pessoa no cenário (`cartridges/<cenário>/fichas/<id>.yaml`). Diz quem ela é (o nome, o artigo e o cartão), o papel dela no gênero, a mente e as mãos padrão e o acordo de convocação. O mundo pode pôr outra mente ou outras mãos por cima. As fichas entram na constituição: o dev não muda a própria ficha nem a de outro.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    type: Literal["campsverso.data.ficha.v1"]
+    id: Annotated[str, Field(pattern="^[a-z][a-z0-9_]{0,31}$")]
+    """
+    O id do avatar, o mesmo do nome do arquivo.
+    """
+    name: Annotated[str, Field(max_length=40, min_length=1)]
+    """
+    O nome que a tela, o PR e o telefone mostram.
+    """
+    article: Literal["o", "a"] | None = "o"
+    """
+    O artigo do nome nas falas ("o pedido 3 é da Lívia").
+    """
+    role: Annotated[str, Field(pattern="^[a-z][a-z0-9_]{0,31}$")]
+    """
+    O papel da pessoa no gênero do cartucho (no escritório: `dev`, `gerente` ou `vigia`).
+    """
+    card: Annotated[str | None, Field(max_length=2000, min_length=1)] = None
+    """
+    O cartão de identidade, em Markdown: quem a pessoa é, como a mente a recebe. Sem ele, ninguém com modelo a assume.
+    """
+    mind: Annotated[DataFichaMindV1 | None, Field(title="DataFichaMindV1")] = None
+    """
+    A mente padrão: o modelo da conversa e das decisões. O mundo pode trocar.
+    """
+    hands: Annotated[DataFichaHandsV1 | None, Field(title="DataFichaHandsV1")] = None
+    """
+    As mãos padrão: o sistema que programa os pedidos e o modelo dele (ADR-0093, decisão 18). Sem o modelo, o da mente.
+    """
+    on_call: Annotated[DataFichaOnCallV1 | None, Field(title="DataFichaOnCallV1")] = None
+    """
+    O acordo de convocação próprio (a parte 5 do M25), por cima do padrão do cenário.
+    """
+
+
 class EnvelopeV1(BaseModel):
     """
     Envelope CloudEvents 1.0 com as extensões do Campsverso (contratos §5; ADR-0012, ADR-0013, ADR-0031). Os nomes dos atributos seguem o CloudEvents: minúsculas sem separador (ADR-0030).

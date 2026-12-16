@@ -4,6 +4,11 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
 
 ## Depois da v0.4.0
 
+### A ficha (ADR-0105)
+
+- **Uma pasta nova, `contracts/data/`:** dados sem envelope, lidos de arquivo e não de um canal, validados como as mensagens (o `type` com o nome do schema). Os dois validadores e o gerador a conhecem.
+- **A ficha de cada pessoa,** `campsverso.data.ficha.v1` (`data/ficha.v1`): o id, o nome, o artigo, o papel no gênero, o cartão, a mente e as mãos padrão e o acordo de convocação. Um arquivo por pessoa, em `cartridges/<cenário>/fichas/<id>.yaml`. O modelo gerado (`DataFichaV1`) é o leitor; a conferência estrita, com o schema, é dos adaptadores ao ler o mundo.
+
 ### As pessoas e as portas (ADR-0104)
 
 - O `realtime/welcome.v1` ganha `person`, opcional: quem está na tela pela sessão (o login, o nome, o papel e se ele toma um assento ocupado). Sem o login, o proprietário local. A visão continua `player` ou `operator`: a do convidado é a do jogador recortada no servidor, e a tela a reconhece pelo papel.

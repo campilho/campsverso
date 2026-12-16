@@ -279,6 +279,7 @@ export type BeliefEvidence =
       string,
       string,
     ];
+export type DataFichaHourV1 = string;
 
 export interface ContractsBundle {}
 /**
@@ -947,6 +948,81 @@ export interface CmdWorldVersionRecordV1 {
    * @maxItems 100
    */
   pull_requests?: number[];
+}
+/**
+ * A ficha de uma pessoa do mundo (o M34, ADR-0105): um dado só, feito à mão, num arquivo por pessoa no cenário (`cartridges/<cenário>/fichas/<id>.yaml`). Diz quem ela é (o nome, o artigo e o cartão), o papel dela no gênero, a mente e as mãos padrão e o acordo de convocação. O mundo pode pôr outra mente ou outras mãos por cima. As fichas entram na constituição: o dev não muda a própria ficha nem a de outro.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "DataFichaV1".
+ */
+export interface DataFichaV1 {
+  type: "campsverso.data.ficha.v1";
+  /**
+   * O id do avatar, o mesmo do nome do arquivo.
+   */
+  id: string;
+  /**
+   * O nome que a tela, o PR e o telefone mostram.
+   */
+  name: string;
+  /**
+   * O artigo do nome nas falas ("o pedido 3 é da Lívia").
+   */
+  article?: "o" | "a";
+  /**
+   * O papel da pessoa no gênero do cartucho (no escritório: `dev`, `gerente` ou `vigia`).
+   */
+  role: string;
+  /**
+   * O cartão de identidade, em Markdown: quem a pessoa é, como a mente a recebe. Sem ele, ninguém com modelo a assume.
+   */
+  card?: string;
+  mind?: DataFichaMindV1;
+  hands?: DataFichaHandsV1;
+  on_call?: DataFichaOnCallV1;
+}
+/**
+ * A mente padrão: o modelo da conversa e das decisões. O mundo pode trocar.
+ */
+export interface DataFichaMindV1 {
+  model: string;
+  /**
+   * O esforço do modelo (`low`, `medium`, `high`, `xhigh` ou `max`).
+   */
+  effort?: string;
+  /**
+   * A memória do escritório e a revisão da manhã (ADR-0060).
+   */
+  memory?: boolean;
+}
+/**
+ * As mãos padrão: o sistema que programa os pedidos e o modelo dele (ADR-0093, decisão 18). Sem o modelo, o da mente.
+ */
+export interface DataFichaHandsV1 {
+  /**
+   * O harness (`api`, `claude_code`, `codex` ou `antigravity`).
+   */
+  system: string;
+  model?: string;
+}
+/**
+ * O acordo de convocação próprio (a parte 5 do M25), por cima do padrão do cenário.
+ */
+export interface DataFichaOnCallV1 {
+  enabled?: boolean;
+  /**
+   * Vem sozinho quando o gerente entra fora do expediente.
+   */
+  on_manager_enter?: boolean;
+  /**
+   * As horas do dia em que a convocação vale.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  window?: [DataFichaHourV1, DataFichaHourV1];
+  arrive_minutes?: number;
+  max_hours?: number;
 }
 /**
  * Envelope CloudEvents 1.0 com as extensões do Campsverso (contratos §5; ADR-0012, ADR-0013, ADR-0031). Os nomes dos atributos seguem o CloudEvents: minúsculas sem separador (ADR-0030).

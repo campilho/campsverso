@@ -189,9 +189,9 @@ def check_conventions(contracts: Contracts) -> list[Problem]:
 def check_examples(contracts: Contracts) -> list[Problem]:
     """Válidos passam e cobrem todos os tipos; cada inválido falha com o código esperado.
 
-    Eventos e comandos são envelopes; mensagens `campsverso.realtime.*` e `campsverso.live.*` são
-    validadas como mensagens (ADR-0050, ADR-0051). Um exemplo inválido traz o documento em `event`
-    ou em `message`.
+    Eventos e comandos são envelopes; mensagens `campsverso.realtime.*`, `campsverso.live.*` e
+    `campsverso.data.*` são validadas como mensagens (ADR-0050, ADR-0051, ADR-0105). Um exemplo
+    inválido traz o documento em `event` ou em `message`.
     """
     events = EventValidator(contracts)
     messages = MessageValidator(contracts)

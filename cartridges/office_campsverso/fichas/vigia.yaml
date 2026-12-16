@@ -1,0 +1,6 @@
+# A ficha do vigia (o M34, ADR-0105): o schema em contracts/data/ficha.v1.schema.json.
+# Um script só (ADR-0078): fica na sala quando nenhum dev está. Nenhum modelo o assume.
+type: campsverso.data.ficha.v1
+id: vigia
+name: Vigia
+role: vigia

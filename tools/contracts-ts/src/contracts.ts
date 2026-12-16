@@ -35,9 +35,12 @@ export interface TypeInfo {
   readonly dataschema: string;
 }
 
-const SCHEMA_DIRS = ["common", "envelope", "events", "commands", "realtime", "live"];
-/** Mensagens sem envelope: o WebSocket da UI (ADR-0050) e os avisos fora do histórico (ADR-0051). */
-const MESSAGE_PREFIXES = ["campsverso.realtime.", "campsverso.live."];
+const SCHEMA_DIRS = ["common", "envelope", "events", "commands", "realtime", "live", "data"];
+/**
+ * Mensagens sem envelope: o WebSocket da UI (ADR-0050), os avisos fora do histórico (ADR-0051) e
+ * os dados lidos de arquivo, como a ficha de cada pessoa (ADR-0105).
+ */
+const MESSAGE_PREFIXES = ["campsverso.realtime.", "campsverso.live.", "campsverso.data."];
 
 export function readJson(path: string): JsonObject {
   return JSON.parse(readFileSync(path, "utf8")) as JsonObject;
@@ -107,7 +110,7 @@ export class EventValidator {
     }
   }
 
-  /** Nomes das mensagens sem envelope (contracts/realtime e contracts/live). */
+  /** Nomes das mensagens sem envelope (contracts/realtime, contracts/live e contracts/data). */
   messageNames(): string[] {
     return [...this.messages.keys()].sort();
   }
