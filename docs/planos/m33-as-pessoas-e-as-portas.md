@@ -133,6 +133,8 @@ Cada passo é um commit, com o `check-rapido` verde. Os pushes ficam no fim de c
 5. **O passo 12:** a pessoa convidada, no celular dela, entra e só assiste: sem "Assumir", sem memórias e sem custo. Com o gerente no tablet, a convidada vê "O gerente está com Jogador", e o Camps, que é o proprietário, vê "Tomar o gerente" no celular; ele toma, e o tablet vê "Camps tomou o gerente".
 6. **O que anotar em `docs/design/achados-do-toque.md`:** a lista "a conferir" de lá, e tudo o que travar, cortar ou sumir na tela pequena, com o aparelho e o navegador.
 
+*Em 15/dez, à noite: o login e a rede de casa ligados no escritório vivo (o `ea7817c`), o Mac e um Galaxy S24 entraram, com a autoridade aceita. Em 16/dez, o usuário deixou o resto da prova para o fim de semana e pediu o acesso mais simples: a autoridade ficou opcional no README, e sem ela o navegador avisa uma vez e segue. A conferir: o WebSocket do Safari do iPhone depois do aviso.*
+
 **O fechamento:** o "Como ficou" na ADR-0104 e neste plano, o diário, o `CLAUDE.md`, o README, o `make sessoes MARCO=M33` e o print do marco.
 
 ## 9. Testes do marco

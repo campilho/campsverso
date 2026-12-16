@@ -15,6 +15,12 @@ Vistos no emulador (o Playwright, 402 × 874) e consertados, porque são o "os p
 2. **Os botões da prancheta ficavam fora da tela:** a barra quebrava em duas linhas, e a prancheta passava da altura da tela. Agora o aviso ("Falta o título") fica numa linha só dele, em cima, os botões ficam lado a lado embaixo, e a folha usa a altura da tela visível (`dvh`), que desconta a barra do navegador. Se a barra crescer (a ficha aberta tem mais botões), a janela rola. O teste confere a 402 × 874 e a 375 × 667.
 3. **O menu do próprio gerente dizia só "Nada a fazer aqui."**: agora ensina onde estão as ações (o chão para andar, o dedo parado numa coisa, como a copa ou o sofá), com "toque" no celular e "clique" no computador.
 
+## A prova nos aparelhos (15/dez, à noite)
+
+- **O Samsung Galaxy S24 (Android) aceitou a autoridade com as restrições de nome:** o endereço `.local` abre com o cadeado, e o login entra. O caminho do menu foi para o README.
+- **O iPhone não achou o caminho da confiança:** o item "Certificados Confiáveis" só aparece em Ajustes > Geral > Sobre depois que o perfil é instalado. O README passou a dizer isso, e a autoridade passou a opcional: sem ela, o navegador avisa uma vez e segue (decisão do usuário em 16/dez). O resto da prova (o iPad, o iPhone, duas pessoas e o convidado) ficou para o fim de semana.
+- **A mesma pessoa no Mac e no celular** divide o assento, como o plano pede (§5): o `camps` nos dois aparelhos é um controlador só.
+
 ## A conferir com os aparelhos (a parte 4)
 
 - a autoridade com as restrições de nome no iPhone e no iPad (o risco do plano, §12) e no Android;
