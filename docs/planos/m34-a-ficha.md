@@ -1,6 +1,6 @@
 # M34 — A ficha
 
-**Proposto em 16/dez/2026,** à espera da aprovação do usuário.
+**Aprovado pelo usuário em 16/dez/2026,** com as nove decisões como recomendadas (ADR-0105).
 
 **Em uma frase:** cada pessoa do mundo ganha uma ficha, um dado só, feito à mão: quem ela é, o trabalho, o que pode fazer, os limites e, no gerente, a alçada. O kernel faz valer as permissões da ficha para qualquer cartucho, e o gerente de mente passa a decidir sozinho duas coisas: pausar um dev em laço e convocar um dev dentro da janela.
 
