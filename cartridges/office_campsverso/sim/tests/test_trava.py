@@ -267,3 +267,18 @@ def test_o_dev_estaciona_o_pedido_no_teto_de_gasto_sem_sessao_aberta() -> None:
     assert _attrs(core)["estado"] == "travado"
     assert _attrs(core)["dono"] == "tiago"
     assert _rejected(_park(core))["reason"] == "no_ticket"  # já estacionado
+
+
+def test_um_dev_nao_pausa_outro() -> None:
+    """O critério do M34 (ADR-0105): pausar é do gerente, pela ficha; o kernel recusa ao dev, com
+    o motivo, antes de olhar o pedido. O Kenji não pausa o pedido do Tiago, nem o Tiago o dele."""
+    core = _doing()
+    for dev in ("kenji", "tiago"):
+        facts = _act(core, dev, "pause_ticket", {"target": TICKET}, DEV)
+        rejected = _rejected(facts)
+        assert (rejected["reason"], rejected["detail"]) == (
+            "not_permitted",
+            f"a ficha de {dev} não dá pause_ticket ao controlador script",
+        )
+    assert _only(core.drain(), "office.session.pause_requested") == []
+    assert _attrs(core)["estado"] == "fazendo"
