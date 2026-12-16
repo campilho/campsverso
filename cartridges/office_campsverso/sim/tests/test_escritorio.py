@@ -686,7 +686,9 @@ def test_as_permissoes_de_cada_um_saem_do_papel() -> None:
     world = build_world("office_campsverso")
     gerente = world.avatars["gerente"].traits
     assert gerente.permits("human", "accept_ticket")
-    assert gerente.permits("llm", "accept_ticket")  # até a alçada (a parte 3)
+    assert not gerente.permits("llm", "accept_ticket")  # a alçada: aceitar fica com o humano
+    assert gerente.permits("llm", "pause_ticket")
+    assert gerente.permits("replay", "accept_ticket")  # a união
     assert gerente.permits("script", "coffee")
     assert not gerente.permits("human", "work")
     tiago = world.avatars["tiago"].traits

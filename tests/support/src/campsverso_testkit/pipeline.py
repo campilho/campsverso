@@ -193,6 +193,9 @@ class Pipeline:
             worldid=worldid if office else None,
             start=world_file.start if office else None,
             defaults=None if manager is None else {manager: manager_ref},
+            # A cena do gerente de mente: os pedidos vêm do roteiro do teste, pela rotina da
+            # mente; no mundo, a alçada não dá escrever pedidos à mente (o M34, ADR-0105).
+            llm_extra=None if manager is None else {manager: frozenset({"write_ticket"})},
         )
         # Um dia em ticks pelo relógio do cartucho: 1.440 na fazenda, 43.200 no escritório.
         self.day = core.calendar.ticks_per_minute * DAY

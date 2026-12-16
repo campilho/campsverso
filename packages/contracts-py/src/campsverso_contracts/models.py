@@ -1024,7 +1024,7 @@ class ScriptItem(RootModel[str]):
 
 class DataFichaPermissionsV1(BaseModel):
     """
-    O que cada tipo de controlador pode propor no corpo desta pessoa (o M34, ADR-0105, decisão 3): `papel` são as ações do papel dela no gênero, e um nome soma aquela ação. Sem este campo, os três tipos têm as do papel; com ele, o tipo que não está aqui não propõe nenhuma ação. O `replay` pode a união. Andar, esperar e falar são do corpo e sempre valem.
+    O que cada tipo de controlador pode propor no corpo desta pessoa (o M34, ADR-0105, decisão 3): `papel` são as ações do papel dela no gênero, `todos` as de qualquer papel, e um nome soma aquela ação. Sem este campo, os três tipos têm as do papel; com ele, o tipo que não está aqui não propõe nenhuma ação. O `replay` pode a união. Andar, esperar e falar são do corpo e sempre valem.
     """
 
     model_config = ConfigDict(
@@ -1041,6 +1041,40 @@ class DataFichaPermissionsV1(BaseModel):
     script: Annotated[list[ScriptItem] | None, Field(max_length=64)] = None
     """
     O script, sem modelo.
+    """
+
+
+class AloneItem(RootModel[str]):
+    root: Annotated[str, Field(max_length=200, min_length=1)]
+
+
+class PhoneItem(RootModel[str]):
+    root: Annotated[str, Field(max_length=200, min_length=1)]
+
+
+class NeverItem(RootModel[str]):
+    root: Annotated[str, Field(max_length=200, min_length=1)]
+
+
+class DataFichaAuthorityV1(BaseModel):
+    """
+    A alçada (o plano macro da v0.5, §7; o M34, ADR-0105, decisão 5): o que a pessoa decide sozinha, o que leva ao proprietário pelo telefone e o que nunca faz, em frases. Vai inteira para as instruções da mente; o kernel faz valer a parte que é ação, pelas permissões do `llm`.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    alone: Annotated[list[AloneItem] | None, Field(max_length=20)] = None
+    """
+    Decide sozinho.
+    """
+    phone: Annotated[list[PhoneItem] | None, Field(max_length=20)] = None
+    """
+    Pergunta ao proprietário, pelo telefone.
+    """
+    never: Annotated[list[NeverItem] | None, Field(max_length=20)] = None
+    """
+    Nunca.
     """
 
 
@@ -1093,7 +1127,11 @@ class DataFichaV1(BaseModel):
         None
     )
     """
-    O que cada tipo de controlador pode propor no corpo desta pessoa (o M34, ADR-0105, decisão 3): `papel` são as ações do papel dela no gênero, e um nome soma aquela ação. Sem este campo, os três tipos têm as do papel; com ele, o tipo que não está aqui não propõe nenhuma ação. O `replay` pode a união. Andar, esperar e falar são do corpo e sempre valem.
+    O que cada tipo de controlador pode propor no corpo desta pessoa (o M34, ADR-0105, decisão 3): `papel` são as ações do papel dela no gênero, `todos` as de qualquer papel, e um nome soma aquela ação. Sem este campo, os três tipos têm as do papel; com ele, o tipo que não está aqui não propõe nenhuma ação. O `replay` pode a união. Andar, esperar e falar são do corpo e sempre valem.
+    """
+    authority: Annotated[DataFichaAuthorityV1 | None, Field(title="DataFichaAuthorityV1")] = None
+    """
+    A alçada (o plano macro da v0.5, §7; o M34, ADR-0105, decisão 5): o que a pessoa decide sozinha, o que leva ao proprietário pelo telefone e o que nunca faz, em frases. Vai inteira para as instruções da mente; o kernel faz valer a parte que é ação, pelas permissões do `llm`.
     """
 
 

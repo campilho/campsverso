@@ -2,9 +2,10 @@
 `office.yaml` diz as ações de cada papel, e a ficha de cada pessoa diz, por tipo de controlador, o
 que ela pode. O cenário monta as permissões do avatar daqui; o kernel as confere (`not_permitted`).
 
-Nas permissões de uma ficha, `papel` são as ações do papel dela e as de `todos`; um nome de ação
-soma aquela ação. Sem as permissões na ficha, os três tipos (`human`, `llm` e `script`) têm as do
-papel, como antes do M34. Com elas, o tipo que a ficha não diz não propõe nenhuma ação.
+Nas permissões de uma ficha, `papel` são as ações do papel dela e as de `todos`; `todos`, só as de
+qualquer papel; um nome de ação soma aquela ação. Sem as permissões na ficha, os três tipos
+(`human`, `llm` e `script`) têm as do papel, como antes do M34. Com elas, o tipo que a ficha não
+diz não propõe nenhuma ação.
 """
 
 from collections.abc import Mapping, Sequence
@@ -38,6 +39,14 @@ def actions_of(role: str) -> frozenset[str]:
     return roles[role] | roles.get(ALL, frozenset())
 
 
+def _expand(role: str, token: str) -> frozenset[str]:
+    if token == OWN:
+        return actions_of(role)
+    if token == ALL:
+        return table().get(ALL, frozenset())
+    return frozenset({token})
+
+
 def permissions(
     role: str, given: Mapping[str, Sequence[str]] | None = None
 ) -> dict[str, frozenset[str]]:
@@ -48,7 +57,5 @@ def permissions(
     found: dict[str, frozenset[str]] = {}
     for kind in KINDS:
         tokens = wanted.get(kind) or ()
-        found[kind] = frozenset(
-            action for token in tokens for action in (actions_of(role) if token == OWN else {token})
-        )
+        found[kind] = frozenset(action for token in tokens for action in _expand(role, token))
     return found
