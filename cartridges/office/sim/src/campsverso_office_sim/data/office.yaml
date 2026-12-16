@@ -132,6 +132,20 @@ sessions:
   other_ways_per_ticket: 2
   same_error_times: 3
 
+# Os papéis (o M34, ADR-0105, decisão 4): as ações de cada papel do gênero. A ficha de cada pessoa
+# diz o papel e, por tipo de controlador, o que ela pode (`papel` são as ações do papel e as de
+# `todos`); sem as permissões na ficha, os três tipos têm as do papel. O kernel recusa o resto com
+# `not_permitted`. Andar, esperar e falar são do corpo, e ficam fora da tabela.
+roles:
+  todos: [coffee, drink, fridge, light_off, light_on, lunch, microwave, restroom, trash, tv, videogame]
+  gerente:
+    [write_ticket, accept_ticket, return_ticket, archive_ticket, summon, dismiss, answer_hand,
+     phone_hand, release_ticket, pause_ticket]
+  dev:
+    [take_ticket, work, deliver, go_home, raise_hand, open_session, close_session, reflect,
+     park_ticket]
+  vigia: []
+
 # A visita pelo telefone (o M29; ADR-0098, decisão 12): quantas vezes por dia o `/abrir` abre o
 # escritório fora do expediente. Uma de cada vez, e só na janela da convocação (`schedule.on_call`).
 phone_visits:

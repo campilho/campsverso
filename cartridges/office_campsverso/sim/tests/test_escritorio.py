@@ -16,6 +16,7 @@ from campsverso_kernel.core import KernelCore, WorldConfig
 from campsverso_kernel.facts import Fact
 from campsverso_kernel.loader import build_world
 from campsverso_office_campsverso_sim.cartridge import robots
+from campsverso_office_sim import roles
 
 SAO_PAULO = timezone(timedelta(hours=-3))
 MONDAY = datetime(2026, 11, 16, tzinfo=SAO_PAULO)
@@ -257,11 +258,16 @@ def test_cada_papel_faz_o_que_e_dele_e_perto_do_lugar_certo() -> None:
     far = _act(core, "gerente", "write_ticket", {"title": "x"}, HUMAN["id"])
     assert _only(far, "action.rejected")[0]["reason"] == "not_adjacent"
     _write(core)
+    # Quem pode o quê está na tabela dos papéis, e o kernel confere pela ficha (o M34, ADR-0105).
     taken = _act(core, "gerente", "take_ticket", {}, HUMAN["id"])
-    assert _only(taken, "action.rejected")[0]["reason"] == "not_allowed"
+    assert _only(taken, "action.rejected")[0]["reason"] == "not_permitted"
     _act(core, "tiago", "move", {"near": "quadro"}, DEV)
     wrote = _act(core, "tiago", "write_ticket", {"title": "x"}, DEV)
-    assert _only(wrote, "action.rejected")[0]["reason"] == "not_allowed"
+    (rejected,) = _only(wrote, "action.rejected")
+    assert (rejected["reason"], rejected["detail"]) == (
+        "not_permitted",
+        "a ficha de tiago não dá write_ticket ao controlador script",
+    )
 
 
 def test_nenhum_humano_assume_o_dev() -> None:
@@ -663,3 +669,35 @@ def test_o_elenco_vem_das_fichas_como_antes() -> None:
         "kenji": {"on_manager_enter": False},
         "livia": {"on_manager_enter": False},
     }
+
+
+def test_a_tabela_dos_papeis_cobre_cada_acao_uma_vez() -> None:
+    """O M34 (ADR-0105, decisão 4): cada ação do escritório está em uma linha da tabela dos papéis,
+    e só uma; uma ação nova sem linha não seria de ninguém."""
+    actions = set(build_world("office_campsverso").actions)
+    rows = roles.table()
+    listed = [a for row in rows.values() for a in row]
+    assert sorted(listed) == sorted(actions)
+    assert len(listed) == len(set(listed))
+    assert rows["vigia"] == frozenset()
+
+
+def test_as_permissoes_de_cada_um_saem_do_papel() -> None:
+    world = build_world("office_campsverso")
+    gerente = world.avatars["gerente"].traits
+    assert gerente.permits("human", "accept_ticket")
+    assert gerente.permits("llm", "accept_ticket")  # até a alçada (a parte 3)
+    assert gerente.permits("script", "coffee")
+    assert not gerente.permits("human", "work")
+    tiago = world.avatars["tiago"].traits
+    assert tiago.permits("llm", "work")
+    assert not tiago.permits("llm", "pause_ticket")
+    assert not world.avatars["vigia"].traits.permits("script", "work")
+    # As permissões dadas numa ficha: o tipo que ela não diz não propõe nada.
+    given = roles.permissions("gerente", {"llm": ["answer_hand", "coffee"], "human": ["papel"]})
+    assert given["llm"] == {"answer_hand", "coffee"}
+    assert "write_ticket" in given["human"]
+    assert "coffee" in given["human"]
+    assert given["script"] == frozenset()
+    with pytest.raises(ValueError, match="tabela dos papéis"):
+        roles.actions_of("faxineiro")

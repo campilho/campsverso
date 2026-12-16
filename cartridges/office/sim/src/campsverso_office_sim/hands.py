@@ -26,7 +26,7 @@ gerente o que não é dele decidir, e espera no pedido, sem trabalhar nele, até
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, ClassVar, cast
+from typing import Any, cast
 
 from campsverso_cartridge_api import (
     ActionContext,
@@ -49,7 +49,7 @@ from campsverso_office_sim.actions import (
     text,
     ticket,
 )
-from campsverso_office_sim.config import DEV, HAND, MANAGER, at_lunch, section, ticks_of_minutes
+from campsverso_office_sim.config import HAND, at_lunch, section, ticks_of_minutes
 from campsverso_office_sim.limits import limited
 from campsverso_office_sim.systems import OfficeSystem
 
@@ -153,7 +153,6 @@ class RaiseHand(OfficeAction):
     """O dev levanta a mão no pedido que está fazendo, de onde estiver."""
 
     name: str = "raise_hand"
-    role: ClassVar[str] = DEV
 
     def _ticket(self, ctx: ActionContext) -> EntityView | Rejection:
         mine = doing(ctx.view, ctx.avatar_id)
@@ -322,7 +321,6 @@ class AnswerHand(OfficeAction):
     """O gerente responde uma mão levantada, de qualquer lugar da sala, pela fila do painel."""
 
     name: str = "answer_hand"
-    role: ClassVar[str] = MANAGER
 
     def check(self, ctx: ActionContext) -> Rejection | None:
         hand = _hand(ctx.view, ctx.params.get("target"))
@@ -345,7 +343,6 @@ class PhoneHand(OfficeAction):
     fato `hand.phoned` leva a pergunta inteira, e a central da linha não precisa de mais nada."""
 
     name: str = "phone_hand"
-    role: ClassVar[str] = MANAGER
 
     def check(self, ctx: ActionContext) -> Rejection | None:
         hand = _hand(ctx.view, ctx.params.get("target"))

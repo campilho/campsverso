@@ -1010,6 +1010,40 @@ class DataFichaOnCallV1(BaseModel):
     max_hours: Annotated[int | None, Field(ge=1, le=24)] = None
 
 
+class HumanItem(RootModel[str]):
+    root: Annotated[str, Field(pattern="^[a-z][a-z0-9_]{0,63}$")]
+
+
+class LlmItem(RootModel[str]):
+    root: Annotated[str, Field(pattern="^[a-z][a-z0-9_]{0,63}$")]
+
+
+class ScriptItem(RootModel[str]):
+    root: Annotated[str, Field(pattern="^[a-z][a-z0-9_]{0,63}$")]
+
+
+class DataFichaPermissionsV1(BaseModel):
+    """
+    O que cada tipo de controlador pode propor no corpo desta pessoa (o M34, ADR-0105, decisão 3): `papel` são as ações do papel dela no gênero, e um nome soma aquela ação. Sem este campo, os três tipos têm as do papel; com ele, o tipo que não está aqui não propõe nenhuma ação. O `replay` pode a união. Andar, esperar e falar são do corpo e sempre valem.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    human: Annotated[list[HumanItem] | None, Field(max_length=64)] = None
+    """
+    Quem entra pela tela.
+    """
+    llm: Annotated[list[LlmItem] | None, Field(max_length=64)] = None
+    """
+    A mente, com um modelo.
+    """
+    script: Annotated[list[ScriptItem] | None, Field(max_length=64)] = None
+    """
+    O script, sem modelo.
+    """
+
+
 class DataFichaV1(BaseModel):
     """
     A ficha de uma pessoa do mundo (o M34, ADR-0105): um dado só, feito à mão, num arquivo por pessoa no cenário (`cartridges/<cenário>/fichas/<id>.yaml`). Diz quem ela é (o nome, o artigo e o cartão), o papel dela no gênero, a mente e as mãos padrão e o acordo de convocação. O mundo pode pôr outra mente ou outras mãos por cima. As fichas entram na constituição: o dev não muda a própria ficha nem a de outro.
@@ -1054,6 +1088,12 @@ class DataFichaV1(BaseModel):
     on_call: Annotated[DataFichaOnCallV1 | None, Field(title="DataFichaOnCallV1")] = None
     """
     O acordo de convocação próprio (a parte 5 do M25), por cima do padrão do cenário.
+    """
+    permissions: Annotated[DataFichaPermissionsV1 | None, Field(title="DataFichaPermissionsV1")] = (
+        None
+    )
+    """
+    O que cada tipo de controlador pode propor no corpo desta pessoa (o M34, ADR-0105, decisão 3): `papel` são as ações do papel dela no gênero, e um nome soma aquela ação. Sem este campo, os três tipos têm as do papel; com ele, o tipo que não está aqui não propõe nenhuma ação. O `replay` pode a união. Andar, esperar e falar são do corpo e sempre valem.
     """
 
 

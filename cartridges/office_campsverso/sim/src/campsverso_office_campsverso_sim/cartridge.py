@@ -11,6 +11,7 @@ import yaml
 
 from campsverso_cartridge_api import (
     AvatarDef,
+    AvatarTraits,
     CartridgeManifest,
     ControllerRef,
     ControllerType,
@@ -19,6 +20,7 @@ from campsverso_cartridge_api import (
     WorldBuilder,
 )
 from campsverso_contracts.models import DataFichaV1
+from campsverso_office_sim.roles import permissions
 
 DATA = Path(__file__).parent / "data"
 # As fichas das pessoas (o M34, ADR-0105): o nome, o artigo, o papel e o acordo de convocação. Os
@@ -37,6 +39,12 @@ def ficha_of(avatar_id: str, folder: Path = FICHAS) -> DataFichaV1:
     if not path.is_file():
         raise ValueError(f"o elenco tem {avatar_id!r}, e não há a ficha {path.name}")
     return DataFichaV1.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+
+
+def permissions_of(ficha: DataFichaV1) -> dict[str, frozenset[str]]:
+    """As permissões do avatar, da ficha e da tabela dos papéis do gênero (o M34, ADR-0105)."""
+    given = None if ficha.permissions is None else ficha.permissions.model_dump(exclude_none=True)
+    return permissions(ficha.role, given)
 
 
 def bench_of(tmj: Mapping[str, Any]) -> Position:
@@ -212,6 +220,9 @@ class OfficeCampsversoCartridge:
                     avatar_id,
                     ControllerRef(cast(ControllerType, controller["type"]), controller["id"]),
                     present=False,
+                    # O que cada tipo de controlador pode propor (o M34): o papel da ficha, na
+                    # tabela dos papéis do gênero, e as permissões dela.
+                    traits=AvatarTraits(permissions=permissions_of(ficha)),
                     controllers=frozenset(str(kind) for kind in member["accepts"]),
                     enters_at=door if member.get("enters_at_door") else None,
                     leaves_on_release=not telephonist,

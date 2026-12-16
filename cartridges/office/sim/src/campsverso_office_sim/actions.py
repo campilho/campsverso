@@ -183,10 +183,10 @@ def text(params: Mapping[str, Any], key: str, limit: int, *, required: bool) -> 
 
 @dataclass(frozen=True)
 class OfficeAction:
-    """Uma ação do escritório: um papel, um lugar e uma duração em segundos."""
+    """Uma ação do escritório: um lugar e uma duração em segundos. Quem pode fazê-la está na
+    tabela dos papéis do `office.yaml`, e o kernel confere pela ficha (o M34, ADR-0105)."""
 
     name: str = ""
-    role: ClassVar[str] = ""  # quem pode
     # O dev e o gerente mexem nos mesmos pedidos: a conferência se repete na conclusão (ADR-0072).
     shared: ClassVar[bool] = True
 
@@ -203,8 +203,6 @@ class OfficeAction:
         return float(section(ctx.view, "actions", self.name)["seconds"])
 
     def validate(self, ctx: ActionContext) -> Validation:
-        if self.role and role(ctx.view, ctx.avatar_id) != self.role:
-            return Rejection("not_allowed", f"só o {self.role} faz {self.name}")
         rejection = self.check(ctx)
         if rejection is not None:
             return rejection
@@ -289,7 +287,6 @@ class WriteTicket(OfficeAction):
     tamanho; e, se quiser, quem programa e o modelo (ADR-0089)."""
 
     name: str = "write_ticket"
-    role: ClassVar[str] = MANAGER
 
     def _fields(self, ctx: ActionContext) -> dict[str, str | None] | Rejection:
         limits = section(ctx.view, "ticket")
@@ -418,7 +415,6 @@ class TakeTicket(OfficeAction):
     o dele ou o de ninguém (ADR-0093, decisão 8)."""
 
     name: str = "take_ticket"
-    role: ClassVar[str] = DEV
 
     def _ticket(self, ctx: ActionContext) -> EntityView | Rejection:
         target = ctx.params.get("target")
@@ -473,7 +469,6 @@ class Work(OfficeAction):
     M24)."""
 
     name: str = "work"
-    role: ClassVar[str] = DEV
 
     def _check(self, ctx: ActionContext) -> Rejection | None:
         rejection = _at_desk(ctx)
@@ -536,7 +531,6 @@ class Deliver(OfficeAction):
     gerente."""
 
     name: str = "deliver"
-    role: ClassVar[str] = DEV
 
     def check(self, ctx: ActionContext) -> Rejection | None:
         rejection = _at_desk(ctx)
@@ -595,7 +589,6 @@ class AcceptTicket(OfficeAction):
     """O gerente aceita um pedido entregue: ele está pronto."""
 
     name: str = "accept_ticket"
-    role: ClassVar[str] = MANAGER
 
     def check(self, ctx: ActionContext) -> Rejection | None:
         board = _at_board(ctx)
@@ -641,7 +634,6 @@ class ReturnTicket(OfficeAction):
     decisão 12): o harness e o modelo, como um par que o kernel confere. O "para quem" fica."""
 
     name: str = "return_ticket"
-    role: ClassVar[str] = MANAGER
 
     def _comment(self, ctx: ActionContext) -> str | Rejection:
         limit = int(section(ctx.view, "ticket")["comment_max"])
@@ -701,7 +693,6 @@ class ArchiveTicket(OfficeAction):
     um comentário, sem que o fechamento devolva o pedido."""
 
     name: str = "archive_ticket"
-    role: ClassVar[str] = MANAGER
 
     def _found(self, ctx: ActionContext) -> EntityView | Rejection:
         found = ticket(ctx.view, ctx.params.get("target"))
@@ -806,7 +797,6 @@ class SummonDev(OfficeAction):
     ele chega pela porta depois do deslocamento."""
 
     name: str = "summon"
-    role: ClassVar[str] = MANAGER
 
     def check(self, ctx: ActionContext) -> Rejection | None:
         dev = _dev(ctx)
@@ -837,7 +827,6 @@ class DismissDev(OfficeAction):
     sozinho nesta visita do gerente; o botão o chama de novo."""
 
     name: str = "dismiss"
-    role: ClassVar[str] = MANAGER
 
     def check(self, ctx: ActionContext) -> Rejection | None:
         dev = _dev(ctx)
@@ -863,7 +852,6 @@ class GoHome(OfficeAction):
     `by`. Só fora do expediente, e só convocado."""
 
     name: str = "go_home"
-    role: ClassVar[str] = DEV
 
     def check(self, ctx: ActionContext) -> Rejection | None:
         if summon_of(ctx.view, ctx.avatar_id) is None:
@@ -882,7 +870,6 @@ class Break(OfficeAction):
     ilustrativa: não mexe em nada do mundo, e qualquer um faz, ao lado da coisa."""
 
     kind: str = ""
-    role: ClassVar[str] = ""  # qualquer um
     shared: ClassVar[bool] = False
 
     def check(self, ctx: ActionContext) -> Rejection | None:
@@ -942,7 +929,6 @@ class SwitchLight(OfficeAction):
     dele (o gerente, o dev, o vigia). O estado é do mundo, igual para todos; a tela só o desenha."""
 
     on: bool = True
-    role: ClassVar[str] = ""  # qualquer um
     shared: ClassVar[bool] = True  # duas mãos no mesmo interruptor: confere de novo ao concluir
 
     def _switch(self, ctx: ActionContext) -> EntityView | Rejection:

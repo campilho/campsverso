@@ -21,7 +21,7 @@ cancelar) e a devolução limpam a sessão aberta e o bloqueio.
 import hashlib
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, ClassVar, cast
+from typing import Any, cast
 
 from campsverso_cartridge_api import (
     ActionContext,
@@ -37,7 +37,7 @@ from campsverso_office_sim.actions import (
     ticket,
     waiting,
 )
-from campsverso_office_sim.config import DEV, section
+from campsverso_office_sim.config import section
 from campsverso_office_sim.limits import limited
 from campsverso_office_sim.stuck import (
     PAUSED_REASON,
@@ -126,7 +126,6 @@ class OpenSession(OfficeAction):
     """O dev abre uma sessão de trabalho no pedido que está fazendo, antes da oficina."""
 
     name: str = "open_session"
-    role: ClassVar[str] = DEV
 
     def check(self, ctx: ActionContext) -> Rejection | None:
         found = _mine(ctx)
@@ -222,7 +221,6 @@ class CloseSession(OfficeAction):
     """O dev fecha a sessão aberta do pedido, com o jeito de terminar e a nota de passagem."""
 
     name: str = "close_session"
-    role: ClassVar[str] = DEV
 
     def _fields(self, ctx: ActionContext) -> dict[str, Any] | Rejection:
         params = ctx.params

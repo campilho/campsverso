@@ -137,7 +137,7 @@ def test_sem_pedido_em_andamento_nao_ha_mao() -> None:
 def test_o_gerente_nao_levanta_a_mao() -> None:
     core = _doing()
     facts = _act(core, "gerente", "raise_hand", {"question": QUESTION}, HUMAN["id"])
-    assert _rejected(facts)["reason"] == "not_allowed"
+    assert _rejected(facts)["reason"] == "not_permitted"  # a ficha (o M34, ADR-0105)
 
 
 def test_a_pergunta_e_as_opcoes_cabem_nos_limites() -> None:
@@ -423,7 +423,7 @@ def test_a_mao_respondida_nao_vai_ao_telefone_e_o_dev_nao_liga() -> None:
     core = _doing()
     _raise(core)
     assert _rejected(_act(core, "tiago", "phone_hand", {"target": "mao-001"}, DEV))["reason"] == (
-        "not_allowed"
+        "not_permitted"
     )
     _answer(core, text="Um só.")
     _release(core)

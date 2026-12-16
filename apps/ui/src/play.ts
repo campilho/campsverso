@@ -273,6 +273,7 @@ const REASONS: Readonly<Record<string, string>> = {
   not_grass: "só se cava na grama",
   not_in_control: "outro controlador está no comando",
   not_passable: "não dá para passar ali",
+  not_permitted: "a ficha desta pessoa não permite", // o M34 (ADR-0105)
   not_ripe: "ainda não está madura",
   not_tired: "ainda não deu sono",
   not_withered: "a planta não está murcha",

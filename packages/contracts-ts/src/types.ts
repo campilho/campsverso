@@ -984,6 +984,7 @@ export interface DataFichaV1 {
   mind?: DataFichaMindV1;
   hands?: DataFichaHandsV1;
   on_call?: DataFichaOnCallV1;
+  permissions?: DataFichaPermissionsV1;
 }
 /**
  * A mente padrão: o modelo da conversa e das decisões. O mundo pode trocar.
@@ -1027,6 +1028,29 @@ export interface DataFichaOnCallV1 {
   window?: [DataFichaHourV1, DataFichaHourV1];
   arrive_minutes?: number;
   max_hours?: number;
+}
+/**
+ * O que cada tipo de controlador pode propor no corpo desta pessoa (o M34, ADR-0105, decisão 3): `papel` são as ações do papel dela no gênero, e um nome soma aquela ação. Sem este campo, os três tipos têm as do papel; com ele, o tipo que não está aqui não propõe nenhuma ação. O `replay` pode a união. Andar, esperar e falar são do corpo e sempre valem.
+ */
+export interface DataFichaPermissionsV1 {
+  /**
+   * Quem entra pela tela.
+   *
+   * @maxItems 64
+   */
+  human?: string[];
+  /**
+   * A mente, com um modelo.
+   *
+   * @maxItems 64
+   */
+  llm?: string[];
+  /**
+   * O script, sem modelo.
+   *
+   * @maxItems 64
+   */
+  script?: string[];
 }
 /**
  * Envelope CloudEvents 1.0 com as extensões do Campsverso (contratos §5; ADR-0012, ADR-0013, ADR-0031). Os nomes dos atributos seguem o CloudEvents: minúsculas sem separador (ADR-0030).

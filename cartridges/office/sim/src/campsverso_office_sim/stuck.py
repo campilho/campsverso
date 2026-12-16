@@ -24,7 +24,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, ClassVar, cast
+from typing import Any, cast
 
 from campsverso_cartridge_api import (
     ActionContext,
@@ -50,7 +50,7 @@ from campsverso_office_sim.actions import (
     the,
     ticket,
 )
-from campsverso_office_sim.config import DEV, MANAGER, section
+from campsverso_office_sim.config import section
 from campsverso_office_sim.limits import LIMIT_REACHED, limited
 
 STUCK = "campsverso.office.ticket.stuck.v1"
@@ -258,7 +258,6 @@ class Reflect(OfficeAction):
     """O dev escolhe a saída do pedido travado (o M32, §2)."""
 
     name: str = "reflect"
-    role: ClassVar[str] = DEV
 
     def check(self, ctx: ActionContext) -> Rejection | None:
         found = _stuck_ticket(ctx)
@@ -342,7 +341,6 @@ class ReleaseTicket(OfficeAction):
     sessão zeradas (a contagem das sessões recomeça daqui) e a nota guardada."""
 
     name: str = "release_ticket"
-    role: ClassVar[str] = MANAGER
 
     def _comment(self, ctx: ActionContext) -> str | Rejection:
         limit = int(section(ctx.view, "ticket")["comment_max"])
@@ -424,7 +422,6 @@ class PauseTicket(OfficeAction):
     """O gerente pausa um pedido em "fazendo", pela ficha ("Pausar a sessão")."""
 
     name: str = "pause_ticket"
-    role: ClassVar[str] = MANAGER
 
     def check(self, ctx: ActionContext) -> Rejection | None:
         board = _at_board(ctx)
@@ -490,7 +487,6 @@ class ParkTicket(OfficeAction):
     """O dev estaciona o pedido que bateu num freio de fora do kernel (o teto de gasto, M32 §5)."""
 
     name: str = "park_ticket"
-    role: ClassVar[str] = DEV
 
     def check(self, ctx: ActionContext) -> Rejection | None:
         given = _parkable(ctx)
