@@ -13,7 +13,7 @@ from typing import cast
 import pytest
 import yaml
 
-from campsverso_adapters import FileIdentity
+from campsverso_adapters import FileIdentity, load_world
 from campsverso_testkit import sandbox
 from campsverso_testkit.nats_server import REPO
 from campsverso_testkit.pessoas import TEST_PEOPLE, write_test_people
@@ -43,13 +43,18 @@ def test_o_sandbox_com_github_publica_em_ramos_so_dele(tmp_path: Path) -> None:
 def test_o_sandbox_com_telefone_liga_a_linha_so_ao_bot_de_testes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O M29 (ADR-0098, o adendo do sandbox com telefone): a seção `phone` vem do mundo 04, com os
-    nomes dos devs; a central do sandbox só sobe com o bot de testes, e nunca com o do vivo."""
-    demo = Path(__file__).parents[2] / "config" / "worlds" / "office-campsverso-demo.yaml"
+    """O M29 (ADR-0098, o adendo do sandbox com telefone): a seção `phone` vem do mundo 04, e o
+    nome dos devs, das fichas (o M34); a central do sandbox só sobe com o bot de testes, e nunca
+    com o do vivo."""
+    repo = Path(__file__).parents[2]
+    demo = repo / "config" / "worlds" / "office-campsverso-demo.yaml"
     write = sandbox._world_file  # pyright: ignore[reportPrivateUsage]
-    world = yaml.safe_load(write(tmp_path, source=demo, phone=True).read_text("utf-8"))
+    written = write(tmp_path, source=demo, phone=True)
+    world = yaml.safe_load(written.read_text("utf-8"))
     assert world["phone"]["callers"] == ["gerente"]
-    assert world["phone"]["names"]["livia"] == "Lívia"
+    line = load_world(written, root=repo).phone
+    assert line is not None
+    assert line.names["livia"] == "Lívia"
     assert "phone" not in yaml.safe_load(write(tmp_path, source=demo).read_text("utf-8"))
     with pytest.raises(ValueError, match="telefonista"):
         write(tmp_path, source=BOAVISTA, phone=True)  # a fazenda não tem quem ligue

@@ -95,11 +95,8 @@ def _world_file(
         if "gerente" not in cast(list[str], helpers.get("avatars", [])):
             raise ValueError("o telefone é do escritório com o telefonista nos ajudantes")
         live = yaml.safe_load(PHONE_OFFICE.read_text(encoding="utf-8"))
-        line = cast(dict[str, Any], live["phone"])
-        codehost = cast(dict[str, Any], live.get("codehost") or {})
-        names = cast(dict[str, str], codehost.get("names") or {})
-        names |= cast(dict[str, str], line.get("names") or {})
-        world["phone"] = {**line, "names": names}
+        # O nome de cada dev na mensagem vem da ficha dele (o M34, ADR-0105), ao ler o mundo.
+        world["phone"] = dict(cast(dict[str, Any], live["phone"]))
     if github:
         live = yaml.safe_load(LIVE_OFFICE.read_text(encoding="utf-8"))
         # Os ramos de um sandbox são só dele: o escritório vivo e outro sandbox também têm um
