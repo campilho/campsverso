@@ -96,9 +96,24 @@ class AvatarTraits:
     faints: bool = True  # False: nunca desmaia
     vision: float = 1.0  # fator no raio da percepção
     night_vision: bool = False  # enxerga à noite com o raio do dia
+    # O que cada tipo de controlador pode propor (o M34, ADR-0105, decisão 3): do tipo (`human`,
+    # `llm`, `script`) para as ações do cartucho, com "*" para todas. Sem o mapa, tudo, como antes;
+    # com ele, o tipo que não está no mapa não propõe nenhuma. O `replay` pode a união, para um dia
+    # gravado se repetir igual. As ações de corpo do kernel (andar, esperar, falar) ficam de fora.
+    permissions: Mapping[str, frozenset[str]] | None = None
 
     def time_factor(self, action: str) -> float:
         return float(self.action_time.get(action, self.action_time.get("*", 1.0)))
+
+    def permits(self, controller: str, action: str) -> bool:
+        """O controlador deste tipo pode propor a ação do cartucho (o M34, ADR-0105)."""
+        if self.permissions is None:
+            return True
+        if controller == "replay":
+            allowed = frozenset(a for actions in self.permissions.values() for a in actions)
+        else:
+            allowed = self.permissions.get(controller, frozenset())
+        return action in allowed or "*" in allowed
 
 
 @dataclass(frozen=True, slots=True)

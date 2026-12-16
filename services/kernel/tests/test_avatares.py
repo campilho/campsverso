@@ -7,9 +7,11 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from campsverso_cartridge_api import (
     Accepted,
@@ -19,6 +21,7 @@ from campsverso_cartridge_api import (
     CartridgeManifest,
     ClockDef,
     ControllerRef,
+    ControllerType,
     DailyAt,
     EveryMinutes,
     ItemDef,
@@ -285,3 +288,119 @@ def test_o_gatilho_a_cada_n_minutos_roda_no_minuto_certo_e_o_salto_para_nele() -
     ]
     core.advance(30, jump=True)  # o salto para em cada vencimento
     assert seen[-2:] == [(405, "EveryMinutes"), (420, "EveryMinutes")]
+
+
+# ---------------------------------------------------------------- as permissões (o M34, ADR-0105)
+
+KINDS = ("human", "llm", "script", "replay")
+
+
+def _with_permissions(permissions: dict[str, frozenset[str]] | None) -> KernelCore:
+    """A Ana com as permissões dadas, já no mundo (a Bia fica fora: ela só entra às 08:00)."""
+
+    @dataclass(frozen=True)
+    class Allowed(Lab3):
+        def contribute(self, world: WorldBuilder) -> None:
+            super().contribute(world)
+            world.add_avatar(
+                AvatarDef("ana", SCRIPT, AvatarTraits(permissions=permissions)), override=True
+            )
+
+    return make_core(Allowed())
+
+
+def _as(core: KernelCore, kind: str, action: str, params: dict[str, Any] | None = None) -> str:
+    """Propõe a ação pela Ana com um controlador do tipo dado e devolve o desfecho: `accepted` ou o
+    motivo da recusa."""
+    ref = ControllerRef(cast(ControllerType, kind), f"{kind}/teste")
+    core.world.avatar_map["ana"].controller = ref
+    core.submit(command(action, params, controller=ref.id))
+    facts = _run(core)
+    if _only(facts, "action.accepted"):
+        core.world.interrupt_action("ana", "cancelled")
+        _run(core)
+        return "accepted"
+    (rejected,) = _only(facts, "action.rejected")
+    return str(rejected["reason"])
+
+
+def test_a_ficha_diz_o_que_cada_controlador_pode_propor() -> None:
+    core = _with_permissions({"human": frozenset({"work", "take"}), "llm": frozenset({"work"})})
+    core.world.create_item("pedra", 3, "box", "test")
+    assert _as(core, "human", "take", {"ticks": 1}) == "accepted"
+    assert _as(core, "llm", "work") == "accepted"
+    assert _as(core, "llm", "take", {"ticks": 1}) == "not_permitted"
+    assert _as(core, "script", "work") == "not_permitted"  # o tipo fora do mapa: nenhuma ação
+    assert _as(core, "script", "move", {"target": {"x": 1, "y": 2}}) == "accepted"  # o corpo
+    assert _as(core, "script", "wait", {"ticks": 2}) == "accepted"
+    assert _as(core, "replay", "take", {"ticks": 1}) == "accepted"  # a união
+    assert _as(core, "llm", "dance") == "unknown_action"  # a ação que não existe, antes
+    core.world.avatar_map["ana"].controller = ControllerRef("llm", "llm/teste")
+    core.submit(command("take", {"ticks": 1}, controller="llm/teste"))
+    (rejected,) = _only(_run(core), "action.rejected")
+    assert rejected["detail"] == "a ficha de ana não dá take ao controlador llm"
+
+
+def test_sem_o_mapa_tudo_como_antes() -> None:
+    core = _with_permissions(None)
+    for kind in KINDS:
+        assert _as(core, kind, "work") == "accepted"
+
+
+def test_o_estrela_da_todas_as_acoes() -> None:
+    core = _with_permissions({"human": frozenset({"*"})})
+    assert _as(core, "human", "work") == "accepted"
+    assert _as(core, "replay", "work") == "accepted"
+    assert _as(core, "llm", "work") == "not_permitted"
+
+
+@settings(max_examples=40, deadline=None)
+@given(
+    permissions=st.dictionaries(
+        st.sampled_from(("human", "llm", "script")),
+        st.frozensets(st.sampled_from(("work", "take", "*")), max_size=3),
+        max_size=3,
+    ),
+    proposals=st.lists(
+        st.tuples(st.sampled_from(KINDS), st.sampled_from(("work", "take"))), max_size=6
+    ),
+)
+def test_nenhuma_sequencia_passa_uma_acao_fora_da_ficha(
+    permissions: dict[str, frozenset[str]], proposals: list[tuple[str, str]]
+) -> None:
+    """Para quaisquer permissões e quaisquer propostas de quaisquer controladores, o kernel só deixa
+    passar a ação que a ficha dá ao tipo da hora; o `replay` pode a união."""
+    core = _with_permissions(permissions)
+    core.world.create_item("pedra", 10, "box", "test")
+    traits = AvatarTraits(permissions=permissions)
+    for kind, action in proposals:
+        outcome = _as(core, kind, action, {"ticks": 1} if action == "take" else None)
+        assert (outcome == "not_permitted") == (not traits.permits(kind, action)), (kind, action)
+
+
+def test_a_definicao_confere_as_permissoes() -> None:
+    @dataclass(frozen=True)
+    class Odd(Lab3):
+        given: Any = None
+
+        def contribute(self, world: WorldBuilder) -> None:
+            super().contribute(world)
+            world.add_avatar(
+                AvatarDef("ana", SCRIPT, AvatarTraits(permissions=self.given)), override=True
+            )
+
+    with pytest.raises(Exception, match="ação indefinida: dance"):
+        build_world("lab3", {"lab3": Odd(given={"llm": frozenset({"dance"})})})
+    with pytest.raises(Exception, match="permissões do tipo 'replay'"):
+        build_world("lab3", {"lab3": Odd(given={"replay": frozenset({"work"})})})
+
+
+def test_o_mundo_retomado_le_as_permissoes_da_definicao_de_agora() -> None:
+    """Os traços vêm da definição do cartucho a cada subida, e não do snapshot: a ficha nova vale
+    no mundo retomado."""
+    before = _with_permissions(None)
+    state = before.export_state()
+    after = _with_permissions({"human": frozenset({"work"})})
+    after.restore_state(state)
+    assert _as(after, "llm", "work") == "not_permitted"
+    assert _as(after, "human", "work") == "accepted"

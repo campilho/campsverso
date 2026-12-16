@@ -1051,6 +1051,10 @@ class KernelCore:
         spec = self.definition.actions.get(name)
         if spec is None:
             return Rejection("unknown_action"), None
+        kind = avatar.controller.type
+        if not self.world.traits(avatar.avatar_id).permits(kind, name):  # a ficha (o M34)
+            detail = f"a ficha de {avatar.avatar_id} não dá {name} ao controlador {kind}"
+            return Rejection("not_permitted", detail), None
         ctx = ActionContext(avatar.avatar_id, action_id, params, self.world, avatar.controller)
         result = spec.validate(ctx)
         if isinstance(result, Accepted) and result.seconds is not None:

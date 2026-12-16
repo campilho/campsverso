@@ -425,6 +425,15 @@ class DefinitionBuilder:
             for avatar in self.avatars
             if avatar not in self.spawns
         )
+        for avatar in sorted(self.avatars.values(), key=lambda a: a.entity_id):
+            for kind, actions in sorted((avatar.traits.permissions or {}).items()):
+                if kind not in ("human", "llm", "script"):  # o replay pode a união (ADR-0105)
+                    problems.append(f"avatar {avatar.entity_id}: permissões do tipo {kind!r}")
+                problems.extend(
+                    f"avatar {avatar.entity_id}: permissão de {kind} numa ação indefinida: {a}"
+                    for a in sorted(actions)
+                    if a != "*" and a not in self.actions
+                )
         for container, item, qty in self.initial_items:
             if container not in self.spawns:
                 problems.append(f"contêiner {container!r} inexistente")
