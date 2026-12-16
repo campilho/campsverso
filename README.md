@@ -189,7 +189,7 @@ O supervisor sobe numa aba do terminal (`make escritorio`) ou como serviço do u
 
 #### A rede de casa: o tablet e o celular
 
-Desligada por padrão. Ligada (`gateway.lan: true` no ambiente), o gateway escuta também na rede de casa, na porta 8766, só por HTTPS e só com o login; sem um dos dois, ele não sobe e diz o motivo. O endereço `127.0.0.1:8765` continua igual, para o supervisor e a tela do Mac.
+Desligada por padrão. Ligada (`gateway.lan: true` no ambiente), o gateway escuta também na rede de casa, na porta 8766, só por HTTPS (o TLS 1.3, e nenhuma versão abaixo dele) e só com o login; sem um dos dois, ele não sobe e diz o motivo. O endereço `127.0.0.1:8765` continua igual, para o supervisor e a tela do Mac.
 
 1. **As pessoas** (passo seu): `make secrets` põe a chave da sessão no `.env`, e `make pessoa QUEM=<login> PAPEL=<papel>` cria cada pessoa, pedindo a senha no terminal. Os papéis: `owner`, `operator`, `player` e `guest` (só assiste).
 2. **O certificado:** `make certificado` cria, em `privado/certificado/` (fora do git), uma autoridade nossa e o certificado do gateway, para o nome do Mac na rede (`<nome>.local`) e o endereço dele. A autoridade só assina esse nome e os endereços da rede de casa (as restrições de nome do X.509): se a chave dela vazar, ela não assina um site da internet. O certificado vale um ano, e o `make conferir NIVEL=4` avisa um mês antes; rodar de novo renova pela mesma autoridade, sem mexer nos aparelhos.

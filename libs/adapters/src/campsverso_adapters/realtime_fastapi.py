@@ -30,6 +30,7 @@ import contextlib
 import html
 import json
 import re
+import ssl
 from collections.abc import AsyncIterator, Awaitable, Callable, Generator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -154,6 +155,14 @@ class Lan:
     key: Path
     names: tuple[str, ...]
     host: str = "0.0.0.0"  # noqa: S104 - a rede de casa é o motivo; só com o login e o HTTPS
+
+
+def tls13(config: uvicorn.Config, default: Callable[[], ssl.SSLContext]) -> ssl.SSLContext:
+    """O TLS da rede de casa: só o 1.3, a versão mais nova (pedido do usuário em 16/dez). O iOS 12.2
+    e o Android 10 em diante o falam; o 1.1 os navegadores já recusam, e o 1.2 fica de fora."""
+    context = default()
+    context.minimum_version = ssl.TLSVersion.TLSv1_3
+    return context
 
 
 class _Server(uvicorn.Server):
@@ -458,6 +467,7 @@ class FastApiRealtime:
                     port=self._lan.port,
                     ssl_certfile=self._lan.cert,
                     ssl_keyfile=self._lan.key,
+                    ssl_context_factory=tls13,
                     **common,
                 )
             )

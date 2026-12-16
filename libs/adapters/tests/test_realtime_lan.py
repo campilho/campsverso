@@ -129,6 +129,17 @@ async def test_o_aparelho_sem_a_autoridade_nao_confia(rig: Rig) -> None:
         await asyncio.to_thread(call, stranger, "GET", "/entrar")
 
 
+async def test_a_rede_so_fala_o_tls_1_3(rig: Rig) -> None:
+    """Pedido do usuário em 16/dez: a versão mais nova, e nenhuma abaixo dela."""
+    old = ssl.create_default_context()
+    old.load_verify_locations(cadata=rig.trust.get_ca_certs(binary_form=True)[0])
+    old.maximum_version = ssl.TLSVersion.TLSv1_2
+    with pytest.raises(ssl.SSLError):
+        await asyncio.to_thread(call, Rig(rig.local, rig.lan, old), "GET", "/entrar")
+    page = await asyncio.to_thread(call, rig, "GET", "/entrar")
+    assert page.status == 200
+
+
 async def test_pela_rede_so_a_entrada_atende_sem_sessao(rig: Rig) -> None:
     page = await asyncio.to_thread(call, rig, "GET", "/entrar")
     health = await asyncio.to_thread(call, rig, "GET", "/health")
