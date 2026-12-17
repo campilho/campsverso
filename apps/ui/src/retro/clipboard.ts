@@ -15,6 +15,7 @@ import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 import type { ArtManifest } from "../art/manifest.ts";
 import { el } from "../dom.ts";
 import { choiceName, choicesOf } from "../locale.ts";
+import { queueLine } from "./project.ts";
 import { ACCEPTANCE_MAX, COMMENT_MAX, DESCRIPTION_MAX, PR_URL, TITLE_MAX, parkedLine, ticketsOf, type NewTicket, type PullRequestView, type System, type TicketView } from "../panels/office.ts";
 import { sealOf } from "./board.ts";
 import type { FaceCache } from "./faces.ts";
@@ -590,6 +591,10 @@ export class Clipboard {
     const chosen = handsLine(ticket.harness, ticket.model);
     if (chosen !== undefined) {
       paper.push(el("div", { className: "retro-field" }, label("Quem programa"), text(chosen, "retro-rule")));
+    }
+    // O pedido de um projeto (o M35, ADR-0106): a função de quem pega e os pedidos que ele espera.
+    if (ticket.function !== undefined) {
+      paper.push(el("div", { className: "retro-field" }, label("Do projeto"), text(queueLine(ticket.function, ticket.depends.map(String)), "retro-rule")));
     }
     if (ticket.comment !== undefined) {
       const word = ticket.state === "arquivado" ? "Arquivado" : "Devolvido";

@@ -54,5 +54,5 @@
       ]
     }
   },
-  "actor": "codehost/publicador"
+  "actor": "system/codehost"
 }

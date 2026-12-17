@@ -236,6 +236,9 @@ describe("o quadro de cortiça (§3.4)", () => {
     parked: undefined,
     pausing: false,
     next: undefined,
+    project: undefined,
+    function: undefined,
+    depends: [],
     ...extra,
   });
   const open = { number: 7, url: "https://github.com/campilho/campsverso/pull/7", state: "aberto", ci: "success" };
@@ -343,6 +346,9 @@ describe("a ficha quadrada e a ficha aberta (briefing-tela-2.md, §7; ADR-0092)"
     parked: undefined,
     pausing: false,
     next: undefined,
+    project: undefined,
+    function: undefined,
+    depends: [],
   };
   const open = { number: 11, url: "https://github.com/campilho/campsverso/pull/11", state: "aberto", ci: "success" };
 

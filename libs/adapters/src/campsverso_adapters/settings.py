@@ -282,6 +282,7 @@ def _read(path: Path) -> Mapping[str, Any]:
 ROLE_VIEWS = ("operator", "player")
 FICHA_PARTS = ("ficha", "instrucoes", "memorias")  # o M34 (ADR-0105, decisão 8)
 COMMAND_TYPE = re.compile(r"^campsverso\.cmd\.[a-z0-9_]+(\.[a-z0-9_]+)+\.v[0-9]+$")
+ACTION_NAME = re.compile(r"^[a-z][a-z0-9_]*$")  # o nome de uma ação (um token)
 
 
 def load_roles(path: Path) -> dict[Role, Permissions]:
@@ -302,12 +303,16 @@ def load_roles(path: Path) -> dict[Role, Permissions]:
         parts = frozenset(str(x) for x in cast(list[Any], spec.get("fichas") or ["ficha"]))
         if not parts <= set(FICHA_PARTS):
             raise ValueError(f"{path}: {role}.fichas é uma lista de {', '.join(FICHA_PARTS)}")
+        denied = frozenset(str(a) for a in cast(list[Any], spec.get("denied_actions") or []))
+        if any(not ACTION_NAME.match(a) for a in denied):
+            raise ValueError(f"{path}: {role}.denied_actions tem um nome de ação errado")
         roles[role] = Permissions(
             views=views,
             commands=commands,
             take=_flag(spec.get("take", False), f"{role}.take"),
             guest=_flag(spec.get("guest", False), f"{role}.guest"),
             fichas=parts,
+            denied_actions=denied,
         )
     return roles
 

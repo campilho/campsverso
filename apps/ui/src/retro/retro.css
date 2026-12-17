@@ -857,6 +857,106 @@ body.retro aside.office h2 {
   margin-top: 18px;
 }
 
+/* ------------------------------------------------------------------ o projeto (o M35, ADR-0106) */
+
+.retro-project .retro-window-body {
+  max-height: min(78vh, 760px);
+  overflow-y: auto;
+  font-size: 14px;
+}
+
+.retro-project-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+  font-weight: 700;
+}
+
+.retro-project-field .retro-input,
+.retro-project-field input,
+.retro-project-field textarea {
+  font: 14px var(--texto);
+  padding: 6px 8px;
+  border: 2px solid var(--contorno);
+  border-radius: 4px;
+  background: var(--cremeCl);
+  color: var(--escuro);
+}
+
+.retro-project-requirement {
+  min-height: 160px;
+  resize: vertical;
+}
+
+.retro-project-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.retro-project-problem {
+  min-height: 1.2em;
+  color: #a83232;
+}
+
+.retro-project-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.retro-project-title {
+  font: 700 20px var(--pixel);
+}
+
+.retro-project-state {
+  padding: 2px 8px;
+  border: 2px solid var(--contorno);
+  border-radius: 4px;
+  background: var(--amarelo);
+  font: 500 13px var(--pixel);
+  white-space: nowrap;
+}
+
+.retro-project-note {
+  color: var(--begeEsc);
+  font-size: 13px;
+}
+
+.retro-project-req p {
+  white-space: pre-wrap;
+}
+
+.retro-project-items {
+  margin: 8px 0 0;
+  padding-left: 22px;
+}
+
+.retro-project-items li {
+  margin-bottom: 10px;
+}
+
+.retro-project-item-title {
+  font-weight: 700;
+}
+
+.retro-project-size {
+  font: 500 12px var(--pixel);
+  color: var(--begeEsc);
+}
+
+.retro-project-item-line {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.retro-project-item-accept {
+  font-size: 13px;
+  color: var(--begeEsc);
+}
+
 /* ------------------------------------------------------------------ os comandos (o "?") */
 
 /* A janela "Comandos" (briefing-tela-4.md, §3), sobre a tela escurecida, em duas colunas. */

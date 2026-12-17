@@ -12,12 +12,14 @@ from campsverso_adapters import (
     MemoryTelemetry,
     SequentialUuid7Ids,
 )
+from campsverso_adapters.plan_yaml import parse_plan
 from campsverso_codehost.hands import ANSWERED, EXPIRED, RAISED
 from campsverso_codehost.reviewer import Review, ReviewInput
 from campsverso_codehost.service import (
     ARCHIVED,
     CREATED,
     DELIVERED,
+    PLAN,
     PR_OPENED,
     REPORT,
     RETRY_LIMIT,
@@ -532,3 +534,91 @@ class Flaky(MemoryCodeHost):
         if self.down:
             raise CodeHostError("502 Bad Gateway")
         await super().close_pull_request(number)
+
+
+async def test_o_pedido_do_plano_manda_o_plano_ao_quadro_uma_vez() -> None:
+    """O M35 (ADR-0106): o pedido `planejar` de um projeto entrega o `plano.yaml`, e o publicador
+    o manda ao kernel como dado; o PR abre como sempre. A mesma entrega não vai duas vezes."""
+    plan = (
+        "type: campsverso.data.plano.v1\n"
+        "project: projeto-ficha-na-tela\n"
+        "tickets:\n"
+        "  - id: rota\n"
+        "    title: A rota\n"
+        "    acceptance: Abre.\n"
+        "    size: P\n"
+        "    function: programar\n"
+    )
+
+    async def files(base: str, patch: str) -> Mapping[str, str | None]:
+        return {"docs/projetos/ficha-na-tela/plano.yaml": plan}
+
+    host = MemoryCodeHost()
+    bus, telemetry, deliveries = InMemoryBus(), MemoryTelemetry(), MemoryBlobStore()
+    deliveries.put(f"{WORLD}/pedido-001/x.patch", b"diff --git a/docs/a.md b/docs/a.md\n")
+    service = CodeHostService(
+        WORLD,
+        bus,
+        host,
+        deliveries,
+        MemoryBlobStore(),
+        files,
+        lambda _diff: [],
+        (),
+        FakeWallClock(),
+        SequentialUuid7Ids(),
+        telemetry,
+        plan_parse=parse_plan,
+    )
+    await service.start()
+    created = {
+        "ticket_id": "pedido-001",
+        "number": 1,
+        "title": "O plano: A ficha na tela",
+        "project": "projeto-ficha-na-tela",
+        "function": "planejar",
+    }
+    await bus.publish(subject(CREATED, WORLD), _event(CREATED, created, 1))
+    await _redeliver(bus, 2, "tiago")
+    await _redeliver(bus, 3, "tiago")  # a mesma entrega de novo: o plano não repete
+    sent = [e for _, e in bus.published if e["type"] == PLAN]
+    assert [e["data"]["ticket_id"] for e in sent] == ["pedido-001"]
+    assert sent[0]["data"]["plan"]["tickets"][0]["function"] == "programar"
+    assert sent[0]["actor"] == "system/codehost"
+    assert len(_reports(bus)) == 1  # o PR do plano abre como o de qualquer pedido
+
+
+async def test_o_plano_que_falta_ou_nao_se_le_fica_no_diario() -> None:
+    for text, event in ((None, "codehost.plan_missing"), ("a: [", "codehost.plan_unreadable")):
+
+        async def files(base: str, patch: str, text: str | None = text) -> Mapping[str, str | None]:
+            return {} if text is None else {"docs/projetos/x/plano.yaml": text}
+
+        bus, telemetry, deliveries = InMemoryBus(), MemoryTelemetry(), MemoryBlobStore()
+        deliveries.put(f"{WORLD}/pedido-001/x.patch", b"diff --git a/docs/a.md b/docs/a.md\n")
+        service = CodeHostService(
+            WORLD,
+            bus,
+            MemoryCodeHost(),
+            deliveries,
+            MemoryBlobStore(),
+            files,
+            lambda _diff: [],
+            (),
+            FakeWallClock(),
+            SequentialUuid7Ids(),
+            telemetry,
+            plan_parse=parse_plan,
+        )
+        await service.start()
+        created = {
+            "ticket_id": "pedido-001",
+            "number": 1,
+            "title": "O plano",
+            "project": "projeto-x",
+            "function": "planejar",
+        }
+        await bus.publish(subject(CREATED, WORLD), _event(CREATED, created, 1))
+        await _redeliver(bus, 2, "tiago")
+        assert not [e for _, e in bus.published if e["type"] == PLAN]
+        assert event in telemetry.events("warning")

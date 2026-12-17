@@ -44,6 +44,7 @@ from campsverso_adapters import (
     load_world,
     model_port,
 )
+from campsverso_adapters.plan_yaml import parse_plan
 from campsverso_adapters.workshop_review import CONSTITUTION, review
 from campsverso_codehost.reviewer import Reviewer, guide_from
 from campsverso_codehost.service import CodeHostService
@@ -183,6 +184,7 @@ async def run(args: argparse.Namespace) -> int:
         branch_by_dev=settings.branch_by_dev,
         dev_models=dev_models(world.minds),
         dev_names=settings.names,
+        plan_parse=parse_plan,
     )
     reviewing: asyncio.Task[int] | None = None
     try:

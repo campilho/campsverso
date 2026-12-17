@@ -806,6 +806,25 @@ async def test_o_jogador_que_pede_a_visao_do_operador_recebe_a_do_jogador(rig: R
     assert reply["error"]["code"] == "not_allowed"
 
 
+async def test_o_projeto_e_do_proprietario_e_do_operador(rig: Rig) -> None:
+    """O M35 (ADR-0106): o jogador com o avatar na mão não abre, não aprova nem arquiva um
+    projeto; o gateway recusa pela pessoa, antes do kernel. As outras ações seguem."""
+    rig.gateway.flush()
+    ana, _ = await rig.connect("player", ANA)
+    for action in ("open_project", "approve_plan", "archive_project"):
+        data: dict[str, Any] = {"avatar_id": "camps", "action": action, "params": {}}
+        reply = await _ask(ana, PROPOSE, data)
+        assert (reply["error"]["code"], reply["error"]["message"]) == (
+            "not_allowed",
+            f"o papel player não faz {action}",
+        )
+    walk = {"avatar_id": "camps", "action": "move", "params": {"near": "well"}}
+    assert (await _ask(ana, PROPOSE, walk))["ok"]
+    lu, _ = await rig.connect("operator", OPERADORA)
+    opening: dict[str, Any] = {"avatar_id": "camps", "action": "open_project", "params": {}}
+    assert (await _ask(lu, PROPOSE, opening))["ok"]
+
+
 async def test_o_operador_tem_a_visao_do_operador(rig: Rig) -> None:
     rig.gateway.flush()
     _, welcome = await rig.connect("operator", OPERADORA)

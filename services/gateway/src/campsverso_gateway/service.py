@@ -97,6 +97,8 @@ HUMAN_ID = "human/camps-browser"
 # Os papéis de `config/papeis.yaml`, para quem não os passa (os testes); um teste confere os dois.
 _ALL = frozenset((*CLOCK_COMMANDS, *PLAY_COMMANDS, BUDGET_SET, PHONE_PAIR))
 _EVERYTHING = frozenset({"ficha", "instrucoes", "memorias"})  # as partes da ficha (o M34)
+# As ações do projeto (o M35, ADR-0106): só o proprietário e o operador.
+PROJECT_ACTIONS = frozenset({"open_project", "approve_plan", "archive_project"})
 DEFAULT_ROLES: Mapping[Role, Permissions] = {
     "owner": Permissions(
         views=("operator", "player"), commands=_ALL, take=True, fichas=_EVERYTHING
@@ -106,8 +108,11 @@ DEFAULT_ROLES: Mapping[Role, Permissions] = {
         views=("player",),
         commands=frozenset(PLAY_COMMANDS),
         fichas=frozenset({"ficha", "instrucoes"}),
+        denied_actions=PROJECT_ACTIONS,
     ),
-    "guest": Permissions(views=("player",), commands=frozenset(), guest=True),
+    "guest": Permissions(
+        views=("player",), commands=frozenset(), guest=True, denied_actions=PROJECT_ACTIONS
+    ),
 }
 GUEST = "guest"  # a chave do estado do convidado, ao lado das duas visões
 VISIBLE: Mapping[View, frozenset[str]] = {
@@ -754,6 +759,12 @@ class GatewayService:
                 request_id, "not_allowed", f"o papel {role}, na visão {view}, não manda {command}"
             )
         target = cast(Mapping[str, Any], data).get("avatar_id")
+        action = cast(Mapping[str, Any], data).get("action")
+        if command == PROPOSE and action in self._roles[client.person.role].denied_actions:
+            # O projeto é do proprietário e do operador (o M35, ADR-0106), mesmo com o jogador
+            # no gerente: o kernel confere o avatar, e o gateway, a pessoa.
+            role = client.person.role
+            return self._reply(request_id, "not_allowed", f"o papel {role} não faz {action}")
         if command in (POSSESS, RELEASE) and target != self._avatar:
             # A cadeira do jogador é uma só (ADR-0078): no escritório, o gerente, e nunca o dev.
             return self._reply(request_id, "not_allowed", f"esta tela só assume {self._avatar}")

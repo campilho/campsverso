@@ -29,6 +29,8 @@ export interface FrameActions {
   /** Tomar o gerente de outra pessoa: só o proprietário (o M33, ADR-0104). */
   take(): void;
   write(): void;
+  /** A janela do projeto (o M35, ADR-0106): todos a abrem; só o proprietário mexe. */
+  project(): void;
   summon(devId: string): void;
   dismiss(devId: string): void;
   help(): void;
@@ -576,18 +578,19 @@ export class RetroFrame {
         : button("Assumir o gerente", "retro-take", () => { this.actions.assume(); }, input.connected && input.mayAssume);
     pressed(take, input.mine);
     const write = button("Escrever pedido", "retro-small retro-write", () => { this.actions.write(); }, input.mine && input.connected);
+    const project = button("Projeto", "retro-small retro-project-button", () => { this.actions.project(); }, input.connected);
     this.summonButtons = new Map(summons.map((s) => [s.id, this.summonAction(s, input.connected)]));
     const loose = summons.filter((s) => !this.summonInChip(s)).map((s) => this.summonButtons.get(s.id)).filter((b) => b !== undefined);
     if (arrangement === "grande") {
       // O pino vermelho do "Escrever pedido" no cabeçalho do quadro (§6).
       write.prepend(el("i", { className: "retro-pin" }));
       this.takeSlot.replaceChildren(...loose, take);
-      this.writeSlot?.replaceChildren(write);
+      this.writeSlot?.replaceChildren(project, write);
       this.commands.replaceChildren();
     } else {
       this.takeSlot.replaceChildren();
       this.writeSlot?.replaceChildren();
-      this.commands.replaceChildren(take, write, ...this.summonButtons.values());
+      this.commands.replaceChildren(take, write, project, ...this.summonButtons.values());
     }
   }
 

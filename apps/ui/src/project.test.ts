@@ -1,0 +1,90 @@
+// A janela do projeto (o M35, ADR-0106): o que ela mostra, montado do estado do mundo.
+import type { ObserverState } from "@campsverso/contracts";
+import { describe, expect, it } from "vitest";
+
+import { projectOf, projectProblem, queueLine, wordsOf, type NewProject } from "./retro/project.ts";
+
+type Entities = ObserverState["entities"];
+
+function state(entities: Entities): ObserverState {
+  return {
+    tick: 16200,
+    sim_time: "2026-11-16T09:00:00-03:00",
+    day: 1,
+    phase: "manha",
+    session: { cartridge_version: "0.1.0", tick_seconds: 2, map: { id: "office_campsverso", width: 20, height: 17 } },
+    clock: { mode: "continuous", scale: 1, paused: false },
+    weather: {},
+    entities,
+    containers: {},
+    motion: {},
+    actions: {},
+    needs: {},
+    asleep: {},
+    controllers: {},
+    decisions: {},
+  };
+}
+
+const PROJECT: Entities = {
+  "projeto-ficha-na-tela": {
+    kind: "project",
+    display_name: "A tela da ficha",
+    attributes: {
+      titulo: "A tela da ficha",
+      requisito: "A tela só de leitura.",
+      estado: "planejando",
+      teto: 25,
+      fora_do_expediente: false,
+      ramo: "projeto/ficha-na-tela",
+      pedido_plano: 1,
+      plano: 2,
+      plano_resumo: "Dois pedidos.",
+    },
+  },
+  "plano-001-02": {
+    kind: "plan_item",
+    display_name: "As abas",
+    attributes: { projeto: "projeto-ficha-na-tela", ordem: 2, chave: "abas", titulo: "As abas", aceite: "As três.", tamanho: "M", funcao: "programar", depende: "rota" },
+  },
+  "plano-001-01": {
+    kind: "plan_item",
+    display_name: "A rota",
+    attributes: { projeto: "projeto-ficha-na-tela", ordem: 1, chave: "rota", titulo: "A rota", aceite: "Abre.", tamanho: "P", funcao: "programar" },
+  },
+};
+
+describe("a janela do projeto", () => {
+  it("mostra o projeto que anda, com o plano na ordem e o que cada item espera", () => {
+    const project = projectOf(state(PROJECT));
+    expect(project?.title).toBe("A tela da ficha");
+    expect(project?.stateLabel).toBe("Planejando");
+    expect(project?.branch).toBe("projeto/ficha-na-tela");
+    expect(project?.items.map((i) => [i.key, i.depends])).toEqual([["rota", []], ["abas", ["rota"]]]);
+    expect(project?.summary).toBe("Dois pedidos.");
+  });
+
+  it("não mostra o projeto arquivado", () => {
+    const archived = structuredClone(PROJECT) as Record<string, { attributes: Record<string, unknown> }>;
+    const entity = archived["projeto-ficha-na-tela"];
+    if (entity !== undefined) {
+      entity.attributes.estado = "arquivado";
+    }
+    expect(projectOf(state(archived as unknown as Entities))).toBeUndefined();
+  });
+
+  it("diz a função e a espera de cada pedido", () => {
+    expect(queueLine("tela", [])).toBe("tela");
+    expect(queueLine("programar", ["2", "3"])).toBe("programar · espera 2, 3");
+    expect(wordsOf("2 3")).toEqual(["2", "3"]);
+    expect(wordsOf(undefined)).toEqual([]);
+  });
+
+  it("confere o formulário como o kernel", () => {
+    const ok: NewProject = { slug: "ficha-na-tela", title: "A tela", requirement: "Assim.", budget_usd: 25, off_hours: false };
+    expect(projectProblem(ok)).toBeUndefined();
+    expect(projectProblem({ ...ok, slug: "Com Espaço" })).toMatch(/minúsculas/);
+    expect(projectProblem({ ...ok, requirement: " " })).toBe("Falta o requisito.");
+    expect(projectProblem({ ...ok, budget_usd: 0 })).toMatch(/teto/);
+  });
+});

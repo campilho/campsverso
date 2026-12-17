@@ -45,6 +45,10 @@ class Permissions:
     # As partes da ficha de cada pessoa que o papel vê (o M34, ADR-0105, decisão 8): `ficha`,
     # `instrucoes` e `memorias`.
     fichas: frozenset[str] = frozenset({"ficha"})
+    # As ações que o papel não propõe, mesmo com o avatar na mão (o M35, ADR-0106): abrir, aprovar
+    # e arquivar um projeto são do proprietário e do operador, ainda que o jogador esteja com o
+    # gerente.
+    denied_actions: frozenset[str] = frozenset()
 
 
 class IdentityPort(Protocol):

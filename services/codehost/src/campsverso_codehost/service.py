@@ -56,6 +56,8 @@ RETURNED = "campsverso.office.ticket.returned.v2"
 ARCHIVED = "campsverso.office.ticket.archived.v1"
 RETRY_LIMIT = 60  # com a volta do vigia de 60 s, uma hora de tentativas
 REPORT = "campsverso.cmd.office.pull_request.report.v1"
+PLAN = "campsverso.cmd.office.project.plan.v1"
+PLAN_FUNCTION = "planejar"
 ACTOR = "system/codehost"
 
 # O texto de cada arquivo mudado sobre a base, a partir do patch: o git, na raiz de composição.
@@ -64,6 +66,13 @@ type PatchFiles = Callable[[str, str], Awaitable[Mapping[str, str | None]]]
 type PatchReview = Callable[[str], Sequence[str]]
 # O revisor de outra família: a revisão de uma entrega, ou None quando todos os modelos falham.
 type ReviewFn = Callable[[ReviewInput], Awaitable[Review | None]]
+# O texto do `plano.yaml` lido como dado (o YAML, na raiz de composição); um erro vira `ValueError`.
+type PlanParse = Callable[[str], object]
+
+
+def plan_path(project_id: str) -> str:
+    """O arquivo do plano de um projeto (o M35, ADR-0106): `projeto-x` vira `docs/projetos/x`."""
+    return f"docs/projetos/{project_id.removeprefix('projeto-')}/plano.yaml"
 
 
 @dataclass
@@ -84,6 +93,10 @@ class Ticket:
     description: str
     acceptance: str
     model: str | None = None  # o modelo das mãos que a prancheta ou a devolução escolheram
+    # O projeto e a função do pedido (o M35, ADR-0106): o pedido `planejar` de um projeto entrega
+    # o `plano.yaml`, que o publicador manda ao quadro.
+    project: str | None = None
+    function: str | None = None
 
 
 def branch_of(number: int, prefix: str = "dev/", dev: str | None = None) -> str:
@@ -112,6 +125,7 @@ class CodeHostService:
         branch_by_dev: bool = False,
         dev_models: Mapping[str, str] | None = None,
         dev_names: Mapping[str, str] | None = None,
+        plan_parse: PlanParse | None = None,
     ) -> None:
         self._worldid = worldid
         self._bus = bus
@@ -133,6 +147,7 @@ class CodeHostService:
         # O nome de cada dev no título do PR e no autor do commit (3/dez): todos os PRs saem do
         # mesmo App, e o título é o que a lista do GitHub e o celular mostram.
         self._dev_names = dict(dev_names or {})
+        self._plan_parse = plan_parse
         self._key = f"{worldid}/codehost.json"
         self.tickets: dict[str, Ticket] = {}
         self.open: dict[str, OpenPullRequest] = {}
@@ -149,6 +164,9 @@ class CodeHostService:
         self.closing: dict[str, dict[str, Any]] = {}
         # As mãos de cada pedido (ADR-0100, decisão 6): vão no corpo do PR e no pedido ao revisor.
         self.hands: dict[str, dict[str, Hand]] = {}
+        # O patch de cada plano que já foi ao quadro (o M35): a mesma entrega não vai duas vezes,
+        # nem quando o GitHub falha e a volta do vigia publica de novo.
+        self.plans: dict[str, str] = {}
         self._cartridge = ""
         self._load()
         self._consumer: Consumer | None = None
@@ -171,6 +189,7 @@ class CodeHostService:
         self.pending = dict(saved.get("pending") or {})
         self.closing = dict(saved.get("closing") or {})
         self.hands = dict(saved.get("hands") or {})
+        self.plans = dict(saved.get("plans") or {})
         self._cartridge = saved["cartridge"]
 
     def _save(self) -> None:
@@ -183,6 +202,7 @@ class CodeHostService:
             "pending": self.pending,
             "closing": self.closing,
             "hands": self.hands,
+            "plans": self.plans,
             "cartridge": self._cartridge,
         }
         self._state.put(self._key, json.dumps(saved, ensure_ascii=False).encode())
@@ -238,6 +258,8 @@ class CodeHostService:
                 str(data.get("description") or ""),
                 str(data.get("acceptance") or ""),
                 str(data["model"]) if data.get("model") else None,
+                str(data["project"]) if data.get("project") else None,
+                str(data["function"]) if data.get("function") else None,
             )
         elif kind == RETURNED and data.get("model") and ticket_id in self.tickets:
             self.tickets[ticket_id] = replace(self.tickets[ticket_id], model=str(data["model"]))
@@ -290,6 +312,8 @@ class CodeHostService:
         known = self.open.get(ticket_id)
         try:
             files = await self._files(str(patch["base"]), text)
+            if ticket.project is not None and ticket.function == PLAN_FUNCTION:
+                await self._plan(ticket_id, ticket, str(patch["ref"]), files, cause)
             # Sem PR aberto, o pedido começa do `main`: um ramo velho com o mesmo nome (o do
             # primeiro PR de todos, fechado) não pode ser o pai, ou o PR mostra o que não é do dev.
             head = await self._host.publish_branch(
@@ -329,6 +353,35 @@ class CodeHostService:
         opened = {"url": pull.url, "branch": pull.branch, "head": pull.head}
         await self._report(ticket_id, pull.number, "opened", opened, cause)
         self._queue_review(ticket_id, pull.number, pull.head, str(patch["ref"]), by)
+
+    async def _plan(
+        self,
+        ticket_id: str,
+        ticket: Ticket,
+        ref: str,
+        files: Mapping[str, str | None],
+        cause: Envelope,
+    ) -> None:
+        """O pedido do plano entregue (o M35, ADR-0106): o `plano.yaml` da entrega vai ao quadro,
+        e o gerente o aprova lá. Sem o arquivo, ou com um que não se lê, o plano não vai, e o
+        aviso fica no diário do serviço; o kernel recusa o plano que não confere (`bad_plan`)."""
+        if self.plans.get(ticket_id) == ref:
+            return
+        path = plan_path(str(ticket.project))
+        text = files.get(path)
+        if text is None or self._plan_parse is None:
+            self._telemetry.warning("codehost.plan_missing", ticket_id=ticket_id, path=path)
+            return
+        try:
+            plan = self._plan_parse(text)
+        except ValueError as error:
+            self._telemetry.warning(
+                "codehost.plan_unreadable", ticket_id=ticket_id, path=path, error=str(error)
+            )
+            return
+        self.plans[ticket_id] = ref
+        await self._command(PLAN, {"ticket_id": ticket_id, "plan": plan}, cause)
+        self._telemetry.info("codehost.plan", ticket_id=ticket_id, number=ticket.number)
 
     def _has_forbidden(self, text: str) -> bool:
         lowered = text.lower()
@@ -540,12 +593,18 @@ class CodeHostService:
         if self.sent.get(ticket_id) == mark:
             return 0  # o mesmo relato, de novo: o kernel já o tem, ou já o recusou
         self.sent[ticket_id] = mark
-        info = CONTRACT_TYPES[REPORT]
+        await self._command(REPORT, data, cause)
+        self._telemetry.info("codehost.report", **{k: v for k, v in data.items() if k != "url"})
+        return 1
+
+    async def _command(self, kind: str, data: Mapping[str, Any], cause: Envelope | None) -> None:
+        """Um comando ao kernel, como qualquer controlador (princípio 2)."""
+        info = CONTRACT_TYPES[kind]
         envelope: dict[str, Any] = {
             "specversion": "1.0",
             "id": self._ids.new_id(),
             "source": f"/codehost/{self._worldid}",
-            "type": REPORT,
+            "type": kind,
             "time": self._clock.now().isoformat(timespec="milliseconds").replace("+00:00", "Z"),
             "datacontenttype": "application/json",
             "dataschema": info.dataschema,
@@ -560,9 +619,7 @@ class CodeHostService:
         if cause is not None:
             envelope["causationid"] = cause["id"]
         self._seq += 1
-        await self._bus.publish(subject(REPORT, self._worldid), envelope)
-        self._telemetry.info("codehost.report", **{k: v for k, v in data.items() if k != "url"})
-        return 1
+        await self._bus.publish(subject(kind, self._worldid), envelope)
 
 
 def _message(number: int, title: str) -> str:

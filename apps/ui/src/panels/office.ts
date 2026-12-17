@@ -125,6 +125,10 @@ export interface TicketView {
   readonly pausing: boolean;
   /** A nota de passagem da última sessão: o próximo passo, que a próxima sessão lê. */
   readonly next: string | undefined;
+  /** O projeto do pedido, a função de quem pega e os pedidos que ele espera (o M35, ADR-0106). */
+  readonly project: string | undefined;
+  readonly function: string | undefined;
+  readonly depends: readonly number[];
 }
 
 /** Por que o pedido estacionou: a saída do dev, o máximo do pedido ou a pausa do gerente. */
@@ -247,6 +251,9 @@ export function ticketsOf(state: ObserverState): TicketView[] {
       parked: parkedOf(a),
       pausing: a.pausa_pedida === true,
       next: typeof a.nota_proximo === "string" && a.nota_proximo !== "" ? a.nota_proximo : undefined,
+      project: typeof a.projeto === "string" && a.projeto !== "" ? a.projeto : undefined,
+      function: typeof a.funcao === "string" && a.funcao !== "" ? a.funcao : undefined,
+      depends: typeof a.depende === "string" ? a.depende.split(/\s+/).filter((n) => n !== "").map(Number) : [],
     });
   }
   return found.sort((a, b) => a.number - b.number);

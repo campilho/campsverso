@@ -62,6 +62,7 @@ import { Minimap } from "./retro/minimap.ts";
 import { chipsOf, clockView, lightOf, versionLine } from "./retro/model.ts";
 import { systemOf } from "./retro/system.ts";
 import { linesOf, peopleOf, TalkLog } from "./retro/talk.ts";
+import { ProjectDialog, type ProjectContext } from "./retro/project.ts";
 import { ghostsOf } from "./retro/tickets.ts";
 import { parseTiledMap, tileAt as terrainAt, type TileGrid } from "./tiled.ts";
 import { devDesks, screenAt } from "./workshop.ts";
@@ -321,6 +322,25 @@ const clipboard = new Clipboard(
   faces,
 );
 
+// O projeto (o M35, ADR-0106): a janela do botão "Projeto". Abrir, aprovar o plano e arquivar são
+// passos do gerente no quadro, como escrever um pedido; o gateway os recusa ao jogador.
+const project = new ProjectDialog(document.body, {
+  open: (draft) => { officeStep(`Abrir o projeto "${draft.title}"`, "open_project", { ...draft }); },
+  approve: (projectId) => { officeStep("Aprovar o plano", "approve_plan", { target: projectId }); },
+  archive: (projectId, comment) => {
+    officeStep("Arquivar o projeto", "archive_project", comment === "" ? { target: projectId } : { target: projectId, comment });
+  },
+});
+
+function projectContext(state: ObserverState): ProjectContext {
+  const role = store.welcome?.person?.role;
+  return {
+    state,
+    manager: run === null && store.status === "open" && inControl(state, avatarId(), me()),
+    owner: role === undefined || role === "owner" || role === "operator",
+  };
+}
+
 function clipboardContext(state: ObserverState): ClipboardContext {
   return {
     state,
@@ -383,6 +403,11 @@ const retro = new RetroFrame(view, debug, {
   write: () => {
     if (store.state !== undefined) {
       clipboard.openNew(clipboardContext(store.state));
+    }
+  },
+  project: () => {
+    if (store.state !== undefined) {
+      project.open(projectContext(store.state));
     }
   },
   summon: (devId) => {
@@ -1372,6 +1397,9 @@ function frame(now: number): void {
       if (retro.isMounted) {
         board.render({ state, tickets: ticketsOf(state), ghosts: ghostsOf(queue.list, state, avatarId()) });
         clipboard.update(clipboardContext(state));
+        if (project.isOpen) {
+          project.update(projectContext(state));
+        }
         devScreen.update(state, shownTick);
         const lines = linesOf(talkLog, state, avatarId(), state.session?.labels ?? []);
         talkCount = lines.filter((line) => line.kind === "speech").length;
