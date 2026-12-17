@@ -1,6 +1,6 @@
 # M35 — O projeto
 
-**Rascunho de 16/dez/2026, para a aprovação do usuário.** Nada do M35 foi implementado; as decisões da §13 esperam a resposta dele.
+**Aprovado em 17/dez/2026,** com as doze decisões da §13 como recomendadas (a ADR-0106).
 
 **Em uma frase:** o escritório passa a receber um requisito de uma página e a tocá-lo como um projeto: quem planeja escreve os pedidos em ordem, cada dev pega os da função dele, cada entrega entra sozinha no ramo do projeto depois de quatro travas, o ramo sobe na homologação a cada integração, e no fim o proprietário promove com um clique.
 
