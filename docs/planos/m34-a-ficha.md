@@ -2,6 +2,8 @@
 
 **Aprovado pelo usuário em 16/dez/2026,** com as nove decisões como recomendadas (ADR-0105).
 
+*O M34 está feito (16/dez), menos o convocar, que o usuário levou ao M35: o "Como ficou" na §13.*
+
 **Em uma frase:** cada pessoa do mundo ganha uma ficha, um dado só, feito à mão: quem ela é, o trabalho, o que pode fazer, os limites e, no gerente, a alçada. O kernel faz valer as permissões da ficha para qualquer cartucho, e o gerente de mente passa a decidir sozinho duas coisas: pausar um dev em laço e convocar um dev dentro da janela.
 
 **O M34 está feito quando** (o plano macro, §1 e §5):
@@ -192,3 +194,20 @@ Cada passo é um commit com o `check-rapido` verde; os pushes ficam no fim de ca
 ## Fontes
 
 Nada de fora muda no M34: nenhuma dependência nova e nenhuma versão trocada. As fontes são as do projeto: o plano macro da v0.5 (§5 e §7), as ADRs 0072 (os traços, "a ficha" do kernel), 0073 (especializar onde o gargalo foi medido), 0098 (o gerente de mente), 0101 (decisões 4, 6 e 10), 0103 (o detector e os freios) e 0104 (os papéis das pessoas).
+
+## 13. Como ficou (16/dez, o fechamento)
+
+**O M34 está feito, menos o convocar.** O "pronto quando" do começo:
+- **as cinco fichas** são o único lugar da pessoa, e o kernel recusa com `not_permitted` o que a ficha não dá, para qualquer cartucho, com o teste de propriedade;
+- **o dev não pausa outro dev,** e **a mente do gerente pausa um dev em laço** (o roteiro `laco.py` e a fita `gerente-laco`), sem aceitar, devolver, arquivar nem escrever pedidos;
+- **as rotas da ficha** estão no gateway, com a guarda dos papéis; as instruções vêm da própria mente, como fato, e as memórias, por pergunta e resposta no NATS.
+
+**O convocar foi para o M35,** por decisão do usuário: fora do expediente, o gerente está fora da sala, e o kernel recusa a ação de um avatar ausente. A permissão já está na ficha.
+
+**O gatilho do laço** é o pedido que travou duas vezes, contando as reflexões (§3 pedia "depois da trava e da reflexão"): assim, a mente não perde o laço quando o dev reflete antes de ela olhar.
+
+**O replay** foi trocado pelo mesmo dia do escritório de teste antes e depois do M34, que deu os mesmos 11.584 fatos. Os dias do mundo 04 foram gravados por versões com as mudanças do M33 no kernel, e a diferença viria delas (a §11 e a ADR-0105).
+
+**O custo:** US$ 0,016 de API, as três fitas do gerente (a §9 previa menos de US$ 1). O Claude Code: 106 minutos ativos em 5 turnos (`make sessoes`).
+
+O resto está no "Como ficou" da ADR-0105.

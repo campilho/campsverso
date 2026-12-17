@@ -97,10 +97,10 @@ A v0.5 é **o escritório que trabalha sozinho**. A pergunta dela: o escritório
 
 São oito marcos, do M31 ao M38:
 
-1. **A base:** a revisão das dependências, a segurança que não usa modelo e a instalação pelo README, escrita para um agente instalar sozinho.
+1. **A base:** a revisão das dependências, a segurança que não usa modelo e a instalação pelo README, escrita para um agente instalar sozinho. Feita em 13/dez ([plano](docs/planos/m31-a-base.md), [ADR-0102](docs/decisoes/0102-a-base-dependencias-seguranca-e-instalacao.md)), com a prova da instalação pendente.
 2. **O escritório que não para:** o pedido que atravessa sessões, a saída de uma trava, o Mac que dorme e acorda, e o teto de gasto por projeto.
 3. **As pessoas e as portas:** o login, os papéis, a rede de casa e vários aparelhos ao mesmo tempo.
-4. **A ficha** de cada personagem.
+4. **A ficha** de cada personagem: um dado por pessoa, com o que ela pode fazer, que o kernel faz valer, e a alçada do gerente, que já pausa um dev em laço. Feita em 16/dez ([plano](docs/planos/m34-a-ficha.md), [ADR-0105](docs/decisoes/0105-a-ficha.md)).
 5. **O projeto:** o plano feito pelo escritório, o ramo do projeto, a integração sem o humano e a homologação. O `main` continua só do humano.
 6. **O FOS 9000,** o Oráculo da organização ([ADR-0094](docs/decisoes/0094-a-organizacao-o-oraculo-e-as-trocas-controladas.md)).
 7. **A reunião e a meta** dada ao gerente.
