@@ -97,7 +97,8 @@ def memory_profile() -> MemoryProfile:
 
 
 def switchboard_tools() -> list[dict[str, Any]]:
-    """As duas ferramentas do gerente de mente: responder a mão sozinho ou ligar."""
+    """As ferramentas do gerente de mente: responder a mão sozinho ou ligar, e pausar o dev em laço
+    ou deixá-lo seguir (o M34)."""
     doc = cast(Mapping[str, Any], yaml.safe_load(MANAGER_DESK.read_text(encoding="utf-8")))
     return [dict(t) for t in cast(Sequence[Mapping[str, Any]], doc["tools"])]
 

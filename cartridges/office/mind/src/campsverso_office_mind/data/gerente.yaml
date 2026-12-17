@@ -1,6 +1,7 @@
-# A mesa do gerente de mente (o M29, o passo 8; ADR-0098, o adendo de 6/dez): as duas ferramentas,
-# no formato da Messages API. A mente é chamada só com uma mão aberta que ninguém levou ao
-# telefone, e usa uma das duas, uma vez.
+# A mesa do gerente de mente (o M29, o passo 8; ADR-0098, o adendo de 6/dez): as ferramentas, no
+# formato da Messages API. A mente é chamada com uma mão aberta que ninguém levou ao telefone, e
+# usa responder_mao ou ligar; ou com um dev em laço (o M34, ADR-0105), e usa pausar ou
+# deixar_seguir. As quatro vão em toda chamada, para o começo do pedido ser o mesmo (o cache).
 tools:
   - name: responder_mao
     description: >-
@@ -19,6 +20,22 @@ tools:
     description: >-
       Leva a mão ao telefone do usuário. A pergunta vai como o dev a escreveu, com as opções e o
       plano dele: você não escreve nada.
+    input_schema:
+      type: object
+      properties: {}
+  - name: pausar
+    description: >-
+      Pausa o pedido do dev em laço, pelo botão "Pausar a sessão": a sessão aberta termina, e o
+      pedido vai para "Travado", onde o usuário o vê com o motivo e o solta ou arquiva.
+    input_schema:
+      type: object
+      properties:
+        motivo: { type: string, maxLength: 300, description: "Por que pausar, em uma frase, para o registro." }
+      required: [motivo]
+  - name: deixar_seguir
+    description: >-
+      Deixa o dev seguir pelo caminho que ele escolheu na reflexão. Se ele travar de novo, você
+      olha outra vez; no máximo de reflexões, o escritório estaciona o pedido sozinho.
     input_schema:
       type: object
       properties: {}

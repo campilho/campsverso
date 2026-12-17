@@ -107,6 +107,10 @@ def _configured(controller: Controller, extra: Mapping[str, Any] | None) -> Cont
     return cast(Controller, dataclasses.replace(found, config={**found.config, **extra}))
 
 
+def _wrapped(controller: Controller, wrap: Callable[[Controller], Controller] | None) -> Controller:
+    return controller if wrap is None else wrap(controller)
+
+
 def _helper(script: str, avatar: str, extra: Mapping[str, Any] | None) -> Controller:
     """O script de um ajudante, com as chaves de `extra` por cima da configuração dele."""
     return _configured(load_controller(script, avatar), extra)
@@ -148,6 +152,7 @@ class Pipeline:
         devs: Sequence[str] | None = None,
         dev_config: Mapping[str, Any] | None = None,
         manager_port: ModelPort | None = None,
+        dev_wrap: Callable[[Controller], Controller] | None = None,
     ) -> None:
         """`memory=True` dá à mente um caderno SQLite em memória (ADR-0060); `False` é o M10;
         uma porta pronta (um arquivo) serve ao teste de reinício. `cartridge` escolhe o mundo
@@ -165,7 +170,8 @@ class Pipeline:
         escritório vivo (a comparação das mãos). `dev_config` troca chaves da configuração do
         dev-script de todos os devs (o dev que pergunta de novo, do teste do laço do M29). Com
         `manager_port`, o gerente é a mente do gerente (o M29, o passo 8), padrão dele no mundo,
-        com o script do gerente como rotina e o modelo nessa porta; o relógio é o contínuo."""
+        com o script do gerente como rotina e o modelo nessa porta; o relógio é o contínuo.
+        `dev_wrap` embrulha o script de cada dev (o dev em laço, da cena do gerente do M34)."""
         worldid, default_script, default_mind, avatar = WORLDS[cartridge]
         script = script or default_script
         self.worldid, self.cartridge = worldid, cartridge
@@ -228,6 +234,8 @@ class Pipeline:
             farmer = load_controller(script)
             if office:
                 farmer = _configured(farmer, dev_config)
+                if dev_wrap is not None:
+                    farmer = dev_wrap(farmer)
             if script_config:
                 configured = getattr(farmer, "configured", None)
                 if configured is None:
@@ -368,7 +376,9 @@ class Pipeline:
             ControllerRunner(
                 worldid,
                 dev,
-                _configured(load_controller(world_file.script, dev), dev_config),
+                _wrapped(
+                    _configured(load_controller(world_file.script, dev), dev_config), dev_wrap
+                ),
                 self.bus,
                 self.ids,
                 self.clock,

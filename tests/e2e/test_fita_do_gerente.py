@@ -12,6 +12,12 @@ A prova das três mãos foi gravada em 6/dez com `CENA=gerente-prova` (3 chamada
 que o pedido responde, a que só o humano sabe e a de um pedido que se contradiz (um arquivo só no
 que fazer, um por semana no aceite). O modelo respondeu a primeira e ligou nas outras duas; na
 terceira, apontou a contradição antes de ligar.
+
+As duas foram gravadas de novo em 16/dez (o M34, ADR-0105), com as ferramentas do laço na mesa, e
+o modelo fez o mesmo. A cena do laço (`CENA=gerente-laco`, 1 chamada, US$ 0,0067): o Tiago fecha
+cada sessão com a mesma falha e reflete por um caminho que repete o anterior; o modelo pausou,
+dizendo que o caminho novo repete o que já falhou, e o pedido foi para "Travado" pela pausa antes
+do máximo de reflexões. O total das três gravações foi US$ 0,016.
 """
 
 from campsverso_adapters import RecordingModel
@@ -19,6 +25,7 @@ from campsverso_testkit.fita import FIXTURES, run_manager
 
 TAPE = FIXTURES / "gerente.jsonl"
 PROOF = FIXTURES / "gerente-prova.jsonl"
+LOOP = FIXTURES / "gerente-laco.jsonl"
 
 
 async def test_a_mente_do_gerente_responde_pelo_pedido_reproduz_da_fita() -> None:
@@ -38,3 +45,13 @@ async def test_a_prova_das_tres_maos_reproduz_da_fita() -> None:
     # O pedido responde, só o humano sabe, o pedido se contradiz: uma resposta e duas ligações.
     assert summary["hands"] == ["respondeu", "ligou", "ligou"]
     assert list(summary["answers"]) == ["1"]
+
+
+async def test_a_mente_do_gerente_pausa_o_dev_em_laco_reproduz_da_fita() -> None:
+    """O critério do M34 (ADR-0105): a mente do gerente pausa um dev em laço, pela ficha."""
+    summary = await run_manager(RecordingModel(None, LOOP, "replay"), "gerente-laco")
+    assert (summary["calls"], summary["replayed"], summary["charged"]) == (1, 1, 0)
+    assert summary["failed"] == 0
+    assert summary["hands"] == []
+    assert summary["paused"] == [1]
+    assert summary["parked"] == {"1": "pausa"}

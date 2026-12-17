@@ -20,8 +20,16 @@ pergunta tirada do fato, como o dev a escreveu: o modelo no meio não muda a per
   ligação. A mão olhada e não respondida vai ao telefone pela mente, também de novo se a ligação
   não subiu.
 
-Ela não tem as ações de decidir (aceitar, devolver, arquivar, escrever pedido, convocar), não fala
-na sala e não lê o recado do usuário: o recado é `observer`, e nenhuma mente o vê (o princípio 5).
+**O dev em laço** (o M34, ADR-0105): um pedido em "fazendo" que travou de novo depois de uma
+reflexão (`LOOP_STUCK` travas, contando as reflexões feitas e a trava aberta) vai ao modelo, uma vez
+a cada trava nova. Ele pausa (`pausar`, a mesma ação do "Pausar a sessão" da tela, que a ficha dá à
+mente) ou deixa o dev seguir (`deixar_seguir`). Decidida a pausa, a mente vai ao quadro e a pede,
+mesmo que o dev já tenha refletido de novo: o pedido vai para "Travado" quando a sessão fechar. A
+falha do modelo deixa o dev seguir: o kernel estaciona sozinho no máximo de reflexões.
+
+Ela não tem as ações de decidir (aceitar, devolver, arquivar, escrever pedido, convocar): a ficha
+não as dá ao controlador `llm`, e o kernel recusa. Não fala na sala e não lê o recado do usuário: o
+recado é `observer`, e nenhuma mente o vê (o princípio 5).
 """
 
 import time
@@ -34,10 +42,13 @@ from campsverso_mind import Mind
 from campsverso_ports import Effort, ModelCallError, ModelPort, ModelRequest, Telemetry
 from campsverso_world_view import apply_delta
 
-HAND, TICKET = "hand", "ticket"
+HAND, TICKET, BOARD = "hand", "ticket", "board"
 OPEN = "aberta"
-ARCHIVED = "arquivado"
+ARCHIVED, DOING = "arquivado", "fazendo"
 ANSWER, CALL = "responder_mao", "ligar"
+PAUSE, LEAVE = "pausar", "deixar_seguir"
+LOOP_STUCK = 2  # as travas de um pedido a partir das quais o gerente olha o laço
+PAUSE_STEPS = 20  # as propostas (ir ao quadro e pausar) antes de desistir de uma pausa
 BOARD_MAX = 12  # os pedidos do quadro que vão ao modelo, além do da mão: os mais novos
 QUOTE_MIN = 8  # o trecho mais curto que vale como citação, sem as aspas
 TEXT_MAX = 1000  # o limite do texto da resposta no cartucho (`ticket.comment_max`)
@@ -130,6 +141,55 @@ def _name(view: Mapping[str, Any], avatar_id: str) -> str:
     return str((found or {}).get("display_name") or avatar_id)
 
 
+def stuck_times(ticket: Mapping[str, Any]) -> int:
+    """Quantas vezes o pedido travou: as reflexões feitas, mais a trava aberta."""
+    a = _attrs(ticket)
+    reflections = a.get("reflexoes")
+    done = reflections if isinstance(reflections, int) and not isinstance(reflections, bool) else 0
+    return done + (1 if a.get("trava") else 0)
+
+
+def loops(view: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """Os pedidos em "fazendo" que travaram de novo depois de uma reflexão, sem a pausa pedida, do
+    mais antigo ao mais novo."""
+    found = [
+        e
+        for e in _entities(view)
+        if e.get("kind") == TICKET
+        and _attrs(e).get("estado") == DOING
+        and not _attrs(e).get("pausa_pedida")
+        and stuck_times(e) >= LOOP_STUCK
+    ]
+    return sorted(found, key=lambda e: int(_attrs(e).get("numero") or 0))
+
+
+# O que o modelo lê do laço, além do pedido: os números e as notas que a reflexão deixou.
+LOOP_FIELDS = (
+    ("sessoes", "Sessões abertas"),
+    ("reflexoes", "Reflexões feitas"),
+    ("outros_jeitos", "Outros jeitos tentados"),
+    ("trava", "A trava agora"),
+    ("nota_tentado", "O que ele disse que tentou"),
+    ("nota_proximo", "O caminho que ele escolheu agora"),
+)
+
+
+def loop_text(ticket: Mapping[str, Any], dev: str) -> str:
+    a = _attrs(ticket)
+    lines = [
+        f"{dev} travou {stuck_times(ticket)} vezes no pedido {a.get('numero')}, "
+        "e a reflexão não resolveu."
+    ]
+    lines += [f"{label}: {a.get(name)}" for name, label in LOOP_FIELDS if a.get(name)]
+    return "\n".join(lines)
+
+
+def _near(a: Mapping[str, Any] | None, b: Mapping[str, Any] | None) -> bool:
+    if a is None or b is None:
+        return False
+    return max(abs(int(a["x"]) - int(b["x"])), abs(int(a["y"]) - int(b["y"]))) <= 1
+
+
 def phone(hand: Mapping[str, Any]) -> dict[str, Any]:
     number = _attrs(hand).get("pedido_numero")
     return {
@@ -178,6 +238,11 @@ class ManagerMind:
         self.answered = 0  # as mãos que a mente respondeu sozinha
         self.called = 0  # as que ela levou ao telefone depois de olhar
         self.gave_up = False  # a mente nunca desiste: sem o modelo, a rotina liga
+        # O laço (o M34): as travas já olhadas, por (pedido, vezes), e a pausa decidida em curso.
+        self._looked: set[tuple[str, int]] = set()
+        self._pausing: str | None = None
+        self._pause_steps = 0
+        self.paused = 0  # os pedidos que a mente decidiu pausar
         # O orçamento (ADR-0080, decisão 15) e o freio do telefone, como na mente do dev.
         self.off = False
         self._exceeded: set[str] = set()
@@ -236,8 +301,11 @@ class ManagerMind:
         still = {str(h["entity_id"]) for h in waiting}
         self._answers = {k: v for k, v in self._answers.items() if k in still}
         self._update_off()
-        if self.off or not waiting:
+        if self.off:
             return dict(self._script.decide(view))
+        if not waiting:
+            pause = await self._loop(view)
+            return dict(self._script.decide(view)) if pause is None else pause
         hand = waiting[0]
         hand_id = str(hand["entity_id"])
         if hand_id in self._answers:  # a resposta decidida não subiu: de novo, ou a ligação
@@ -329,6 +397,77 @@ class ManagerMind:
             "params": params,
             "intent": f"responder a mão do pedido {_attrs(hand).get('pedido_numero')} pelo quadro",
         }
+
+    # ------------------------------------------------------------- o laço
+
+    async def _loop(self, view: Mapping[str, Any]) -> dict[str, Any] | None:
+        """A pausa decidida em curso, ou o próximo laço que o modelo ainda não olhou nesta trava."""
+        if self._pausing is not None:
+            found = next((e for e in _entities(view) if e.get("entity_id") == self._pausing), None)
+            a = _attrs(found or {})
+            if found is None or a.get("estado") != DOING or a.get("pausa_pedida"):
+                self._pausing = None  # pedida, ou o pedido saiu de "fazendo": acabou
+            elif self._pause_steps >= PAUSE_STEPS:
+                self._warn("mind.pause_gave_up", ticket=self._pausing)
+                self._pausing = None
+            else:
+                return self._pause_step(view, found)
+        for ticket in loops(view):
+            key = (str(ticket["entity_id"]), stuck_times(ticket))
+            if key in self._looked:
+                continue
+            self._looked.add(key)
+            if await self._consider_loop(view, ticket):
+                self._pausing, self._pause_steps = key[0], 0
+                return self._pause_step(view, ticket)
+        return None
+
+    def _pause_step(self, view: Mapping[str, Any], ticket: Mapping[str, Any]) -> dict[str, Any]:
+        """Ir ao quadro, e lá pedir a pausa."""
+        self._pause_steps += 1
+        number = _attrs(ticket).get("numero")
+        board = next((e for e in _entities(view) if e.get("kind") == BOARD), None)
+        here = cast(Mapping[str, Any], view.get("self") or {}).get("position")
+        if board is not None and not _near(here, board.get("position")):
+            return {
+                "action": "move",
+                "params": {"near": str(board["entity_id"])},
+                "intent": f"ir ao quadro pausar o pedido {number}",
+            }
+        return {
+            "action": "pause_ticket",
+            "params": {"target": str(ticket["entity_id"])},
+            "intent": f"pausar o pedido {number}: o dev está em laço",
+        }
+
+    async def _consider_loop(self, view: Mapping[str, Any], ticket: Mapping[str, Any]) -> bool:
+        """O modelo olha o laço uma vez nesta trava: pausar, ou deixar o dev seguir."""
+        dev = _name(view, str(_attrs(ticket).get("dono")))
+        parts = [loop_text(ticket, dev), "O pedido:\n" + ticket_text(ticket)]
+        request = ModelRequest(
+            model=self._model,
+            messages=[{"role": "user", "content": [{"type": "text", "text": "\n\n".join(parts)}]}],
+            system=[{"type": "text", "text": self._system, "cache_control": {"type": "ephemeral"}}],
+            tools=self._tools,
+            max_tokens=self._max_tokens,
+            effort=self._effort,
+            purpose="switchboard",
+            avatar_id=self._avatar,
+        )
+        ticket_id = str(ticket["entity_id"])
+        try:
+            response = await self._port.complete(request)
+        except ModelCallError as error:
+            self._warn("mind.loop_failed", kind=error.kind, ticket=ticket_id)
+            return False
+        use = next((u for u in response.tool_uses() if u.get("name") in (PAUSE, LEAVE)), None)
+        said = cast(Mapping[str, Any], (use or {}).get("input") or {})
+        if use is None or use.get("name") == LEAVE:
+            self._info("mind.loop_left", ticket=ticket_id, tool=bool(use))
+            return False
+        self.paused += 1
+        self._info("mind.loop_paused", ticket=ticket_id, why=str(said.get("motivo") or "")[:300])
+        return True
 
     def _call(self, hand: Mapping[str, Any], why: str) -> dict[str, Any]:
         self.called += 1

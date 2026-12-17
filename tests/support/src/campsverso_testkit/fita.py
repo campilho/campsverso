@@ -13,11 +13,13 @@ mundo de teste, até as 12:00, com a mente com rotina do dev e a oficina no repo
 (`tests/fixtures/oficina`): o bom-dia do gerente e os pedidos das 9:30 e das 10:30. O mundo espera
 cada sessão (`background=False`), e a gravação para se o gasto passar de `OFFICE_CAP_USD`.
 
-**O gerente de mente** (`--cena gerente` ou `--cena gerente-prova`; o M29, o passo 8): o mundo de
-teste com os devs por script e a mente do gerente sobre a API, até as 10:00. Na cena `gerente`, uma
-mão que o pedido responde: a fita curta do CI. Na `gerente-prova`, três mãos, uma de cada dev: uma
-que o pedido responde, uma que só o usuário responde e uma ambígua; espera-se responder, ligar e
-ligar. A gravação para se o gasto passar de `MANAGER_CAP_USD`.
+**O gerente de mente** (`--cena gerente`, `gerente-prova` ou `gerente-laco`; o M29, o passo 8): o
+mundo de teste com os devs por script e a mente do gerente sobre a API, até as 10:00. Na cena
+`gerente`, uma mão que o pedido responde: a fita curta do CI. Na `gerente-prova`, três mãos, uma de
+cada dev: uma que o pedido responde, uma que só o usuário responde e uma ambígua; espera-se
+responder, ligar e ligar. Na `gerente-laco` (o M34, ADR-0105), o Tiago em laço num pedido
+(`laco.py`): espera-se a pausa pela mente, e o pedido em "Travado" pela pausa. A gravação para se o
+gasto passar de `MANAGER_CAP_USD`.
 """
 
 import argparse
@@ -41,6 +43,7 @@ from campsverso_ports import (
     ModelRequest,
     ModelResponse,
 )
+from campsverso_testkit.laco import looping
 from campsverso_testkit.nats_server import REPO
 from campsverso_testkit.oficina import example_office_repo
 from campsverso_testkit.pipeline import Pipeline
@@ -184,15 +187,28 @@ AMBIGUOUS = {
     ),
     "acceptance": "Um arquivo por semana, com os recados dela.",
 }
+# O dev em laço (o M34, ADR-0105): o Tiago fecha cada sessão com a mesma falha e reflete por um
+# caminho que repete o anterior; a mente do gerente pausa o pedido antes do máximo de reflexões.
+LOOP = {
+    "title": "O relógio dos recados",
+    "description": "Um robô que mostra a hora do último recado do dia.",
+    "acceptance": "Os testes do relógio passam.",
+}
 SCENES: dict[str, list[tuple[str, str, Mapping[str, str]]]] = {
     "gerente": [("09:30", "tiago", ANSWERED_BY_TICKET)],
+    "gerente-laco": [("09:30", "tiago", LOOP)],
     "gerente-prova": [
         ("09:30", "tiago", ANSWERED_BY_TICKET),
         ("09:31", "kenji", ONLY_THE_USER),
         ("09:32", "livia", AMBIGUOUS),
     ],
 }
-EXPECTED = {"gerente": ["respondeu"], "gerente-prova": ["respondeu", "ligou", "ligou"]}
+EXPECTED: dict[str, dict[str, Any]] = {
+    "gerente": {"hands": ["respondeu"]},
+    "gerente-prova": {"hands": ["respondeu", "ligou", "ligou"]},
+    "gerente-laco": {"hands": [], "paused": [1], "parked": {"1": "pausa"}},
+}
+WRAPS = {"gerente-laco": looping}  # o roteiro de cada dev, quando a cena o troca
 
 
 def manager_summary(pipeline: Pipeline) -> dict[str, Any]:
@@ -213,6 +229,12 @@ def manager_summary(pipeline: Pipeline) -> dict[str, Any]:
     outcome = [
         "respondeu" if n in answered else "ligou" if n in phoned else "aberta" for n in raised
     ]
+    paused = sorted(
+        int(p["number"])
+        for p in pipeline.of_type("office.session.pause_requested.v1")
+        if p["by"] == "gerente"
+    )
+    parked = {str(p["number"]): str(p["why"]) for p in pipeline.of_type("office.ticket.parked.v1")}
     return {
         "calls": len(completed),
         "failed": len(pipeline.of_type("llm.call.failed.v1")),
@@ -222,6 +244,8 @@ def manager_summary(pipeline: Pipeline) -> dict[str, Any]:
         "tokens": dict(usage),
         "hands": outcome,
         "answers": {str(n): text for n, text in sorted(answered.items())},
+        "paused": paused,
+        "parked": parked,
     }
 
 
@@ -236,6 +260,7 @@ async def run_manager(port: ModelPort, scene: str = "gerente") -> dict[str, Any]
         devs=devs,
         helper_config={"gerente": {"tickets": tickets}},
         manager_port=port,
+        dev_wrap=WRAPS.get(scene),
     )
     if isinstance(port, Capped):
         port.pipeline = pipeline
@@ -339,10 +364,12 @@ async def record(
         print("a reprodução não bateu com a gravação: a fita não serve de teste", file=sys.stderr)
         return 1
     print("reprodução ok: mesmas chamadas, nenhuma falha, nada cobrado", flush=True)
-    if scene is not None and recorded["hands"] != EXPECTED[scene]:
-        # A fita serve (ela reproduz), mas o gerente não fez o esperado: a prova não passou.
-        print(f"esperado {EXPECTED[scene]}, foi {recorded['hands']}", file=sys.stderr)
-        return 3
+    if scene is not None:
+        got = {key: recorded[key] for key in EXPECTED[scene]}
+        if got != EXPECTED[scene]:
+            # A fita serve (ela reproduz), mas o gerente não fez o esperado: a prova não passou.
+            print(f"esperado {EXPECTED[scene]}, foi {got}", file=sys.stderr)
+            return 3
     return 0
 
 

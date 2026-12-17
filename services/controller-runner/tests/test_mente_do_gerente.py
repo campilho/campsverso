@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from campsverso_adapters import MemoryTelemetry
-from campsverso_controller_runner.manager_mind import ManagerMind, quoted
+from campsverso_controller_runner.manager_mind import ManagerMind, loops, quoted, stuck_times
 from campsverso_controller_runner.runner import load_controller, load_mind
 from campsverso_ports import (
     ModelCallError,
@@ -128,7 +128,12 @@ def _mind(port: Scripted) -> tuple[ManagerMind, MemoryTelemetry]:
 
 def test_a_mente_do_gerente_tem_so_a_mesa() -> None:
     mind = load_mind("gerente_escritorio")
-    assert [t["name"] for t in mind.switchboard] == ["responder_mao", "ligar"]
+    assert [t["name"] for t in mind.switchboard] == [
+        "responder_mao",
+        "ligar",
+        "pausar",
+        "deixar_seguir",
+    ]
     assert "Camps" in mind.card
     assert mind.workshop == ()
     assert mind.tools == ()
@@ -155,7 +160,12 @@ async def test_o_pedido_diz_e_a_mente_responde_pelo_botao_citando() -> None:
         "low",
         "switchboard",
     )
-    assert [t["name"] for t in request.tools] == ["responder_mao", "ligar"]
+    assert [t["name"] for t in request.tools] == [
+        "responder_mao",
+        "ligar",
+        "pausar",
+        "deixar_seguir",
+    ]
     system = request.system
     assert isinstance(system, list)
     assert "Camps" in str(system[0]["text"])
@@ -290,3 +300,92 @@ def test_a_citacao_ignora_espacos_maiusculas_e_aspas() -> None:
     assert quoted(ticket, "“um arquivo por dia”")
     assert quoted(ticket, "Os testes passam.")  # o aceite também vale
     assert not quoted(ticket, "um arquivo por mês")
+
+
+# ------------------------------------------------------------------ o laço (o M34, ADR-0105)
+
+BOARD = {"entity_id": "quadro", "kind": "board", "position": {"x": 16, "y": 3}}
+
+
+def _stuck(
+    reflections: int, stuck: str | None = "sem_mudanca", **attributes: Any
+) -> dict[str, Any]:
+    ticket = _ticket(3, "O robô dos recados.")
+    ticket["attributes"] |= {
+        "reflexoes": reflections,
+        "trava": stuck,
+        "sessoes": reflections + 1,
+        "nota_tentado": "Rodei os testes de novo.",
+        "nota_proximo": "Rodar os testes mais uma vez.",
+        **attributes,
+    }
+    return ticket
+
+
+def test_o_laco_e_a_trava_depois_de_uma_reflexao() -> None:
+    first = _stuck(0)  # a primeira trava: o dev reflete antes
+    again = _stuck(1)  # travou de novo depois de refletir
+    reflected = _stuck(2, None)  # refletiu de novo: a trava não está aberta, mas foram duas
+    paused = _stuck(2, pausa_pedida=True)
+    done = _stuck(2, estado="travado")
+    assert [stuck_times(t) for t in (first, again, reflected)] == [1, 2, 2]
+    view = {"entities": [first, again, reflected, paused, done]}
+    assert loops(view) == [again, reflected]
+
+
+async def test_o_dev_em_laco_vai_ao_modelo_uma_vez_por_trava_e_a_mente_pausa_no_quadro() -> None:
+    port = Scripted(_use("pausar", motivo="O caminho novo repete o que falhou."))
+    mind, telemetry = _mind(port)
+    far = _delivery(_stuck(1), BOARD)
+    far["view"]["self"]["position"] = {"x": 10, "y": 8}
+    proposal = await mind.decide(far)
+    assert proposal == {
+        "action": "move",
+        "params": {"near": "quadro"},
+        "intent": "ir ao quadro pausar o pedido 3",
+    }
+    (request,) = port.requests
+    assert [t["name"] for t in request.tools][2:] == ["pausar", "deixar_seguir"]
+    asked = str(request.messages[0]["content"][0]["text"])
+    assert "Kenji travou 2 vezes no pedido 3, e a reflexão não resolveu." in asked
+    assert "O caminho que ele escolheu agora: Rodar os testes mais uma vez." in asked
+    assert "O que fazer: O robô dos recados." in asked
+    # Perto do quadro, a pausa; o dev já refletiu de novo, e a decisão continua.
+    proposal = await mind.decide(_delivery(_stuck(2, None), BOARD))
+    assert proposal == {
+        "action": "pause_ticket",
+        "params": {"target": "pedido-003"},
+        "intent": "pausar o pedido 3: o dev está em laço",
+    }
+    # A pausa pedida acaba a decisão, e a mesma trava não volta ao modelo.
+    proposal = await mind.decide(_delivery(_stuck(2, None, pausa_pedida=True), BOARD))
+    assert proposal is not None
+    assert proposal["action"] != "pause_ticket"
+    assert len(port.requests) == 1
+    assert mind.paused == 1
+    assert [e for e in telemetry.events() if e.startswith("mind.loop")] == ["mind.loop_paused"]
+
+
+async def test_deixar_seguir_e_a_falha_nao_pausam_e_a_trava_nova_volta_ao_modelo() -> None:
+    port = Scripted(_use("deixar_seguir"), ModelCallError("timeout", "lento"), _use("ligar"))
+    mind, _ = _mind(port)
+    for reflections in (
+        1,
+        1,
+        2,
+        3,
+    ):  # a mesma trava (1) não volta; a 2 falha; a 3 erra a ferramenta
+        proposal = await mind.decide(_delivery(_stuck(reflections), BOARD))
+        assert proposal is not None
+        assert proposal["action"] not in ("pause_ticket", "move")
+    assert len(port.requests) == 3
+    assert mind.paused == 0
+
+
+async def test_a_mao_aberta_vem_antes_do_laco() -> None:
+    port = Scripted(_use("ligar"))
+    mind, _ = _mind(port)
+    proposal = await mind.decide(_delivery(_hand(), _stuck(1), BOARD))
+    assert proposal is not None
+    assert proposal["action"] == "phone_hand"
+    assert len(port.requests) == 1
