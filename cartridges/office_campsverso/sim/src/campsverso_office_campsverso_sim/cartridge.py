@@ -213,6 +213,9 @@ class OfficeCampsversoCartridge:
             if ficha.on_call is not None:  # o acordo de convocação próprio (a parte 5 do M25)
                 agreement = ficha.on_call.model_dump(mode="json", exclude_none=True)
                 world.merge_data("office", {"agreements": {avatar_id: agreement}})
+            functions = [f.root for f in ficha.functions or ()]
+            if functions:  # as funções na equipe (o M35): a fila do pedido de projeto
+                world.merge_data("office", {"functions": {avatar_id: functions}})
             limits = limits_of(ficha)
             if limits:  # as cotas e os freios próprios (o M34): o resto é o padrão do gênero
                 world.merge_data("office", {"limits": {avatar_id: limits}})
@@ -230,7 +233,11 @@ class OfficeCampsversoCartridge:
                     avatar_id,
                     "avatar",
                     display_name=ficha.name,
-                    attributes={"papel": ficha.role, **article},
+                    attributes={
+                        "papel": ficha.role,
+                        **article,
+                        **({"funcoes": " ".join(functions)} if functions else {}),
+                    },
                 )
             )
             world.add_avatar(

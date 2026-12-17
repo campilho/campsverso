@@ -70,6 +70,35 @@
     "group": {
       "$ref": "contracts://common/defs.v1#/$defs/entity_id",
       "description": "Para todos (ADR-0093, decisão 8): o gerente escreveu uma vez, e o kernel criou uma ficha por dev, com o mesmo texto, cada uma com o `assignee` do dev e este mesmo grupo. Sem o campo, a ficha é só dela."
+    },
+    "project": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O projeto do pedido (o M35, ADR-0106): o pedido do plano e os que nasceram dele. Sem o campo, o pedido é solto, como antes."
+    },
+    "function": {
+      "$ref": "contracts://common/defs.v1#/$defs/token",
+      "description": "Quem pega (o M35): só um dev com esta função na ficha. Sem o campo, qualquer dev."
+    },
+    "depends": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 30,
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "description": "Os números dos pedidos que precisam estar aceitos antes de alguém pegar este (o M35)."
+    },
+    "clearance": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.][A-Za-z0-9_./*-]*$",
+        "maxLength": 200
+      },
+      "description": "Os caminhos da segunda classe da constituição que o plano aprovado deixou o pedido tocar (o M35)."
     }
   }
 }

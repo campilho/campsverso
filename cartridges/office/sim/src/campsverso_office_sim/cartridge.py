@@ -20,6 +20,7 @@ from campsverso_office_sim import config
 from campsverso_office_sim.actions import ALL_ACTIONS
 from campsverso_office_sim.commands import COMMANDS
 from campsverso_office_sim.hands import HAND_ACTIONS, HAND_SYSTEM
+from campsverso_office_sim.projects import PROJECT_ACTIONS, PROJECT_COMMANDS
 from campsverso_office_sim.sessions import SESSION_ACTIONS
 from campsverso_office_sim.stuck import STUCK_ACTIONS, STUCK_COMMANDS
 from campsverso_office_sim.systems import build_systems
@@ -62,6 +63,8 @@ def _kinds() -> tuple[KindDef, ...]:
         KindDef(config.FLIPCHART, blocking=True),
         KindDef(config.LAMP_TABLE, blocking=True),
         KindDef(config.HAND),  # a mão levantada (o M29): sem lugar no mapa, como uma ficha solta
+        KindDef(config.PROJECT),  # o projeto (o M35): no quadro, como o pedido
+        KindDef(config.PLAN_ITEM),  # um item do plano à espera da aprovação (o M35)
     )
 
 
@@ -141,7 +144,13 @@ class OfficeCartridge:
         world.merge_data(config.NAMESPACE, data)
         for kind in _kinds():
             world.define_kind(kind)
-        for action in (*ALL_ACTIONS, *HAND_ACTIONS, *SESSION_ACTIONS, *STUCK_ACTIONS):
+        for action in (
+            *ALL_ACTIONS,
+            *HAND_ACTIONS,
+            *SESSION_ACTIONS,
+            *STUCK_ACTIONS,
+            *PROJECT_ACTIONS,
+        ):
             if data["actions"][action.name].get("interrupt") not in INTERRUPTS:  # ADR-0052
                 raise ValueError(f"office.yaml: {action.name} precisa de interrupt em {INTERRUPTS}")
             world.add_action(action)
@@ -150,6 +159,7 @@ class OfficeCartridge:
         for command in (
             *COMMANDS,
             *STUCK_COMMANDS,
+            *PROJECT_COMMANDS,  # o plano do projeto (o M35)
         ):  # o que vem de fora: o PR do dev (ADR-0083, ADR-0084)
             world.add_command(command)
         for label in labels(data):

@@ -1231,6 +1231,71 @@ class DataFichaV1(BaseModel):
     """
 
 
+class Depend(RootModel[str]):
+    root: Annotated[str, Field(max_length=40, pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
+
+
+class ClearanceItem(RootModel[str]):
+    root: Annotated[str, Field(max_length=200, pattern="^[A-Za-z0-9_.][A-Za-z0-9_./*-]*$")]
+    """
+    Um caminho do repositório, relativo à raiz; o `*` vale como no glob.
+    """
+
+
+class PlanoItem(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    id: Annotated[str, Field(max_length=40, pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
+    """
+    O nome do item dentro do plano, para as dependências (`tela-ficha`).
+    """
+    title: Annotated[str, Field(max_length=80, min_length=1)]
+    description: Annotated[str | None, Field(max_length=1000)] = None
+    acceptance: Annotated[str, Field(max_length=500, min_length=1)]
+    """
+    Quando o pedido está pronto: o que o gerente confere no aceite.
+    """
+    size: Literal["P", "M", "G"]
+    function: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
+    """
+    Quem pega: uma função do catálogo do gênero (`planejar`, `programar`, `testar`, `tela`).
+    """
+    depends: Annotated[list[Depend] | None, Field(max_length=30)] = None
+    """
+    Os itens anteriores do plano que precisam estar aceitos antes. Só os anteriores: o plano não tem ciclo.
+    """
+    clearance: Annotated[list[ClearanceItem] | None, Field(max_length=20)] = None
+    """
+    Os caminhos da segunda classe da constituição ("só com alçada") que o pedido pode tocar. A aprovação do plano vale como o ok de antemão do proprietário.
+    """
+
+
+class DataPlanoV1(BaseModel):
+    """
+    O plano de um projeto (o M35, ADR-0106): os pedidos em ordem, com o aceite, o tamanho, a função de quem pega, as dependências e os caminhos da segunda classe da constituição que o pedido pode tocar. Quem planeja entrega o arquivo `docs/projetos/<projeto>/plano.yaml` no ramo do projeto; aprovado, cada item vira um pedido no quadro, na ordem do arquivo.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    type: Literal["campsverso.data.plano.v1"]
+    project: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O projeto do plano: o id da entidade no quadro (`projeto-<nome>`).
+    """
+    summary: Annotated[str | None, Field(max_length=1000)] = None
+    """
+    O plano em poucas linhas, para a tela e para o telefone.
+    """
+    tickets: Annotated[list[PlanoItem], Field(max_length=30, min_length=1)]
+    """
+    Os pedidos, na ordem em que nascem no quadro.
+    """
+
+
 class EnvelopeV1(BaseModel):
     """
     Envelope CloudEvents 1.0 com as extensões do Campsverso (contratos §5; ADR-0012, ADR-0013, ADR-0031). Os nomes dos atributos seguem o CloudEvents: minúsculas sem separador (ADR-0030).
@@ -2898,6 +2963,123 @@ class OfficePhoneSentV1(BaseModel):
     """
 
 
+class OfficeProjectArchivedV1(BaseModel):
+    """
+    O proprietário arquivou o projeto (o M35, ADR-0106): ele sai do quadro vivo, e os pedidos dele que não foram aceitos são arquivados juntos.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    project_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    Id legível e estável de uma entidade: camps, plot-e-03, bed.
+    """
+    by: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
+    """
+    Id legível e estável de uma entidade: camps, plot-e-03, bed.
+    """
+    comment: Annotated[str | None, Field(max_length=500)] = None
+
+
+class OfficeProjectOpenedV1(BaseModel):
+    """
+    O proprietário abriu um projeto no quadro (o M35, ADR-0106): o requisito de uma página, o teto de gasto e se o projeto pode andar fora do expediente. O projeto nasce em "planejando", com o primeiro pedido, o do plano, para quem planeja.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    project_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O projeto: a entidade no quadro (`projeto-<nome>`); o ramo é `projeto/<nome>`.
+    """
+    title: Annotated[str, Field(max_length=80, min_length=1)]
+    requirement: Annotated[str, Field(max_length=6000, min_length=1)]
+    """
+    O requisito: o que se quer, o que fica de fora e como se confere.
+    """
+    budget_usd: Annotated[float, Field(gt=0.0, le=1000.0)]
+    """
+    O teto de gasto do projeto, em dólares (a guarda de orçamento, no escopo `project`).
+    """
+    off_hours: bool
+    """
+    Se o gerente pode convocar um dev fora do expediente para o projeto.
+    """
+    plan_ticket: Annotated[int, Field(ge=1)]
+    """
+    O número do pedido do plano, que nasce com o projeto.
+    """
+    by: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
+    """
+    Quem abriu: o gerente, que o proprietário controla.
+    """
+
+
+class OfficeProjectPlanProposedV1(BaseModel):
+    """
+    O plano chegou ao projeto (o M35, ADR-0106): o publicador leu o `plano.yaml` da entrega do pedido do plano e o mandou ao kernel, que o conferiu. Fica à espera da aprovação: do proprietário na tela (N2), ou dele pelo telefone (N3). Um plano novo substitui o que esperava.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    project_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    Id legível e estável de uma entidade: camps, plot-e-03, bed.
+    """
+    ticket_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O pedido do plano.
+    """
+    tickets: Annotated[int, Field(ge=1, le=30)]
+    """
+    Quantos pedidos o plano tem.
+    """
+    summary: Annotated[str | None, Field(max_length=1000)] = None
+
+
+class Number(RootModel[int]):
+    root: Annotated[int, Field(ge=1)]
+
+
+class OfficeProjectPlannedV1(BaseModel):
+    """
+    O plano foi aprovado (o M35, ADR-0106): os pedidos nasceram no quadro na ordem dele, e o projeto passou a "em andamento".
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    project_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    Id legível e estável de uma entidade: camps, plot-e-03, bed.
+    """
+    by: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
+    """
+    Quem aprovou no mundo: o gerente (o proprietário na tela, ou a resposta dele pelo telefone).
+    """
+    via: Literal["tela", "telefone"]
+    """
+    Por onde veio a aprovação: a tela (N2) ou o telefone (N3).
+    """
+    numbers: Annotated[list[Number], Field(max_length=30, min_length=1)]
+    """
+    Os números dos pedidos que nasceram, na ordem do plano.
+    """
+
+
 class OfficeReflectionChosenV1(BaseModel):
     """
     O dev refletiu sobre o pedido travado e escolheu uma saída (o M32, ADR-0103, decisões 4 e 5): uma chamada curta do modelo da mente dele, com uma ferramenta só e a lista fechada das saídas. O kernel confere o máximo de reflexões e de `outro_jeito` por pedido; dividir o pedido ou pedir outro dev viram uma mão ao gerente.
@@ -3241,6 +3423,14 @@ class OfficeTicketArchivedV1(BaseModel):
     """
 
 
+class Depend1(RootModel[int]):
+    root: Annotated[int, Field(ge=1)]
+
+
+class ClearanceItem1(RootModel[str]):
+    root: Annotated[str, Field(max_length=200, pattern="^[A-Za-z0-9_.][A-Za-z0-9_./*-]*$")]
+
+
 class OfficeTicketCreatedV1(BaseModel):
     """
     O gerente escreveu um pedido no quadro (ADR-0078): o que o dev deve olhar, escolher e fazer, com o teste de aceite, o "pronto quando".
@@ -3298,6 +3488,27 @@ class OfficeTicketCreatedV1(BaseModel):
     ] = None
     """
     Para todos (ADR-0093, decisão 8): o gerente escreveu uma vez, e o kernel criou uma ficha por dev, com o mesmo texto, cada uma com o `assignee` do dev e este mesmo grupo. Sem o campo, a ficha é só dela.
+    """
+    project: Annotated[
+        str | None,
+        Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId"),
+    ] = None
+    """
+    O projeto do pedido (o M35, ADR-0106): o pedido do plano e os que nasceram dele. Sem o campo, o pedido é solto, como antes.
+    """
+    function: Annotated[
+        str | None, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")
+    ] = None
+    """
+    Quem pega (o M35): só um dev com esta função na ficha. Sem o campo, qualquer dev.
+    """
+    depends: Annotated[list[Depend1] | None, Field(max_length=30)] = None
+    """
+    Os números dos pedidos que precisam estar aceitos antes de alguém pegar este (o M35).
+    """
+    clearance: Annotated[list[ClearanceItem1] | None, Field(max_length=20)] = None
+    """
+    Os caminhos da segunda classe da constituição que o plano aprovado deixou o pedido tocar (o M35).
     """
 
 
@@ -6430,4 +6641,24 @@ class RealtimeWelcomeV1(BaseModel):
     events: Annotated[list[EnvelopeV1], Field(max_length=5000)]
     """
     As entradas mais recentes da linha do tempo, da mais antiga para a mais nova, já filtradas pela visão.
+    """
+
+
+class CmdOfficeProjectPlanV1(BaseModel):
+    """
+    O plano de um projeto, lido pelo publicador do `plano.yaml` da entrega do pedido do plano (o M35, ADR-0106). O kernel confere o plano (as funções, as dependências só para trás, os tamanhos) e publica o office.project.plan_proposed; a recusa sai no world.command.rejected.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    ticket_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O pedido do plano, entregue.
+    """
+    plan: DataPlanoV1
+    """
+    O plano, como está no arquivo.
     """

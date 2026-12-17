@@ -302,6 +302,20 @@ def bench(ctx: SystemContext, ops: WorldOps) -> None:
             ops.set_attributes(robot_id, visible=attributes)
 
 
+def team(ctx: SystemContext, ops: WorldOps) -> None:
+    """As funções de cada dev na equipe (o M35, ADR-0106) num atributo visível, `funcoes`, para a
+    tela e para os scripts verem quem pega o quê. O cenário as põe nos dados, da ficha; o mundo
+    novo nasce com elas, e o retomado as ganha aqui, ao subir."""
+    view = ctx.view
+    given = cast(dict[str, list[Any]], view.data(NAMESPACE).get("functions") or {})
+    avatars = {e.entity_id: e for e in view.entities("avatar")}
+    for avatar_id, functions in sorted(given.items()):
+        wanted = " ".join(str(f) for f in functions)
+        found = avatars.get(avatar_id)
+        if found is not None and found.attributes.get("funcoes") != wanted:
+            ops.set_attributes(avatar_id, visible={"funcoes": wanted})
+
+
 def lights(ctx: SystemContext, ops: WorldOps) -> None:
     """O interruptor e o temporizador do prédio (ADR-0088). O interruptor entra no mundo quando o
     cenário diz onde ele fica e ele ainda não existe, também num mundo retomado (o escritório vivo
@@ -357,5 +371,6 @@ def build_systems(data: dict[str, Any]) -> tuple[OfficeSystem, ...]:
     return (
         OfficeSystem("staff", "scheduled", 10, triggers, staff),
         OfficeSystem("bench", "scheduled", 20, (EveryMinutes(1),), bench),
+        OfficeSystem("team", "scheduled", 25, (OnSessionStart(),), team),
         OfficeSystem("lights", "scheduled", 30, (OnSessionStart(), switch_times), lights),
     )

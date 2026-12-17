@@ -1782,13 +1782,18 @@ async def test_no_teto_do_dia_as_sessoes_param_e_a_conversa_segue(
 
 def test_as_funcoes_da_ficha_entram_nas_instrucoes_da_sessao() -> None:
     """O M34 (ADR-0105, decisão 6): `programar` é o que a sessão já diz; as outras funções somam o
-    texto delas, na ordem da ficha. Os três devs programam, e a sessão deles não muda."""
+    texto delas, na ordem da ficha. O Kenji e a Lívia só programam, e a sessão deles não muda; o
+    Tiago também planeja (o M35, ADR-0106), e a dele ganha o texto do plano."""
     base = office_mind.session_instructions()
     hands_base = office_mind.hands_session_instructions()
-    for dev in ("tiago", "kenji", "livia"):
+    for dev in ("kenji", "livia"):
         assert campsverso_office_campsverso_mind.functions_of(dev) == ("programar",)
         loaded = campsverso_office_campsverso_mind.load(dev)
         assert (loaded.session, loaded.hands_session) == (base, hands_base)
+    assert campsverso_office_campsverso_mind.functions_of("tiago") == ("planejar", "programar")
+    tiago = campsverso_office_campsverso_mind.load("tiago")
+    assert tiago.hands_session.startswith(hands_base)
+    assert "docs/projetos/<projeto>/plano.yaml" in tiago.hands_session
     catalog = office_mind.function_catalog()
     assert set(catalog) == {"planejar", "programar", "testar", "tela"}
     both = office_mind.session_instructions(("testar", "planejar"))

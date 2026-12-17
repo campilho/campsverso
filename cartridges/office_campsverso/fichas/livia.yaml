@@ -6,7 +6,7 @@ name: Lívia
 article: a  # "o pedido 3 é da Lívia"
 role: dev
 order: 3
-# Os papéis na equipe (o M34, ADR-0105, decisão 6): os três programam até o plano do projeto (M35).
+# Os papéis na equipe (o M34, ADR-0105, decisão 6); o Tiago também planeja os projetos (o M35, ADR-0106).
 functions: [programar]
 mind: {model: google/gemini-4-neon, effort: medium, memory: true}  # pela OpenRouter (decisão 11)
 # O Antigravity com o Gemini 4 Neon, pela chave do Google; sem a chave, o nosso harness.

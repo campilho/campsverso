@@ -124,6 +124,28 @@ def attrs(item: Mapping[str, Any]) -> Mapping[str, Any]:
     return cast(Mapping[str, Any], item["attributes"])
 
 
+# Os estados do projeto em que os pedidos dele saem do quadro (o M35, ADR-0106).
+PROJECT_WORKING = ("planejando", "em_andamento", "homologado")
+
+
+def ready(view: View, item: Mapping[str, Any], me: str) -> bool:
+    """O pedido "a fazer" que o dev pode pegar, como o kernel confere (o M35, ADR-0106): o dele ou
+    o de ninguém, da função dele, com as dependências aceitas e o projeto andando."""
+    a = attrs(item)
+    if a.get("para") not in (None, me):
+        return False
+    mine = entity(view, me)
+    functions = None if mine is None else attrs(mine).get("funcoes")
+    if a.get("funcao") is not None and functions and a["funcao"] not in str(functions).split():
+        return False
+    if a.get("projeto") is not None:
+        project = entity(view, str(a["projeto"]))
+        if project is None or attrs(project).get("estado") not in PROJECT_WORKING:
+            return False
+    accepted = {int(attrs(t)["numero"]) for t in tickets(view) if attrs(t)["estado"] == "aceito"}
+    return all(int(n) in accepted for n in str(a.get("depende") or "").split())
+
+
 def adjacent(a: Mapping[str, int] | None, b: Mapping[str, int] | None) -> bool:
     return a is not None and b is not None and max(abs(a["x"] - b["x"]), abs(a["y"] - b["y"])) <= 1
 
@@ -484,12 +506,9 @@ class DevScript:
             done = delivered[0]
             self.announced.add(f"entregue:{done['entity_id']}:{attrs(done).get('comentario')}")
             return say(self._line("delivered", done), manager_id, "avisar a entrega")
-        # Só o pedido dele ou o de ninguém (ADR-0093, decisão 8).
-        todo = [
-            t
-            for t in tickets(view)
-            if attrs(t)["estado"] == TODO and attrs(t).get("para") in (None, mine)
-        ]
+        # Só o pedido dele ou o de ninguém (ADR-0093, decisão 8), da função dele e com as
+        # dependências aceitas (o M35).
+        todo = [t for t in tickets(view) if attrs(t)["estado"] == TODO and ready(view, t, mine)]
         if todo and board is not None:
             if not adjacent(here, board.get("position")):
                 return go_near(str(board["entity_id"]), "ir ao quadro pegar um pedido")

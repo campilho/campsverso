@@ -62,8 +62,26 @@ INNER_DOOR, MEETING_TABLE, MEETING_CHAIR, PROJECTION_SCREEN, FLIPCHART, LAMP_TAB
 LIGHT_SWITCH = "light_switch"
 # A mão levantada (o M29, ADR-0098): uma entidade sem lugar no mapa, que todos veem, como o pedido.
 HAND = "hand"
+# O projeto (o M35, ADR-0106): uma entidade no quadro, como o pedido, com o requisito, o plano e o
+# teto; o ramo dele é `projeto/<nome>`.
+PROJECT = "project"
+# Um item do plano que espera a aprovação (o M35): vira um pedido quando o plano é aprovado.
+PLAN_ITEM = "plan_item"
 # Os papéis, no atributo `papel` de cada avatar (ADR-0077: o dev é sempre um LLM ou um script).
 DEV, MANAGER, GUARD = "dev", "gerente", "vigia"
+
+
+def functions_of(view: WorldView, avatar_id: str) -> frozenset[str] | None:
+    """As funções do dev na equipe (o M35, ADR-0106), que o cenário põe nos dados a partir da
+    ficha; `None` quando o mundo não as diz, e então o dev pega qualquer pedido, como antes."""
+    given = cast(Mapping[str, Any], view.data(NAMESPACE).get("functions") or {}).get(avatar_id)
+    return None if given is None else frozenset(str(f) for f in cast(list[Any], given))
+
+
+def words(value: object) -> list[str]:
+    """Uma lista curta guardada num atributo, que só aceita valores simples: as palavras do texto
+    (as dependências de um pedido, os caminhos da alçada, as funções de um dev)."""
+    return str(value).split() if value else []
 
 
 def load() -> dict[str, Any]:

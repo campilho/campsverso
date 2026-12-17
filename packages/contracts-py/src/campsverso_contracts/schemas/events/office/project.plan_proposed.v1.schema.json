@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/project.plan_proposed.v1",
+  "title": "OfficeProjectPlanProposedV1",
+  "description": "O plano chegou ao projeto (o M35, ADR-0106): o publicador leu o `plano.yaml` da entrega do pedido do plano e o mandou ao kernel, que o conferiu. Fica à espera da aprovação: do proprietário na tela (N2), ou dele pelo telefone (N3). Um plano novo substitui o que esperava.",
+  "x-type": "campsverso.office.project.plan_proposed.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "ticket_id",
+    "tickets"
+  ],
+  "properties": {
+    "project_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id"
+    },
+    "ticket_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O pedido do plano."
+    },
+    "tickets": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30,
+      "description": "Quantos pedidos o plano tem."
+    },
+    "summary": {
+      "type": "string",
+      "maxLength": 1000
+    }
+  }
+}

@@ -5,7 +5,7 @@ script) o pega, trabalha na mesa e entrega. Cada papel faz só o que é dele, e 
 resto. A duração vem em segundos, e o kernel converte em ticks.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, ClassVar, cast
 
@@ -30,12 +30,14 @@ from campsverso_office_sim.config import (
     LIGHT_SWITCH,
     MANAGER,
     MICROWAVE,
+    PROJECT,
     RESTROOM_DOOR,
     SOFA,
     TICKET,
     TRASH,
     WATER_COOLER,
     at_lunch,
+    functions_of,
     in_window,
     lunch_end,
     lunch_tail,
@@ -43,6 +45,7 @@ from campsverso_office_sim.config import (
     on_call,
     section,
     tick_ms,
+    words,
 )
 from campsverso_office_sim.systems import (
     LIGHT_SWITCHED,
@@ -58,6 +61,11 @@ TODO, DOING, DELIVERED, ACCEPTED = "a_fazer", "fazendo", "entregue", "aceito"
 ARCHIVED = "arquivado"
 # O pedido estacionado (o M32, ADR-0103, decisão 4): fora do trabalho do dev, à espera do gerente.
 PARKED = "travado"
+# Os estados do projeto (o M35, ADR-0106), no atributo `estado` dele. Os pedidos de um projeto
+# pausado ou arquivado não saem do quadro para ninguém.
+PLANNING, RUNNING, HOMOLOGATED = "planejando", "em_andamento", "homologado"
+PROMOTED, PROJECT_PAUSED, PROJECT_ARCHIVED = "promovido", "pausado", "arquivado"
+PROJECT_WORKING = (PLANNING, RUNNING, HOMOLOGATED)
 # A mão aberta e a mão de um pedido arquivado em andamento (o cancelar, ADR-0103, decisão 14).
 HAND_OPEN_STATE, HAND_CANCELLED = "aberta", "cancelada"
 SIZES = ("P", "M", "G")
@@ -127,6 +135,31 @@ def devs(view: WorldView) -> list[str]:
 def open_to(entity: EntityView, avatar_id: str) -> bool:
     """O pedido que o dev pode pegar (ADR-0093, decisão 8): o dele, ou o de ninguém."""
     return entity.attributes.get("para") in (None, avatar_id)
+
+
+def blocked(view: WorldView, entity: EntityView, avatar_id: str) -> str | None:
+    """Por que o dev não pode pegar este pedido "a fazer" (o M35, ADR-0106), ou `None`: o pedido
+    de outra função, o que espera outros pedidos serem aceitos, e o de um projeto parado. O pedido
+    solto, sem projeto nem função, fica como antes."""
+    number = entity.attributes["numero"]
+    function = entity.attributes.get("funcao")
+    mine = functions_of(view, avatar_id)
+    if function is not None and mine is not None and str(function) not in mine:
+        return f"o pedido {number} é de quem tem a função {function}"
+    project = entity.attributes.get("projeto")
+    if project is not None:
+        state = next(
+            (p.attributes.get("estado") for p in view.entities(PROJECT) if p.entity_id == project),
+            None,
+        )
+        if state not in PROJECT_WORKING:
+            return f"o projeto do pedido {number} está {state or 'fora do quadro'}"
+    numbers = {int(cast(int, t.attributes["numero"])): t for t in view.entities(TICKET)}
+    for need in words(entity.attributes.get("depende")):
+        other = numbers.get(int(need))
+        if other is None or other.attributes.get("estado") != ACCEPTED:
+            return f"o pedido {number} espera o pedido {need} ser aceito"
+    return None
 
 
 def tickets(view: WorldView) -> list[EntityView]:
@@ -223,6 +256,9 @@ def _at_board(ctx: ActionContext) -> EntityView | Rejection:
     if not adjacent(ctx.view, ctx.avatar_id, board):
         return Rejection("not_adjacent", "longe do quadro")
     return board
+
+
+at_board = _at_board  # o quadro, para as ações do projeto (`projects.py`)
 
 
 def _at_desk(ctx: ActionContext) -> Rejection | None:
@@ -355,58 +391,94 @@ class WriteTicket(OfficeAction):
         group: str | None,
     ) -> int:
         """Uma ficha no quadro e o fato dela; devolve o número."""
-        number = ops.next_seq("pedido")
-        ticket_id = f"pedido-{number:03d}"
-        group = group or (f"grupo-{number:03d}" if fields["everyone"] else None)
-        attributes: dict[str, Any] = {
-            "numero": number,
-            "titulo": fields["title"],
-            "descricao": fields["description"],
-            "aceite": fields["acceptance"],
-            "tamanho": fields["size"],
-            "estado": TODO,
-            "autor": ctx.avatar_id,
-            "dono": None,
-            "trabalho": 0,
-            "comentario": None,
-            "patch": None,  # a referência da entrega da oficina (ADR-0080)
-        }
-        # Quem programa e o modelo (ADR-0089), para quem e o grupo (ADR-0093), só quando o gerente
-        # escolheu: sem eles, o padrão, e o pedido fica igual ao de antes.
-        chosen = {
-            "maos": fields["harness"],
-            "modelo": fields["model"],
-            "para": assignee,
-            "grupo": group,
-        }
-        attributes.update({k: v for k, v in chosen.items() if v is not None})
-        ops.spawn(
-            SpawnDef(
-                ticket_id,
-                TICKET,
-                container_id=board.entity_id,
-                display_name=_name(str(fields["title"])),
-                attributes=attributes,
-            )
+        return spawn_ticket(
+            ops,
+            board.entity_id,
+            ctx.avatar_id,
+            fields,
+            assignee=assignee,
+            group=group,
+            everyone=fields["everyone"] is not None,
         )
-        created: dict[str, Any] = {
-            "ticket_id": ticket_id,
-            "number": number,
-            "title": fields["title"],
-            "description": fields["description"],
-            "acceptance": fields["acceptance"],
-            "size": fields["size"],
-            "author": ctx.avatar_id,
-        }
-        optional = {
-            "harness": fields["harness"],
-            "model": fields["model"],
-            "assignee": assignee,
-            "group": group,
-        }
-        created.update({k: v for k, v in optional.items() if v is not None})
-        ops.emit("campsverso.office.ticket.created.v1", created)
-        return number
+
+
+def spawn_ticket(
+    ops: WorldOps,
+    board_id: str,
+    author: str,
+    fields: Mapping[str, str | None],
+    *,
+    assignee: str | None = None,
+    group: str | None = None,
+    everyone: bool = False,
+    project: str | None = None,
+    function: str | None = None,
+    depends: Sequence[int] = (),
+    clearance: Sequence[str] = (),
+) -> int:
+    """Uma ficha no quadro e o fato dela; devolve o número. Escrita pelo gerente (`WriteTicket`)
+    ou nascida do plano aprovado de um projeto (o M35, `projects.py`), com o projeto, a função de
+    quem pega, as dependências e os caminhos da segunda classe da constituição."""
+    number = ops.next_seq("pedido")
+    ticket_id = f"pedido-{number:03d}"
+    group = group or (f"grupo-{number:03d}" if everyone else None)
+    attributes: dict[str, Any] = {
+        "numero": number,
+        "titulo": fields["title"],
+        "descricao": fields["description"],
+        "aceite": fields["acceptance"],
+        "tamanho": fields["size"],
+        "estado": TODO,
+        "autor": author,
+        "dono": None,
+        "trabalho": 0,
+        "comentario": None,
+        "patch": None,  # a referência da entrega da oficina (ADR-0080)
+    }
+    # Quem programa e o modelo (ADR-0089), para quem e o grupo (ADR-0093), o projeto (o M35), só
+    # quando há: sem eles, o padrão, e o pedido fica igual ao de antes.
+    chosen: dict[str, Any] = {
+        "maos": fields.get("harness"),
+        "modelo": fields.get("model"),
+        "para": assignee,
+        "grupo": group,
+        "projeto": project,
+        "funcao": function,
+        "depende": " ".join(str(n) for n in depends) or None,
+        "alcada": " ".join(clearance) or None,
+    }
+    attributes.update({k: v for k, v in chosen.items() if v is not None})
+    ops.spawn(
+        SpawnDef(
+            ticket_id,
+            TICKET,
+            container_id=board_id,
+            display_name=_name(str(fields["title"])),
+            attributes=attributes,
+        )
+    )
+    created: dict[str, Any] = {
+        "ticket_id": ticket_id,
+        "number": number,
+        "title": fields["title"],
+        "description": fields["description"],
+        "acceptance": fields["acceptance"],
+        "size": fields["size"],
+        "author": author,
+    }
+    optional: dict[str, Any] = {
+        "harness": fields.get("harness"),
+        "model": fields.get("model"),
+        "assignee": assignee,
+        "group": group,
+        "project": project,
+        "function": function,
+        "depends": list(depends) or None,
+        "clearance": list(clearance) or None,
+    }
+    created.update({k: v for k, v in optional.items() if v is not None})
+    ops.emit("campsverso.office.ticket.created.v1", created)
+    return number
 
 
 @dataclass(frozen=True)
@@ -422,7 +494,9 @@ class TakeTicket(OfficeAction):
             todo = [
                 t
                 for t in tickets(ctx.view)
-                if t.attributes.get("estado") == TODO and open_to(t, ctx.avatar_id)
+                if t.attributes.get("estado") == TODO
+                and open_to(t, ctx.avatar_id)
+                and blocked(ctx.view, t, ctx.avatar_id) is None
             ]
             return todo[0] if todo else Rejection("no_ticket", "não há pedido a fazer")
         found = ticket(ctx.view, target)
@@ -434,6 +508,9 @@ class TakeTicket(OfficeAction):
         if not open_to(found, ctx.avatar_id):
             owner = str(found.attributes["para"])
             return Rejection("not_allowed", f"o pedido {number} é {of(ctx.view, owner)}")
+        why = blocked(ctx.view, found, ctx.avatar_id)
+        if why is not None:  # o M35: a função, as dependências e o projeto parado
+            return Rejection("not_ready", why)
         return found
 
     def check(self, ctx: ActionContext) -> Rejection | None:

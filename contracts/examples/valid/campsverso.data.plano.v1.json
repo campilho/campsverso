@@ -1,0 +1,38 @@
+{
+  "type": "campsverso.data.plano.v1",
+  "project": "projeto-ficha-na-tela",
+  "summary": "A tela da ficha em três pedidos: a rota da tela, as abas e os testes.",
+  "tickets": [
+    {
+      "id": "abrir-a-ficha",
+      "title": "Abrir a ficha pelo retrato",
+      "description": "O retrato de cada pessoa abre a tela da ficha, só de leitura.",
+      "acceptance": "Clicar no retrato do Tiago abre a ficha dele.",
+      "size": "M",
+      "function": "tela"
+    },
+    {
+      "id": "as-abas",
+      "title": "As abas da ficha",
+      "acceptance": "A ficha, as instruções e as memórias, cada uma com o papel que pode ver.",
+      "size": "M",
+      "function": "tela",
+      "depends": [
+        "abrir-a-ficha"
+      ]
+    },
+    {
+      "id": "os-testes",
+      "title": "Os testes da tela da ficha",
+      "acceptance": "O Playwright confere as três abas para os quatro papéis.",
+      "size": "P",
+      "function": "testar",
+      "depends": [
+        "as-abas"
+      ],
+      "clearance": [
+        "apps/ui/e2e/*"
+      ]
+    }
+  ]
+}

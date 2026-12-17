@@ -1,0 +1,33 @@
+{
+  "specversion": "1.0",
+  "id": "01a12d2b-6c60-7a09-8b20-1a2b3c4d5e01",
+  "source": "/kernel/office-campsverso-01",
+  "type": "campsverso.office.ticket.created.v1",
+  "time": "2026-11-16T13:00:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts://events/office/ticket.created.v1",
+  "worldid": "office-campsverso-01",
+  "cartridge": "office_campsverso",
+  "tick": 18000,
+  "simtime": "2026-11-16T10:00:00-03:00",
+  "seq": 5000,
+  "provenance": "simulated",
+  "visibility": "world",
+  "data": {
+    "ticket_id": "pedido-043",
+    "number": 43,
+    "title": "As abas da ficha",
+    "description": "",
+    "acceptance": "A ficha, as instruções e as memórias.",
+    "size": "M",
+    "author": "gerente",
+    "project": "projeto-ficha-na-tela",
+    "function": "tela",
+    "depends": [
+      42
+    ],
+    "clearance": [
+      "apps/ui/e2e/*"
+    ]
+  }
+}

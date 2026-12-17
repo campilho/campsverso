@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/project.archived.v1",
+  "title": "OfficeProjectArchivedV1",
+  "description": "O proprietário arquivou o projeto (o M35, ADR-0106): ele sai do quadro vivo, e os pedidos dele que não foram aceitos são arquivados juntos.",
+  "x-type": "campsverso.office.project.archived.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "by"
+  ],
+  "properties": {
+    "project_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id"
+    },
+    "by": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id"
+    },
+    "comment": {
+      "type": "string",
+      "maxLength": 500
+    }
+  }
+}

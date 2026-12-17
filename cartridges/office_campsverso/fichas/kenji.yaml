@@ -5,7 +5,7 @@ id: kenji
 name: Kenji
 role: dev
 order: 2
-# Os papéis na equipe (o M34, ADR-0105, decisão 6): os três programam até o plano do projeto (M35).
+# Os papéis na equipe (o M34, ADR-0105, decisão 6); o Tiago também planeja os projetos (o M35, ADR-0106).
 functions: [programar]
 mind: {model: openai/gpt-6.2-astra, effort: medium, memory: true}  # pela OpenRouter (decisão 3)
 hands: {system: codex, model: gpt-6.2-astra}  # o Codex, pela chave da OpenAI

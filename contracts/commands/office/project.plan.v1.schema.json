@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://commands/office/project.plan.v1",
+  "title": "CmdOfficeProjectPlanV1",
+  "description": "O plano de um projeto, lido pelo publicador do `plano.yaml` da entrega do pedido do plano (o M35, ADR-0106). O kernel confere o plano (as funções, as dependências só para trás, os tamanhos) e publica o office.project.plan_proposed; a recusa sai no world.command.rejected.",
+  "x-type": "campsverso.cmd.office.project.plan.v1",
+  "x-visibility": "observer",
+  "x-producer": "codehost",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ticket_id",
+    "plan"
+  ],
+  "properties": {
+    "ticket_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O pedido do plano, entregue."
+    },
+    "plan": {
+      "$ref": "contracts://data/plano.v1",
+      "description": "O plano, como está no arquivo."
+    }
+  }
+}

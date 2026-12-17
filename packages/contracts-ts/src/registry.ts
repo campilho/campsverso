@@ -174,6 +174,12 @@ export const CONTRACT_TYPES = {
     producer: "phone",
     dataschema: "contracts://commands/office/phone.note.v1",
   },
+  "campsverso.cmd.office.project.plan.v1": {
+    kind: "command",
+    visibility: "observer",
+    producer: "codehost",
+    dataschema: "contracts://commands/office/project.plan.v1",
+  },
   "campsverso.cmd.office.pull_request.report.v1": {
     kind: "command",
     visibility: "observer",
@@ -401,6 +407,30 @@ export const CONTRACT_TYPES = {
     visibility: "observer",
     producer: "phone",
     dataschema: "contracts://events/office/phone.sent.v1",
+  },
+  "campsverso.office.project.archived.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/project.archived.v1",
+  },
+  "campsverso.office.project.opened.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/project.opened.v1",
+  },
+  "campsverso.office.project.plan_proposed.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/project.plan_proposed.v1",
+  },
+  "campsverso.office.project.planned.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/project.planned.v1",
   },
   "campsverso.office.reflection.chosen.v1": {
     kind: "event",
@@ -824,6 +854,7 @@ export interface PayloadByType {
   "campsverso.cmd.clock.step.v1": T.CmdClockStepV1;
   "campsverso.cmd.office.hand.answer.v1": T.CmdOfficeHandAnswerV1;
   "campsverso.cmd.office.phone.note.v1": T.CmdOfficePhoneNoteV1;
+  "campsverso.cmd.office.project.plan.v1": T.CmdOfficeProjectPlanV1;
   "campsverso.cmd.office.pull_request.report.v1": T.CmdOfficePullRequestReportV1;
   "campsverso.cmd.office.session.pause.v1": T.CmdOfficeSessionPauseV1;
   "campsverso.cmd.office.visit.close.v1": T.CmdOfficeVisitCloseV1;
@@ -862,6 +893,10 @@ export interface PayloadByType {
   "campsverso.office.phone.noted.v1": T.OfficePhoneNotedV1;
   "campsverso.office.phone.received.v1": T.OfficePhoneReceivedV1;
   "campsverso.office.phone.sent.v1": T.OfficePhoneSentV1;
+  "campsverso.office.project.archived.v1": T.OfficeProjectArchivedV1;
+  "campsverso.office.project.opened.v1": T.OfficeProjectOpenedV1;
+  "campsverso.office.project.plan_proposed.v1": T.OfficeProjectPlanProposedV1;
+  "campsverso.office.project.planned.v1": T.OfficeProjectPlannedV1;
   "campsverso.office.reflection.chosen.v1": T.OfficeReflectionChosenV1;
   "campsverso.office.session.closed.v1": T.OfficeSessionClosedV1;
   "campsverso.office.session.opened.v1": T.OfficeSessionOpenedV1;

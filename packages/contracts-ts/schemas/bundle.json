@@ -1118,6 +1118,26 @@
         }
       }
     },
+    "CmdOfficeProjectPlanV1": {
+      "title": "CmdOfficeProjectPlanV1",
+      "description": "O plano de um projeto, lido pelo publicador do `plano.yaml` da entrega do pedido do plano (o M35, ADR-0106). O kernel confere o plano (as funções, as dependências só para trás, os tamanhos) e publica o office.project.plan_proposed; a recusa sai no world.command.rejected.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ticket_id",
+        "plan"
+      ],
+      "properties": {
+        "ticket_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O pedido do plano, entregue."
+        },
+        "plan": {
+          "$ref": "#/$defs/DataPlanoV1",
+          "description": "O plano, como está no arquivo."
+        }
+      }
+    },
     "CmdOfficePullRequestReportV1": {
       "title": "CmdOfficePullRequestReportV1",
       "description": "Uma mudança num PR do dev, vinda do GitHub (ADR-0083): o vigia do GitHub a manda ao kernel, que confere e publica o fato `office.ticket.pr_*`. O comando fica no diário, e o replay o refaz sem perguntar ao GitHub.",
@@ -1640,6 +1660,106 @@
               }
             }
           }
+        }
+      }
+    },
+    "DataPlanoV1": {
+      "title": "DataPlanoV1",
+      "description": "O plano de um projeto (o M35, ADR-0106): os pedidos em ordem, com o aceite, o tamanho, a função de quem pega, as dependências e os caminhos da segunda classe da constituição que o pedido pode tocar. Quem planeja entrega o arquivo `docs/projetos/<projeto>/plano.yaml` no ramo do projeto; aprovado, cada item vira um pedido no quadro, na ordem do arquivo.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "project",
+        "tickets"
+      ],
+      "properties": {
+        "type": {
+          "const": "campsverso.data.plano.v1"
+        },
+        "project": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O projeto do plano: o id da entidade no quadro (`projeto-<nome>`)."
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "O plano em poucas linhas, para a tela e para o telefone."
+        },
+        "tickets": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 30,
+          "items": {
+            "title": "PlanoItem",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "title",
+              "acceptance",
+              "size",
+              "function"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "maxLength": 40,
+                "description": "O nome do item dentro do plano, para as dependências (`tela-ficha`)."
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "acceptance": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "description": "Quando o pedido está pronto: o que o gerente confere no aceite."
+              },
+              "size": {
+                "enum": [
+                  "P",
+                  "M",
+                  "G"
+                ]
+              },
+              "function": {
+                "$ref": "#/$defs/Token",
+                "description": "Quem pega: uma função do catálogo do gênero (`planejar`, `programar`, `testar`, `tela`)."
+              },
+              "depends": {
+                "type": "array",
+                "uniqueItems": true,
+                "maxItems": 30,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                  "maxLength": 40
+                },
+                "description": "Os itens anteriores do plano que precisam estar aceitos antes. Só os anteriores: o plano não tem ciclo."
+              },
+              "clearance": {
+                "type": "array",
+                "uniqueItems": true,
+                "maxItems": 20,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_.][A-Za-z0-9_./*-]*$",
+                  "maxLength": 200,
+                  "description": "Um caminho do repositório, relativo à raiz; o `*` vale como no glob."
+                },
+                "description": "Os caminhos da segunda classe da constituição (\"só com alçada\") que o pedido pode tocar. A aprovação do plano vale como o ok de antemão do proprietário."
+              }
+            }
+          },
+          "description": "Os pedidos, na ordem em que nascem no quadro."
         }
       }
     },
@@ -3650,6 +3770,147 @@
         }
       }
     },
+    "OfficeProjectArchivedV1": {
+      "title": "OfficeProjectArchivedV1",
+      "description": "O proprietário arquivou o projeto (o M35, ADR-0106): ele sai do quadro vivo, e os pedidos dele que não foram aceitos são arquivados juntos.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_id",
+        "by"
+      ],
+      "properties": {
+        "project_id": {
+          "$ref": "#/$defs/EntityId"
+        },
+        "by": {
+          "$ref": "#/$defs/EntityId"
+        },
+        "comment": {
+          "type": "string",
+          "maxLength": 500
+        }
+      }
+    },
+    "OfficeProjectOpenedV1": {
+      "title": "OfficeProjectOpenedV1",
+      "description": "O proprietário abriu um projeto no quadro (o M35, ADR-0106): o requisito de uma página, o teto de gasto e se o projeto pode andar fora do expediente. O projeto nasce em \"planejando\", com o primeiro pedido, o do plano, para quem planeja.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_id",
+        "title",
+        "requirement",
+        "budget_usd",
+        "off_hours",
+        "plan_ticket",
+        "by"
+      ],
+      "properties": {
+        "project_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O projeto: a entidade no quadro (`projeto-<nome>`); o ramo é `projeto/<nome>`."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "requirement": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 6000,
+          "description": "O requisito: o que se quer, o que fica de fora e como se confere."
+        },
+        "budget_usd": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000,
+          "description": "O teto de gasto do projeto, em dólares (a guarda de orçamento, no escopo `project`)."
+        },
+        "off_hours": {
+          "type": "boolean",
+          "description": "Se o gerente pode convocar um dev fora do expediente para o projeto."
+        },
+        "plan_ticket": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número do pedido do plano, que nasce com o projeto."
+        },
+        "by": {
+          "$ref": "#/$defs/EntityId",
+          "description": "Quem abriu: o gerente, que o proprietário controla."
+        }
+      }
+    },
+    "OfficeProjectPlanProposedV1": {
+      "title": "OfficeProjectPlanProposedV1",
+      "description": "O plano chegou ao projeto (o M35, ADR-0106): o publicador leu o `plano.yaml` da entrega do pedido do plano e o mandou ao kernel, que o conferiu. Fica à espera da aprovação: do proprietário na tela (N2), ou dele pelo telefone (N3). Um plano novo substitui o que esperava.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_id",
+        "ticket_id",
+        "tickets"
+      ],
+      "properties": {
+        "project_id": {
+          "$ref": "#/$defs/EntityId"
+        },
+        "ticket_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O pedido do plano."
+        },
+        "tickets": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30,
+          "description": "Quantos pedidos o plano tem."
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1000
+        }
+      }
+    },
+    "OfficeProjectPlannedV1": {
+      "title": "OfficeProjectPlannedV1",
+      "description": "O plano foi aprovado (o M35, ADR-0106): os pedidos nasceram no quadro na ordem dele, e o projeto passou a \"em andamento\".",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_id",
+        "by",
+        "via",
+        "numbers"
+      ],
+      "properties": {
+        "project_id": {
+          "$ref": "#/$defs/EntityId"
+        },
+        "by": {
+          "$ref": "#/$defs/EntityId",
+          "description": "Quem aprovou no mundo: o gerente (o proprietário na tela, ou a resposta dele pelo telefone)."
+        },
+        "via": {
+          "enum": [
+            "tela",
+            "telefone"
+          ],
+          "description": "Por onde veio a aprovação: a tela (N2) ou o telefone (N3)."
+        },
+        "numbers": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 30,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "Os números dos pedidos que nasceram, na ordem do plano."
+        }
+      }
+    },
     "OfficeReflectionChosenV1": {
       "title": "OfficeReflectionChosenV1",
       "description": "O dev refletiu sobre o pedido travado e escolheu uma saída (o M32, ADR-0103, decisões 4 e 5): uma chamada curta do modelo da mente dele, com uma ferramenta só e a lista fechada das saídas. O kernel confere o máximo de reflexões e de `outro_jeito` por pedido; dividir o pedido ou pedir outro dev viram uma mão ao gerente.",
@@ -4140,6 +4401,35 @@
         "group": {
           "$ref": "#/$defs/EntityId",
           "description": "Para todos (ADR-0093, decisão 8): o gerente escreveu uma vez, e o kernel criou uma ficha por dev, com o mesmo texto, cada uma com o `assignee` do dev e este mesmo grupo. Sem o campo, a ficha é só dela."
+        },
+        "project": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O projeto do pedido (o M35, ADR-0106): o pedido do plano e os que nasceram dele. Sem o campo, o pedido é solto, como antes."
+        },
+        "function": {
+          "$ref": "#/$defs/Token",
+          "description": "Quem pega (o M35): só um dev com esta função na ficha. Sem o campo, qualquer dev."
+        },
+        "depends": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 30,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "Os números dos pedidos que precisam estar aceitos antes de alguém pegar este (o M35)."
+        },
+        "clearance": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.][A-Za-z0-9_./*-]*$",
+            "maxLength": 200
+          },
+          "description": "Os caminhos da segunda classe da constituição que o plano aprovado deixou o pedido tocar (o M35)."
         }
       }
     },

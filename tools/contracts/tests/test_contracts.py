@@ -33,10 +33,11 @@ def test_catalogo_tem_77_eventos_e_11_comandos(contracts: catalog.Contracts) -> 
     dele (o passo 5 do M29), e a trava atingida e as mensagens mandada e recebida pela linha (o
     passo 6), e o pedido do código do telefone pela tela (o passo 7), e a sessão aberta e
     fechada, a trava, a reflexão, o pedido estacionado e solto e a pausa do gerente, com o comando
-    do `/pausar` (o M32, ADR-0103), e as instruções da mente (o M34, ADR-0105)."""
+    do `/pausar` (o M32, ADR-0103), e as instruções da mente (o M34, ADR-0105), e os quatro do
+    projeto, com o comando do plano (o M35, ADR-0106)."""
     kinds = [f.kind for f in contracts.by_type.values()]
-    assert kinds.count("event") == 110
-    assert kinds.count("command") == 20
+    assert kinds.count("event") == 114
+    assert kinds.count("command") == 21
 
 
 def test_exemplo_invalido_em_valid_quebra_o_check(contracts_copy: Path) -> None:

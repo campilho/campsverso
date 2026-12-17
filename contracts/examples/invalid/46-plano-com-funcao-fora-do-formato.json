@@ -1,0 +1,19 @@
+{
+  "expect_error": "message_schema",
+  "description": "Um plano com a função em maiúscula, fora do formato dos nomes do catálogo: o plano não passa no CI.",
+  "message": {
+    "type": "campsverso.data.plano.v1",
+    "project": "projeto-ficha-na-tela",
+    "summary": "A tela da ficha em três pedidos: a rota da tela, as abas e os testes.",
+    "tickets": [
+      {
+        "id": "abrir-a-ficha",
+        "title": "Abrir a ficha pelo retrato",
+        "description": "O retrato de cada pessoa abre a tela da ficha, só de leitura.",
+        "acceptance": "Clicar no retrato do Tiago abre a ficha dele.",
+        "size": "M",
+        "function": "Tela"
+      }
+    ]
+  }
+}

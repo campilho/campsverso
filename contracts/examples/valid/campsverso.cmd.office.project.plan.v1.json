@@ -1,0 +1,58 @@
+{
+  "specversion": "1.0",
+  "id": "01a12d2b-6c60-7a08-8b20-1a2b3c4d5e01",
+  "source": "/codehost/office-campsverso-05",
+  "type": "campsverso.cmd.office.project.plan.v1",
+  "time": "2026-12-17T13:00:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts://commands/office/project.plan.v1",
+  "worldid": "office-campsverso-05",
+  "cartridge": "office_campsverso",
+  "tick": 18000,
+  "simtime": "2026-12-17T10:00:00-03:00",
+  "seq": 7,
+  "provenance": "real",
+  "visibility": "observer",
+  "data": {
+    "ticket_id": "pedido-041",
+    "plan": {
+      "type": "campsverso.data.plano.v1",
+      "project": "projeto-ficha-na-tela",
+      "summary": "A tela da ficha em três pedidos: a rota da tela, as abas e os testes.",
+      "tickets": [
+        {
+          "id": "abrir-a-ficha",
+          "title": "Abrir a ficha pelo retrato",
+          "description": "O retrato de cada pessoa abre a tela da ficha, só de leitura.",
+          "acceptance": "Clicar no retrato do Tiago abre a ficha dele.",
+          "size": "M",
+          "function": "tela"
+        },
+        {
+          "id": "as-abas",
+          "title": "As abas da ficha",
+          "acceptance": "A ficha, as instruções e as memórias, cada uma com o papel que pode ver.",
+          "size": "M",
+          "function": "tela",
+          "depends": [
+            "abrir-a-ficha"
+          ]
+        },
+        {
+          "id": "os-testes",
+          "title": "Os testes da tela da ficha",
+          "acceptance": "O Playwright confere as três abas para os quatro papéis.",
+          "size": "P",
+          "function": "testar",
+          "depends": [
+            "as-abas"
+          ],
+          "clearance": [
+            "apps/ui/e2e/*"
+          ]
+        }
+      ]
+    }
+  },
+  "actor": "codehost/publicador"
+}

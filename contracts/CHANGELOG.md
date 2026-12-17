@@ -4,6 +4,14 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
 
 ## Depois da v0.4.0
 
+### O projeto (ADR-0106)
+
+- **O plano de um projeto,** `campsverso.data.plano.v1` (`data/plano.v1`): os pedidos em ordem, cada um com o nome no plano, o título, a descrição, o aceite, o tamanho, a função de quem pega, as dependências (só os itens anteriores) e os caminhos da segunda classe da constituição que ele pode tocar (`clearance`). Quem planeja entrega o arquivo em `docs/projetos/<projeto>/plano.yaml`.
+- **Os eventos novos do projeto,** do kernel: `campsverso.office.project.opened.v1` (o requisito, o teto em dólares, se anda fora do expediente e o número do pedido do plano), `campsverso.office.project.plan_proposed.v1` (o plano chegou e espera a aprovação), `campsverso.office.project.planned.v1` (aprovado pela tela ou pelo telefone, com os números dos pedidos que nasceram) e `campsverso.office.project.archived.v1`.
+- **O comando novo `campsverso.cmd.office.project.plan.v1`,** do publicador: o plano lido da entrega do pedido do plano. A recusa (o plano com a dependência para a frente, a função que ninguém da equipe tem, o pedido que não é o plano ou não foi entregue) sai no `world.command.rejected.v1`, com os motivos novos `not_plan` e `bad_plan`.
+- O `office.ticket.created.v1` ganha quatro campos opcionais: `project`, `function`, `depends` (os números) e `clearance`. O pedido solto continua igual.
+- O `action.rejected.v1` ganha o motivo `not_ready` (o pedido de outra função, o que espera outro ser aceito, o de um projeto parado) e o `no_plan` (aprovar antes de o plano chegar); o campo já era um token.
+
 ### A ficha (ADR-0105)
 
 - **Uma pasta nova, `contracts/data/`:** dados sem envelope, lidos de arquivo e não de um canal, validados como as mensagens (o `type` com o nome do schema). Os dois validadores e o gerador a conhecem.

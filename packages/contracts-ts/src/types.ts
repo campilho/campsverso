@@ -800,6 +800,239 @@ export interface CmdOfficePhoneNoteV1 {
   text: string;
 }
 /**
+ * O plano de um projeto, lido pelo publicador do `plano.yaml` da entrega do pedido do plano (o M35, ADR-0106). O kernel confere o plano (as funções, as dependências só para trás, os tamanhos) e publica o office.project.plan_proposed; a recusa sai no world.command.rejected.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "CmdOfficeProjectPlanV1".
+ */
+export interface CmdOfficeProjectPlanV1 {
+  ticket_id: EntityId;
+  plan: DataPlanoV1;
+}
+/**
+ * O plano de um projeto (o M35, ADR-0106): os pedidos em ordem, com o aceite, o tamanho, a função de quem pega, as dependências e os caminhos da segunda classe da constituição que o pedido pode tocar. Quem planeja entrega o arquivo `docs/projetos/<projeto>/plano.yaml` no ramo do projeto; aprovado, cada item vira um pedido no quadro, na ordem do arquivo.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "DataPlanoV1".
+ */
+export interface DataPlanoV1 {
+  type: "campsverso.data.plano.v1";
+  project: EntityId;
+  /**
+   * O plano em poucas linhas, para a tela e para o telefone.
+   */
+  summary?: string;
+  /**
+   * Os pedidos, na ordem em que nascem no quadro.
+   *
+   * @minItems 1
+   * @maxItems 30
+   */
+  tickets: [PlanoItem, ...PlanoItem[]];
+}
+export interface PlanoItem {
+  /**
+   * O nome do item dentro do plano, para as dependências (`tela-ficha`).
+   */
+  id: string;
+  title: string;
+  description?: string;
+  /**
+   * Quando o pedido está pronto: o que o gerente confere no aceite.
+   */
+  acceptance: string;
+  size: "P" | "M" | "G";
+  function: Token;
+  /**
+   * Os itens anteriores do plano que precisam estar aceitos antes. Só os anteriores: o plano não tem ciclo.
+   *
+   * @maxItems 30
+   */
+  depends?: string[];
+  /**
+   * Os caminhos da segunda classe da constituição ("só com alçada") que o pedido pode tocar. A aprovação do plano vale como o ok de antemão do proprietário.
+   *
+   * @maxItems 20
+   *
+   * Items: Um caminho do repositório, relativo à raiz; o `*` vale como no glob.
+   */
+  clearance?:
+    | []
+    | [string]
+    | [string, string]
+    | [string, string, string]
+    | [string, string, string, string]
+    | [string, string, string, string, string]
+    | [string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string, string]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ];
+}
+/**
  * Uma mudança num PR do dev, vinda do GitHub (ADR-0083): o vigia do GitHub a manda ao kernel, que confere e publica o fato `office.ticket.pr_*`. O comando fica no diário, e o replay o refaz sem perguntar ao GitHub.
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
@@ -2727,6 +2960,80 @@ export interface OfficePhoneSentV1 {
   today: number;
 }
 /**
+ * O proprietário arquivou o projeto (o M35, ADR-0106): ele sai do quadro vivo, e os pedidos dele que não foram aceitos são arquivados juntos.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeProjectArchivedV1".
+ */
+export interface OfficeProjectArchivedV1 {
+  project_id: EntityId;
+  by: EntityId;
+  comment?: string;
+}
+/**
+ * O proprietário abriu um projeto no quadro (o M35, ADR-0106): o requisito de uma página, o teto de gasto e se o projeto pode andar fora do expediente. O projeto nasce em "planejando", com o primeiro pedido, o do plano, para quem planeja.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeProjectOpenedV1".
+ */
+export interface OfficeProjectOpenedV1 {
+  project_id: EntityId;
+  title: string;
+  /**
+   * O requisito: o que se quer, o que fica de fora e como se confere.
+   */
+  requirement: string;
+  /**
+   * O teto de gasto do projeto, em dólares (a guarda de orçamento, no escopo `project`).
+   */
+  budget_usd: number;
+  /**
+   * Se o gerente pode convocar um dev fora do expediente para o projeto.
+   */
+  off_hours: boolean;
+  /**
+   * O número do pedido do plano, que nasce com o projeto.
+   */
+  plan_ticket: number;
+  by: EntityId;
+}
+/**
+ * O plano chegou ao projeto (o M35, ADR-0106): o publicador leu o `plano.yaml` da entrega do pedido do plano e o mandou ao kernel, que o conferiu. Fica à espera da aprovação: do proprietário na tela (N2), ou dele pelo telefone (N3). Um plano novo substitui o que esperava.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeProjectPlanProposedV1".
+ */
+export interface OfficeProjectPlanProposedV1 {
+  project_id: EntityId;
+  ticket_id: EntityId;
+  /**
+   * Quantos pedidos o plano tem.
+   */
+  tickets: number;
+  summary?: string;
+}
+/**
+ * O plano foi aprovado (o M35, ADR-0106): os pedidos nasceram no quadro na ordem dele, e o projeto passou a "em andamento".
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeProjectPlannedV1".
+ */
+export interface OfficeProjectPlannedV1 {
+  project_id: EntityId;
+  by: EntityId;
+  /**
+   * Por onde veio a aprovação: a tela (N2) ou o telefone (N3).
+   */
+  via: "tela" | "telefone";
+  /**
+   * Os números dos pedidos que nasceram, na ordem do plano.
+   *
+   * @minItems 1
+   * @maxItems 30
+   */
+  numbers: [number, ...number[]];
+}
+/**
  * O dev refletiu sobre o pedido travado e escolheu uma saída (o M32, ADR-0103, decisões 4 e 5): uma chamada curta do modelo da mente dele, com uma ferramenta só e a lista fechada das saídas. O kernel confere o máximo de reflexões e de `outro_jeito` por pedido; dividir o pedido ou pedir outro dev viram uma mão ao gerente.
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
@@ -2991,6 +3298,194 @@ export interface OfficeTicketCreatedV1 {
   model?: string;
   assignee?: EntityId;
   group?: EntityId;
+  project?: EntityId;
+  function?: Token;
+  /**
+   * Os números dos pedidos que precisam estar aceitos antes de alguém pegar este (o M35).
+   *
+   * @maxItems 30
+   */
+  depends?: number[];
+  /**
+   * Os caminhos da segunda classe da constituição que o plano aprovado deixou o pedido tocar (o M35).
+   *
+   * @maxItems 20
+   */
+  clearance?:
+    | []
+    | [string]
+    | [string, string]
+    | [string, string, string]
+    | [string, string, string, string]
+    | [string, string, string, string, string]
+    | [string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string, string]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ];
 }
 /**
  * O dev entregou um pedido (ADR-0078): o pedido passa a "entregue" e espera o gerente.
