@@ -7,7 +7,8 @@ passa por uma variável do Python.
 
 **O commit sem `git push`:** os arquivos viram blobs, os blobs uma árvore sobre a da base, a árvore
 um commit sobre a base (ou sobre o topo do ramo, num pedido devolvido), e o commit move o ramo.
-O ramo principal nunca é tocado: o App só escreve em `dev/*`, pelo ruleset do repositório.
+O ramo principal nunca é tocado: este código recusa escrever nele, e a regra "main protegido" do
+repositório pede um PR aprovado e o CI verde, sem passagem para o App.
 
 **O CI:** os check-runs do topo do ramo. Algum rodando é `pending`; todos acabados, um que não
 passou é `failure`; o resto, `success`.
@@ -23,7 +24,14 @@ from typing import Any, cast
 
 import httpx2
 
-from campsverso_ports import CiState, CodeHostError, CommitAuthor, PullRequest, PullRequestState
+from campsverso_ports import (
+    MAIN,
+    CiState,
+    CodeHostError,
+    CommitAuthor,
+    PullRequest,
+    PullRequestState,
+)
 
 API = "https://api.github.com"
 VERSION = "2022-11-28"
@@ -104,7 +112,7 @@ class GitHubCodeHost:
         repo: str,
         app: GitHubApp,
         client: httpx2.AsyncClient,
-        main: str = "main",
+        main: str = MAIN,
     ) -> None:
         self._repo = repo
         self._app = app
@@ -165,7 +173,10 @@ class GitHubCodeHost:
         *,
         fresh: bool = False,
         author: CommitAuthor | None = None,
+        join_base: bool = False,
     ) -> str:
+        if branch == self._main:
+            raise CodeHostError("ninguém escreve no ramo principal")
         base_commit = await self._call("GET", f"/git/commits/{base}")
         tree: list[dict[str, Any]] = []
         for path, text in sorted(files.items()):
@@ -183,7 +194,14 @@ class GitHubCodeHost:
         )
         ref = await self._call("GET", f"/git/ref/heads/{branch}", missing=True)
         parent = base if ref is None or fresh else str(ref["object"]["sha"])
-        payload: dict[str, Any] = {"message": message, "tree": new_tree["sha"], "parents": [parent]}
+        parents = [parent]
+        if join_base and parent != base:
+            # A base andou desde o commit anterior (outro pedido entrou no ramo do projeto): o
+            # commit novo junta os dois, e o PR mostra só o que é do pedido.
+            compared = await self._call("GET", f"/compare/{base}...{parent}")
+            if compared.get("status") not in ("ahead", "identical"):
+                parents.append(base)
+        payload: dict[str, Any] = {"message": message, "tree": new_tree["sha"], "parents": parents}
         if author is not None:  # o dev assina; o App fica como quem fez o commit
             payload["author"] = {"name": author.name, "email": author.email}
         commit = await self._call("POST", "/git/commits", payload)
@@ -194,13 +212,19 @@ class GitHubCodeHost:
             await self._call("PATCH", f"/git/refs/heads/{branch}", {"sha": sha, "force": fresh})
         return sha
 
-    async def open_pull_request(self, branch: str, title: str, body: str) -> PullRequest:
+    async def branch_head(self, branch: str) -> str | None:
+        ref = await self._call("GET", f"/git/ref/heads/{branch}", missing=True)
+        return None if ref is None else str(ref["object"]["sha"])
+
+    async def open_pull_request(
+        self, branch: str, title: str, body: str, *, base: str = MAIN
+    ) -> PullRequest:
         owner = self._repo.split("/", 1)[0]
         found = await self._call("GET", f"/pulls?head={owner}:{branch}&state=open")
         if found:  # o ramo já tem um PR aberto: o mesmo, depois de uma queda
             return await self.pull_request(int(found[0]["number"]))
         pull = await self._call(
-            "POST", "/pulls", {"title": title, "head": branch, "base": self._main, "body": body}
+            "POST", "/pulls", {"title": title, "head": branch, "base": base, "body": body}
         )
         return PullRequest(
             int(pull["number"]),
@@ -209,6 +233,7 @@ class GitHubCodeHost:
             str(pull["head"]["sha"]),
             "open",
             None,
+            base,
         )
 
     async def pull_request(self, number: int) -> PullRequest:
@@ -225,6 +250,7 @@ class GitHubCodeHost:
             head,
             state,
             _ci(cast(list[Mapping[str, Any]], runs.get("check_runs") or [])),
+            str(cast(Mapping[str, Any], pull.get("base") or {}).get("ref") or self._main),
         )
 
     async def comment(self, number: int, body: str) -> None:

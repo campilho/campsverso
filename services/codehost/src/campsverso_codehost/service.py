@@ -22,6 +22,11 @@ confirmação; depois de uma queda, o serviço retoma dele, e o PR aberto de nov
 numa fila (no mesmo arquivo), e o laço do serviço a esvazia fora do consumidor, porque uma revisão
 leva minutos e o lote do barramento não pode esperar tanto. A revisão vira um comentário no PR; o
 comentário passa pela lista de palavras proibidas antes de sair, e não chega ao mundo.
+
+**O projeto** (o M35, ADR-0106): quando um projeto abre, o publicador cria o ramo dele
+(`projeto/<nome>`) da ponta do `main`, com o requisito. A entrega de um pedido do projeto continua
+no ramo do dev, mas o PR vai contra o ramo do projeto, e o commit nasce sobre a ponta dele. Enquanto
+o ramo não existe, a entrega espera, como quando a rede cai.
 """
 
 import json
@@ -33,6 +38,7 @@ from campsverso_codehost.hands import Hand, apply, written
 from campsverso_codehost.reviewer import Review, ReviewInput, comment_body
 from campsverso_contracts import CONTRACT_TYPES, subject
 from campsverso_ports import (
+    MAIN,
     BlobStore,
     CodeHostError,
     CodeHostPort,
@@ -58,6 +64,7 @@ RETRY_LIMIT = 60  # com a volta do vigia de 60 s, uma hora de tentativas
 REPORT = "campsverso.cmd.office.pull_request.report.v1"
 PLAN = "campsverso.cmd.office.project.plan.v1"
 PLAN_FUNCTION = "planejar"
+PROJECT_OPENED = "campsverso.office.project.opened.v1"
 ACTOR = "system/codehost"
 
 # O texto de cada arquivo mudado sobre a base, a partir do patch: o git, na raiz de composição.
@@ -70,9 +77,19 @@ type ReviewFn = Callable[[ReviewInput], Awaitable[Review | None]]
 type PlanParse = Callable[[str], object]
 
 
+def project_path(project_id: str, name: str) -> str:
+    """Um arquivo da pasta de um projeto: `projeto-x` vira `docs/projetos/x`."""
+    return f"docs/projetos/{project_id.removeprefix('projeto-')}/{name}"
+
+
 def plan_path(project_id: str) -> str:
-    """O arquivo do plano de um projeto (o M35, ADR-0106): `projeto-x` vira `docs/projetos/x`."""
-    return f"docs/projetos/{project_id.removeprefix('projeto-')}/plano.yaml"
+    """O arquivo do plano de um projeto (o M35, ADR-0106)."""
+    return project_path(project_id, "plano.yaml")
+
+
+def project_branch(project_id: str) -> str:
+    """O ramo de um projeto: `projeto-x` vira `projeto/x`."""
+    return f"projeto/{project_id.removeprefix('projeto-')}"
 
 
 @dataclass
@@ -97,6 +114,16 @@ class Ticket:
     # o `plano.yaml`, que o publicador manda ao quadro.
     project: str | None = None
     function: str | None = None
+
+
+@dataclass
+class Project:
+    """Um projeto do quadro (o M35), como o publicador o conhece."""
+
+    title: str
+    requirement: str
+    created: bool = False  # o ramo já existe no repositório de fora
+    attempts: int = 0
 
 
 def branch_of(number: int, prefix: str = "dev/", dev: str | None = None) -> str:
@@ -167,9 +194,11 @@ class CodeHostService:
         # O patch de cada plano que já foi ao quadro (o M35): a mesma entrega não vai duas vezes,
         # nem quando o GitHub falha e a volta do vigia publica de novo.
         self.plans: dict[str, str] = {}
+        self.projects: dict[str, Project] = {}
         self._cartridge = ""
         self._load()
         self._consumer: Consumer | None = None
+        self._projects_consumer: Consumer | None = None
         self._hands_consumer: Consumer | None = None
         self._seq = 0
         self.failure: BaseException | None = None
@@ -190,6 +219,8 @@ class CodeHostService:
         self.closing = dict(saved.get("closing") or {})
         self.hands = dict(saved.get("hands") or {})
         self.plans = dict(saved.get("plans") or {})
+        projects = cast(Mapping[str, Mapping[str, Any]], saved.get("projects") or {})
+        self.projects = {k: Project(**v) for k, v in projects.items()}
         self._cartridge = saved["cartridge"]
 
     def _save(self) -> None:
@@ -203,6 +234,7 @@ class CodeHostService:
             "closing": self.closing,
             "hands": self.hands,
             "plans": self.plans,
+            "projects": {k: asdict(v) for k, v in self.projects.items()},
             "cartridge": self._cartridge,
         }
         self._state.put(self._key, json.dumps(saved, ensure_ascii=False).encode())
@@ -217,12 +249,16 @@ class CodeHostService:
         self._hands_consumer = await self._bus.consume(
             f"campsverso.{w}.world.office.hand.>", f"codehost-{w}-hands", self._on_hands
         )
+        # Os projetos, pelo mesmo motivo, num consumidor próprio (o M35).
+        self._projects_consumer = await self._bus.consume(
+            f"campsverso.{w}.world.office.project.>", f"codehost-{w}-projects", self._on_projects
+        )
         self._consumer = await self._bus.consume(
             f"campsverso.{w}.world.office.ticket.>", f"codehost-{w}-tickets", self._on_tickets
         )
 
     async def stop(self) -> None:
-        for consumer in (self._consumer, self._hands_consumer):
+        for consumer in (self._consumer, self._projects_consumer, self._hands_consumer):
             if consumer is not None:
                 await consumer.unsubscribe()
 
@@ -233,6 +269,54 @@ class CodeHostService:
             changed = apply(self.hands, str(envelope["type"]), data) or changed
         if changed:
             self._save()
+
+    async def _on_projects(self, batch: Sequence[tuple[str, Envelope]]) -> None:
+        try:
+            for _, envelope in batch:
+                kind, data = str(envelope["type"]), cast(Mapping[str, Any], envelope["data"])
+                project_id = str(data["project_id"])
+                if kind == PROJECT_OPENED and project_id not in self.projects:
+                    self.projects[project_id] = Project(
+                        str(data["title"]), str(data["requirement"])
+                    )
+                    await self._open_branch(project_id)
+            self._save()
+        except Exception as error:
+            self.failure = error
+            raise
+
+    async def _open_branch(self, project_id: str) -> None:
+        """O ramo do projeto, da ponta do `main`, com o requisito num arquivo. O repositório é
+        público: um requisito com uma palavra da lista proibida fica só no quadro."""
+        project, branch = self.projects[project_id], project_branch(project_id)
+        text = f"# {project.title}\n\n{project.requirement.strip()}\n"
+        if self._has_forbidden(text):
+            self._telemetry.warning("codehost.requirement_withheld", project_id=project_id)
+            text = "# O requisito\n\nO requisito deste projeto fica só no quadro do escritório.\n"
+        try:
+            if await self._host.branch_head(branch) is None:
+                main = await self._host.branch_head(MAIN)
+                if main is None:
+                    raise CodeHostError("o ramo principal não existe")
+                name = project_id.removeprefix("projeto-")
+                await self._host.publish_branch(
+                    branch,
+                    main,
+                    {project_path(project_id, "requisito.md"): text},
+                    f"docs: o requisito do projeto {name}\n\n"
+                    "Aberto no quadro do escritório e publicado pelo publicador (ADR-0106).",
+                )
+        except CodeHostError as error:
+            project.attempts += 1
+            self._telemetry.warning(
+                "codehost.project_failed",
+                project_id=project_id,
+                tries=project.attempts,
+                error=str(error),
+            )
+            return
+        project.created = True
+        self._telemetry.info("codehost.project", project_id=project_id, branch=branch)
 
     def hand_lines(self, ticket_id: str) -> list[str]:
         """As mãos do pedido, para o corpo do PR e para o revisor."""
@@ -310,11 +394,14 @@ class CodeHostService:
         dev = (by or "dev") if self._branch_by_dev else None
         branch = branch_of(number, self._branch_prefix, dev)
         known = self.open.get(ticket_id)
+        base = MAIN if ticket.project is None else project_branch(ticket.project)
         try:
+            if base != MAIN and await self._host.branch_head(base) is None:
+                raise CodeHostError(f"o ramo {base} ainda não existe")
             files = await self._files(str(patch["base"]), text)
             if ticket.project is not None and ticket.function == PLAN_FUNCTION:
                 await self._plan(ticket_id, ticket, str(patch["ref"]), files, cause)
-            # Sem PR aberto, o pedido começa do `main`: um ramo velho com o mesmo nome (o do
+            # Sem PR aberto, o pedido começa da base dele: um ramo velho com o mesmo nome (o do
             # primeiro PR de todos, fechado) não pode ser o pai, ou o PR mostra o que não é do dev.
             head = await self._host.publish_branch(
                 branch,
@@ -323,13 +410,14 @@ class CodeHostService:
                 _message(number, ticket.title),
                 fresh=known is None,
                 author=author,
+                join_base=base != MAIN,
             )
             if known is not None:  # o pedido devolvido e refeito: o PR acompanha o ramo
                 known.head = head
                 await self._report(ticket_id, known.pull_request, "updated", {"head": head}, cause)
                 self._queue_review(ticket_id, known.pull_request, head, str(patch["ref"]), by)
                 return
-            pull = await self._host.open_pull_request(branch, title, body)
+            pull = await self._host.open_pull_request(branch, title, body, base=base)
         except CodeHostError as error:
             tries = attempts + 1
             if tries >= RETRY_LIMIT:
@@ -523,8 +611,17 @@ class CodeHostService:
         self._telemetry.info("codehost.closed", ticket_id=ticket_id, pull_request=pull_request)
 
     async def retry_pending(self) -> int:
-        """Tenta de novo as entregas que o GitHub não recebeu, e os PRs dos pedidos arquivados
-        que ele não fechou; devolve quantas saíram da espera."""
+        """Tenta de novo os ramos de projeto e as entregas que o GitHub não recebeu, e os PRs dos
+        pedidos arquivados que ele não fechou; devolve quantas saíram da espera."""
+        waiting_branch = [
+            k
+            for k, p in sorted(self.projects.items())
+            if not p.created and p.attempts < RETRY_LIMIT
+        ]
+        for project_id in waiting_branch:
+            await self._open_branch(project_id)
+        if waiting_branch:
+            self._save()
         closing = sorted(self.closing)
         for ticket_id in closing:
             await self._close(ticket_id)
@@ -661,4 +758,10 @@ def _body(
         "Aberto pelo publicador do escritório (ADR-0083). Mesclar aceita o pedido no quadro; "
         "fechar sem mesclar o devolve ao dev.",
     ]
+    if ticket.project is not None:  # o M35: a base é o ramo do projeto
+        lines[-1] = (
+            f"Aberto pelo publicador do escritório (ADR-0106), contra o ramo do projeto, "
+            f"`{project_branch(ticket.project)}`. Nada aqui vai ao `main`: o projeto chega lá num "
+            "PR só, que o proprietário mescla."
+        )
     return "\n".join(lines)

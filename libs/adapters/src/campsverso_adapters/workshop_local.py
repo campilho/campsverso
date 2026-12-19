@@ -21,7 +21,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from campsverso_adapters import workshop_files as files
-from campsverso_adapters.workshop_base import Moved, move_base
+from campsverso_adapters.workshop_base import Moved, branch_tip, move_base
 from campsverso_ports import Patch, PatchSummary, ToolResult, WorkshopError
 
 MAX_TEST_LINES = 60
@@ -357,8 +357,12 @@ class LocalWorkshop:
         python: Path | None = None,
         sandbox: bool | None = None,
         test_seconds: float = TEST_SECONDS,
+        remote: str | None = None,
     ) -> None:
         self._repo = repo.resolve()
+        # De onde vem o ramo de um projeto (o M35): `origin`, num mundo que fala com o GitHub. Sem
+        # ele (o demo, os testes), o pedido do projeto sai da versão que roda, como os outros.
+        self._remote = remote
         # Absoluto: o clone roda a partir da pasta do mundo, e um caminho relativo (o `--data-dir`
         # do sandbox) criava o espaço aninhado dentro dela.
         self._root = root.resolve()
@@ -374,18 +378,31 @@ class LocalWorkshop:
                 raise WorkshopError(f"nome inválido para a oficina: {part!r}")
         return self._root / worldid / ticket_id
 
-    async def open(self, worldid: str, ticket_id: str) -> LocalWorkspace:
+    async def open(self, worldid: str, ticket_id: str, branch: str | None = None) -> LocalWorkspace:
         where = self._where(worldid, ticket_id)
         moved: Moved | None = None
+        tip: tuple[str, str] | None = None
+        if branch is not None and self._remote is not None:
+            tip = await branch_tip(self._repo, branch, self._remote)
         if (where / ".git").is_dir():
-            moved = await self._follow(where)
+            moved = await self._follow(where, tip)
         else:
             where.parent.mkdir(parents=True, exist_ok=True)
             code, out = await _run(
                 ["git", "clone", "--quiet", "--depth", "1", f"file://{self._repo}", str(where)],
                 where.parent,
             )
+            if code == 0 and tip is not None:  # a ponta do ramo do projeto
+                code, out = await _run(
+                    ["git", "fetch", "--quiet", "--depth", "1", f"file://{self._repo}", tip[0]],
+                    where,
+                )
+                if code == 0:
+                    code, out = await _run(
+                        ["git", "checkout", "--quiet", "--detach", tip[1]], where
+                    )
             if code != 0:
+                shutil.rmtree(where, ignore_errors=True)  # a próxima volta começa do zero
                 raise WorkshopError(f"o clone falhou: {out.strip()}")
             exclude = where / ".git" / "info" / "exclude"
             exclude.parent.mkdir(parents=True, exist_ok=True)
@@ -416,10 +433,12 @@ class LocalWorkshop:
             moved=moved,
         )
 
-    async def _follow(self, where: Path) -> Moved | None:
+    async def _follow(self, where: Path, tip: tuple[str, str] | None = None) -> Moved | None:
         """O espaço que já existe vai para a base do repositório agora, se ela mudou (a troca de
-        versão; o plano do M32, §4). None quando não dá para saber a base nova."""
-        code, out = await _run(["git", "-C", str(self._repo), "rev-parse", "HEAD"], self._repo)
+        versão; o plano do M32, §4), ou para a ponta do ramo do projeto (`tip`). None quando não dá
+        para saber a base nova."""
+        ref = "HEAD" if tip is None else tip[0]
+        code, out = await _run(["git", "-C", str(self._repo), "rev-parse", ref], self._repo)
         if code != 0:
             return None
         new = out.strip()
@@ -431,7 +450,7 @@ class LocalWorkshop:
         ok, base = await git(["rev-parse", "HEAD"])
         if not ok or base.strip() == new:
             return None
-        ok, _ = await git(["fetch", "--quiet", "--depth", "1", f"file://{self._repo}", "HEAD"])
+        ok, _ = await git(["fetch", "--quiet", "--depth", "1", f"file://{self._repo}", ref])
         if not ok:
             return None
         return await move_base(git, base.strip(), new)

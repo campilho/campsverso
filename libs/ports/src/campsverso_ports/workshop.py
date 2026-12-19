@@ -57,6 +57,11 @@ class WorkshopError(Exception):
     """A oficina não abriu ou não fechou: o clone, o ambiente ou o disco falharam."""
 
 
+class BranchUnavailableError(WorkshopError):
+    """O ramo do projeto não chegou (o M35): ele ainda não existe no repositório de fora, ou a rede
+    caiu. Vem de fora: o dev espera e tenta de novo, sem desistir do pedido."""
+
+
 class Workspace(Protocol):
     """Um espaço de trabalho aberto, de um pedido."""
 
@@ -103,8 +108,9 @@ class Workspace(Protocol):
 
 
 class WorkshopPort(Protocol):
-    async def open(self, worldid: str, ticket_id: str) -> Workspace:
-        """Abre o espaço do pedido, ou retoma o que já existe (o dev volta a um pedido)."""
+    async def open(self, worldid: str, ticket_id: str, branch: str | None = None) -> Workspace:
+        """Abre o espaço do pedido, ou retoma o que já existe (o dev volta a um pedido). Com
+        `branch`, o do projeto (o M35), a base é a ponta dele, e não a versão que roda."""
         ...
 
     async def close(self, worldid: str, ticket_id: str) -> None:

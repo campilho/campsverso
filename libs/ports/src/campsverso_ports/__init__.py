@@ -15,6 +15,7 @@ from campsverso_ports.bus import (
 )
 from campsverso_ports.clock import WallClock
 from campsverso_ports.codehost import (
+    MAIN,
     CiState,
     CodeHostError,
     CodeHostPort,
@@ -129,6 +130,7 @@ from campsverso_ports.telemetry import Telemetry
 from campsverso_ports.validation import EnvelopeValidator
 from campsverso_ports.workshop import (
     TOOLS,
+    BranchUnavailableError,
     Patch,
     PatchSummary,
     ToolResult,
@@ -145,6 +147,7 @@ __all__ = [
     "HAND_TEXT_MAX",
     "HARNESSES",
     "LOGIN",
+    "MAIN",
     "NAME_MAX",
     "PASSWORD_MIN",
     "PHONE_DATA_MAX",
@@ -158,6 +161,7 @@ __all__ = [
     "BeliefRevision",
     "BeliefStatus",
     "BlobStore",
+    "BranchUnavailableError",
     "BusUnavailableError",
     "CallMeter",
     "ChangeKind",

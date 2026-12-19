@@ -429,8 +429,10 @@ def _workshop(
 def _shop(env: EnvSettings, world: WorldSettings, avatar: str, root: Path) -> WorkshopPort:
     """A oficina no Mac, como até o M27, ou no computador do dev (ADR-0096), quando o mundo o pede:
     um contêiner do dev, com a casa num volume e a rede só até a porta das mãos."""
+    # O ramo de um projeto (o M35) vem do repositório de fora, num mundo que fala com ele.
+    remote = "origin" if world.codehost and world.codehost.host == "github" else None
     if not world.computer:
-        return LocalWorkshop(Path.cwd(), root)
+        return LocalWorkshop(Path.cwd(), root, remote=remote)
     box = env.computer
     if box is None:
         raise SystemExit(
@@ -448,7 +450,7 @@ def _shop(env: EnvSettings, world: WorldSettings, avatar: str, root: Path) -> Wo
         gate_ports=box.gate_ports,
     )
     computer = DockerComputers(settings).computer(world.worldid, avatar)
-    return MachineWorkshop(computer, Path.cwd(), root / "computador")
+    return MachineWorkshop(computer, Path.cwd(), root / "computador", remote=remote)
 
 
 def hands_limits(settings: MindSettings) -> HandsLimits:

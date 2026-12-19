@@ -353,8 +353,12 @@ def workshop_session(ticket: Mapping[str, Any], view: View | None = None) -> dic
         "Registrado pelo dev-script na oficina, sem modelo: o script de reserva do escritório.",
         "",
     ]
+    # O pedido de um projeto (o M35) sai da ponta do ramo dele.
+    project = a.get("projeto")
+    branch = {"branch": f"projeto/{str(project).removeprefix('projeto-')}"} if project else {}
     return {
         "ticket_id": str(ticket["entity_id"]),
+        **branch,
         "steps": [
             {"tool": "ler", "args": {"path": "README.md", "start": 1, "end": 20}},
             {

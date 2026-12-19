@@ -11,6 +11,7 @@ import pytest
 
 from campsverso_adapters.workshop_local import LocalWorkshop, steady, sync_env
 from campsverso_adapters.workshop_review import review
+from campsverso_ports import BranchUnavailableError, WorkshopError
 
 GIT = [
     "git",
@@ -404,3 +405,65 @@ async def test_num_conflito_o_espaco_fica_na_base_velha_como_estava(
         ["git", "-C", str(again.root), "stash", "list"], capture_output=True, text=True, check=True
     ).stdout
     assert stashes == ""  # nada esquecido no stash
+
+
+def _project_branch(repo: Path, tmp_path: Path, text: str) -> str:
+    """Um commit no ramo `projeto/x` do repositório de fora (`origin`); devolve a ponta."""
+    outside = tmp_path / "fora"
+    if not outside.exists():
+        subprocess.run(["git", "clone", "-q", "--bare", str(repo), str(outside)], check=True)
+        subprocess.run(
+            ["git", "-C", str(repo), "remote", "add", "origin", str(outside)], check=True
+        )
+    work = tmp_path / "quem-empurra"
+    if not work.exists():
+        subprocess.run(["git", "clone", "-q", str(outside), str(work)], check=True)
+        subprocess.run(["git", "-C", str(work), "checkout", "-q", "-b", "projeto/x"], check=True)
+    tip = _commit(work, "requisito.md", text)
+    subprocess.run(["git", "-C", str(work), "push", "-q", "origin", "projeto/x"], check=True)
+    return tip
+
+
+async def test_o_pedido_de_um_projeto_sai_da_ponta_do_ramo_dele(repo: Path, tmp_path: Path) -> None:
+    """O M35 (ADR-0106): o espaço nasce na ponta de `projeto/x`, buscada em `origin`, e vai atrás
+    dela quando o ramo anda. O repositório de quem usa a máquina não ganha ramo nenhum."""
+    tip = _project_branch(repo, tmp_path, "um\n")
+    shop = LocalWorkshop(
+        repo,
+        tmp_path / "oficina",
+        python_env=False,
+        python=Path(sys.executable),
+        sandbox=False,
+        remote="origin",
+    )
+    space = await shop.open("office-teste", "pedido-001", "projeto/x")
+    assert space.base == tip
+    assert (space.root / "requisito.md").read_text() == "um\n"
+    await space.write("tools/novo.py", "N = 1\n")
+    newer = _project_branch(repo, tmp_path, "dois\n")
+    again = await shop.open("office-teste", "pedido-001", "projeto/x")
+    assert again.moved is not None
+    assert (again.moved.state, again.base) == ("movida", newer)
+    assert (again.root / "tools" / "novo.py").read_text() == "N = 1\n"
+    loose = await shop.open("office-teste", "pedido-002")  # o pedido solto, como antes
+    assert loose.base not in (tip, newer)
+    branches = subprocess.run(
+        ["git", "-C", str(repo), "branch", "--list"], capture_output=True, text=True, check=True
+    ).stdout
+    assert branches.split() == ["*", "main"]
+
+
+async def test_sem_o_ramo_do_projeto_o_espaco_nao_abre(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("campsverso_adapters.workshop_base.FETCH_TRIES", 1)
+    _project_branch(repo, tmp_path, "um\n")
+    shop = LocalWorkshop(repo, tmp_path / "oficina", python_env=False, remote="origin")
+    with pytest.raises(BranchUnavailableError):
+        await shop.open("office-teste", "pedido-001", "projeto/outro")
+    for wrong in ("main", "projeto/../main", "--upload-pack=x"):
+        with pytest.raises(WorkshopError, match="não é o ramo de um projeto"):
+            await shop.open("office-teste", "pedido-001", wrong)
+    # Sem o repositório de fora (o demo), o ramo não muda nada: sai da versão que roda.
+    space = await _workshop(repo, tmp_path).open("office-teste", "pedido-001", "projeto/outro")
+    assert space.moved is None

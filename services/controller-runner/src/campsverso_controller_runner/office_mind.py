@@ -69,9 +69,10 @@ from campsverso_controller_runner.hands import (
     RaisedHand,
 )
 from campsverso_controller_runner.runner import Controller
-from campsverso_controller_runner.workshop import WorkshopSession
+from campsverso_controller_runner.workshop import WorkshopSession, project_branch
 from campsverso_mind import Clock, Memory, Mind
 from campsverso_ports import (
+    BranchUnavailableError,
     ComputerError,
     Effort,
     Handoff,
@@ -1117,7 +1118,8 @@ class OfficeMind:
         started = time.monotonic()
         capped = False
         try:
-            space = await self._workshop.begin(ticket_id)
+            branch = project_branch(ticket)
+            space = await self._workshop.begin(ticket_id, branch)
             before = None if self._spent is None else self._spent(ticket_id)
 
             def stop() -> bool:
@@ -1131,7 +1133,7 @@ class OfficeMind:
                 self._workshop, space, robots, self._memory, stop, harness=harness, model=model
             )
             opening = await self._opening(ticket, space, robots)
-            moved = _moved_line(getattr(getattr(space, "moved", None), "state", None))
+            moved = _moved_line(getattr(getattr(space, "moved", None), "state", None), branch)
             if moved is not None:
                 opening = f"{opening}\n\n{moved}"
             job = HandsJob(
@@ -1212,6 +1214,16 @@ class OfficeMind:
             )
             if "note" not in close and ending != "pronto":
                 close["note"] = _mechanical(session, reason, close, result, outcome)
+        except BranchUnavailableError as error:  # o ramo do projeto não chegou: espera também
+            self._warn("mind.branch_unavailable", ticket=ticket_id, error=repr(error)[:300])
+            ending = "interrupcao"
+            outcome = self._outage_line(
+                ticket,
+                f"Não consegui trazer o ramo do projeto do pedido {number}. Tento de novo daqui a"
+                " pouco.",
+            )
+            close.update(reason="o ramo do projeto não chegou")
+            close["note"] = {"did": "O ramo do projeto não chegou à oficina.", "mechanical": True}
         except ComputerError as error:  # o computador fora do ar: espera, sem desistir do pedido
             self._warn("mind.computer_down", ticket=ticket_id, error=repr(error)[:300])
             ending = "interrupcao"
@@ -1507,9 +1519,22 @@ def _say(text: str) -> dict[str, Any]:
     return {"action": "say", "params": {"text": text[:SAY_MAX]}, "intent": "avisar sobre o pedido"}
 
 
-def _moved_line(state: object) -> str | None:
+def _moved_line(state: object, branch: str | None = None) -> str | None:
     """A linha da sessão sobre a base do espaço (o plano do M32, §4): a oficina o trouxe para a
-    base nova da troca de versão, ou o deixou na velha por um conflito. Nada quando não mudou."""
+    base nova da troca de versão, ou o deixou na velha por um conflito. Nada quando não mudou. Num
+    projeto (o M35), a base é a ponta do ramo dele, que anda quando outro pedido entra."""
+    if branch is not None and state == "movida":
+        return (
+            f"O ramo do projeto (`{branch}`) andou desde a sua última sessão: o seu espaço foi"
+            " trazido para a ponta dele, com as suas mudanças por cima. Rode os testes antes de"
+            " seguir."
+        )
+    if branch is not None and state == "conflito":
+        return (
+            f"O ramo do projeto (`{branch}`) andou desde a sua última sessão, e as suas mudanças"
+            " conflitam com ele: o espaço ficou na base de antes, como estava. Refaça as suas"
+            " mudanças de um jeito que não mexa nas mesmas linhas, se puder."
+        )
     if state == "movida":
         return (
             "O escritório trocou de versão desde a sua última sessão: o seu espaço foi trazido para"

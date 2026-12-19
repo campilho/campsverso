@@ -70,6 +70,13 @@ async def call(space: Workspace, tool: str, args: Mapping[str, Any]) -> ToolResu
         return ToolResult(False, f"argumentos inválidos: {error}", f"{tool}: argumentos inválidos")
 
 
+def project_branch(ticket: Mapping[str, Any]) -> str | None:
+    """O ramo do projeto do pedido (o M35, ADR-0106), de onde o espaço sai: `projeto-x` vira
+    `projeto/x`. None no pedido solto, que sai da versão que roda."""
+    project = cast(Mapping[str, Any], ticket.get("attributes") or {}).get("projeto")
+    return f"projeto/{str(project).removeprefix('projeto-')}" if project else None
+
+
 class WorkshopSession:
     """Roda a sessão de um pedido e devolve a proposta de entrega com o patch, ou a fala com o
     motivo da recusa."""
@@ -92,10 +99,11 @@ class WorkshopSession:
         self.delivered = 0
         self._computer_state: tuple[str, str | None, str | None] | None = None
 
-    async def begin(self, ticket: str) -> Workspace:
-        """Abre o espaço do pedido (ou retoma o que já existe). No computador do dev (ADR-0096),
-        abrir liga o computador, e a tela fica sabendo."""
-        space = await self._workshop.open(self._worldid, ticket)
+    async def begin(self, ticket: str, branch: str | None = None) -> Workspace:
+        """Abre o espaço do pedido (ou retoma o que já existe), na ponta de `branch` quando ele é
+        de um projeto. No computador do dev (ADR-0096), abrir liga o computador, e a tela fica
+        sabendo."""
+        space = await self._workshop.open(self._worldid, ticket, branch)
         await self.computer("ligado")
         return space
 
@@ -300,7 +308,10 @@ class WorkshopSession:
     ) -> dict[str, Any]:
         """Roda a sessão fixa de um script; `stamp` distingue as entregas de um mesmo pedido."""
         try:
-            space = await self.begin(str(session["ticket_id"]))
+            branch = session.get("branch")
+            space = await self.begin(
+                str(session["ticket_id"]), None if branch is None else str(branch)
+            )
             steps = cast(Sequence[Mapping[str, Any]], session.get("steps") or ())
             ready = False
             for step in steps[:MAX_STEPS]:

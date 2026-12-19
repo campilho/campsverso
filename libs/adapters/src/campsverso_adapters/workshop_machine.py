@@ -27,7 +27,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
 
 from campsverso_adapters import workshop_files
-from campsverso_adapters.workshop_base import Moved, move_base
+from campsverso_adapters.workshop_base import Moved, branch_tip, move_base
 from campsverso_adapters.workshop_local import (
     LOCAL,
     TEST_SECONDS,
@@ -249,9 +249,11 @@ class MachineWorkshop:
         python: PurePosixPath | None = None,
         test_seconds: float = TEST_SECONDS,
         sync_env: Mapping[str, str] | None = None,
+        remote: str | None = None,
     ) -> None:
         self._computer = computer
         self._repo = repo.resolve()
+        self._remote = remote  # de onde vem o ramo de um projeto (o M35), como na oficina local
         self._root = root.resolve()
         self._python_env = python_env
         self._python = python
@@ -294,7 +296,7 @@ class MachineWorkshop:
             raise WorkshopError(f"o repositório não tem commit: {out.decode(errors='replace')}")
         return out.decode().strip()
 
-    async def _bring(self, commit: str) -> None:
+    async def _bring(self, commit: str, ref: str = "HEAD") -> None:
         """Põe o commit no repositório do dev, por um pacote do git, se ele ainda não está lá."""
         repo = self.repository
         # Na casa, e não no /tmp: no computador falso, o /tmp é o do Mac, dividido entre os testes.
@@ -305,7 +307,7 @@ class MachineWorkshop:
         if has.ok:
             return
         code, bundle = await _local(
-            ["git", "-C", str(self._repo), "bundle", "create", "--quiet", "-", "HEAD"], self._repo
+            ["git", "-C", str(self._repo), "bundle", "create", "--quiet", "-", ref], self._repo
         )
         if code != 0:
             raise WorkshopError(f"o pacote do git falhou: {bundle.decode(errors='replace')}")
@@ -329,7 +331,7 @@ class MachineWorkshop:
                 "o exclude não foi escrito",
             )
         await self._run(
-            ["git", "-C", str(repo), "fetch", "--quiet", str(bundle_path), "HEAD"],
+            ["git", "-C", str(repo), "fetch", "--quiet", str(bundle_path), ref],
             "o pacote não foi lido",
             timeout=600,
         )
@@ -342,16 +344,21 @@ class MachineWorkshop:
         )
         return [line for line in ran.output.splitlines() if line.startswith("/")] if ran.ok else []
 
-    async def open(self, worldid: str, ticket_id: str) -> MachineWorkspace:
+    async def open(
+        self, worldid: str, ticket_id: str, branch: str | None = None
+    ) -> MachineWorkspace:
         inside = self._inside(worldid, ticket_id)
+        tip: tuple[str, str] | None = None
+        if branch is not None and self._remote is not None:  # o ramo do projeto (o M35)
+            tip = await branch_tip(self._repo, branch, self._remote)
         await self._computer.start()
         there = await self._computer.run(["test", "-e", str(inside / ".git")], timeout=60)
         moved: Moved | None = None
         if there.ok:
-            moved = await self._follow(inside)
+            moved = await self._follow(inside, tip)
         else:
-            commit = await self._head()
-            await self._bring(commit)
+            ref, commit = tip or ("HEAD", await self._head())
+            await self._bring(commit, ref)
             await self._run(["mkdir", "-p", str(inside.parent)], "a pasta da oficina não nasceu")
             await self._run(
                 [
@@ -403,19 +410,22 @@ class MachineWorkshop:
             moved=moved,
         )
 
-    async def _follow(self, inside: PurePosixPath) -> Moved | None:
+    async def _follow(
+        self, inside: PurePosixPath, tip: tuple[str, str] | None = None
+    ) -> Moved | None:
         """O espaço que já existe vai para a base do repositório agora, se ela mudou (a troca de
-        versão; o plano do M32, §4): o commit novo entra no repositório do dev pelo pacote."""
+        versão; o plano do M32, §4), ou para a ponta do ramo do projeto (`tip`): o commit novo
+        entra no repositório do dev pelo pacote."""
 
         async def git(args: Sequence[str]) -> tuple[bool, str]:
             ran = await self._computer.run(["git", "-C", str(inside), *args], timeout=120)
             return ran.ok, ran.output
 
         ok, base = await git(["rev-parse", "HEAD"])
-        new = await self._head()
+        ref, new = tip or ("HEAD", await self._head())
         if not ok or base.strip() == new:
             return None
-        await self._bring(new)
+        await self._bring(new, ref)
         return await move_base(git, base.strip(), new)
 
     async def close(self, worldid: str, ticket_id: str) -> None:

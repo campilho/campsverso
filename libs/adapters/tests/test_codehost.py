@@ -79,6 +79,7 @@ class FakeApi:
         self.branch_exists = branch_exists
         self.open_pulls = [{"number": 12}] if open_pulls else []
         self.authorization: list[str] = []
+        self.compare = "ahead"  # como o topo do ramo está em relação à base
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         body = json.loads(request.content) if request.content else None
@@ -123,6 +124,7 @@ class FakeApi:
             ),
             ("POST", f"{repo}/issues/12/comments"): (201, {}),
             ("PATCH", f"{repo}/pulls/12"): (200, {"state": "closed"}),
+            ("GET", f"{repo}/compare/{BASE}...{'p' * 40}"): (200, {"status": self.compare}),
         }
         if self.branch_exists:
             routes[("GET", f"{repo}/git/ref/heads/dev/pedido-1")] = (
@@ -323,3 +325,41 @@ async def test_arquivar_fecha_o_pr_pela_api(tmp_path: Path) -> None:
     api = FakeApi()
     await _host(api, _key(tmp_path)).close_pull_request(12)
     assert ("PATCH", "/repos/campilho/campsverso/pulls/12", {"state": "closed"}) in api.calls
+
+
+async def test_o_ramo_do_projeto_e_a_base_do_pr_e_ninguem_escreve_no_main() -> None:
+    """O M35 (ADR-0106): o PR vai contra o ramo do projeto; com a base que andou, o commit novo
+    junta as duas pontas, e o ramo principal recusa qualquer commit."""
+    host = MemoryCodeHost()
+    assert await host.branch_head("projeto/x") is None
+    tip = await host.publish_branch("projeto/x", host.main, {"a.md": "a\n"}, "o requisito")
+    assert await host.branch_head("projeto/x") == tip
+    await host.publish_branch("dev/pedido-1", tip, {"b.md": "b\n"}, "um", join_base=True)
+    pull = await host.open_pull_request("dev/pedido-1", "Pedido 1", "", base="projeto/x")
+    assert (pull.base, (await host.pull_request(1)).base) == ("projeto/x", "projeto/x")
+    await host.publish_branch("dev/pedido-1", tip, {"b.md": "c\n"}, "dois", join_base=True)
+    newer = await host.publish_branch("projeto/x", tip, {"c.md": "c\n"}, "outro pedido")
+    await host.publish_branch("dev/pedido-1", newer, {"b.md": "d\n"}, "três", join_base=True)
+    assert [c.joined for c in host.branches["dev/pedido-1"]] == [None, None, newer]
+    with pytest.raises(CodeHostError, match="não existe"):
+        await host.open_pull_request("dev/pedido-1", "x", "", base="projeto/outro")
+    with pytest.raises(CodeHostError, match="ramo principal"):
+        await host.publish_branch("main", tip, {"a.md": "x"}, "não")
+
+
+@pytest.mark.parametrize(("status", "parents"), [("ahead", 1), ("diverged", 2)])
+async def test_o_github_junta_a_base_que_andou(tmp_path: Path, status: str, parents: int) -> None:
+    api = FakeApi(branch_exists=True)
+    api.compare = status
+    host = _host(api, _key(tmp_path))
+    await host.publish_branch("dev/pedido-1", BASE, {"a.md": "x"}, "refeito", join_base=True)
+    (commit,) = [b for m, p, b in api.calls if m == "POST" and p.endswith("/git/commits")]
+    assert commit["parents"] == ["p" * 40, BASE][:parents]
+    pull = await host.open_pull_request("dev/pedido-1", "Pedido 1", "", base="projeto/x")
+    assert pull.base == "projeto/x"
+    (opened,) = [b for m, p, b in api.calls if m == "POST" and p.endswith("/pulls")]
+    assert opened["base"] == "projeto/x"
+    assert await host.branch_head("dev/pedido-1") == "p" * 40
+    assert await host.branch_head("projeto/nenhum") is None
+    with pytest.raises(CodeHostError, match="ramo principal"):
+        await host.publish_branch("main", BASE, {"a.md": "x"}, "não")

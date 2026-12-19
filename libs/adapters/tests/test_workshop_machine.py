@@ -219,3 +219,32 @@ def test_o_que_vai_para_dentro_do_computador_so_usa_a_biblioteca_padrao() -> Non
             if isinstance(node, ast.ImportFrom)
         }
         assert imported <= set(sys.stdlib_module_names), module.__name__
+
+
+async def test_o_ramo_do_projeto_chega_ao_computador_pelo_pacote(
+    repo: Path, tmp_path: Path
+) -> None:
+    """O M35 (ADR-0106): o Mac busca a ponta do ramo do projeto em `origin` e a manda no pacote."""
+    outside, work = tmp_path / "fora", tmp_path / "quem-empurra"
+    subprocess.run(["git", "clone", "-q", "--bare", str(repo), str(outside)], check=True)
+    subprocess.run(["git", "-C", str(repo), "remote", "add", "origin", str(outside)], check=True)
+    subprocess.run(["git", "clone", "-q", str(outside), str(work)], check=True)
+    subprocess.run(["git", "-C", str(work), "checkout", "-q", "-b", "projeto/x"], check=True)
+    tips: list[str] = []
+    shop = MachineWorkshop(
+        FakeComputer(tmp_path / "computador"),
+        repo,
+        tmp_path / "mac",
+        python_env=False,
+        python=PurePosixPath(sys.executable),
+        remote="origin",
+    )
+    for text in ("um\n", "dois\n"):  # nasce na ponta, e vai atrás dela
+        (work / "requisito.md").write_text(text)
+        tips.append(_commit(work, text))
+        subprocess.run(["git", "-C", str(work), "push", "-q", "origin", "projeto/x"], check=True)
+        space = await shop.open("office-teste", "pedido-001", "projeto/x")
+        assert space.base == tips[-1]
+        assert text.strip() in (await space.read("requisito.md")).text
+    assert space.moved is not None
+    assert space.moved.state == "movida"

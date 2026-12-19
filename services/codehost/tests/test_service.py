@@ -21,6 +21,7 @@ from campsverso_codehost.service import (
     DELIVERED,
     PLAN,
     PR_OPENED,
+    PROJECT_OPENED,
     REPORT,
     RETRY_LIMIT,
     RETURNED,
@@ -125,6 +126,19 @@ async def _redeliver(bus: InMemoryBus, seq: int, by: str = "camps") -> None:
     await bus.publish(subject(DELIVERED, WORLD), _event(DELIVERED, delivered, seq))
 
 
+async def _open_project(bus: InMemoryBus, project_id: str, requirement: str = "Uma tela.") -> None:
+    opened = {
+        "project_id": project_id,
+        "title": "A ficha na tela",
+        "requirement": requirement,
+        "budget_usd": 25.0,
+        "off_hours": False,
+        "plan_ticket": 1,
+        "by": "gerente",
+    }
+    await bus.publish(subject(PROJECT_OPENED, WORLD), _event(PROJECT_OPENED, opened, 100))
+
+
 def _reports(bus: InMemoryBus) -> list[Mapping[str, Any]]:
     return [e["data"] for _, e in bus.published if e["type"] == REPORT]
 
@@ -189,11 +203,12 @@ class FlakyHost(MemoryCodeHost):
         *,
         fresh: bool = False,
         author: CommitAuthor | None = None,
+        join_base: bool = False,
     ) -> str:
         if self.down:
             raise CodeHostError("a rede caiu")
         return await super().publish_branch(
-            branch, base, files, message, fresh=fresh, author=author
+            branch, base, files, message, fresh=fresh, author=author, join_base=join_base
         )
 
 
@@ -571,6 +586,7 @@ async def test_o_pedido_do_plano_manda_o_plano_ao_quadro_uma_vez() -> None:
         plan_parse=parse_plan,
     )
     await service.start()
+    await _open_project(bus, "projeto-ficha-na-tela")
     created = {
         "ticket_id": "pedido-001",
         "number": 1,
@@ -611,6 +627,7 @@ async def test_o_plano_que_falta_ou_nao_se_le_fica_no_diario() -> None:
             plan_parse=parse_plan,
         )
         await service.start()
+        await _open_project(bus, "projeto-x")
         created = {
             "ticket_id": "pedido-001",
             "number": 1,
@@ -622,3 +639,67 @@ async def test_o_plano_que_falta_ou_nao_se_le_fica_no_diario() -> None:
         await _redeliver(bus, 2, "tiago")
         assert not [e for _, e in bus.published if e["type"] == PLAN]
         assert event in telemetry.events("warning")
+
+
+async def _deliver_in_project(bus: InMemoryBus, project_id: str) -> None:
+    created = {
+        "ticket_id": "pedido-001",
+        "number": 1,
+        "title": "A rota da ficha",
+        "project": project_id,
+        "function": "programar",
+    }
+    await bus.publish(subject(CREATED, WORLD), _event(CREATED, created, 1))
+    await _redeliver(bus, 2, "kenji")
+
+
+async def test_o_projeto_aberto_ganha_o_ramo_e_os_prs_vao_contra_ele() -> None:
+    """O M35 (ADR-0106): o ramo sai da ponta do `main`, com o requisito; a entrega do pedido
+    continua no ramo do dev, e o PR vai contra o ramo do projeto."""
+    host = MemoryCodeHost()
+    state = MemoryBlobStore()
+    service, bus, _ = _service(host, state=state)
+    await service.start()
+    await _open_project(bus, "projeto-ficha-na-tela")
+    (commit,) = host.branches["projeto/ficha-na-tela"]
+    assert commit.parent == host.main
+    assert commit.files == {
+        "docs/projetos/ficha-na-tela/requisito.md": "# A ficha na tela\n\nUma tela.\n"
+    }
+    await _deliver_in_project(bus, "projeto-ficha-na-tela")
+    assert host.pulls[1].base == "projeto/ficha-na-tela"
+    assert host.pulls[1].branch == "dev/pedido-1"
+    assert "contra o ramo do projeto, `projeto/ficha-na-tela`" in host.bodies[1]
+    # Depois de uma queda, o ramo que já existe não ganha outro commit.
+    again, bus_again, _ = _service(host, state=state)
+    assert again.projects["projeto-ficha-na-tela"].created
+    again.projects.clear()
+    await again.start()
+    await _open_project(bus_again, "projeto-ficha-na-tela")
+    assert len(host.branches["projeto/ficha-na-tela"]) == 1
+
+
+async def test_a_entrega_espera_o_ramo_do_projeto_que_a_rede_derrubou() -> None:
+    host = FlakyHost()
+    service, bus, telemetry = _service(host)
+    await service.start()
+    await _open_project(bus, "projeto-x")
+    await _deliver_in_project(bus, "projeto-x")
+    assert host.pulls == {}
+    assert "codehost.project_failed" in telemetry.events("warning")
+    assert service.pending["pedido-001"]["attempts"] == 1
+    host.down = False
+    assert await service.retry_pending() == 1
+    assert host.pulls[1].base == "projeto/x"
+
+
+async def test_o_requisito_com_uma_palavra_proibida_fica_so_no_quadro() -> None:
+    host = MemoryCodeHost()
+    service, bus, telemetry = _service(host, forbidden=["segredo"])
+    await service.start()
+    await _open_project(bus, "projeto-x", "Mostrar o Segredo na tela.")
+    (commit,) = host.branches["projeto/x"]
+    text = commit.files["docs/projetos/x/requisito.md"]
+    assert text is not None
+    assert "segredo" not in text.lower()
+    assert "codehost.requirement_withheld" in telemetry.events("warning")

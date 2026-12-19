@@ -2,7 +2,8 @@
 
 Quem a usa é o publicador e o vigia do GitHub, processos nossos; o modelo nunca a vê. O
 publicador põe a entrega do dev num ramo e abre o PR; o vigia lê o estado de cada PR aberto. Nada
-aqui mescla nem toca no ramo principal: só o humano mescla, no GitHub.
+aqui toca no ramo principal: só o humano mescla nele, no GitHub. Desde o M35 (ADR-0106), a entrega
+de um projeto vai ao ramo dele (`projeto/<nome>`).
 
 Os arquivos de um commit são o estado inteiro do que o dev mudou contra a base: o texto de cada
 arquivo, ou `None` para um arquivo apagado. No ramo de um pedido devolvido, o commit novo vai
@@ -12,6 +13,8 @@ sobre o topo do ramo, e o PR acompanha.
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal, Protocol
+
+MAIN = "main"  # o ramo principal, que só o humano mescla
 
 type PullRequestState = Literal["open", "merged", "closed"]
 type CiState = Literal["pending", "success", "failure"]
@@ -41,6 +44,7 @@ class PullRequest:
     head: str  # o commit do topo do ramo
     state: PullRequestState
     ci: CiState | None  # None: nenhuma verificação no topo ainda
+    base: str = MAIN  # o ramo para onde ele vai: o principal, ou o do projeto
 
 
 class CodeHostPort(Protocol):
@@ -53,17 +57,27 @@ class CodeHostPort(Protocol):
         *,
         fresh: bool = False,
         author: CommitAuthor | None = None,
+        join_base: bool = False,
     ) -> str:
         """Um commit com os arquivos mudados contra `base`, no ramo `branch`: cria o ramo sobre a
         base, ou avança o que já existe (o pedido devolvido e refeito, no mesmo PR). Com `fresh`, o
         commit vai sobre a base e reescreve o ramo que já existia: um pedido sem PR aberto começa do
         `main`, e não da ponta de um ramo velho com o mesmo nome (o PR #3, 21/nov). Com `author`, o
-        commit leva o nome do dev; sem ele, o do App. Devolve o commit novo."""
+        commit leva o nome do dev; sem ele, o do App. Com `join_base` (o M35), se o ramo já existia
+        e a base andou desde o commit anterior, o commit novo tem os dois como pais: o PR mostra só
+        o que é do pedido, e não o que entrou no ramo do projeto no meio. Devolve o commit novo."""
         ...
 
-    async def open_pull_request(self, branch: str, title: str, body: str) -> PullRequest:
-        """Abre o PR do ramo contra o ramo principal. Se o ramo já tem um PR aberto, devolve esse:
-        depois de uma queda, o publicador refaz a entrega sem abrir outro."""
+    async def branch_head(self, branch: str) -> str | None:
+        """O commit da ponta do ramo, ou None quando ele não existe."""
+        ...
+
+    async def open_pull_request(
+        self, branch: str, title: str, body: str, *, base: str = MAIN
+    ) -> PullRequest:
+        """Abre o PR do ramo contra `base`: o ramo principal, ou o do projeto (o M35). Se o
+        ramo já tem um PR aberto, devolve esse: depois de uma queda, o publicador refaz a entrega
+        sem abrir outro."""
         ...
 
     async def pull_request(self, number: int) -> PullRequest:

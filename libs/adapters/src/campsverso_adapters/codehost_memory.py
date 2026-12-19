@@ -10,7 +10,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
-from campsverso_ports import CiState, CodeHostError, CommitAuthor, PullRequest
+from campsverso_ports import MAIN, CiState, CodeHostError, CommitAuthor, PullRequest
 
 URL = "https://github.com/exemplo/campsverso/pull/{number}"
 
@@ -22,6 +22,7 @@ class Commit:
     files: dict[str, str | None]
     message: str
     author: CommitAuthor | None = None
+    joined: str | None = None  # a base que entrou junto, quando ela andou (`join_base`)
 
 
 @dataclass
@@ -32,6 +33,7 @@ class MemoryCodeHost:
     bodies: dict[int, str] = field(default_factory=dict[int, str])
     comments: dict[int, list[str]] = field(default_factory=dict[int, list[str]])
     commit_cis: dict[str, CiState] = field(default_factory=dict[str, CiState])
+    main: str = "0" * 40  # a ponta do ramo principal, que ninguém aqui muda
 
     async def publish_branch(
         self,
@@ -42,17 +44,32 @@ class MemoryCodeHost:
         *,
         fresh: bool = False,
         author: CommitAuthor | None = None,
+        join_base: bool = False,
     ) -> str:
+        if branch == MAIN:
+            raise CodeHostError("ninguém escreve no ramo principal")
         if fresh:
             self.branches[branch] = []  # o ramo velho com o mesmo nome sai: começa da base
         commits = self.branches.setdefault(branch, [])
         parent = commits[-1].sha if commits else base
+        seen = {base} if not commits else {c.joined or c.parent for c in commits}
+        joined = base if join_base and base not in seen else None
         body = json.dumps([branch, parent, dict(sorted(files.items())), message])
         sha = hashlib.sha1(body.encode(), usedforsecurity=False).hexdigest()
-        commits.append(Commit(sha, parent, dict(files), message, author))
+        commits.append(Commit(sha, parent, dict(files), message, author, joined))
         return sha
 
-    async def open_pull_request(self, branch: str, title: str, body: str) -> PullRequest:
+    async def branch_head(self, branch: str) -> str | None:
+        if branch == MAIN:
+            return self.main
+        commits = self.branches.get(branch)
+        return commits[-1].sha if commits else None
+
+    async def open_pull_request(
+        self, branch: str, title: str, body: str, *, base: str = MAIN
+    ) -> PullRequest:
+        if await self.branch_head(base) is None:
+            raise CodeHostError(f"a base {base} não existe")
         if not self.branches.get(branch):
             raise CodeHostError(f"o ramo {branch} não existe")
         for pull in self.pulls.values():
@@ -60,7 +77,7 @@ class MemoryCodeHost:
                 return await self.pull_request(pull.number)  # o aberto, de novo: o mesmo PR
         number = len(self.pulls) + 1
         head = self.branches[branch][-1].sha
-        pull = PullRequest(number, URL.format(number=number), branch, head, "open", None)
+        pull = PullRequest(number, URL.format(number=number), branch, head, "open", None, base)
         self.pulls[number] = pull
         self.titles[number], self.bodies[number] = title, body
         return pull

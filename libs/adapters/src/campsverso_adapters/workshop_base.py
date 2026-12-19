@@ -5,12 +5,19 @@ trabalho como estava, e a sessão diz isso ao dev.
 
 As duas oficinas (a da máquina e a do computador do dev) usam este passo com o `git` delas: uma
 função que roda `git -C <espaço> <args>` e diz se deu certo e a saída.
+
+O pedido de um projeto (o M35, ADR-0106) sai da ponta do ramo dele, e não da versão que roda: a
+máquina a busca no repositório de fora (`branch_tip`) e a guarda numa referência nossa
+(`refs/campsverso/projeto/<nome>`), fora dos ramos de quem usa o repositório.
 """
 
+import asyncio
+import re
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
-from campsverso_ports import WorkshopError
+from campsverso_ports import BranchUnavailableError, WorkshopError
 
 # Roda `git -C <espaço> <args>`: (deu certo, a saída).
 type Git = Callable[[Sequence[str]], Awaitable[tuple[bool, str]]]
@@ -21,6 +28,52 @@ LOCKS = ("uv.lock", "pyproject.toml")
 STASH = "campsverso: a base nova"
 # O `stash` faz commits: o espaço e o computador do dev podem não ter um nome no git.
 WHO = ["-c", "user.name=Campsverso", "-c", "user.email=oficina@campsverso.invalid"]
+
+
+# Só o ramo de um projeto: nenhum outro nome chega ao git.
+PROJECT_BRANCH = re.compile(r"projeto/[a-z0-9]+(-[a-z0-9]+)*")
+FETCH_TRIES = 3  # dois devs buscam ao mesmo tempo, e um encontra a referência trancada
+FETCH_SECONDS = 120.0
+
+
+async def branch_tip(repo: Path, branch: str, remote: str) -> tuple[str, str]:
+    """A ponta do ramo do projeto, buscada em `remote`: a referência em `repo` e o commit."""
+    if not PROJECT_BRANCH.fullmatch(branch):
+        raise WorkshopError(f"não é o ramo de um projeto: {branch!r}")
+    ref = f"refs/campsverso/{branch}"
+    out = ""
+    for attempt in range(FETCH_TRIES):
+        if attempt:
+            await asyncio.sleep(0.5 * attempt)
+        spec = f"+refs/heads/{branch}:{ref}"
+        ok, out = await _git(repo, "fetch", "--quiet", "--no-tags", remote, spec)
+        if ok:
+            break
+    else:
+        raise BranchUnavailableError(f"o ramo {branch} não chegou: {out.strip()[-300:]}")
+    ok, out = await _git(repo, "rev-parse", "--verify", f"{ref}^{{commit}}")
+    if not ok:
+        raise BranchUnavailableError(f"o ramo {branch} não tem commit: {out.strip()[-300:]}")
+    return ref, out.strip()
+
+
+async def _git(repo: Path, *args: str) -> tuple[bool, str]:
+    process = await asyncio.create_subprocess_exec(
+        "git",
+        "-C",
+        str(repo),
+        *args,
+        stdin=asyncio.subprocess.DEVNULL,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.STDOUT,
+    )
+    try:
+        out, _ = await asyncio.wait_for(process.communicate(), FETCH_SECONDS)
+    except TimeoutError:
+        process.kill()
+        await process.wait()
+        return False, "o git não respondeu"
+    return process.returncode == 0, out.decode("utf-8", errors="replace")
 
 
 @dataclass(frozen=True, slots=True)
