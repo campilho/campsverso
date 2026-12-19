@@ -36,6 +36,7 @@ from campsverso_office_sim.actions import (
     PLANNING,
     PR_OPEN,
     PROJECT_ARCHIVED,
+    PROJECT_PAUSED,
     PROJECT_WORKING,
     PROMOTED,
     RUNNING,
@@ -106,9 +107,9 @@ class OpenProject(OfficeAction):
         project_id = f"projeto-{slug}"
         if any(p.entity_id == project_id for p in ctx.view.entities(PROJECT)):
             return Rejection("invalid_params", f"já há um projeto {slug}")
-        active = [
-            p for p in ctx.view.entities(PROJECT) if p.attributes.get("estado") in PROJECT_WORKING
-        ]
+        # O pausado pelo teto também ocupa o lugar: ele volta quando o gerente solta o pedido.
+        taken = (*PROJECT_WORKING, PROJECT_PAUSED)
+        active = [p for p in ctx.view.entities(PROJECT) if p.attributes.get("estado") in taken]
         if len(active) >= int(rules["active_max"]):
             return Rejection("busy", f"já há um projeto em andamento: {active[0].display_name}")
         limits = section(ctx.view, "ticket")

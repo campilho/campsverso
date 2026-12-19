@@ -9,14 +9,17 @@ from campsverso_budget.service import (
     EXCEEDED,
     LIMITS_CHANGED,
     PAUSE,
+    PROJECT_CLOSED,
+    PROJECT_OPENED,
     PULSE,
     SET,
     SWITCH,
     SWITCHED,
     THRESHOLD,
+    TICKET_CREATED,
     BudgetService,
 )
-from campsverso_contracts import subject
+from campsverso_contracts import CONTRACT_TYPES, subject
 from campsverso_testkit.farm import WORLD
 from campsverso_testkit.pipeline import Pipeline
 
@@ -86,7 +89,7 @@ async def test_estourar_o_teto_do_dia_pausa_o_mundo_e_o_gasto_sobrevive_a_uma_qu
     await call(1, 20, 0.40, charged=False)  # reproduzida da fita: não conta
     await call(2, 30, 0.25)
     assert pipeline.core.paused is False
-    assert [n["threshold_pct"] for n in pipeline.of_type("ops.budget.threshold_reached.v2")] == [
+    assert [n["threshold_pct"] for n in pipeline.of_type("ops.budget.threshold_reached.v3")] == [
         50,
         80,
     ]
@@ -94,7 +97,7 @@ async def test_estourar_o_teto_do_dia_pausa_o_mundo_e_o_gasto_sobrevive_a_uma_qu
     assert pipeline.core.paused is True  # o kernel recebeu cmd.clock.pause pelo barramento
     pauses = pipeline.of_type("cmd.clock.pause.v1")
     assert pauses == [{"reason": "budget"}]
-    (exceeded,) = pipeline.of_type("ops.budget.exceeded.v2")
+    (exceeded,) = pipeline.of_type("ops.budget.exceeded.v3")
     assert exceeded == {
         "scope": "day",
         "day": 1,
@@ -163,7 +166,7 @@ async def test_retomado_com_o_teto_estourado_a_proxima_chamada_pausa_de_novo() -
     assert pipeline.core.paused is True
     assert published()[8:] == [PAUSE, EXCEEDED, THRESHOLD, THRESHOLD, EXCEEDED]
     assert guard.paused_times == 3  # uma pausa por chamada, mesmo com os dois tetos
-    assert [e["scope"] for e in pipeline.of_type("ops.budget.exceeded.v2")] == [
+    assert [e["scope"] for e in pipeline.of_type("ops.budget.exceeded.v3")] == [
         "day",
         "day",
         "day",
@@ -197,7 +200,7 @@ async def test_no_escritorio_o_teto_desliga_a_mente_e_o_mundo_segue() -> None:
     await pipeline.bus.publish(subject(COMPLETED, WORLD), _call(pipeline, 0, 10, 0.7))
     assert pipeline.core.paused is False
     assert [e["type"] for _, e in pipeline.inner.published if e["type"] == PAUSE] == []
-    (exceeded,) = pipeline.of_type("ops.budget.exceeded.v2")
+    (exceeded,) = pipeline.of_type("ops.budget.exceeded.v3")
     assert (exceeded["scope"], exceeded["paused"]) == ("day", False)
     assert guard.paused_times == 0
     await guard.stop()
@@ -215,7 +218,7 @@ async def test_o_teto_do_pedido_nunca_pausa_o_mundo() -> None:
         subject(COMPLETED, WORLD), _call(pipeline, 0, 10, 1.2, ticket_id="pedido-1")
     )
     assert pipeline.core.paused is False
-    (exceeded,) = pipeline.of_type("ops.budget.exceeded.v2")
+    (exceeded,) = pipeline.of_type("ops.budget.exceeded.v3")
     assert exceeded == {
         "scope": "ticket",
         "ticket_id": "pedido-1",
@@ -385,3 +388,73 @@ async def test_o_dia_da_guarda_e_o_do_mundo_com_o_passo_de_250_ms() -> None:
         world, limits, pipeline.bus, blobs, pipeline.clock, pipeline.ids, pipeline.telemetry
     )
     assert again.ledger.tick_ms == 250
+
+
+def _fact(pipeline: Pipeline, kind: str, data: dict[str, Any]) -> dict[str, Any]:
+    info = CONTRACT_TYPES[kind]
+    envelope = _call(pipeline, 0, 5, 0.0)
+    envelope.update(
+        type=kind, dataschema=info.dataschema, visibility=info.visibility, actor="system/kernel"
+    )
+    return {**envelope, "source": f"/kernel/{WORLD}", "data": data}
+
+
+async def test_o_teto_do_projeto_vem_da_abertura_e_para_so_o_projeto() -> None:
+    """O escopo `project` (o M35): o teto do fato da abertura, o projeto de cada pedido, o aviso
+    v3, o sinal de vida com o gasto e o teto novo pelo operador, sem tocar nos do mundo."""
+    pipeline = Pipeline(controller="none")
+    guard = _guard(pipeline, BudgetLimits(usd_per_sim_day=50.0, usd_total=100.0))
+    pulses: list[dict[str, Any]] = []
+
+    async def heard(_: str, message: Any) -> None:
+        pulses.append(dict(message))
+
+    async def put(envelope: dict[str, Any]) -> None:
+        await pipeline.bus.publish(subject(envelope["type"], WORLD), envelope)
+
+    opened = {
+        "project_id": "projeto-x",
+        "title": "O x",
+        "requirement": "Um x.",
+        "budget_usd": 2,
+        "off_hours": False,
+        "plan_ticket": 1,
+        "by": "gerente",
+    }
+    ticket = {
+        "ticket_id": "pedido-001",
+        "number": 1,
+        "title": "O plano",
+        "description": "",
+        "acceptance": "",
+        "size": "M",
+        "author": "gerente",
+        "project": "projeto-x",
+    }
+    await guard.start()
+    await pipeline.bus.subscribe(f"campsverso.{WORLD}.live.budget", heard)
+    await pipeline.start()
+    await put(_fact(pipeline, PROJECT_OPENED, opened))
+    await put(_fact(pipeline, TICKET_CREATED, ticket))
+    await guard.announce_pulse(5.0)
+    await put(_call(pipeline, 1, 10, 2.5, ticket_id="pedido-001"))
+    assert pipeline.core.paused is False  # mesmo no mundo que pausa no teto do dia
+    (exceeded,) = pipeline.of_type("ops.budget.exceeded.v3")
+    assert exceeded == {
+        "scope": "project",
+        "project_id": "projeto-x",
+        "spent_usd": 2.5,
+        "limit_usd": 2.0,
+        "paused": False,
+    }
+    command = _fact(pipeline, SET, {"projects": {"projeto-x": 9.0}, "reason": "segue"})
+    await put({**command, "actor": "human/operador"})
+    (changed,) = pipeline.of_type("ops.budget.limits_changed.v1")
+    assert changed["projects"] == {"projeto-x": 9.0}
+    assert guard.ledger.limits_changed is False  # os tetos do mundo seguem os do arquivo
+    assert pulses[-1]["projects"] == {"projeto-x": {"spent_usd": 2.5, "limit_usd": 9.0}}
+    assert pulses[-1]["exceeded"] == []
+    await put(_fact(pipeline, PROJECT_CLOSED[0], {"project_id": "projeto-x", "by": "gerente"}))
+    await guard.announce_pulse(5.0)
+    assert "projects" not in pulses[-1]
+    await guard.stop()

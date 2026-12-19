@@ -1414,6 +1414,17 @@
           "exclusiveMinimum": 0,
           "description": "O teto do mundo inteiro."
         },
+        "projects": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 64,
+          "additionalProperties": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1000
+          },
+          "description": "O teto de um projeto aberto, pelo id (ADR-0106): só os que mudam. O de um projeto que a guarda não conhece é deixado de lado."
+        },
         "reason": {
           "type": "string",
           "minLength": 1,
@@ -3801,7 +3812,7 @@
       "properties": {
         "limit": {
           "$ref": "#/$defs/Token",
-          "description": "Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`, `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida` e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo` (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada) `respostas_dev` (o fusível de respostas do dev), e as do M32 (ADR-0103): `sessoes_por_pedido` e `sessao_sem_mudanca` (os freios da sessão no kernel), `reflexoes_por_pedido` e `outro_jeito_por_pedido` (os freios da reflexão), e `teto_do_pedido` (o pedido estacionado no teto de gasto)."
+          "description": "Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`, `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida` e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo` (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada) `respostas_dev` (o fusível de respostas do dev), e as do M32 (ADR-0103): `sessoes_por_pedido` e `sessao_sem_mudanca` (os freios da sessão no kernel), `reflexoes_por_pedido` e `outro_jeito_por_pedido` (os freios da reflexão), `teto_do_pedido` (o pedido estacionado no teto de gasto) e `teto_do_projeto` (o pedido estacionado, e o projeto pausado, no teto de gasto do projeto, ADR-0106)."
         },
         "who": {
           "$ref": "#/$defs/EntityId",
@@ -5453,6 +5464,53 @@
         }
       }
     },
+    "OpsBudgetExceededV3": {
+      "title": "OpsBudgetExceededV3",
+      "description": "O gasto com modelos estourou um teto (ADR-0058, ADR-0080). No dia e no total, o que acontece é do mundo (`budget.on_exceeded`): a guarda pausa o mundo (`paused`) ou, no escritório, as sessões param, com o mundo seguindo. No pedido e no projeto (ADR-0106), o mundo nunca pausa: as sessões deles param, e o dev estaciona o pedido. Substitui o v2, que não tinha o teto do projeto.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope",
+        "spent_usd",
+        "limit_usd",
+        "paused"
+      ],
+      "properties": {
+        "scope": {
+          "enum": [
+            "day",
+            "ticket",
+            "project",
+            "total"
+          ],
+          "description": "O teto do dia simulado, o de um pedido do escritório (ADR-0080), o de um projeto (ADR-0106) ou o do mundo inteiro."
+        },
+        "day": {
+          "$ref": "#/$defs/Day",
+          "description": "O dia simulado, quando o escopo é day."
+        },
+        "ticket_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O pedido, quando o escopo é ticket."
+        },
+        "project_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O projeto, quando o escopo é project."
+        },
+        "spent_usd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "limit_usd": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "paused": {
+          "type": "boolean",
+          "description": "Verdadeiro quando a guarda publicou cmd.clock.pause com reason budget. Falso no escritório (a mente desliga ou as sessões param) e no teto de um pedido ou de um projeto."
+        }
+      }
+    },
     "OpsBudgetLimitsChangedV1": {
       "title": "OpsBudgetLimitsChangedV1",
       "description": "A guarda de orçamento passou a valer com estes tetos, pedidos pelo operador com cmd.ops.budget.set (ADR-0080). São os tetos inteiros, depois da mudança. Um teto que sobe acima do gasto deixa de estar estourado, e os avisos dele voltam a valer.",
@@ -5478,6 +5536,17 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "description": "O teto do mundo inteiro."
+        },
+        "projects": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 64,
+          "additionalProperties": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1000
+          },
+          "description": "O teto de cada projeto aberto (ADR-0106). Ausente sem projeto."
         },
         "reason": {
           "type": "string",
@@ -5553,6 +5622,56 @@
         "ticket_id": {
           "$ref": "#/$defs/EntityId",
           "description": "O pedido, quando o escopo é ticket."
+        },
+        "spent_usd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "limit_usd": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "threshold_pct": {
+          "enum": [
+            50,
+            80,
+            100
+          ]
+        }
+      }
+    },
+    "OpsBudgetThresholdReachedV3": {
+      "title": "OpsBudgetThresholdReachedV3",
+      "description": "O gasto com modelos passou de 50, 80 ou 100% de um teto (ADR-0058, ADR-0080): do dia, de um pedido, de um projeto (ADR-0106) ou do total. Publicado pela guarda de orçamento. Substitui o v2, que não tinha o teto do projeto.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope",
+        "threshold_pct",
+        "spent_usd",
+        "limit_usd"
+      ],
+      "properties": {
+        "scope": {
+          "enum": [
+            "day",
+            "ticket",
+            "project",
+            "total"
+          ],
+          "description": "O teto do dia simulado, o de um pedido do escritório (ADR-0080), o de um projeto (ADR-0106) ou o do mundo inteiro."
+        },
+        "day": {
+          "$ref": "#/$defs/Day",
+          "description": "O dia simulado, quando o escopo é day."
+        },
+        "ticket_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O pedido, quando o escopo é ticket."
+        },
+        "project_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O projeto, quando o escopo é project."
         },
         "spent_usd": {
           "type": "number",
@@ -7440,7 +7559,7 @@
         },
         "exceeded": {
           "type": "array",
-          "description": "Os tetos estourados agora: day (o do último dia), total, ou o id de um pedido.",
+          "description": "Os tetos estourados agora: day (o do último dia), total, ou o id de um pedido ou de um projeto (`projeto-…`, ADR-0106).",
           "items": {
             "type": "string",
             "minLength": 1,
@@ -7471,6 +7590,30 @@
           "type": "string",
           "format": "date-time",
           "description": "Relógio de parede de quem mandou."
+        },
+        "projects": {
+          "type": "object",
+          "description": "O gasto e o teto de cada projeto aberto, pelo id (ADR-0106): a soma dos pedidos dele. Ausente sem projeto.",
+          "maxProperties": 64,
+          "additionalProperties": {
+            "type": "object",
+            "title": "LiveProjectSpend",
+            "additionalProperties": false,
+            "required": [
+              "spent_usd",
+              "limit_usd"
+            ],
+            "properties": {
+              "spent_usd": {
+                "type": "number",
+                "minimum": 0
+              },
+              "limit_usd": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
         }
       }
     },
@@ -8613,6 +8756,10 @@
                     "paused": {
                       "type": "boolean",
                       "description": "A guarda pausou o mundo."
+                    },
+                    "project_id": {
+                      "$ref": "#/$defs/EntityId",
+                      "description": "O projeto, quando o escopo é project (ADR-0106)."
                     }
                   }
                 },
@@ -8680,6 +8827,30 @@
                     "stopped": {
                       "type": "boolean",
                       "description": "As mentes paradas pelo freio (o `/parar` do telefone, o M29)."
+                    },
+                    "projects": {
+                      "type": "object",
+                      "description": "O gasto e o teto de cada projeto aberto, pelo id (ADR-0106).",
+                      "maxProperties": 64,
+                      "additionalProperties": {
+                        "type": "object",
+                        "title": "ObserverProjectSpend",
+                        "additionalProperties": false,
+                        "required": [
+                          "spent_usd",
+                          "limit_usd"
+                        ],
+                        "properties": {
+                          "spent_usd": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "limit_usd": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          }
+                        }
+                      }
                     }
                   }
                 }

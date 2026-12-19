@@ -994,6 +994,9 @@ def test_o_custo_das_mentes_vem_das_chamadas_cobradas() -> None:
     }
     p.apply("observer", ev(16, 1800, "ops.budget.exceeded.v2", **ticket))
     assert p.costs["budget"] == {**ticket, "exceeded": True}
+    project = {"scope": "project", "project_id": "projeto-x", "spent_usd": 2.1, "limit_usd": 2.0}
+    p.apply("observer", ev(17, 1900, "ops.budget.exceeded.v3", **project, paused=False))
+    assert p.costs["budget"] == {**project, "paused": False, "exceeded": True}
     assert Projection(p.export()).costs == p.costs  # sobrevive à gravação do gateway
 
 

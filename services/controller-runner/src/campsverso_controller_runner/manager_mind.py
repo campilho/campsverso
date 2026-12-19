@@ -347,6 +347,7 @@ class ManagerMind:
             effort=self._effort,
             purpose="switchboard",
             avatar_id=self._avatar,
+            ticket_id=str(own["entity_id"]) if own else None,  # o custo é do pedido, e do projeto
         )
         try:
             response = await self._port.complete(request)
@@ -442,6 +443,7 @@ class ManagerMind:
 
     async def _consider_loop(self, view: Mapping[str, Any], ticket: Mapping[str, Any]) -> bool:
         """O modelo olha o laço uma vez nesta trava: pausar, ou deixar o dev seguir."""
+        ticket_id = str(ticket["entity_id"])
         dev = _name(view, str(_attrs(ticket).get("dono")))
         parts = [loop_text(ticket, dev), "O pedido:\n" + ticket_text(ticket)]
         request = ModelRequest(
@@ -453,8 +455,8 @@ class ManagerMind:
             effort=self._effort,
             purpose="switchboard",
             avatar_id=self._avatar,
+            ticket_id=ticket_id,
         )
-        ticket_id = str(ticket["entity_id"])
         try:
             response = await self._port.complete(request)
         except ModelCallError as error:

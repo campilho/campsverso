@@ -69,6 +69,16 @@ describe("o custo das mentes (ADR-0074)", () => {
     expect(budgetLine(state(3, { budget: warned }))).toBe("50% do teto do pedido-003 (US$ 0,500 de US$ 1,00).");
   });
 
+  it("o teto de um projeto, no aviso e no sinal da guarda (ADR-0106)", () => {
+    const hit = { scope: "project", project_id: "projeto-ficha", spent_usd: 25.2, limit_usd: 25, exceeded: true, paused: false };
+    expect(budgetLine(state(3, { budget: hit }))).toBe("Bateu o teto do projeto-ficha (US$ 25,20 de US$ 25,00): as sessões do projeto param.");
+    const limits = { usd_per_sim_day: 3, usd_total: 30 };
+    const guard = { alive: true, limits, spent_total_usd: 4, exceeded: [], projects: { "projeto-ficha": { spent_usd: 3.2, limit_usd: 25 } } };
+    expect(guardLine(state(3, { guard }))).toBe(
+      "Guarda: dia US$ 0,00 de US$ 3,00 · projeto-ficha US$ 3,20 de US$ 25,00 · total US$ 4,00 de US$ 30,00.",
+    );
+  });
+
   it("o sinal de vida da guarda, com os tetos e o que estourou (ADR-0080)", () => {
     const limits = { usd_per_sim_day: 3, usd_per_ticket: 1, usd_total: 30 };
     const guard = { alive: true, limits, spent_total_usd: 4.37, spent_day_usd: 1.12, day: 3, exceeded: ["pedido-003"] };

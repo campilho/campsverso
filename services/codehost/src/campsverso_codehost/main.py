@@ -12,8 +12,10 @@ processos com um que saísse). A senha do NATS vem de NATS_CODEHOST_PASSWORD, ge
 
 O revisor de outra família (`codehost.reviewers`) chama os modelos pela OpenRouter, com a chave de
 OPENROUTER_API_KEY, numa fita (`<dados>/codehost/<mundo>/revisor.jsonl`): uma revisão paga e
-interrompida antes do comentário responde de graça na volta. Sem a chave, o publicador segue sem
-revisor, com um aviso. As regras que o revisor lê saem do `CLAUDE.md` desta pasta.
+interrompida antes do comentário responde de graça na volta. Cada chamada sai medida no barramento
+(`llm.call.completed`, com o pedido), e a guarda a soma no dia, no pedido e no projeto. Sem a
+chave, o publicador segue sem revisor, com um aviso. As regras que o revisor lê saem do
+`CLAUDE.md` desta pasta.
 """
 
 import argparse
@@ -23,7 +25,7 @@ import functools
 import os
 import signal
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +35,7 @@ from campsverso_adapters import (
     GitHubCodeHost,
     JsonTelemetry,
     MemoryCodeHost,
+    MeteredModel,
     MindSettings,
     NatsBus,
     RecordingModel,
@@ -68,11 +71,22 @@ async def _wait(stop: asyncio.Event) -> None:
         await asyncio.wait_for(stop.wait(), 0.5)
 
 
-class ReviewerPorts:
-    """Uma porta por modelo do revisor, na fita do serviço; fecha as conexões no fim."""
+REVIEWER = {"type": "llm", "id": "llm/revisor"}
 
-    def __init__(self, env: EnvSettings, tape: Path, clock: WallClock) -> None:
+
+class ReviewerPorts:
+    """Uma porta por modelo do revisor, na fita do serviço, medida por `meter` (o `make revisar`
+    roda sem ele, fora do barramento); fecha as conexões no fim."""
+
+    def __init__(
+        self,
+        env: EnvSettings,
+        tape: Path,
+        clock: WallClock,
+        meter: Callable[[ModelPort], ModelPort] | None = None,
+    ) -> None:
         self._env, self._tape, self._clock = env, tape, clock
+        self._meter = meter
         self._ports: dict[str, ModelPort] = {}
         self._inner: list[Any] = []
 
@@ -80,7 +94,8 @@ class ReviewerPorts:
         if model not in self._ports:
             inner = model_port(model, routes=self._env.routes, clock=self._clock)
             self._inner.append(inner)
-            self._ports[model] = RecordingModel(inner, self._tape, "record", clock=self._clock)
+            port = RecordingModel(inner, self._tape, "record", clock=self._clock)
+            self._ports[model] = port if self._meter is None else self._meter(port)
         return self._ports[model]
 
     async def aclose(self) -> None:
@@ -101,6 +116,7 @@ def reviewer_for(
     clock: WallClock,
     telemetry: Telemetry,
     root: Path,
+    meter: Callable[[ModelPort], ModelPort] | None = None,
 ) -> tuple[Reviewer, ReviewerPorts] | None:
     """O revisor do mundo, ou None (sem modelos, sem preço ou sem a chave), com o aviso."""
     if not models:
@@ -111,7 +127,7 @@ def reviewer_for(
     if unpriced or missing:
         telemetry.warning("codehost.reviewer_off", unpriced=unpriced, missing_keys=missing)
         return None
-    ports = ReviewerPorts(env, tape, clock)
+    ports = ReviewerPorts(env, tape, clock, meter)
     guide = guide_from((root / "CLAUDE.md").read_text(encoding="utf-8"))
     return Reviewer(ports, models, guide, CONSTITUTION), ports
 
@@ -166,7 +182,24 @@ async def run(args: argparse.Namespace) -> int:
     )
     clock = SystemWallClock()
     tape = data_dir / "codehost" / world.worldid / "revisor.jsonl"
-    built = reviewer_for(settings.reviewers, env, tape, clock, telemetry, Path.cwd())
+    ids = Uuid7Ids()
+
+    def meter(inner: ModelPort) -> ModelPort:
+        """O custo do revisor no barramento, no último instante do mundo que o serviço viu."""
+        return MeteredModel(
+            inner,
+            bus=bus,
+            worldid=world.worldid,
+            cartridge=world.cartridge,
+            controller=REVIEWER,
+            prices=env.models,
+            clock=clock,
+            ids=ids,
+            sim_clock=lambda: service.at,
+            service="codehost",
+        )
+
+    built = reviewer_for(settings.reviewers, env, tape, clock, telemetry, Path.cwd(), meter)
     service = CodeHostService(
         world.worldid,
         bus,
@@ -177,7 +210,7 @@ async def run(args: argparse.Namespace) -> int:
         lambda diff, clearance: review(diff, words, clearance),
         words,
         clock,
-        Uuid7Ids(),
+        ids,
         telemetry,
         reviewer=None if built is None else built[0].review,
         branch_prefix=settings.branch_prefix,

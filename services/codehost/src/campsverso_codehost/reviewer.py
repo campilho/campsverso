@@ -93,6 +93,8 @@ class ReviewInput:
     # A alçada do pedido de um projeto (o M35): os caminhos da segunda classe que o plano aprovado
     # lhe deu. Sem ela, o pedido ao revisor é o mesmo de antes.
     clearance: tuple[str, ...] = ()
+    # O pedido no mundo: a guarda soma o custo da revisão nele, e no projeto dele.
+    ticket_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -200,6 +202,7 @@ def review_request(
         max_tokens=max_tokens,
         effort=effort,
         purpose="review",
+        ticket_id=item.ticket_id,
     )
 
 

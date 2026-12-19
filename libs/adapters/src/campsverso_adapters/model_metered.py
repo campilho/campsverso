@@ -74,6 +74,7 @@ class MeteredModel:
         clock: WallClock,
         ids: IdGenerator,
         sim_clock: SimClock | None = None,
+        service: str = "controller-runner",  # quem publica: o publicador mede o revisor (o M35)
     ) -> None:
         self._inner = inner
         self._bus = bus
@@ -84,6 +85,7 @@ class MeteredModel:
         self._clock = clock
         self._ids = ids
         self._sim_clock = sim_clock
+        self._service = service
         self._seq = 0
         self.spent_usd = 0.0  # soma das chamadas cobradas neste processo
         self._by_ticket: dict[str, float] = {}  # o custo de cada pedido, cobrado ou da fita
@@ -215,7 +217,7 @@ class MeteredModel:
         envelope: dict[str, Any] = {
             "specversion": "1.0",
             "id": self._ids.new_id(),
-            "source": f"/controller-runner/{self._controller['id']}",
+            "source": f"/{self._service}/{self._controller['id']}",
             "type": event_type,
             "time": self._clock.now().isoformat(timespec="milliseconds").replace("+00:00", "Z"),
             "datacontenttype": "application/json",
@@ -225,7 +227,7 @@ class MeteredModel:
             "tick": tick,
             "simtime": sim_time,
             "seq": self._seq,
-            "actor": "system/controller-runner",
+            "actor": f"system/{self._service}",
             "provenance": "simulated",
             "visibility": info.visibility,
             "data": data,

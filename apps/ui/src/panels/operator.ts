@@ -39,6 +39,9 @@ export class OperatorPanel {
    * apagaria o que o operador está digitando. */
   private readonly limits = el("form", { className: "limits" });
   private readonly limitInputs = new Map<(typeof LIMITS)[number][0], HTMLInputElement>();
+  /** Um campo por projeto aberto (o M35), refeito só quando a lista muda. */
+  private readonly projectFields = el("span", { className: "project-limits" });
+  private readonly projectInputs = new Map<string, HTMLInputElement>();
   private readonly phone = el("section", { className: "card op-phone" });
   private readonly metrics = el("section", { className: "card metrics" });
   private readonly filters = el("div", { className: "filters" });
@@ -88,10 +91,47 @@ export class OperatorPanel {
           data[key] = value;
         }
       }
+      const projects: Record<string, number> = {};
+      for (const [id, input] of this.projectInputs) {
+        const value = Number(input.value);
+        if (input.value !== input.defaultValue && Number.isFinite(value) && value > 0) {
+          projects[id] = value;
+        }
+      }
+      if (Object.keys(projects).length > 0) {
+        data.projects = projects;
+      }
       this.send(BUDGET_SET, data);
     });
     this.limits.hidden = true;
-    this.limits.replaceChildren(...fields, submit);
+    this.limits.replaceChildren(...fields, this.projectFields, submit);
+  }
+
+  /** Os tetos dos projetos abertos, do sinal da guarda. */
+  private renderProjectLimits(projects: Readonly<Record<string, { limit_usd: number } | undefined>>): void {
+    const ids = Object.keys(projects).sort();
+    if (ids.join(" ") !== [...this.projectInputs.keys()].join(" ")) {
+      this.projectInputs.clear();
+      this.projectFields.replaceChildren(
+        ...ids.map((id) => {
+          const input = el("input");
+          input.type = "number";
+          input.min = "0.01";
+          input.max = "1000";
+          input.step = "0.01";
+          input.name = id;
+          this.projectInputs.set(id, input);
+          return el("label", {}, `${id} US$ `, input);
+        }),
+      );
+    }
+    for (const [id, input] of this.projectInputs) {
+      if (document.activeElement !== input) {
+        // O padrão é o teto de agora: só vai no comando o projeto que o operador mudou.
+        input.defaultValue = String(projects[id]?.limit_usd ?? "");
+        input.value = input.defaultValue;
+      }
+    }
   }
 
   private buildFilters(): void {
@@ -281,6 +321,7 @@ export class OperatorPanel {
     );
     // Os tetos de agora nos campos, menos no que o operador está editando.
     this.limits.hidden = limits === undefined;
+    this.renderProjectLimits(state.costs?.guard?.projects ?? {});
     for (const [key, input] of this.limitInputs) {
       const value = limits?.[key];
       if (document.activeElement !== input) {

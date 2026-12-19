@@ -339,13 +339,13 @@ export const CONTRACT_TYPES = {
   "campsverso.llm.call.completed.v1": {
     kind: "event",
     visibility: "observer",
-    producer: "controller",
+    producer: "controller|codehost",
     dataschema: "contracts://events/llm/call.completed.v1",
   },
   "campsverso.llm.call.failed.v1": {
     kind: "event",
     visibility: "observer",
-    producer: "controller",
+    producer: "controller|codehost",
     dataschema: "contracts://events/llm/call.failed.v1",
   },
   "campsverso.memory.belief.formed.v1": {
@@ -648,6 +648,12 @@ export const CONTRACT_TYPES = {
     producer: "budget",
     dataschema: "contracts://events/ops/budget.exceeded.v2",
   },
+  "campsverso.ops.budget.exceeded.v3": {
+    kind: "event",
+    visibility: "observer",
+    producer: "budget",
+    dataschema: "contracts://events/ops/budget.exceeded.v3",
+  },
   "campsverso.ops.budget.limits_changed.v1": {
     kind: "event",
     visibility: "observer",
@@ -665,6 +671,12 @@ export const CONTRACT_TYPES = {
     visibility: "observer",
     producer: "budget",
     dataschema: "contracts://events/ops/budget.threshold_reached.v2",
+  },
+  "campsverso.ops.budget.threshold_reached.v3": {
+    kind: "event",
+    visibility: "observer",
+    producer: "budget",
+    dataschema: "contracts://events/ops/budget.threshold_reached.v3",
   },
   "campsverso.ops.minds.switched.v1": {
     kind: "event",
@@ -1005,9 +1017,11 @@ export interface PayloadByType {
   "campsverso.office.visit.opened.v1": T.OfficeVisitOpenedV1;
   "campsverso.ops.budget.exceeded.v1": T.OpsBudgetExceededV1;
   "campsverso.ops.budget.exceeded.v2": T.OpsBudgetExceededV2;
+  "campsverso.ops.budget.exceeded.v3": T.OpsBudgetExceededV3;
   "campsverso.ops.budget.limits_changed.v1": T.OpsBudgetLimitsChangedV1;
   "campsverso.ops.budget.threshold_reached.v1": T.OpsBudgetThresholdReachedV1;
   "campsverso.ops.budget.threshold_reached.v2": T.OpsBudgetThresholdReachedV2;
+  "campsverso.ops.budget.threshold_reached.v3": T.OpsBudgetThresholdReachedV3;
   "campsverso.ops.minds.switched.v1": T.OpsMindsSwitchedV1;
   "campsverso.perception.delivered.v1": T.PerceptionDeliveredV1;
   "campsverso.perception.updated.v1": T.PerceptionUpdatedV1;

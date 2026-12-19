@@ -122,3 +122,10 @@ def test_a_linha_de_comando_le_o_arquivo_comprimido(
     assert "| `mao_por_hora` | 1 | 10:02 | 10:02 | livia | recusou |" in capsys.readouterr().out
     assert main([str(folder), "--de", "7/12"]) == 2
     assert main([str(tmp_path / "nao-existe")]) == 1
+
+
+def test_o_teto_de_um_projeto_tem_o_nome_dele() -> None:
+    """O aviso v3 da guarda (o M35)."""
+    fact = ev("ops.budget.exceeded.v3", "07T17:00", scope="project", project_id="projeto-x")
+    report = render("w", Path("a"), collect([fact]))
+    assert "teto_do_projeto" in report

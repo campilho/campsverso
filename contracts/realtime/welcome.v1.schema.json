@@ -702,6 +702,10 @@
                 "paused": {
                   "type": "boolean",
                   "description": "A guarda pausou o mundo."
+                },
+                "project_id": {
+                  "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+                  "description": "O projeto, quando o escopo é project (ADR-0106)."
                 }
               }
             },
@@ -769,6 +773,35 @@
                 "stopped": {
                   "type": "boolean",
                   "description": "As mentes paradas pelo freio (o `/parar` do telefone, o M29)."
+                },
+                "projects": {
+                  "type": "object",
+                  "description": "O gasto e o teto de cada projeto aberto, pelo id (ADR-0106).",
+                  "propertyNames": {
+                    "type": "string",
+                    "pattern": "^projeto-[a-z0-9]+(-[a-z0-9]+)*$",
+                    "maxLength": 64
+                  },
+                  "maxProperties": 64,
+                  "additionalProperties": {
+                    "type": "object",
+                    "title": "ObserverProjectSpend",
+                    "additionalProperties": false,
+                    "required": [
+                      "spent_usd",
+                      "limit_usd"
+                    ],
+                    "properties": {
+                      "spent_usd": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "limit_usd": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      }
+                    }
+                  }
                 }
               }
             }

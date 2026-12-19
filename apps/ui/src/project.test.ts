@@ -2,7 +2,7 @@
 import type { ObserverState } from "@campsverso/contracts";
 import { describe, expect, it } from "vitest";
 
-import { projectOf, projectProblem, queueLine, wordsOf, type NewProject } from "./retro/project.ts";
+import { budgetText, projectOf, projectProblem, queueLine, wordsOf, type NewProject } from "./retro/project.ts";
 
 type Entities = ObserverState["entities"];
 
@@ -71,6 +71,19 @@ describe("a janela do projeto", () => {
     const url = "https://github.com/campilho/campsverso/pull/30";
     Object.assign(ready["projeto-ficha-na-tela"]?.attributes ?? {}, { estado: "homologado", pr: 30, pr_url: url, pr_estado: "aberto" });
     expect(projectOf(state(ready as unknown as Entities))?.pr).toEqual({ number: 30, url });
+  });
+
+  it("mostra o gasto e o teto de agora, pela guarda, e o projeto que o teto pausou", () => {
+    const paused = structuredClone(PROJECT) as Record<string, { attributes: Record<string, unknown> }>;
+    Object.assign(paused["projeto-ficha-na-tela"]?.attributes ?? {}, { estado: "pausado" });
+    const before = projectOf(state(paused as unknown as Entities));
+    expect(before?.stateLabel).toBe("Pausado");
+    expect(before === undefined ? "" : budgetText(before)).toBe("Teto US$ 25");
+    const limits = { usd_per_sim_day: 3, usd_total: 30 };
+    const projects = { "projeto-ficha-na-tela": { spent_usd: 35.2, limit_usd: 40 } };
+    const guard = { alive: true, limits, spent_total_usd: 36, exceeded: [], projects };
+    const now = projectOf({ ...state(paused as unknown as Entities), costs: { guard } });
+    expect(now === undefined ? "" : budgetText(now)).toBe("Gasto US$ 35,20 de US$ 40,00");
   });
 
   it("não mostra o projeto arquivado", () => {

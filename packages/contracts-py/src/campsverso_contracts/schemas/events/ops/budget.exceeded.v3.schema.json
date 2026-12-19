@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/ops/budget.exceeded.v3",
+  "title": "OpsBudgetExceededV3",
+  "description": "O gasto com modelos estourou um teto (ADR-0058, ADR-0080). No dia e no total, o que acontece é do mundo (`budget.on_exceeded`): a guarda pausa o mundo (`paused`) ou, no escritório, as sessões param, com o mundo seguindo. No pedido e no projeto (ADR-0106), o mundo nunca pausa: as sessões deles param, e o dev estaciona o pedido. Substitui o v2, que não tinha o teto do projeto.",
+  "x-type": "campsverso.ops.budget.exceeded.v3",
+  "x-visibility": "observer",
+  "x-producer": "budget",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scope",
+    "spent_usd",
+    "limit_usd",
+    "paused"
+  ],
+  "properties": {
+    "scope": {
+      "enum": [
+        "day",
+        "ticket",
+        "project",
+        "total"
+      ],
+      "description": "O teto do dia simulado, o de um pedido do escritório (ADR-0080), o de um projeto (ADR-0106) ou o do mundo inteiro."
+    },
+    "day": {
+      "$ref": "contracts://common/defs.v1#/$defs/day",
+      "description": "O dia simulado, quando o escopo é day."
+    },
+    "ticket_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O pedido, quando o escopo é ticket."
+    },
+    "project_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O projeto, quando o escopo é project."
+    },
+    "spent_usd": {
+      "type": "number",
+      "minimum": 0
+    },
+    "limit_usd": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "paused": {
+      "type": "boolean",
+      "description": "Verdadeiro quando a guarda publicou cmd.clock.pause com reason budget. Falso no escritório (a mente desliga ou as sessões param) e no teto de um pedido ou de um projeto."
+    }
+  }
+}

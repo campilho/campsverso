@@ -24,7 +24,7 @@ from zoneinfo import ZoneInfo
 from campsverso_tools.metrics import read_archive
 
 LIMIT_REACHED = "campsverso.office.limit.reached.v1"
-BUDGET_EXCEEDED = ("campsverso.ops.budget.exceeded.v1", "campsverso.ops.budget.exceeded.v2")
+BUDGET_EXCEEDED = tuple(f"campsverso.ops.budget.exceeded.v{n}" for n in (1, 2, 3))
 MINDS_SWITCHED = "campsverso.ops.minds.switched.v1"
 PHONE_SENT = "campsverso.office.phone.sent.v1"
 PHONE_RECEIVED = "campsverso.office.phone.received.v1"
@@ -32,7 +32,12 @@ PAUSE_REQUESTED = "campsverso.office.session.pause_requested.v1"
 RELEASED = "campsverso.office.ticket.released.v1"
 SAO_PAULO = ZoneInfo("America/Sao_Paulo")
 WEEKDAYS = ("Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo")
-CEILINGS = {"day": "teto_do_dia", "ticket": "teto_do_pedido", "total": "teto_total"}
+CEILINGS = {
+    "day": "teto_do_dia",
+    "ticket": "teto_do_pedido",
+    "project": "teto_do_projeto",
+    "total": "teto_total",
+}
 SENT_KINDS = {
     "hand": ("mão", "mãos"),
     "reply": ("resposta", "respostas"),
@@ -112,7 +117,7 @@ def collect(
             if data.get("paused"):
                 outcome = "pausou"
             else:
-                outcome = "estourou" if scope == "ticket" else "seguiu"
+                outcome = "estourou" if scope in ("ticket", "project") else "seguiu"
             _limit(day, CEILINGS.get(scope, f"teto_{scope}"), at, "guarda", outcome)
         elif kind == PAUSE_REQUESTED:
             via = "pelo telefone" if data.get("via") == "telefone" else "pela tela"

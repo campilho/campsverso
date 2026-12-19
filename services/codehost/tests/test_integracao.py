@@ -86,6 +86,7 @@ class Office:
             "id": f"ev-{self.seq}",
             "type": kind,
             "time": f"{when}:00:00Z",
+            "tick": self.seq,
             "simtime": f"{when}:00:00-03:00",
             "cartridge": "office_campsverso",
             "data": dict(data),
@@ -195,6 +196,14 @@ async def test_um_commit_novo_desfaz_as_travas_e_o_estado_as_guarda() -> None:
     await office.reviewed(new)
     await office.approved(new)
     assert await office.service.integrate() == 1
+
+
+async def test_o_publicador_guarda_o_ultimo_instante_do_mundo_que_viu() -> None:
+    """É o carimbo do custo do revisor, e volta com o estado (o M35, a parte 5)."""
+    office = Office()
+    await office.delivered()
+    assert office.service.at == (office.seq, "2026-12-18T09:00:00-03:00")
+    assert Office(state=office.state).service.at == office.service.at
 
 
 async def test_no_pedido_do_plano_o_aceite_basta() -> None:

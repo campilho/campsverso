@@ -16,6 +16,9 @@
   "data": {
     "usd_per_sim_day": 5.0,
     "usd_per_ticket": 1.5,
+    "projects": {
+      "projeto-ficha": 35.0
+    },
     "reason": "o pedido do testador é maior"
   },
   "actor": "human/operador"

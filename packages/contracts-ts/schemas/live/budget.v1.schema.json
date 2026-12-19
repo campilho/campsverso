@@ -67,7 +67,7 @@
     },
     "exceeded": {
       "type": "array",
-      "description": "Os tetos estourados agora: day (o do último dia), total, ou o id de um pedido.",
+      "description": "Os tetos estourados agora: day (o do último dia), total, ou o id de um pedido ou de um projeto (`projeto-…`, ADR-0106).",
       "items": {
         "type": "string",
         "minLength": 1,
@@ -98,6 +98,35 @@
       "type": "string",
       "format": "date-time",
       "description": "Relógio de parede de quem mandou."
+    },
+    "projects": {
+      "type": "object",
+      "description": "O gasto e o teto de cada projeto aberto, pelo id (ADR-0106): a soma dos pedidos dele. Ausente sem projeto.",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^projeto-[a-z0-9]+(-[a-z0-9]+)*$",
+        "maxLength": 64
+      },
+      "maxProperties": 64,
+      "additionalProperties": {
+        "type": "object",
+        "title": "LiveProjectSpend",
+        "additionalProperties": false,
+        "required": [
+          "spent_usd",
+          "limit_usd"
+        ],
+        "properties": {
+          "spent_usd": {
+            "type": "number",
+            "minimum": 0
+          },
+          "limit_usd": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        }
+      }
     }
   }
 }

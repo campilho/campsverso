@@ -29,6 +29,22 @@
       "exclusiveMinimum": 0,
       "description": "O teto do mundo inteiro."
     },
+    "projects": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^projeto-[a-z0-9]+(-[a-z0-9]+)*$",
+        "maxLength": 64
+      },
+      "minProperties": 1,
+      "maxProperties": 64,
+      "additionalProperties": {
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "maximum": 1000
+      },
+      "description": "O teto de cada projeto aberto (ADR-0106). Ausente sem projeto."
+    },
     "reason": {
       "type": "string",
       "minLength": 1,

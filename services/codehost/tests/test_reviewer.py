@@ -9,7 +9,16 @@ from typing import Any
 
 import pytest
 
-from campsverso_adapters import FakeWallClock, RecordingModel
+from campsverso_adapters import (
+    FakeWallClock,
+    InMemoryBus,
+    MeteredModel,
+    ModelPrices,
+    RecordingModel,
+    Uuid7Ids,
+    ValidatingBus,
+)
+from campsverso_codehost.main import REVIEWER
 from campsverso_codehost.reviewer import (
     MAX_DIFF_CHARS,
     Review,
@@ -228,3 +237,28 @@ def test_sem_maos_o_pedido_ao_revisor_e_o_de_antes_e_com_maos_elas_valem_como_pe
     assert "seguir uma delas não é defeito" in text
     assert text.index("Respondeu o gerente") < text.index("# As regras do repositório")
     assert asked.system == plain.system  # as instruções não mudam
+
+
+async def test_a_revisao_medida_leva_o_pedido_para_a_guarda_somar() -> None:
+    """O custo do revisor entra no pedido e no projeto (o M35, o plano, §6): o medidor o publica no
+    último instante do mundo que o publicador viu, em nome do publicador."""
+    inner = InMemoryBus()
+    meter = MeteredModel(
+        Scripted(GOOD),
+        bus=ValidatingBus(inner),
+        worldid="office-campsverso-04",
+        cartridge="office_campsverso",
+        controller=REVIEWER,
+        prices={ASTRA: ModelPrices(1, 2, 0, 0)},
+        clock=FakeWallClock(),
+        ids=Uuid7Ids(),
+        sim_clock=lambda: (16230, "2026-11-16T09:01:00-03:00"),
+        service="codehost",
+    )
+    reviewer = _reviewer({ASTRA: meter}, [ASTRA])
+    assert await reviewer.review(replace(ITEM, ticket_id="pedido-009")) is not None
+    ((where, event),) = inner.published
+    assert where == "campsverso.office-campsverso-04.observer.llm.call.completed.v1"
+    assert (event["actor"], event["source"]) == ("system/codehost", "/codehost/llm/revisor")
+    assert event["tick"] == 16230
+    assert (event["data"]["ticket_id"], event["data"]["cost_usd"]) == ("pedido-009", 0.0125)

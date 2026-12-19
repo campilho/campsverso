@@ -452,7 +452,7 @@ class GatewayService:
             "spent_total_usd": float(message.get("spent_total_usd") or 0.0),
             "exceeded": [str(x) for x in cast(list[Any], message.get("exceeded") or [])],
         }
-        for key in ("spent_day_usd", "day"):
+        for key in ("spent_day_usd", "day", "projects"):  # os projetos: o gasto e o teto (o M35)
             if message.get(key) is not None:
                 state[key] = message[key]
         if message.get("stopped"):  # o freio das mentes, o `/parar` do telefone (o M29)

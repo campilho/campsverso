@@ -2,8 +2,9 @@
 
 Consome `llm.call.completed` do stream `observer` com um consumidor durável e conta só as chamadas
 cobradas (`charged`), por dia simulado (pelo tick do envelope), por pedido do escritório (o
-`ticket_id` da chamada) e no total do mundo. Publica `ops.budget.threshold_reached.v2` em 50, 80 e
-100% de cada teto e, ao chegar a 100%, `ops.budget.exceeded.v2`. O que acontece no teto do dia e
+`ticket_id` da chamada), por projeto (a soma dos pedidos dele, ADR-0106) e no total do mundo.
+Publica `ops.budget.threshold_reached.v3` em 50, 80 e 100% de cada teto e, ao chegar a 100%,
+`ops.budget.exceeded.v3`. O que acontece no teto do dia e
 no total é do mundo (`budget.on_exceeded`):
 - `pause` (as fazendas): a guarda pede `cmd.clock.pause` com `reason: budget`. Só o operador
   retoma; se o teto continuar estourado, a próxima chamada cobrada pausa de novo, sem repetir o
@@ -11,8 +12,13 @@ no total é do mundo (`budget.on_exceeded`):
 - `mind_off`: o mundo segue, e a mente, ao ler o aviso, desliga e deixa a rotina conduzir o dev;
 - `pause_sessions` (o escritório desde o M32, ADR-0103): o mundo segue, e a mente para as sessões
   das mãos e segue na conversa.
-No teto de um pedido, o mundo nunca pausa: o dev estaciona aquele pedido. O sinal de vida leva
-também o que passou de 80% sem estourar (`near`), para o telefone avisar antes.
+No teto de um pedido ou de um projeto, o mundo nunca pausa: o dev estaciona aquele pedido, e o
+projeto fica pausado no quadro. O sinal de vida leva também o que passou de 80% sem estourar
+(`near`), para o telefone avisar antes.
+
+O teto de um projeto vem do fato da abertura (`office.project.opened`), e o projeto de cada pedido,
+do `office.ticket.created`: dois consumidores duráveis do stream `world`, lidos antes da primeira
+chamada contada.
 
 O operador muda os tetos com o mundo vivo (`cmd.ops.budget.set`); a guarda responde com
 `ops.budget.limits_changed`. O freio das mentes (`cmd.ops.minds.switch`, o `/parar` e o `/religar`
@@ -26,9 +32,9 @@ confirmação; depois de uma queda, a guarda retoma dele e o JetStream entrega o
 import contextlib
 import json
 from collections.abc import Mapping, Sequence
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
-from campsverso_budget.ledger import BudgetLedger, BudgetLimits, Notice
+from campsverso_budget.ledger import BudgetLedger, BudgetLimits, Notice, Scope
 from campsverso_contracts import CONTRACT_TYPES, subject
 from campsverso_ports import (
     BlobStore,
@@ -43,14 +49,21 @@ from campsverso_ports import (
 
 COMPLETED = "campsverso.llm.call.completed.v1"
 SESSION_STARTED = ("campsverso.world.session.started.v1", "campsverso.world.session.started.v2")
-THRESHOLD = "campsverso.ops.budget.threshold_reached.v2"
-EXCEEDED = "campsverso.ops.budget.exceeded.v2"
+THRESHOLD = "campsverso.ops.budget.threshold_reached.v3"
+EXCEEDED = "campsverso.ops.budget.exceeded.v3"
 LIMITS_CHANGED = "campsverso.ops.budget.limits_changed.v1"
 SET = "campsverso.cmd.ops.budget.set.v1"
 SWITCH = "campsverso.cmd.ops.minds.switch.v1"
 SWITCHED = "campsverso.ops.minds.switched.v1"
 PAUSE = "campsverso.cmd.clock.pause.v1"
 PULSE = "campsverso.live.budget.v1"
+PROJECT_OPENED = "campsverso.office.project.opened.v1"
+PROJECT_CLOSED = (
+    "campsverso.office.project.archived.v1",
+    "campsverso.office.project.promoted.v1",
+)
+TICKET_CREATED = "campsverso.office.ticket.created.v1"
+OWNED: tuple[Scope, ...] = ("ticket", "project")  # os tetos que nunca pausam o mundo
 DEFAULT_TICK_MS = 60_000
 type OnExceeded = Literal["pause", "mind_off", "pause_sessions"]
 
@@ -78,6 +91,8 @@ class BudgetService:
         self.ledger = self._load(limits)
         self._tick_ms = self.ledger.tick_ms or DEFAULT_TICK_MS
         self._world: Consumer | None = None
+        self._projects: Consumer | None = None
+        self._tickets: Consumer | None = None
         self._observer: Consumer | None = None
         self._commands: Consumer | None = None
         self._switches: Consumer | None = None
@@ -105,6 +120,14 @@ class BudgetService:
         started = subject(SESSION_STARTED[-1], w).rsplit(".", 1)[0] + ".*"
         self._world = await self._bus.consume(started, f"budget-{w}-world-session", self._on_world)
         await self._world.caught_up()  # o passo antes da primeira chamada contada
+        # Os projetos e os pedidos deles (o M35), também antes da primeira chamada.
+        self._projects = await self._bus.consume(
+            f"campsverso.{w}.world.office.project.>", f"budget-{w}-projects", self._on_projects
+        )
+        created = subject(TICKET_CREATED, w).rsplit(".", 1)[0] + ".*"
+        self._tickets = await self._bus.consume(created, f"budget-{w}-tickets", self._on_tickets)
+        await self._projects.caught_up()
+        await self._tickets.caught_up()
         self._observer = await self._bus.consume(
             f"campsverso.{w}.observer.llm.>", f"budget-{w}-llm", self._on_llm
         )
@@ -114,7 +137,14 @@ class BudgetService:
         )
 
     async def stop(self) -> None:
-        for consumer in (self._switches, self._commands, self._observer, self._world):
+        for consumer in (
+            self._switches,
+            self._commands,
+            self._observer,
+            self._tickets,
+            self._projects,
+            self._world,
+        ):
             if consumer is not None:
                 await consumer.unsubscribe()
 
@@ -128,6 +158,22 @@ class BudgetService:
                 self._tick_ms = int(ms) if ms is not None else int(data["tick_seconds"]) * 1000
                 self.ledger.tick_ms = self._tick_ms
                 self._save()
+
+    async def _on_projects(self, batch: Sequence[tuple[str, Envelope]]) -> None:
+        for _, envelope in batch:
+            data = envelope["data"]
+            if envelope["type"] == PROJECT_OPENED:
+                self.ledger.open_project(str(data["project_id"]), float(data["budget_usd"]))
+            elif envelope["type"] in PROJECT_CLOSED:
+                self.ledger.close_project(str(data["project_id"]))
+        self._save()
+
+    async def _on_tickets(self, batch: Sequence[tuple[str, Envelope]]) -> None:
+        for _, envelope in batch:
+            data = envelope["data"]
+            if envelope["type"] == TICKET_CREATED and data.get("project"):
+                self.ledger.assign(str(data["ticket_id"]), str(data["project"]))
+        self._save()
 
     def _mark(self, envelope: Envelope) -> None:
         """Guarda o último instante do mundo que a guarda viu, para o fato de um comando."""
@@ -157,11 +203,11 @@ class BudgetService:
                     float(data["cost_usd"]),
                     None if ticket is None else str(ticket),
                 )
-                # Um só cmd.clock.pause por chamada, mesmo com os dois tetos; o do pedido nunca
-                # pausa.
+                # Um só cmd.clock.pause por chamada, mesmo com os dois tetos; o do pedido e o do
+                # projeto nunca pausam.
                 pause = self._on_exceeded == "pause"
                 for notice in notices:
-                    stops = pause and notice.scope != "ticket"
+                    stops = pause and notice.scope not in OWNED
                     await self._announce(notice, envelope, pause=stops)
                     pause = pause and not (stops and notice.exceeded)
             self._save()
@@ -179,6 +225,8 @@ class BudgetService:
             data["day"] = notice.day
         if notice.ticket_id is not None:
             data["ticket_id"] = notice.ticket_id
+        if notice.project_id is not None:
+            data["project_id"] = notice.project_id
         if not notice.repeated:  # o limiar avisa uma vez; a pausa se repete
             await self._publish(
                 THRESHOLD, {**data, "threshold_pct": notice.threshold_pct}, cause, "system/budget"
@@ -189,13 +237,14 @@ class BudgetService:
                 self.paused_times += 1
             # No mundo que pausa, o dia e o total pausam, mesmo quando o pedido de pausa já saiu
             # pelo outro teto da mesma chamada.
-            paused = self._on_exceeded == "pause" and notice.scope != "ticket"
+            paused = self._on_exceeded == "pause" and notice.scope not in OWNED
             await self._publish(EXCEEDED, {**data, "paused": paused}, cause, "system/budget")
             self._telemetry.warning(
                 "budget.exceeded",
                 scope=notice.scope,
                 day=notice.day,
                 ticket_id=notice.ticket_id,
+                project_id=notice.project_id,
                 spent_usd=notice.spent_usd,
                 limit_usd=notice.limit_usd,
             )
@@ -211,14 +260,21 @@ class BudgetService:
             # comando sem confirmação voltava a cada subida, e a guarda caía de novo (28/nov).
             try:
                 data = envelope["data"]
-                self.ledger.set_limits(self.ledger.limits.changed(data))
+                wanted = self.ledger.limits.changed(data)
+                projects = cast(Mapping[str, Any], data.get("projects") or {})
+                # O teto só de um projeto não prende os do mundo aos do livro.
+                if wanted != self.ledger.limits or not projects:
+                    self.ledger.set_limits(wanted)
+                unknown = self.ledger.set_projects(projects)
+                if unknown:
+                    self._telemetry.warning("budget.unknown_projects", projects=unknown)
                 self._save()
-                await self._publish(
-                    LIMITS_CHANGED,
-                    {**self.ledger.limits.export(), "reason": str(data["reason"])},
-                    envelope,
-                    "system/budget",
-                )
+                fact: dict[str, Any] = {**self.ledger.limits.export()}
+                caps = {p: s["limit_usd"] for p, s in self.ledger.open_projects().items()}
+                if caps:
+                    fact["projects"] = caps
+                fact["reason"] = str(data["reason"])
+                await self._publish(LIMITS_CHANGED, fact, envelope, "system/budget")
             except Exception as error:
                 self._telemetry.error("budget.set_failed", error=repr(error))
                 continue
@@ -270,6 +326,9 @@ class BudgetService:
             "pulse_seconds": pulse_seconds,
             "sent_at": self._clock.now().isoformat(timespec="milliseconds").replace("+00:00", "Z"),
         }
+        projects = ledger.open_projects()
+        if projects:
+            message["projects"] = projects
         if ledger.last_day is not None:
             message["day"] = ledger.last_day
             message["spent_day_usd"] = ledger.by_day.get(str(ledger.last_day), 0.0)

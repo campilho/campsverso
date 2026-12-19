@@ -5,7 +5,7 @@
   "description": "Uma chamada de modelo falhou (ADR-0058): o erro classificado, se vale repetir, e a latência até a falha.",
   "x-type": "campsverso.llm.call.failed.v1",
   "x-visibility": "observer",
-  "x-producer": "controller",
+  "x-producer": ["controller", "codehost"],
   "type": "object",
   "additionalProperties": false,
   "required": [

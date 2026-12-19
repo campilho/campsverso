@@ -1,11 +1,11 @@
 """Os alarmes da linha (o M29, ADR-0098; o plano, §5): o que o sistema conta ao usuário pelo
 telefone, sem modelo nenhum. Os alarmes passam a qualquer hora, fora da cota do dia.
 
-- **O teto de gasto,** do sinal de vida da guarda (`live.budget.v1`): o do dia, o total e o de um
-  pedido, aos 80% (`near`) e aos 100% (`exceeded`), com o gasto e o que dá para fazer (o M32, §5).
-  O teto sobe só pela tela do operador, nunca pelo telefone (ADR-0103, decisão 9). O sinal diz o
-  que está estourado agora, e não quando estourou: a central guarda o que já avisou
-  (`visto:<chave>`), e o primeiro sinal que ela ouve só marca o que já estava estourado.
+- **O teto de gasto,** do sinal de vida da guarda (`live.budget.v1`): o do dia, o total, o de um
+  pedido e o de um projeto (o M35), aos 80% (`near`) e aos 100% (`exceeded`), com o gasto e o que
+  dá para fazer (o M32, §5). O teto sobe só pela tela do operador, nunca pelo telefone (ADR-0103,
+  decisão 9). O sinal diz o que está estourado agora, e não quando estourou: a central guarda o que
+  já avisou (`visto:<chave>`), e o primeiro sinal que ela ouve só marca o que já estava estourado.
 - **A troca recusada, a volta e o laço de quedas,** do diário do supervisor
   (`versoes/supervisor.jsonl`), que a pilha viva passa à central. O motivo da recusa fica no
   diário: pode trazer a saída de um comando, que não vai ao telefone.
@@ -23,6 +23,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, cast
 
+PROJECT = "projeto-"
 _TICKET = re.compile(r"^pedido-0*(?P<number>[0-9]+)$")
 
 
@@ -41,6 +42,11 @@ def ticket_number(ticket_id: str) -> str:
     """O número do pedido pelo id (`pedido-004` é o 4); outro id fica como veio."""
     found = _TICKET.match(ticket_id)
     return found["number"] if found else ticket_id
+
+
+def project_name(project_id: str) -> str:
+    """O nome do projeto pelo id (`projeto-ficha` é o ficha)."""
+    return project_id.removeprefix(PROJECT)
 
 
 RAISE = "Para subir o teto, use a tela do operador; o /parar desliga as mentes."
@@ -74,6 +80,14 @@ def budget_alarms(pulse: Mapping[str, Any], *, hold: bool = False) -> list[Alarm
             )
             text = f"Bateu o teto total do mundo: {usd(spent)} de {usd(limit)}. {then}"
             alarms.append(Alarm(f"teto:total:{limit}", text))
+        elif item.startswith(PROJECT):
+            spent, limit = _project(pulse, item)
+            text = (
+                f"Bateu o teto do projeto {project_name(item)}: {usd(spent)} de {usd(limit)}. As"
+                " sessões dele param, e o resto do escritório segue. Para seguir, suba o teto do"
+                " projeto na tela do operador e solte o pedido estacionado no quadro."
+            )
+            alarms.append(Alarm(f"teto:{item}:{limit}", text))
         else:
             limit = float(limits.get("usd_per_ticket") or 0)
             number = ticket_number(item)
@@ -84,6 +98,13 @@ def budget_alarms(pulse: Mapping[str, Any], *, hold: bool = False) -> list[Alarm
             )
             alarms.append(Alarm(f"teto:{item}:{limit}", text))
     return alarms
+
+
+def _project(pulse: Mapping[str, Any], project_id: str) -> tuple[float, float]:
+    """O gasto e o teto de um projeto, do sinal da guarda."""
+    projects = cast(Mapping[str, Mapping[str, Any]], pulse.get("projects") or {})
+    mine = projects.get(project_id) or {}
+    return float(mine.get("spent_usd") or 0), float(mine.get("limit_usd") or 0)
 
 
 def _near(item: str, pulse: Mapping[str, Any], limits: Mapping[str, Any]) -> Alarm:
@@ -98,6 +119,13 @@ def _near(item: str, pulse: Mapping[str, Any], limits: Mapping[str, Any]) -> Ala
         spent = float(pulse.get("spent_total_usd") or 0)
         text = f"O gasto total do mundo chegou a {usd(spent)} de {usd(limit)} (80%). {RAISE}"
         return Alarm(f"quase:total:{limit}", text)
+    if item.startswith(PROJECT):
+        spent, limit = _project(pulse, item)
+        text = (
+            f"O projeto {project_name(item)} chegou a {usd(spent)} de {usd(limit)} (80%). Aos 100%,"
+            " as sessões dele param. Para subir o teto do projeto, use a tela do operador."
+        )
+        return Alarm(f"quase:{item}:{limit}", text)
     limit = float(limits.get("usd_per_ticket") or 0)
     text = (
         f"O pedido {ticket_number(item)} passou de 80% do teto dele ({usd(limit)}), sem entrega."

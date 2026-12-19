@@ -5,7 +5,7 @@
   "description": "Uma chamada de modelo terminou (ADR-0058): quem chamou, qual modelo, tokens, custo e latência. Nunca leva o prompt nem a resposta. Publicado pelo decorador da porta, não pelo adaptador.",
   "x-type": "campsverso.llm.call.completed.v1",
   "x-visibility": "observer",
-  "x-producer": "controller",
+  "x-producer": ["controller", "codehost"],
   "type": "object",
   "additionalProperties": false,
   "required": [

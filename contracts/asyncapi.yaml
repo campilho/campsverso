@@ -1192,6 +1192,17 @@ channels:
     messages:
       OpsBudgetExceededV2:
         $ref: '#/components/messages/OpsBudgetExceededV2'
+  OpsBudgetExceededV3:
+    address: campsverso.{worldid}.observer.ops.budget.exceeded.v3
+    title: campsverso.ops.budget.exceeded.v3
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OpsBudgetExceededV3:
+        $ref: '#/components/messages/OpsBudgetExceededV3'
   OpsBudgetLimitsChangedV1:
     address: campsverso.{worldid}.observer.ops.budget.limits_changed.v1
     title: campsverso.ops.budget.limits_changed.v1
@@ -1225,6 +1236,17 @@ channels:
     messages:
       OpsBudgetThresholdReachedV2:
         $ref: '#/components/messages/OpsBudgetThresholdReachedV2'
+  OpsBudgetThresholdReachedV3:
+    address: campsverso.{worldid}.observer.ops.budget.threshold_reached.v3
+    title: campsverso.ops.budget.threshold_reached.v3
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OpsBudgetThresholdReachedV3:
+        $ref: '#/components/messages/OpsBudgetThresholdReachedV3'
   OpsMindsSwitchedV1:
     address: campsverso.{worldid}.observer.ops.minds.switched.v1
     title: campsverso.ops.minds.switched.v1
@@ -2115,14 +2137,18 @@ operations:
       $ref: '#/channels/LlmCallCompletedV1'
     messages:
     - $ref: '#/channels/LlmCallCompletedV1/messages/LlmCallCompletedV1'
-    x-producer: controller
+    x-producer:
+    - controller
+    - codehost
   sendLlmCallFailedV1:
     action: send
     channel:
       $ref: '#/channels/LlmCallFailedV1'
     messages:
     - $ref: '#/channels/LlmCallFailedV1/messages/LlmCallFailedV1'
-    x-producer: controller
+    x-producer:
+    - controller
+    - codehost
   sendMemoryBeliefFormedV1:
     action: send
     channel:
@@ -2476,6 +2502,13 @@ operations:
     messages:
     - $ref: '#/channels/OpsBudgetExceededV2/messages/OpsBudgetExceededV2'
     x-producer: budget
+  sendOpsBudgetExceededV3:
+    action: send
+    channel:
+      $ref: '#/channels/OpsBudgetExceededV3'
+    messages:
+    - $ref: '#/channels/OpsBudgetExceededV3/messages/OpsBudgetExceededV3'
+    x-producer: budget
   sendOpsBudgetLimitsChangedV1:
     action: send
     channel:
@@ -2496,6 +2529,13 @@ operations:
       $ref: '#/channels/OpsBudgetThresholdReachedV2'
     messages:
     - $ref: '#/channels/OpsBudgetThresholdReachedV2/messages/OpsBudgetThresholdReachedV2'
+    x-producer: budget
+  sendOpsBudgetThresholdReachedV3:
+    action: send
+    channel:
+      $ref: '#/channels/OpsBudgetThresholdReachedV3'
+    messages:
+    - $ref: '#/channels/OpsBudgetThresholdReachedV3/messages/OpsBudgetThresholdReachedV3'
     x-producer: budget
   sendOpsMindsSwitchedV1:
     action: send
@@ -4001,6 +4041,16 @@ components:
           type: number
           exclusiveMinimum: 0
           description: O teto do mundo inteiro.
+        projects:
+          type: object
+          minProperties: 1
+          maxProperties: 64
+          additionalProperties:
+            type: number
+            exclusiveMinimum: 0
+            maximum: 1000
+          description: 'O teto de um projeto aberto, pelo id (ADR-0106): só os que mudam. O de um projeto
+            que a guarda não conhece é deixado de lado.'
         reason:
           type: string
           minLength: 1
@@ -5945,7 +5995,8 @@ components:
             (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada)
             `respostas_dev` (o fusível de respostas do dev), e as do M32 (ADR-0103): `sessoes_por_pedido`
             e `sessao_sem_mudanca` (os freios da sessão no kernel), `reflexoes_por_pedido` e `outro_jeito_por_pedido`
-            (os freios da reflexão), e `teto_do_pedido` (o pedido estacionado no teto de gasto).'
+            (os freios da reflexão), `teto_do_pedido` (o pedido estacionado no teto de gasto) e `teto_do_projeto`
+            (o pedido estacionado, e o projeto pausado, no teto de gasto do projeto, ADR-0106).'
         who:
           $ref: '#/components/schemas/EntityId'
           description: 'Quem a atingiu: o dev (`tiago`), a linha (`linha`) ou o usuário pelo telefone
@@ -7359,6 +7410,47 @@ components:
           type: boolean
           description: Verdadeiro quando a guarda publicou cmd.clock.pause com reason budget. Falso no
             escritório (a mente desliga) e no teto de um pedido.
+    OpsBudgetExceededV3:
+      title: OpsBudgetExceededV3
+      description: 'O gasto com modelos estourou um teto (ADR-0058, ADR-0080). No dia e no total, o que
+        acontece é do mundo (`budget.on_exceeded`): a guarda pausa o mundo (`paused`) ou, no escritório,
+        as sessões param, com o mundo seguindo. No pedido e no projeto (ADR-0106), o mundo nunca pausa:
+        as sessões deles param, e o dev estaciona o pedido. Substitui o v2, que não tinha o teto do projeto.'
+      type: object
+      additionalProperties: false
+      required:
+      - scope
+      - spent_usd
+      - limit_usd
+      - paused
+      properties:
+        scope:
+          enum:
+          - day
+          - ticket
+          - project
+          - total
+          description: O teto do dia simulado, o de um pedido do escritório (ADR-0080), o de um projeto
+            (ADR-0106) ou o do mundo inteiro.
+        day:
+          $ref: '#/components/schemas/Day'
+          description: O dia simulado, quando o escopo é day.
+        ticket_id:
+          $ref: '#/components/schemas/EntityId'
+          description: O pedido, quando o escopo é ticket.
+        project_id:
+          $ref: '#/components/schemas/EntityId'
+          description: O projeto, quando o escopo é project.
+        spent_usd:
+          type: number
+          minimum: 0
+        limit_usd:
+          type: number
+          exclusiveMinimum: 0
+        paused:
+          type: boolean
+          description: Verdadeiro quando a guarda publicou cmd.clock.pause com reason budget. Falso no
+            escritório (a mente desliga ou as sessões param) e no teto de um pedido ou de um projeto.
     OpsBudgetLimitsChangedV1:
       title: OpsBudgetLimitsChangedV1
       description: A guarda de orçamento passou a valer com estes tetos, pedidos pelo operador com cmd.ops.budget.set
@@ -7383,6 +7475,15 @@ components:
           type: number
           exclusiveMinimum: 0
           description: O teto do mundo inteiro.
+        projects:
+          type: object
+          minProperties: 1
+          maxProperties: 64
+          additionalProperties:
+            type: number
+            exclusiveMinimum: 0
+            maximum: 1000
+          description: O teto de cada projeto aberto (ADR-0106). Ausente sem projeto.
         reason:
           type: string
           minLength: 1
@@ -7443,6 +7544,47 @@ components:
         ticket_id:
           $ref: '#/components/schemas/EntityId'
           description: O pedido, quando o escopo é ticket.
+        spent_usd:
+          type: number
+          minimum: 0
+        limit_usd:
+          type: number
+          exclusiveMinimum: 0
+        threshold_pct:
+          enum:
+          - 50
+          - 80
+          - 100
+    OpsBudgetThresholdReachedV3:
+      title: OpsBudgetThresholdReachedV3
+      description: 'O gasto com modelos passou de 50, 80 ou 100% de um teto (ADR-0058, ADR-0080): do dia,
+        de um pedido, de um projeto (ADR-0106) ou do total. Publicado pela guarda de orçamento. Substitui
+        o v2, que não tinha o teto do projeto.'
+      type: object
+      additionalProperties: false
+      required:
+      - scope
+      - threshold_pct
+      - spent_usd
+      - limit_usd
+      properties:
+        scope:
+          enum:
+          - day
+          - ticket
+          - project
+          - total
+          description: O teto do dia simulado, o de um pedido do escritório (ADR-0080), o de um projeto
+            (ADR-0106) ou o do mundo inteiro.
+        day:
+          $ref: '#/components/schemas/Day'
+          description: O dia simulado, quando o escopo é day.
+        ticket_id:
+          $ref: '#/components/schemas/EntityId'
+          description: O pedido, quando o escopo é ticket.
+        project_id:
+          $ref: '#/components/schemas/EntityId'
+          description: O projeto, quando o escopo é project.
         spent_usd:
           type: number
           minimum: 0
@@ -8945,7 +9087,8 @@ components:
           description: Esse dia.
         exceeded:
           type: array
-          description: 'Os tetos estourados agora: day (o do último dia), total, ou o id de um pedido.'
+          description: 'Os tetos estourados agora: day (o do último dia), total, ou o id de um pedido
+            ou de um projeto (`projeto-…`, ADR-0106).'
           items:
             type: string
             minLength: 1
@@ -8973,6 +9116,25 @@ components:
           type: string
           format: date-time
           description: Relógio de parede de quem mandou.
+        projects:
+          type: object
+          description: 'O gasto e o teto de cada projeto aberto, pelo id (ADR-0106): a soma dos pedidos
+            dele. Ausente sem projeto.'
+          maxProperties: 64
+          additionalProperties:
+            type: object
+            title: LiveProjectSpend
+            additionalProperties: false
+            required:
+            - spent_usd
+            - limit_usd
+            properties:
+              spent_usd:
+                type: number
+                minimum: 0
+              limit_usd:
+                type: number
+                exclusiveMinimum: 0
     LiveKernelV1:
       title: LiveKernelV1
       description: 'Pulso do kernel: o tick de verdade e o relógio, a cada kernel.pulse_seconds de tempo
@@ -9890,6 +10052,9 @@ components:
                     paused:
                       type: boolean
                       description: A guarda pausou o mundo.
+                    project_id:
+                      $ref: '#/components/schemas/EntityId'
+                      description: O projeto, quando o escopo é project (ADR-0106).
                 guard:
                   type: object
                   title: ObserverGuard
@@ -9943,6 +10108,24 @@ components:
                     stopped:
                       type: boolean
                       description: As mentes paradas pelo freio (o `/parar` do telefone, o M29).
+                    projects:
+                      type: object
+                      description: O gasto e o teto de cada projeto aberto, pelo id (ADR-0106).
+                      maxProperties: 64
+                      additionalProperties:
+                        type: object
+                        title: ObserverProjectSpend
+                        additionalProperties: false
+                        required:
+                        - spent_usd
+                        - limit_usd
+                        properties:
+                          spent_usd:
+                            type: number
+                            minimum: 0
+                          limit_usd:
+                            type: number
+                            exclusiveMinimum: 0
             phone:
               type: object
               title: ObserverPhone
@@ -10763,7 +10946,9 @@ components:
       payload:
         $ref: '#/components/schemas/LlmCallCompletedV1'
       x-visibility: observer
-      x-producer: controller
+      x-producer:
+      - controller
+      - codehost
     LlmCallFailedV1:
       name: campsverso.llm.call.failed.v1
       title: LlmCallFailedV1
@@ -10773,7 +10958,9 @@ components:
       payload:
         $ref: '#/components/schemas/LlmCallFailedV1'
       x-visibility: observer
-      x-producer: controller
+      x-producer:
+      - controller
+      - codehost
     MemoryBeliefFormedV1:
       name: campsverso.memory.belief.formed.v1
       title: MemoryBeliefFormedV1
@@ -11314,6 +11501,18 @@ components:
         $ref: '#/components/schemas/OpsBudgetExceededV2'
       x-visibility: observer
       x-producer: budget
+    OpsBudgetExceededV3:
+      name: campsverso.ops.budget.exceeded.v3
+      title: OpsBudgetExceededV3
+      summary: 'O gasto com modelos estourou um teto (ADR-0058, ADR-0080). No dia e no total, o que acontece
+        é do mundo (`budget.on_exceeded`): a guarda pausa o mundo (`paused`) ou, no escritório, as sessões
+        param, com o mundo seguindo. No pedido e no projeto (ADR-0106), o mundo nunca pausa: as sessões
+        deles param, e o dev estaciona o pedido. Substitui o v2, que não tinha o teto do projeto.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OpsBudgetExceededV3'
+      x-visibility: observer
+      x-producer: budget
     OpsBudgetLimitsChangedV1:
       name: campsverso.ops.budget.limits_changed.v1
       title: OpsBudgetLimitsChangedV1
@@ -11344,6 +11543,17 @@ components:
       contentType: application/json
       payload:
         $ref: '#/components/schemas/OpsBudgetThresholdReachedV2'
+      x-visibility: observer
+      x-producer: budget
+    OpsBudgetThresholdReachedV3:
+      name: campsverso.ops.budget.threshold_reached.v3
+      title: OpsBudgetThresholdReachedV3
+      summary: 'O gasto com modelos passou de 50, 80 ou 100% de um teto (ADR-0058, ADR-0080): do dia,
+        de um pedido, de um projeto (ADR-0106) ou do total. Publicado pela guarda de orçamento. Substitui
+        o v2, que não tinha o teto do projeto.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OpsBudgetThresholdReachedV3'
       x-visibility: observer
       x-producer: budget
     OpsMindsSwitchedV1:

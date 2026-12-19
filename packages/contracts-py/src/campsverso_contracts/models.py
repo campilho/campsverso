@@ -980,6 +980,11 @@ class CmdOfficeVisitOpenV1(BaseModel):
     """
 
 
+ProjectsAdditionalProperty = TypeAliasType(
+    "ProjectsAdditionalProperty", Annotated[float, Field(gt=0.0, le=1000.0)]
+)
+
+
 class CmdOpsBudgetSetV1(BaseModel):
     """
     Pede à guarda de orçamento novos tetos, com o mundo vivo (ADR-0080). Os tetos que não vêm ficam como estão. Quem consome é a guarda, e não o kernel; ela responde com ops.budget.limits_changed.
@@ -999,6 +1004,12 @@ class CmdOpsBudgetSetV1(BaseModel):
     usd_total: Annotated[float | None, Field(gt=0.0)] = None
     """
     O teto do mundo inteiro.
+    """
+    projects: Annotated[
+        dict[str, ProjectsAdditionalProperty] | None, Field(max_length=64, min_length=1)
+    ] = None
+    """
+    O teto de um projeto aberto, pelo id (ADR-0106): só os que mudam. O de um projeto que a guarda não conhece é deixado de lado.
     """
     reason: Annotated[str, Field(max_length=500, min_length=1)]
 
@@ -2983,7 +2994,7 @@ class OfficeLimitReachedV1(BaseModel):
     )
     limit: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
     """
-    Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`, `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida` e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo` (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada) `respostas_dev` (o fusível de respostas do dev), e as do M32 (ADR-0103): `sessoes_por_pedido` e `sessao_sem_mudanca` (os freios da sessão no kernel), `reflexoes_por_pedido` e `outro_jeito_por_pedido` (os freios da reflexão), e `teto_do_pedido` (o pedido estacionado no teto de gasto).
+    Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`, `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida` e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo` (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada) `respostas_dev` (o fusível de respostas do dev), e as do M32 (ADR-0103): `sessoes_por_pedido` e `sessao_sem_mudanca` (os freios da sessão no kernel), `reflexoes_por_pedido` e `outro_jeito_por_pedido` (os freios da reflexão), `teto_do_pedido` (o pedido estacionado no teto de gasto) e `teto_do_projeto` (o pedido estacionado, e o projeto pausado, no teto de gasto do projeto, ADR-0106).
     """
     who: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
     """
@@ -4355,6 +4366,44 @@ class OpsBudgetExceededV2(BaseModel):
     """
 
 
+class OpsBudgetExceededV3(BaseModel):
+    """
+    O gasto com modelos estourou um teto (ADR-0058, ADR-0080). No dia e no total, o que acontece é do mundo (`budget.on_exceeded`): a guarda pausa o mundo (`paused`) ou, no escritório, as sessões param, com o mundo seguindo. No pedido e no projeto (ADR-0106), o mundo nunca pausa: as sessões deles param, e o dev estaciona o pedido. Substitui o v2, que não tinha o teto do projeto.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    scope: Literal["day", "ticket", "project", "total"]
+    """
+    O teto do dia simulado, o de um pedido do escritório (ADR-0080), o de um projeto (ADR-0106) ou o do mundo inteiro.
+    """
+    day: Annotated[int | None, Field(ge=1, title="Day")] = None
+    """
+    O dia simulado, quando o escopo é day.
+    """
+    ticket_id: Annotated[
+        str | None,
+        Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId"),
+    ] = None
+    """
+    O pedido, quando o escopo é ticket.
+    """
+    project_id: Annotated[
+        str | None,
+        Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId"),
+    ] = None
+    """
+    O projeto, quando o escopo é project.
+    """
+    spent_usd: Annotated[float, Field(ge=0.0)]
+    limit_usd: Annotated[float, Field(gt=0.0)]
+    paused: bool
+    """
+    Verdadeiro quando a guarda publicou cmd.clock.pause com reason budget. Falso no escritório (a mente desliga ou as sessões param) e no teto de um pedido ou de um projeto.
+    """
+
+
 class OpsBudgetLimitsChangedV1(BaseModel):
     """
     A guarda de orçamento passou a valer com estes tetos, pedidos pelo operador com cmd.ops.budget.set (ADR-0080). São os tetos inteiros, depois da mudança. Um teto que sobe acima do gasto deixa de estar estourado, e os avisos dele voltam a valer.
@@ -4374,6 +4423,12 @@ class OpsBudgetLimitsChangedV1(BaseModel):
     usd_total: Annotated[float, Field(gt=0.0)]
     """
     O teto do mundo inteiro.
+    """
+    projects: Annotated[
+        dict[str, ProjectsAdditionalProperty] | None, Field(max_length=64, min_length=1)
+    ] = None
+    """
+    O teto de cada projeto aberto (ADR-0106). Ausente sem projeto.
     """
     reason: Annotated[str, Field(max_length=500, min_length=1)]
 
@@ -4421,6 +4476,41 @@ class OpsBudgetThresholdReachedV2(BaseModel):
     ] = None
     """
     O pedido, quando o escopo é ticket.
+    """
+    spent_usd: Annotated[float, Field(ge=0.0)]
+    limit_usd: Annotated[float, Field(gt=0.0)]
+    threshold_pct: Literal[50, 80, 100]
+
+
+class OpsBudgetThresholdReachedV3(BaseModel):
+    """
+    O gasto com modelos passou de 50, 80 ou 100% de um teto (ADR-0058, ADR-0080): do dia, de um pedido, de um projeto (ADR-0106) ou do total. Publicado pela guarda de orçamento. Substitui o v2, que não tinha o teto do projeto.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    scope: Literal["day", "ticket", "project", "total"]
+    """
+    O teto do dia simulado, o de um pedido do escritório (ADR-0080), o de um projeto (ADR-0106) ou o do mundo inteiro.
+    """
+    day: Annotated[int | None, Field(ge=1, title="Day")] = None
+    """
+    O dia simulado, quando o escopo é day.
+    """
+    ticket_id: Annotated[
+        str | None,
+        Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId"),
+    ] = None
+    """
+    O pedido, quando o escopo é ticket.
+    """
+    project_id: Annotated[
+        str | None,
+        Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId"),
+    ] = None
+    """
+    O projeto, quando o escopo é project.
     """
     spent_usd: Annotated[float, Field(ge=0.0)]
     limit_usd: Annotated[float, Field(gt=0.0)]
@@ -5916,6 +6006,14 @@ class NearItem(RootModel[str]):
     root: Annotated[str, Field(max_length=64, min_length=1)]
 
 
+class LiveProjectSpend(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    spent_usd: Annotated[float, Field(ge=0.0)]
+    limit_usd: Annotated[float, Field(gt=0.0)]
+
+
 class LiveBudgetV1(BaseModel):
     """
     O sinal de vida da guarda de orçamento (ADR-0080), como o pulso do kernel (ADR-0051): os tetos e o gasto, a cada pulse_seconds de tempo real. Vai para campsverso.<mundo>.live.budget, que nenhum stream guarda. Sem ele, ou com o freio puxado (`stopped`), a mente do escritório desliga e a rotina assume.
@@ -5941,7 +6039,7 @@ class LiveBudgetV1(BaseModel):
     """
     exceeded: Annotated[list[ExceededItem], Field(max_length=64)]
     """
-    Os tetos estourados agora: day (o do último dia), total, ou o id de um pedido.
+    Os tetos estourados agora: day (o do último dia), total, ou o id de um pedido ou de um projeto (`projeto-…`, ADR-0106).
     """
     near: Annotated[list[NearItem] | None, Field(max_length=64)] = None
     """
@@ -5958,6 +6056,10 @@ class LiveBudgetV1(BaseModel):
     sent_at: AwareDatetime
     """
     Relógio de parede de quem mandou.
+    """
+    projects: Annotated[dict[str, LiveProjectSpend] | None, Field(max_length=64)] = None
+    """
+    O gasto e o teto de cada projeto aberto, pelo id (ADR-0106): a soma dos pedidos dele. Ausente sem projeto.
     """
 
 
@@ -6587,6 +6689,13 @@ class ObserverBudget(BaseModel):
     """
     A guarda pausou o mundo.
     """
+    project_id: Annotated[
+        str | None,
+        Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId"),
+    ] = None
+    """
+    O projeto, quando o escopo é project (ADR-0106).
+    """
 
 
 class ObserverGuardLimits(BaseModel):
@@ -6605,6 +6714,14 @@ class ObserverGuardLimits(BaseModel):
     """
     O teto do mundo inteiro.
     """
+
+
+class ObserverProjectSpend(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    spent_usd: Annotated[float, Field(ge=0.0)]
+    limit_usd: Annotated[float, Field(gt=0.0)]
 
 
 class ObserverGuard(BaseModel):
@@ -6627,6 +6744,10 @@ class ObserverGuard(BaseModel):
     stopped: bool | None = None
     """
     As mentes paradas pelo freio (o `/parar` do telefone, o M29).
+    """
+    projects: Annotated[dict[str, ObserverProjectSpend] | None, Field(max_length=64)] = None
+    """
+    O gasto e o teto de cada projeto aberto, pelo id (ADR-0106).
     """
 
 

@@ -7,6 +7,7 @@
  * gateway recusa o projeto ao jogador e ao convidado; a tela só esconde os botões deles. */
 import type { ObserverState } from "@campsverso/contracts";
 
+import { usd } from "../costs.ts";
 import { el } from "../dom.ts";
 import { PR_URL, ticketsOf, type TicketView } from "../panels/office.ts";
 import { retroWindow } from "./about.ts";
@@ -17,7 +18,8 @@ export const SLUG_MAX = 40;
 export const BUDGET_MAX = 1000;
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 /** Os estados em que o projeto anda: um por vez no M35 (`project.active_max`). */
-const WORKING = new Set(["planejando", "em_andamento", "homologado"]);
+/** O pausado pelo teto continua na janela: o gerente precisa dele para o retomar. */
+const WORKING = new Set(["planejando", "em_andamento", "homologado", "pausado"]);
 
 const STATE_LABELS: Readonly<Record<string, string>> = {
   planejando: "Planejando",
@@ -54,7 +56,10 @@ export interface ProjectView {
   readonly state: string;
   readonly stateLabel: string;
   readonly requirement: string;
+  /** O teto: o de agora, pela guarda, ou o da abertura. */
   readonly budget: number;
+  /** O gasto até agora, pela guarda; sem o sinal dela, nada. */
+  readonly spent: number | undefined;
   readonly offHours: boolean;
   readonly branch: string;
   readonly planTicket: number | undefined;
@@ -112,13 +117,15 @@ export function projectOf(state: ObserverState): ProjectView | undefined {
     });
   }
   const state_ = text(a.estado);
+  const money = state.costs?.guard?.projects?.[id];
   return {
     id,
     title: text(a.titulo),
     state: state_,
     stateLabel: STATE_LABELS[state_] ?? state_,
     requirement: text(a.requisito),
-    budget: Number(a.teto ?? 0),
+    budget: money?.limit_usd ?? Number(a.teto ?? 0),
+    spent: money?.spent_usd,
     offHours: a.fora_do_expediente === true,
     branch: text(a.ramo),
     planTicket: typeof a.pedido_plano === "number" ? a.pedido_plano : undefined,
@@ -127,6 +134,11 @@ export function projectOf(state: ObserverState): ProjectView | undefined {
     items: items.sort((x, y) => x.order - y.order),
     tickets: ticketsOf(state).filter((t) => t.project === id),
   };
+}
+
+/** "Teto US$ 25" ou, com o sinal da guarda, "Gasto US$ 3,20 de US$ 25,00". */
+export function budgetText(project: Pick<ProjectView, "budget" | "spent">): string {
+  return project.spent === undefined ? `Teto US$ ${project.budget.toLocaleString("pt-BR")}` : `Gasto ${usd(project.spent)} de ${usd(project.budget)}`;
 }
 
 /** "programar · espera rota" ou "espera o 2 e o 3": a linha de baixo de um item ou de um pedido. */
@@ -291,10 +303,13 @@ export class ProjectDialog {
     const facts = el(
       "p",
       { className: "retro-project-note" },
-      `Teto US$ ${project.budget.toLocaleString("pt-BR")} · ${project.offHours ? "anda fora do expediente" : "só no expediente"} · ramo ${project.branch}`,
+      `${budgetText(project)} · ${project.offHours ? "anda fora do expediente" : "só no expediente"} · ramo ${project.branch}`,
     );
     const requirement = el("details", { className: "retro-project-req" }, el("summary", {}, "O requisito"), el("p", {}, project.requirement));
     const parts: HTMLElement[] = [head, facts, requirement];
+    if (project.state === "pausado") {
+      parts.push(el("p", { className: "retro-project-note" }, "O projeto parou no teto de gasto. Para seguir, suba o teto dele na tela do operador e solte o pedido estacionado."));
+    }
     if (project.pr !== undefined) {
       const line = `PR #${String(project.pr.number)}`;
       const where = PR_URL.test(project.pr.url) ? el("a", {}, line) : el("span", {}, line);

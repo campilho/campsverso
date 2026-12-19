@@ -130,3 +130,18 @@ def test_o_servico_fora_e_a_dependencia_avisam_com_o_texto_do_supervisor() -> No
     light = {**missing, "what": "telegram", "light": True}
     assert supervisor_alarm(light) is None
     assert supervisor_alarm({"at": at, "step": "faltou", "what": "docker"}) is None  # sem texto
+
+
+def test_o_teto_do_projeto_avisa_aos_80_e_aos_100_com_o_gasto() -> None:
+    """O M35 (ADR-0106, decisão 9)."""
+    money = {"projeto-ficha": {"spent_usd": 20.5, "limit_usd": 25.0}}
+    (near,) = budget_alarms(_pulse(near=["projeto-ficha"], projects=money))
+    assert near == Alarm(
+        "quase:projeto-ficha:25.0",
+        "O projeto ficha chegou a US$ 20,50 de US$ 25,00 (80%). Aos 100%, as sessões dele param."
+        " Para subir o teto do projeto, use a tela do operador.",
+    )
+    money = {"projeto-ficha": {"spent_usd": 25.2, "limit_usd": 25.0}}
+    (over,) = budget_alarms(_pulse("projeto-ficha", projects=money))
+    assert over.key == "teto:projeto-ficha:25.0"
+    assert over.text.startswith("Bateu o teto do projeto ficha: US$ 25,20 de US$ 25,00.")

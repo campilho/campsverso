@@ -262,6 +262,7 @@ class CodeHostService:
         # O que cada pedido de projeto levou, para o relatório do PR final.
         self.works: dict[str, Work] = {}
         self._cartridge = ""
+        self.at = (0, clock.now().isoformat())  # o instante do mundo, para o custo do revisor
         self._load()
         self._consumer: Consumer | None = None
         self._projects_consumer: Consumer | None = None
@@ -291,6 +292,8 @@ class CodeHostService:
         self.projects = {k: Project(**v) for k, v in projects.items()}
         self.works = dict(saved.get("works") or {})
         self._cartridge = saved["cartridge"]
+        tick, simtime = saved.get("at") or self.at
+        self.at = (int(tick), str(simtime))
 
     def _save(self) -> None:
         saved = {
@@ -307,8 +310,18 @@ class CodeHostService:
             "projects": {k: asdict(v) for k, v in self.projects.items()},
             "works": self.works,
             "cartridge": self._cartridge,
+            "at": list(self.at),
         }
         self._state.put(self._key, json.dumps(saved, ensure_ascii=False).encode())
+
+    def _seen(self, envelope: Envelope) -> None:
+        """O cartucho e o último instante do mundo que o publicador viu: a chamada do revisor, que
+        não tem relógio simulado, é medida nele. Um consumidor novo relê fatos antigos, e o instante
+        não anda para trás."""
+        self._cartridge = str(envelope["cartridge"])
+        tick = int(envelope.get("tick") or 0)
+        if tick > self.at[0]:
+            self.at = (tick, str(envelope["simtime"]))
 
     # ------------------------------------------------------------------ o publicador
 
@@ -360,7 +373,7 @@ class CodeHostService:
     async def _on_projects(self, batch: Sequence[tuple[str, Envelope]]) -> None:
         try:
             for _, envelope in batch:
-                self._cartridge = str(envelope["cartridge"])
+                self._seen(envelope)
                 await self._on_project(envelope, cast(Mapping[str, Any], envelope["data"]))
             self._save()
         except Exception as error:
@@ -497,7 +510,7 @@ class CodeHostService:
 
     async def _on_ticket(self, envelope: Envelope) -> None:
         kind, data = str(envelope["type"]), cast(Mapping[str, Any], envelope["data"])
-        self._cartridge = str(envelope["cartridge"])
+        self._seen(envelope)
         ticket_id = str(data.get("ticket_id"))
         if self._ticket(ticket_id).project is not None:
             count(self.works, kind, data)
@@ -725,6 +738,7 @@ class CodeHostService:
                     self.dev_model(str(item["ticket_id"]), item.get("dev")),
                     tuple(self.hand_lines(str(item["ticket_id"]))),
                     ticket.clearance,
+                    str(item["ticket_id"]),
                 )
                 result = await self._reviewer(given)
                 if result is not None:

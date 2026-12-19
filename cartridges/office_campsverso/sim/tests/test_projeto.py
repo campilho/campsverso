@@ -501,3 +501,50 @@ def test_a_homologacao_completa_o_pr_final_e_a_promocao() -> None:
         {"project_id": PROJECT, "pull_request": 9}
     ]
     assert _state(core, PROJECT) == "promovido"
+
+
+def _park(core: KernelCore, dev: str) -> list[Fact]:
+    given = {"limit": "teto_do_projeto", "reason": "O teto de gasto do projeto estourou."}
+    _act(core, dev, "park_ticket", given, DEV)
+    return core.drain()
+
+
+def test_o_teto_do_projeto_pausa_o_projeto_ate_o_gerente_soltar_o_pedido() -> None:
+    """A decisão 9: o dev estaciona o pedido, nenhum outro do projeto sai do quadro, o pedido solto
+    segue, e soltar o estacionado retoma o projeto."""
+    core = _planned()
+    _take(core, "kenji")
+    (limit,) = _only(_park(core, "kenji"), "office.limit.reached")
+    assert (limit["limit"], limit["outcome"], limit["about"]) == (
+        "teto_do_projeto",
+        "estacionou",
+        "pedido-002",
+    )
+    assert _state(core, PROJECT) == "pausado"
+    other = {**OPEN, "slug": "outro"}
+    assert _refusal(_manager(core, "open_project", other)) == "busy"  # ele ainda ocupa o lugar
+    _manager(core, "release_ticket", {"target": "pedido-002"})
+    assert (_state(core, PROJECT), _state(core, PROJECT, "antes_da_pausa")) == (
+        "em_andamento",
+        None,
+    )
+    _take(core, "kenji")
+    _park(core, "kenji")  # o teto continuou estourado
+    _manager(core, "archive_ticket", {"target": "pedido-002"})
+    assert _state(core, PROJECT) == "em_andamento"
+
+
+def test_o_plano_no_teto_pausa_e_volta_ao_planejando_e_o_pedido_solto_nao_tem_projeto() -> None:
+    core, _ = _opened()
+    _take(core, "tiago")
+    _park(core, "tiago")
+    assert _state(core, PROJECT) == "pausado"
+    _take(core, "tiago", "pedido-001")
+    assert _state(core, "pedido-001") == "travado"
+    loose = {"title": "Solto", "description": "x", "acceptance": "y", "size": "P"}
+    _manager(core, "write_ticket", loose)
+    _take(core, "kenji")
+    assert _state(core, "pedido-002") == "fazendo"  # o resto do escritório segue
+    assert _refusal(_park(core, "kenji")) == "invalid_params"
+    _manager(core, "release_ticket", {"target": "pedido-001"})
+    assert _state(core, PROJECT) == "planejando"

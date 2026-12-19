@@ -15,8 +15,16 @@ from campsverso_adapters import (
     load_env,
 )
 from campsverso_budget.ledger import BudgetLimits
-from campsverso_budget.service import LIMITS_CHANGED, PULSE, SET, BudgetService
-from campsverso_contracts import subject
+from campsverso_budget.service import (
+    COMPLETED,
+    LIMITS_CHANGED,
+    PROJECT_OPENED,
+    PULSE,
+    SET,
+    TICKET_CREATED,
+    BudgetService,
+)
+from campsverso_contracts import CONTRACT_TYPES, subject
 from campsverso_ports import Envelope
 from campsverso_testkit.nats_server import REPO, NatsServer
 
@@ -110,4 +118,78 @@ async def test_a_guarda_recebe_os_tetos_e_da_sinal_de_vida(nats: NatsServer) -> 
         await watch.unsubscribe()
         await live.unsubscribe()
         for bus in (gateway, budget, operator):
+            await bus.close()
+
+
+def _event(ids: Uuid7Ids, kind: str, data: dict[str, Any]) -> dict[str, Any]:
+    info = CONTRACT_TYPES[kind]
+    return {
+        **_command(ids),
+        "type": kind,
+        "dataschema": info.dataschema,
+        "visibility": info.visibility,
+        "actor": "system/teste",
+        "data": data,
+    }
+
+
+async def test_a_guarda_le_o_projeto_do_stream_e_o_custo_do_revisor(nats: NatsServer) -> None:
+    """O M35 (ADR-0106, decisão 9): o projeto aberto antes de a guarda subir vem do stream `world`,
+    e o custo da revisão, que o publicador mede com o usuário dele, soma no projeto."""
+    operator = await _bus(nats, "operator", manage=True)
+    kernel = await _bus(nats, "kernel")
+    codehost = await _bus(nats, "codehost")
+    budget = await _bus(nats, "budget")
+    ids, world = Uuid7Ids(), "office-campsverso-demo"
+
+    async def put(bus: NatsBus, kind: str, data: dict[str, Any]) -> None:
+        envelope = {**_event(ids, kind, data), "worldid": world}
+        await bus.publish(subject(kind, world), envelope)
+
+    opened = {"project_id": "projeto-x", "title": "x", "requirement": "x", "budget_usd": 2}
+    await put(
+        kernel, PROJECT_OPENED, {**opened, "off_hours": False, "plan_ticket": 1, "by": "gerente"}
+    )
+    ticket = {"ticket_id": "pedido-001", "number": 1, "title": "x", "project": "projeto-x"}
+    await put(
+        kernel,
+        TICKET_CREATED,
+        {**ticket, "description": "", "acceptance": "", "size": "P", "author": "gerente"},
+    )
+    guard = BudgetService(
+        world,
+        BudgetLimits(usd_per_sim_day=30.0, usd_total=30.0),
+        budget,
+        MemoryBlobStore(),
+        FakeWallClock(),
+        ids,
+        JsonTelemetry("budget"),
+        on_exceeded="pause_sessions",
+    )
+    review = {
+        "controller": {"type": "llm", "id": "llm/revisor"},
+        "purpose": "review",
+        "ticket_id": "pedido-001",
+        "provider": "openrouter",
+        "model": "openai/gpt-6.2-astra",
+        "prompt_sha256": "ab" * 32,
+        "latency_ms": 900,
+        "usage": {"input_tokens": 10, "output_tokens": 5},
+        "cost_usd": 2.1,
+        "charged": True,
+        "stop_reason": "end_turn",
+    }
+    try:
+        await guard.start()
+        await put(codehost, COMPLETED, review)
+        for _ in range(100):
+            if guard.ledger.exceeded_now():
+                break
+            await asyncio.sleep(0.05)
+        assert guard.ledger.exceeded_now() == ["projeto-x"]
+        assert guard.ledger.open_projects() == {"projeto-x": {"spent_usd": 2.1, "limit_usd": 2.0}}
+        assert guard.failure is None
+    finally:
+        await guard.stop()
+        for bus in (codehost, kernel, budget, operator):
             await bus.close()

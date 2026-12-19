@@ -1871,3 +1871,39 @@ def test_o_pedido_de_um_projeto_diz_a_alcada_e_por_que_voltou() -> None:
     text = brief({"attributes": {**loose, **paths}})
     assert "A entrega voltou a você, com este motivo: Falta o teste." in text
     assert "`contracts/events/office/`, `package.json`" in text
+
+
+async def test_o_teto_do_projeto_para_a_sessao_do_pedido_dele(repo: Path, tmp_path: Path) -> None:
+    """O M35 (ADR-0106, decisão 9): a sessão para no próximo passo, o dev estaciona o pedido pelo
+    teto do projeto, e um pedido fora do projeto trabalha."""
+    port = Scripted(
+        [_use("escrever", path="tools/b.py", content="B = 1\n")],
+        [_use("pronto", resumo="Escrevi o b.")],
+    )
+    mind, proposed, _ = _mind(port, repo, tmp_path)
+    limits = {"usd_per_sim_day": 3.0, "usd_total": 30.0}
+
+    def snapshot() -> dict[str, Any]:
+        found = _snapshot()
+        found["view"]["entities"][0]["attributes"]["projeto"] = "projeto-x"
+        return found
+
+    await mind.decide(snapshot())
+    mind.on_budget(
+        {"type": "campsverso.live.budget.v1", "limits": limits, "exceeded": ["projeto-x"]}
+    )
+    await _finish(mind, proposed, snapshot())
+    close, said = proposed
+    assert close["params"]["ending"] == "interrupcao"
+    assert close["params"]["reason"] == "o teto de gasto do projeto"
+    assert said["params"]["text"] == "Parei o pedido 1: o teto de gasto do projeto estourou."
+    parked = await mind.decide(_closing(snapshot(), close))
+    assert parked is not None
+    assert (parked["action"], parked["params"]["limit"]) == ("park_ticket", "teto_do_projeto")
+    assert parked["params"]["reason"].startswith("O teto de gasto do projeto estourou")
+    assert mind.off is False
+    other = _other_ticket()
+    mind._open_asked = ("pedido-002", 1)  # pyright: ignore[reportPrivateUsage]
+    await mind.decide(other)
+    await _finish(mind, proposed, other)
+    assert proposed[-1]["action"] == "deliver"

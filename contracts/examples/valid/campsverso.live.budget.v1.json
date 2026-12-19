@@ -13,5 +13,11 @@
     "pedido-3"
   ],
   "pulse_seconds": 5,
-  "sent_at": "2026-11-16T12:01:05.120Z"
+  "sent_at": "2026-11-16T12:01:05.120Z",
+  "projects": {
+    "projeto-ficha": {
+      "spent_usd": 3.2,
+      "limit_usd": 25.0
+    }
+  }
 }

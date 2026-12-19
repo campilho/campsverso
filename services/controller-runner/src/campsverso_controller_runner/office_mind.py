@@ -105,6 +105,8 @@ DOING = "fazendo"
 # Sem o sinal de vida da guarda por este tempo, a mente desliga (ADR-0080, decisão 16): três sinais
 # perdidos, como a tela faz com o pulso do kernel.
 GUARD_SILENCE_SECONDS = 15.0
+# O teto de gasto com que o dev estaciona um pedido (`park_ticket`).
+TICKET_CAP, PROJECT_CAP = "teto_do_pedido", "teto_do_projeto"
 OFF_LINE = "Fiquei sem bateria: não consigo mais programar hoje."
 # O freio do telefone (o M29): o `/parar` desliga a mente como o teto, até o `/religar`.
 STOPPED_LINE = "O gerente pediu para eu parar: sigo só na rotina até ele religar."
@@ -542,13 +544,13 @@ class OfficeMind:
 
     def _must_stop(self, ticket_id: str) -> bool:
         """Se a sessão do pedido para no próximo passo: a mente desligou ou está saindo, o pedido
-        bateu no teto dele, o gerente o arquivou (o cancelar, ADR-0103, decisão 14) ou pediu a
-        pausa dele (o M32)."""
+        bateu no teto dele ou no do projeto, o gerente o arquivou (o cancelar, ADR-0103, decisão
+        14) ou pediu a pausa dele (o M32)."""
         return (
             self._stop
             or self.yielding
             or self.held
-            or ticket_id in self._exceeded
+            or self._over(ticket_id) is not None
             or self._archived(ticket_id)
             or self._pause_asked(ticket_id)
         )
@@ -566,6 +568,13 @@ class OfficeMind:
         entities = cast(Sequence[Mapping[str, Any]], (self._view or {}).get("entities") or ())
         found = next((e for e in entities if e.get("entity_id") == ticket_id), None)
         return cast(Mapping[str, Any], (found or {}).get("attributes") or {})
+
+    def _over(self, ticket_id: str, attributes: Mapping[str, Any] | None = None) -> str | None:
+        """O teto de gasto que segura o pedido agora: o dele, o do projeto dele (o M35) ou None."""
+        if ticket_id in self._exceeded:
+            return TICKET_CAP
+        known = self._attributes(ticket_id) if attributes is None else attributes
+        return PROJECT_CAP if known.get("projeto") in self._exceeded else None
 
     def _archived(self, ticket_id: str) -> bool:
         """Se o pedido está arquivado na última foto."""
@@ -597,11 +606,13 @@ class OfficeMind:
         )
 
     def _park_over_budget(self, ticket: Mapping[str, Any]) -> dict[str, Any] | None:
-        """O pedido no teto de gasto dele (o M32, §5): sem sessão aberta, o dev o estaciona, uma
-        vez; o gerente sobe o teto do pedido na tela do operador e o solta."""
+        """O pedido no teto de gasto dele (o M32, §5) ou do projeto (o M35): sem sessão aberta, o
+        dev o estaciona, uma vez; o gerente sobe o teto na tela do operador e o solta. No do
+        projeto, o kernel pausa o projeto junto."""
         ticket_id = str(ticket["entity_id"])
         attributes = cast(Mapping[str, Any], ticket.get("attributes") or {})
-        if ticket_id not in self._exceeded or attributes.get("sessao") is not None:
+        over = self._over(ticket_id, attributes)
+        if over is None or attributes.get("sessao") is not None:
             return None
         if self._park_asked == ticket_id:
             return {"action": "wait", "params": {"seconds": 5}, "intent": "estacionando o pedido"}
@@ -609,14 +620,20 @@ class OfficeMind:
         number = attributes.get("numero", "?")
         spent = None if self._spent is None else self._spent(ticket_id)
         cost = "" if spent is None else f" (US$ {spent:.2f})".replace(".", ",")
-        reason = (
-            f"O teto de gasto do pedido {number} estourou{cost}. Para seguir, suba o teto do"
-            " pedido na tela do operador e solte o pedido."
-        )
-        self._warn("mind.ticket_over_budget", ticket=ticket_id)
+        if over == TICKET_CAP:
+            reason = (
+                f"O teto de gasto do pedido {number} estourou{cost}. Para seguir, suba o teto do"
+                " pedido na tela do operador e solte o pedido."
+            )
+        else:
+            reason = (
+                "O teto de gasto do projeto estourou, e o projeto parou. Para seguir, suba o teto"
+                f" do projeto na tela do operador e solte o pedido {number}."
+            )
+        self._warn("mind.ticket_over_budget", ticket=ticket_id, limit=over)
         return {
             "action": "park_ticket",
-            "params": {"target": ticket_id, "limit": "teto_do_pedido", "reason": reason},
+            "params": {"target": ticket_id, "limit": over, "reason": reason},
             "intent": f"estacionar o pedido {number}: o teto de gasto",
         }
 
@@ -715,11 +732,12 @@ class OfficeMind:
         if self.held and attributes.get("sessao") is None:  # nem sessão nem reflexão: o teto
             held = self._held_line()
             return held if held is not None else self._no_bare_delivery(proposal, view)
-        # O pedido no teto de gasto não chama o modelo, nem para refletir.
-        unstuck = None if ticket_id in self._exceeded else await self._unstick(ticket, view)
+        # O pedido no teto de gasto, dele ou do projeto, não chama o modelo, nem para refletir.
+        over = self._over(ticket_id, attributes)
+        unstuck = None if over is not None else await self._unstick(ticket, view)
         if unstuck is not None:
             return unstuck
-        if ticket_id in self._exceeded or not self._may_open(ticket, view):
+        if over is not None or not self._may_open(ticket, view):
             stuck = self._stuck_line(ticket)
             return stuck if stuck is not None else self._no_bare_delivery(proposal, view)
         harness, model = self._choose(ticket)
@@ -1187,10 +1205,13 @@ class OfficeMind:
             elif result.done:
                 outcome = await self._outcome(space, result, ticket)
                 ending = "pronto" if outcome.get("action") == "deliver" else "falha"
-            elif ticket_id in self._exceeded:  # o teto de gasto do pedido: vem de fora
+            elif (over := self._over(ticket_id)) is not None:  # o teto de gasto: vem de fora
                 ending = "interrupcao"
-                outcome = _say(f"Parei o pedido {number}: o teto de gasto dele estourou.")
-                close["reason"] = "o teto de gasto do pedido"
+                whose = "dele" if over == TICKET_CAP else "do projeto"
+                outcome = _say(f"Parei o pedido {number}: o teto de gasto {whose} estourou.")
+                close["reason"] = "o teto de gasto do " + (
+                    "pedido" if over == TICKET_CAP else "projeto"
+                )
             elif self.held:  # o teto do dia ou o total: a conversa segue, e a sessão para
                 ending, outcome = "interrupcao", self._held_line()
                 close["reason"] = "o teto de gasto " + (

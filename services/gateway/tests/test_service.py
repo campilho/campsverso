@@ -488,6 +488,7 @@ async def test_sinal_da_guarda_e_os_tetos_pela_tela_do_operador(rig: Rig) -> Non
         "spent_day_usd": 1.12,
         "day": 8,
         "exceeded": ["pedido-3"],
+        "projects": {"projeto-x": {"spent_usd": 3.2, "limit_usd": 25.0}},  # o M35
         "pulse_seconds": 5,
         "sent_at": "2026-11-16T12:01:05.120Z",
     }
@@ -502,6 +503,7 @@ async def test_sinal_da_guarda_e_os_tetos_pela_tela_do_operador(rig: Rig) -> Non
         "spent_day_usd": 1.12,
         "day": 8,
         "exceeded": ["pedido-3"],
+        "projects": {"projeto-x": {"spent_usd": 3.2, "limit_usd": 25.0}},
     }
     # O freio das mentes (o `/parar` do telefone, o M29) aparece só quando puxado.
     await rig.pipeline.inner.announce(f"campsverso.{WORLD}.live.budget", signal | {"stopped": True})

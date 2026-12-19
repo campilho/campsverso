@@ -117,3 +117,48 @@ def test_o_que_passou_de_80_sem_estourar_vai_no_near() -> None:
     assert ledger.exceeded_now() == ["pedido-1"]
     ledger.record("d", 2, 0.5)
     assert ledger.near_now() == ["pedido-2"]  # outro dia: o dia novo está longe do teto
+
+
+def test_o_gasto_do_projeto_e_a_soma_dos_pedidos_dele() -> None:
+    """O teto por projeto (o M35, ADR-0106, decisão 9): soma os pedidos dele, avisa nos três
+    limiares, sobe pelo operador e sai do sinal com o projeto fechado."""
+    ledger = BudgetLedger(BudgetLimits(usd_per_sim_day=100.0, usd_total=100.0))
+    assert ledger.record("a", 1, 1.0, "pedido-001") == []  # antes de a guarda saber do projeto
+    ledger.open_project("projeto-x", 4.0)
+    ledger.assign("pedido-001", "projeto-x")
+    ledger.assign("pedido-002", "projeto-x")
+    (half,) = ledger.record("b", 1, 1.0, "pedido-002")  # 2 de 4: a primeira chamada conta
+    assert (half.scope, half.project_id, half.ticket_id) == ("project", "projeto-x", None)
+    assert (half.threshold_pct, half.spent_usd, half.limit_usd) == (50, 2.0, 4.0)
+    assert ledger.record("c", 1, 3.0, "pedido-009") == []  # o pedido solto não conta nele
+    (near,) = ledger.record("d", 1, 1.5, "pedido-001")
+    assert (near.threshold_pct, ledger.near_now(), ledger.exceeded_now()) == (
+        80,
+        ["projeto-x"],
+        [],
+    )
+    (over,) = ledger.record("e", 1, 1.0, "pedido-002")
+    assert over.exceeded
+    assert ledger.exceeded_now() == ["projeto-x"]
+    (again,) = ledger.record("f", 1, 0.1, "pedido-002")
+    assert again.repeated
+
+    back = BudgetLedger(ledger.limits, json.loads(json.dumps(ledger.export())))
+    assert back.exceeded_now() == ["projeto-x"]
+    back.open_project("projeto-x", 4.0)  # a reentrega da abertura
+    assert back.set_projects({"projeto-x": 10.0, "projeto-y": 3.0}) == ["projeto-y"]
+    assert (back.exceeded_now(), back.near_now(), back.limits_changed) == ([], [], False)
+    back.open_project("projeto-x", 4.0)
+    assert back.open_projects() == {"projeto-x": {"spent_usd": 4.6, "limit_usd": 10.0}}
+    assert [n.threshold_pct for n in back.record("g", 1, 6.0, "pedido-001")] == [50, 80, 100]
+    back.close_project("projeto-x")
+    assert (back.open_projects(), back.exceeded_now()) == ({}, [])
+    assert back.record("h", 1, 1.0, "pedido-001") == []
+
+
+def test_uma_chamada_atrasada_nao_leva_a_guarda_de_volta_a_ontem() -> None:
+    """O revisor carimba o último instante que o publicador viu, que pode ser o de ontem."""
+    ledger = BudgetLedger(BudgetLimits(usd_per_sim_day=1.0, usd_total=100.0))
+    ledger.record("a", 2, 1.2)
+    ledger.record("b", 1, 0.1)
+    assert (ledger.last_day, ledger.exceeded_now(), ledger.by_day["1"]) == (2, ["day"], 0.1)

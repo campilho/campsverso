@@ -12,10 +12,18 @@ from typing import Any
 
 import pytest
 
+from campsverso_budget.ledger import BudgetLimits
 from campsverso_codehost.reviewer import Review, ReviewInput, findings_of, parse
 from campsverso_contracts import CONTRACT_TYPES, subject
 from campsverso_kernel.replay import replay_day
-from campsverso_ports import MAIN, MergeConflictError
+from campsverso_ports import (
+    MAIN,
+    MergeConflictError,
+    ModelCapabilities,
+    ModelRequest,
+    ModelResponse,
+    ModelUsage,
+)
 from campsverso_testkit.git_host import GitCodeHost
 from campsverso_testkit.oficina import example_office_repo
 from campsverso_testkit.pipeline import Pipeline
@@ -201,6 +209,98 @@ async def test_um_projeto_vai_do_pedido_ao_pr_final_sem_o_main(tmp_path: Path) -
         pipeline.validator,
     )
     assert result.equal, result.first_difference()
+
+
+class Expensive:
+    """Um modelo falso que só lê, sem acabar nunca, e cobra dois dólares por passo da oficina."""
+
+    def __init__(self) -> None:
+        self.steps = 0
+
+    @property
+    def provider(self) -> str:
+        return "roteiro"
+
+    def capabilities(self) -> ModelCapabilities:
+        return ModelCapabilities()
+
+    async def count_tokens(self, request: ModelRequest) -> int:
+        return 0
+
+    async def complete(self, request: ModelRequest) -> ModelResponse:
+        work = request.purpose == "workshop"
+        self.steps += work
+        use: dict[str, Any] = {
+            "type": "tool_use",
+            "id": f"t-{self.steps}",
+            "name": "listar",
+            "input": {},
+        }
+        return ModelResponse(
+            content=[use if work else {"type": "text", "text": "Certo."}],
+            stop_reason="tool_use" if work else "end_turn",
+            usage=ModelUsage(10, 10, cost_usd=2.0 if work else 0.0),
+            model=request.model,
+            latency_ms=1,
+        )
+
+
+async def test_o_teto_do_projeto_pausa_as_sessoes_dele_e_o_escritorio_segue(
+    tmp_path: Path,
+) -> None:
+    """A parte 5 (a decisão 9): o terceiro passo do plano passa dos cinco dólares do projeto; a
+    sessão para, o dev estaciona o pedido, e o projeto fica pausado. O pedido solto do Kenji
+    anda."""
+    port = Expensive()
+    loose = {
+        "at": "09:20",
+        "title": "Um pedido solto",
+        "description": "Fora do projeto.",
+        "acceptance": "Entregue.",
+        "size": "P",
+        "assignee": "kenji",
+    }
+    pipeline = Pipeline(
+        cartridge="office_campsverso",
+        controller="llm",
+        port=port,
+        workshop_repo=example_office_repo(tmp_path),
+        budget=BudgetLimits(usd_per_sim_day=100.0, usd_total=100.0),
+        helper_config={"gerente": {"tickets": [loose], "project": OPEN}},
+    )
+    guard, mind, w = pipeline.guard, pipeline.office_mind, pipeline.worldid
+    assert guard is not None
+    assert mind is not None
+
+    async def heard(_: str, message: Any) -> None:
+        mind.on_budget(message)
+
+    async def warned(_: Any) -> None:
+        await guard.announce_pulse(5.0)  # no escritório vivo, a cada cinco segundos
+
+    await pipeline.bus.subscribe(f"campsverso.{w}.live.budget", heard)
+    await pipeline.bus.consume(f"campsverso.{w}.observer.ops.>", "teste-avisos", warned)
+    await pipeline.start()
+    end = pipeline.core.tick + pipeline.day * 6 // 10
+    await pipeline.run_until(end)
+
+    assert port.steps == 3  # dois, quatro e seis dólares: nem um passo a mais
+    notices = pipeline.of_type("ops.budget.threshold_reached.v3")
+    assert [(n["scope"], n["threshold_pct"]) for n in notices] == [
+        ("project", 50),
+        ("project", 80),
+        ("project", 100),
+    ]
+    (parked,) = _facts(pipeline, "ticket.parked.v1")
+    assert parked["reason"].startswith("O teto de gasto do projeto estourou")
+    limits = [d["limit"] for d in _facts(pipeline, "limit.reached.v1")]
+    assert limits == ["teto_do_projeto"]
+    board = pipeline.core.world.entity_map
+    assert board[PROJECT].attributes["estado"] == "pausado"
+    assert board[str(parked["ticket_id"])].attributes["estado"] == "travado"
+    delivered = {d["ticket_id"] for d in _facts(pipeline, "ticket.delivered.v1")}
+    assert delivered == {"pedido-002"}
+    assert pipeline.core.paused is False
 
 
 async def test_o_repositorio_de_fora_mescla_e_acusa_o_conflito_como_o_git(tmp_path: Path) -> None:

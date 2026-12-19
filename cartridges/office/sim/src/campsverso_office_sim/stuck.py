@@ -20,6 +20,10 @@
   kernel (o teto de gasto, que a guarda soma) é estacionado pelo próprio dev, sem sessão aberta,
   com o motivo e o fato da trava. O kernel não vê o gasto; o freio é do dev, e o gerente vê o
   porquê na ficha.
+- **O teto do projeto** (o M35, ADR-0106, decisão 9): o mesmo estacionar, e o projeto fica
+  `pausado`. Nenhum pedido dele sai mais do quadro, sem estacionar a fila inteira um por um. Soltar
+  ou arquivar o pedido estacionado retoma o projeto; se o teto continuar estourado, o próximo dev o
+  pausa de novo, antes de chamar um modelo.
 """
 
 from collections.abc import Mapping
@@ -46,6 +50,8 @@ from campsverso_office_sim.actions import (
     devs,
     doing,
     manager,
+    pause_project,
+    resume_project,
     text,
     the,
     ticket,
@@ -384,6 +390,7 @@ class ReleaseTicket(OfficeAction):
             visible["comentario"] = comment
             released["comment"] = comment
         ops.set_attributes(found.entity_id, visible=visible)
+        resume_project(ctx.view, found, ops)
         ops.emit(RELEASED, released)
 
 
@@ -460,7 +467,8 @@ class PhonePause:
 
 
 # Os freios de fora do kernel com que o dev estaciona o pedido (`park_ticket`).
-OUTSIDE_LIMITS = ("teto_do_pedido",)
+PROJECT_CAP = "teto_do_projeto"
+OUTSIDE_LIMITS = ("teto_do_pedido", PROJECT_CAP)
 
 
 def _parkable(ctx: ActionContext) -> tuple[EntityView, str, str] | Rejection:
@@ -476,6 +484,9 @@ def _parkable(ctx: ActionContext) -> tuple[EntityView, str, str] | Rejection:
     limit = ctx.params.get("limit")
     if limit not in OUTSIDE_LIMITS:
         return Rejection("invalid_params", f"limit é um de {list(OUTSIDE_LIMITS)}")
+    if limit == PROJECT_CAP and mine.attributes.get("projeto") is None:
+        number = mine.attributes["numero"]
+        return Rejection("invalid_params", f"o pedido {number} não é de um projeto")
     reason = text(ctx.params, "reason", REASON_MAX, required=True)
     if isinstance(reason, Rejection):
         return reason
@@ -497,6 +508,8 @@ class ParkTicket(OfficeAction):
         assert not isinstance(given, Rejection)
         found, limit, reason = given
         park(ctx.view, found, ctx.avatar_id, PARK, reason, ops)
+        if limit == PROJECT_CAP:
+            pause_project(ctx.view, found, ops)
         ops.emit(
             LIMIT_REACHED,
             {

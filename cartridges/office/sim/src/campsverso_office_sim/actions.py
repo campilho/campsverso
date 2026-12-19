@@ -834,6 +834,27 @@ class ReturnTicket(OfficeAction):
         ops.emit("campsverso.office.ticket.returned.v2", returned)
 
 
+def pause_project(view: WorldView, found: EntityView, ops: WorldOps) -> None:
+    """O projeto do pedido fica `pausado` (o teto dele, o M35): nenhum pedido dele sai do quadro. O
+    estado de antes fica guardado, para a volta."""
+    target = str(found.attributes["projeto"])
+    state = view.entity(target).attributes.get("estado")
+    if state in PROJECT_WORKING:
+        ops.set_attributes(target, visible={"estado": PROJECT_PAUSED, "antes_da_pausa": state})
+
+
+def resume_project(view: WorldView, found: EntityView, ops: WorldOps) -> None:
+    """Retoma o projeto pausado do pedido que o gerente soltou ou arquivou; os outros ficam como
+    estão."""
+    target = found.attributes.get("projeto")
+    if target is None:
+        return
+    owner = view.entity(str(target)).attributes
+    if owner.get("estado") == PROJECT_PAUSED:
+        before = owner.get("antes_da_pausa") or RUNNING
+        ops.set_attributes(str(target), visible={"estado": before, "antes_da_pausa": None})
+
+
 @dataclass(frozen=True)
 class ArchiveTicket(OfficeAction):
     """O gerente arquiva um pedido "a fazer", "fazendo" ou "entregue" (a emenda da ADR-0093 de
@@ -880,6 +901,8 @@ class ArchiveTicket(OfficeAction):
         assert not isinstance(found, Rejection)
         assert not isinstance(comment, Rejection)
         archive(ctx.view, found, comment, ctx.avatar_id, ops)
+        if found.attributes.get("estado") == PARKED:  # o projeto que o teto pausou segue sem ele
+            resume_project(ctx.view, found, ops)
 
 
 def archive(

@@ -375,3 +375,12 @@ def test_respects_1000_char_limit(tmp_path: Path, capsys: pytest.CaptureFixture[
     assert "Mãos:" in out
     assert "Gasto:" in out
     assert "Travas:" in out
+
+
+def test_the_project_cap_has_its_name(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    hit = {"scope": "project", "project_id": "projeto-x", "spent_usd": 2.1, "limit_usd": 2.0}
+    event = _envelope("campsverso.ops.budget.exceeded.v3", {**hit, "paused": False}, 1)
+    day_file = tmp_path / "teto.jsonl"
+    day_file.write_text(json.dumps(event) + "\n", encoding="utf-8")
+    assert resumo.main([str(day_file)]) == 0
+    assert "teto do projeto projeto-x" in capsys.readouterr().out

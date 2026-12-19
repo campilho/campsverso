@@ -28,7 +28,7 @@ _HAND_EXPIRED = "campsverso.office.hand.expired.v1"
 
 _LLM_COMPLETED = "campsverso.llm.call.completed.v1"
 _LIMIT_REACHED = "campsverso.office.limit.reached.v1"
-_BUDGET_EXCEEDED = ("campsverso.ops.budget.exceeded.v1", "campsverso.ops.budget.exceeded.v2")
+_BUDGET_EXCEEDED = tuple(f"campsverso.ops.budget.exceeded.v{n}" for n in (1, 2, 3))
 
 _TICKET_CATEGORIES: tuple[tuple[str, str], ...] = (
     ("created", "criados"),
@@ -163,6 +163,9 @@ def _record_budget(day: DaySummary, data: Mapping[str, object]) -> None:
     elif scope == "ticket":
         ticket_id = _as_str(data.get("ticket_id"))
         label = f"teto do pedido {ticket_id}" if ticket_id else "teto do pedido"
+    elif scope == "project":
+        project_id = _as_str(data.get("project_id"))
+        label = f"teto do projeto {project_id}" if project_id else "teto do projeto"
     else:
         label = f"teto {scope}"
     day.budgets[label] += 1

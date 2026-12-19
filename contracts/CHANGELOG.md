@@ -18,6 +18,11 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
   - `campsverso.cmd.office.project.homologate.v1`, do operador, e `campsverso.office.project.homologated.v1`: a ponta do ramo passou na homologação; `complete` diz se todos os pedidos estão aceitos.
   - `campsverso.cmd.office.project.report.v1`, do publicador, com `campsverso.office.project.pr_opened.v1`, `pr_closed.v1` e `promoted.v1`: o PR final, do ramo do projeto para o `main`, que só o proprietário mescla.
 - O `office.ticket.returned.v2` ganha `via`, opcional: por onde a entrega voltou sozinha (`revisor`, `conflito`, `constituicao` ou `plano`). O `cmd.office.pull_request.report.v1` ganha `merge_commit`, opcional: a ponta nova do ramo do projeto.
+- **O teto por projeto, na guarda:**
+  - `campsverso.ops.budget.exceeded.v3` e `campsverso.ops.budget.threshold_reached.v3`: o escopo novo `project`, com o `project_id`. Um valor novo no `scope` é mudança incompatível, e por isso a v3; a guarda só publica a v3, e quem lê o arquivo aceita as três.
+  - O `live/budget.v1` e a guarda no `realtime/welcome.v1` ganham `projects`, opcional: o gasto e o teto de cada projeto aberto. O aviso de gasto no `welcome` ganha `project_id`.
+  - O `cmd.ops.budget.set.v1` e o `ops.budget.limits_changed.v1` ganham `projects`, opcional: o teto novo de cada projeto.
+- **O custo do revisor:** o `llm.call.completed.v1` e o `llm.call.failed.v1` passam a ter também o publicador (`codehost`) como produtor.
 - O `action.rejected.v1` ganha os motivos `pr_pending`, `plan_ticket`, `grave_finding` e `already_accepted`, do aceite de um pedido de projeto.
 - O `action.rejected.v1` ganha o motivo `not_ready` (o pedido de outra função, o que espera outro ser aceito, o de um projeto parado) e o `no_plan` (aprovar antes de o plano chegar); o campo já era um token.
 
