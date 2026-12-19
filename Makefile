@@ -262,7 +262,7 @@ llm-smoke: ## uma chamada real pela porta de modelo, medida e publicada pelo con
 	uv run --locked --env-file .env python -m campsverso_tools.llm_smoke --model $(or $(MODEL),claude-haiku-5-5) \
 	  --cassette data/llm/smoke-$$(date +%Y%m%d-%H%M%S).jsonl $(if $(CONSELHEIRO),--advisor $(CONSELHEIRO),)
 
-ui-e2e: tools ui-build ## a tela no navegador (Playwright): a fazenda 1 (8799), a Morada do Sol (8798), a arena (8797), o escritório (8796) e as pessoas com o login (8795) [MUNDO=farm-boavista-01]
+ui-e2e: tools ui-build ## a tela no navegador (Playwright): a fazenda 1 (8799), a Morada do Sol (8798), a arena (8797), o escritório (8796), as pessoas com o login (8795) e a mão levantada (8793) [MUNDO=farm-boavista-01]
 	pnpm --filter @campsverso/ui exec playwright test
 
 mapa-variantes: ## regrava as variantes do mapa da Morada do Sol a partir das receitas (ADR-0070); depois, make mapa-visual

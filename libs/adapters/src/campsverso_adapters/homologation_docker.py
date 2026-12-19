@@ -55,8 +55,7 @@ mkdir -p .tools/bin && ln -sf "$(command -v nats-server)" .tools/bin/nats-server
 """
 TESTS = """
 cd ~/projeto/apps/ui
-CI=1 CAMPSVERSO_E2E_SO=escritorio pnpm exec playwright test --project escritorio --reporter list \\
-  --max-failures 1
+CI=1 CAMPSVERSO_E2E_SO=escritorio pnpm exec playwright test --reporter list --max-failures 1
 """
 GABARITO = """
 cd ~/projeto/apps/ui

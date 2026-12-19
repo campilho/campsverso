@@ -7,8 +7,10 @@
  * - `morada`: um sandbox da Morada do Sol com o relógio parado, para a névoa e o menu da grama;
  * - `arena`: uma rodada sintética de duas corridas, no gateway no modo de assistir;
  * - `escritorio` e `pessoas`: o demo do escritório, o segundo com o login e as pessoas de teste.
- * Com `CAMPSVERSO_E2E_SO=escritorio`, sobe só o servidor daquele projeto: a homologação do M35 roda
- * assim, num contêiner.
+ * - `mao`: a mão levantada, num demo só dela, que começa de manhã. O mundo corre a 72×, e no fim da
+ *   fila dos testes do escritório uma máquina lenta chegava às 18:00 do mundo, sem os devs.
+ * Com `CAMPSVERSO_E2E_SO=escritorio`, sobem só os servidores do escritório (`escritorio` e `mao`): a
+ * homologação do M35 roda assim, num contêiner.
  * No CI usa o Chromium que o Playwright baixa; na máquina local, o Chrome já instalado.
  */
 import { defineConfig } from "@playwright/test";
@@ -17,10 +19,11 @@ const PORT = Number(process.env.CAMPSVERSO_E2E_PORT ?? "8799");
 const MORADA = PORT - 1;
 const ARENA = PORT - 2;
 const OFFICE = PORT - 3; // o escritório (ADR-0078)
+const HAND = PORT - 6; // o escritório só da mão levantada
 const GABARITO = PORT - 5; // o gabarito de um projeto, que a homologação traz (ADR-0106)
 const PEOPLE = PORT - 4; // o escritório com o login e as pessoas de teste (o M33, ADR-0104)
 const WORLD = process.env.MUNDO ?? "farm-camps-01"; // MUNDO=farm-boavista-01 abre a fazenda 2 (ADR-0062)
-const only = process.env.CAMPSVERSO_E2E_SO; // um projeto só, com o servidor dele
+const only = process.env.CAMPSVERSO_E2E_SO; // um grupo só, com os servidores dele
 const ci = process.env.CI !== undefined;
 const stamp = String(Date.now());
 
@@ -43,7 +46,7 @@ function server(command: string, port: number): {
 }
 
 function sandbox(world: string, port: number, paused = false, people = false): string {
-  const out = `data/sandbox/e2e-${world}-${people ? "pessoas-" : ""}${stamp}`;
+  const out = `data/sandbox/e2e-${world}-${String(port)}-${stamp}`; // a porta separa dois servidores do mesmo mundo
   return `uv run --locked python -m campsverso_testkit.sandbox --world config/worlds/${world}.yaml --out ${out} --port ${String(port)}${paused ? " --pausado" : ""}${people ? " --pessoas-de-teste" : ""}`;
 }
 
@@ -57,9 +60,10 @@ const projects = [
     command: `uv run --locked python -m campsverso_testkit.assistir --out data/sandbox/e2e-arena-${stamp} --port ${String(ARENA)}`,
   },
   { name: "escritorio", spec: /escritorio\.spec\.ts/, port: OFFICE, command: sandbox("office-campsverso-demo", OFFICE) },
+  { name: "mao", group: "escritorio", spec: /mao\.spec\.ts/, port: HAND, command: sandbox("office-campsverso-demo", HAND) },
   { name: "pessoas", spec: /pessoas\.spec\.ts/, port: PEOPLE, command: sandbox("office-campsverso-demo", PEOPLE, false, true) },
   { name: "gabarito", spec: /gabarito\.spec\.ts/, port: GABARITO, command: sandbox("office-campsverso-demo", GABARITO, false, true) },
-].filter((project) => (only === undefined ? project.name !== "gabarito" : project.name === only));
+].filter(({ name, group }) => (only === undefined ? name !== "gabarito" : (group ?? name) === only));
 
 export default defineConfig({
   testDir: "e2e",

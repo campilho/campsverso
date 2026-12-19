@@ -126,7 +126,8 @@ class Rehearsed(DockerHomologation):
 
     async def _step(self, script: str, seconds: float) -> tuple[bool, str]:
         step = next(
-            (s for s in ("gabarito", "escritorio") if f"--project {s}" in script), "preparo"
+            (s for s in ("gabarito", "escritorio") if f"CAMPSVERSO_E2E_SO={s} " in script),
+            "preparo",
         )
         self.done.append(step)
         return step != "gabarito" or self.gabarito_passes, "  1) falta a aba"
