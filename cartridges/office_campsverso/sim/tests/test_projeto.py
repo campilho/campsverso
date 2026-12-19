@@ -115,12 +115,12 @@ def _item(key: str, *depends: str, function: str = "programar") -> dict[str, Any
 THREE = _plan(_item("rota"), _item("abas", "rota"), _item("testes", "abas"))
 
 
-def _report(core: KernelCore, plan: dict[str, Any]) -> list[Fact]:
+def _report(core: KernelCore, plan: dict[str, Any], ticket: str = "pedido-001") -> list[Fact]:
     core.submit(
         {
             "id": f"cmd-plano-{core.tick}",
             "type": PLAN,
-            "data": {"ticket_id": "pedido-001", "plan": plan},
+            "data": {"ticket_id": ticket, "plan": plan},
         }
     )
     return core.drain()
@@ -501,6 +501,74 @@ def test_a_homologacao_completa_o_pr_final_e_a_promocao() -> None:
         {"project_id": PROJECT, "pull_request": 9}
     ]
     assert _state(core, PROJECT) == "promovido"
+
+
+def _homologated() -> KernelCore:
+    """Os três pedidos no ramo, a ponta homologada e o PR final aberto."""
+    core = _planned()
+    for number, dev in ((2, "kenji"), (3, "livia"), (4, "kenji")):
+        ticket = f"pedido-{number:03d}"
+        _hand_over(core, dev)
+        _pull(core, ticket, number)
+        _manager(core, "accept_ticket", {"target": ticket})
+        _merge(core, ticket, number, str(number) * 40)
+    _command(core, "project.homologate", {"project_id": PROJECT, "head": "4" * 40})
+    url = "https://github.com/x/y/pull/9"
+    report = {"project_id": PROJECT, "pull_request": 9, "state": "opened", "url": url}
+    _command(core, "project.report", report | {"head": "4" * 40})
+    return core
+
+
+def test_os_ajustes_abrem_mais_uma_rodada_no_mesmo_projeto() -> None:
+    core = _homologated()
+    ask = {"target": PROJECT, "request": "O nome está cortado no celular."}
+    (adjusted,) = _only(_manager(core, "adjust_project", ask), "office.project.adjusted")
+    assert (adjusted["round"], adjusted["plan_ticket"]) == (2, 5)
+    assert (_state(core, PROJECT), _state(core, PROJECT, "plano")) == ("planejando", None)
+    assert "O nome está cortado no celular." in _state(core, "pedido-005", "descricao")
+    facts = _manager(core, "adjust_project", ask)  # uma rodada por vez
+    assert _only(facts, "action.rejected")[0]["reason"] == "wrong_state"
+    # A ponta homologada de novo no meio da rodada não promete o projeto pronto.
+    again = {"project_id": PROJECT, "head": "4" * 40}
+    assert _only(_command(core, "project.homologate", again), "office.project.homologated") == [
+        {"project_id": PROJECT, "head": "4" * 40, "complete": False}
+    ]
+    _take(core, "tiago")
+    _deliver(core, "tiago")
+    _report(core, _plan(_item("nome")), "pedido-005")
+    (planned,) = _only(
+        _manager(core, "approve_plan", {"target": PROJECT}), "office.project.planned"
+    )
+    assert planned["numbers"] == [6]
+    assert (_state(core, PROJECT), _state(core, PROJECT, "pedidos")) == ("em_andamento", "2 3 4 6")
+    _hand_over(core, "kenji")
+    _pull(core, "pedido-006", 10)
+    _manager(core, "accept_ticket", {"target": "pedido-006"})
+    _merge(core, "pedido-006", 10, "6" * 40)
+    last = {"project_id": PROJECT, "head": "6" * 40}
+    (passed,) = _only(_command(core, "project.homologate", last), "office.project.homologated")
+    assert passed["complete"] is True
+    assert _state(core, PROJECT) == "homologado"
+
+
+def test_promover_no_meio_dos_ajustes_tira_do_quadro_o_que_nao_entrou() -> None:
+    core = _homologated()
+    _manager(core, "adjust_project", {"target": PROJECT, "request": "Mais um botão."})
+    merged = {"project_id": PROJECT, "pull_request": 9, "state": "merged"}
+    _only(_command(core, "project.report", merged), "office.project.promoted")
+    assert (_state(core, PROJECT), _state(core, "pedido-005")) == ("promovido", "arquivado")
+
+
+def test_os_ajustes_querem_um_texto_e_um_projeto_que_anda() -> None:
+    core = _planning()
+    ask = {"target": PROJECT, "request": "Outra cor."}
+    (early,) = _only(_manager(core, "adjust_project", ask), "action.rejected")
+    assert early["reason"] == "wrong_state"
+    core = _planned()
+    (empty,) = _only(_manager(core, "adjust_project", ask | {"request": " "}), "action.rejected")
+    assert empty["reason"] == "invalid_params"
+    facts = _mind(core, "adjust_project", ask)  # o escopo é do proprietário
+    assert _only(facts, "action.rejected")[0]["reason"] == "not_permitted"
 
 
 def _park(core: KernelCore, dev: str) -> list[Fact]:

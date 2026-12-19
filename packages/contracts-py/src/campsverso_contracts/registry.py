@@ -588,6 +588,14 @@ CONTRACT_TYPES: Final[dict[str, ContractType]] = {
             models.OfficePhoneSentV1,
         ),
         ContractType(
+            "campsverso.office.project.adjusted.v1",
+            "event",
+            "world",
+            "kernel",
+            "contracts://events/office/project.adjusted.v1",
+            models.OfficeProjectAdjustedV1,
+        ),
+        ContractType(
             "campsverso.office.project.archived.v1",
             "event",
             "world",

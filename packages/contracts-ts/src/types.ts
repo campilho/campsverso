@@ -3069,6 +3069,28 @@ export interface OfficePhoneSentV1 {
   today: number;
 }
 /**
+ * O proprietário testou o projeto e pediu ajustes (o M35, ADR-0106): o projeto volta a "planejando" para mais uma rodada, com um pedido de plano novo. O plano da rodada traz só os pedidos dela.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeProjectAdjustedV1".
+ */
+export interface OfficeProjectAdjustedV1 {
+  project_id: EntityId;
+  /**
+   * A rodada que começa: a primeira é a da abertura.
+   */
+  round: number;
+  /**
+   * O que o proprietário quer mudar.
+   */
+  request: string;
+  /**
+   * O número do pedido do plano desta rodada.
+   */
+  plan_ticket: number;
+  by: EntityId;
+}
+/**
  * O proprietário arquivou o projeto (o M35, ADR-0106): ele sai do quadro vivo, e os pedidos dele que não foram aceitos são arquivados juntos.
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema

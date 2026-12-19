@@ -337,18 +337,23 @@ def bench_calls(view: View) -> list[dict[str, Any]]:
     return calls
 
 
-def plan_step(ticket: Mapping[str, Any], plan: str | None) -> list[dict[str, Any]]:
+def plan_step(ticket: Mapping[str, Any], plan: str | Sequence[str] | None) -> list[dict[str, Any]]:
     """No pedido do plano de um projeto (o M35), o script escreve o plano pronto da configuração
-    dele (`plan`, só nos testes): sem modelo, ele não sabe planejar."""
+    dele (`plan`, só nos testes): sem modelo, ele não sabe planejar. Uma lista traz um por rodada:
+    o primeiro, e o dos ajustes."""
     a = attrs(ticket)
     if plan is None or a.get("funcao") != PLAN_FUNCTION:
         return []
+    if not isinstance(plan, str):
+        plan = plan[1 if str(a.get("titulo") or "").startswith("Ajustes") else 0]
     path = f"docs/projetos/{str(a['projeto']).removeprefix('projeto-')}/plano.yaml"
     return [{"tool": "escrever", "args": {"path": path, "content": plan}}]
 
 
 def workshop_session(
-    ticket: Mapping[str, Any], view: View | None = None, plan: str | None = None
+    ticket: Mapping[str, Any],
+    view: View | None = None,
+    plan: str | Sequence[str] | None = None,
 ) -> dict[str, Any]:
     """A sessão do dev-script na oficina (ADR-0080), o script de reserva: sem modelo, ele registra o
     pedido num arquivo, chama os robôs da bancada que têm argumentos para ele e entrega. O
@@ -843,13 +848,21 @@ class ManagerScript:
     def _project(self, view: View) -> Proposal | None:
         """O proprietário de um projeto (o M35), com `project` na configuração (só nos testes):
         abre o projeto, aprova o plano que chegou ao quadro e aceita cada entrega com o PR aberto,
-        uma vez por commit. Quem mescla no ramo é o publicador."""
+        uma vez por commit. Quem mescla no ramo é o publicador. Com `adjust`, pede os ajustes uma
+        vez, com o projeto homologado."""
         wanted = cast(Mapping[str, Any] | None, self.config.get("project"))
         if wanted is None or self.dev_came != day_of(view):
             return None
         found = next(iter(entities(view, "project")), None)
         if found is None:
             return {"action": "open_project", "params": dict(wanted), "intent": "abrir o projeto"}
+        about, request = attrs(found), self.config.get("adjust")
+        if request and about.get("estado") == "homologado" and not about.get("rodada"):
+            return {
+                "action": "adjust_project",
+                "params": {"target": str(found["entity_id"]), "request": str(request)},
+                "intent": "pedir ajustes no projeto",
+            }
         for ticket in tickets(view):
             a = attrs(ticket)
             topped = a.get("pr_estado") == PR_OPEN and a.get("aceite_topo") != a.get("pr_topo")

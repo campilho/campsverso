@@ -55,6 +55,14 @@ tickets:
     function: programar
     depends: [formato, escrita]
 """
+ADJUST = "Falta o diário de ontem no alto da página."
+SECOND = """\
+type: campsverso.data.plano.v1
+project: projeto-diario
+summary: O ajuste, num pedido só.
+tickets:
+  - {id: ontem, title: O diário de ontem, acceptance: O de ontem, size: P, function: programar}
+"""
 HOMOLOGATE = "campsverso.cmd.office.project.homologate.v1"
 
 
@@ -135,8 +143,8 @@ async def test_um_projeto_vai_do_pedido_ao_pr_final_sem_o_main(tmp_path: Path) -
         codehost=True,
         project_host=host,
         reviewer=reviewer,
-        dev_config={"plan": PLAN},
-        helper_config={"gerente": {"tickets": [], "project": OPEN}},
+        dev_config={"plan": [PLAN, SECOND]},
+        helper_config={"gerente": {"tickets": [], "project": OPEN, "adjust": ADJUST}},
     )
     main = host.main
     await pipeline.start()
@@ -188,6 +196,22 @@ async def test_um_projeto_vai_do_pedido_ao_pr_final_sem_o_main(tmp_path: Path) -
     for _ in range(3):
         await _turn(pipeline)
     assert host.pulls[number].state == "open"  # o publicador não o mescla
+
+    # O proprietário testa e pede ajustes: mais uma rodada, no mesmo ramo e no mesmo PR final.
+    await _until(pipeline, "project.planned.v1", 2)
+    (adjusted,) = _facts(pipeline, "project.adjusted.v1")
+    assert (adjusted["round"], adjusted["request"]) == (2, ADJUST)
+    await _until(pipeline, "project.integrated.v1", 6)
+    new = _facts(pipeline, "project.planned.v1")[-1]["numbers"]
+    assert _facts(pipeline, "ticket.accepted.v1")[-1]["number"] == new[0]
+    tip = await host.branch_head(BRANCH)
+    assert tip is not None
+    assert "O diário de ontem" in host.text(BRANCH, "docs/projetos/diario/plano.yaml")
+    assert host.files(MAIN) == host.files(main)
+    await _homologate(pipeline, tip)
+    await _until(pipeline, "project.homologated.v1", 2)
+    assert _facts(pipeline, "project.homologated.v1")[-1]["complete"] is True
+    assert len(_facts(pipeline, "project.pr_opened.v1")) == 1
 
     # O humano mescla no GitHub: o projeto foi promovido.
     host.merge(number)

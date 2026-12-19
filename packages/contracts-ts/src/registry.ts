@@ -432,6 +432,12 @@ export const CONTRACT_TYPES = {
     producer: "phone",
     dataschema: "contracts://events/office/phone.sent.v1",
   },
+  "campsverso.office.project.adjusted.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/project.adjusted.v1",
+  },
   "campsverso.office.project.archived.v1": {
     kind: "event",
     visibility: "world",
@@ -987,6 +993,7 @@ export interface PayloadByType {
   "campsverso.office.phone.noted.v1": T.OfficePhoneNotedV1;
   "campsverso.office.phone.received.v1": T.OfficePhoneReceivedV1;
   "campsverso.office.phone.sent.v1": T.OfficePhoneSentV1;
+  "campsverso.office.project.adjusted.v1": T.OfficeProjectAdjustedV1;
   "campsverso.office.project.archived.v1": T.OfficeProjectArchivedV1;
   "campsverso.office.project.homologated.v1": T.OfficeProjectHomologatedV1;
   "campsverso.office.project.integrated.v1": T.OfficeProjectIntegratedV1;

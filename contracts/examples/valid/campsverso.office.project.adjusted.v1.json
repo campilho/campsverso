@@ -1,0 +1,23 @@
+{
+  "specversion": "1.0",
+  "id": "01a12d2b-6c60-7a02-8b20-1a2b3c4d5e31",
+  "source": "/kernel/office-campsverso-05",
+  "type": "campsverso.office.project.adjusted.v1",
+  "time": "2026-12-17T13:00:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts://events/office/project.adjusted.v1",
+  "worldid": "office-campsverso-05",
+  "cartridge": "office_campsverso",
+  "tick": 18000,
+  "simtime": "2026-12-17T10:00:00-03:00",
+  "seq": 6390,
+  "provenance": "simulated",
+  "visibility": "world",
+  "data": {
+    "project_id": "projeto-ficha-na-tela",
+    "round": 2,
+    "request": "O nome do modelo está cortado no celular, e falta a conta do dia.",
+    "plan_ticket": 45,
+    "by": "gerente"
+  }
+}

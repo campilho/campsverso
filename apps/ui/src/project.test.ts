@@ -73,6 +73,13 @@ describe("a janela do projeto", () => {
     expect(projectOf(state(ready as unknown as Entities))?.pr).toEqual({ number: 30, url });
   });
 
+  it("diz a rodada de ajustes e o que o proprietário pediu", () => {
+    expect(projectOf(state(PROJECT))).toMatchObject({ round: 1, adjust: undefined });
+    const again = structuredClone(PROJECT) as Record<string, { attributes: Record<string, unknown> }>;
+    Object.assign(again["projeto-ficha-na-tela"]?.attributes ?? {}, { rodada: 2, ajuste: "O nome está cortado." });
+    expect(projectOf(state(again as unknown as Entities))).toMatchObject({ round: 2, adjust: "O nome está cortado." });
+  });
+
   it("mostra o gasto e o teto de agora, pela guarda, e o projeto que o teto pausou", () => {
     const paused = structuredClone(PROJECT) as Record<string, { attributes: Record<string, unknown> }>;
     Object.assign(paused["projeto-ficha-na-tela"]?.attributes ?? {}, { estado: "pausado" });

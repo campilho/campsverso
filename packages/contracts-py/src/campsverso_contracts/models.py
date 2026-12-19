@@ -3135,6 +3135,38 @@ class OfficePhoneSentV1(BaseModel):
     """
 
 
+class OfficeProjectAdjustedV1(BaseModel):
+    """
+    O proprietário testou o projeto e pediu ajustes (o M35, ADR-0106): o projeto volta a "planejando" para mais uma rodada, com um pedido de plano novo. O plano da rodada traz só os pedidos dela.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    project_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    Id legível e estável de uma entidade: camps, plot-e-03, bed.
+    """
+    round: Annotated[int, Field(ge=2)]
+    """
+    A rodada que começa: a primeira é a da abertura.
+    """
+    request: Annotated[str, Field(max_length=1000, min_length=1)]
+    """
+    O que o proprietário quer mudar.
+    """
+    plan_ticket: Annotated[int, Field(ge=1)]
+    """
+    O número do pedido do plano desta rodada.
+    """
+    by: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
+    """
+    Quem pediu: o gerente, que o proprietário controla.
+    """
+
+
 class OfficeProjectArchivedV1(BaseModel):
     """
     O proprietário arquivou o projeto (o M35, ADR-0106): ele sai do quadro vivo, e os pedidos dele que não foram aceitos são arquivados juntos.

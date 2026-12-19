@@ -8,6 +8,9 @@ homologado.
   entrega e o manda ao kernel (`cmd.office.project.plan.v1`), que o confere e o guarda no projeto.
 - **Aprovar:** o proprietário aprova na tela (N2); os pedidos nascem na ordem do plano, com a
   função, as dependências e os caminhos da segunda classe, e o projeto passa a "em andamento".
+- **Pedir ajustes:** o proprietário testa o que ficou pronto e escreve o que quer mudar. Nasce
+  outro pedido de plano, e o projeto volta a "planejando" para mais uma rodada: o plano novo traz só
+  os pedidos dela, e o caminho se repete, no mesmo ramo e no mesmo teto.
 - **Arquivar:** o projeto sai do quadro vivo, com os pedidos dele que não foram aceitos.
 
 Um projeto ativo por vez no M35 (`project.active_max`): a homologação é uma só.
@@ -32,6 +35,7 @@ from campsverso_office_sim.actions import (
     ARCHIVED,
     DELIVERED,
     GATES_CLEARED,
+    HOMOLOGATED,
     PLAN_FUNCTION,
     PLANNING,
     PR_OPEN,
@@ -201,6 +205,85 @@ class OpenProject(OfficeAction):
                 "requirement": fields["requirement"],
                 "budget_usd": fields["budget_usd"],
                 "off_hours": fields["off_hours"],
+                "plan_ticket": number,
+                "by": ctx.avatar_id,
+            },
+        )
+
+
+@dataclass(frozen=True)
+class AdjustProject(OfficeAction):
+    """O proprietário testou o projeto e pede ajustes: mais uma rodada, do plano à homologação. O
+    que ainda está no quadro segue. O PR final já aberto acompanha o ramo."""
+
+    name: str = "adjust_project"
+
+    def _found(self, ctx: ActionContext) -> EntityView | Rejection:
+        found = project(ctx.view, ctx.params.get("target"))
+        if isinstance(found, Rejection):
+            return found
+        state = found.attributes.get("estado")
+        if state not in (RUNNING, HOMOLOGATED):
+            return Rejection("wrong_state", f"o projeto está {state}")
+        return found
+
+    def _request(self, ctx: ActionContext) -> str | Rejection:
+        limit = int(section(ctx.view, "project")["adjust_max"])
+        return text(ctx.params, "request", limit, required=True)
+
+    def check(self, ctx: ActionContext) -> Rejection | None:
+        board = at_board(ctx)
+        if isinstance(board, Rejection):
+            return board
+        found = self._found(ctx)
+        if isinstance(found, Rejection):
+            return found
+        request = self._request(ctx)
+        return request if isinstance(request, Rejection) else None
+
+    def apply(self, ctx: ActionContext, ops: WorldOps) -> None:
+        board, found, request = at_board(ctx), self._found(ctx), self._request(ctx)
+        assert not isinstance(board, Rejection)
+        assert not isinstance(found, Rejection)
+        assert not isinstance(request, Rejection)
+        current = (count(found, "rodada") or 1) + 1
+        folder = path_of(found.entity_id)
+        title = f"Ajustes {current - 1}: {found.attributes['titulo']}"
+        fields = {
+            "title": title[: int(section(ctx.view, "ticket")["title_max"])],
+            "description": f"O proprietário testou o projeto e pediu ajustes:\n\n{request}",
+            "acceptance": (
+                f"O {folder}/plano.yaml é reescrito só com os pedidos desta rodada, e passa no "
+                "schema do plano; os de antes já estão prontos. Cada ajuste pedido está num "
+                "pedido, com o aceite, a função e as dependências. Nenhum código muda aqui."
+            ),
+            "size": str(section(ctx.view, "project")["plan_size"]),
+        }
+        number = spawn_ticket(
+            ops,
+            board.entity_id,
+            ctx.avatar_id,
+            fields,
+            project=found.entity_id,
+            function=PLAN_FUNCTION,
+        )
+        ops.set_attributes(
+            found.entity_id,
+            visible={
+                "estado": PLANNING,
+                "rodada": current,
+                "ajuste": request,
+                "plano": None,
+                "plano_resumo": None,
+                "pedido_plano": number,
+            },
+        )
+        ops.emit(
+            "campsverso.office.project.adjusted.v1",
+            {
+                "project_id": found.entity_id,
+                "round": current,
+                "request": request,
                 "plan_ticket": number,
                 "by": ctx.avatar_id,
             },
@@ -387,7 +470,7 @@ def approve(view: WorldView, ops: WorldOps, found: EntityView, by: str, via: str
         numbers[str(a["chave"])] = number
         created.append(number)
         ops.despawn(item.entity_id, "plano_aprovado")
-    pedidos = " ".join(str(n) for n in created)
+    pedidos = " ".join([*words(found.attributes.get("pedidos")), *(str(n) for n in created)])
     ops.set_attributes(found.entity_id, visible={"estado": RUNNING, "pedidos": pedidos})
     plan_number = found.attributes["pedido_plano"]
     plan_ticket = next((t for t in tickets(view) if t.attributes["numero"] == plan_number), None)
@@ -477,5 +560,10 @@ class ArchiveProject(OfficeAction):
         ops.emit("campsverso.office.project.archived.v1", event)
 
 
-PROJECT_ACTIONS: tuple[OfficeAction, ...] = (OpenProject(), ApprovePlan(), ArchiveProject())
+PROJECT_ACTIONS: tuple[OfficeAction, ...] = (
+    OpenProject(),
+    ApprovePlan(),
+    AdjustProject(),
+    ArchiveProject(),
+)
 PROJECT_COMMANDS = (ProposePlan(),)

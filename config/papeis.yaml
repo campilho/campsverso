@@ -31,7 +31,7 @@ roles:
   player:
     views: [player]
     fichas: [ficha, instrucoes]
-    denied_actions: &projeto [open_project, approve_plan, archive_project]
+    denied_actions: &projeto [open_project, approve_plan, adjust_project, archive_project]
     commands:
       - campsverso.cmd.action.propose.v1
       - campsverso.cmd.avatar.possess.v1

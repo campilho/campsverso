@@ -35,9 +35,13 @@ from campsverso_office_sim.actions import (
     DELIVERED,
     HOMOLOGATED,
     PLAN_FUNCTION,
+    PLANNING,
     PR_OPEN,
+    PROJECT_WORKING,
     PROMOTED,
     RUNNING,
+    archive,
+    manager,
     ticket,
     tickets,
 )
@@ -150,13 +154,13 @@ class Homologate:
         if isinstance(found, Rejection):
             return found
         state, head = found.attributes.get("estado"), str(ctx.data["head"])
-        if state not in (RUNNING, HOMOLOGATED):
+        if state not in PROJECT_WORKING:
             return Rejection("wrong_state", f"o projeto está {state}")
         if found.attributes.get("topo") != head:
             return Rejection("stale_head", "a ponta do ramo do projeto já é outra")
         if state == HOMOLOGATED and found.attributes.get("homologado_topo") == head:
             return Rejection("already_homologated", "esta ponta já foi homologada")
-        complete = all(
+        complete = state != PLANNING and all(
             t.attributes.get("estado") in (ACCEPTED, ARCHIVED)
             for t in tickets(ctx.view)
             if t.attributes.get("projeto") == found.entity_id
@@ -190,6 +194,12 @@ class ProjectReport:
         if found.attributes.get("pr") != pr or found.attributes.get("pr_estado") != PR_OPEN:
             return Rejection("other_pr", f"o projeto não está no PR #{pr}, aberto")
         if state == "merged":
+            # Promovido no meio de uma rodada de ajustes: o que não entrou sai do quadro.
+            for other in tickets(ctx.view):
+                mine = other.attributes.get("projeto") == found.entity_id
+                if mine and other.attributes.get("estado") not in (ACCEPTED, ARCHIVED):
+                    why = "O projeto foi promovido antes deste pedido."
+                    archive(ctx.view, other, why, manager(ctx.view), ops)
             ops.set_attributes(
                 found.entity_id, visible={"estado": PROMOTED, "pr_estado": "mesclado"}
             )

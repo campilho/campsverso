@@ -322,11 +322,12 @@ const clipboard = new Clipboard(
   faces,
 );
 
-// O projeto (o M35, ADR-0106): a janela do botão "Projeto". Abrir, aprovar o plano e arquivar são
+// O projeto (o M35, ADR-0106): a janela do botão "Projeto". Abrir, aprovar o plano, pedir ajustes e arquivar são
 // passos do gerente no quadro, como escrever um pedido; o gateway os recusa ao jogador.
 const project = new ProjectDialog(document.body, {
   open: (draft) => { officeStep(`Abrir o projeto "${draft.title}"`, "open_project", { ...draft }); },
   approve: (projectId) => { officeStep("Aprovar o plano", "approve_plan", { target: projectId }); },
+  adjust: (projectId, request) => { officeStep("Pedir ajustes no projeto", "adjust_project", { target: projectId, request }); },
   archive: (projectId, comment) => {
     officeStep("Arquivar o projeto", "archive_project", comment === "" ? { target: projectId } : { target: projectId, comment });
   },

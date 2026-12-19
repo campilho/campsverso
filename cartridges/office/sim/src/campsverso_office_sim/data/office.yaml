@@ -62,6 +62,7 @@ ticket:
 project:
   slug_max: 40 # o nome do projeto no id (`projeto-<nome>`) e no ramo (`projeto/<nome>`)
   requirement_max: 6000 # uma página
+  adjust_max: 900 # o pedido de ajustes cabe na descrição do pedido
   budget_max_usd: 1000
   active_max: 1
   plan_size: M
@@ -108,6 +109,7 @@ actions:
   # O projeto (o M35, ADR-0106): abrir, aprovar o plano e arquivar, no quadro.
   open_project: { seconds: 20, interrupt: cancel }
   approve_plan: { seconds: 5, interrupt: cancel }
+  adjust_project: { seconds: 20, interrupt: cancel }
   archive_project: { seconds: 3, interrupt: cancel }
   archive_ticket: { seconds: 2, interrupt: cancel } # arquivar (a emenda da ADR-0093 de 28/nov); 2 s desde 14/dez, para arquivar muitos (ADR-0103)
   # A convocação (a parte 5 do M25): o gerente liga para o dev, ou o dispensa, de onde estiver.
@@ -164,8 +166,8 @@ roles:
   todos: [coffee, drink, fridge, light_off, light_on, lunch, microwave, restroom, trash, tv, videogame]
   gerente:
     [write_ticket, accept_ticket, return_ticket, archive_ticket, summon, dismiss, answer_hand,
-     phone_hand, release_ticket, pause_ticket, open_project, approve_plan, archive_project,
-     ask_owner, split_ticket]
+     phone_hand, release_ticket, pause_ticket, open_project, approve_plan, adjust_project,
+     archive_project, ask_owner, split_ticket]
   dev:
     [take_ticket, work, deliver, go_home, raise_hand, open_session, close_session, reflect,
      park_ticket]
@@ -205,6 +207,8 @@ labels:
     text: "o plano do projeto chegou: {tickets} pedidos"
   - event: campsverso.office.project.planned.v1
     text: "aprovou o plano do projeto"
+  - event: campsverso.office.project.adjusted.v1
+    text: "pediu ajustes no projeto (a rodada {round})"
   - event: campsverso.office.project.archived.v1
     text: "arquivou o projeto"
   # A integração no ramo do projeto (o M35, ADR-0106).

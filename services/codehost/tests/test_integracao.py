@@ -27,6 +27,7 @@ from campsverso_codehost.service import (
     DELIVERED,
     PR_MERGED,
     PR_OPENED,
+    PROJECT_ADJUSTED,
     PROJECT_ARCHIVED,
     PROJECT_HOMOLOGATED,
     PROJECT_OPENED,
@@ -268,6 +269,16 @@ async def test_o_pr_final_leva_o_relatorio_e_so_o_proprietario_o_mescla() -> Non
     assert await office.service.watch() == 1
     assert office.sent(PROJECT_REPORT)[-1]["state"] == "merged"
     assert await office.service.watch() == 0
+
+
+async def test_os_ajustes_tiram_da_fila_o_pr_final_que_o_github_nao_recebeu() -> None:
+    office = Office()
+    await _homologated(office)
+    project = office.service.projects[PROJECT]
+    project.pull_request, project.ready = None, "2026-12-21T09"
+    ask = {"round": 2, "request": "Outra cor.", "plan_ticket": 5, "by": "gerente"}
+    await office.fact(PROJECT_ADJUSTED, {"project_id": PROJECT, **ask})
+    assert project.ready is None
 
 
 async def test_arquivar_o_projeto_fecha_o_pr_final_sem_relato() -> None:

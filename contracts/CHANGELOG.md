@@ -23,6 +23,7 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
   - O `live/budget.v1` e a guarda no `realtime/welcome.v1` ganham `projects`, opcional: o gasto e o teto de cada projeto aberto. O aviso de gasto no `welcome` ganha `project_id`.
   - O `cmd.ops.budget.set.v1` e o `ops.budget.limits_changed.v1` ganham `projects`, opcional: o teto novo de cada projeto.
 - **O custo do revisor:** o `llm.call.completed.v1` e o `llm.call.failed.v1` passam a ter também o publicador (`codehost`) como produtor.
+- **A rodada de ajustes:** `campsverso.office.project.adjusted.v1` (novo): o proprietário testou o projeto e pediu mudanças; o projeto volta a "planejando" com um pedido de plano novo, e `round` diz a rodada.
 - **O teto pelo telefone:** o `cmd.ops.budget.set.v1` vem também da central da linha (o `/teto`), só com `projects`; nenhum campo muda.
 - **O andar da decisão:** o `data.ficha.v1` ganha `mind.decision`, opcional: o modelo e o esforço com que o gerente decide os assuntos de um projeto.
 - **A alçada do gerente:** `campsverso.office.ticket.split.v1` (novo): o pedido que já voltou sozinho o máximo de vezes foi dividido em dois ou três, em fila. O `office.ticket.returned.v2` ganha `assignee`, opcional: o dev para quem o pedido de um projeto volta. O `office.hand.raised.v1` e o `office.hand.phoned.v1` ganham `about`, opcional (`plano`, `entrega` ou `travado`): a pergunta do gerente ao proprietário. O `action.rejected.v1` ganha os motivos `already_asked` e `not_reviewed`.

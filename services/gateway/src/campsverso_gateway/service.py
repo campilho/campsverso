@@ -98,7 +98,7 @@ HUMAN_ID = "human/camps-browser"
 _ALL = frozenset((*CLOCK_COMMANDS, *PLAY_COMMANDS, BUDGET_SET, PHONE_PAIR))
 _EVERYTHING = frozenset({"ficha", "instrucoes", "memorias"})  # as partes da ficha (o M34)
 # As ações do projeto (o M35, ADR-0106): só o proprietário e o operador.
-PROJECT_ACTIONS = frozenset({"open_project", "approve_plan", "archive_project"})
+PROJECT_ACTIONS = frozenset({"open_project", "approve_plan", "adjust_project", "archive_project"})
 DEFAULT_ROLES: Mapping[Role, Permissions] = {
     "owner": Permissions(
         views=("operator", "player"), commands=_ALL, take=True, fichas=_EVERYTHING

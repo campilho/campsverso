@@ -62,6 +62,10 @@ class GitCodeHost(MemoryCodeHost):
         """Os arquivos de um ramo ou commit."""
         return self._git("ls-tree", "-r", "--name-only", ref).splitlines()
 
+    def text(self, ref: str, path: str) -> str:
+        """O conteúdo de um arquivo num ramo ou commit."""
+        return self._git("show", f"{ref}:{path}")
+
     async def publish_branch(
         self,
         branch: str,

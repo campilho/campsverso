@@ -102,6 +102,7 @@ PROJECT_REPORT = "campsverso.cmd.office.project.report.v1"
 REVIEWED = "campsverso.office.ticket.pr_reviewed.v1"
 APPROVED = "campsverso.office.ticket.approved.v1"
 PROJECT_OPENED = "campsverso.office.project.opened.v1"
+PROJECT_ADJUSTED = "campsverso.office.project.adjusted.v1"
 PROJECT_INTEGRATED = "campsverso.office.project.integrated.v1"
 PROJECT_HOMOLOGATED = "campsverso.office.project.homologated.v1"
 PROJECT_PR_OPENED = "campsverso.office.project.pr_opened.v1"
@@ -393,8 +394,8 @@ class CodeHostService:
         project = self.projects.get(project_id)
         if project is None:
             return
-        if kind == PROJECT_INTEGRATED:
-            project.ready = None  # a ponta andou: a homologação de antes não vale
+        if kind in (PROJECT_INTEGRATED, PROJECT_ADJUSTED):
+            project.ready = None  # a ponta andou, ou vai andar: a homologação de antes não vale
         elif kind == PROJECT_HOMOLOGATED and data.get("complete"):
             if project.pull_request is None:  # um PR final já aberto acompanha o ramo sozinho
                 project.ready, project.pr_attempts = when or str(envelope["time"]), 0

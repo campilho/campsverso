@@ -889,6 +889,12 @@ body.retro aside.office h2 {
   resize: vertical;
 }
 
+.retro-project-adjust {
+  width: 100%;
+  min-height: 90px;
+  resize: vertical;
+}
+
 .retro-project-check {
   display: flex;
   align-items: center;

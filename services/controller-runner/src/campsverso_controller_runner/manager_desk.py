@@ -188,7 +188,11 @@ def ticket_text(ticket: Mapping[str, Any]) -> str:
 
 def project_text(project: Mapping[str, Any]) -> str:
     a = _attrs(project)
-    return f"O projeto: {a.get('titulo')}\nO requisito do proprietário:\n{a.get('requisito')}"
+    said = f"O projeto: {a.get('titulo')}\nO requisito do proprietário:\n{a.get('requisito')}"
+    if a.get("ajuste"):
+        said += f"\n\nO que ele pediu nesta rodada, depois de testar (a {a.get('rodada')}ª):\n"
+        said += str(a["ajuste"])
+    return said
 
 
 def plan_items(view: Mapping[str, Any], project: Mapping[str, Any]) -> list[Mapping[str, Any]]:

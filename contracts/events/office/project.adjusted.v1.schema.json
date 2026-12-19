@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/project.adjusted.v1",
+  "title": "OfficeProjectAdjustedV1",
+  "description": "O proprietário testou o projeto e pediu ajustes (o M35, ADR-0106): o projeto volta a \"planejando\" para mais uma rodada, com um pedido de plano novo. O plano da rodada traz só os pedidos dela.",
+  "x-type": "campsverso.office.project.adjusted.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "round",
+    "request",
+    "plan_ticket",
+    "by"
+  ],
+  "properties": {
+    "project_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id"
+    },
+    "round": {
+      "type": "integer",
+      "minimum": 2,
+      "description": "A rodada que começa: a primeira é a da abertura."
+    },
+    "request": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "O que o proprietário quer mudar."
+    },
+    "plan_ticket": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "O número do pedido do plano desta rodada."
+    },
+    "by": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "Quem pediu: o gerente, que o proprietário controla."
+    }
+  }
+}

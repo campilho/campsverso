@@ -796,6 +796,17 @@ channels:
     messages:
       OfficePhoneSentV1:
         $ref: '#/components/messages/OfficePhoneSentV1'
+  OfficeProjectAdjustedV1:
+    address: campsverso.{worldid}.world.office.project.adjusted.v1
+    title: campsverso.office.project.adjusted.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OfficeProjectAdjustedV1:
+        $ref: '#/components/messages/OfficeProjectAdjustedV1'
   OfficeProjectArchivedV1:
     address: campsverso.{worldid}.world.office.project.archived.v1
     title: campsverso.office.project.archived.v1
@@ -2261,6 +2272,13 @@ operations:
     messages:
     - $ref: '#/channels/OfficePhoneSentV1/messages/OfficePhoneSentV1'
     x-producer: phone
+  sendOfficeProjectAdjustedV1:
+    action: send
+    channel:
+      $ref: '#/channels/OfficeProjectAdjustedV1'
+    messages:
+    - $ref: '#/channels/OfficeProjectAdjustedV1/messages/OfficeProjectAdjustedV1'
+    x-producer: kernel
   sendOfficeProjectArchivedV1:
     action: send
     channel:
@@ -6158,6 +6176,38 @@ components:
           minimum: 0
           description: Quantas mensagens da cota já saíram no dia de São Paulo, contando esta; os alarmes
             não contam.
+    OfficeProjectAdjustedV1:
+      title: OfficeProjectAdjustedV1
+      description: 'O proprietário testou o projeto e pediu ajustes (o M35, ADR-0106): o projeto volta
+        a "planejando" para mais uma rodada, com um pedido de plano novo. O plano da rodada traz só os
+        pedidos dela.'
+      type: object
+      additionalProperties: false
+      required:
+      - project_id
+      - round
+      - request
+      - plan_ticket
+      - by
+      properties:
+        project_id:
+          $ref: '#/components/schemas/EntityId'
+        round:
+          type: integer
+          minimum: 2
+          description: 'A rodada que começa: a primeira é a da abertura.'
+        request:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: O que o proprietário quer mudar.
+        plan_ticket:
+          type: integer
+          minimum: 1
+          description: O número do pedido do plano desta rodada.
+        by:
+          $ref: '#/components/schemas/EntityId'
+          description: 'Quem pediu: o gerente, que o proprietário controla.'
     OfficeProjectArchivedV1:
       title: OfficeProjectArchivedV1
       description: 'O proprietário arquivou o projeto (o M35, ADR-0106): ele sai do quadro vivo, e os
@@ -11203,6 +11253,16 @@ components:
         $ref: '#/components/schemas/OfficePhoneSentV1'
       x-visibility: observer
       x-producer: phone
+    OfficeProjectAdjustedV1:
+      name: campsverso.office.project.adjusted.v1
+      title: OfficeProjectAdjustedV1
+      summary: 'O proprietário testou o projeto e pediu ajustes (o M35, ADR-0106): o projeto volta a "planejando"
+        para mais uma rodada, com um pedido de plano novo. O plano da rodada traz só os pedidos dela.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OfficeProjectAdjustedV1'
+      x-visibility: world
+      x-producer: kernel
     OfficeProjectArchivedV1:
       name: campsverso.office.project.archived.v1
       title: OfficeProjectArchivedV1

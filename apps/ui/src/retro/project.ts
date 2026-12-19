@@ -1,7 +1,8 @@
 /** O projeto na tela retrô (o M35, ADR-0106): a janela "Projeto", aberta pelo botão ao lado do
  * "Escrever pedido". Sem projeto andando, o proprietário o abre ali (o nome, o título, o requisito,
  * o teto e se anda fora do expediente). Com o projeto, a janela mostra o estado, o requisito, o plano
- * que espera a aprovação, com o "Aprovar o plano", e os pedidos do projeto; e o "Arquivar".
+ * que espera a aprovação, com o "Aprovar o plano", e os pedidos do projeto; o "Pedir ajustes", que
+ * abre mais uma rodada depois de o proprietário testar; e o "Arquivar".
  *
  * Nada aqui decide coisa do mundo: cada botão vira uma proposta do gerente, e o kernel decide. O
  * gateway recusa o projeto ao jogador e ao convidado; a tela só esconde os botões deles. */
@@ -15,6 +16,7 @@ import { stateLabel } from "./tickets.ts";
 
 export const REQUIREMENT_MAX = 6000;
 export const SLUG_MAX = 40;
+export const ADJUST_MAX = 900;
 export const BUDGET_MAX = 1000;
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 /** Os estados em que o projeto anda: um por vez no M35 (`project.active_max`). */
@@ -63,6 +65,10 @@ export interface ProjectView {
   readonly offHours: boolean;
   readonly branch: string;
   readonly planTicket: number | undefined;
+  /** A rodada: 1 na abertura, e mais uma a cada pedido de ajustes. */
+  readonly round: number;
+  /** O que o proprietário pediu na última rodada de ajustes. */
+  readonly adjust: string | undefined;
   readonly summary: string | undefined;
   /** O PR final, do ramo do projeto para o `main`, que só o proprietário mescla. */
   readonly pr: { readonly number: number; readonly url: string } | undefined;
@@ -129,6 +135,8 @@ export function projectOf(state: ObserverState): ProjectView | undefined {
     offHours: a.fora_do_expediente === true,
     branch: text(a.ramo),
     planTicket: typeof a.pedido_plano === "number" ? a.pedido_plano : undefined,
+    round: typeof a.rodada === "number" ? a.rodada : 1,
+    adjust: text(a.ajuste) === "" ? undefined : text(a.ajuste),
     summary: typeof a.plano_resumo === "string" && a.plano_resumo !== "" ? a.plano_resumo : undefined,
     pr: typeof a.pr === "number" && a.pr_estado === "aberto" ? { number: a.pr, url: text(a.pr_url) } : undefined,
     items: items.sort((x, y) => x.order - y.order),
@@ -173,6 +181,7 @@ export function projectProblem(draft: NewProject): string | undefined {
 export interface ProjectActions {
   open(project: NewProject): void;
   approve(projectId: string): void;
+  adjust(projectId: string, request: string): void;
   archive(projectId: string, comment: string): void;
 }
 
@@ -190,6 +199,8 @@ export class ProjectDialog {
   private readonly actions: ProjectActions;
   private shown = "";
   private draft: NewProject = { slug: "", title: "", requirement: "", budget_usd: 25, off_hours: false };
+  /** O pedido de ajustes em rascunho: a janela se refaz a cada mudança do projeto. */
+  private adjustDraft = "";
 
   constructor(parent: HTMLElement, actions: ProjectActions) {
     this.actions = actions;
@@ -310,7 +321,10 @@ export class ProjectDialog {
     if (project.state === "pausado") {
       parts.push(el("p", { className: "retro-project-note" }, "O projeto parou no teto de gasto. Para seguir, suba o teto dele na tela do operador e solte o pedido estacionado."));
     }
-    if (project.pr !== undefined) {
+    if (project.adjust !== undefined) {
+      parts.push(el("details", { className: "retro-project-req" }, el("summary", {}, `Os ajustes da rodada ${String(project.round)}`), el("p", {}, project.adjust)));
+    }
+    if (project.pr !== undefined && project.state === "homologado") {
       const line = `PR #${String(project.pr.number)}`;
       const where = PR_URL.test(project.pr.url) ? el("a", {}, line) : el("span", {}, line);
       if (where instanceof HTMLAnchorElement) {
@@ -322,8 +336,12 @@ export class ProjectDialog {
     }
     if (project.state === "planejando") {
       parts.push(...this.plan(project, may));
-    } else {
+    }
+    if (project.state !== "planejando" || project.round > 1) {
       parts.push(this.ticketList(project.tickets));
+    }
+    if (may && (project.state === "em_andamento" || project.state === "homologado")) {
+      parts.push(this.adjusting(project));
     }
     if (may) {
       const archive = el("button", { className: "retro-button" }, "Arquivar o projeto");
@@ -337,6 +355,36 @@ export class ProjectDialog {
       parts.push(el("div", { className: "retro-about-buttons" }, archive));
     }
     return parts;
+  }
+
+  /** O proprietário testou e quer mudar algo: o texto vira o pedido do plano de mais uma rodada. */
+  private adjusting(project: ProjectView): HTMLElement {
+    const request = el("textarea", { className: "retro-input retro-project-adjust" });
+    request.value = this.adjustDraft;
+    request.maxLength = ADJUST_MAX;
+    request.placeholder = "O que você testou, o que está errado e o que espera.";
+    request.setAttribute("aria-label", "O que ajustar");
+    const send = el("button", { className: "retro-button" }, "Pedir ajustes");
+    send.type = "button";
+    const check = (): void => {
+      this.adjustDraft = request.value;
+      send.disabled = request.value.trim() === "";
+    };
+    request.addEventListener("input", check);
+    check();
+    send.addEventListener("click", () => {
+      this.actions.adjust(project.id, request.value.trim());
+      this.adjustDraft = "";
+      this.element.close();
+    });
+    return el(
+      "details",
+      { className: "retro-project-req" },
+      el("summary", {}, "Pedir ajustes"),
+      el("p", { className: "retro-project-note" }, "Abre mais uma rodada: um plano novo, que você aprova, no mesmo ramo e no mesmo teto."),
+      request,
+      el("div", { className: "retro-about-buttons" }, send),
+    );
   }
 
   private plan(project: ProjectView, may: boolean): HTMLElement[] {
