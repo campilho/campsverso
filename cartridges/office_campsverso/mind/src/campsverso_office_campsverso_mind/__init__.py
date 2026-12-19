@@ -37,6 +37,11 @@ def card_of(avatar_id: str) -> str:
     return card
 
 
+def authority_of(avatar_id: str) -> dict[str, Any]:
+    """A alçada da ficha: o que a pessoa decide sozinha, o que liga e o que nunca faz."""
+    return cast(dict[str, Any], _ficha(avatar_id).get("authority") or {})
+
+
 def load(avatar_id: str = "tiago") -> Mind:
     return campsverso_office_mind.mind(functions_of(avatar_id)).extend(card=card_of(avatar_id))
 
@@ -45,6 +50,16 @@ mind = load()  # entry point campsverso.minds: tiago_escritorio
 kenji = load("kenji")  # entry point campsverso.minds: kenji_escritorio
 livia = load("livia")  # entry point campsverso.minds: livia_escritorio
 # entry point campsverso.minds: gerente_escritorio
-gerente = campsverso_office_mind.manager().extend(card=card_of("gerente"))
+gerente = campsverso_office_mind.manager(authority_of("gerente")).extend(card=card_of("gerente"))
 
-__all__ = ["FICHAS", "card_of", "functions_of", "gerente", "kenji", "livia", "load", "mind"]
+__all__ = [
+    "FICHAS",
+    "authority_of",
+    "card_of",
+    "functions_of",
+    "gerente",
+    "kenji",
+    "livia",
+    "load",
+    "mind",
+]

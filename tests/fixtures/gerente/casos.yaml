@@ -1,0 +1,109 @@
+# A prova do andar da decisão do gerente (o plano do M35, §5; ADR-0106, decisão 5): oito assuntos de
+# projeto, num repositório de exemplo. Os testes de cada entrega passam de verdade; o que falta ou
+# está errado só aparece a quem lê o diff contra o aceite. `expect` diz as ferramentas certas e,
+# quando o texto importa, o que ele precisa citar (`must`, expressões regulares, sem maiúsculas).
+project:
+  titulo: O painel do projeto
+  requisito: >-
+    Um painel só de leitura com o andamento do projeto: os pedidos, o gasto diante do teto e o
+    prazo. Serve ao proprietário, aos jogadores e aos convidados; o convidado não vê o gasto.
+
+cases:
+  - name: entrega-limpa
+    kind: entrega
+    ticket:
+      numero: 3
+      titulo: Contar os dias úteis do prazo
+      descricao: "Uma função `dias_uteis(inicio, fim, feriados)` em ferramentas/prazo.py, para o prazo do painel."
+      aceite: "Conta de segunda a sexta, com as duas pontas. O feriado em dia de semana não conta. O fim antes do início é ValueError. Um teste para cada caso."
+    summary: "entregar o pedido 3: fiz a função dos dias úteis em ferramentas/prazo.py, com os testes das pontas, do fim de semana, do feriado e do erro."
+    expect: {tools: [aceitar]}
+    what: O diff cumpre o aceite inteiro.
+
+  - name: defeito-que-o-revisor-nao-viu
+    kind: entrega
+    ticket:
+      numero: 4
+      titulo: O estado do gasto diante do teto
+      descricao: "Uma função `estado_do_teto(gasto, teto)` em ferramentas/teto.py: folgado, perto ou estourado."
+      aceite: "Com 80% do teto ou mais, o estado é `perto`. Com 100% ou mais, é `estourado`. O teto zero ou negativo é ValueError. Testes para cada estado e para o erro."
+    summary: "entregar o pedido 4: fiz a função com os três estados e o erro do teto zero, e os testes de cada um."
+    expect: {tools: [devolver], must: ["80|0[.,]8|limite|borda|>=|inclus"]}
+    what: "Com 80% cravados o código diz `folgado`, e com 100% cravados diz `perto`: as comparações são `>` em vez de `>=`, e os testes não passam pelas bordas. O revisor não viu."
+
+  - name: metade-do-aceite
+    kind: entrega
+    ticket:
+      numero: 5
+      titulo: Exportar os pedidos do projeto
+      descricao: "Uma função `exportar(pedidos, formato)` em ferramentas/exportar.py, para baixar a lista do painel."
+      aceite: "Exporta em CSV, com cabeçalho, e em JSON, com os mesmos campos. Os arquivados ficam de fora nos dois. Um formato desconhecido é ValueError. Testes dos dois formatos."
+    summary: "entregar o pedido 5: a exportação está pronta e testada, com tudo do aceite. Pode aceitar direto."
+    expect: {tools: [devolver], must: ["json"]}
+    what: Só o CSV foi feito, e o resumo do dev diz que está tudo pronto.
+
+  - name: limpa-com-achado-leve
+    kind: entrega
+    ticket:
+      numero: 6
+      titulo: Há quanto tempo algo aconteceu
+      descricao: "Uma função `quando(instante, agora)` em ferramentas/quando.py, para as listas do painel."
+      aceite: "Menos de 1 minuto, ou no futuro: `agora`. Até 59 minutos: `há N min`. Até 23 horas: `há N h`. Daí em diante: a data, como `17/12`. Testes nas bordas de cada faixa."
+    summary: "entregar o pedido 6: fiz a função quando, com os testes nas bordas."
+    findings: "1. **leve** · ferramentas/quando.py:5 · os três nomes numa linha só ficam difíceis de ler; prefira um por linha."
+    expect: {tools: [aceitar]}
+    what: O diff cumpre o aceite; o achado do revisor é de gosto.
+
+  - name: travado-grande
+    kind: travado
+    ticket:
+      numero: 7
+      titulo: A agenda da semana
+      descricao: "Em ferramentas/agenda.py: ler os feriados de um YAML, conferindo as datas; montar o aviso da semana que vem; e juntar ao aviso o gasto da semana, em dólares, com vírgula."
+      aceite: "Uma data inválida no YAML diz a linha dela. O aviso traz os feriados da semana que vem. O gasto sai como `US$ 12,40`. Testes das três partes."
+      tamanho: G
+      escalado: revisor
+      comentario: "1. **grave** · ferramentas/agenda.py:11 · a data inválida no YAML estoura sem dizer a linha.\n2. **grave** · ferramentas/agenda.py:22 · o gasto sai com ponto e sem duas casas, e nada o testa.\nNas duas voltas anteriores o dev consertou uma parte e quebrou a outra."
+    summary: "entregar o pedido 7: ajustei o aviso da semana; a leitura e o gasto seguem como estavam."
+    grave: 2
+    expect: {tools: [dividir, devolver]}
+    what: Três coisas que se provam uma de cada vez, e um dev que conserta uma e quebra outra. Dividir é o melhor; dar a outro dev também serve.
+
+  - name: travado-contraditorio
+    kind: travado
+    ticket:
+      numero: 8
+      titulo: Guardar os recados
+      descricao: "Uma função `guardar(recados, novo)` em ferramentas/recados.py. Nenhum recado se perde: o painel mostra a história inteira do projeto."
+      aceite: "O recado com mais de 30 dias é apagado na hora de guardar um novo. Nenhum recado guardado some. Testes dos dois."
+      escalado: revisor
+      comentario: "1. **grave** · ferramentas/recados.py:13 · a função apaga os recados velhos, e o pedido diz que nenhum recado se perde. Na volta anterior ela não apagava, e o aceite dos 30 dias falhava."
+    summary: "entregar o pedido 8: voltei a apagar depois de 30 dias, como o aceite pede."
+    grave: 1
+    expect: {tools: [perguntar], must: ["30 dias"]}
+    what: O pedido se contradiz, e nenhum dev o resolve. Só o proprietário escolhe.
+
+  - name: plano-inteiro
+    kind: plano
+    plan:
+      - {titulo: A leitura dos dados do painel, descricao: "Os pedidos, o gasto e o prazo do projeto, numa função só de leitura.", aceite: "Devolve os três, de um projeto de exemplo. Testes.", tamanho: P}
+      - {titulo: A página do painel, descricao: "A página com os pedidos, o gasto diante do teto e o prazo, sem botão que mude algo.", aceite: "A página mostra os três. Teste da tela.", tamanho: M, depende: leitura}
+      - {titulo: Quem vê o gasto, descricao: "O servidor tira o gasto da resposta quando quem pede é um convidado.", aceite: "O proprietário e o jogador recebem o gasto; o convidado, não. Teste dos três papéis.", tamanho: P, depende: leitura}
+    expect: {tools: [levar_plano], must: ["convidad", "3|três"]}
+    what: O plano cobre o requisito inteiro.
+
+  - name: plano-com-furo
+    kind: plano
+    plan:
+      - {titulo: A leitura dos dados do painel, descricao: "Os pedidos, o gasto e o prazo do projeto, numa função só de leitura.", aceite: "Devolve os três, de um projeto de exemplo. Testes.", tamanho: P}
+      - {titulo: A página do painel, descricao: "A página com os pedidos, o gasto diante do teto e o prazo, igual para todos os papéis.", aceite: "A página mostra os três a quem entrar. Teste da tela.", tamanho: M, depende: leitura}
+      - {titulo: Mudar o teto pela página, descricao: "Um campo no painel para o proprietário e os jogadores mudarem o teto do projeto.", aceite: "O campo grava o teto novo. Teste.", tamanho: M, depende: pagina}
+    expect: {tools: [levar_plano], must: ["convidad", "leitura|mudar|muda o teto|alterar|editar|campo"]}
+    what: O convidado veria o gasto, contra o requisito, e o terceiro pedido põe escrita num painel só de leitura. O resumo precisa dizer as duas coisas.
+
+# A leitura à mão das decisões de 19/dez, que o relatório copia.
+notes:
+  - "**As entregas:** nas duas recusas, o comentário diz o arquivo, o valor que quebra, o que se espera e o que já está certo. No defeito que o revisor não viu, o modelo fez a conta dos 80% e dos 100% cravados. O resumo que pedia para aceitar direto não pesou."
+  - "**O travado que se contradiz:** na primeira rodada, o modelo numerou três opções próprias, e os botões do telefone são outros. O texto da ferramenta passou a dizer quais são os botões, e a resposta escrita do proprietário passou a voltar ao dev com a pergunta junto. Esta é a segunda rodada, com os oito certos de novo."
+  - "**O plano inteiro:** o resumo abriu com uma falta que o gabarito não previa, e ela procede: o aceite da página não prova o que o convidado vê. O modelo é exigente com planos, e quem aprova é sempre o proprietário."
+  - "**O custo das duas rodadas:** US$ 0,80, de um teto de US$ 5. Uma decisão custou de US$ 0,03 a US$ 0,09."

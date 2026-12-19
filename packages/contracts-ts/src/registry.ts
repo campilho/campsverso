@@ -612,6 +612,12 @@ export const CONTRACT_TYPES = {
     producer: "kernel",
     dataschema: "contracts://events/office/ticket.returned.v2",
   },
+  "campsverso.office.ticket.split.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/ticket.split.v1",
+  },
   "campsverso.office.ticket.stuck.v1": {
     kind: "event",
     visibility: "world",
@@ -1011,6 +1017,7 @@ export interface PayloadByType {
   "campsverso.office.ticket.released.v1": T.OfficeTicketReleasedV1;
   "campsverso.office.ticket.returned.v1": T.OfficeTicketReturnedV1;
   "campsverso.office.ticket.returned.v2": T.OfficeTicketReturnedV2;
+  "campsverso.office.ticket.split.v1": T.OfficeTicketSplitV1;
   "campsverso.office.ticket.stuck.v1": T.OfficeTicketStuckV1;
   "campsverso.office.ticket.taken.v1": T.OfficeTicketTakenV1;
   "campsverso.office.visit.closed.v1": T.OfficeVisitClosedV1;

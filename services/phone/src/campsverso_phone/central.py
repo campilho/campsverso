@@ -48,7 +48,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, cast
 
 from campsverso_contracts import CONTRACT_TYPES, subject
-from campsverso_phone.alarms import Alarm, budget_alarms, supervisor_alarm, usd
+from campsverso_phone.alarms import Alarm, budget_alarms, project_name, supervisor_alarm, usd
 from campsverso_phone.commands import HELP, Command, parse
 from campsverso_phone.line import Fuse, Line, LineRules, from_user
 from campsverso_phone.pairing import Pairing, new_code
@@ -88,6 +88,7 @@ VISIT_OPEN = "campsverso.cmd.office.visit.open.v1"
 VISIT_CLOSE = "campsverso.cmd.office.visit.close.v1"
 VISIT_OPENED = "campsverso.office.visit.opened.v1"
 VISIT_CLOSED = "campsverso.office.visit.closed.v1"
+BUDGET_SET = "campsverso.cmd.ops.budget.set.v1"
 PAUSE = "campsverso.cmd.office.session.pause.v1"
 PAUSE_REQUESTED = "campsverso.office.session.pause_requested.v1"
 REJECTED = "campsverso.world.command.rejected.v1"
@@ -170,6 +171,7 @@ class PhoneCentral:
         *,
         names: Mapping[str, str] | None = None,
         callers: Sequence[str] = ("gerente",),
+        caller_names: Mapping[str, str] | None = None,
         rules: LineRules | None = None,
         pairing: Pairing | None = None,
         codes: Callable[[], str] = new_code,
@@ -182,6 +184,8 @@ class PhoneCentral:
         self._clock, self._ids, self._telemetry = clock, ids, telemetry
         self._names = dict(names or {})
         self._callers = frozenset(callers)
+        # O nome de quem liga, para a pergunta dele mesmo (o M35); fora dos nomes do `/abrir`.
+        self._caller_names = dict(caller_names or {})
         self.pairing = pairing or Pairing()
         self._codes = codes
         now = clock.now()
@@ -204,6 +208,7 @@ class PhoneCentral:
         self._caught_up = False  # depois de alcançar o stream, a visita que acaba avisa
         self._asked: dict[str, Asked] = {}  # pelo id do comando
         self._waits: dict[str, datetime] = {}
+        self._cap: tuple[str, float, int, datetime] | None = None  # o `/teto` que espera a guarda
         # A mensagem sem rede (o plano do M32, §3): quando falhou a primeira vez assim e quantas
         # vezes; essas tentativas não contam para largá-la.
         self._offline: dict[str, tuple[datetime, int]] = {}
@@ -342,7 +347,7 @@ class PhoneCentral:
             await self._closed(data, kind == ANSWERED)
 
     def _name(self, dev: str) -> str:
-        return self._names.get(dev) or dev.capitalize()
+        return self._names.get(dev) or self._caller_names.get(dev) or dev.capitalize()
 
     async def _phoned(self, data: Mapping[str, Any]) -> None:
         hand, dev, by = str(data["hand_id"]), str(data["avatar_id"]), str(data["by"])
@@ -494,6 +499,56 @@ class PhoneCentral:
                 text = f"O escritório não respondeu ao /{asked.what}: pode estar fora do ar."
                 self._reply(asked.update_id, text, now)
 
+        if self._cap is not None and now - self._cap[3] >= ANSWER_WAIT:
+            update_id, self._cap = self._cap[2], None
+            self._telemetry.warning("phone.no_answer", what="teto")
+            text = "A guarda não respondeu ao /teto: o escritório pode estar fora do ar."
+            self._reply(update_id, text, now)
+
+    async def _set_cap(self, value: float, update_id: int, now: datetime) -> None:
+        """O `/teto`: o teto novo do projeto aberto vai à guarda; a resposta sai quando o sinal de
+        vida dela traz o número novo."""
+        projects = cast(Mapping[str, Any], (self.guard or {}).get("projects") or {})
+        if len(projects) != 1:
+            text = (
+                "Não há projeto aberto: o /teto é do projeto."
+                if not projects
+                else "Há mais de um projeto aberto: mude o teto na tela do operador."
+            )
+            self._reply(update_id, text, now)
+            return
+        ((project, money),) = projects.items()
+        spent, limit = float(money["spent_usd"]), float(money["limit_usd"])
+        if value <= spent:
+            text = (
+                f"O projeto {project_name(project)} já gastou {usd(spent)}: o teto novo precisa"
+                " passar disso. O /parar desliga as mentes."
+            )
+            self._reply(update_id, text, now)
+            return
+        if value == limit:
+            self._reply(update_id, f"O teto já é {usd(limit)}.", now)
+            return
+        data = {"projects": {project: value}, "reason": "o /teto do telefone"}
+        await self._publish(BUDGET_SET, data)
+        self._cap = (project, value, update_id, now)
+
+    def _cap_changed(self, now: datetime) -> None:
+        if self._cap is None:
+            return
+        project, value, update_id, _ = self._cap
+        projects = cast(Mapping[str, Any], (self.guard or {}).get("projects") or {})
+        money = cast(Mapping[str, Any], projects.get(project) or {})
+        if money.get("limit_usd") != value:
+            return
+        self._cap = None
+        text = (
+            f"O teto do projeto {project_name(project)} agora é {usd(value)}; gastos até aqui,"
+            f" {usd(float(money['spent_usd']))}. Se ele estava parado, volta quando o gerente"
+            " soltar o pedido no quadro."
+        )
+        self._reply(update_id, text, now)
+
     def status(self, now: datetime) -> str:
         """O texto do `/estado`."""
         line = LineState(
@@ -524,6 +579,7 @@ class PhoneCentral:
             return
         now = self._clock.now()
         self.guard = dict(pulse)
+        self._cap_changed(now)
         first = self._ledger.mark("guarda") is None
         if first:
             self._ledger.set_mark("guarda", now)
@@ -789,6 +845,8 @@ class PhoneCentral:
             case "pausar":
                 command_id = await self._publish(PAUSE, {"dev": command.devs[0]})
                 self._asked[command_id] = Asked("pausar", PAUSE_REQUESTED, update_id, now)
+            case "teto":
+                await self._set_cap(command.usd or 0.0, update_id, now)
             case "resumo":
                 if self._summary is None:
                     self._reply(update_id, "O resumo do dia não está ligado nesta central.", now)

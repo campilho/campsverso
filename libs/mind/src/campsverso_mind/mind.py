@@ -81,6 +81,10 @@ class Mind:
     # formato, e como usá-las. Só a mente do gerente as tem; com elas, a mente é a do gerente.
     switchboard: tuple[Mapping[str, Any], ...] = ()
     switchboard_session: str = ""
+    # O andar da decisão do gerente (o M35, ADR-0106, decisão 5): as ferramentas de um assunto de
+    # projeto e como decidi-lo, com um modelo próprio no mundo. Vazio, a mente não decide projetos.
+    decision: tuple[Mapping[str, Any], ...] = ()
+    decision_session: str = ""
 
     def extend(self, *, card: str | None = None, notes: str | None = None) -> Mind:
         """Uma camada por cima (ADR-0031): o cenário troca o cartão, ou as notas, do gênero."""

@@ -7,18 +7,25 @@ id: gerente
 name: Camps
 role: gerente
 order: 4
-mind: {model: claude-sonnet-5-5, effort: low, memory: false}  # a mesa não lembra
+mind:
+  model: claude-sonnet-5-5
+  effort: low
+  memory: false  # a mesa não lembra
+  # O andar da decisão (o M35, ADR-0106, decisão 5): o modelo que aceita, devolve e leva o plano.
+  decision: {model: claude-fable-5-2, effort: high}
 # O que cada controlador pode propor no corpo do gerente (o M34, ADR-0105). Quem entra pela tela e
-# o telefonista por script têm as ações do papel. A mente tem só a parte "sozinho" da alçada que é
-# ação: responder uma mão, ligar, pausar um dev em laço e convocar um dev dentro da janela. Aceitar,
-# devolver, arquivar e escrever pedidos ficam com o humano: o kernel recusa à mente.
+# o telefonista por script têm as ações do papel. A mente tem a parte "sozinho" da alçada que é
+# ação: responder uma mão, ligar, pausar um dev em laço, convocar um dev dentro da janela e, num
+# projeto (o M35), aceitar, devolver ou dividir uma entrega, soltar o que o teto do projeto parou e
+# levar um assunto ao telefone. No pedido solto o kernel lhe recusa as três primeiras, e arquivar,
+# escrever pedidos, abrir projetos e aprovar planos ficam com o humano.
 permissions:
   human: [papel]
   script: [papel]
-  llm: [todos, answer_hand, phone_hand, pause_ticket, summon]
-# A alçada (o plano macro da v0.5, §7): vai inteira para as instruções da mente do gerente, para
-# ele saber quando ligar. As decisões do projeto (aceitar no ramo, devolver, dar o pedido a outro)
-# chegam no M35, com o ramo do projeto; até lá, não são ações da mente.
+  llm: [todos, answer_hand, phone_hand, pause_ticket, summon, accept_ticket, return_ticket,
+    split_ticket, release_ticket, ask_owner]
+# A alçada (o plano macro da v0.5, §7): vai inteira para as instruções do andar da decisão, para
+# ele saber quando ligar.
 authority:
   alone:
     - responder uma mão que o quadro ou o plano já respondem

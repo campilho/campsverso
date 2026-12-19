@@ -1,0 +1,53 @@
+diff --git a/ferramentas/quando.py b/ferramentas/quando.py
+new file mode 100644
+index 0000000..cbbb52c
+--- /dev/null
++++ b/ferramentas/quando.py
+@@ -0,0 +1,17 @@
++"""Diz há quanto tempo algo aconteceu, para as listas da tela."""
++
++from datetime import datetime, timedelta
++
++MINUTO, HORA, DIA = timedelta(minutes=1), timedelta(hours=1), timedelta(days=1)
++
++
++def quando(instante: datetime, agora: datetime) -> str:
++    """`agora`, `há N min`, `há N h` ou a data, do mais novo ao mais velho."""
++    passou = agora - instante
++    if passou < MINUTO:
++        return "agora"
++    if passou < HORA:
++        return f"há {passou // MINUTO} min"
++    if passou < DIA:
++        return f"há {passou // HORA} h"
++    return instante.strftime("%d/%m")
+diff --git a/tests/test_quando.py b/tests/test_quando.py
+new file mode 100644
+index 0000000..d8935e3
+--- /dev/null
++++ b/tests/test_quando.py
+@@ -0,0 +1,24 @@
++from datetime import UTC, datetime, timedelta
++
++import pytest
++
++from ferramentas.quando import quando
++
++AGORA = datetime(2026, 12, 18, 15, 0, tzinfo=UTC)
++
++
++@pytest.mark.parametrize(
++    ("passou", "texto"),
++    [
++        (timedelta(seconds=59), "agora"),
++        (timedelta(minutes=1), "há 1 min"),
++        (timedelta(minutes=59, seconds=59), "há 59 min"),
++        (timedelta(hours=1), "há 1 h"),
++        (timedelta(hours=23, minutes=59), "há 23 h"),
++        (timedelta(hours=24), "17/12"),
++        (timedelta(days=3), "15/12"),
++        (timedelta(minutes=-5), "agora"),
++    ],
++)
++def test_cada_faixa_nas_bordas(passou: timedelta, texto: str) -> None:
++    assert quando(AGORA - passou, AGORA) == texto

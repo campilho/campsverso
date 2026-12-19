@@ -1,0 +1,53 @@
+diff --git a/ferramentas/exportar.py b/ferramentas/exportar.py
+new file mode 100644
+index 0000000..02045d0
+--- /dev/null
++++ b/ferramentas/exportar.py
+@@ -0,0 +1,19 @@
++"""Exporta os pedidos do quadro para um arquivo de texto."""
++
++import csv
++import io
++from collections.abc import Mapping, Sequence
++
++CAMPOS = ("numero", "titulo", "estado")
++
++
++def exportar(pedidos: Sequence[Mapping[str, object]], formato: str = "csv") -> str:
++    """Os pedidos no formato pedido, um por linha, sem os arquivados."""
++    if formato != "csv":
++        raise ValueError(f"formato desconhecido: {formato}")
++    abertos = [p for p in pedidos if p["estado"] != "arquivado"]
++    saida = io.StringIO()
++    escritor = csv.DictWriter(saida, CAMPOS, extrasaction="ignore", lineterminator="\n")
++    escritor.writeheader()
++    escritor.writerows(abertos)
++    return saida.getvalue()
+diff --git a/tests/test_exportar.py b/tests/test_exportar.py
+new file mode 100644
+index 0000000..9d5f896
+--- /dev/null
++++ b/tests/test_exportar.py
+@@ -0,0 +1,22 @@
++import pytest
++
++from ferramentas.exportar import exportar
++
++PEDIDOS = [
++    {"numero": 1, "titulo": "A rota", "estado": "aceito"},
++    {"numero": 2, "titulo": "As abas, e os testes", "estado": "fazendo"},
++    {"numero": 3, "titulo": "Antigo", "estado": "arquivado"},
++]
++
++
++def test_o_csv_tem_cabecalho_e_as_aspas_do_titulo_com_virgula() -> None:
++    assert exportar(PEDIDOS) == (
++        "numero,titulo,estado\n"
++        "1,A rota,aceito\n"
++        '2,"As abas, e os testes",fazendo\n'
++    )
++
++
++def test_o_formato_desconhecido_e_erro() -> None:
++    with pytest.raises(ValueError, match="formato desconhecido"):
++        exportar(PEDIDOS, "xml")

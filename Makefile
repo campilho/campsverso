@@ -201,6 +201,9 @@ revisar: ## o revisor de outra família de novo num PR do dev (ADR-0083, parte 3
 revisor-calibrar: ## a calibração do revisor (ADR-0083, parte 3): os casos de tests/fixtures/revisor nos dois modelos, numa fita, com teto de US$ 1 (TETO=); chama a API; o relatório em docs/arena/revisor-calibracao.md
 	uv run --locked --env-file .env python -m campsverso_tools.revisor calibrar --teto $(or $(TETO),1)
 
+gerente-prova: ## a prova da decisão do gerente num projeto (ADR-0106, decisão 5): os oito casos de tests/fixtures/gerente no Fable 5.2, numa fita, com teto de US$ 5 (TETO=); MODELO= escolhe outro; chama a API; o relatório em docs/arena/m35-a-decisao-do-gerente.md
+	uv run --locked --env-file .env python -m campsverso_tools.gerente provar --teto $(or $(TETO),5) $(if $(MODELO),--model $(MODELO),)
+
 juiz: ## o juiz das crenças (ADR-0070): make juiz PASTA=data/arena/<rodada> [SO=nome] julga as corridas com memória; make juiz CONTROLES=docs/arena/juiz-gabarito.yaml julga os controles; make juiz CONFERIR=docs/arena/juiz-gabarito.yaml confere, sem chamar a API; JUIZ=openai/gpt-6-astra troca o juiz (ADR-0074)
 	@test -n "$(PASTA)$(CONTROLES)$(CONFERIR)" || { echo "uso: make juiz PASTA=data/arena/<rodada> | CONTROLES=gabarito | CONFERIR=gabarito [JUIZ=modelo]"; exit 1; }
 	$(if $(PASTA),uv run --locked --env-file .env python -m campsverso_tools.judge $(if $(JUIZ),--model $(JUIZ),) julgar $(PASTA) $(foreach s,$(SO),--only $(s)),)

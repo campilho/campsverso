@@ -22,6 +22,7 @@ from campsverso_adapters.phone_fake_telegram import USER, FakeTelegram
 from campsverso_contracts import subject
 from campsverso_phone.central import (
     ANSWER,
+    BUDGET_SET,
     ENTERED,
     LIMIT_REACHED,
     NOTE,
@@ -116,6 +117,7 @@ class Office:
             SequentialUuid7Ids(),
             self.telemetry,
             names={"livia": "Lívia"},
+            caller_names={"gerente": "Camps"},
             rules=rules or LineRules(),
             pairing=self.pairing,
             blobs=self.blobs,
@@ -1008,3 +1010,39 @@ async def test_o_alarme_sem_rede_por_um_dia_inteiro_e_largado() -> None:
     assert [f["limit"] for f in office.facts(LIMIT_REACHED)] == ["linha_tentativas"]
     office.telegram.offline = False
     assert await office.central.pump() == 0  # largada, não volta
+
+
+def _money(spent: float, limit: float) -> dict[str, Any]:
+    return {"projeto-ficha": {"spent_usd": spent, "limit_usd": limit}}
+
+
+async def test_o_teto_do_projeto_vai_a_guarda_e_a_resposta_vem_do_sinal_dela() -> None:
+    office = Office()
+    assert await office.says("/teto 40") == "Não há projeto aberto: o /teto é do projeto."
+    office.central.on_budget(_pulse() | {"projects": _money(25.1, 25.0)})
+    low = await office.says("/teto 20")
+    assert low.startswith("O projeto ficha já gastou US$ 25,10")
+    assert office.commands(BUDGET_SET) == []
+    sent = len(office.telegram.sent)
+    await office.says("/teto 40")
+    (command,) = office.facts(BUDGET_SET)
+    assert command == {"projects": {"projeto-ficha": 40.0}, "reason": "o /teto do telefone"}
+    office.central.on_budget(_pulse() | {"projects": _money(25.1, 25.0)})  # ainda o velho
+    await office.central.pump()
+    assert len(office.telegram.sent) == sent
+    office.central.on_budget(_pulse() | {"projects": _money(25.1, 40.0)})
+    await office.central.pump()
+    assert "agora é US$ 40,00; gastos até aqui, US$ 25,10" in office.telegram.sent[-1].text
+    assert await office.says("/teto 40") == "O teto já é US$ 40,00."
+    await office.says("/teto 50")
+    office.clock.advance(31)
+    await office.central.pump()
+    assert office.telegram.sent[-1].text.startswith("A guarda não respondeu ao /teto")
+
+
+async def test_a_pergunta_do_gerente_leva_o_nome_dele() -> None:
+    office = Office()
+    options = ["Aprovar o plano", "Vejo na tela"]
+    await office.central.on_hand(_phoned(avatar_id="gerente", options=options))
+    await office.central.pump()
+    assert office.telegram.sent[-1].text.startswith("Camps pergunta no pedido")

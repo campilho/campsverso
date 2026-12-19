@@ -54,6 +54,10 @@
       "minLength": 1,
       "maxLength": 1000,
       "description": "O que o dev fará se ninguém responder; sem o campo, ele larga o pedido."
+    },
+    "about": {
+      "$ref": "contracts://common/defs.v1#/$defs/token",
+      "description": "Só na pergunta do gerente ao proprietário (o M35, ADR-0106): o assunto, `plano`, `entrega` ou `travado`. As opções são do kernel, e só uma pessoa a responde. Sem o campo, a mão é de um dev."
     }
   }
 }

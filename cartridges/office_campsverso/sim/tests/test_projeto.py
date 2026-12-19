@@ -548,3 +548,231 @@ def test_o_plano_no_teto_pausa_e_volta_ao_planejando_e_o_pedido_solto_nao_tem_pr
     assert _refusal(_park(core, "kenji")) == "invalid_params"
     _manager(core, "release_ticket", {"target": "pedido-001"})
     assert _state(core, PROJECT) == "planejando"
+
+
+# --------------------------------------------------- a alçada do gerente (a decisão 5)
+
+MIND = {"type": "llm", "id": "llm/gerente"}
+
+
+def _mind(core: KernelCore, action: str, params: dict[str, Any]) -> list[Fact]:
+    """A mente do gerente assume, vai ao quadro e propõe."""
+    core.submit(
+        {
+            "id": f"cmd-mente-{core.tick}",
+            "type": "campsverso.cmd.avatar.possess.v1",
+            "actor": "human/operator",
+            "data": {"avatar_id": "gerente", "controller": MIND},
+        }
+    )
+    _act(core, "gerente", "move", {"near": "quadro"}, MIND["id"])
+    core.drain()
+    _act(core, "gerente", action, params, MIND["id"])
+    facts = core.drain()
+    core.submit(
+        {
+            "id": f"cmd-volta-{core.tick}",
+            "type": "campsverso.cmd.avatar.possess.v1",
+            "actor": "human/operator",
+            "data": {"avatar_id": "gerente", "controller": HUMAN},
+        }
+    )
+    core.drain()
+    return facts
+
+
+def _answer(core: KernelCore, hand: str = "mao-001", **said: Any) -> list[Fact]:
+    return _command(core, "hand.answer", {"hand_id": hand, **said})
+
+
+def _stuck() -> KernelCore:
+    """O pedido 2 entregue, devolvido duas vezes pelo revisor e escalado na terceira."""
+    core = _delivered()
+    heads = [HEAD, "b" * 40, "e" * 40]
+    for turn, head in enumerate(heads):
+        _review(core, "pedido-002", 1, head)
+        if turn < 2:
+            _hand_over(core, "kenji")
+            _pull(core, "pedido-002", 2, heads[turn + 1])
+    assert _state(core, "pedido-002", "escalado") == "revisor"
+    return core
+
+
+def _planning() -> KernelCore:
+    core, _ = _opened()
+    _take(core, "tiago")
+    _act(core, "tiago", "move", {"near": _desk(core, "tiago")}, "script/dev")
+    _act(core, "tiago", "deliver", {"patch": PATCH}, "script/dev")
+    core.drain()
+    _pull(core, "pedido-001", 1)
+    _report(core, THREE)
+    return core
+
+
+def test_a_mente_aceita_so_a_entrega_de_projeto_que_o_revisor_leu() -> None:
+    core = _delivered()
+    assert _refusal(_mind(core, "accept_ticket", {"target": "pedido-002"})) == "not_reviewed"
+    _review(core, "pedido-002", 0)
+    (approved,) = _only(
+        _mind(core, "accept_ticket", {"target": "pedido-002"}), "office.ticket.approved"
+    )
+    assert (approved["by"], approved["head"]) == ("gerente", HEAD)
+    assert _only(_merge(core, "pedido-002", 2), "office.ticket.accepted")
+
+
+def test_o_pedido_solto_e_do_proprietario() -> None:
+    core = _planned()
+    loose = {"title": "Solto", "description": "", "acceptance": "Pronto.", "size": "P"}
+    _manager(core, "write_ticket", {**loose, "assignee": "kenji"})
+    _act(core, "kenji", "move", {"near": "quadro"}, "script/dev")
+    core.drain()
+    _act(core, "kenji", "take_ticket", {"target": "pedido-005"}, "script/dev")
+    _act(core, "kenji", "move", {"near": _desk(core, "kenji")}, "script/dev")
+    _act(core, "kenji", "work", {}, "script/dev")
+    _act(core, "kenji", "deliver", {}, "script/dev")
+    core.drain()
+    assert _state(core, "pedido-005") == "entregue"
+    assert _refusal(_mind(core, "accept_ticket", {"target": "pedido-005"})) == "not_allowed"
+    back = {"target": "pedido-005", "comment": "Falta um teste."}
+    assert _refusal(_mind(core, "return_ticket", back)) == "not_allowed"
+    assert _only(
+        _manager(core, "accept_ticket", {"target": "pedido-005"}), "office.ticket.accepted"
+    )
+
+
+@pytest.mark.parametrize(
+    ("action", "params"),
+    [
+        ("approve_plan", {"target": PROJECT}),
+        ("archive_project", {"target": PROJECT}),
+        ("archive_ticket", {"target": "pedido-001"}),
+        ("write_ticket", {"title": "Mais um", "acceptance": "Pronto.", "size": "P"}),
+        ("open_project", {"slug": "outro"}),
+    ],
+)
+def test_a_mente_nao_aprova_o_plano_nem_muda_o_escopo(action: str, params: dict[str, Any]) -> None:
+    core = _planning()
+    assert _refusal(_mind(core, action, params)) == "not_permitted"
+
+
+def test_o_plano_vai_ao_telefone_e_o_botao_o_aprova() -> None:
+    core = _planning()
+    ask = {"target": "pedido-001", "question": "Três pedidos: a rota, as abas e os testes."}
+    facts = _mind(core, "ask_owner", ask)
+    (phoned,) = _only(facts, "office.hand.phoned")
+    assert (phoned["avatar_id"], phoned["by"], phoned["about"]) == ("gerente", "gerente", "plano")
+    assert phoned["options"] == ["Aprovar o plano", "Vejo na tela"]
+    assert len(_only(facts, "office.hand.raised")) == 1
+    # A mente não responde a própria pergunta, e não pergunta duas vezes.
+    said = {"target": "mao-001", "option": 1}
+    assert _refusal(_mind(core, "answer_hand", said)) == "not_allowed"
+    assert _refusal(_mind(core, "ask_owner", ask)) == "already_asked"
+    facts = _answer(core, option=1)
+    (planned,) = _only(facts, "office.project.planned")
+    assert (planned["via"], planned["numbers"]) == ("telefone", [2, 3, 4])
+    (answered,) = _only(facts, "office.hand.answered")
+    assert (answered["channel"], answered["answer"]) == ("phone", "Aprovar o plano")
+
+
+def test_as_palavras_do_proprietario_devolvem_o_plano_a_quem_planejou() -> None:
+    core = _planning()
+    _mind(core, "ask_owner", {"target": "pedido-001", "question": "O plano está bom?"})
+    facts = _answer(core, text="Junte a rota com as abas.")
+    (returned,) = _only(facts, "office.ticket.returned.v2")
+    said = "Junte a rota com as abas.\n\nA pergunta do gerente: O plano está bom?"
+    assert (returned["comment"], returned["assignee"]) == (said, "tiago")
+    assert _state(core, "pedido-001") == "a_fazer"
+
+
+def test_vejo_na_tela_deixa_tudo_como_esta_e_nao_pergunta_de_novo() -> None:
+    core = _planning()
+    _mind(core, "ask_owner", {"target": "pedido-001", "question": "O plano está bom?"})
+    assert _only(_answer(core, option=2), "office.project.planned") == []
+    assert _state(core, PROJECT) == "planejando"
+    again = _mind(core, "ask_owner", {"target": "pedido-001", "question": "E agora?"})
+    assert _refusal(again) == "already_asked"
+    assert _only(_manager(core, "approve_plan", {"target": PROJECT}), "office.project.planned")
+
+
+def test_a_pergunta_resolvida_na_tela_e_cancelada_e_a_resposta_atrasada_recusada() -> None:
+    core = _planning()
+    _mind(core, "ask_owner", {"target": "pedido-001", "question": "O plano está bom?"})
+    _manager(core, "approve_plan", {"target": PROJECT})
+    assert _refusal(_answer(core, option=1)) is not None
+    for _ in range(4 * 120):  # dois minutos, a 4 ticks por segundo
+        core.step()
+    assert _state(core, "mao-001") == "cancelada"
+    assert len(_only(core.drain(), "office.project.planned")) == 0
+
+
+def test_o_travado_vai_a_outro_dev_pela_mente() -> None:
+    core = _stuck()
+    back = {"target": "pedido-002", "comment": "O título falta no topo.", "assignee": "livia"}
+    (returned,) = _only(_mind(core, "return_ticket", back), "office.ticket.returned.v2")
+    assert returned["assignee"] == "livia"
+    assert (_state(core, "pedido-002", "para"), _state(core, "pedido-002", "voltas")) == (
+        "livia",
+        0,
+    )
+    assert _only(_take(core, "kenji"), "action.rejected")[0]["reason"] == "no_ticket"
+    assert _only(_take(core, "livia"), "office.ticket.taken")[0]["number"] == 2
+
+
+def test_o_travado_se_divide_em_fila_e_quem_dependia_espera_o_ultimo() -> None:
+    core = _stuck()
+    parts = [
+        {
+            "title": "A rota vazia",
+            "description": "Só a rota.",
+            "acceptance": "Responde.",
+            "size": "P",
+        },
+        {"title": "A rota cheia", "description": "Os dados.", "acceptance": "Mostra.", "size": "M"},
+    ]
+    facts = _mind(core, "split_ticket", {"target": "pedido-002", "parts": parts})
+    (split,) = _only(facts, "office.ticket.split")
+    assert (split["number"], split["into"]) == (2, [5, 6])
+    created = _only(facts, "office.ticket.created")
+    assert [(c["number"], c.get("depends"), c["function"]) for c in created] == [
+        (5, None, "programar"),
+        (6, [5], "programar"),
+    ]
+    assert _state(core, "pedido-002") == "arquivado"
+    assert _state(core, "pedido-003", "depende") == "6"
+    assert _state(core, PROJECT, "pedidos") == "2 3 4 5 6"
+    assert _only(_take(core, "kenji"), "office.ticket.taken")[0]["number"] == 5
+
+
+def test_so_o_travado_se_divide() -> None:
+    core = _delivered()
+    _review(core, "pedido-002", 0)
+    part = {"title": "Parte", "acceptance": "Pronta.", "size": "P"}
+    split = {"target": "pedido-002", "parts": [part, part]}
+    assert _refusal(_mind(core, "split_ticket", split)) == "wrong_state"
+
+
+def test_o_telefone_da_o_travado_a_outro_dev_ou_o_arquiva() -> None:
+    core = _stuck()
+    facts = _mind(core, "ask_owner", {"target": "pedido-002", "question": "Não anda."})
+    (phoned,) = _only(facts, "office.hand.phoned")
+    assert phoned["options"] == ["Dar a outro dev", "Arquivar o pedido", "Vejo na tela"]
+    (returned,) = _only(_answer(core, option=1), "office.ticket.returned.v2")
+    assert returned["assignee"] == "livia"  # o Kenji entregou; o Tiago vem depois na ordem
+    core = _stuck()
+    _mind(core, "ask_owner", {"target": "pedido-002", "question": "Não anda."})
+    (archived,) = _only(_answer(core, option=2), "office.ticket.archived")
+    assert (archived["number"], archived["pull_request"]) == (2, 2)
+
+
+def test_a_mente_solta_so_o_que_o_teto_do_projeto_parou() -> None:
+    core = _planned()
+    _take(core, "kenji")
+    _park(core, "kenji")
+    assert _state(core, PROJECT) == "pausado"
+    assert _only(_mind(core, "release_ticket", {"target": "pedido-002"}), "office.ticket.released")
+    assert _state(core, PROJECT) == "em_andamento"
+    _take(core, "kenji")
+    given = {"limit": "teto_do_pedido", "reason": "O pedido passou do teto dele."}
+    _act(core, "kenji", "park_ticket", given, "script/dev")
+    core.drain()
+    assert _refusal(_mind(core, "release_ticket", {"target": "pedido-002"})) == "not_allowed"

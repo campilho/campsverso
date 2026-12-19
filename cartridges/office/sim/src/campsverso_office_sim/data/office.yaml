@@ -112,6 +112,10 @@ actions:
   archive_ticket: { seconds: 2, interrupt: cancel } # arquivar (a emenda da ADR-0093 de 28/nov); 2 s desde 14/dez, para arquivar muitos (ADR-0103)
   # A convocação (a parte 5 do M25): o gerente liga para o dev, ou o dispensa, de onde estiver.
   summon: { seconds: 5, interrupt: cancel }
+  # A alçada do gerente no projeto (o M35): levar um assunto ao telefone, de onde estiver, e dividir
+  # no quadro um pedido que já voltou sozinho o máximo de vezes.
+  ask_owner: { seconds: 3, interrupt: cancel }
+  split_ticket: { seconds: 20, interrupt: cancel }
   dismiss: { seconds: 3, interrupt: cancel }
   go_home: { seconds: 3, interrupt: cancel } # o dev convocado se dispensa (ADR-0093, decisão 10)
   # A mão levantada (o M29, ADR-0098): o dev pergunta de onde estiver, e o gerente responde pela
@@ -160,7 +164,8 @@ roles:
   todos: [coffee, drink, fridge, light_off, light_on, lunch, microwave, restroom, trash, tv, videogame]
   gerente:
     [write_ticket, accept_ticket, return_ticket, archive_ticket, summon, dismiss, answer_hand,
-     phone_hand, release_ticket, pause_ticket, open_project, approve_plan, archive_project]
+     phone_hand, release_ticket, pause_ticket, open_project, approve_plan, archive_project,
+     ask_owner, split_ticket]
   dev:
     [take_ticket, work, deliver, go_home, raise_hand, open_session, close_session, reflect,
      park_ticket]
@@ -209,6 +214,8 @@ labels:
     text: "aceitou a entrega do pedido {number}: falta entrar no ramo do projeto"
   - event: campsverso.office.ticket.escalated.v1
     text: "o pedido {number} já voltou {returns} vezes e espera o gerente"
+  - event: campsverso.office.ticket.split.v1
+    text: "dividiu o pedido {number} em partes menores"
   - event: campsverso.office.project.integrated.v1
     text: "o pedido {number} entrou no ramo do projeto"
   - event: campsverso.office.project.homologated.v1

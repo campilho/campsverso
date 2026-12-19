@@ -1126,6 +1126,17 @@ channels:
     messages:
       OfficeTicketReturnedV2:
         $ref: '#/components/messages/OfficeTicketReturnedV2'
+  OfficeTicketSplitV1:
+    address: campsverso.{worldid}.world.office.ticket.split.v1
+    title: campsverso.office.ticket.split.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OfficeTicketSplitV1:
+        $ref: '#/components/messages/OfficeTicketSplitV1'
   OfficeTicketStuckV1:
     address: campsverso.{worldid}.world.office.ticket.stuck.v1
     title: campsverso.office.ticket.stuck.v1
@@ -2459,6 +2470,13 @@ operations:
       $ref: '#/channels/OfficeTicketReturnedV2'
     messages:
     - $ref: '#/channels/OfficeTicketReturnedV2/messages/OfficeTicketReturnedV2'
+    x-producer: kernel
+  sendOfficeTicketSplitV1:
+    action: send
+    channel:
+      $ref: '#/channels/OfficeTicketSplitV1'
+    messages:
+    - $ref: '#/channels/OfficeTicketSplitV1/messages/OfficeTicketSplitV1'
     x-producer: kernel
   sendOfficeTicketStuckV1:
     action: send
@@ -4211,6 +4229,22 @@ components:
             memory:
               type: boolean
               description: A memória do escritório e a revisão da manhã (ADR-0060).
+            decision:
+              title: DataFichaDecisionV1
+              type: object
+              additionalProperties: false
+              required:
+              - model
+              description: 'O andar da decisão do gerente (o M35, ADR-0106, decisão 5): o modelo que decide
+                os assuntos de um projeto. Sem o campo, a mente não os decide.'
+              properties:
+                model:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                effort:
+                  type: string
+                  pattern: ^[a-z]{1,16}$
         hands:
           title: DataFichaHandsV1
           type: object
@@ -5899,6 +5933,11 @@ components:
           minLength: 1
           maxLength: 1000
           description: O que o dev fará se ninguém responder; sem o campo, ele larga o pedido.
+        about:
+          $ref: '#/components/schemas/Token'
+          description: 'Só na pergunta do gerente ao proprietário (o M35, ADR-0106): o assunto, `plano`,
+            `entrega` ou `travado`. As opções são do kernel, e só uma pessoa a responde. Sem o campo,
+            a mão é de um dev.'
     OfficeHandRaisedV1:
       title: OfficeHandRaisedV1
       description: 'O dev levantou a mão num pedido (ADR-0098, decisão 6): uma pergunta ao gerente, que
@@ -5954,6 +5993,11 @@ components:
           maxLength: 1000
           description: O que o dev fará se ninguém responder antes de a mão vencer; sem o campo, ele larga
             o pedido.
+        about:
+          $ref: '#/components/schemas/Token'
+          description: 'Só na pergunta do gerente ao proprietário (o M35, ADR-0106): o assunto, `plano`,
+            `entrega` ou `travado`. As opções são do kernel, e só uma pessoa a responde. Sem o campo,
+            a mão é de um dev.'
     OfficeLightSwitchedV1:
       title: OfficeLightSwitchedV1
       description: 'A luz da sala mudou no interruptor: alguém acendeu ou apagou (o gerente, o dev ou
@@ -6070,7 +6114,7 @@ components:
         command:
           $ref: '#/components/schemas/Token'
           description: 'O comando, sem a barra: `estado`, `parar`, `religar`, `quieto`, `abrir`, `fechar`,
-            `resumo` ou `ajuda`.'
+            `pausar`, `teto`, `resumo` ou `ajuda`.'
         hand_id:
           $ref: '#/components/schemas/EntityId'
           description: A mão respondida, pelo botão ou citando a pergunta.
@@ -7223,10 +7267,45 @@ components:
           maxLength: 128
           description: O modelo da volta, com o harness, como um par que o kernel confere. Sem o campo,
             o padrão do harness escolhido, ou o mesmo de antes.
+        assignee:
+          $ref: '#/components/schemas/EntityId'
+          description: Para quem volta o pedido de um projeto, escolhido pelo gerente (o M35, ADR-0106).
+            Sem o campo, quem for da função o pega.
         via:
           $ref: '#/components/schemas/Token'
           description: 'Por onde a entrega de um projeto voltou sozinha ao dev (o M35, ADR-0106): `revisor`
             (um achado grave), `conflito`, `constituicao` ou `plano`. Sem o campo, o gerente a devolveu.'
+    OfficeTicketSplitV1:
+      title: OfficeTicketSplitV1
+      description: 'O gerente dividiu um pedido de projeto que já tinha voltado sozinho o máximo de vezes
+        (o M35, ADR-0106): nasceram dois ou três, em fila, com a mesma função e a mesma alçada, e o primeiro
+        foi arquivado. Quem dependia dele passa a esperar o último.'
+      type: object
+      additionalProperties: false
+      required:
+      - ticket_id
+      - number
+      - by
+      - into
+      properties:
+        ticket_id:
+          $ref: '#/components/schemas/EntityId'
+          description: 'O pedido: a entidade no quadro.'
+        number:
+          type: integer
+          minimum: 1
+          description: O número do pedido, na ordem em que foi escrito.
+        by:
+          $ref: '#/components/schemas/EntityId'
+          description: 'Quem dividiu: o gerente.'
+        into:
+          type: array
+          minItems: 2
+          maxItems: 3
+          items:
+            type: integer
+            minimum: 1
+          description: Os números dos pedidos que nasceram, na ordem da fila.
     OfficeTicketStuckV1:
       title: OfficeTicketStuckV1
       description: 'O detector de trava do kernel disparou num pedido, no fechamento de uma sessão (o
@@ -11436,6 +11515,17 @@ components:
       contentType: application/json
       payload:
         $ref: '#/components/schemas/OfficeTicketReturnedV2'
+      x-visibility: world
+      x-producer: kernel
+    OfficeTicketSplitV1:
+      name: campsverso.office.ticket.split.v1
+      title: OfficeTicketSplitV1
+      summary: 'O gerente dividiu um pedido de projeto que já tinha voltado sozinho o máximo de vezes
+        (o M35, ADR-0106): nasceram dois ou três, em fila, com a mesma função e a mesma alçada, e o primeiro
+        foi arquivado. Quem dependia dele passa a esperar o último.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OfficeTicketSplitV1'
       x-visibility: world
       x-producer: kernel
     OfficeTicketStuckV1:

@@ -75,6 +75,26 @@
         "memory": {
           "type": "boolean",
           "description": "A memória do escritório e a revisão da manhã (ADR-0060)."
+        },
+        "decision": {
+          "title": "DataFichaDecisionV1",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "model"
+          ],
+          "description": "O andar da decisão do gerente (o M35, ADR-0106, decisão 5): o modelo que decide os assuntos de um projeto. Sem o campo, a mente não os decide.",
+          "properties": {
+            "model": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "effort": {
+              "type": "string",
+              "pattern": "^[a-z]{1,16}$"
+            }
+          }
         }
       }
     },

@@ -286,8 +286,8 @@ def test_um_dev_nao_pausa_outro() -> None:
 
 def test_a_mente_do_gerente_pausa_e_nao_aceita_nem_escreve() -> None:
     """O critério do M34 (ADR-0105, decisão 5): a mente do gerente pausa um dev dentro da alçada,
-    e o kernel recusa a ela aceitar, devolver, arquivar e escrever pedidos, que ficam com o
-    humano."""
+    e o kernel recusa a ela arquivar, escrever pedidos e aprovar planos, que ficam com o humano.
+    Aceitar e devolver, desde o M35, só num projeto (`test_projeto.py`)."""
     core = _doing()
     mind = {"type": "llm", "id": "llm/gerente"}
     core.submit(
@@ -300,8 +300,7 @@ def test_a_mente_do_gerente_pausa_e_nao_aceita_nem_escreve() -> None:
     )
     core.drain()
     for action, params in (
-        ("accept_ticket", {"target": TICKET}),
-        ("return_ticket", {"target": TICKET, "comment": "x"}),
+        ("approve_plan", {"target": "projeto-x"}),
         ("archive_ticket", {"target": TICKET}),
         ("write_ticket", {"title": "x"}),
     ):

@@ -49,6 +49,7 @@ from campsverso_adapters.workshop_local import LocalWorkshop
 from campsverso_adapters.workshop_machine import MachineWorkshop
 from campsverso_adapters.workshop_review import review
 from campsverso_controller_runner import memories
+from campsverso_controller_runner.manager_desk import ProjectDesk, decision_system, team_of
 from campsverso_controller_runner.manager_mind import ManagerMind
 from campsverso_controller_runner.office_mind import OfficeMind
 from campsverso_controller_runner.replay import ReplayRunner, recorded_proposals
@@ -59,7 +60,7 @@ from campsverso_controller_runner.runner import (
     load_mind,
 )
 from campsverso_controller_runner.workshop import WorkshopSession
-from campsverso_mind import LlmController, Memory, MemoryProfile, MemorySettings
+from campsverso_mind import LlmController, Memory, MemoryProfile, MemorySettings, Mind
 from campsverso_ports import (
     EventBus,
     Hands,
@@ -219,6 +220,8 @@ async def run(args: argparse.Namespace) -> int:
         port.assert_priced(settings.model)
         if settings.reflection_model is not None:
             port.assert_priced(settings.reflection_model)
+        if settings.decision_model is not None:
+            port.assert_priced(settings.decision_model)
         mind = load_mind(args.mind)
         if mind.switchboard and world.default_controllers.get(args.avatar) != ("llm", settings.id):
             # A mente do gerente não assume: sem ser o padrão, a vez nunca chegaria a ela.
@@ -291,6 +294,7 @@ async def run(args: argparse.Namespace) -> int:
                 model=settings.model,
                 effort=settings.effort,
                 max_tokens=settings.max_tokens,
+                desk=_project_desk(env, world, settings, mind, port, args, telemetry),
                 telemetry=telemetry,
             )
         else:
@@ -401,6 +405,37 @@ def _outside_hands(
         )
     telemetry.info("mind.hands", available=["api", *built], missing=missing)
     return built
+
+
+def _project_desk(
+    env: EnvSettings,
+    world: WorldSettings,
+    settings: MindSettings,
+    mind: Mind,
+    port: ModelPort,
+    args: argparse.Namespace,
+    telemetry: Telemetry,
+) -> ProjectDesk | None:
+    """O andar da decisão do gerente (o M35, ADR-0106), quando a ficha ou o mundo dizem o modelo. O
+    diff de cada entrega vem do mesmo depósito em que as oficinas o gravam."""
+    if settings.decision_model is None or not mind.decision:
+        return None
+    deliveries = None
+    if env.workshop is not None:
+        folder = env.workshop.deliveries if args.data_dir is None else args.data_dir / "entregas"
+        deliveries = DiskBlobStore(folder)
+    return ProjectDesk(
+        port,
+        avatar_id=args.avatar,
+        model=settings.decision_model,
+        system=decision_system(mind),
+        tools=mind.decision,
+        team=team_of(world.fichas),
+        deliveries=deliveries,
+        effort=settings.decision_effort,
+        max_tokens=settings.decision_max_tokens,
+        telemetry=telemetry,
+    )
 
 
 def _workshop(

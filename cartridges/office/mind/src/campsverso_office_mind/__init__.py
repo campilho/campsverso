@@ -22,6 +22,9 @@ CHAT = DATA / "conversa.md"
 MEMORY = DATA / "memoria.yaml"
 MANAGER_DESK = DATA / "gerente.yaml"
 MANAGER_SESSION = DATA / "gerente-sessao.md"  # as instruções da sessão do gerente (ADR-0105)
+# O andar da decisão do gerente (o M35, ADR-0106, decisão 5).
+MANAGER_DECISION = DATA / "gerente-decisao.yaml"
+DECISION_SESSION = DATA / "gerente-decisao-sessao.md"
 FUNCTIONS = DATA / "funcoes.yaml"  # os papéis na equipe (o M34, ADR-0105, decisão 6)
 
 
@@ -103,9 +106,29 @@ def switchboard_tools() -> list[dict[str, Any]]:
     return [dict(t) for t in cast(Sequence[Mapping[str, Any]], doc["tools"])]
 
 
-def manager() -> Mind:
+def decision_tools() -> list[dict[str, Any]]:
+    """As ferramentas do andar da decisão (o M35): aceitar, devolver, dividir e perguntar."""
+    doc = cast(Mapping[str, Any], yaml.safe_load(MANAGER_DECISION.read_text(encoding="utf-8")))
+    return [dict(t) for t in cast(Sequence[Mapping[str, Any]], doc["tools"])]
+
+
+AUTHORITY = (("alone", "Sozinho"), ("phone", "Pelo telefone"), ("never", "Nunca"))
+
+
+def authority_text(authority: Mapping[str, Any]) -> str:
+    """A alçada da ficha (o M34, ADR-0105) como a mente a lê."""
+    parts = ["## A sua alçada"]
+    for key, label in AUTHORITY:
+        items = cast(Sequence[Any], authority.get(key) or ())
+        if items:
+            parts.append(f"**{label}:**\n" + "\n".join(f"- {item}" for item in items))
+    return "" if len(parts) == 1 else "\n\n".join(parts) + "\n"
+
+
+def manager(authority: Mapping[str, Any] | None = None) -> Mind:
     """A mente do gerente do gênero, sem cartão (o M29, o passo 8): a rotina é o telefonista, e o
-    modelo só olha uma mão aberta que ninguém levou. Sem memória e sem ferramentas do mundo."""
+    modelo olha uma mão aberta que ninguém levou, um laço ou um assunto de um projeto (o M35), este
+    com a alçada da ficha. Sem memória e sem ferramentas do mundo."""
     return Mind(
         "office",
         card="",
@@ -113,6 +136,9 @@ def manager() -> Mind:
         tools=(),
         switchboard=tuple(switchboard_tools()),
         switchboard_session=MANAGER_SESSION.read_text(encoding="utf-8"),
+        decision=tuple(decision_tools()),
+        decision_session=DECISION_SESSION.read_text(encoding="utf-8")
+        + ("\n" + authority_text(authority) if authority else ""),
     )
 
 
@@ -139,15 +165,19 @@ def mind(functions: Sequence[str] = ()) -> Mind:
 __all__ = [
     "CHAT",
     "DATA",
+    "DECISION_SESSION",
     "FUNCTIONS",
     "HANDS_SESSION",
+    "MANAGER_DECISION",
     "MANAGER_DESK",
     "MANAGER_SESSION",
     "MEMORY",
     "NOTES",
     "SESSION",
     "WORKSHOP",
+    "authority_text",
     "chat_instructions",
+    "decision_tools",
     "function_catalog",
     "functions_text",
     "hand_tool",

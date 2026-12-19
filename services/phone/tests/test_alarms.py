@@ -139,7 +139,7 @@ def test_o_teto_do_projeto_avisa_aos_80_e_aos_100_com_o_gasto() -> None:
     assert near == Alarm(
         "quase:projeto-ficha:25.0",
         "O projeto ficha chegou a US$ 20,50 de US$ 25,00 (80%). Aos 100%, as sessões dele param."
-        " Para subir o teto do projeto, use a tela do operador.",
+        " Para subir o teto do projeto, mande /teto 40, com o valor em dólares.",
     )
     money = {"projeto-ficha": {"spent_usd": 25.2, "limit_usd": 25.0}}
     (over,) = budget_alarms(_pulse("projeto-ficha", projects=money))

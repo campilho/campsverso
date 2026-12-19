@@ -29,13 +29,13 @@ from campsverso_cartridge_api import (
 from campsverso_office_sim.actions import (
     DELIVERED,
     DOING,
+    HAND_OPEN_STATE,
     PROJECT_WORKING,
     TODO,
     OfficeAction,
     article,
     blocked,
     devs,
-    manager,
     of,
     open_to,
     summoned_dev,
@@ -77,10 +77,10 @@ def open_projects(view: WorldView) -> frozenset[str]:
 
 def with_owner(view: WorldView, ticket: EntityView) -> bool:
     """O gerente já levou este pedido ao telefone, e quem decide agora é o proprietário."""
-    return any(
+    return bool(ticket.attributes.get("com_dono")) or any(
         h.attributes.get("pedido") == ticket.entity_id
-        and h.attributes.get("estado") == "aberta"
-        and h.attributes.get("dev") == manager(view)
+        and h.attributes.get("estado") == HAND_OPEN_STATE
+        and h.attributes.get("assunto") is not None
         for h in view.entities(HAND)
     )
 

@@ -83,9 +83,11 @@ GATES_CLEARED: dict[str, Any] = {
     "revisao_topo": None,
     "revisao_veredito": None,
     "revisao_graves": None,
+    "revisao_texto": None,  # os achados, para o gerente decidir o aceite
     "aceite_topo": None,
     "aceite_por": None,
     "escalado": None,
+    "com_dono": None,  # o proprietário disse que vê na tela (`owner.py`)
 }
 
 
@@ -670,6 +672,20 @@ def _patch(raw: object) -> dict[str, Any] | None:
     return {"ref": ref, "base": base, "files": names, "added": added, "removed": removed}
 
 
+def mind_only_projects(ctx: ActionContext, found: EntityView) -> Rejection | None:
+    """A alçada da mente do gerente (o M35): aceitar, devolver e dividir só valem para a entrega de
+    um projeto que está andando. O pedido solto, e o do projeto pausado, são do proprietário."""
+    if ctx.controller is None or ctx.controller.type != "llm":
+        return None
+    target = found.attributes.get("projeto")
+    if target is not None:
+        owner = next((p for p in ctx.view.entities(PROJECT) if p.entity_id == target), None)
+        if owner is not None and owner.attributes.get("estado") in PROJECT_WORKING:
+            return None
+    number = found.attributes["numero"]
+    return Rejection("not_allowed", f"o pedido {number} quem decide é o proprietário")
+
+
 @dataclass(frozen=True)
 class AcceptTicket(OfficeAction):
     """O gerente aceita um pedido entregue: ele está pronto. Num pedido de projeto com o PR aberto
@@ -685,14 +701,28 @@ class AcceptTicket(OfficeAction):
         found = _delivered(ctx)
         if isinstance(found, Rejection):
             return found
+        mine = mind_only_projects(ctx, found)
+        if mine is not None:
+            return mine
         if found.attributes.get("projeto") is not None:
-            return self._gate(found)
+            return self.gate(found) or self._unread(ctx, found)
         if found.attributes.get("pr_estado") == PR_OPEN:  # o aceite é mesclar (ADR-0083)
             number, pr = found.attributes["numero"], found.attributes["pr"]
             return Rejection("pr_open", f"o pedido {number} se aceita mesclando o PR #{pr}")
         return None
 
-    def _gate(self, found: EntityView) -> Rejection | None:
+    def _unread(self, ctx: ActionContext, found: EntityView) -> Rejection | None:
+        """A mente só aceita a entrega que o revisor, de outra família, já leu neste commit."""
+        a = found.attributes
+        if ctx.controller is None or ctx.controller.type != "llm" or a.get("pr_estado") != PR_OPEN:
+            return None
+        if a.get("revisao_topo") == a.get("pr_topo"):
+            return None
+        return Rejection(
+            "not_reviewed", f"o revisor ainda não leu a entrega do pedido {a['numero']}"
+        )
+
+    def gate(self, found: EntityView) -> Rejection | None:
         """O que impede o aceite da entrega de um projeto."""
         a, number = found.attributes, found.attributes["numero"]
         if a.get("pr_estado") != PR_OPEN:
@@ -711,13 +741,14 @@ class AcceptTicket(OfficeAction):
     def apply(self, ctx: ActionContext, ops: WorldOps) -> None:
         found = _delivered(ctx)
         assert not isinstance(found, Rejection)
-        if (
-            found.attributes.get("projeto") is not None
-            and found.attributes.get("pr_estado") == PR_OPEN
-        ):
-            approve_delivery(found, ctx.avatar_id, ops)
+        self.settle(found, ctx.avatar_id, ops)
+
+    def settle(self, found: EntityView, by: str, ops: WorldOps) -> None:
+        a = found.attributes
+        if a.get("projeto") is not None and a.get("pr_estado") == PR_OPEN:
+            approve_delivery(found, by, ops)
             return
-        accept(found, ctx.avatar_id, ops)
+        accept(found, by, ops)
 
 
 def accept(found: EntityView, by: str, ops: WorldOps) -> None:
@@ -764,7 +795,8 @@ def _name(title: str) -> str:
 class ReturnTicket(OfficeAction):
     """O gerente devolve um pedido entregue, com o comentário do que falta: ele volta para "a
     fazer", sem dono, e o trabalho recomeça. Se quiser, troca quem programa a volta (ADR-0093,
-    decisão 12): o harness e o modelo, como um par que o kernel confere. O "para quem" fica."""
+    decisão 12): o harness e o modelo, como um par que o kernel confere. O "para quem" fica; num
+    projeto (o M35), a volta é de quem for da função, ou do dev que o gerente escolher."""
 
     name: str = "return_ticket"
 
@@ -776,6 +808,22 @@ class ReturnTicket(OfficeAction):
         systems = cast(Mapping[str, Any], section(ctx.view, "ticket").get("systems") or {})
         return system(ctx.params, systems)
 
+    def _assignee(self, ctx: ActionContext, found: EntityView) -> str | Rejection | None:
+        """Para quem volta o pedido de um projeto: um dev da função dele, ou ninguém escolhido."""
+        dev = ctx.params.get("assignee")
+        if dev in (None, ""):
+            return None
+        if found.attributes.get("projeto") is None:
+            return Rejection("invalid_params", "assignee é só do pedido de um projeto")
+        if dev not in devs(ctx.view):
+            return Rejection("invalid_params", f"assignee é um dev do elenco: {devs(ctx.view)}")
+        function, mine = found.attributes.get("funcao"), functions_of(ctx.view, str(dev))
+        if function is not None and mine is not None and str(function) not in mine:
+            return Rejection(
+                "invalid_params", f"{the(ctx.view, str(dev))} não tem a função {function}"
+            )
+        return str(dev)
+
     def check(self, ctx: ActionContext) -> Rejection | None:
         board = _at_board(ctx)
         if isinstance(board, Rejection):
@@ -783,9 +831,15 @@ class ReturnTicket(OfficeAction):
         found = _delivered(ctx)
         if isinstance(found, Rejection):
             return found
+        mine = mind_only_projects(ctx, found)
+        if mine is not None:
+            return mine
         comment = self._comment(ctx)
         if isinstance(comment, Rejection):
             return comment
+        assignee = self._assignee(ctx, found)
+        if isinstance(assignee, Rejection):
+            return assignee
         a = found.attributes
         if a.get("projeto") is not None and a.get("funcao") == PLAN_FUNCTION:
             state = next(
@@ -806,29 +860,48 @@ class ReturnTicket(OfficeAction):
         assert not isinstance(found, Rejection)
         assert not isinstance(comment, Rejection)
         assert not isinstance(picked, Rejection)
-        harness, model = picked
-        visible: dict[str, Any] = {
-            "estado": TODO,
-            "dono": None,
-            "trabalho": 0,
-            "comentario": comment,
-            **SESSION_CLEARED,
-        }
-        if found.attributes.get("projeto") is not None:
-            # O gerente olhou: as travas e a conta das voltas sozinhas recomeçam, e outro dev da
-            # função pode pegar (o M35).
-            visible.update({**GATES_CLEARED, "voltas": 0, "para": None})
-        returned: dict[str, Any] = {
-            "ticket_id": found.entity_id,
-            "number": int(cast(int, found.attributes["numero"])),
-            "by": ctx.avatar_id,
-            "comment": comment,
-        }
-        if harness is not None:
-            visible.update({"maos": harness, "modelo": model})
-            returned.update({"harness": harness, "model": model})
-        ops.set_attributes(found.entity_id, visible=visible)
-        ops.emit("campsverso.office.ticket.returned.v2", returned)
+        assignee = self._assignee(ctx, found)
+        assert not isinstance(assignee, Rejection)
+        give_back(ctx.view, found, comment, ctx.avatar_id, ops, assignee=assignee, picked=picked)
+
+
+def give_back(
+    view: WorldView,
+    found: EntityView,
+    comment: str,
+    by: str,
+    ops: WorldOps,
+    *,
+    assignee: str | None = None,
+    picked: tuple[str | None, str | None] = (None, None),
+) -> None:
+    """Devolve a entrega com o comentário: pelo gerente, no quadro, ou pelo proprietário, na
+    resposta a uma pergunta do gerente (`owner.py`)."""
+    harness, model = picked
+    visible: dict[str, Any] = {
+        "estado": TODO,
+        "dono": None,
+        "trabalho": 0,
+        "comentario": comment,
+        **SESSION_CLEARED,
+    }
+    returned: dict[str, Any] = {
+        "ticket_id": found.entity_id,
+        "number": int(cast(int, found.attributes["numero"])),
+        "by": by,
+        "comment": comment,
+    }
+    if found.attributes.get("projeto") is not None:
+        # O gerente olhou: as travas e a conta das voltas sozinhas recomeçam. Sem um dev
+        # escolhido, outro da função pode pegar (o M35).
+        visible.update({**GATES_CLEARED, "voltas": 0, "para": assignee})
+        if assignee is not None:
+            returned["assignee"] = assignee
+    if harness is not None:
+        visible.update({"maos": harness, "modelo": model})
+        returned.update({"harness": harness, "model": model})
+    ops.set_attributes(found.entity_id, visible=visible)
+    ops.emit("campsverso.office.ticket.returned.v2", returned)
 
 
 def pause_project(view: WorldView, found: EntityView, ops: WorldOps) -> None:

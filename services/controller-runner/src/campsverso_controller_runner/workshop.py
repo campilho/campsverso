@@ -304,6 +304,8 @@ class WorkshopSession:
             "files": list(summary.files),
             "added": summary.added,
             "removed": summary.removed,
+            # O resumo do dev, para o gerente de mente ler com o diff (o M35).
+            "summary": str(proposal.get("intent") or ""),
         }
         self._deliveries.put(ref.removesuffix(".patch") + ".json", json.dumps(about).encode())
         params = dict(cast(Mapping[str, Any], proposal.get("params") or {}))

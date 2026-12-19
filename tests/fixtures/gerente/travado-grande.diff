@@ -1,0 +1,42 @@
+diff --git a/ferramentas/agenda.py b/ferramentas/agenda.py
+new file mode 100644
+index 0000000..c6584ad
+--- /dev/null
++++ b/ferramentas/agenda.py
+@@ -0,0 +1,22 @@
++"""A agenda da semana: lê os feriados e monta o aviso."""
++
++from collections.abc import Mapping
++from datetime import date, timedelta
++from pathlib import Path
++
++import yaml
++
++
++def ler_feriados(caminho: Path) -> dict[date, str]:
++    return dict(yaml.safe_load(caminho.read_text(encoding="utf-8")) or {})
++
++
++def semana_que_vem(hoje: date, feriados: Mapping[date, str]) -> list[str]:
++    segunda = hoje + timedelta(days=7 - hoje.weekday())
++    dias = [segunda + timedelta(days=n) for n in range(5)]
++    return [f"{d:%d/%m}: {feriados[d]}" for d in dias if d in feriados]
++
++
++def juntar(avisos: list[str], gastos: Mapping[str, float]) -> str:
++    total = sum(gastos.values())
++    return "; ".join([*avisos, f"gasto da semana: {total}"])
+diff --git a/tests/test_agenda.py b/tests/test_agenda.py
+new file mode 100644
+index 0000000..13769a3
+--- /dev/null
++++ b/tests/test_agenda.py
+@@ -0,0 +1,8 @@
++from datetime import date
++
++from ferramentas.agenda import semana_que_vem
++
++
++def test_o_feriado_da_semana_que_vem_entra() -> None:
++    feriados = {date(2026, 12, 25): "Natal"}
++    assert semana_que_vem(date(2026, 12, 18), feriados) == ["25/12: Natal"]

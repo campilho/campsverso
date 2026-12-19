@@ -787,6 +787,7 @@ source = { editable = "tools/contracts" }
 dependencies = [
     { name = "campsverso-adapters" },
     { name = "campsverso-codehost" },
+    { name = "campsverso-controller-runner" },
     { name = "campsverso-world-view" },
     { name = "datamodel-code-generator" },
     { name = "jsonschema" },
@@ -799,6 +800,7 @@ dependencies = [
 requires-dist = [
     { name = "campsverso-adapters", editable = "libs/adapters" },
     { name = "campsverso-codehost", editable = "services/codehost" },
+    { name = "campsverso-controller-runner", editable = "services/controller-runner" },
     { name = "campsverso-world-view", editable = "libs/world-view" },
     { name = "datamodel-code-generator", specifier = ">=0.108" },
     { name = "jsonschema", specifier = ">=4.25" },

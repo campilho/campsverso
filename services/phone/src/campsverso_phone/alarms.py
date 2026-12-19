@@ -84,8 +84,8 @@ def budget_alarms(pulse: Mapping[str, Any], *, hold: bool = False) -> list[Alarm
             spent, limit = _project(pulse, item)
             text = (
                 f"Bateu o teto do projeto {project_name(item)}: {usd(spent)} de {usd(limit)}. As"
-                " sessões dele param, e o resto do escritório segue. Para seguir, suba o teto do"
-                " projeto na tela do operador e solte o pedido estacionado no quadro."
+                " sessões dele param, e o resto do escritório segue. Para seguir, mande o teto novo"
+                " em dólares, como /teto 40; o pedido parado volta quando o gerente o soltar."
             )
             alarms.append(Alarm(f"teto:{item}:{limit}", text))
         else:
@@ -123,7 +123,8 @@ def _near(item: str, pulse: Mapping[str, Any], limits: Mapping[str, Any]) -> Ala
         spent, limit = _project(pulse, item)
         text = (
             f"O projeto {project_name(item)} chegou a {usd(spent)} de {usd(limit)} (80%). Aos 100%,"
-            " as sessões dele param. Para subir o teto do projeto, use a tela do operador."
+            " as sessões dele param. Para subir o teto do projeto, mande /teto 40, com o valor"
+            " em dólares."
         )
         return Alarm(f"quase:{item}:{limit}", text)
     limit = float(limits.get("usd_per_ticket") or 0)

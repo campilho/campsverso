@@ -44,6 +44,7 @@ from campsverso_office_sim.actions import (
     HAND_CANCELLED,
     HAND_OPEN_STATE,
     PARKED,
+    PROJECT_PAUSED,
     TODO,
     OfficeAction,
     _at_board,  # pyright: ignore[reportPrivateUsage]
@@ -341,6 +342,14 @@ def _parked(ctx: ActionContext) -> EntityView | Rejection:
     return found
 
 
+def _by_cap(ctx: ActionContext, found: EntityView) -> bool:
+    """O pedido que o teto do projeto estacionou: o projeto dele está pausado (o M35)."""
+    target = found.attributes.get("projeto")
+    if target is None or found.attributes.get("travado_por") != PARK:
+        return False
+    return ctx.view.entity(str(target)).attributes.get("estado") == PROJECT_PAUSED
+
+
 @dataclass(frozen=True)
 class ReleaseTicket(OfficeAction):
     """O gerente solta um pedido `travado`: ele volta para "a fazer", sem dono, com as contas da
@@ -359,6 +368,10 @@ class ReleaseTicket(OfficeAction):
         found = _parked(ctx)
         if isinstance(found, Rejection):
             return found
+        if ctx.controller is not None and ctx.controller.type == "llm" and not _by_cap(ctx, found):
+            # A mente solta só o que o teto do projeto parou, quando ele tem folga de novo (o M35).
+            number = found.attributes["numero"]
+            return Rejection("not_allowed", f"o pedido {number} quem solta é o proprietário")
         comment = self._comment(ctx)
         return comment if isinstance(comment, Rejection) else None
 

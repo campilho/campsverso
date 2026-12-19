@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/ticket.split.v1",
+  "title": "OfficeTicketSplitV1",
+  "description": "O gerente dividiu um pedido de projeto que já tinha voltado sozinho o máximo de vezes (o M35, ADR-0106): nasceram dois ou três, em fila, com a mesma função e a mesma alçada, e o primeiro foi arquivado. Quem dependia dele passa a esperar o último.",
+  "x-type": "campsverso.office.ticket.split.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ticket_id",
+    "number",
+    "by",
+    "into"
+  ],
+  "properties": {
+    "ticket_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O pedido: a entidade no quadro."
+    },
+    "number": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "O número do pedido, na ordem em que foi escrito."
+    },
+    "by": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "Quem dividiu: o gerente."
+    },
+    "into": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 3,
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "description": "Os números dos pedidos que nasceram, na ordem da fila."
+    }
+  }
+}

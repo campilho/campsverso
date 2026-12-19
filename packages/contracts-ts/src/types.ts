@@ -1348,6 +1348,14 @@ export interface DataFichaMindV1 {
    * A memória do escritório e a revisão da manhã (ADR-0060).
    */
   memory?: boolean;
+  decision?: DataFichaDecisionV1;
+}
+/**
+ * O andar da decisão do gerente (o M35, ADR-0106, decisão 5): o modelo que decide os assuntos de um projeto. Sem o campo, a mente não os decide.
+ */
+export interface DataFichaDecisionV1 {
+  model: string;
+  effort?: string;
 }
 /**
  * As mãos padrão: o sistema que programa os pedidos e o modelo dele (ADR-0093, decisão 18). Sem o modelo, o da mente.
@@ -2932,6 +2940,7 @@ export interface OfficeHandPhonedV1 {
    * O que o dev fará se ninguém responder; sem o campo, ele larga o pedido.
    */
   fallback?: string;
+  about?: Token;
 }
 /**
  * O dev levantou a mão num pedido (ADR-0098, decisão 6): uma pergunta ao gerente, que o dev não pode decidir sozinho, com até quatro opções curtas (os botões) e o que ele fará se ninguém responder. Uma mão aberta por dev, com as cotas por hora e por dia. Enquanto a mão está aberta, o dev não trabalha no pedido. De visibilidade `world`, como o pedido: a resposta chega ao dev pela percepção.
@@ -2966,6 +2975,7 @@ export interface OfficeHandRaisedV1 {
    * O que o dev fará se ninguém responder antes de a mão vencer; sem o campo, ele larga o pedido.
    */
   fallback?: string;
+  about?: Token;
 }
 /**
  * A luz da sala mudou no interruptor: alguém acendeu ou apagou (o gerente, o dev ou o vigia), ou o temporizador do prédio, que acende e apaga em horas marcadas.
@@ -3961,7 +3971,29 @@ export interface OfficeTicketReturnedV2 {
    * O modelo da volta, com o harness, como um par que o kernel confere. Sem o campo, o padrão do harness escolhido, ou o mesmo de antes.
    */
   model?: string;
+  assignee?: EntityId;
   via?: Token;
+}
+/**
+ * O gerente dividiu um pedido de projeto que já tinha voltado sozinho o máximo de vezes (o M35, ADR-0106): nasceram dois ou três, em fila, com a mesma função e a mesma alçada, e o primeiro foi arquivado. Quem dependia dele passa a esperar o último.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeTicketSplitV1".
+ */
+export interface OfficeTicketSplitV1 {
+  ticket_id: EntityId;
+  /**
+   * O número do pedido, na ordem em que foi escrito.
+   */
+  number: number;
+  by: EntityId;
+  /**
+   * Os números dos pedidos que nasceram, na ordem da fila.
+   *
+   * @minItems 2
+   * @maxItems 3
+   */
+  into: [number, number] | [number, number, number];
 }
 /**
  * O detector de trava do kernel disparou num pedido, no fechamento de uma sessão (o M32, ADR-0103, decisão 2). É uma função do cartucho, sem modelo: o pedido ganha a trava, a próxima sessão não abre, e o dev reflete e escolhe uma saída (`office.reflection.chosen.v1`). Sem reflexão sobrando, o kernel estaciona o pedido.

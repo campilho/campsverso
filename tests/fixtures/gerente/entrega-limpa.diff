@@ -1,0 +1,53 @@
+diff --git a/ferramentas/prazo.py b/ferramentas/prazo.py
+new file mode 100644
+index 0000000..292106d
+--- /dev/null
++++ b/ferramentas/prazo.py
+@@ -0,0 +1,14 @@
++"""Conta os dias úteis entre duas datas, para o prazo de um pedido."""
++
++from collections.abc import Collection
++from datetime import date, timedelta
++
++SATURDAY = 5
++
++
++def dias_uteis(inicio: date, fim: date, feriados: Collection[date] = ()) -> int:
++    """Os dias de segunda a sexta entre as duas datas, com as pontas, sem os feriados."""
++    if fim < inicio:
++        raise ValueError(f"o fim ({fim}) vem antes do início ({inicio})")
++    dias = (inicio + timedelta(days=n) for n in range((fim - inicio).days + 1))
++    return sum(1 for dia in dias if dia.weekday() < SATURDAY and dia not in feriados)
+diff --git a/tests/test_prazo.py b/tests/test_prazo.py
+new file mode 100644
+index 0000000..8e0f1d4
+--- /dev/null
++++ b/tests/test_prazo.py
+@@ -0,0 +1,27 @@
++from datetime import date
++
++import pytest
++
++from ferramentas.prazo import dias_uteis
++
++SEGUNDA, SEXTA, SABADO = date(2026, 12, 14), date(2026, 12, 18), date(2026, 12, 19)
++
++
++def test_a_semana_tem_cinco_com_as_pontas() -> None:
++    assert dias_uteis(SEGUNDA, SEXTA) == 5
++    assert dias_uteis(SEGUNDA, SEGUNDA) == 1
++
++
++def test_o_fim_de_semana_nao_conta() -> None:
++    assert dias_uteis(SABADO, date(2026, 12, 20)) == 0
++    assert dias_uteis(SEXTA, date(2026, 12, 21)) == 2
++
++
++def test_o_feriado_de_semana_sai_e_o_de_sabado_nao_muda() -> None:
++    assert dias_uteis(SEGUNDA, SEXTA, {date(2026, 12, 16)}) == 4
++    assert dias_uteis(SEGUNDA, SABADO, {SABADO}) == 5
++
++
++def test_o_fim_antes_do_inicio_e_erro() -> None:
++    with pytest.raises(ValueError, match="antes do início"):
++        dias_uteis(SEXTA, SEGUNDA)

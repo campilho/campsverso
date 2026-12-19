@@ -1,0 +1,52 @@
+diff --git a/ferramentas/teto.py b/ferramentas/teto.py
+new file mode 100644
+index 0000000..abc705d
+--- /dev/null
++++ b/ferramentas/teto.py
+@@ -0,0 +1,18 @@
++"""O estado do gasto de um projeto diante do teto dele."""
++
++from typing import Literal
++
++Estado = Literal["folgado", "perto", "estourado"]
++PERTO = 0.8  # a fração do teto em que o aviso aparece
++
++
++def estado_do_teto(gasto: float, teto: float) -> Estado:
++    """`perto` aos 80% do teto e `estourado` aos 100%."""
++    if teto <= 0:
++        raise ValueError(f"o teto precisa ser positivo, e veio {teto}")
++    fracao = gasto / teto
++    if fracao > 1:
++        return "estourado"
++    if fracao > PERTO:
++        return "perto"
++    return "folgado"
+diff --git a/tests/test_teto.py b/tests/test_teto.py
+new file mode 100644
+index 0000000..675dbcb
+--- /dev/null
++++ b/tests/test_teto.py
+@@ -0,0 +1,22 @@
++import pytest
++
++from ferramentas.teto import estado_do_teto
++
++
++def test_o_gasto_baixo_esta_folgado() -> None:
++    assert estado_do_teto(0, 25) == "folgado"
++    assert estado_do_teto(10, 25) == "folgado"
++
++
++def test_o_gasto_alto_esta_perto() -> None:
++    assert estado_do_teto(22, 25) == "perto"
++
++
++def test_acima_do_teto_estourou() -> None:
++    assert estado_do_teto(26, 25) == "estourado"
++
++
++def test_o_teto_zero_ou_negativo_e_erro() -> None:
++    for teto in (0, -5):
++        with pytest.raises(ValueError, match="positivo"):
++            estado_do_teto(1, teto)

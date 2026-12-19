@@ -1,0 +1,37 @@
+diff --git a/ferramentas/recados.py b/ferramentas/recados.py
+new file mode 100644
+index 0000000..e8713cb
+--- /dev/null
++++ b/ferramentas/recados.py
+@@ -0,0 +1,13 @@
++"""Guarda os recados do escritório."""
++
++from collections.abc import Sequence
++from datetime import datetime, timedelta
++
++VALIDADE = timedelta(days=30)
++Recado = tuple[datetime, str]
++
++
++def guardar(recados: Sequence[Recado], novo: Recado) -> list[Recado]:
++    """Os recados com o novo no fim, sem os que passaram de 30 dias."""
++    agora = novo[0]
++    return [*(r for r in recados if agora - r[0] <= VALIDADE), novo]
+diff --git a/tests/test_recados.py b/tests/test_recados.py
+new file mode 100644
+index 0000000..337cc64
+--- /dev/null
++++ b/tests/test_recados.py
+@@ -0,0 +1,12 @@
++from datetime import UTC, datetime, timedelta
++
++from ferramentas.recados import guardar
++
++HOJE = datetime(2026, 12, 18, 10, 0, tzinfo=UTC)
++
++
++def test_o_recado_velho_sai_e_o_novo_entra() -> None:
++    velho = (HOJE - timedelta(days=31), "antigo")
++    recente = (HOJE - timedelta(days=30), "recente")
++    novo = (HOJE, "novo")
++    assert guardar([velho, recente], novo) == [recente, novo]

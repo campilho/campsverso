@@ -27,8 +27,13 @@ mente) ou deixa o dev seguir (`deixar_seguir`). Decidida a pausa, a mente vai ao
 mesmo que o dev já tenha refletido de novo: o pedido vai para "Travado" quando a sessão fechar. A
 falha do modelo deixa o dev seguir: o kernel estaciona sozinho no máximo de reflexões.
 
-Ela não tem as ações de decidir (aceitar, devolver, arquivar, escrever pedido, convocar): a ficha
-não as dá ao controlador `llm`, e o kernel recusa. Não fala na sala e não lê o recado do usuário: o
+**Os assuntos de um projeto** (o M35, ADR-0106): sem mão aberta e sem laço, a mesa da decisão
+(`manager_desk.py`) olha o que espera o gerente num projeto, com um modelo mais forte. Sem o
+`decision` na ficha ou no mundo, ela não existe, e o projeto espera o proprietário na tela.
+
+Ela não arquiva, não escreve pedidos, não abre projetos nem aprova planos: a ficha não dá essas
+ações ao controlador `llm`, e o kernel recusa. No pedido solto, também não aceita nem devolve. Não
+fala na sala e não lê o recado do usuário: o
 recado é `observer`, e nenhuma mente o vê (o princípio 5).
 """
 
@@ -37,6 +42,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any, cast
 
 from campsverso_controller_runner import instructions
+from campsverso_controller_runner.manager_desk import ProjectDesk
 from campsverso_controller_runner.runner import Controller
 from campsverso_mind import Mind
 from campsverso_ports import Effort, ModelCallError, ModelPort, ModelRequest, Telemetry
@@ -244,6 +250,7 @@ class ManagerMind:
         model: str,
         effort: Effort | None = "low",
         max_tokens: int = 1024,
+        desk: ProjectDesk | None = None,
         telemetry: Telemetry | None = None,
     ) -> None:
         if not mind.switchboard:
@@ -258,7 +265,9 @@ class ManagerMind:
         self._telemetry = telemetry
         self._system = f"{mind.card.strip()}\n\n{mind.switchboard_session.strip()}"
         # As instruções como o modelo as recebe, para a ficha da tela (o M34, ADR-0105).
-        self._events = [instructions.published(avatar_id, (("mesa", self._system),))]
+        self._desk = desk
+        shown = [("mesa", self._system), *([] if desk is None else [("decisão", desk.system)])]
+        self._events = [instructions.published(avatar_id, shown)]
         self._tools = [dict(t) for t in mind.switchboard]
         self._view: dict[str, Any] | None = None
         self._considered: set[str] = set()  # as mãos que o modelo já olhou: uma vez por mão
@@ -279,6 +288,7 @@ class ManagerMind:
         self._exceeded: set[str] = set()
         self._stopped = False
         self._guard_at: float | None = None
+        self._money: Mapping[str, Any] = {}  # o gasto e o teto de cada projeto aberto, da guarda
 
     @property
     def controller_id(self) -> str:
@@ -305,6 +315,7 @@ class ManagerMind:
         self._guard_at = time.monotonic()
         self._exceeded = {str(x) for x in cast(Sequence[Any], message.get("exceeded") or ())}
         self._stopped = bool(message.get("stopped"))
+        self._money = cast(Mapping[str, Any], message.get("projects") or {})
         self._update_off()
 
     def _update_off(self) -> None:
@@ -338,8 +349,11 @@ class ManagerMind:
         if self.off:
             return dict(self._script.decide(_without_call(view, self._avatar)))
         if not waiting:
-            pause = await self._loop(view)
-            return dict(self._script.decide(view)) if pause is None else pause
+            rejected = decision.get("reason") == "action_rejected"
+            mine = await self._loop(view)
+            if mine is None and self._desk is not None:
+                mine = await self._desk.step(view, rejected=rejected, money=self._money)
+            return dict(self._script.decide(view)) if mine is None else mine
         hand = waiting[0]
         hand_id = str(hand["entity_id"])
         if hand_id in self._answers:  # a resposta decidida não subiu: de novo, ou a ligação

@@ -1607,6 +1607,26 @@
             "memory": {
               "type": "boolean",
               "description": "A memória do escritório e a revisão da manhã (ADR-0060)."
+            },
+            "decision": {
+              "title": "DataFichaDecisionV1",
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "model"
+              ],
+              "description": "O andar da decisão do gerente (o M35, ADR-0106, decisão 5): o modelo que decide os assuntos de um projeto. Sem o campo, a mente não os decide.",
+              "properties": {
+                "model": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "effort": {
+                  "type": "string",
+                  "pattern": "^[a-z]{1,16}$"
+                }
+              }
             }
           }
         },
@@ -3712,6 +3732,10 @@
           "minLength": 1,
           "maxLength": 1000,
           "description": "O que o dev fará se ninguém responder; sem o campo, ele larga o pedido."
+        },
+        "about": {
+          "$ref": "#/$defs/Token",
+          "description": "Só na pergunta do gerente ao proprietário (o M35, ADR-0106): o assunto, `plano`, `entrega` ou `travado`. As opções são do kernel, e só uma pessoa a responde. Sem o campo, a mão é de um dev."
         }
       }
     },
@@ -3773,6 +3797,10 @@
           "minLength": 1,
           "maxLength": 1000,
           "description": "O que o dev fará se ninguém responder antes de a mão vencer; sem o campo, ele larga o pedido."
+        },
+        "about": {
+          "$ref": "#/$defs/Token",
+          "description": "Só na pergunta do gerente ao proprietário (o M35, ADR-0106): o assunto, `plano`, `entrega` ou `travado`. As opções são do kernel, e só uma pessoa a responde. Sem o campo, a mão é de um dev."
         }
       }
     },
@@ -3885,7 +3913,7 @@
         },
         "command": {
           "$ref": "#/$defs/Token",
-          "description": "O comando, sem a barra: `estado`, `parar`, `religar`, `quieto`, `abrir`, `fechar`, `resumo` ou `ajuda`."
+          "description": "O comando, sem a barra: `estado`, `parar`, `religar`, `quieto`, `abrir`, `fechar`, `pausar`, `teto`, `resumo` ou `ajuda`."
         },
         "hand_id": {
           "$ref": "#/$defs/EntityId",
@@ -5242,9 +5270,50 @@
           "maxLength": 128,
           "description": "O modelo da volta, com o harness, como um par que o kernel confere. Sem o campo, o padrão do harness escolhido, ou o mesmo de antes."
         },
+        "assignee": {
+          "$ref": "#/$defs/EntityId",
+          "description": "Para quem volta o pedido de um projeto, escolhido pelo gerente (o M35, ADR-0106). Sem o campo, quem for da função o pega."
+        },
         "via": {
           "$ref": "#/$defs/Token",
           "description": "Por onde a entrega de um projeto voltou sozinha ao dev (o M35, ADR-0106): `revisor` (um achado grave), `conflito`, `constituicao` ou `plano`. Sem o campo, o gerente a devolveu."
+        }
+      }
+    },
+    "OfficeTicketSplitV1": {
+      "title": "OfficeTicketSplitV1",
+      "description": "O gerente dividiu um pedido de projeto que já tinha voltado sozinho o máximo de vezes (o M35, ADR-0106): nasceram dois ou três, em fila, com a mesma função e a mesma alçada, e o primeiro foi arquivado. Quem dependia dele passa a esperar o último.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ticket_id",
+        "number",
+        "by",
+        "into"
+      ],
+      "properties": {
+        "ticket_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O pedido: a entidade no quadro."
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número do pedido, na ordem em que foi escrito."
+        },
+        "by": {
+          "$ref": "#/$defs/EntityId",
+          "description": "Quem dividiu: o gerente."
+        },
+        "into": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 3,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "Os números dos pedidos que nasceram, na ordem da fila."
         }
       }
     },

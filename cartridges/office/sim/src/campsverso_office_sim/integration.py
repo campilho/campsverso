@@ -80,7 +80,11 @@ class ReviewReport:
         if found.attributes.get("pr_topo") != head:
             return Rejection("stale_head", f"o PR #{pr} já tem outro commit no topo")
         grave = int(data["grave"])
-        visible: dict[str, Any] = {"revisao_topo": head, "revisao_graves": grave}
+        visible: dict[str, Any] = {
+            "revisao_topo": head,
+            "revisao_graves": grave,
+            "revisao_texto": str(data["comment"]) if int(data["findings"]) else None,
+        }
         event: dict[str, Any] = {
             "ticket_id": found.entity_id,
             "number": number,

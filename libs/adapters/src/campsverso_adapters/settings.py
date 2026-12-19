@@ -222,6 +222,11 @@ class MindSettings:
     # harness, em dólares, e o relógio, em minutos; None é o padrão da porta (US$ 4 e 45 minutos).
     hands_usd: float | None = None
     hands_minutes: int | None = None
+    # O andar da decisão do gerente (o M35, ADR-0106, decisão 5), da ficha ou do mundo: sem o
+    # modelo, a mente não decide os assuntos de um projeto, e eles esperam o proprietário na tela.
+    decision_model: str | None = None
+    decision_effort: Effort | None = "high"
+    decision_max_tokens: int = 16384
 
 
 @dataclass(frozen=True, slots=True)
@@ -484,6 +489,8 @@ def with_ficha(raw: Mapping[str, Any], ficha: DataFichaV1 | None) -> dict[str, A
             memory = dict(cast(Mapping[str, Any], raw.get("memory") or {}))
             memory.setdefault("enabled", ficha.mind.memory)
             merged["memory"] = memory
+        if ficha.mind.decision is not None and "decision" not in raw:
+            merged["decision"] = ficha.mind.decision.model_dump(exclude_none=True)
     session = None if ficha.limits is None else ficha.limits.session
     if session is not None:  # os tetos da sessão das mãos (o M34): o mundo troca por cima
         for key, value in (
@@ -514,6 +521,10 @@ def _mind(avatar: str, raw: Mapping[str, Any], base: Path) -> MindSettings:
     reflection_effort = cast(Effort | None, reflection.get("effort", "medium"))
     if reflection_effort is not None and reflection_effort not in EFFORTS:
         raise ValueError(f"minds.{avatar}.reflection.effort inválido: {reflection_effort!r}")
+    decision = cast(Mapping[str, Any], raw.get("decision") or {})
+    decision_effort = cast(Effort | None, decision.get("effort", "high"))
+    if decision_effort is not None and decision_effort not in EFFORTS:
+        raise ValueError(f"minds.{avatar}.decision.effort inválido: {decision_effort!r}")
     if not raw.get("model"):
         raise ValueError(f"minds.{avatar}: sem o modelo, no mundo ou na ficha")
     hands = str(raw.get("hands", "api"))
@@ -548,6 +559,9 @@ def _mind(avatar: str, raw: Mapping[str, Any], base: Path) -> MindSettings:
         hands_turns=turns,
         hands_usd=None if usd is None else float(usd),
         hands_minutes=minutes,
+        decision_model=cast(str | None, decision.get("model")),
+        decision_effort=decision_effort,
+        decision_max_tokens=int(decision.get("max_tokens", 16384)),
     )
 
 

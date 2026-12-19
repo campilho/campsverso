@@ -1,0 +1,63 @@
+# O andar da decisão do gerente (o M35, ADR-0106, decisão 5): as ferramentas, no formato da Messages
+# API. A mente é chamada com um assunto de um projeto: uma entrega que espera o aceite, um pedido que
+# já voltou sozinho o máximo de vezes ou um plano pronto. As cinco vão em toda chamada, para o começo
+# do pedido ser o mesmo (o cache); o assunto diz quais servem.
+tools:
+  - name: aceitar
+    description: >-
+      Aceita a entrega: ela entra no ramo do projeto. Só para uma entrega que cumpre o aceite inteiro
+      do pedido, conferido no diff, linha por linha do aceite.
+    input_schema:
+      type: object
+      properties:
+        motivo: { type: string, maxLength: 300, description: "Em uma ou duas frases, onde no diff está cada parte do aceite." }
+      required: [motivo]
+  - name: devolver
+    description: >-
+      Devolve a entrega ao quadro com o que falta, para uma entrega que não cumpre o aceite ou tem um
+      defeito, ou para dar um pedido travado a outro dev.
+    input_schema:
+      type: object
+      properties:
+        comentario: { type: string, maxLength: 900, description: "O que falta ou está errado, com o arquivo e o comportamento esperado: é só isto que o dev lê." }
+        dev: { type: string, description: "O id do dev que deve pegar, da lista da equipe. Sem o campo, qualquer um da função." }
+      required: [comentario]
+  - name: dividir
+    description: >-
+      Divide um pedido travado em dois ou três, feitos em fila, e arquiva o original. As partes somadas
+      são o pedido de antes: nada a mais. Só para um pedido travado.
+    input_schema:
+      type: object
+      properties:
+        partes:
+          type: array
+          minItems: 2
+          maxItems: 3
+          items:
+            type: object
+            properties:
+              titulo: { type: string, maxLength: 80 }
+              descricao: { type: string, maxLength: 1000, description: "O que fazer, completo: o dev não lê o pedido original." }
+              aceite: { type: string, maxLength: 500, description: "Como saber que esta parte está pronta." }
+              tamanho: { type: string, enum: [P, M, G] }
+            required: [titulo, descricao, aceite, tamanho]
+      required: [partes]
+  - name: perguntar
+    description: >-
+      Leva o assunto ao telefone do proprietário, quando a decisão é dele. A mensagem já vai com os
+      botões: numa entrega, aceitar; num pedido travado, dar a outro dev ou arquivar. Fora deles, ele
+      responde escrevendo, e as palavras dele voltam ao dev com a sua pergunta. Escreva o que
+      aconteceu e o que precisa ser decidido, sem numerar opções, e termine dizendo o que ele pode
+      escrever.
+    input_schema:
+      type: object
+      properties:
+        pergunta: { type: string, maxLength: 850, description: "Texto curto, para ler no celular, sem código." }
+      required: [pergunta]
+  - name: levar_plano
+    description: Leva o plano do projeto ao telefone do proprietário, com o seu resumo. Só para um plano.
+    input_schema:
+      type: object
+      properties:
+        resumo: { type: string, maxLength: 850, description: "O que o plano entrega, em quantos pedidos, o que ele deixa de fora do requisito ou acrescenta, e o risco maior." }
+      required: [resumo]

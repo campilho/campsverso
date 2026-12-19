@@ -40,7 +40,7 @@ from campsverso_office_sim.actions import (
     siblings,
     ticket,
 )
-from campsverso_office_sim.hands import PhoneAnswer, PhoneNote
+from campsverso_office_sim.hands import PhoneNote
 from campsverso_office_sim.integration import INTEGRATION_COMMANDS, integrated
 from campsverso_office_sim.visits import VisitClose, VisitOpen
 
@@ -191,7 +191,6 @@ class PullRequestReport:
 COMMANDS = (
     PullRequestReport(),
     *INTEGRATION_COMMANDS,  # a integração no ramo do projeto (o M35)
-    PhoneAnswer(),
     PhoneNote(),
     VisitOpen(),
     VisitClose(),

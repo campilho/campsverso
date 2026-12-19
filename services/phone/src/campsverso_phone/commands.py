@@ -6,6 +6,7 @@ uma barra. Função pura do texto: quem age é a central.
 - `/quieto [horas]`: as mãos esperam (2 horas, se não diz; até 24); `/quieto 0` acaba;
 - `/abrir [nomes]` e `/fechar`: a visita fora do expediente, no kernel;
 - `/pausar <nome>`: a pausa do pedido que o dev está fazendo (o M32, ADR-0103), no kernel;
+- `/teto <dólares>`: o teto novo do projeto aberto (o M35, ADR-0106), na guarda; até 100 pela linha;
 - `/resumo`: o resumo de hoje até agora, pelo robô `resumo` (o mesmo das 18:00);
 - `/ajuda`, e qualquer outro comando: a lista.
 
@@ -23,10 +24,22 @@ from dataclasses import dataclass
 
 QUIET_HOURS = 2.0  # o `/quieto` sem número
 QUIET_MAX = 24.0
+CAP_MAX = 100.0  # o maior teto de projeto que a linha aceita: um zero a mais não passa
 _COMMAND = re.compile(r"^/(?P<name>[A-Za-z]+)(?:@\w+)?(?:\s+(?P<rest>.*))?$", re.DOTALL)
 _ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 _ALIASES = {"start": "ajuda", "help": "ajuda", "status": "estado"}
-NAMES = ("estado", "parar", "religar", "quieto", "abrir", "fechar", "pausar", "resumo", "ajuda")
+NAMES = (
+    "estado",
+    "parar",
+    "religar",
+    "quieto",
+    "abrir",
+    "fechar",
+    "pausar",
+    "teto",
+    "resumo",
+    "ajuda",
+)
 
 HELP = (
     "Os comandos do escritório:\n"
@@ -34,6 +47,7 @@ HELP = (
     "/abrir: fora do expediente, chama o gerente e os devs (ou /abrir tiago, livia)\n"
     "/fechar: manda embora quem o /abrir chamou\n"
     "/pausar tiago: a sessão do dev para no próximo passo, e o pedido vai para travado\n"
+    "/teto 40: o teto do projeto aberto passa a 40 dólares (até 100 por aqui)\n"
     "/resumo: o resumo de hoje até agora (nos dias de expediente, ele chega sozinho às 18:00)\n"
     "/parar: desliga as mentes dos devs, e a rotina conduz\n"
     "/religar: religa as mentes e, depois do fusível, a linha\n"
@@ -45,13 +59,14 @@ HELP = (
 
 @dataclass(frozen=True, slots=True)
 class Command:
-    """Um comando lido: o nome, as horas do `/quieto`, os devs do `/abrir` e, no `/ajuda` que veio
-    de um comando mal escrito, o que não deu para entender."""
+    """Um comando lido: o nome, as horas do `/quieto`, os devs do `/abrir`, os dólares do `/teto`
+    e, no `/ajuda` que veio de um comando mal escrito, o que não deu para entender."""
 
     name: str
     hours: float | None = None
     devs: tuple[str, ...] = ()
     problem: str | None = None
+    usd: float | None = None
 
 
 def plain(text: str) -> str:
@@ -77,6 +92,18 @@ def _pause(rest: str, names: Mapping[str, str]) -> Command:
     if found.name != "abrir" or len(found.devs) != 1:
         return Command("ajuda", problem=found.problem or "o /pausar quer o nome de um dev")
     return Command("pausar", devs=found.devs)
+
+
+def _cap(rest: str) -> Command:
+    """Os dólares do `/teto`: um número, com vírgula ou ponto."""
+    clean = re.sub(r"(?i)^(us\$|\$)\s*", "", rest.strip())
+    if not re.fullmatch(r"\d{1,4}([.,]\d{1,2})?", clean):
+        return Command("ajuda", problem="o /teto quer os dólares do projeto, como /teto 40")
+    value = float(clean.replace(",", "."))
+    if not 0 < value <= CAP_MAX:
+        why = f"o /teto vai até {CAP_MAX:.0f} dólares; acima disso, use a tela do operador"
+        return Command("ajuda", problem=why)
+    return Command("teto", usd=value)
 
 
 def _devs(rest: str, names: Mapping[str, str]) -> Command:
@@ -111,6 +138,8 @@ def parse(text: str, names: Mapping[str, str] | None = None) -> Command | None:
         return _devs(rest, names or {})
     if name == "pausar":
         return _pause(rest, names or {})
+    if name == "teto":
+        return _cap(rest)
     if name not in NAMES:
         return Command("ajuda", problem=f"não conheço o /{name[:30]}")
     return Command(name)

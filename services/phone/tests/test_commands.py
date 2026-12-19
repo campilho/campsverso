@@ -52,3 +52,17 @@ def test_o_pausar_quer_um_dev_so() -> None:
     two = parse("/pausar tiago livia", NAMES)
     assert two == Command("ajuda", problem="o /pausar quer o nome de um dev")
     assert parse("/pausar a/b", NAMES) == Command("ajuda", problem="não conheço 'a/b'")
+
+
+def test_o_teto_quer_os_dolares_do_projeto() -> None:
+    assert parse("/teto 40") == Command("teto", usd=40.0)
+    assert parse("/teto US$ 32,50") == Command("teto", usd=32.5)
+    for bad in ("/teto", "/teto muito", "/teto -5", "/teto 1e2", "/teto 40 50"):
+        found = parse(bad)
+        assert found is not None
+        assert found.problem == "o /teto quer os dólares do projeto, como /teto 40"
+    for far in ("/teto 400", "/teto 0"):
+        found = parse(far)
+        assert found is not None
+        assert found.problem is not None
+        assert "até 100 dólares" in found.problem

@@ -1092,6 +1092,18 @@ class CmdWorldVersionRecordV1(BaseModel):
     """
 
 
+class DataFichaDecisionV1(BaseModel):
+    """
+    O andar da decisão do gerente (o M35, ADR-0106, decisão 5): o modelo que decide os assuntos de um projeto. Sem o campo, a mente não os decide.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    model: Annotated[str, Field(max_length=100, min_length=1)]
+    effort: Annotated[str | None, Field(pattern="^[a-z]{1,16}$")] = None
+
+
 class DataFichaMindV1(BaseModel):
     """
     A mente padrão: o modelo da conversa e das decisões. O mundo pode trocar.
@@ -1108,6 +1120,10 @@ class DataFichaMindV1(BaseModel):
     memory: bool | None = None
     """
     A memória do escritório e a revisão da manhã (ADR-0060).
+    """
+    decision: Annotated[DataFichaDecisionV1 | None, Field(title="DataFichaDecisionV1")] = None
+    """
+    O andar da decisão do gerente (o M35, ADR-0106, decisão 5): o modelo que decide os assuntos de um projeto. Sem o campo, a mente não os decide.
     """
 
 
@@ -2910,6 +2926,12 @@ class OfficeHandPhonedV1(BaseModel):
     """
     O que o dev fará se ninguém responder; sem o campo, ele larga o pedido.
     """
+    about: Annotated[
+        str | None, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")
+    ] = None
+    """
+    Só na pergunta do gerente ao proprietário (o M35, ADR-0106): o assunto, `plano`, `entrega` ou `travado`. As opções são do kernel, e só uma pessoa a responde. Sem o campo, a mão é de um dev.
+    """
 
 
 class OfficeHandRaisedV1(BaseModel):
@@ -2957,6 +2979,12 @@ class OfficeHandRaisedV1(BaseModel):
     fallback: Annotated[str | None, Field(max_length=1000, min_length=1)] = None
     """
     O que o dev fará se ninguém responder antes de a mão vencer; sem o campo, ele larga o pedido.
+    """
+    about: Annotated[
+        str | None, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")
+    ] = None
+    """
+    Só na pergunta do gerente ao proprietário (o M35, ADR-0106): o assunto, `plano`, `entrega` ou `travado`. As opções são do kernel, e só uma pessoa a responde. Sem o campo, a mão é de um dev.
     """
 
 
@@ -3059,7 +3087,7 @@ class OfficePhoneReceivedV1(BaseModel):
         str | None, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")
     ] = None
     """
-    O comando, sem a barra: `estado`, `parar`, `religar`, `quieto`, `abrir`, `fechar`, `resumo` ou `ajuda`.
+    O comando, sem a barra: `estado`, `parar`, `religar`, `quieto`, `abrir`, `fechar`, `pausar`, `teto`, `resumo` ou `ajuda`.
     """
     hand_id: Annotated[
         str | None,
@@ -4202,11 +4230,50 @@ class OfficeTicketReturnedV2(BaseModel):
     """
     O modelo da volta, com o harness, como um par que o kernel confere. Sem o campo, o padrão do harness escolhido, ou o mesmo de antes.
     """
+    assignee: Annotated[
+        str | None,
+        Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId"),
+    ] = None
+    """
+    Para quem volta o pedido de um projeto, escolhido pelo gerente (o M35, ADR-0106). Sem o campo, quem for da função o pega.
+    """
     via: Annotated[str | None, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")] = (
         None
     )
     """
     Por onde a entrega de um projeto voltou sozinha ao dev (o M35, ADR-0106): `revisor` (um achado grave), `conflito`, `constituicao` ou `plano`. Sem o campo, o gerente a devolveu.
+    """
+
+
+class IntoItem(RootModel[int]):
+    root: Annotated[int, Field(ge=1)]
+
+
+class OfficeTicketSplitV1(BaseModel):
+    """
+    O gerente dividiu um pedido de projeto que já tinha voltado sozinho o máximo de vezes (o M35, ADR-0106): nasceram dois ou três, em fila, com a mesma função e a mesma alçada, e o primeiro foi arquivado. Quem dependia dele passa a esperar o último.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    ticket_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O pedido: a entidade no quadro.
+    """
+    number: Annotated[int, Field(ge=1)]
+    """
+    O número do pedido, na ordem em que foi escrito.
+    """
+    by: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
+    """
+    Quem dividiu: o gerente.
+    """
+    into: Annotated[list[IntoItem], Field(max_length=3, min_length=2)]
+    """
+    Os números dos pedidos que nasceram, na ordem da fila.
     """
 
 

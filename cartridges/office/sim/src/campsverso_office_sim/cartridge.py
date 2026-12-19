@@ -21,6 +21,7 @@ from campsverso_office_sim.actions import ALL_ACTIONS
 from campsverso_office_sim.calls import CALL_ACTIONS, CALL_SYSTEM
 from campsverso_office_sim.commands import COMMANDS
 from campsverso_office_sim.hands import HAND_ACTIONS, HAND_SYSTEM
+from campsverso_office_sim.owner import OWNER_ACTIONS, OWNER_COMMANDS, OWNER_SYSTEM
 from campsverso_office_sim.projects import PROJECT_ACTIONS, PROJECT_COMMANDS
 from campsverso_office_sim.sessions import SESSION_ACTIONS
 from campsverso_office_sim.stuck import STUCK_ACTIONS, STUCK_COMMANDS
@@ -152,16 +153,18 @@ class OfficeCartridge:
             *SESSION_ACTIONS,
             *STUCK_ACTIONS,
             *PROJECT_ACTIONS,
+            *OWNER_ACTIONS,  # a alçada do gerente (o M35)
         ):
             if data["actions"][action.name].get("interrupt") not in INTERRUPTS:  # ADR-0052
                 raise ValueError(f"office.yaml: {action.name} precisa de interrupt em {INTERRUPTS}")
             world.add_action(action)
-        for system in (*build_systems(data), HAND_SYSTEM, CALL_SYSTEM):
+        for system in (*build_systems(data), HAND_SYSTEM, CALL_SYSTEM, OWNER_SYSTEM):
             world.add_system(system)
         for command in (
             *COMMANDS,
             *STUCK_COMMANDS,
             *PROJECT_COMMANDS,  # o plano do projeto (o M35)
+            *OWNER_COMMANDS,  # a resposta que vem do telefone
         ):  # o que vem de fora: o PR do dev (ADR-0083, ADR-0084)
             world.add_command(command)
         for label in labels(data):

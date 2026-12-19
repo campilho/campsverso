@@ -26,7 +26,7 @@ gerente o que não é dele decidir, e espera no pedido, sem trabalhar nele, até
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any, Protocol, cast
 
 from campsverso_cartridge_api import (
     ActionContext,
@@ -241,6 +241,23 @@ class RaiseHand(OfficeAction):
         ops.emit(RAISED, raised)
 
 
+class Desk(Protocol):
+    """O que a resposta a uma pergunta do gerente faz no quadro (o M35, `owner.py`)."""
+
+    def check(self, view: WorldView, hand: EntityView) -> Rejection | None: ...
+
+    def settle(
+        self,
+        view: WorldView,
+        ops: WorldOps,
+        hand: EntityView,
+        said: str,
+        option: int | None,
+        by: str,
+        channel: str,
+    ) -> None: ...
+
+
 def _hand(view: WorldView, target: object) -> EntityView | Rejection:
     found = next((h for h in view.entities(HAND) if h.entity_id == target), None)
     if found is None:
@@ -322,11 +339,19 @@ class AnswerHand(OfficeAction):
     """O gerente responde uma mão levantada, de qualquer lugar da sala, pela fila do painel."""
 
     name: str = "answer_hand"
+    desk: Desk | None = None
 
     def check(self, ctx: ActionContext) -> Rejection | None:
         hand = _hand(ctx.view, ctx.params.get("target"))
         if isinstance(hand, Rejection):
             return hand
+        if hand.attributes.get("assunto") is not None:
+            # A pergunta do gerente é para o proprietário: só uma pessoa a responde (o M35).
+            if ctx.controller is None or ctx.controller.type != "human":
+                return Rejection("not_allowed", "esta pergunta é do proprietário")
+            settled = None if self.desk is None else self.desk.check(ctx.view, hand)
+            if settled is not None:
+                return settled
         said = _answer(ctx.view, hand, ctx.params)
         return said if isinstance(said, Rejection) else None
 
@@ -336,6 +361,8 @@ class AnswerHand(OfficeAction):
         said = _answer(ctx.view, hand, ctx.params)
         assert not isinstance(said, Rejection)
         answer(ctx.view, ops, hand, said[0], said[1], ctx.avatar_id, "screen", ctx.controller)
+        if self.desk is not None:
+            self.desk.settle(ctx.view, ops, hand, said[0], said[1], ctx.avatar_id, "screen")
 
 
 @dataclass(frozen=True)
@@ -383,15 +410,22 @@ class PhoneAnswer:
     responde é o gerente, que leva a pergunta ao celular do usuário."""
 
     type: str = ANSWER
+    desk: Desk | None = None
 
     def apply(self, ctx: CommandContext, ops: WorldOps) -> Rejection | None:
         hand = _hand(ctx.view, ctx.data.get("hand_id"))
         if isinstance(hand, Rejection):
             return hand
+        settled = None if self.desk is None else self.desk.check(ctx.view, hand)
+        if settled is not None:
+            return settled
         said = _answer(ctx.view, hand, ctx.data)
         if isinstance(said, Rejection):
             return said
-        answer(ctx.view, ops, hand, said[0], said[1], manager(ctx.view), "phone")
+        by = manager(ctx.view)
+        answer(ctx.view, ops, hand, said[0], said[1], by, "phone")
+        if self.desk is not None:
+            self.desk.settle(ctx.view, ops, hand, said[0], said[1], by, "phone")
         return None
 
 
@@ -417,8 +451,8 @@ def expire_hands(ctx: SystemContext, ops: WorldOps) -> None:
     view = ctx.view
     for hand in hands(view):
         attributes = hand.attributes
-        if attributes.get("estado") != OPEN:
-            continue
+        if attributes.get("estado") != OPEN or attributes.get("assunto") is not None:
+            continue  # a pergunta do gerente espera o proprietário, sem vencer (o M35)
         dev = str(attributes["dev"])
         if not view.present(dev) or at_lunch(view):
             continue
@@ -443,5 +477,6 @@ def expire_hands(ctx: SystemContext, ops: WorldOps) -> None:
         )
 
 
-HAND_ACTIONS: Sequence[OfficeAction] = (RaiseHand(), AnswerHand(), PhoneHand())
+# O `answer_hand` e o comando do telefone nascem em `owner.py`, com a mesa do proprietário.
+HAND_ACTIONS: Sequence[OfficeAction] = (RaiseHand(), PhoneHand())
 HAND_SYSTEM = OfficeSystem("hands", "scheduled", 40, (EveryMinutes(1),), expire_hands)
