@@ -404,3 +404,76 @@ def test_o_mundo_retomado_le_as_permissoes_da_definicao_de_agora() -> None:
     after.restore_state(state)
     assert _as(after, "llm", "work") == "not_permitted"
     assert _as(after, "human", "work") == "accepted"
+
+
+@dataclass(frozen=True)
+class Ring:
+    """Uma ação à distância (o M35, ADR-0106): não pede presença."""
+
+    name: str = "ring"
+    remote: bool = True
+
+    def validate(self, ctx: ActionContext) -> Validation:
+        return Accepted(4, "cancel")
+
+    def complete(self, ctx: ActionContext, ops: WorldOps) -> None:
+        ops.create_item("moeda", 1, "box", "ring")
+
+    def interrupted(self, ctx: ActionContext, ops: WorldOps, elapsed_ticks: int) -> None:
+        pass
+
+
+@dataclass(frozen=True)
+class Lab4(Lab3):
+    """A Bia tem uma porta, e às 07:00 alguém a chama de fora."""
+
+    def contribute(self, world: WorldBuilder) -> None:
+        super().contribute(world)
+        world.add_action(Ring())
+
+        def ask(ctx: SystemContext, ops: WorldOps) -> None:
+            ops.call("bia")
+
+        world.add_system(LabSystem("ask", "scheduled", 10, (DailyAt(("07:00",)),), ask))
+
+
+def _lab4(*permissions: str) -> KernelCore:
+    traits = AvatarTraits(permissions={"script": frozenset(permissions)}) if permissions else BIA
+    bia = AvatarDef("bia", HELPER, traits, present=False, enters_at=Position(2, 1))
+    return make_core(Lab4(bia=bia))
+
+
+def test_chamado_de_fora_ele_decide_da_porta_e_so_a_acao_a_distancia_vale() -> None:
+    core = _lab4()
+    facts = _run(core, 61)  # até depois das 07:00
+    asked = [d for d in _only(facts, "avatar.decision_requested") if d["avatar_id"] == "bia"]
+    assert [(d["reason"], d["position"]) for d in asked] == [("woke_up", {"x": 2, "y": 1})]
+    assert not core.world.present("bia")
+    core.submit(_as_bia("work"))
+    (rejected,) = _only(_run(core), "action.rejected")
+    assert rejected["reason"] == "absent"
+    core.submit(_as_bia("ring"))
+    _run(core)
+    action = core.world.avatar_map["bia"].action
+    assert action is not None
+    assert core.next_due_tick() <= action.end_tick  # o relógio que pula não passa do fim dela
+    facts = _run(core, 8)  # 4 ticks, no ritmo da Bia (o dobro do tempo)
+    done = [d for d in _only(facts, "action.completed") if d["avatar_id"] == "bia"]
+    assert len(done) == 1
+    assert core.world.items("box")["moeda"] == 1
+    assert core.world.position_of("bia") is None  # a ação não a pôs no mundo
+
+
+def test_a_acao_a_distancia_passa_pela_ficha() -> None:
+    core = _lab4("work")
+    core.submit(_as_bia("ring"))
+    (rejected,) = _only(_run(core), "action.rejected")
+    assert rejected["reason"] == "not_permitted"
+
+
+def test_so_se_chama_de_fora_quem_tem_uma_porta() -> None:
+    core = make_core()
+    with pytest.raises(WorldRuleError, match="porta"):
+        core.world.call("bia")
+    core.world.call("ana")  # quem está no mundo já decide por conta própria
+    assert core.world.called == set()

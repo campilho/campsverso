@@ -91,6 +91,16 @@ class CommandSpec(Protocol):
 
 
 @runtime_checkable
+class Remote(Protocol):
+    """Uma ação que pode dizer que não pede presença (o M35, ADR-0106, decisão 8): com `remote`, o
+    kernel deixa um avatar fora do mundo propô-la, com a mesma conferência da ficha. Sem ela, quem
+    está fora não propõe nada (`absent`)."""
+
+    @property
+    def remote(self) -> bool: ...
+
+
+@runtime_checkable
 class Rechecked(Protocol):
     """Uma ação que, na conclusão, confere se outro avatar não a desfez no meio (ADR-0072): o
     canteiro que ele colheu antes, a semente que ele plantou no mesmo lugar, o item que ele tirou

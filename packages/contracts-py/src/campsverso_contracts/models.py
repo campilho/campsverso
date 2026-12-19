@@ -1722,6 +1722,9 @@ class AvatarDecisionRequestedV1(BaseModel):
     Valores exatos no momento do pedido.
     """
     position: Position
+    """
+    Onde o avatar está. Quem foi chamado de fora do mundo (`woke_up`, sem ter entrado; ADR-0106) vem com a porta por onde entra, e só pode propor uma ação à distância.
+    """
 
 
 class AvatarEnteredV1(BaseModel):
@@ -3628,7 +3631,7 @@ class OfficeStaffSummonedV1(BaseModel):
     """
     origin: Literal["entrada", "gerente"]
     """
-    Como veio a convocação: o gerente entrou fora do expediente (`entrada`) ou apertou o botão (`gerente`).
+    Como veio a convocação: o gerente entrou fora do expediente (`entrada`) ou o chamou (`gerente`): pelo botão, pelo `/abrir` do telefone ou pela regra do projeto que trabalha fora do expediente (ADR-0106).
     """
     arrives_tick: Annotated[int, Field(ge=0)]
     """

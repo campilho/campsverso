@@ -24,6 +24,7 @@ from campsverso_cartridge_api import (
     Rechecked,
     Record,
     Rejection,
+    Remote,
     SystemContext,
     SystemSpec,
     Validation,
@@ -869,27 +870,39 @@ class KernelCore:
         for avatar_id, avatar in sorted(self.world.avatar_map.items()):
             if not avatar.present:  # fora do mundo: nada a decidir até entrar (ADR-0072)
                 avatar.pending.clear()
+                if avatar_id in self.world.called and avatar.idle:  # chamado de fora (ADR-0106)
+                    self._request_decision(avatar, "woke_up", self._door(avatar_id))
                 continue
             if avatar.pending and avatar.idle:
                 reason = next(r for r in REASON_PRECEDENCE if r in avatar.pending)
                 position = self.world.position_of(avatar_id)
                 assert position is not None
-                self.world.emit_fact(
-                    "campsverso.avatar.decision_requested.v1",
-                    {
-                        "avatar_id": avatar_id,
-                        "reason": reason,
-                        "controller": controller_data(avatar.controller),
-                        "needs": self.world.needs_points(avatar_id),
-                        "position": position_data(position),
-                    },
-                    caused_by=None,
-                    correlation=None,
-                    opens_correlation=True,
-                )
-                # Quem já mandou uma proposta agendada (replay) não deve nada ao relógio.
-                avatar.awaiting = not self._has_scheduled(avatar)
+                self._request_decision(avatar, reason, position)
             avatar.pending.clear()
+        self.world.called.clear()
+
+    def _door(self, avatar_id: str) -> Position:
+        """A porta de quem vem de fora (ADR-0078): o lugar de quem decide sem estar no mundo."""
+        door = self.definition.avatars[avatar_id].enters_at
+        assert door is not None  # `call` confere
+        return door
+
+    def _request_decision(self, avatar: Avatar, reason: str, position: Position) -> None:
+        self.world.emit_fact(
+            "campsverso.avatar.decision_requested.v1",
+            {
+                "avatar_id": avatar.avatar_id,
+                "reason": reason,
+                "controller": controller_data(avatar.controller),
+                "needs": self.world.needs_points(avatar.avatar_id),
+                "position": position_data(position),
+            },
+            caused_by=None,
+            correlation=None,
+            opens_correlation=True,
+        )
+        # Quem já mandou uma proposta agendada (replay) não deve nada ao relógio.
+        avatar.awaiting = not self._has_scheduled(avatar)
 
     # ------------------------------------------------------------- ações
 
@@ -928,8 +941,9 @@ class KernelCore:
 
         if command.get("controllerid") != avatar.controller.id:
             return reject("not_in_control")
-        if not avatar.present:
-            return reject("absent", "o avatar está fora do mundo")  # ADR-0072
+        spec = self.definition.actions.get(name)
+        if not avatar.present and not (isinstance(spec, Remote) and spec.remote):
+            return reject("absent", "o avatar está fora do mundo")  # ADR-0072; ADR-0106
         at_tick = data.get("at_tick")
         if at_tick is not None:
             if avatar.controller.type != "replay" or self.mode != "max":
@@ -1336,10 +1350,10 @@ class KernelCore:
         candidates += candidates_scheduled
         candidates += [tick for tick in world.modifier_expiries() if tick >= now]
         for avatar_id, avatar in world.avatar_map.items():
-            if not avatar.present:  # fora do mundo, nada acontece com ele (ADR-0072)
-                continue
-            if avatar.action is not None:
+            if avatar.action is not None:  # também a ação à distância de quem está fora (ADR-0106)
                 candidates.append(avatar.action.end_tick)
+            if not avatar.present:  # fora do mundo, nada mais acontece com ele (ADR-0072)
+                continue
             if avatar.wake_tick is not None:
                 candidates.append(avatar.wake_tick)
             for threshold in self.definition.thresholds:

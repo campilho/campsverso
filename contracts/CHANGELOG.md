@@ -25,6 +25,7 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
 - **O custo do revisor:** o `llm.call.completed.v1` e o `llm.call.failed.v1` passam a ter também o publicador (`codehost`) como produtor.
 - O `action.rejected.v1` ganha os motivos `pr_pending`, `plan_ticket`, `grave_finding` e `already_accepted`, do aceite de um pedido de projeto.
 - O `action.rejected.v1` ganha o motivo `not_ready` (o pedido de outra função, o que espera outro ser aceito, o de um projeto parado) e o `no_plan` (aprovar antes de o plano chegar); o campo já era um token.
+- **A ação à distância:** o `avatar.decision_requested.v1` pode vir para um avatar fora do mundo, com a porta dele em `position` e o motivo `woke_up`; nenhum campo muda. O `action.rejected.v1` ganha o motivo `not_needed` (a convocação, por quem não é humano, de um dev que nenhum projeto chama).
 
 ### A ficha (ADR-0105)
 

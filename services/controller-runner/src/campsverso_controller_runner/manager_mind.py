@@ -57,6 +57,7 @@ FIELDS = (("titulo", "Título"), ("descricao", "O que fazer"), ("aceite", "Aceit
 RETURNED = ("comentario", "Devolução")
 # Sem o sinal de vida da guarda por este tempo, a mente desliga, como a do dev (ADR-0080).
 GUARD_SILENCE_SECONDS = 15.0
+SUMMONS = "chamar"  # no gerente: os devs que os projetos precisam agora (o M35)
 ANSWER_TRIES = 3  # quantas vezes a mente propõe a mesma resposta antes de ligar
 # As aspas e o ponto em volta do trecho, que a conferência ignora (as curvas simples em código).
 _QUOTES = " \t\n\"'“”\u2018\u2019«»."
@@ -199,6 +200,36 @@ def phone(hand: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def summon(view: Mapping[str, Any], avatar_id: str) -> dict[str, Any] | None:
+    """A convocação que a regra do projeto pede (o M35, ADR-0106): o primeiro dev do atributo
+    `chamar` do gerente, que o kernel escreve, ou nada. Não usa modelo."""
+    me = next((e for e in _entities(view) if e.get("entity_id") == avatar_id), None)
+    names = str(_attrs(me or {}).get(SUMMONS) or "").split()
+    if not names:
+        return None
+    return {
+        "action": "summon",
+        "params": {"target": names[0]},
+        "intent": f"convocar {_name(view, names[0])} para o projeto",
+    }
+
+
+def _without_call(view: Mapping[str, Any], avatar_id: str) -> dict[str, Any]:
+    """A foto sem o chamado do projeto: com a guarda estourada ou o `/parar`, a rotina por script
+    segue com o resto e não convoca ninguém."""
+    entities = [
+        {**e, "attributes": {**_attrs(e), SUMMONS: None}} if e.get("entity_id") == avatar_id else e
+        for e in _entities(view)
+    ]
+    return {**view, "entities": entities}
+
+
+def outside(view: Mapping[str, Any], avatar_id: str) -> bool:
+    """O gerente está fora da sala: só uma ação à distância vale."""
+    me = next((e for e in _entities(view) if e.get("entity_id") == avatar_id), None)
+    return me is not None and me.get("position") is None
+
+
 class ManagerMind:
     controller_type = "llm"
 
@@ -301,8 +332,11 @@ class ManagerMind:
         still = {str(h["entity_id"]) for h in waiting}
         self._answers = {k: v for k, v in self._answers.items() if k in still}
         self._update_off()
+        calling = None if self.off else summon(view, self._avatar)
+        if calling is not None or outside(view, self._avatar):
+            return calling  # de fora da sala, sem ninguém a chamar, não há o que propor
         if self.off:
-            return dict(self._script.decide(view))
+            return dict(self._script.decide(_without_call(view, self._avatar)))
         if not waiting:
             pause = await self._loop(view)
             return dict(self._script.decide(view)) if pause is None else pause

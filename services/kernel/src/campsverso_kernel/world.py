@@ -165,6 +165,8 @@ class World:
             tuple[str, ThresholdDef]
         ] = []  # deste tick, para os sistemas de reação
         self.blocked: frozenset[Position] = frozenset()
+        # Quem foi chamado de fora do mundo neste tick (o M35, ADR-0106): esvazia a cada decisão.
+        self.called: set[str] = set()
         self._context = _Context()
         self.rates = self._unit_rates()
         for avatar in self.definition.avatars.values():  # a ficha dá unidades inteiras? (ADR-0072)
@@ -1095,6 +1097,16 @@ class World:
         if position is not None:
             data["position"] = position_data(position)
         self.emit_fact("campsverso.avatar.left.v1", data)
+
+    def call(self, avatar_id: str) -> None:
+        """WorldOps: chama quem está fora do mundo (o M35, ADR-0106)."""
+        avatar = self.avatar_map.get(avatar_id)
+        if avatar is None:
+            raise WorldRuleError(f"avatar inexistente: {avatar_id}")
+        if not avatar.present and self.definition.avatars[avatar_id].enters_at is None:
+            raise WorldRuleError(f"{avatar_id} não tem uma porta: não dá para chamá-lo de fora")
+        if not avatar.present:
+            self.called.add(avatar_id)
 
     def faint(
         self,

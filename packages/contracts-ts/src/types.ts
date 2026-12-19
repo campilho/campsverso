@@ -3405,7 +3405,7 @@ export interface OfficeStaffSummonedV1 {
   avatar_id: EntityId;
   by: EntityId;
   /**
-   * Como veio a convocação: o gerente entrou fora do expediente (`entrada`) ou apertou o botão (`gerente`).
+   * Como veio a convocação: o gerente entrou fora do expediente (`entrada`) ou o chamou (`gerente`): pelo botão, pelo `/abrir` do telefone ou pela regra do projeto que trabalha fora do expediente (ADR-0106).
    */
   origin: "entrada" | "gerente";
   /**

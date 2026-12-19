@@ -389,3 +389,39 @@ async def test_a_mao_aberta_vem_antes_do_laco() -> None:
     assert proposal is not None
     assert proposal["action"] == "phone_hand"
     assert len(port.requests) == 1
+
+
+def _calling(names: str | None, *, inside: bool) -> dict[str, Any]:
+    """A foto do gerente com o chamado do projeto (o M35), dentro ou fora da sala."""
+    delivery = _delivery()
+    me = delivery["view"]["entities"][0]
+    me["attributes"] = {"papel": "gerente", "chamar": names}
+    if not inside:
+        del me["position"]
+    return delivery
+
+
+async def test_o_chamado_do_projeto_vira_a_convocacao_sem_modelo() -> None:
+    port = Scripted()
+    mind, _ = _mind(port)
+    summon = {
+        "action": "summon",
+        "params": {"target": "kenji"},
+        "intent": "convocar Kenji para o projeto",
+    }
+    assert await mind.decide(_calling("kenji tiago", inside=False)) == summon
+    assert await mind.decide(_calling("kenji", inside=True)) == summon
+    assert await mind.decide(_calling(None, inside=False)) is None  # de fora, nada mais vale
+    assert port.requests == []
+
+
+async def test_com_o_teto_do_dia_ou_o_parar_a_mente_nao_convoca() -> None:
+    port = Scripted()
+    mind, _ = _mind(port)
+    for pulse in ({"exceeded": ["day"]}, {"stopped": True}):
+        mind.on_budget(pulse)
+        assert await mind.decide(_calling("kenji", inside=False)) is None
+        inside = await mind.decide(_calling("kenji", inside=True))
+        assert inside is not None
+        assert inside["action"] != "summon"  # a rotina segue com o resto
+    assert port.requests == []

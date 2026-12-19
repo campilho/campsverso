@@ -121,6 +121,10 @@ class Projection:
         self.decisions: dict[str, dict[str, Any]] = {  # último pedido de decisão por avatar
             k: dict(v) for k, v in raw.get("decisions", {}).items()
         }
+        # A porta de quem foi chamado de fora do mundo (ADR-0106): o lugar de onde ele decide.
+        self.doors: dict[str, dict[str, int]] = {
+            k: dict(v) for k, v in raw.get("doors", {}).items()
+        }
         self.metrics: dict[str, dict[str, Any]] = {  # dia -> id -> valor (ADR-0054)
             k: dict(v) for k, v in raw.get("metrics", {}).items()
         }
@@ -173,6 +177,7 @@ class Projection:
             "workshop": self.workshop,
             "controllers": self.controllers,
             "decisions": self.decisions,
+            "doors": self.doors,
             "metrics": self.metrics,
             "peaks": self.peaks,
         }
@@ -376,8 +381,12 @@ class Projection:
     def _on_avatar_decision_requested(self, data: Mapping[str, Any]) -> None:
         avatar_id = str(data["avatar_id"])
         self.needs[avatar_id] = {k: float(v) for k, v in data["needs"].items()}
-        if avatar_id in self.entities:
-            self.entities[avatar_id]["position"] = _position(data["position"])
+        entity = self.entities.get(avatar_id)
+        if entity is not None and entity.get("position") is None:
+            # Quem está fora do mundo decide da porta (ADR-0106) e continua fora do mapa.
+            self.doors[avatar_id] = _position(data["position"])
+        elif entity is not None:
+            entity["position"] = _position(data["position"])
         self.controllers[avatar_id] = dict(data["controller"])
         self.decisions[avatar_id] = {"reason": data["reason"], "tick": self._event_tick}
 

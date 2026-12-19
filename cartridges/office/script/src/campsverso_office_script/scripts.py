@@ -777,6 +777,9 @@ class ManagerScript:
         return str(self.config["id"])
 
     def decide(self, view: View) -> Proposal:
+        calling = call_next(view)
+        if calling is not None:
+            return calling
         now, here = minute_of(view), position(view)
         here_devs = [
             str(e["entity_id"])
@@ -915,12 +918,27 @@ def phone_next(view: View) -> Proposal | None:
     }
 
 
+def call_next(view: View) -> Proposal | None:
+    """O primeiro dev que a regra do projeto manda convocar (o M35), ou nada."""
+    mine = entity(view, me(view)) or {}
+    given = cast(Mapping[str, Any], mine.get("attributes") or {})
+    names = str(given.get("chamar") or "").split()
+    if not names:
+        return None
+    return {
+        "action": "summon",
+        "params": {"target": names[0]},
+        "intent": "convocar um dev para o projeto",
+    }
+
+
 @dataclass
 class TelephonistScript:
     """O gerente sem ninguém nele (o M29, ADR-0098, o passo 4): leva cada mão aberta ao telefone,
     uma vez, e espera na mesa de reunião, na primeira cadeira livre de costas para a sala, que senta
-    olhando para a mesa; no mapa sem a sala de reuniões, ao lado do quadro. Não fala, não escreve
-    pedido e não convoca ninguém: o expediente o põe na sala com os devs e o tira com eles."""
+    olhando para a mesa; no mapa sem a sala de reuniões, ao lado do quadro. Não fala nem escreve
+    pedido: o expediente o põe na sala com os devs e o tira com eles. Só convoca quem a regra do
+    projeto chama (o M35), também de fora da sala."""
 
     config: Mapping[str, Any]
 
@@ -933,6 +951,9 @@ class TelephonistScript:
         return str(self.config["id"])
 
     def decide(self, view: View) -> Proposal:
+        calling = call_next(view)
+        if calling is not None:
+            return calling
         phoned = phone_next(view)
         if phoned is not None:
             return phoned

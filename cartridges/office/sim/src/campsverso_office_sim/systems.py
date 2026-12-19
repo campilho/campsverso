@@ -63,8 +63,11 @@ DISMISSED = "campsverso.office.staff.dismissed.v1"
 SUMMON_REASON = "convocacao"  # o motivo de entrar e sair de quem foi convocado
 PHONE_REASON = "telefone"  # o motivo de entrar e sair do telefonista (o M29)
 PHONE_ORIGIN = "telefone"  # a convocação aberta pelo `/abrir` (o M29, o passo 5)
-# O fato só conhece `entrada` e `gerente` (o v1): quem liga, no `/abrir`, é o gerente.
-FACT_ORIGIN = {PHONE_ORIGIN: "gerente"}
+PROJECT_ORIGIN = "projeto"  # a convocação do gerente sem ninguém nele (o M35, `calls.py`)
+# O fato só conhece `entrada` e `gerente` (o v1): quem liga, no `/abrir`, é o gerente, e quem chama
+# para o projeto também.
+FACT_ORIGIN = {PHONE_ORIGIN: "gerente", PROJECT_ORIGIN: "gerente"}
+RESTED = "folga_dia"  # no dev (oculto): o dia em que o projeto não o chama mais
 OPENED = "aberto_pelo_telefone"  # no gerente: a visita que o `/abrir` abriu
 VISIT_CLOSED = "campsverso.office.visit.closed.v1"
 LIGHT_SWITCHED = "campsverso.office.light.switched.v1"
@@ -155,7 +158,8 @@ def _follow_summon(
     arrived: list[str],
 ) -> tuple[Summon | None, str | None]:
     """A convocação do dev depois deste minuto (a que segue, a que começa ao entrar ou nenhuma) e,
-    se uma acabou agora, por quê. A do telefone não acaba com a saída do humano (o M29)."""
+    se uma acabou agora, por quê. A do telefone (o M29) e a do projeto (o M35) não acabam com a
+    saída do humano."""
     rules = on_call(view, dev)
     summon = summon_of(view, dev)
     if summon is not None:
@@ -163,7 +167,7 @@ def _follow_summon(
             "expediente"
             if working
             else "saida"
-            if not managers and summon.origin != PHONE_ORIGIN
+            if not managers and summon.origin not in (PHONE_ORIGIN, PROJECT_ORIGIN)
             else "teto"
             if view.tick >= summon.until
             else "janela"
@@ -173,6 +177,8 @@ def _follow_summon(
         if why is None:
             return summon, None
         end_summon(ops, dev, why)
+        if why == "teto":  # o projeto não o chama de novo hoje (o M35)
+            ops.set_attributes(dev, hidden={RESTED: view.day})
         return None, why
     comes = rules.get("enabled") and rules.get("on_manager_enter")
     if comes and arrived and not working and in_window(view, rules):

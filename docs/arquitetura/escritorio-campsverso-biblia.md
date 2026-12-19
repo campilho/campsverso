@@ -84,6 +84,11 @@ A cadeira do jogador é o gerente (`player: gerente`): a tela do jogador o assum
 - O vigia sai enquanto ele está.
 - Os números ficam em `office.schedule.on_call`, e cada dev do elenco pode ter o próprio acordo.
 
+**O chamado do projeto** (ADR-0106): um projeto aberto com o trabalho fora do expediente convoca os devs sem ninguém na sala.
+- A regra não usa modelo e roda a cada minuto: o projeto anda (não está pausado pelo teto), o dev tem um pedido pronto da função dele, com as dependências aceitas, e o acordo dele está na janela.
+- Quem convoca é o gerente, de fora da sala, com o `summon`, a única ação à distância do escritório; a ficha vale como em toda ação. Com o humano no gerente, a regra se cala.
+- A convocação acaba quando o dev não tem mais trabalho do projeto, ou pelas regras de sempre. Quem bateu nas 6 horas ou foi dispensado por uma pessoa só é chamado de novo no dia seguinte.
+
 **A visita pelo telefone** (ADR-0098): o usuário longe abre o escritório pelo `/abrir`, na mesma janela da convocação.
 - O telefonista entra pela porta (o motivo `telefone`) e convoca os devs com a origem `telefone`: sem nomes, os que vêm sozinhos quando o gerente entra (hoje, o Tiago); com nomes, só esses.
 - Uma visita de cada vez e duas por dia (`office.phone_visits.per_day`), nunca no expediente e nunca com o gerente assumido na tela.

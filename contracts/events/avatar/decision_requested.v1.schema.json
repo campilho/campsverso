@@ -41,7 +41,8 @@
       "description": "Valores exatos no momento do pedido."
     },
     "position": {
-      "$ref": "contracts://common/defs.v1#/$defs/position"
+      "$ref": "contracts://common/defs.v1#/$defs/position",
+      "description": "Onde o avatar está. Quem foi chamado de fora do mundo (`woke_up`, sem ter entrado; ADR-0106) vem com a porta por onde entra, e só pode propor uma ação à distância."
     }
   }
 }

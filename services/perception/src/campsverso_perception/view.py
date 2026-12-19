@@ -113,7 +113,8 @@ class PerceptionState(Projection):
         tick = self.tick
         me: dict[str, Any] = {
             "entity_id": avatar_id,
-            "position": self.position_at(avatar_id, tick),
+            # Quem foi chamado de fora do mundo (ADR-0106) vê a sala da porta dele.
+            "position": self.position_at(avatar_id, tick) or self.doors.get(avatar_id),
             "needs": dict(sorted(self.needs.get(avatar_id, {}).items())),
             "asleep": self.asleep.get(avatar_id, False),
         }

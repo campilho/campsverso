@@ -38,20 +38,17 @@ from campsverso_office_sim.config import (
     WATER_COOLER,
     at_lunch,
     functions_of,
-    in_window,
     lunch_end,
     lunch_tail,
-    office_hours,
-    on_call,
     section,
     tick_ms,
     words,
 )
 from campsverso_office_sim.systems import (
     LIGHT_SWITCHED,
+    RESTED,
     SUMMON_REASON,
     end_summon,
-    start_summon,
     summon_of,
 )
 
@@ -957,43 +954,13 @@ def siblings(view: WorldView, found: EntityView) -> list[EntityView]:
     )
 
 
-def _dev(ctx: ActionContext) -> str | Rejection:
+def summoned_dev(ctx: ActionContext) -> str | Rejection:
     """O dev que o gerente convoca ou dispensa: o dado, ou o único dev do elenco."""
     cast_devs = devs(ctx.view)
     target = ctx.params.get("target") or (cast_devs[0] if len(cast_devs) == 1 else None)
     if target not in cast_devs:
         return Rejection("invalid_params", f"target é um dev do elenco: {cast_devs}")
     return str(target)
-
-
-@dataclass(frozen=True)
-class SummonDev(OfficeAction):
-    """O gerente convoca um dev fora do expediente (a parte 5 do M25), de qualquer lugar da sala:
-    ele chega pela porta depois do deslocamento."""
-
-    name: str = "summon"
-
-    def check(self, ctx: ActionContext) -> Rejection | None:
-        dev = _dev(ctx)
-        if isinstance(dev, Rejection):
-            return dev
-        rules = on_call(ctx.view, dev)
-        if not rules.get("enabled"):
-            return Rejection("not_allowed", f"o acordo {of(ctx.view, dev)} não tem convocação")
-        if office_hours(ctx.view):
-            return Rejection("wrong_state", f"{the(ctx.view, dev)} está no expediente")
-        if not in_window(ctx.view, rules):
-            start, end = rules.get("window") or ("00:00", "24:00")
-            return Rejection("wrong_state", f"a convocação vale das {start} às {end}")
-        if summon_of(ctx.view, dev) is not None:
-            said = f"{the(ctx.view, dev)} já foi convocad{article(ctx.view, dev)}"  # "convocada"
-            return Rejection("wrong_state", said)
-        return None
-
-    def apply(self, ctx: ActionContext, ops: WorldOps) -> None:
-        dev = _dev(ctx)
-        assert not isinstance(dev, Rejection)
-        start_summon(ctx.view, ops, dev, ctx.avatar_id, "gerente")
 
 
 @dataclass(frozen=True)
@@ -1004,7 +971,7 @@ class DismissDev(OfficeAction):
     name: str = "dismiss"
 
     def check(self, ctx: ActionContext) -> Rejection | None:
-        dev = _dev(ctx)
+        dev = summoned_dev(ctx)
         if isinstance(dev, Rejection):
             return dev
         if summon_of(ctx.view, dev) is None:
@@ -1013,9 +980,10 @@ class DismissDev(OfficeAction):
         return None
 
     def apply(self, ctx: ActionContext, ops: WorldOps) -> None:
-        dev = _dev(ctx)
+        dev = summoned_dev(ctx)
         assert not isinstance(dev, Rejection)
         end_summon(ops, dev, "dispensado", ctx.avatar_id)
+        ops.set_attributes(dev, hidden={RESTED: ctx.view.day})
         if ctx.view.present(dev):
             ops.leave(dev, SUMMON_REASON)
 
@@ -1035,6 +1003,7 @@ class GoHome(OfficeAction):
 
     def apply(self, ctx: ActionContext, ops: WorldOps) -> None:
         end_summon(ops, ctx.avatar_id, "dispensado", ctx.avatar_id)
+        ops.set_attributes(ctx.avatar_id, hidden={RESTED: ctx.view.day})
         if ctx.view.present(ctx.avatar_id):
             ops.leave(ctx.avatar_id, SUMMON_REASON)
 
@@ -1153,7 +1122,6 @@ ALL_ACTIONS: tuple[OfficeAction, ...] = (
     AcceptTicket(),
     ReturnTicket(),
     ArchiveTicket(),
-    SummonDev(),
     DismissDev(),
     GoHome(),
     SwitchLight("light_on", on=True),

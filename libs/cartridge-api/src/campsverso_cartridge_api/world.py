@@ -181,6 +181,12 @@ class WorldOps(Protocol):
         param, e ele não recebe pedidos até entrar de novo. O que ele carrega vai com ele."""
         ...
 
+    def call(self, avatar_id: str) -> None:
+        """Chama um avatar que está fora do mundo (o M35, ADR-0106): ele recebe um pedido de decisão
+        neste tick, com a porta dele como posição, e só pode propor uma ação à distância
+        (`Remote`). Para quem está no mundo, não faz nada."""
+        ...
+
     def set_weather(self, condition: str, day: int, *, forecast: bool = False) -> None:
         """O tempo de um dia. Com `forecast`, é a previsão de um dia que ainda não chegou, e a foto
         a mostra como o tempo de amanhã (ADR-0069)."""

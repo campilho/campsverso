@@ -526,3 +526,29 @@ def test_a_ficha_dobra_o_raio_e_enxerga_a_noite() -> None:
     assert (p.radius("camps"), p.radius("nina")) == (3, 6)
     p.apply("world", ev(30, 1200, "world.clock.phase_changed.v1", phase="noite", day=1))
     assert (p.radius("camps"), p.radius("nina")) == (1, 6)
+
+
+def test_quem_foi_chamado_de_fora_ve_a_sala_da_porta_e_continua_fora_do_mapa() -> None:
+    """O gerente ausente que decide uma ação à distância (o M35, ADR-0106)."""
+    p = world()
+    p.apply("world", ev(4, 1, "world.entity.spawned.v1", entity_id="bia", kind="avatar"))
+    p.apply(
+        "agent",
+        ev(
+            0,
+            2,
+            "avatar.decision_requested.v1",
+            avatar_id="bia",
+            reason="woke_up",
+            controller={"type": "script", "id": "s"},
+            needs={},
+            position={"x": 9, "y": 9},
+        ),
+    )
+    view = p.view("bia")
+    assert view["self"]["position"] == {"x": 9, "y": 9}
+    bia = next(e for e in view["entities"] if e["entity_id"] == "bia")
+    assert "position" not in bia
+    assert "plot-a" in {e["entity_id"] for e in view["entities"]}
+    again = Projection(json.loads(json.dumps(p.export())))
+    assert again.view("bia")["self"]["position"] == {"x": 9, "y": 9}
