@@ -18,6 +18,8 @@ export const REQUIREMENT_MAX = 6000;
 export const SLUG_MAX = 40;
 export const ADJUST_MAX = 900;
 export const BUDGET_MAX = 1000;
+/** A tela do ramo do projeto, de pé no supervisor (`homologation_docker.py`). */
+const HOMOLOGATION_URL = "http://127.0.0.1:8767";
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 /** Os estados em que o projeto anda: um por vez no M35 (`project.active_max`). */
 /** O pausado pelo teto continua na janela: o gerente precisa dele para o retomar. */
@@ -52,6 +54,13 @@ export interface PlanItemView {
   readonly clearance: readonly string[];
 }
 
+export interface HomologationView {
+  readonly result: "passou" | "falhou" | "espera";
+  /** O começo do commit julgado, ou do que espera. */
+  readonly head: string;
+  readonly report: string | undefined;
+}
+
 export interface ProjectView {
   readonly id: string;
   readonly title: string;
@@ -72,6 +81,8 @@ export interface ProjectView {
   readonly summary: string | undefined;
   /** O PR final, do ramo do projeto para o `main`, que só o proprietário mescla. */
   readonly pr: { readonly number: number; readonly url: string } | undefined;
+  /** A homologação da ponta do ramo (a parte 6): passou, falhou (com o motivo) ou ainda não rodou. */
+  readonly homologation: HomologationView | undefined;
   readonly items: readonly PlanItemView[];
   readonly tickets: readonly TicketView[];
 }
@@ -91,6 +102,22 @@ function text(value: unknown): string {
 /** As palavras de um atributo que guarda uma lista curta (as dependências, os caminhos). */
 export function wordsOf(value: unknown): string[] {
   return typeof value === "string" && value.trim() !== "" ? value.trim().split(/\s+/) : [];
+}
+
+/** A homologação da ponta de agora; sem nada no ramo, nenhuma. */
+function homologationOf(a: Readonly<Record<string, unknown>>): HomologationView | undefined {
+  const head = text(a.topo);
+  if (head === "") {
+    return undefined;
+  }
+  const short = head.slice(0, 7);
+  if (a.homologado_topo === head) {
+    return { result: "passou", head: short, report: undefined };
+  }
+  if (a.falhou_topo === head) {
+    return { result: "falhou", head: short, report: text(a.falhou_texto) || undefined };
+  }
+  return { result: "espera", head: short, report: undefined };
 }
 
 /** O projeto que a janela mostra: o que anda; sem ele, nenhum (o arquivado e o promovido saem). */
@@ -139,6 +166,7 @@ export function projectOf(state: ObserverState): ProjectView | undefined {
     adjust: text(a.ajuste) === "" ? undefined : text(a.ajuste),
     summary: typeof a.plano_resumo === "string" && a.plano_resumo !== "" ? a.plano_resumo : undefined,
     pr: typeof a.pr === "number" && a.pr_estado === "aberto" ? { number: a.pr, url: text(a.pr_url) } : undefined,
+    homologation: homologationOf(a),
     items: items.sort((x, y) => x.order - y.order),
     tickets: ticketsOf(state).filter((t) => t.project === id),
   };
@@ -320,6 +348,14 @@ export class ProjectDialog {
     const parts: HTMLElement[] = [head, facts, requirement];
     if (project.state === "pausado") {
       parts.push(el("p", { className: "retro-project-note" }, "O projeto parou no teto de gasto. Para seguir, suba o teto dele na tela do operador e solte o pedido estacionado."));
+    }
+    const tested = project.homologation;
+    if (tested?.result === "passou") {
+      parts.push(el("p", { className: "retro-project-note" }, `Homologação: a ponta ${tested.head} passou. A tela dela abre em ${HOMOLOGATION_URL}, só no Mac do escritório.`));
+    } else if (tested?.result === "falhou") {
+      parts.push(el("details", { className: "retro-project-req" }, el("summary", {}, `Homologação: a ponta ${tested.head} falhou`), el("p", {}, tested.report ?? "Sem o motivo.")));
+    } else if (tested !== undefined && project.state !== "pausado") {
+      parts.push(el("p", { className: "retro-project-note" }, `Homologação: a ponta ${tested.head} espera os testes.`));
     }
     if (project.adjust !== undefined) {
       parts.push(el("details", { className: "retro-project-req" }, el("summary", {}, `Os ajustes da rodada ${String(project.round)}`), el("p", {}, project.adjust)));

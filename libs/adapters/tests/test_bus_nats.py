@@ -253,6 +253,22 @@ async def test_so_o_gateway_pergunta_a_mente_pelas_memorias(nats: NatsServer) ->
         await bus.close()
 
 
+async def test_so_o_gateway_leva_o_resultado_da_homologacao(nats: NatsServer) -> None:
+    """O M35 (ADR-0106): o supervisor não fala com o barramento; o resultado entra pelo gateway, e
+    nenhuma mente nem script pode dizer que um ramo passou."""
+    await (await _connect(nats, "kernel", manage=True)).close()
+    gateway = await _connect(nats, "gateway")
+    others = [await _connect(nats, user) for user in ("mind", "controller")]
+    for name in ("project.homologate", "homologation.fail"):
+        command = f"campsverso.w.cmd.office.{name}.v1"
+        await gateway.publish(command, _event(_ID, 0))
+        for bus in others:
+            with pytest.raises(PermissionDeniedError):
+                await bus.publish(command, _event(_ID2, 1))
+    for bus in (gateway, *others):
+        await bus.close()
+
+
 _ID = "01a12d2b-6c1d-7670-9f5b-49c93d5575ea"
 _ID2 = "01a12d2b-6c1d-7670-9f5b-49c93d5575eb"
 _ID3 = "01a12d2b-6c1d-7670-9f5b-49c93d5575ec"

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://commands/office/homologation.fail.v1",
+  "title": "CmdOfficeHomologationFailV1",
+  "description": "A homologação falhou na ponta do ramo de um projeto (o M35, ADR-0106). O kernel confere que é a ponta de agora, marca o projeto e publica o office.project.homologation_failed, com o pedido de conserto que abriu, até o máximo de voltas sem o humano.",
+  "x-type": "campsverso.cmd.office.homologation.fail.v1",
+  "x-visibility": "observer",
+  "x-producer": "operator",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "head",
+    "report"
+  ],
+  "properties": {
+    "project_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O projeto: a entidade no quadro."
+    },
+    "head": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$",
+      "description": "O commit da ponta do ramo do projeto."
+    },
+    "report": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600,
+      "description": "O passo que falhou e o que ele disse, para quem conserta."
+    }
+  }
+}

@@ -64,6 +64,7 @@ tickets:
   - {id: ontem, title: O diário de ontem, acceptance: O de ontem, size: P, function: programar}
 """
 HOMOLOGATE = "campsverso.cmd.office.project.homologate.v1"
+HOMOLOGATION_FAIL = "campsverso.cmd.office.homologation.fail.v1"
 
 
 class Reviewer:
@@ -112,14 +113,16 @@ async def _until(pipeline: Pipeline, name: str, count: int = 1) -> None:
         await _turn(pipeline)
 
 
-async def _homologate(pipeline: Pipeline, head: str) -> None:
-    """A homologação é da parte 6: aqui, o comando do operador, como ela o mandará."""
-    info = CONTRACT_TYPES[HOMOLOGATE]
+async def _homologate(pipeline: Pipeline, head: str, report: str | None = None) -> None:
+    """O resultado da homologação, como o gateway o publica para o supervisor; com `report`, ela
+    falhou. O contêiner de verdade é do `make ensaio-homologacao`."""
+    command = HOMOLOGATE if report is None else HOMOLOGATION_FAIL
+    info = CONTRACT_TYPES[command]
     envelope = {
         "specversion": "1.0",
         "id": pipeline.ids.new_id(),
         "source": f"/operator/{pipeline.worldid}",
-        "type": HOMOLOGATE,
+        "type": command,
         "time": "2026-11-16T12:00:00.000Z",
         "datacontenttype": "application/json",
         "dataschema": info.dataschema,
@@ -129,9 +132,9 @@ async def _homologate(pipeline: Pipeline, head: str) -> None:
         "actor": "system/supervisor",
         "provenance": "simulated",
         "visibility": info.visibility,
-        "data": {"project_id": PROJECT, "head": head},
+        "data": {"project_id": PROJECT, "head": head} | ({"report": report} if report else {}),
     }
-    await pipeline.bus.publish(subject(HOMOLOGATE, pipeline.worldid), envelope)
+    await pipeline.bus.publish(subject(command, pipeline.worldid), envelope)
 
 
 async def test_um_projeto_vai_do_pedido_ao_pr_final_sem_o_main(tmp_path: Path) -> None:
@@ -182,17 +185,28 @@ async def test_um_projeto_vai_do_pedido_ao_pr_final_sem_o_main(tmp_path: Path) -
     assert host.files(MAIN) == host.files(main)
     assert {p.base for p in host.pulls.values()} == {BRANCH}
 
-    # A homologação da ponta, com todos os pedidos dentro, abre o PR final.
+    # A homologação da ponta falha: nasce um pedido de conserto, que entra no ramo como os outros.
     tip = await host.branch_head(BRANCH)
     assert tip is not None
     assert _facts(pipeline, "project.integrated.v1")[-1]["head"] == tip
+    await _homologate(pipeline, tip, "Falhou em: os testes da tela.")
+    await _until(pipeline, "project.homologation_failed.v1")
+    (failed,) = _facts(pipeline, "project.homologation_failed.v1")
+    assert (failed["head"], failed["last_ticket"]) == (tip, numbers[-1])
+    await _until(pipeline, "project.integrated.v1", 5)
+    assert _facts(pipeline, "project.integrated.v1")[-1]["number"] == failed["repair_ticket"]
+    assert _facts(pipeline, "project.pr_opened.v1") == []
+
+    # A ponta nova, com todos os pedidos dentro, passa, e isso abre o PR final.
+    tip = await host.branch_head(BRANCH)
+    assert tip is not None
     await _homologate(pipeline, tip)
     await _until(pipeline, "project.pr_opened.v1")
     assert _facts(pipeline, "project.homologated.v1")[-1]["complete"] is True
     number = _facts(pipeline, "project.pr_opened.v1")[0]["pull_request"]
     final = host.pulls[number]
     assert (final.branch, final.base, final.state) == (BRANCH, MAIN, "open")
-    assert "4 pedido(s), 1 devolução(ões)" in host.bodies[number]
+    assert "5 pedido(s), 1 devolução(ões)" in host.bodies[number]
     for _ in range(3):
         await _turn(pipeline)
     assert host.pulls[number].state == "open"  # o publicador não o mescla
@@ -201,7 +215,7 @@ async def test_um_projeto_vai_do_pedido_ao_pr_final_sem_o_main(tmp_path: Path) -
     await _until(pipeline, "project.planned.v1", 2)
     (adjusted,) = _facts(pipeline, "project.adjusted.v1")
     assert (adjusted["round"], adjusted["request"]) == (2, ADJUST)
-    await _until(pipeline, "project.integrated.v1", 6)
+    await _until(pipeline, "project.integrated.v1", 7)
     new = _facts(pipeline, "project.planned.v1")[-1]["numbers"]
     assert _facts(pipeline, "ticket.accepted.v1")[-1]["number"] == new[0]
     tip = await host.branch_head(BRANCH)

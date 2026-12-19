@@ -37,6 +37,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol, cast
 
+from campsverso_supervisor.homologacao import Homologator
 from campsverso_supervisor.state import Journal, State, Swap
 
 
@@ -145,6 +146,14 @@ class Running(Protocol):
         """Um aviso às telas pelo gateway da pilha (a parte 5 do M25)."""
         ...
 
+    async def project(self) -> Mapping[str, Any] | None:
+        """O projeto aberto no quadro e a ponta do ramo dele (o M35), ou None."""
+        ...
+
+    async def homologation(self, result: Mapping[str, Any]) -> bool:
+        """O resultado da homologação de uma ponta, ao kernel, pelo gateway da pilha."""
+        ...
+
     async def start_archiver(self) -> None: ...
 
     async def stop(self) -> None: ...
@@ -203,6 +212,7 @@ class Supervisor:
         monotonic: Callable[[], float] = time.monotonic,
         ci: CiCheck | None = None,
         wall: Callable[[], float] = time.time,
+        homologator: Homologator | None = None,
     ) -> None:
         self.home = home
         self._releases = releases
@@ -237,6 +247,7 @@ class Supervisor:
         self._updating = False
         self._swapping = False
         self._wall = wall
+        self._homologator = homologator  # o ramo do projeto aberto (o M35); None: sem ela
         self._clocks: tuple[float, float] | None = None  # o último par (parede, monotônico)
         self._sleep_alert_until: float | None = None  # o aviso do sono sai depois disto
 
@@ -286,6 +297,8 @@ class Supervisor:
         )
 
     async def stop(self) -> None:
+        if self._homologator is not None:
+            await self._homologator.close()
         if self.running is not None:
             await self.running.stop()
             self.running = None
@@ -375,10 +388,20 @@ class Supervisor:
             self.journal.write("sem_origem", error=str(error)[:300])
             return "sem_origem"
         if head == self.state.commit or head in self.state.rejected:
+            await self._homologate()
             return "em_espera" if waiting else "em_dia"
         if (held := await self._held_by_ci(head)) is not None:
+            await self._homologate()
             return held
+        if self._homologator is not None and self._homologator.busy:
+            await self._homologate()
+            if self._homologator.busy:
+                return "homologando"  # a troca espera: as duas juntas pesam na fumaça
         return await self._update(head)
+
+    async def _homologate(self) -> None:
+        if self._homologator is not None and self.running is not None:
+            await self._homologator.turn(self.running)
 
     async def _held_by_ci(self, head: str) -> str | None:
         """None quando o CI do commit está verde (ou não há portão); senão, o que segura a troca."""

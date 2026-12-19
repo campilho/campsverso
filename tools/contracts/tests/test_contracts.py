@@ -36,10 +36,10 @@ def test_catalogo_tem_77_eventos_e_11_comandos(contracts: catalog.Contracts) -> 
     do `/pausar` (o M32, ADR-0103), e as instruções da mente (o M34, ADR-0105), e os quatro do
     projeto, com o comando do plano (o M35, ADR-0106), e os oito e os quatro da integração no
     ramo do projeto, da homologação e do PR final, e o pedido dividido e a rodada
-    de ajustes."""
+    de ajustes, e a homologação que falha, com o comando dela."""
     kinds = [f.kind for f in contracts.by_type.values()]
-    assert kinds.count("event") == 126
-    assert kinds.count("command") == 25
+    assert kinds.count("event") == 127
+    assert kinds.count("command") == 26
 
 
 def test_exemplo_invalido_em_valid_quebra_o_check(contracts_copy: Path) -> None:

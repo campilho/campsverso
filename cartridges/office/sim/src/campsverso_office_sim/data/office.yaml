@@ -68,7 +68,10 @@ project:
   plan_size: M
   # Quantas vezes a entrega volta sozinha ao dev (o achado grave do revisor, o conflito com o ramo)
   # antes de o pedido esperar o gerente.
+  # A homologação que falha segue a mesma conta: abre um pedido de conserto, e depois dela o projeto
+  # espera o proprietário.
   auto_returns_max: 2
+  repair_size: M # o tamanho do pedido de conserto
 
 # O expediente do dev, em dias da semana de 1 (segunda) a 7 (domingo). O cenário dá os números.
 schedule:
@@ -224,6 +227,8 @@ labels:
     text: "o pedido {number} entrou no ramo do projeto"
   - event: campsverso.office.project.homologated.v1
     text: "a homologação do projeto passou"
+  - event: campsverso.office.project.homologation_failed.v1
+    text: "a homologação do projeto falhou"
   - event: campsverso.office.project.pr_opened.v1
     text: "PR #{pull_request} do projeto aberto: falta mesclar no GitHub"
   - event: campsverso.office.project.pr_closed.v1

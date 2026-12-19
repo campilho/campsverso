@@ -10,6 +10,7 @@ import ssl
 from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlencode
 
 import pytest
@@ -90,6 +91,10 @@ def _people(tmp_path: Path) -> Access:
     return Access(people, SessionSigner(bytes(range(32))))
 
 
+async def _judged(_: Mapping[str, Any]) -> str | None:
+    return None
+
+
 @pytest.fixture
 async def rig(tmp_path: Path) -> AsyncIterator[Rig]:
     folder = tmp_path / "certificado"
@@ -101,6 +106,7 @@ async def rig(tmp_path: Path) -> AsyncIterator[Rig]:
         local,
         access=_people(tmp_path),
         notice=lambda _: None,
+        homologation=_judged,
         lan=Lan(lan, made.cert, made.key, ("localhost", "127.0.0.1"), host="127.0.0.1"),
     )
     task = asyncio.create_task(realtime.serve(_hello))
@@ -160,14 +166,15 @@ async def test_o_cookie_da_rede_so_vai_por_https(rig: Rig) -> None:
     assert health.status == 200
 
 
-async def test_o_aviso_nunca_vem_pela_rede(rig: Rig) -> None:
+@pytest.mark.parametrize("route", ["/aviso", "/homologacao"])
+async def test_o_que_e_do_supervisor_nunca_vem_pela_rede(rig: Rig, route: str) -> None:
     cookie = (await _enter(rig)).cookie
     headers = {"content-type": "application/json"}
     lan = await asyncio.to_thread(
-        call, rig, "POST", "/aviso", body=json.dumps({}), headers=headers, cookie=cookie
+        call, rig, "POST", route, body=json.dumps({}), headers=headers, cookie=cookie
     )
     local = await asyncio.to_thread(
-        call, rig, "POST", "/aviso", lan=False, body=json.dumps({}), headers=headers
+        call, rig, "POST", route, lan=False, body=json.dumps({}), headers=headers
     )
 
     assert lan.status == 403
@@ -176,7 +183,7 @@ async def test_o_aviso_nunca_vem_pela_rede(rig: Rig) -> None:
 
 async def test_o_websocket_da_rede_pela_origem_do_certificado(rig: Rig) -> None:
     cookie = (await _enter(rig)).cookie
-    url = f"wss://127.0.0.1:{rig.lan}/ws"
+    url = f"wss://localhost:{rig.lan}/ws"  # o navegador manda a mesma origem e o mesmo `Host`
     sent = {"cookie": f"{COOKIE}={cookie}"}
     async with websockets.connect(
         url,

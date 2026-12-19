@@ -16,6 +16,10 @@ mescla é o publicador, e só em `projeto/*`.
   devolução dele no quadro zera a conta.
 - **A homologação** (`project.homologate`): passou na ponta do ramo. Com todos os pedidos aceitos, o
   projeto fica homologado, e o publicador abre o PR final.
+- **A homologação que falha** (`homologation.fail`): o ramo fica marcado, e nasce um pedido de
+  conserto, com o que falhou, na mesma conta das voltas (`project.auto_returns_max`): a entrega que
+  entrou por último já está no ramo, e não há como devolvê-la. Passou da conta, o projeto espera o
+  proprietário, que pede ajustes ou o arquiva.
 - **O PR final** (`project.report`): aberto, mesclado pelo proprietário (a promoção) ou fechado.
 """
 
@@ -42,15 +46,20 @@ from campsverso_office_sim.actions import (
     RUNNING,
     archive,
     manager,
+    spawn_ticket,
     ticket,
     tickets,
 )
+from campsverso_office_sim.config import section
 from campsverso_office_sim.projects import count, project, send_back
 
 REVIEW = "campsverso.cmd.office.pull_request.review.v1"
 SEND_BACK = "campsverso.cmd.office.delivery.send_back.v1"
 HOMOLOGATE = "campsverso.cmd.office.project.homologate.v1"
+HOMOLOGATION_FAIL = "campsverso.cmd.office.homologation.fail.v1"
 PROJECT_REPORT = "campsverso.cmd.office.project.report.v1"
+# O que a ponta nova, ou a homologação que passa, desfaz no projeto.
+HOMOLOGATION_CLEARED: dict[str, Any] = {"falhou_topo": None, "falhou_texto": None}
 REVIEWER = "revisor"  # por onde a entrega voltou, quando foi o achado grave
 
 
@@ -128,7 +137,12 @@ def integrated(
     owner = project(view, found.attributes.get("projeto"))
     if isinstance(owner, Rejection):
         return
-    visible: dict[str, Any] = {"topo": merge_commit, "homologado_topo": None}
+    visible: dict[str, Any] = {
+        "topo": merge_commit,
+        "homologado_topo": None,
+        "ultimo_pedido": count(found, "numero"),
+        **HOMOLOGATION_CLEARED,
+    }
     if owner.attributes.get("estado") == HOMOLOGATED:
         visible["estado"] = RUNNING
     ops.set_attributes(owner.entity_id, visible=visible)
@@ -165,7 +179,11 @@ class Homologate:
             for t in tickets(ctx.view)
             if t.attributes.get("projeto") == found.entity_id
         )
-        visible: dict[str, Any] = {"homologado_topo": head}
+        visible: dict[str, Any] = {
+            "homologado_topo": head,
+            "falhas": None,
+            **HOMOLOGATION_CLEARED,
+        }
         if complete:
             visible["estado"] = HOMOLOGATED
         ops.set_attributes(found.entity_id, visible=visible)
@@ -173,6 +191,81 @@ class Homologate:
             "campsverso.office.project.homologated.v1",
             {"project_id": found.entity_id, "head": head, "complete": complete},
         )
+        return None
+
+
+def _repair(
+    view: WorldView, found: EntityView, last: EntityView | None, report: str, ops: WorldOps
+) -> int:
+    """O pedido de conserto, para quem tem a função do que entrou por último."""
+    board = found.container_id
+    assert board is not None  # o projeto mora no quadro
+    after = "" if last is None else f" depois do pedido {count(last, 'numero')}"
+    function = None if last is None else last.attributes.get("funcao")
+    fields = {
+        "title": f"Conserto: a homologação falhou{after}",
+        "description": (
+            f"O ramo {found.attributes['ramo']} não passou na homologação{after}: a pilha sobe com "
+            f"o mundo de demonstração, e os testes da tela rodam contra ela.\n\n{report}"
+        ),
+        "acceptance": (
+            "A causa está consertada, com um teste que a pega, e os testes da tela do escritório "
+            "passam."
+        ),
+        "size": str(section(view, "project")["repair_size"]),
+    }
+    return spawn_ticket(
+        ops,
+        board,
+        str(found.attributes["autor"]),
+        fields,
+        project=found.entity_id,
+        function="programar" if function in (None, PLAN_FUNCTION) else str(function),
+    )
+
+
+@dataclass(frozen=True)
+class FailHomologation:
+    """`cmd.office.homologation.fail.v1`: a ponta do ramo falhou na homologação."""
+
+    type: str = HOMOLOGATION_FAIL
+
+    def apply(self, ctx: CommandContext, ops: WorldOps) -> Rejection | None:
+        found = project(ctx.view, ctx.data.get("project_id"))
+        if isinstance(found, Rejection):
+            return found
+        state, head = found.attributes.get("estado"), str(ctx.data["head"])
+        if state not in (RUNNING, HOMOLOGATED):
+            return Rejection("wrong_state", f"o projeto está {state}")
+        if found.attributes.get("topo") != head:
+            return Rejection("stale_head", "a ponta do ramo do projeto já é outra")
+        if found.attributes.get("falhou_topo") == head:
+            return Rejection("already_failed", "esta ponta já falhou")
+        report, failures = str(ctx.data["report"]), count(found, "falhas") + 1
+        mine = [t for t in tickets(ctx.view) if t.attributes.get("projeto") == found.entity_id]
+        number = count(found, "ultimo_pedido")
+        last = next((t for t in mine if count(t, "numero") == number), None)
+        visible: dict[str, Any] = {
+            "estado": RUNNING,
+            "homologado_topo": None,
+            "falhou_topo": head,
+            "falhou_texto": report,
+            "falhas": failures,
+        }
+        event: dict[str, Any] = {
+            "project_id": found.entity_id,
+            "head": head,
+            "report": report,
+            "failures": failures,
+        }
+        if last is not None:
+            event["last_ticket"] = number
+        if failures <= int(section(ctx.view, "project")["auto_returns_max"]):
+            repair = _repair(ctx.view, found, last, report, ops)
+            event["repair_ticket"] = repair
+            visible["pedidos"] = f"{found.attributes.get('pedidos') or ''} {repair}".strip()
+        ops.set_attributes(found.entity_id, visible=visible)
+        ops.emit("campsverso.office.project.homologation_failed.v1", event)
         return None
 
 
@@ -237,4 +330,10 @@ class ProjectReport:
         return None
 
 
-INTEGRATION_COMMANDS = (ReviewReport(), SendBack(), Homologate(), ProjectReport())
+INTEGRATION_COMMANDS = (
+    ReviewReport(),
+    SendBack(),
+    Homologate(),
+    FailHomologation(),
+    ProjectReport(),
+)

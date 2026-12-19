@@ -9,11 +9,13 @@ texto e o dado do botão têm os limites da Bot API, e uma recusa por excesso (4
 
 import json
 from dataclasses import dataclass, field
+from email import message_from_bytes
+from email.message import Message
 from typing import Any, cast
 
 import httpx2
 
-from campsverso_ports import PHONE_DATA_MAX, PHONE_TEXT_MAX
+from campsverso_ports import PHONE_CAPTION_MAX, PHONE_DATA_MAX, PHONE_TEXT_MAX
 
 USER, BOT = 1001, 9000  # os ids das pessoas: o usuário e o bot
 
@@ -27,6 +29,7 @@ class Sent:
     text: str
     buttons: list[list[dict[str, Any]]]
     reply_to: int | None
+    photo: bool = False
 
 
 @dataclass
@@ -113,6 +116,8 @@ class FakeTelegram:
         if method in self.refuse:
             code, description, after = self.refuse.pop(method)
             return _error(code, description, after)
+        if method == "sendPhoto":
+            return self._send_photo(request)
         body = cast(dict[str, Any], json.loads(request.content or b"{}"))
         if method == "getUpdates":
             return self._get_updates(body)
@@ -133,6 +138,17 @@ class FakeTelegram:
             found.buttons = cast(list[list[dict[str, Any]]], markup.get("inline_keyboard", []))
             return _ok(True)
         return _error(404, "Not Found")
+
+    def _send_photo(self, request: httpx2.Request) -> httpx2.Response:
+        form = _form(request)
+        caption = form.get("caption", b"").decode()
+        if not form.get("photo"):
+            return _error(400, "Bad Request: there is no photo in the request")
+        if len(caption) > PHONE_CAPTION_MAX:
+            return _error(400, "Bad Request: message caption is too long")
+        sent = Sent(self._message_id(), int(form["chat_id"]), caption, [], None, photo=True)
+        self.sent.append(sent)
+        return _ok({"message_id": sent.message_id, "chat": {"id": sent.chat_id}})
 
     def _get_updates(self, body: dict[str, Any]) -> httpx2.Response:
         offset = body.get("offset")
@@ -162,6 +178,17 @@ class FakeTelegram:
         sent = Sent(self._message_id(), int(body["chat_id"]), text, rows, reply)
         self.sent.append(sent)
         return _ok({"message_id": sent.message_id, "chat": {"id": sent.chat_id}, "text": text})
+
+
+def _form(request: httpx2.Request) -> dict[str, bytes]:
+    """Os campos de um formulário com arquivo, pelo nome."""
+    kind = request.headers["content-type"].encode()
+    parts = message_from_bytes(b"Content-Type: " + kind + b"\r\n\r\n" + request.content)
+    found: dict[str, bytes] = {}
+    for part in cast(list[Message], parts.get_payload()):
+        name = part.get_param("name", header="content-disposition")
+        found[str(name)] = cast(bytes, part.get_payload(decode=True))
+    return found
 
 
 def _ok(result: object) -> httpx2.Response:

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/project.homologation_failed.v1",
+  "title": "OfficeProjectHomologationFailedV1",
+  "description": "A homologação falhou na ponta do ramo do projeto (o M35, ADR-0106): o ramo não está homologado até a próxima ponta passar. Com `repair_ticket`, nasceu um pedido de conserto; sem ele, o conserto automático já chegou ao máximo, e o projeto espera o proprietário.",
+  "x-type": "campsverso.office.project.homologation_failed.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "head",
+    "report",
+    "failures"
+  ],
+  "properties": {
+    "project_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O projeto: a entidade no quadro."
+    },
+    "head": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$",
+      "description": "O commit da ponta do ramo do projeto."
+    },
+    "report": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600,
+      "description": "O passo que falhou e o que ele disse, para quem conserta."
+    },
+    "failures": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Quantas vezes seguidas a homologação deste projeto falhou."
+    },
+    "last_ticket": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "O número do pedido que entrou por último no ramo, quando há um."
+    },
+    "repair_ticket": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "O número do pedido de conserto que nasceu, quando há um."
+    }
+  }
+}

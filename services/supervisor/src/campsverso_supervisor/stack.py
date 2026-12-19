@@ -521,7 +521,7 @@ class ProcessStack:
     def dead(self) -> list[str]:
         return sorted(name for name, p in self.processes.items() if p.poll() is not None)
 
-    async def health(self) -> Health | None:
+    async def _status(self) -> dict[str, Any] | None:
         url = f"http://127.0.0.1:{self.gateway_port}/health"
 
         def get() -> dict[str, Any] | None:
@@ -531,7 +531,20 @@ class ProcessStack:
             except OSError, ValueError:
                 return None
 
-        body = await asyncio.to_thread(get)
+        return await asyncio.to_thread(get)
+
+    async def project(self) -> Mapping[str, Any] | None:
+        """O projeto aberto, pelo `/health` (o M35); uma versão de antes dele não diz nada."""
+        body = await self._status()
+        if body is None or "project" not in body:
+            raise RuntimeError("o gateway não disse o projeto")
+        return cast(Mapping[str, Any] | None, body["project"])
+
+    async def homologation(self, result: Mapping[str, Any]) -> bool:
+        return await self._post("/homologacao", result, tries=3)
+
+    async def health(self) -> Health | None:
+        body = await self._status()
         if body is None or "tick" not in body:
             return None
         pulse = cast(Mapping[str, Any] | None, body.get("pulse"))

@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS marks (
 CREATE TABLE IF NOT EXISTS outgoing (
   seq INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, chat_id INTEGER NOT NULL,
   text TEXT NOT NULL, buttons TEXT NOT NULL, created_at TEXT NOT NULL, hand_id TEXT,
-  state TEXT NOT NULL, attempts INTEGER NOT NULL, phone_id INTEGER, sent_at TEXT
+  state TEXT NOT NULL, attempts INTEGER NOT NULL, phone_id INTEGER, sent_at TEXT, photo TEXT
 );
 CREATE INDEX IF NOT EXISTS outgoing_state ON outgoing (state, seq);
 CREATE INDEX IF NOT EXISTS outgoing_phone ON outgoing (phone_id);
@@ -132,6 +132,9 @@ class SqlitePhoneLedger:
         self._db = sqlite3.connect(path, autocommit=True)
         self._db.row_factory = sqlite3.Row
         self._db.executescript(_SCHEMA)
+        columns = {str(row["name"]) for row in self._db.execute("PRAGMA table_info(outgoing)")}
+        if "photo" not in columns:  # um livro de antes da foto (o M35)
+            self._db.execute("ALTER TABLE outgoing ADD COLUMN photo TEXT")
 
     def close(self) -> None:
         self._db.close()
@@ -187,7 +190,7 @@ class SqlitePhoneLedger:
         buttons = json.dumps([[b.label, b.data] for b in row.buttons], ensure_ascii=False)
         cursor = self._db.execute(
             "INSERT OR IGNORE INTO outgoing (key, kind, chat_id, text, buttons, created_at,"
-            " hand_id, state, attempts) VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', 0)",
+            " hand_id, photo, state, attempts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', 0)",
             (
                 row.key,
                 row.kind,
@@ -196,6 +199,7 @@ class SqlitePhoneLedger:
                 buttons,
                 _utc(row.created_at),
                 row.hand_id,
+                row.photo,
             ),
         )
         return cursor.rowcount == 1
@@ -259,4 +263,5 @@ def _row(row: sqlite3.Row) -> OutgoingRow:
         attempts=int(row["attempts"]),
         phone_id=None if row["phone_id"] is None else int(row["phone_id"]),
         sent_at=None if sent_at is None else datetime.fromisoformat(sent_at),
+        photo=row["photo"],
     )

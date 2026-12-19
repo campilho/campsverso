@@ -234,3 +234,21 @@ def test_o_formulario_vem_do_mesmo_endereco() -> None:
     assert same_site(None, "mac.local:8765")
     assert same_site("https://mac.local:8765", "mac.local:8765")
     assert not same_site("https://outro.site", "mac.local:8765")
+
+
+async def test_a_tela_de_outra_porta_desta_maquina_nao_abre_o_websocket(gateway: int) -> None:
+    """A tela da homologação (o M35) roda o código de um projeto noutra porta de 127.0.0.1, e o
+    navegador manda a ela, e por ela, o mesmo cookie: só a página deste gateway conversa com ele."""
+    cookie = (await enter(gateway)).cookie
+    uri = f"ws://127.0.0.1:{gateway}/ws"
+    headers = {"cookie": f"{COOKIE}={cookie}"}
+    async with websockets.connect(
+        uri, origin=websockets.Origin(f"http://127.0.0.1:{gateway}"), additional_headers=headers
+    ) as ws:
+        assert "camps" in str(await ws.recv())
+    for other in ("http://127.0.0.1:8767", "http://localhost:8767"):
+        with pytest.raises(websockets.InvalidStatus):
+            async with websockets.connect(
+                uri, origin=websockets.Origin(other), additional_headers=headers
+            ):
+                pass

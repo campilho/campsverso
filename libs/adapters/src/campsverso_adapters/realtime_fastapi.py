@@ -16,13 +16,16 @@ basta contra o navegador: uma página de qualquer site pode abrir um WebSocket p
 isso o `/ws` confere a origem, e só aceita a tela servida por esta máquina.
 
 **Com o login ligado** (o M33), tudo pede a sessão, menos a entrada, a saída, o `/health` do
-supervisor e o `/aviso` e o `/alerta`, que já só atendem a própria máquina. Sem a sessão, a página
-vai à entrada, o resto recebe 401, e o WebSocket fecha antes de abrir.
+supervisor e o `/aviso`, o `/alerta` e o `/homologacao` (o M35), que já só atendem a própria
+máquina. Sem a sessão, a página vai à entrada, o resto recebe 401, e o WebSocket fecha antes de
+abrir. O WebSocket também só aceita a página deste mesmo endereço: a tela da homologação (o M35)
+roda o código de um projeto noutra porta desta máquina, e não pode falar com o escritório vivo.
 
 **A rede de casa** (o M33, ADR-0104) é um segundo endereço, na rede, só por HTTPS e só com o
-login: lá, só a entrada e a saída atendem sem a sessão (o `/health` também a pede), o `/aviso` e o
-`/alerta` nunca atendem, o cookie vai com `Secure` e o WebSocket só aceita a origem pelos nomes do
-certificado. O endereço local continua igual, para o supervisor e a tela do Mac.
+login: lá, só a entrada e a saída atendem sem a sessão (o `/health` também a pede), o `/aviso`, o
+`/alerta` e o `/homologacao` nunca atendem, o cookie vai com `Secure` e o WebSocket só aceita a
+origem pelos nomes do certificado. O endereço local continua igual, para o supervisor e a tela do
+Mac.
 """
 
 import asyncio
@@ -63,7 +66,7 @@ DELIVERY_TYPES = {".patch": "text/plain; charset=utf-8", ".json": "application/j
 
 
 # Sem a sessão, só estes atendem (o M33): a entrada, a saída e os do supervisor.
-OPEN_PATHS = frozenset({"/entrar", "/sair", "/health", "/aviso", "/alerta"})
+OPEN_PATHS = frozenset({"/entrar", "/sair", "/health", "/aviso", "/alerta", "/homologacao"})
 LAN_OPEN_PATHS = frozenset({"/entrar", "/sair"})  # na rede de casa, só a entrada e a saída
 SECURE_SCHEMES = frozenset({"https", "wss"})  # o pedido chegou pela rede de casa
 FORM_MAX = 4096  # bytes do formulário da entrada
@@ -255,6 +258,7 @@ class FastApiRealtime:
         status: Callable[[], Mapping[str, Any]] | None = None,
         notice: Callable[[Mapping[str, Any]], str | None] | None = None,
         alert: Callable[[Mapping[str, Any]], str | None] | None = None,
+        homologation: Callable[[Mapping[str, Any]], Awaitable[str | None]] | None = None,
         access: Access | None = None,
         secure: bool = False,
         telemetry: Telemetry | None = None,
@@ -273,6 +277,7 @@ class FastApiRealtime:
         self._status = status  # o que o /health diz além do ok (o supervisor, ADR-0083)
         self._notice = notice  # o aviso do supervisor às telas (a parte 5 do M25)
         self._alert = alert  # o alerta do supervisor, que fica na faixa até sair (ADR-0100)
+        self._homologation = homologation  # o resultado da homologação de um projeto (o M35)
         self._deliveries = None if deliveries is None else deliveries.resolve()
         self._runs = runs  # o modo de assistir lista as corridas em /arena/runs (ADR-0068)
         self._maps = dict(maps or {})
@@ -361,7 +366,8 @@ class FastApiRealtime:
             websocket: WebSocket, view: str = "player", run: str | None = None
         ) -> None:
             origin = websocket.headers.get("origin")
-            if view not in VIEWS or not local_origin(origin, self._origins):
+            here = not access.required or same_site(origin, websocket.headers.get("host"))
+            if view not in VIEWS or not local_origin(origin, self._origins) or not here:
                 await websocket.close(code=POLICY_VIOLATION)
                 return
             # A sessão é conferida a cada abertura, e a tela reconecta depois de cada queda.
@@ -489,7 +495,9 @@ class FastApiRealtime:
             return {"ok": True, **(self._status() if self._status is not None else {})}
 
         async def from_supervisor(
-            request: Request, handle: Callable[[Mapping[str, Any]], str | None] | None, what: str
+            request: Request,
+            handle: Callable[[Mapping[str, Any]], str | Awaitable[str | None] | None] | None,
+            what: str,
         ) -> dict[str, Any]:
             # Só da própria máquina: quem avisa é o supervisor, ao lado do gateway.
             client = request.client.host if request.client is not None else ""
@@ -509,7 +517,8 @@ class FastApiRealtime:
             body = await request.json()
             if not isinstance(body, dict):
                 raise HTTPException(status_code=422, detail=f"o {what} é um objeto")
-            reason = handle(cast(Mapping[str, Any], body))
+            answer = handle(cast(Mapping[str, Any], body))
+            reason = answer if answer is None or isinstance(answer, str) else await answer
             if reason is not None:
                 raise HTTPException(status_code=422, detail=reason)
             return {"ok": True}
@@ -521,6 +530,10 @@ class FastApiRealtime:
         @app.post("/alerta")
         async def alert(request: Request) -> dict[str, Any]:  # pyright: ignore[reportUnusedFunction]
             return await from_supervisor(request, self._alert, "alerta")
+
+        @app.post("/homologacao")
+        async def homologation(request: Request) -> dict[str, Any]:  # pyright: ignore[reportUnusedFunction]
+            return await from_supervisor(request, self._homologation, "resultado da homologação")
 
         if self._ui_dir is not None and self._ui_dir.is_dir():
             app.mount("/", StaticFiles(directory=self._ui_dir, html=True), name="ui")

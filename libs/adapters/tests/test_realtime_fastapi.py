@@ -33,12 +33,20 @@ def _notice(given: Mapping[str, Any]) -> str | None:
 
 
 ALERTS: list[dict[str, object]] = []
+JUDGED: list[dict[str, object]] = []
 
 
 def _alert(given: Mapping[str, object]) -> str | None:
     if not isinstance(given.get("key"), str):
         return "key é texto"
     ALERTS.append(dict(given))
+    return None
+
+
+async def _judged(given: Mapping[str, object]) -> str | None:
+    if not isinstance(given.get("passed"), bool):
+        return "passed é sim ou não"
+    JUDGED.append(dict(given))
     return None
 
 
@@ -88,6 +96,7 @@ async def server(tmp_path: Path) -> AsyncIterator[str]:
         deliveries=tmp_path / "entregas",
         notice=_notice,
         alert=_alert,
+        homologation=_judged,
     )
     task = asyncio.create_task(realtime.serve(_echo))
     async with asyncio.timeout(10):
@@ -277,6 +286,27 @@ async def test_o_alerta_do_supervisor_entra_pela_mesma_porta_local(server: str) 
     assert await asyncio.to_thread(post, {"text": "sem chave"}) == 422
     assert await asyncio.to_thread(post, alert, True) == 403
     assert len(ALERTS) == 2
+
+
+async def test_o_resultado_da_homologacao_so_vem_do_supervisor_local(server: str) -> None:
+    """O M35 (ADR-0106): nem a página da homologação, que é de outra porta, o manda."""
+
+    def post(body: object, origin: str | None = None) -> int:
+        headers = {"Content-Type": "application/json"} | ({"Origin": origin} if origin else {})
+        url, data = f"http://{server}/homologacao", json.dumps(body).encode()
+        request = urllib.request.Request(url, data=data, headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(request, timeout=5) as response:
+                return response.status
+        except urllib.error.HTTPError as error:
+            return error.code
+
+    JUDGED.clear()
+    result = {"project_id": "projeto-ficha", "head": "a" * 40, "passed": True}
+    assert await asyncio.to_thread(post, result) == 200
+    assert await asyncio.to_thread(post, {"head": "a" * 40}) == 422
+    assert await asyncio.to_thread(post, result, "http://127.0.0.1:8767") == 403
+    assert [result] == JUDGED
 
 
 async def test_a_pagina_de_um_navegador_nao_manda_o_aviso(server: str) -> None:

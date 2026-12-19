@@ -323,6 +323,17 @@ channels:
     messages:
       CmdOfficeHandAnswerV1:
         $ref: '#/components/messages/CmdOfficeHandAnswerV1'
+  CmdOfficeHomologationFailV1:
+    address: campsverso.{worldid}.cmd.office.homologation.fail.v1
+    title: campsverso.cmd.office.homologation.fail.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      CmdOfficeHomologationFailV1:
+        $ref: '#/components/messages/CmdOfficeHomologationFailV1'
   CmdOfficePhoneNoteV1:
     address: campsverso.{worldid}.cmd.office.phone.note.v1
     title: campsverso.cmd.office.phone.note.v1
@@ -829,6 +840,17 @@ channels:
     messages:
       OfficeProjectHomologatedV1:
         $ref: '#/components/messages/OfficeProjectHomologatedV1'
+  OfficeProjectHomologationFailedV1:
+    address: campsverso.{worldid}.world.office.project.homologation_failed.v1
+    title: campsverso.office.project.homologation_failed.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OfficeProjectHomologationFailedV1:
+        $ref: '#/components/messages/OfficeProjectHomologationFailedV1'
   OfficeProjectIntegratedV1:
     address: campsverso.{worldid}.world.office.project.integrated.v1
     title: campsverso.office.project.integrated.v1
@@ -1964,6 +1986,13 @@ operations:
     messages:
     - $ref: '#/channels/CmdOfficeHandAnswerV1/messages/CmdOfficeHandAnswerV1'
     x-producer: phone
+  sendCmdOfficeHomologationFailV1:
+    action: send
+    channel:
+      $ref: '#/channels/CmdOfficeHomologationFailV1'
+    messages:
+    - $ref: '#/channels/CmdOfficeHomologationFailV1/messages/CmdOfficeHomologationFailV1'
+    x-producer: operator
   sendCmdOfficePhoneNoteV1:
     action: send
     channel:
@@ -2292,6 +2321,13 @@ operations:
       $ref: '#/channels/OfficeProjectHomologatedV1'
     messages:
     - $ref: '#/channels/OfficeProjectHomologatedV1/messages/OfficeProjectHomologatedV1'
+    x-producer: kernel
+  sendOfficeProjectHomologationFailedV1:
+    action: send
+    channel:
+      $ref: '#/channels/OfficeProjectHomologationFailedV1'
+    messages:
+    - $ref: '#/channels/OfficeProjectHomologationFailedV1/messages/OfficeProjectHomologationFailedV1'
     x-producer: kernel
   sendOfficeProjectIntegratedV1:
     action: send
@@ -3824,6 +3860,30 @@ components:
           minLength: 1
           maxLength: 1000
           description: O que o usuário escreveu, citando a pergunta; com a opção, um comentário nela.
+    CmdOfficeHomologationFailV1:
+      title: CmdOfficeHomologationFailV1
+      description: A homologação falhou na ponta do ramo de um projeto (o M35, ADR-0106). O kernel confere
+        que é a ponta de agora, marca o projeto e publica o office.project.homologation_failed, com o
+        pedido de conserto que abriu, até o máximo de voltas sem o humano.
+      type: object
+      additionalProperties: false
+      required:
+      - project_id
+      - head
+      - report
+      properties:
+        project_id:
+          $ref: '#/components/schemas/EntityId'
+          description: 'O projeto: a entidade no quadro.'
+        head:
+          type: string
+          pattern: ^[0-9a-f]{40}$
+          description: O commit da ponta do ramo do projeto.
+        report:
+          type: string
+          minLength: 1
+          maxLength: 600
+          description: O passo que falhou e o que ele disse, para quem conserta.
     CmdOfficePhoneNoteV1:
       title: CmdOfficePhoneNoteV1
       description: 'O recado do telefone (o M29, ADR-0098, decisão 8): o texto que o usuário manda pela
@@ -6246,6 +6306,43 @@ components:
         complete:
           type: boolean
           description: Todos os pedidos do projeto estão aceitos ou arquivados.
+    OfficeProjectHomologationFailedV1:
+      title: OfficeProjectHomologationFailedV1
+      description: 'A homologação falhou na ponta do ramo do projeto (o M35, ADR-0106): o ramo não está
+        homologado até a próxima ponta passar. Com `repair_ticket`, nasceu um pedido de conserto; sem
+        ele, o conserto automático já chegou ao máximo, e o projeto espera o proprietário.'
+      type: object
+      additionalProperties: false
+      required:
+      - project_id
+      - head
+      - report
+      - failures
+      properties:
+        project_id:
+          $ref: '#/components/schemas/EntityId'
+          description: 'O projeto: a entidade no quadro.'
+        head:
+          type: string
+          pattern: ^[0-9a-f]{40}$
+          description: O commit da ponta do ramo do projeto.
+        report:
+          type: string
+          minLength: 1
+          maxLength: 600
+          description: O passo que falhou e o que ele disse, para quem conserta.
+        failures:
+          type: integer
+          minimum: 1
+          description: Quantas vezes seguidas a homologação deste projeto falhou.
+        last_ticket:
+          type: integer
+          minimum: 1
+          description: O número do pedido que entrou por último no ramo, quando há um.
+        repair_ticket:
+          type: integer
+          minimum: 1
+          description: O número do pedido de conserto que nasceu, quando há um.
     OfficeProjectIntegratedV1:
       title: OfficeProjectIntegratedV1
       description: A entrega de um pedido entrou no ramo do projeto (o M35, ADR-0106), depois das quatro
@@ -10779,6 +10876,17 @@ components:
         $ref: '#/components/schemas/CmdOfficeHandAnswerV1'
       x-visibility: observer
       x-producer: phone
+    CmdOfficeHomologationFailV1:
+      name: campsverso.cmd.office.homologation.fail.v1
+      title: CmdOfficeHomologationFailV1
+      summary: A homologação falhou na ponta do ramo de um projeto (o M35, ADR-0106). O kernel confere
+        que é a ponta de agora, marca o projeto e publica o office.project.homologation_failed, com o
+        pedido de conserto que abriu, até o máximo de voltas sem o humano.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/CmdOfficeHomologationFailV1'
+      x-visibility: observer
+      x-producer: operator
     CmdOfficePhoneNoteV1:
       name: campsverso.cmd.office.phone.note.v1
       title: CmdOfficePhoneNoteV1
@@ -11281,6 +11389,17 @@ components:
       contentType: application/json
       payload:
         $ref: '#/components/schemas/OfficeProjectHomologatedV1'
+      x-visibility: world
+      x-producer: kernel
+    OfficeProjectHomologationFailedV1:
+      name: campsverso.office.project.homologation_failed.v1
+      title: OfficeProjectHomologationFailedV1
+      summary: 'A homologação falhou na ponta do ramo do projeto (o M35, ADR-0106): o ramo não está homologado
+        até a próxima ponta passar. Com `repair_ticket`, nasceu um pedido de conserto; sem ele, o conserto
+        automático já chegou ao máximo, e o projeto espera o proprietário.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OfficeProjectHomologationFailedV1'
       x-visibility: world
       x-producer: kernel
     OfficeProjectIntegratedV1:

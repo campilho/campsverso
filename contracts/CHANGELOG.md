@@ -16,6 +16,7 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
   - `campsverso.office.ticket.approved.v1`: o aceite de um pedido de projeto com o PR aberto, preso ao topo do ramo. `campsverso.office.ticket.escalated.v1`: a entrega já voltou sozinha o máximo de vezes, e espera o gerente.
   - `campsverso.office.project.integrated.v1`: a entrega entrou no ramo do projeto, com a ponta nova.
   - `campsverso.cmd.office.project.homologate.v1`, do operador, e `campsverso.office.project.homologated.v1`: a ponta do ramo passou na homologação; `complete` diz se todos os pedidos estão aceitos.
+  - `campsverso.cmd.office.homologation.fail.v1`, do operador, e `campsverso.office.project.homologation_failed.v1`: a ponta do ramo falhou na homologação, com o passo e o que ele disse. `repair_ticket` é o pedido de conserto que nasceu; sem ele, o projeto espera o proprietário.
   - `campsverso.cmd.office.project.report.v1`, do publicador, com `campsverso.office.project.pr_opened.v1`, `pr_closed.v1` e `promoted.v1`: o PR final, do ramo do projeto para o `main`, que só o proprietário mescla.
 - O `office.ticket.returned.v2` ganha `via`, opcional: por onde a entrega voltou sozinha (`revisor`, `conflito`, `constituicao` ou `plano`). O `cmd.office.pull_request.report.v1` ganha `merge_commit`, opcional: a ponta nova do ramo do projeto.
 - **O teto por projeto, na guarda:**

@@ -1128,6 +1128,34 @@
         }
       }
     },
+    "CmdOfficeHomologationFailV1": {
+      "title": "CmdOfficeHomologationFailV1",
+      "description": "A homologação falhou na ponta do ramo de um projeto (o M35, ADR-0106). O kernel confere que é a ponta de agora, marca o projeto e publica o office.project.homologation_failed, com o pedido de conserto que abriu, até o máximo de voltas sem o humano.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_id",
+        "head",
+        "report"
+      ],
+      "properties": {
+        "project_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O projeto: a entidade no quadro."
+        },
+        "head": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "O commit da ponta do ramo do projeto."
+        },
+        "report": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "description": "O passo que falhou e o que ele disse, para quem conserta."
+        }
+      }
+    },
     "CmdOfficePhoneNoteV1": {
       "title": "CmdOfficePhoneNoteV1",
       "description": "O recado do telefone (o M29, ADR-0098, decisão 8): o texto que o usuário manda pela linha sem citar uma pergunta e sem ser um comando. A central da linha o leva ao kernel, que publica o office.phone.noted.v1, de visibilidade observer: o recado fica na conversa e na fila da tela, e nenhuma mente o lê.",
@@ -4048,6 +4076,50 @@
         "complete": {
           "type": "boolean",
           "description": "Todos os pedidos do projeto estão aceitos ou arquivados."
+        }
+      }
+    },
+    "OfficeProjectHomologationFailedV1": {
+      "title": "OfficeProjectHomologationFailedV1",
+      "description": "A homologação falhou na ponta do ramo do projeto (o M35, ADR-0106): o ramo não está homologado até a próxima ponta passar. Com `repair_ticket`, nasceu um pedido de conserto; sem ele, o conserto automático já chegou ao máximo, e o projeto espera o proprietário.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_id",
+        "head",
+        "report",
+        "failures"
+      ],
+      "properties": {
+        "project_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O projeto: a entidade no quadro."
+        },
+        "head": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "O commit da ponta do ramo do projeto."
+        },
+        "report": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "description": "O passo que falhou e o que ele disse, para quem conserta."
+        },
+        "failures": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Quantas vezes seguidas a homologação deste projeto falhou."
+        },
+        "last_ticket": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número do pedido que entrou por último no ramo, quando há um."
+        },
+        "repair_ticket": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número do pedido de conserto que nasceu, quando há um."
         }
       }
     },

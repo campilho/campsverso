@@ -96,6 +96,7 @@ from campsverso_ports.model import (
     request_sha256,
 )
 from campsverso_ports.phone import (
+    PHONE_CAPTION_MAX,
     PHONE_DATA_MAX,
     PHONE_TEXT_MAX,
     DaySummary,
@@ -153,6 +154,7 @@ __all__ = [
     "MAIN",
     "NAME_MAX",
     "PASSWORD_MIN",
+    "PHONE_CAPTION_MAX",
     "PHONE_DATA_MAX",
     "PHONE_TEXT_MAX",
     "PROJECT_PREFIX",

@@ -774,6 +774,30 @@ class CmdOfficeHandAnswerV1(BaseModel):
     """
 
 
+class CmdOfficeHomologationFailV1(BaseModel):
+    """
+    A homologação falhou na ponta do ramo de um projeto (o M35, ADR-0106). O kernel confere que é a ponta de agora, marca o projeto e publica o office.project.homologation_failed, com o pedido de conserto que abriu, até o máximo de voltas sem o humano.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    project_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O projeto: a entidade no quadro.
+    """
+    head: Annotated[str, Field(pattern="^[0-9a-f]{40}$")]
+    """
+    O commit da ponta do ramo do projeto.
+    """
+    report: Annotated[str, Field(max_length=600, min_length=1)]
+    """
+    O passo que falhou e o que ele disse, para quem conserta.
+    """
+
+
 class CmdOfficePhoneNoteV1(BaseModel):
     """
     O recado do telefone (o M29, ADR-0098, decisão 8): o texto que o usuário manda pela linha sem citar uma pergunta e sem ser um comando. A central da linha o leva ao kernel, que publica o office.phone.noted.v1, de visibilidade observer: o recado fica na conversa e na fila da tela, e nenhuma mente o lê.
@@ -3209,6 +3233,42 @@ class OfficeProjectHomologatedV1(BaseModel):
     complete: bool
     """
     Todos os pedidos do projeto estão aceitos ou arquivados.
+    """
+
+
+class OfficeProjectHomologationFailedV1(BaseModel):
+    """
+    A homologação falhou na ponta do ramo do projeto (o M35, ADR-0106): o ramo não está homologado até a próxima ponta passar. Com `repair_ticket`, nasceu um pedido de conserto; sem ele, o conserto automático já chegou ao máximo, e o projeto espera o proprietário.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    project_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O projeto: a entidade no quadro.
+    """
+    head: Annotated[str, Field(pattern="^[0-9a-f]{40}$")]
+    """
+    O commit da ponta do ramo do projeto.
+    """
+    report: Annotated[str, Field(max_length=600, min_length=1)]
+    """
+    O passo que falhou e o que ele disse, para quem conserta.
+    """
+    failures: Annotated[int, Field(ge=1)]
+    """
+    Quantas vezes seguidas a homologação deste projeto falhou.
+    """
+    last_ticket: Annotated[int | None, Field(ge=1)] = None
+    """
+    O número do pedido que entrou por último no ramo, quando há um.
+    """
+    repair_ticket: Annotated[int | None, Field(ge=1)] = None
+    """
+    O número do pedido de conserto que nasceu, quando há um.
     """
 
 

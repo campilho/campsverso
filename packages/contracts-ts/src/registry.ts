@@ -174,6 +174,12 @@ export const CONTRACT_TYPES = {
     producer: "phone",
     dataschema: "contracts://commands/office/hand.answer.v1",
   },
+  "campsverso.cmd.office.homologation.fail.v1": {
+    kind: "command",
+    visibility: "observer",
+    producer: "operator",
+    dataschema: "contracts://commands/office/homologation.fail.v1",
+  },
   "campsverso.cmd.office.phone.note.v1": {
     kind: "command",
     visibility: "observer",
@@ -449,6 +455,12 @@ export const CONTRACT_TYPES = {
     visibility: "world",
     producer: "kernel",
     dataschema: "contracts://events/office/project.homologated.v1",
+  },
+  "campsverso.office.project.homologation_failed.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/project.homologation_failed.v1",
   },
   "campsverso.office.project.integrated.v1": {
     kind: "event",
@@ -950,6 +962,7 @@ export interface PayloadByType {
   "campsverso.cmd.clock.step.v1": T.CmdClockStepV1;
   "campsverso.cmd.office.delivery.send_back.v1": T.CmdOfficeDeliverySendBackV1;
   "campsverso.cmd.office.hand.answer.v1": T.CmdOfficeHandAnswerV1;
+  "campsverso.cmd.office.homologation.fail.v1": T.CmdOfficeHomologationFailV1;
   "campsverso.cmd.office.phone.note.v1": T.CmdOfficePhoneNoteV1;
   "campsverso.cmd.office.project.homologate.v1": T.CmdOfficeProjectHomologateV1;
   "campsverso.cmd.office.project.plan.v1": T.CmdOfficeProjectPlanV1;
@@ -996,6 +1009,7 @@ export interface PayloadByType {
   "campsverso.office.project.adjusted.v1": T.OfficeProjectAdjustedV1;
   "campsverso.office.project.archived.v1": T.OfficeProjectArchivedV1;
   "campsverso.office.project.homologated.v1": T.OfficeProjectHomologatedV1;
+  "campsverso.office.project.homologation_failed.v1": T.OfficeProjectHomologationFailedV1;
   "campsverso.office.project.integrated.v1": T.OfficeProjectIntegratedV1;
   "campsverso.office.project.opened.v1": T.OfficeProjectOpenedV1;
   "campsverso.office.project.plan_proposed.v1": T.OfficeProjectPlanProposedV1;

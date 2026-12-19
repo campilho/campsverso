@@ -10,15 +10,19 @@ descrição do Telegram, e a exceção do cliente HTTP, que poderia trazer o end
 a partir de um `offset` confirma ao Telegram tudo o que veio antes dele.
 
 **A mensagem** sai sem a prévia dos links, com os botões um por linha, e cita a mensagem
-respondida quando há uma (`reply_parameters`, que não falha se a citada sumiu).
+respondida quando há uma (`reply_parameters`, que não falha se a citada sumiu). Com uma foto, é o
+`sendPhoto`, com o texto embaixo dela e em silêncio.
 """
 
+import asyncio
+import json
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any, cast
 
 import httpx2
 
-from campsverso_ports import PhoneError, PhoneMessage, PhoneUpdate
+from campsverso_ports import PHONE_CAPTION_MAX, PhoneError, PhoneMessage, PhoneUpdate
 
 API = "https://api.telegram.org"
 ALLOWED = ("message", "callback_query")
@@ -66,6 +70,14 @@ def update_of(raw: Mapping[str, Any]) -> PhoneUpdate:
     return PhoneUpdate(update_id, None, "other")
 
 
+def _read(path: str) -> bytes | None:
+    """A foto, ou nada se o arquivo sumiu: o texto vai do mesmo jeito."""
+    try:
+        return Path(path).read_bytes()
+    except OSError:
+        return None
+
+
 class TelegramPhone:
     def __init__(self, token: str, client: httpx2.AsyncClient) -> None:
         self._token = token
@@ -78,11 +90,27 @@ class TelegramPhone:
     async def aclose(self) -> None:
         await self._client.aclose()
 
-    async def _call(self, method: str, payload: Mapping[str, Any], wait: float = 30.0) -> Any:
+    async def _call(
+        self,
+        method: str,
+        payload: Mapping[str, Any],
+        wait: float = 30.0,
+        photo: bytes | None = None,
+    ) -> Any:
         try:
-            response = await self._client.post(
-                f"/bot{self._token}/{method}", json=dict(payload), timeout=wait
-            )
+            if photo is None:
+                response = await self._client.post(
+                    f"/bot{self._token}/{method}", json=dict(payload), timeout=wait
+                )
+            else:  # um arquivo vai num formulário, com os outros campos em texto
+                response = await self._client.post(
+                    f"/bot{self._token}/{method}",
+                    data={
+                        k: v if isinstance(v, str) else json.dumps(v) for k, v in payload.items()
+                    },
+                    files={"photo": ("tela.png", photo, "image/png")},
+                    timeout=wait,
+                )
         except httpx2.HTTPError as error:
             # Sem encadear: a exceção do cliente pode trazer o endereço, com o token nele.
             raise PhoneError(
@@ -121,10 +149,16 @@ class TelegramPhone:
                 "message_id": message.reply_to,
                 "allow_sending_without_reply": True,
             }
-        sent = _dict(await self._call("sendMessage", payload))
+        photo = None if message.photo is None else await asyncio.to_thread(_read, message.photo)
+        if photo is None:
+            sent = _dict(await self._call("sendMessage", payload))
+        else:
+            del payload["text"], payload["link_preview_options"]
+            payload |= {"caption": message.text[:PHONE_CAPTION_MAX], "disable_notification": True}
+            sent = _dict(await self._call("sendPhoto", payload, wait=60.0, photo=photo))
         number = _int(sent.get("message_id"))
         if number is None:
-            raise PhoneError("sendMessage: a mensagem mandada veio sem id")
+            raise PhoneError("a mensagem mandada veio sem id")
         return number
 
     async def updates(self, offset: int | None, wait_seconds: int) -> Sequence[PhoneUpdate]:

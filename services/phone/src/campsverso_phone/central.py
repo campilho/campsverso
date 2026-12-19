@@ -617,7 +617,7 @@ class PhoneCentral:
             return
         self._ledger.set_mark(seen, now)
         if send:
-            self._enqueue(alarm.key, "alarm", alarm.text, now)
+            self._enqueue(alarm.key, "alarm", alarm.text, now, alarm.photo)
             self._telemetry.warning("phone.alarm", key=alarm.key)
 
     # ------------------------------------------------------------------ mandar
@@ -674,7 +674,9 @@ class PhoneCentral:
     async def _send(self, row: OutgoingRow, now: datetime) -> int:
         attempts = self._ledger.attempt(row.key)
         try:
-            phone_id = await self._phone.send(PhoneMessage(row.chat_id, row.text, row.buttons))
+            phone_id = await self._phone.send(
+                PhoneMessage(row.chat_id, row.text, row.buttons, photo=row.photo)
+            )
         except PhoneError as error:
             since, tries = self._offline.get(row.key, (now, 0))
             if error.offline:  # sem rede: espera ela voltar, sem gastar as tentativas
@@ -751,9 +753,13 @@ class PhoneCentral:
         self._telemetry.info("phone.summary", day=day.isoformat(), length=len(text))
         return text[:TEXT_MAX]
 
-    def _enqueue(self, key: str, kind: OutgoingKind, text: str, at: datetime) -> None:
+    def _enqueue(
+        self, key: str, kind: OutgoingKind, text: str, at: datetime, photo: str | None = None
+    ) -> None:
         chat = self._ledger.paired()
-        if chat is not None and self._ledger.enqueue(OutgoingRow(key, kind, chat, text, (), at)):
+        if chat is None:
+            return
+        if self._ledger.enqueue(OutgoingRow(key, kind, chat, text, (), at, photo=photo)):
             self._telemetry.info("phone.queued", key=key, kind=kind)
 
     async def _blow(self, fuse: Fuse) -> None:

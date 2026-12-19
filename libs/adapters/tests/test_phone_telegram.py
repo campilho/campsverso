@@ -2,6 +2,8 @@
 citação, a leitura a partir do `offset`, os toques, o que não é texto nem botão, as recusas e o
 token, que nunca aparece num erro."""
 
+from pathlib import Path
+
 import httpx2
 import pytest
 
@@ -172,3 +174,20 @@ def test_um_update_de_outro_tipo_so_avanca_a_leitura() -> None:
         }
     )
     assert (by_bot.kind, by_bot.from_bot) == ("text", True)
+
+
+async def test_a_foto_vai_com_o_texto_embaixo_e_sem_o_arquivo_vai_so_o_texto(
+    tmp_path: Path,
+) -> None:
+    fake = FakeTelegram()
+    phone = _phone(fake)
+    photo = tmp_path / "tela.png"
+    photo.write_bytes(b"\x89PNG\r\n\x1a\numa tela")
+    await phone.send(PhoneMessage(ME, "O projeto passou na homologação.", photo=str(photo)))
+    photo.unlink()
+    await phone.send(PhoneMessage(ME, "Outra ponta passou.", photo=str(photo)))
+    assert fake.calls == ["sendPhoto", "sendMessage"]
+    assert [(s.chat_id, s.text, s.photo) for s in fake.sent] == [
+        (ME, "O projeto passou na homologação.", True),
+        (ME, "Outra ponta passou.", False),
+    ]

@@ -802,6 +802,23 @@ export interface CmdOfficeHandAnswerV1 {
   text?: string;
 }
 /**
+ * A homologação falhou na ponta do ramo de um projeto (o M35, ADR-0106). O kernel confere que é a ponta de agora, marca o projeto e publica o office.project.homologation_failed, com o pedido de conserto que abriu, até o máximo de voltas sem o humano.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "CmdOfficeHomologationFailV1".
+ */
+export interface CmdOfficeHomologationFailV1 {
+  project_id: EntityId;
+  /**
+   * O commit da ponta do ramo do projeto.
+   */
+  head: string;
+  /**
+   * O passo que falhou e o que ele disse, para quem conserta.
+   */
+  report: string;
+}
+/**
  * O recado do telefone (o M29, ADR-0098, decisão 8): o texto que o usuário manda pela linha sem citar uma pergunta e sem ser um comando. A central da linha o leva ao kernel, que publica o office.phone.noted.v1, de visibilidade observer: o recado fica na conversa e na fila da tela, e nenhuma mente o lê.
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
@@ -3117,6 +3134,35 @@ export interface OfficeProjectHomologatedV1 {
    * Todos os pedidos do projeto estão aceitos ou arquivados.
    */
   complete: boolean;
+}
+/**
+ * A homologação falhou na ponta do ramo do projeto (o M35, ADR-0106): o ramo não está homologado até a próxima ponta passar. Com `repair_ticket`, nasceu um pedido de conserto; sem ele, o conserto automático já chegou ao máximo, e o projeto espera o proprietário.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeProjectHomologationFailedV1".
+ */
+export interface OfficeProjectHomologationFailedV1 {
+  project_id: EntityId;
+  /**
+   * O commit da ponta do ramo do projeto.
+   */
+  head: string;
+  /**
+   * O passo que falhou e o que ele disse, para quem conserta.
+   */
+  report: string;
+  /**
+   * Quantas vezes seguidas a homologação deste projeto falhou.
+   */
+  failures: number;
+  /**
+   * O número do pedido que entrou por último no ramo, quando há um.
+   */
+  last_ticket?: number;
+  /**
+   * O número do pedido de conserto que nasceu, quando há um.
+   */
+  repair_ticket?: number;
 }
 /**
  * A entrega de um pedido entrou no ramo do projeto (o M35, ADR-0106), depois das quatro travas. A ponta nova do ramo espera a homologação.

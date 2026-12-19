@@ -519,6 +519,53 @@ def _homologated() -> KernelCore:
     return core
 
 
+def _enter(core: KernelCore, number: int, dev: str) -> str:
+    """Um pedido do projeto do quadro ao ramo; devolve a ponta nova."""
+    ticket, tip = f"pedido-{number:03d}", f"{number:x}" * 40
+    _hand_over(core, dev)
+    _pull(core, ticket, number)
+    _manager(core, "accept_ticket", {"target": ticket})
+    _merge(core, ticket, number, tip)
+    return tip
+
+
+def test_a_homologacao_que_falha_abre_o_conserto_ate_o_maximo() -> None:
+    core = _planned()
+    tip = _enter(core, 2, "kenji")
+    fail = {"project_id": PROJECT, "head": tip, "report": "Os testes da tela: falta o botão."}
+    stale = fail | {"head": HEAD}
+    assert _refusal(_command(core, "homologation.fail", stale)) == "stale_head"
+    (failed,) = _only(
+        _command(core, "homologation.fail", fail), "office.project.homologation_failed"
+    )
+    assert (failed["failures"], failed["last_ticket"], failed["repair_ticket"]) == (1, 2, 5)
+    assert _refusal(_command(core, "homologation.fail", fail)) == "already_failed"
+    assert (_state(core, PROJECT, "falhou_topo"), _state(core, PROJECT, "homologado_topo")) == (
+        tip,
+        None,
+    )
+    assert _state(core, PROJECT, "pedidos") == "2 3 4 5"
+    assert (_state(core, "pedido-005"), _state(core, "pedido-005", "projeto")) == (
+        "a_fazer",
+        PROJECT,
+    )
+    assert _state(core, "pedido-005", "funcao") == _state(core, "pedido-002", "funcao")
+    assert "falta o botão" in _state(core, "pedido-005", "descricao")
+    # A ponta nova desfaz a marca, e a conta das falhas segue até uma passar.
+    for number, repair in ((3, 6), (4, None)):
+        tip = _enter(core, number, "livia" if number == 3 else "kenji")
+        assert _state(core, PROJECT, "falhou_topo") is None
+        (failed,) = _only(
+            _command(core, "homologation.fail", fail | {"head": tip}),
+            "office.project.homologation_failed",
+        )
+        assert (failed["failures"], failed.get("repair_ticket")) == (number - 1, repair)
+    # Sem conserto automático, o projeto segue andando, à espera do proprietário.
+    assert _state(core, PROJECT) == "em_andamento"
+    _command(core, "project.homologate", {"project_id": PROJECT, "head": tip})
+    assert (_state(core, PROJECT, "falhas"), _state(core, PROJECT, "falhou_texto")) == (None, None)
+
+
 def test_os_ajustes_abrem_mais_uma_rodada_no_mesmo_projeto() -> None:
     core = _homologated()
     ask = {"target": PROJECT, "request": "O nome está cortado no celular."}

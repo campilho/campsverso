@@ -7,6 +7,8 @@
  * - `morada`: um sandbox da Morada do Sol com o relógio parado, para a névoa e o menu da grama;
  * - `arena`: uma rodada sintética de duas corridas, no gateway no modo de assistir;
  * - `escritorio` e `pessoas`: o demo do escritório, o segundo com o login e as pessoas de teste.
+ * Com `CAMPSVERSO_E2E_SO=escritorio`, sobe só o servidor daquele projeto: a homologação do M35 roda
+ * assim, num contêiner.
  * No CI usa o Chromium que o Playwright baixa; na máquina local, o Chrome já instalado.
  */
 import { defineConfig } from "@playwright/test";
@@ -17,6 +19,7 @@ const ARENA = PORT - 2;
 const OFFICE = PORT - 3; // o escritório (ADR-0078)
 const PEOPLE = PORT - 4; // o escritório com o login e as pessoas de teste (o M33, ADR-0104)
 const WORLD = process.env.MUNDO ?? "farm-camps-01"; // MUNDO=farm-boavista-01 abre a fazenda 2 (ADR-0062)
+const only = process.env.CAMPSVERSO_E2E_SO; // um projeto só, com o servidor dele
 const ci = process.env.CI !== undefined;
 const stamp = String(Date.now());
 
@@ -43,6 +46,19 @@ function sandbox(world: string, port: number, paused = false, people = false): s
   return `uv run --locked python -m campsverso_testkit.sandbox --world config/worlds/${world}.yaml --out ${out} --port ${String(port)}${paused ? " --pausado" : ""}${people ? " --pessoas-de-teste" : ""}`;
 }
 
+const projects = [
+  { name: "fazenda", spec: /smoke\.spec\.ts/, port: PORT, command: sandbox(WORLD, PORT) },
+  { name: "morada", spec: /morada\.spec\.ts/, port: MORADA, command: sandbox("farm-morada-do-sol-01", MORADA, true) },
+  {
+    name: "arena",
+    spec: /arena\.spec\.ts/,
+    port: ARENA,
+    command: `uv run --locked python -m campsverso_testkit.assistir --out data/sandbox/e2e-arena-${stamp} --port ${String(ARENA)}`,
+  },
+  { name: "escritorio", spec: /escritorio\.spec\.ts/, port: OFFICE, command: sandbox("office-campsverso-demo", OFFICE) },
+  { name: "pessoas", spec: /pessoas\.spec\.ts/, port: PEOPLE, command: sandbox("office-campsverso-demo", PEOPLE, false, true) },
+].filter((project) => only === undefined || project.name === only);
+
 export default defineConfig({
   testDir: "e2e",
   outputDir: "test-results",
@@ -57,18 +73,10 @@ export default defineConfig({
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
   },
-  projects: [
-    { name: "fazenda", testMatch: /smoke\.spec\.ts/, use: { baseURL: `http://127.0.0.1:${String(PORT)}` } },
-    { name: "morada", testMatch: /morada\.spec\.ts/, use: { baseURL: `http://127.0.0.1:${String(MORADA)}` } },
-    { name: "arena", testMatch: /arena\.spec\.ts/, use: { baseURL: `http://127.0.0.1:${String(ARENA)}` } },
-    { name: "escritorio", testMatch: /escritorio\.spec\.ts/, use: { baseURL: `http://127.0.0.1:${String(OFFICE)}` } },
-    { name: "pessoas", testMatch: /pessoas\.spec\.ts/, use: { baseURL: `http://127.0.0.1:${String(PEOPLE)}` } },
-  ],
-  webServer: [
-    server(sandbox(WORLD, PORT), PORT),
-    server(sandbox("farm-morada-do-sol-01", MORADA, true), MORADA),
-    server(`uv run --locked python -m campsverso_testkit.assistir --out data/sandbox/e2e-arena-${stamp} --port ${String(ARENA)}`, ARENA),
-    server(sandbox("office-campsverso-demo", OFFICE), OFFICE),
-    server(sandbox("office-campsverso-demo", PEOPLE, false, true), PEOPLE),
-  ],
+  projects: projects.map(({ name, spec, port }) => ({
+    name,
+    testMatch: spec,
+    use: { baseURL: `http://127.0.0.1:${String(port)}` },
+  })),
+  webServer: projects.map(({ command, port }) => server(command, port)),
 });

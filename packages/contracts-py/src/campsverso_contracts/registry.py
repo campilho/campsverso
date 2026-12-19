@@ -244,6 +244,14 @@ CONTRACT_TYPES: Final[dict[str, ContractType]] = {
             models.CmdOfficeHandAnswerV1,
         ),
         ContractType(
+            "campsverso.cmd.office.homologation.fail.v1",
+            "command",
+            "observer",
+            "operator",
+            "contracts://commands/office/homologation.fail.v1",
+            models.CmdOfficeHomologationFailV1,
+        ),
+        ContractType(
             "campsverso.cmd.office.phone.note.v1",
             "command",
             "observer",
@@ -610,6 +618,14 @@ CONTRACT_TYPES: Final[dict[str, ContractType]] = {
             "kernel",
             "contracts://events/office/project.homologated.v1",
             models.OfficeProjectHomologatedV1,
+        ),
+        ContractType(
+            "campsverso.office.project.homologation_failed.v1",
+            "event",
+            "world",
+            "kernel",
+            "contracts://events/office/project.homologation_failed.v1",
+            models.OfficeProjectHomologationFailedV1,
         ),
         ContractType(
             "campsverso.office.project.integrated.v1",

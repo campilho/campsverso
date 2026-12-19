@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from campsverso_supervisor.cycle import Build, Health, Missing, Settings, Supervisor
+from campsverso_supervisor.homologacao import Homologator
 from campsverso_supervisor.state import Journal, State, Swap
 
 OLD, NEW, NEWER = "1" * 40, "2" * 40, "3" * 40
@@ -134,6 +135,12 @@ class Running:
         self.notices.append(dict(notice))
         return True
 
+    async def project(self) -> Mapping[str, Any] | None:
+        return None
+
+    async def homologation(self, result: Mapping[str, Any]) -> bool:
+        return True
+
     async def start_archiver(self) -> None:
         self.archiver = True
 
@@ -197,6 +204,7 @@ class Rig:
         self.releases = Releases()
         self.stacks = Stacks(self.clock)
         self.vault = Vault()
+        self.homologator: Homologator | None = None
         self.ci: dict[str, str] | None = None  # o CI de cada commit no GitHub; None: sem portão
 
     async def ci_of(self, commit: str) -> str | None:
@@ -218,6 +226,7 @@ class Rig:
             monotonic=self.clock.monotonic,
             ci=None if self.ci is None else self.ci_of,
             wall=self.clock.wall,
+            homologator=self.homologator,
         )
 
     def steps(self) -> list[str]:
@@ -709,3 +718,33 @@ async def test_o_sono_do_mac_vai_ao_diario_e_as_telas_e_o_aviso_sai_sozinho(rig:
     rig.clock.now += 601
     await supervisor.turn()
     assert running.alerts[-1] == ("sono", None)
+
+
+async def test_a_troca_espera_a_homologacao_que_esta_andando(rig: Rig) -> None:
+    """O M35 (ADR-0106): o contêiner da homologação e a fumaça da versão nova não andam juntos."""
+
+    class Busy(Homologator):
+        left = 2
+
+        def __init__(self) -> None:
+            self.closed = False
+
+        @property
+        def busy(self) -> bool:
+            return self.left > 0
+
+        async def turn(self, office: object) -> None:
+            self.left -= 1
+
+        async def close(self) -> None:
+            self.closed = True
+
+    busy = Busy()
+    rig.homologator = busy
+    supervisor = rig.supervisor()
+    await supervisor.boot()
+    rig.releases.head = NEW
+    assert await supervisor.turn() == "homologando"
+    assert await supervisor.turn() == "trocou"
+    await supervisor.stop()
+    assert busy.closed

@@ -73,3 +73,20 @@ O usuário autorizou a parte 4, com até US$ 5 para a prova do Fable 5.2. As esc
 9. **Promover no meio de uma rodada** arquiva os pedidos que não entraram.
 
 **Falta conferir no primeiro projeto real:** a permissão do App para mesclar. A página do GitHub não diz qual é, e o testkit usa um GitHub falso.
+
+## Adendo de 19/dez: a parte 6, a homologação
+
+O usuário autorizou o Chromium na imagem. As escolhas que o plano não tinha:
+
+1. **A ponta que falha abre um pedido de conserto,** e não devolve o último pedido, como o plano dizia. Quando a homologação roda, a entrega já está mesclada no ramo e o pedido dela, aceito: não há o que devolver. O conserto leva o passo que falhou e o número do último pedido que entrou. São até dois seguidos (`auto_returns_max`); depois, o projeto espera o proprietário.
+2. **Falhar em volta não é falhar.** O Docker parado, a imagem sem o navegador ou de outras travas, o GitHub fora do ar: nada disso marca o ramo. Vira um aviso só, e a homologação tenta de novo a cada 15 minutos.
+3. **O supervisor não fala com o barramento.** Ele lê o projeto aberto no `/health` do gateway e entrega o resultado numa rota que só atende a própria máquina. O comando sai como `human/supervisor`, e só o usuário `gateway` do NATS o publica.
+4. **A tela da homologação não recebe os cookies do escritório.** O navegador manda a qualquer porta de `127.0.0.1` os cookies de `127.0.0.1`, e o ramo é código que ninguém leu: sem cuidado, ele receberia a sessão do proprietário. A entrada em frente à pilha é um contêiner pequeno com o nosso código, que tira o `Cookie` e o `Authorization` de cada pedido e o `Set-Cookie` de cada resposta.
+5. **O WebSocket do escritório, com o login, só aceita a página do mesmo endereço e da mesma porta.** A página da porta 8767 não dirige o escritório vivo.
+6. **O telefone diz só o passo que falhou.** O que o passo imprimiu fica no pedido de conserto e na janela: é texto de código que ninguém leu.
+7. **A troca de versão espera a homologação acabar,** porque as duas juntas pesariam na fumaça da versão nova. Uma ponta nova no meio cancela o julgamento da velha.
+8. **Só os testes da tela do escritório rodam nela** (`CAMPSVERSO_E2E_SO=escritorio`), com a pilha própria deles. O resto da tela e os testes de Python já rodaram no CI de cada entrega.
+
+**A prova, em 19/dez, com o contêiner de verdade** numa máquina do Docker à parte (4 processadores e 4 GB): a ponta passou em 6 min 19 s, quase tudo nos dez testes da tela, porque ali o navegador desenha sem placa de vídeo. A reabertura, sem os testes, levou 11 s. O contêiner não alcança a internet, e a entrada só escuta em `127.0.0.1`.
+
+**Falta conferir no primeiro projeto real:** a homologação ao lado de três devs trabalhando, na máquina de 6 processadores e 8 GB do escritório vivo. Se o peso deles fizer um teste da tela falhar sem defeito, nasce um conserto à toa. O Playwright já tenta cada teste duas vezes.

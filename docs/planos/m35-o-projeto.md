@@ -319,9 +319,9 @@ O resto (as partes 1 a 3, 5 e 6) não chama modelo: o testkit, o dev-script e as
 - a promoção pelo telefone e a mesclagem sem o humano no `main` (o N4, fora da v0.5);
 - o subprojeto paralelo, os textos da tela por língua (M36 e M37).
 
-## Como ficou: as partes 1 a 5
+## Como ficou: as partes 1 a 6
 
-Em 19/dez. As escolhas que o plano não tinha estão nos dois adendos da ADR-0106.
+Em 19/dez. As escolhas que o plano não tinha estão nos três adendos da ADR-0106.
 
 | Passo | O que ficou |
 |---|---|
@@ -334,9 +334,11 @@ Em 19/dez. As escolhas que o plano não tinha estão nos dois adendos da ADR-010
 | 9 | o andar da decisão com o Fable 5.2 (a prova: oito de oito, US$ 0,80 em duas rodadas), a pergunta ao proprietário com os botões do kernel e o dividir |
 | 10 | a ação à distância no kernel e o convocar pela regra, sem modelo |
 | 11 | o teto por projeto: o aviso aos 80%, o projeto pausado aos 100%, o gasto na janela, e o teto novo na tela do operador ou pelo `/teto` |
+| 12 | o Chromium na receita do computador, na versão que o Playwright da trava pede |
+| 13 | a homologação no supervisor: cada ponta num contêiner novo, os testes da tela, o mundo de demonstração em `127.0.0.1:8767` e a foto no telefone; a que falha abre um pedido de conserto, e não devolve o último (o plano dizia devolver, mas ele já está aceito e mesclado) |
 | a mais | a rodada de ajustes: o proprietário testa, pede mudanças e aprova um plano novo, no mesmo projeto |
 
-**Faltam:** a parte 6 (a homologação), a 7 (o primeiro projeto) e o fechamento. Até a 6, o PR final espera o comando da homologação, que existe e ninguém manda.
+**Faltam:** a parte 7 (o primeiro projeto) e o fechamento. Antes do primeiro projeto, a imagem nova do computador, com o Chromium, precisa existir na máquina do escritório vivo: sem ela, a homologação avisa e espera.
 
 ## Fontes
 

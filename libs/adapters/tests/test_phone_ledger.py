@@ -1,7 +1,10 @@
 """O livro da linha (o M29, ADR-0098), em memória e em SQLite: o pareamento, o `offset` que nunca
 volta, a mensagem que entra uma vez só, as tentativas, o estado e o que sobrevive a uma subida."""
 
+import sqlite3
 from collections.abc import Iterator
+from contextlib import closing
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -135,3 +138,27 @@ def test_o_sqlite_guarda_tudo_para_a_subida_seguinte(tmp_path: Path) -> None:
     assert (row.key, row.attempts, row.created_at) == ("mao-001", 1, AT)
     assert not second.enqueue(_hand())
     second.close()
+
+
+def test_a_foto_fica_na_fila_e_um_livro_de_antes_dela_ganha_a_coluna(tmp_path: Path) -> None:
+    path = tmp_path / "telefone.sqlite"
+    with closing(sqlite3.connect(path, autocommit=True)) as old:  # o livro da v0.4
+        old.execute(
+            "CREATE TABLE outgoing (seq INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, kind TEXT"
+            " NOT NULL, chat_id INTEGER NOT NULL, text TEXT NOT NULL, buttons TEXT NOT NULL,"
+            " created_at TEXT NOT NULL, hand_id TEXT, state TEXT NOT NULL, attempts INTEGER NOT"
+            " NULL, phone_id INTEGER, sent_at TEXT)"
+        )
+        old.execute(
+            "INSERT INTO outgoing (key, kind, chat_id, text, buttons, created_at, state, attempts)"
+            " VALUES ('velha', 'alarm', 1, 'oi', '[]', ?, 'queued', 0)",
+            (AT.isoformat(),),
+        )
+    for _ in range(2):  # a segunda subida já tem a coluna
+        opened = SqlitePhoneLedger(path)
+        opened.enqueue(replace(_hand("foto"), photo="/fotos/a.png"))
+        assert [(r.key, r.photo) for r in opened.queued()] == [
+            ("velha", None),
+            ("foto", "/fotos/a.png"),
+        ]
+        opened.close()

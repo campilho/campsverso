@@ -73,6 +73,19 @@ describe("a janela do projeto", () => {
     expect(projectOf(state(ready as unknown as Entities))?.pr).toEqual({ number: 30, url });
   });
 
+  it("diz a homologação da ponta de agora: espera, passou ou falhou com o motivo", () => {
+    const at = (attributes: Record<string, unknown>) => {
+      const found = structuredClone(PROJECT) as Record<string, { attributes: Record<string, unknown> }>;
+      Object.assign(found["projeto-ficha-na-tela"]?.attributes ?? {}, attributes);
+      return projectOf(state(found as unknown as Entities))?.homologation;
+    };
+    const [old, head] = ["b".repeat(40), "a".repeat(40)];
+    expect(at({})).toBeUndefined();
+    expect(at({ topo: head, homologado_topo: old })).toEqual({ result: "espera", head: "aaaaaaa", report: undefined });
+    expect(at({ topo: head, homologado_topo: head })?.result).toBe("passou");
+    expect(at({ topo: head, falhou_topo: head, falhou_texto: "Os testes da tela." })).toMatchObject({ result: "falhou", report: "Os testes da tela." });
+  });
+
   it("diz a rodada de ajustes e o que o proprietário pediu", () => {
     expect(projectOf(state(PROJECT))).toMatchObject({ round: 1, adjust: undefined });
     const again = structuredClone(PROJECT) as Record<string, { attributes: Record<string, unknown> }>;

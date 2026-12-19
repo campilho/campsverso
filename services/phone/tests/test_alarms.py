@@ -145,3 +145,35 @@ def test_o_teto_do_projeto_avisa_aos_80_e_aos_100_com_o_gasto() -> None:
     (over,) = budget_alarms(_pulse("projeto-ficha", projects=money))
     assert over.key == "teto:projeto-ficha:25.0"
     assert over.text.startswith("Bateu o teto do projeto ficha: US$ 25,20 de US$ 25,00.")
+
+
+def test_a_homologacao_vai_ao_telefone_com_a_foto_ou_com_o_passo_que_falhou() -> None:
+    about = {"at": "2026-12-19T10:00:00-03:00", "project": "projeto-ficha", "title": "A ficha"}
+    passed = supervisor_alarm(
+        {
+            **about,
+            "step": "homologou",
+            "head": "abcdef0123",
+            "url": "http://127.0.0.1:8767",
+            "photo": "/fotos/a.png",
+        }
+    )
+    assert passed == Alarm(
+        "homologacao:passou:abcdef0",
+        "O projeto A ficha passou na homologação (abcdef0). Para testar, abra "
+        "http://127.0.0.1:8767 no Mac do escritório.",
+        "/fotos/a.png",
+    )
+    failed = supervisor_alarm(
+        {
+            **about,
+            "step": "nao_homologou",
+            "head": "abcdef0123",
+            "failed_step": "os testes da tela",
+            "report": "segredo de um comando",
+        }
+    )
+    assert failed is not None
+    assert "falhou em os testes da tela" in failed.text
+    assert "segredo" not in failed.text
+    assert failed.photo is None

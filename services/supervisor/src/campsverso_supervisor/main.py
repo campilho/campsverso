@@ -14,6 +14,7 @@ repositório de trabalho), que o git e a pasta de trabalho não tocam:
     nats/        o JetStream
     versoes/     as três últimas cópias para a volta e o diário da troca (supervisor.jsonl)
     logs/        um log por processo de cada pilha
+    homologacao/ a foto de cada ponta do ramo de um projeto que passou na homologação (o M35)
     estado.json  qual worktree está viva, o commit, os recusados e a troca em andamento
 
 O supervisor só troca para um commit com o CI verde no GitHub, que ele lê pelo App do dev (a chave
@@ -31,12 +32,27 @@ import asyncio
 import os
 import signal
 import sys
+import time
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 
-from campsverso_adapters import GitHubCodeHost, JsonTelemetry, load_world, world_with_minds
+from campsverso_adapters import (
+    GitHubCodeHost,
+    JsonTelemetry,
+    WorldSettings,
+    load_env,
+    load_world,
+    world_with_minds,
+)
+from campsverso_adapters.homologation_docker import (
+    DockerHomologation,
+    Failed,
+    HomologationSettings,
+)
 from campsverso_supervisor.cycle import CiCheck, Settings, Supervisor
+from campsverso_supervisor.homologacao import Homologator, Verdict
+from campsverso_supervisor.receita import ENV
 from campsverso_supervisor.releases import GitReleases
 from campsverso_supervisor.stack import DirVault, ProcessStacks, StackConfig, reap
 from campsverso_supervisor.state import Journal, OtherWorldError, State, remember
@@ -142,6 +158,46 @@ def world_source(home: Path, repo: Path, world: str) -> Path:
     return live if live.is_file() else repo / world
 
 
+class DockerBox:
+    """O computador da homologação (o M35) como o laço dela o vê."""
+
+    def __init__(self, docker: DockerHomologation) -> None:
+        self._docker = docker
+        self.url = docker.url
+
+    async def judge(self, branch: str, head: str) -> Verdict:
+        found = await self._docker.homologate(branch, head)
+        if isinstance(found, Failed):
+            return Verdict(step=found.step, report=found.report)
+        return Verdict(photo=None if found.photo is None else str(found.photo))
+
+    async def reopen(self, branch: str, head: str) -> None:
+        await self._docker.reopen(branch, head)
+
+    async def answering(self) -> bool:
+        return await self._docker.answering()
+
+    async def remove(self) -> None:
+        await self._docker.remove()
+
+
+def homologator(
+    repo: Path, home: Path, world: WorldSettings, journal: Journal
+) -> Homologator | None:
+    """A homologação do projeto aberto: só num mundo com o GitHub e com o computador dos devs, de
+    onde vêm o motor do Docker e a imagem."""
+    computer = load_env(repo / ENV, repo).computer
+    if world.codehost is None or world.codehost.host != "github" or computer is None:
+        return None
+    settings = HomologationSettings(
+        image=computer.image,
+        repo=repo,
+        photos=home / "homologacao",
+        docker=tuple(computer.docker),
+    )
+    return Homologator(DockerBox(DockerHomologation(settings)), journal, time.monotonic)
+
+
 def compose(args: argparse.Namespace, ci: CiCheck | None = None) -> Supervisor:
     repo = args.repo.resolve()
     home = _home(args)
@@ -174,14 +230,16 @@ def compose(args: argparse.Namespace, ci: CiCheck | None = None) -> Supervisor:
     def now() -> datetime:
         return datetime.now().astimezone()
 
+    diary = Journal(journal, now)
     return Supervisor(
         home,
         releases,
         ProcessStacks(home, config),
         DirVault(config.data, config.nats_store, home / "versoes", now),
-        Journal(journal, now),
+        diary,
         Settings(poll_seconds=args.poll, health_seconds=args.health),
         ci=ci,
+        homologator=homologator(repo, home, world, diary),
     )
 
 

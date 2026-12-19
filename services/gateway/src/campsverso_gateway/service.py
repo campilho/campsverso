@@ -80,6 +80,12 @@ PROPOSE = "campsverso.cmd.action.propose.v1"
 POSSESS = "campsverso.cmd.avatar.possess.v1"
 RELEASE = "campsverso.cmd.avatar.release.v1"
 PLAY_COMMANDS = (PROPOSE, POSSESS, RELEASE)
+# A homologação do ramo de um projeto (o M35, ADR-0106): nenhuma tela manda estes dois, só o
+# supervisor, por esta máquina.
+HOMOLOGATE = "campsverso.cmd.office.project.homologate.v1"
+HOMOLOGATION_FAIL = "campsverso.cmd.office.homologation.fail.v1"
+SUPERVISOR = "human/supervisor"  # quem roda o supervisor é o operador desta máquina
+PROJECT_OPEN = ("planejando", "em_andamento", "homologado", "pausado")
 # Os tetos do orçamento com o mundo vivo, só pela tela do operador (ADR-0080), e o "Ligar o
 # telefone", que pede o código de pareamento à central (o M29, ADR-0098).
 BUDGET_SET = "campsverso.cmd.ops.budget.set.v1"
@@ -481,13 +487,45 @@ class GatewayService:
 
     def health(self) -> dict[str, Any]:
         """O que o `/health` diz ao supervisor do escritório vivo (ADR-0083): o tick, o pulso do
-        kernel, se um dev está numa sessão na oficina e a versão."""
+        kernel, se um dev está numa sessão na oficina, o projeto aberto (o M35) e a versão."""
         return {
             "tick": self.projection.tick,
             "pulse": self._pulse_state(),
             "busy": self._busy(),
+            "project": self._project(),
             **({} if self._build is None else {"build": self._build}),
         }
+
+    def _project(self) -> dict[str, Any] | None:
+        """O projeto aberto, para o supervisor homologar a ponta do ramo dele: um por vez no M35."""
+        for project_id, entity in sorted(self.projection.entities.items()):
+            about = cast(Mapping[str, Any], entity.get("attributes") or {})
+            if entity.get("kind") == "project" and about.get("estado") in PROJECT_OPEN:
+                return {
+                    "id": project_id,
+                    "title": about.get("titulo"),
+                    "state": about.get("estado"),
+                    "branch": about.get("ramo"),
+                    "head": about.get("topo"),
+                    "homologated": about.get("homologado_topo"),
+                    "failed": about.get("falhou_topo"),
+                }
+        return None
+
+    async def homologation(self, given: Mapping[str, Any]) -> str | None:
+        """O resultado da homologação da ponta do ramo de um projeto, do supervisor (o M35,
+        ADR-0106): vira o comando ao kernel, que decide. None se saiu, ou o motivo."""
+        data = {"project_id": given.get("project_id"), "head": given.get("head")}
+        passed = given.get("passed")
+        if not isinstance(passed, bool):
+            return "passed é sim ou não"
+        command = HOMOLOGATE if passed else HOMOLOGATION_FAIL
+        if not passed:
+            data["report"] = given.get("report")
+        reply = await self._send("homologacao", command, data, SUPERVISOR)
+        if reply.get("ok"):
+            return None
+        return str(cast(Mapping[str, Any], reply["error"])["message"])
 
     def notice(self, given: Mapping[str, Any]) -> str | None:
         """Um aviso do supervisor para as telas (a parte 5 do M25): a troca de versão que vem, a

@@ -21,6 +21,7 @@ from typing import Literal, Protocol
 # O tamanho de uma mensagem e do dado de um botão, os do Telegram (a Bot API).
 PHONE_TEXT_MAX = 4096
 PHONE_DATA_MAX = 64
+PHONE_CAPTION_MAX = 1024  # o texto embaixo de uma foto
 
 type UpdateKind = Literal["text", "button", "other"]
 type OutgoingKind = Literal["hand", "alarm", "reply"]
@@ -50,12 +51,15 @@ class PhoneButton:
 
 @dataclass(frozen=True, slots=True)
 class PhoneMessage:
-    """Uma mensagem a mandar: a conversa, o texto, os botões (um por linha) e a mensagem citada."""
+    """Uma mensagem a mandar: a conversa, o texto, os botões (um por linha), a mensagem citada e o
+    caminho de uma foto, que vai com o texto embaixo e sem tocar o celular (a homologação, o M35).
+    Sem o arquivo da foto, vai só o texto."""
 
     chat_id: int
     text: str
     buttons: tuple[PhoneButton, ...] = ()
     reply_to: int | None = None
+    photo: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +122,7 @@ class OutgoingRow:
     attempts: int = 0
     phone_id: int | None = None  # o id na linha, depois de mandada
     sent_at: datetime | None = None
+    photo: str | None = None  # o caminho da foto que vai com o texto
 
 
 class PhoneLedger(Protocol):

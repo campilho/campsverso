@@ -21,7 +21,10 @@ from campsverso_contracts import CONTRACT_TYPES, subject
 from campsverso_gateway.service import (
     BUDGET_SET,
     COMMAND,
+    COMMANDS,
     DEFAULT_ROLES,
+    HOMOLOGATE,
+    HOMOLOGATION_FAIL,
     HUMAN_ID,
     PHONE_PAIR,
     PLAY_COMMANDS,
@@ -982,3 +985,34 @@ async def test_o_gateway_pergunta_as_memorias_a_mente(rig: Rig) -> None:
         "day": 4,
     }
     assert await rig.gateway.memories("tiao") is None
+
+
+async def test_a_homologacao_do_supervisor_vira_o_comando_ao_kernel(rig: Rig) -> None:
+    """O M35 (ADR-0106): o `/health` diz o projeto aberto, e o resultado da homologação da ponta
+    dele sai como um comando, só pela rota do supervisor."""
+    await rig.pipeline.run_until(30)
+    assert rig.gateway.health()["project"] is None
+    head, project = "a" * 40, "projeto-ficha"
+    rig.gateway.projection.entities[project] = {
+        "kind": "project",
+        "attributes": {"estado": "em_andamento", "ramo": "projeto/ficha", "topo": head},
+    }
+    found = rig.gateway.health()["project"]
+    assert (found["branch"], found["head"], found["homologated"]) == ("projeto/ficha", head, None)
+    sent: list[Mapping[str, Any]] = []
+
+    async def heard(_: str, envelope: Envelope) -> None:
+        sent.append(envelope)
+
+    for command in (HOMOLOGATE, HOMOLOGATION_FAIL):
+        await rig.pipeline.bus.subscribe(subject(command, rig.pipeline.worldid), heard)
+        assert all(command not in commands for commands in COMMANDS.values())  # nenhuma tela
+    about = {"project_id": project, "head": head}
+    assert await rig.gateway.homologation({**about, "passed": True}) is None
+    failed = {**about, "passed": False, "report": "Os testes da tela."}
+    assert await rig.gateway.homologation(failed) is None
+    assert await rig.gateway.homologation(about) == "passed é sim ou não"
+    assert await rig.gateway.homologation({**about, "passed": False}) is not None  # sem o motivo
+    assert await rig.gateway.homologation({**about, "head": "main", "passed": True}) is not None
+    assert [m["type"] for m in sent] == [HOMOLOGATE, HOMOLOGATION_FAIL]
+    assert sent[1]["data"] == {**about, "report": "Os testes da tela."}

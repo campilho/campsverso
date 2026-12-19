@@ -246,6 +246,7 @@ async def run(args: argparse.Namespace) -> int:
         status=service.health,
         notice=service.notice,
         alert=service.alert,
+        homologation=service.homologation,
         access=entry,
         telemetry=telemetry,
         lan=lan,

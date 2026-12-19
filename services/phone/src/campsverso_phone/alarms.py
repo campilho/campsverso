@@ -12,6 +12,9 @@ telefone, sem modelo nenhum. Os alarmes passam a qualquer hora, fora da cota do 
 - **O serviço da borda que ficou fora, a dependência que faltou e a que voltou** (ADR-0100), do
   mesmo diário. O texto é o que o supervisor escreveu na linha, o mesmo das telas. A queda da
   própria central e a falta leve (o token do bot, sem o qual ela nem fala) ficam só nas telas.
+- **A homologação do ramo de um projeto** (o M35), do mesmo diário: a ponta que passou, com a foto
+  da tela, que chega em silêncio; e a que falhou, com o passo. O que o passo disse fica no pedido de
+  conserto, e não vai ao telefone.
 - **O fusível da linha** é da central (`line.py`), que manda o alarme dele ao abrir.
 
 Cada alarme tem uma chave que diz o que ele avisa (`teto:dia:12:20.0`), e a mesma chave avisa uma
@@ -31,6 +34,7 @@ _TICKET = re.compile(r"^pedido-0*(?P<number>[0-9]+)$")
 class Alarm:
     key: str
     text: str
+    photo: str | None = None  # com ela, a mensagem chega sem tocar o celular
 
 
 def usd(value: float) -> str:
@@ -146,6 +150,22 @@ def _cause(reason: Any) -> str:
     return head[:60] if head else "sem motivo"
 
 
+def _homologation(entry: Mapping[str, Any], *, passed: bool) -> Alarm:
+    title, head = str(entry.get("title") or entry.get("project")), _short(entry.get("head"))
+    if not passed:
+        text = (
+            f"O projeto {title} não passou na homologação ({head}): falhou em "
+            f"{entry.get('failed_step') or 'um passo'}. O conserto, ou o motivo, está no quadro."
+        )
+        return Alarm(f"homologacao:falhou:{head}", text)
+    photo = entry.get("photo")
+    text = (
+        f"O projeto {title} passou na homologação ({head}). Para testar, abra "
+        f"{entry.get('url')} no Mac do escritório."
+    )
+    return Alarm(f"homologacao:passou:{head}", text, photo if isinstance(photo, str) else None)
+
+
 def supervisor_alarm(entry: Mapping[str, Any]) -> Alarm | None:
     """O alarme de uma linha do diário do supervisor, ou nada: a troca que deu certo, a queda que
     ele levantou e o resto ficam só no diário."""
@@ -172,6 +192,8 @@ def supervisor_alarm(entry: Mapping[str, Any]) -> Alarm | None:
         )
         return Alarm(f"supervisor:laco:{at}", text)
     text = str(entry.get("text") or "")
+    if step in ("homologou", "nao_homologou"):
+        return _homologation(entry, passed=step == "homologou")
     if step == "servico_fora" and text and entry.get("service") != "phone":
         return Alarm(f"supervisor:fora:{entry.get('service')}:{at}", text)
     if step in ("faltou", "voltou_a_ter") and text and not entry.get("light"):
