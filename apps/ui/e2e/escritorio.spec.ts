@@ -591,6 +591,8 @@ test("o monitor maior: a sala na altura toda, o relógio de 7 segmentos e o pedi
     await expect(panel.getByRole("button", { name: "Os comandos" })).toBeVisible();
     await expect(panel.getByRole("button", { name: /o gerente$/ })).toBeVisible();
     await expect(page.locator(".retro-board-head").getByRole("button", { name: "Escrever pedido" })).toBeVisible();
+    // Os dois botões cabem dentro do cabeçalho (com o "Projeto", o segundo saía do quadro).
+    expect(await page.locator(".retro-board-head").evaluate((head) => head.scrollWidth - head.clientWidth)).toBe(0);
     await page.screenshot({ path: `${SHOTS}/escritorio-grande-${String(width)}.png` });
   }
 });
@@ -685,6 +687,11 @@ test("no celular, a câmera segue o gerente num recorte da sala, e as abas troca
   await page.getByRole("button", { name: "sala", exact: true }).click();
   await expect(page.getByRole("button", { name: "sala", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".retro-follow-tag")).toBeHidden();
+  // As janelas cabem na largura da tela, sem rolar de lado.
+  await page.getByRole("button", { name: "Projeto", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Projeto" });
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0);
 });
 
 test("no toque, o dedo parado abre o menu como o botão direito, e a prancheta cabe no celular (o M33)", async ({ page }) => {

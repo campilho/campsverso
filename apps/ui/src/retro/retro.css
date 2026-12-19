@@ -1669,8 +1669,9 @@ body.retro .retro-menu-sheet {
 
 .retro-board-head {
   display: flex;
+  flex-wrap: wrap; /* com o "Projeto", os botões descem quando não cabem ao lado do título */
   align-items: center;
-  gap: 12px;
+  gap: 6px 12px;
   padding: 7px 12px;
   margin-bottom: 8px;
   border: 2px solid var(--contorno);
@@ -1684,7 +1685,7 @@ body.retro .retro-menu-sheet {
 }
 
 .retro-board-summary {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1702,6 +1703,8 @@ body.retro .retro-menu-sheet {
 .retro-board-write {
   flex: 0 0 auto;
   display: flex;
+  gap: 6px;
+  margin-left: auto;
 }
 
 .retro-board-write:empty {
@@ -3983,6 +3986,7 @@ textarea.retro-missing {
   /* Os modais e a gaveta usam a largura toda, menos 8 px de cada lado. */
   .retro-clipboard-dialog,
   .retro-dialog {
+    max-width: 100vw; /* a folga de 8 px é o padding: com menos, a janela rola de lado */
     padding: 28px 8px 8px;
   }
 

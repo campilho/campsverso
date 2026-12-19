@@ -339,7 +339,7 @@ Em 19/dez. As escolhas que o plano não tinha estão nos três adendos da ADR-01
 | 14 | o rascunho do requisito, em [m35-requisito-da-ficha.md](m35-requisito-da-ficha.md), à espera da correção do proprietário; o gabarito, fora do git, que a homologação roda quando todos os pedidos estão dentro |
 | a mais | a rodada de ajustes: o proprietário testa, pede mudanças e aprova um plano novo, no mesmo projeto |
 
-**Faltam:** o passo 15 (o primeiro projeto no escritório vivo) e o fechamento. Antes do primeiro projeto, a imagem nova do computador, com o Chromium, precisa existir na máquina do escritório vivo: sem ela, a homologação avisa e espera.
+**Faltam:** o passo 15 (o primeiro projeto no escritório vivo) e o fechamento. A imagem nova do computador, com o Chromium, já existe na máquina do escritório vivo; ela vira a `:atual` junto com o próximo push.
 
 ## Fontes
 

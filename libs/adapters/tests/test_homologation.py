@@ -6,10 +6,18 @@ import contextlib
 import socket
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import pytest
 
-from campsverso_adapters.homologation_docker import REPORT_MAX, readable
+from campsverso_adapters.homologation_docker import (
+    REPORT_MAX,
+    DockerHomologation,
+    Failed,
+    HomologationSettings,
+    Passed,
+    readable,
+)
 from campsverso_adapters.homologation_gate import REQUEST_DROP, clean, serve
 
 
@@ -93,3 +101,67 @@ def test_o_relato_comeca_na_primeira_falha_dos_testes_sem_as_cores() -> None:
     assert said.startswith("1) [escritorio] a ficha\nError: falta o botão\n")
     assert len(said) <= REPORT_MAX
     assert readable("linha\n" * 500 + "o erro no fim").endswith("o erro no fim")
+
+
+class Rehearsed(DockerHomologation):
+    """A homologação sem o Docker: anota o que entraria no contêiner e os passos, na ordem."""
+
+    def __init__(self, settings: HomologationSettings, *, gabarito_passes: bool) -> None:
+        super().__init__(settings)
+        self.gabarito_passes = gabarito_passes
+        self.done: list[str] = []
+        self.entered: list[bytes] = []
+
+    async def _git(self, *args: str) -> bytes:
+        return b""
+
+    async def _check_image(self, head: str) -> None: ...
+
+    async def _create(self, head: str) -> None: ...
+
+    async def _docker(self, *args: str, stdin: bytes | None = None, timeout: float = 120.0) -> str:
+        if stdin is not None:
+            self.entered.append(stdin)
+        return ""
+
+    async def _step(self, script: str, seconds: float) -> tuple[bool, str]:
+        step = next(
+            (s for s in ("gabarito", "escritorio") if f"--project {s}" in script), "preparo"
+        )
+        self.done.append(step)
+        return step != "gabarito" or self.gabarito_passes, "  1) falta a aba"
+
+    async def _open(self) -> None:
+        self.done.append("mundo")
+
+    async def _smoke(self) -> Failed | None:
+        return None
+
+    async def _photo(self, head: str) -> Path | None:
+        return None
+
+    async def remove(self) -> None:
+        self.done.append("tira")
+
+
+async def test_o_gabarito_so_entra_na_ponta_final_e_depois_dos_outros_testes(
+    tmp_path: Path,
+) -> None:
+    folder = tmp_path / "ficha"
+    folder.mkdir()
+    (folder / "gabarito.spec.ts").write_text("o gabarito")
+    settings = HomologationSettings(image="x", repo=tmp_path, photos=tmp_path, gabaritos=tmp_path)
+    early = Rehearsed(settings, gabarito_passes=False)
+    assert isinstance(await early.homologate("projeto/ficha", "a" * 40), Passed)
+    assert (early.done, early.entered) == (["preparo", "escritorio", "mundo"], [])
+
+    final = Rehearsed(settings, gabarito_passes=False)
+    found = await final.homologate("projeto/ficha", "a" * 40, final=True)
+    assert isinstance(found, Failed)
+    assert found.step == "o gabarito do projeto"
+    assert "falta a aba" in found.report
+    assert final.done == ["preparo", "escritorio", "gabarito", "tira"]
+    assert final.entered == [b"o gabarito"]
+
+    other = Rehearsed(settings, gabarito_passes=False)  # um projeto sem gabarito passa sem ele
+    assert isinstance(await other.homologate("projeto/outro", "a" * 40, final=True), Passed)
