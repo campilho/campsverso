@@ -6,6 +6,8 @@ from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+import pytest
+
 from campsverso_kernel.core import KernelCore, WorldConfig
 from campsverso_kernel.facts import Fact
 from campsverso_kernel.loader import build_world
@@ -185,29 +187,45 @@ def test_o_dev_nao_abre_projeto() -> None:
     assert rejected["reason"] == "not_permitted"
 
 
-def test_o_plano_so_chega_entregue_e_conferido() -> None:
+def test_o_plano_so_chega_entregue() -> None:
     core, _ = _opened()
     (rejected,) = _only(_report(core, THREE), "world.command.rejected")
     assert rejected["reason"] == "wrong_state"  # o plano ainda não foi entregue
     _take(core, "tiago")
     _deliver(core, "tiago")
-    forward = _plan(_item("abas", "rota"), _item("rota"))
-    (rejected,) = _only(_report(core, forward), "world.command.rejected")
-    assert (rejected["reason"], rejected["detail"]) == (
-        "bad_plan",
-        "o item abas depende de rota, que não vem antes dele no plano",
-    )
-    nobody = _plan(_item("tela", function="tela"))
-    (rejected,) = _only(_report(core, nobody), "world.command.rejected")
-    assert rejected["detail"] == "o item tela é da função tela, que ninguém da equipe tem"
-    elsewhere = _plan(_item("rota"), project="projeto-outro")
-    assert _only(_report(core, elsewhere), "world.command.rejected")[0]["reason"] == "bad_plan"
     (proposed,) = _only(_report(core, THREE), "office.project.plan_proposed")
     assert proposed == {"project_id": PROJECT, "ticket_id": "pedido-001", "tickets": 3}
     assert core.world.entity_map[PROJECT].attributes["plano"] == 3
     items = sorted(e.entity_id for e in core.world.entity_map.values() if e.kind == "plan_item")
     assert items == ["plano-001-01", "plano-001-02", "plano-001-03"]
     assert core.world.entity_map["plano-001-02"].attributes["depende"] == "rota"
+
+
+@pytest.mark.parametrize(
+    ("plan", "problem"),
+    [
+        (
+            _plan(_item("abas", "rota"), _item("rota")),
+            "o item abas depende de rota, que não vem antes dele no plano",
+        ),
+        (
+            _plan(_item("tela", function="tela")),
+            "o item tela é da função tela, que ninguém da equipe tem",
+        ),
+        (
+            _plan(_item("rota"), project="projeto-outro"),
+            f"o plano é do projeto projeto-outro, e não de {PROJECT}",
+        ),
+    ],
+)
+def test_o_plano_que_nao_confere_volta_a_quem_planeja(plan: dict[str, Any], problem: str) -> None:
+    core, _ = _opened()
+    _take(core, "tiago")
+    _deliver(core, "tiago")
+    (returned,) = _only(_report(core, plan), "office.ticket.returned.v2")
+    assert (returned["via"], returned["comment"]) == ("plano", f"O plano não confere: {problem}.")
+    assert _state(core, "pedido-001") == "a_fazer"
+    assert _state(core, PROJECT, "plano") is None
 
 
 def test_aprovar_cria_os_pedidos_em_ordem_com_as_dependencias() -> None:
@@ -273,3 +291,213 @@ def test_as_funcoes_da_ficha_estao_no_avatar() -> None:
         for dev in ("tiago", "kenji", "livia")
     }
     assert functions == {"tiago": "planejar programar", "kenji": "programar", "livia": "programar"}
+
+
+# ---------------------------------------------------------- a integração no ramo do projeto
+
+HEAD, NEW_HEAD, TIP = "a" * 40, "b" * 40, "c" * 40
+PATCH = {
+    "ref": "office-teste/pedido/x.patch",
+    "base": "d" * 40,
+    "files": ["docs/a.md"],
+    "added": 1,
+    "removed": 0,
+}
+
+
+def _command(core: KernelCore, kind: str, data: dict[str, Any]) -> list[Fact]:
+    core.submit(
+        {
+            "id": f"cmd-{kind}-{core.tick}-{len(data)}",
+            "type": f"campsverso.cmd.office.{kind}.v1",
+            "data": data,
+        }
+    )
+    return core.drain()
+
+
+def _refusal(facts: Sequence[Fact]) -> str | None:
+    found = [f.data["reason"] for f in facts if f.type.endswith("rejected.v1")]
+    return None if not found else str(found[0])
+
+
+def _pull(core: KernelCore, ticket: str, pr: int, head: str = HEAD) -> None:
+    """A entrega virou um PR, ou o PR que já existe ganhou um commit."""
+    state = "updated" if core.world.entity_map[ticket].attributes.get("pr") == pr else "opened"
+    data: dict[str, Any] = {"ticket_id": ticket, "pull_request": pr, "state": state, "head": head}
+    if state == "opened":
+        data |= {"url": f"https://github.com/x/y/pull/{pr}", "branch": "dev/kenji/pedido-2"}
+    assert _refusal(_command(core, "pull_request.report", data)) is None
+
+
+def _review(core: KernelCore, ticket: str, grave: int, head: str = HEAD, pr: int = 2) -> list[Fact]:
+    return _command(
+        core,
+        "pull_request.review",
+        {
+            "ticket_id": ticket,
+            "pull_request": pr,
+            "head": head,
+            "verdict": "devolver" if grave else "mesclar",
+            "grave": grave,
+            "findings": grave,
+            "comment": "1. **grave** · docs/a.md:1 · falta o título.",
+            "model": "openai/gpt-6.2-astra",
+        },
+    )
+
+
+def _merge(core: KernelCore, ticket: str, pr: int, commit: str = TIP) -> list[Fact]:
+    return _command(
+        core,
+        "pull_request.report",
+        {"ticket_id": ticket, "pull_request": pr, "state": "merged", "merge_commit": commit},
+    )
+
+
+def _hand_over(core: KernelCore, dev: str) -> None:
+    """O dev pega o pedido pronto e entrega um patch da oficina."""
+    _take(core, dev)
+    _act(core, dev, "move", {"near": _desk(core, dev)}, DEV)
+    _act(core, dev, "deliver", {"patch": PATCH}, DEV)
+    core.drain()
+
+
+def _delivered() -> KernelCore:
+    """O primeiro pedido do plano entregue pelo Kenji, com o PR #2 aberto."""
+    core = _planned()
+    _hand_over(core, "kenji")
+    _pull(core, "pedido-002", 2)
+    return core
+
+
+def _state(core: KernelCore, entity: str, key: str = "estado") -> Any:
+    return core.world.entity_map[entity].attributes.get(key)
+
+
+def test_a_entrega_do_projeto_entra_com_o_aceite_preso_ao_commit() -> None:
+    core = _delivered()
+    (reviewed,) = _only(_review(core, "pedido-002", 0), "office.ticket.pr_reviewed")
+    assert (reviewed["verdict"], reviewed["grave"], reviewed["head"]) == ("mesclar", 0, HEAD)
+    facts = _manager(core, "accept_ticket", {"target": "pedido-002"})
+    (approved,) = _only(facts, "office.ticket.approved")
+    assert approved == {
+        "ticket_id": "pedido-002",
+        "number": 2,
+        "by": "gerente",
+        "pull_request": 2,
+        "head": HEAD,
+    }
+    assert _state(core, "pedido-002") == "entregue"  # só a mesclagem no ramo o aceita
+    again = _manager(core, "accept_ticket", {"target": "pedido-002"})
+    assert _refusal(again) == "already_accepted"
+    # Um commit novo desfaz o veredito e o aceite, que eram do velho.
+    _pull(core, "pedido-002", 2, NEW_HEAD)
+    assert _state(core, "pedido-002", "aceite_topo") is None
+    assert _state(core, "pedido-002", "revisao_topo") is None
+    assert _refusal(_review(core, "pedido-002", 0, HEAD)) == "stale_head"
+    _manager(core, "accept_ticket", {"target": "pedido-002"})
+    facts = _merge(core, "pedido-002", 2)
+    assert _only(facts, "office.ticket.accepted") == [
+        {"ticket_id": "pedido-002", "number": 2, "by": "gerente"}
+    ]
+    (integrated,) = _only(facts, "office.project.integrated")
+    assert (integrated["head"], integrated["number"]) == (TIP, 2)
+    assert _state(core, PROJECT, "topo") == TIP
+
+
+def test_o_achado_grave_devolve_ao_mesmo_dev_duas_vezes_e_depois_espera_o_gerente() -> None:
+    core = _delivered()
+    for turn, head in enumerate((HEAD, NEW_HEAD), start=1):
+        (returned,) = _only(_review(core, "pedido-002", 1, head), "office.ticket.returned.v2")
+        assert (returned["via"], returned["by"]) == ("revisor", "gerente")
+        assert "falta o título" in returned["comment"]
+        assert _state(core, "pedido-002") == "a_fazer"
+        assert _state(core, "pedido-002", "para") == "kenji"
+        assert _state(core, "pedido-002", "voltas") == turn
+        _hand_over(core, "kenji")
+        _pull(core, "pedido-002", 2, (NEW_HEAD, TIP)[turn - 1])
+    facts = _review(core, "pedido-002", 1, TIP)
+    assert _only(facts, "office.ticket.returned.v2") == []
+    (escalated,) = _only(facts, "office.ticket.escalated")
+    assert (escalated["returns"], escalated["why"]) == (2, "revisor")
+    assert _state(core, "pedido-002") == "entregue"
+    # O aceite não passa por cima do achado grave; a devolução do gerente zera a conta e solta o
+    # pedido para qualquer dev da função.
+    refused = _manager(core, "accept_ticket", {"target": "pedido-002"})
+    assert _refusal(refused) == "grave_finding"
+    _manager(core, "return_ticket", {"target": "pedido-002", "comment": "Divida em dois."})
+    assert _state(core, "pedido-002") == "a_fazer"
+    assert _state(core, "pedido-002", "voltas") == 0
+    assert _state(core, "pedido-002", "para") is None
+    assert _state(core, "pedido-002", "escalado") is None
+
+
+def test_o_conflito_devolve_na_mesma_conta_e_o_pedido_solto_fica_de_fora() -> None:
+    core = _delivered()
+    back = {"ticket_id": "pedido-002", "why": "conflito", "comment": "O ramo andou."}
+    (returned,) = _only(_command(core, "delivery.send_back", back), "office.ticket.returned.v2")
+    assert returned["via"] == "conflito"
+    assert _state(core, "pedido-002", "voltas") == 1
+    assert _refusal(_command(core, "delivery.send_back", back)) == "wrong_state"
+    ticket = {"title": "Solto", "description": "", "acceptance": "Pronto.", "size": "P"}
+    _manager(core, "write_ticket", ticket)
+    loose = {"ticket_id": "pedido-005", "why": "conflito", "comment": "Nada."}
+    assert _refusal(_command(core, "delivery.send_back", loose)) == "not_project"
+
+
+def test_o_plano_com_pr_se_aprova_na_janela_e_o_revisor_so_comenta() -> None:
+    core, _ = _opened()
+    _take(core, "tiago")
+    _act(core, "tiago", "move", {"near": _desk(core, "tiago")}, DEV)
+    _act(core, "tiago", "deliver", {"patch": PATCH}, DEV)
+    core.drain()
+    pending = _manager(core, "accept_ticket", {"target": "pedido-001"})
+    assert _refusal(pending) == "pr_pending"
+    _pull(core, "pedido-001", 1)
+    _report(core, THREE)
+    facts = _review(core, "pedido-001", 1, pr=1)
+    assert _only(facts, "office.ticket.pr_reviewed") != []
+    assert _only(facts, "office.ticket.returned.v2") == []
+    accepted = _manager(core, "accept_ticket", {"target": "pedido-001"})
+    assert _refusal(accepted) == "plan_ticket"
+    facts = _manager(core, "approve_plan", {"target": PROJECT})
+    (approved,) = _only(facts, "office.ticket.approved")
+    assert (approved["number"], approved["head"]) == (1, HEAD)
+    assert _state(core, "pedido-001") == "entregue"
+    # Aprovado, o plano não volta ao dev: não haveria quem o aprovasse de novo.
+    returned = _manager(core, "return_ticket", {"target": "pedido-001", "comment": "Refaça."})
+    assert _refusal(returned) == "wrong_state"
+    _merge(core, "pedido-001", 1)
+    assert _state(core, "pedido-001") == "aceito"
+
+
+def test_a_homologacao_completa_o_pr_final_e_a_promocao() -> None:
+    core = _planned()
+    for number, dev in ((2, "kenji"), (3, "livia"), (4, "kenji")):
+        ticket, tip = f"pedido-{number:03d}", str(number) * 40
+        _hand_over(core, dev)
+        _pull(core, ticket, number)
+        _manager(core, "accept_ticket", {"target": ticket})
+        _merge(core, ticket, number, tip)
+        stale = {"project_id": PROJECT, "head": HEAD}
+        assert _refusal(_command(core, "project.homologate", stale)) == "stale_head"
+        facts = _command(core, "project.homologate", {"project_id": PROJECT, "head": tip})
+        (passed,) = _only(facts, "office.project.homologated")
+        assert passed["complete"] is (number == 4)
+    assert _state(core, PROJECT) == "homologado"
+    report = {
+        "project_id": PROJECT,
+        "pull_request": 9,
+        "state": "opened",
+        "url": "https://github.com/x/y/pull/9",
+        "head": "4" * 40,
+    }
+    (opened,) = _only(_command(core, "project.report", report), "office.project.pr_opened")
+    assert opened["pull_request"] == 9
+    assert _refusal(_command(core, "project.report", report)) == "pr_exists"
+    merged = {"project_id": PROJECT, "pull_request": 9, "state": "merged"}
+    assert _only(_command(core, "project.report", merged), "office.project.promoted") == [
+        {"project_id": PROJECT, "pull_request": 9}
+    ]
+    assert _state(core, PROJECT) == "promovido"

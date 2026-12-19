@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/ticket.approved.v1",
+  "title": "OfficeTicketApprovedV1",
+  "description": "O aceite de um pedido de projeto com o PR aberto (o M35, ADR-0106), preso ao topo do ramo: a quarta trava. O pedido vira \"aceito\" quando o publicador o mescla no ramo do projeto; um commit novo desfaz o aceite.",
+  "x-type": "campsverso.office.ticket.approved.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ticket_id",
+    "number",
+    "by",
+    "pull_request",
+    "head"
+  ],
+  "properties": {
+    "ticket_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O pedido: a entidade no quadro."
+    },
+    "number": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "O número do pedido, na ordem em que foi escrito."
+    },
+    "by": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "Quem aceitou."
+    },
+    "pull_request": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "O número do PR no GitHub."
+    },
+    "head": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$",
+      "description": "O commit do topo do ramo do dev."
+    }
+  }
+}

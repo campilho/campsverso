@@ -201,6 +201,21 @@ def findings_of(body: str) -> list[tuple[str, str]]:
     return found
 
 
+def graves(body: str) -> int:
+    """Quantos achados graves a revisão tem: um só já devolve a entrega de um projeto (o M35)."""
+    return sum(1 for severity, _ in findings_of(body) if severity == "grave")
+
+
+def for_the_dev(body: str, limit: int = 1000) -> str:
+    """O que o dev lê quando o achado grave devolve a entrega (o M35, ADR-0106): os achados, os
+    graves primeiro, no limite do comentário do quadro."""
+    found = sorted(findings_of(body), key=lambda item: SEVERITIES.index(item[0]))
+    if not found:
+        return "O revisor não deixou achados."
+    text = "O revisor leu a entrega e achou:\n" + "\n".join(line for _, line in found)
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
 def parse(text: str) -> tuple[str | None, str, int]:
     """O veredito da primeira linha que o diz (entre as cinco primeiras), o texto sem ela e
     quantos achados a lista numerada tem."""

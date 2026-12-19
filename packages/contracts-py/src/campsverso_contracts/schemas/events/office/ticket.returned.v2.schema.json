@@ -42,6 +42,10 @@
       "pattern": "^[a-z0-9][a-z0-9._:/-]*$",
       "maxLength": 128,
       "description": "O modelo da volta, com o harness, como um par que o kernel confere. Sem o campo, o padrão do harness escolhido, ou o mesmo de antes."
+    },
+    "via": {
+      "$ref": "contracts://common/defs.v1#/$defs/token",
+      "description": "Por onde a entrega de um projeto voltou sozinha ao dev (o M35, ADR-0106): `revisor` (um achado grave), `conflito`, `constituicao` ou `plano`. Sem o campo, o gerente a devolveu."
     }
   }
 }

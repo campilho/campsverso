@@ -726,6 +726,30 @@ class CmdClockStepV1(BaseModel):
     ticks: Annotated[int, Field(ge=1, le=1440)]
 
 
+class CmdOfficeDeliverySendBackV1(BaseModel):
+    """
+    O publicador não pôde integrar a entrega de um pedido de projeto (o M35, ADR-0106): o ramo do projeto andou e conflita, a constituição a recusou ou o plano não se lê. O kernel a devolve ao dev, na mesma conta das devoluções do revisor.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    ticket_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O pedido: a entidade no quadro.
+    """
+    why: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
+    """
+    Por que volta: `conflito`, `constituicao` ou `plano`.
+    """
+    comment: Annotated[str, Field(max_length=1000, min_length=1)]
+    """
+    O que o dev precisa consertar.
+    """
+
+
 class CmdOfficeHandAnswerV1(BaseModel):
     """
     A resposta do usuário a uma mão levantada, vinda do telefone (o M29, ADR-0098): a central da linha a manda ao kernel, que confere a mão, a opção e o texto como na resposta da tela e publica o `office.hand.answered.v1`, com o canal `phone` e o gerente como quem respondeu. Um botão traz a opção; uma resposta citando a pergunta traz o texto. O comando fica no diário, e o replay o refaz sem perguntar ao telefone.
@@ -761,6 +785,64 @@ class CmdOfficePhoneNoteV1(BaseModel):
     text: Annotated[str, Field(max_length=1000, min_length=1)]
     """
     O recado, até 1.000 caracteres (o tamanho da resposta a uma mão).
+    """
+
+
+class CmdOfficeProjectHomologateV1(BaseModel):
+    """
+    A homologação passou na ponta do ramo de um projeto (o M35, ADR-0106). O kernel confere que é a ponta de agora e publica o office.project.homologated; com todos os pedidos do plano aceitos, o projeto fica homologado, e o publicador abre o PR final.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    project_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O projeto: a entidade no quadro.
+    """
+    head: Annotated[str, Field(pattern="^[0-9a-f]{40}$")]
+    """
+    O commit da ponta do ramo do projeto.
+    """
+
+
+class CmdOfficeProjectReportV1(BaseModel):
+    """
+    Uma mudança no PR final de um projeto, do ramo dele para o `main` (o M35, ADR-0106), vinda do GitHub. Só o proprietário mescla esse PR: o publicador só o abre e relata.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    project_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O projeto: a entidade no quadro.
+    """
+    pull_request: Annotated[int, Field(ge=1)]
+    """
+    O número do PR no GitHub.
+    """
+    state: Literal["opened", "merged", "closed"]
+    """
+    Aberto, mesclado pelo proprietário (a promoção) ou fechado sem mesclar.
+    """
+    url: Annotated[
+        str | None,
+        Field(
+            max_length=200,
+            pattern="^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$",
+        ),
+    ] = None
+    """
+    O endereço do PR, ao abrir.
+    """
+    head: Annotated[str | None, Field(pattern="^[0-9a-f]{40}$")] = None
+    """
+    O commit da ponta do ramo do projeto.
     """
 
 
@@ -809,6 +891,54 @@ class CmdOfficePullRequestReportV1(BaseModel):
     ci: Literal["pending", "success", "failure"] | None = None
     """
     O CI do topo do ramo: rodando, verde ou vermelho.
+    """
+    merge_commit: Annotated[str | None, Field(pattern="^[0-9a-f]{40}$")] = None
+    """
+    O commit da mesclagem, num PR mesclado no ramo de um projeto (o M35, ADR-0106): a ponta nova do ramo.
+    """
+
+
+class CmdOfficePullRequestReviewV1(BaseModel):
+    """
+    O veredito do revisor de outra família sobre a entrega de um pedido de projeto (o M35, ADR-0106). O kernel o prende ao topo do ramo e publica o office.ticket.pr_reviewed; com um achado grave, devolve a entrega ao dev, até o máximo de vezes do office.yaml, e depois leva o pedido ao gerente.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    ticket_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O pedido: a entidade no quadro.
+    """
+    pull_request: Annotated[int, Field(ge=1)]
+    """
+    O número do PR no GitHub.
+    """
+    head: Annotated[str, Field(pattern="^[0-9a-f]{40}$")]
+    """
+    O commit que o revisor leu.
+    """
+    verdict: Literal["mesclar", "conferir", "devolver"] | None = None
+    """
+    O veredito da primeira linha da revisão; sem o campo, o revisor não o disse.
+    """
+    grave: Annotated[int, Field(ge=0)]
+    """
+    Quantos achados graves a revisão tem.
+    """
+    findings: Annotated[int, Field(ge=0)]
+    """
+    Quantos achados a revisão tem, de qualquer gravidade.
+    """
+    comment: Annotated[str, Field(max_length=1000, min_length=1)]
+    """
+    O que o dev lê se a entrega voltar: os achados, os graves primeiro.
+    """
+    model: Annotated[str, Field(max_length=128, pattern="^[a-z0-9][a-z0-9._:/-]*$")]
+    """
+    O modelo que revisou.
     """
 
 
@@ -2984,6 +3114,64 @@ class OfficeProjectArchivedV1(BaseModel):
     comment: Annotated[str | None, Field(max_length=500)] = None
 
 
+class OfficeProjectHomologatedV1(BaseModel):
+    """
+    A homologação passou na ponta do ramo do projeto (o M35, ADR-0106). Com `complete`, todos os pedidos do plano estão aceitos, e o projeto espera a promoção.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    project_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O projeto: a entidade no quadro.
+    """
+    head: Annotated[str, Field(pattern="^[0-9a-f]{40}$")]
+    """
+    O commit da ponta do ramo do projeto.
+    """
+    complete: bool
+    """
+    Todos os pedidos do projeto estão aceitos ou arquivados.
+    """
+
+
+class OfficeProjectIntegratedV1(BaseModel):
+    """
+    A entrega de um pedido entrou no ramo do projeto (o M35, ADR-0106), depois das quatro travas. A ponta nova do ramo espera a homologação.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    project_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O projeto: a entidade no quadro.
+    """
+    ticket_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O pedido: a entidade no quadro.
+    """
+    number: Annotated[int, Field(ge=1)]
+    """
+    O número do pedido, na ordem em que foi escrito.
+    """
+    pull_request: Annotated[int, Field(ge=1)]
+    """
+    O número do PR no GitHub.
+    """
+    head: Annotated[str | None, Field(pattern="^[0-9a-f]{40}$")] = None
+    """
+    O commit da ponta do ramo do projeto.
+    """
+
+
 class OfficeProjectOpenedV1(BaseModel):
     """
     O proprietário abriu um projeto no quadro (o M35, ADR-0106): o requisito de uma página, o teto de gasto e se o projeto pode andar fora do expediente. O projeto nasce em "planejando", com o primeiro pedido, o do plano, para quem planeja.
@@ -3077,6 +3265,80 @@ class OfficeProjectPlannedV1(BaseModel):
     numbers: Annotated[list[Number], Field(max_length=30, min_length=1)]
     """
     Os números dos pedidos que nasceram, na ordem do plano.
+    """
+
+
+class OfficeProjectPrClosedV1(BaseModel):
+    """
+    O proprietário fechou o PR final do projeto sem mesclar (o M35, ADR-0106): o projeto volta a andar.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    project_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O projeto: a entidade no quadro.
+    """
+    pull_request: Annotated[int, Field(ge=1)]
+    """
+    O número do PR no GitHub.
+    """
+
+
+class OfficeProjectPrOpenedV1(BaseModel):
+    """
+    O PR final do projeto, do ramo dele para o `main`, está aberto (o M35, ADR-0106): falta o proprietário mesclar.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    project_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O projeto: a entidade no quadro.
+    """
+    pull_request: Annotated[int, Field(ge=1)]
+    """
+    O número do PR no GitHub.
+    """
+    url: Annotated[
+        str,
+        Field(
+            max_length=200,
+            pattern="^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$",
+        ),
+    ]
+    """
+    O endereço do PR.
+    """
+    head: Annotated[str, Field(pattern="^[0-9a-f]{40}$")]
+    """
+    O commit da ponta do ramo do projeto.
+    """
+
+
+class OfficeProjectPromotedV1(BaseModel):
+    """
+    O proprietário mesclou o PR final (o M35, ADR-0106): o projeto está no `main`.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    project_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O projeto: a entidade no quadro.
+    """
+    pull_request: Annotated[int, Field(ge=1)]
+    """
+    O número do PR no GitHub.
     """
 
 
@@ -3391,6 +3653,38 @@ class OfficeTicketAcceptedV1(BaseModel):
     """
 
 
+class OfficeTicketApprovedV1(BaseModel):
+    """
+    O aceite de um pedido de projeto com o PR aberto (o M35, ADR-0106), preso ao topo do ramo: a quarta trava. O pedido vira "aceito" quando o publicador o mescla no ramo do projeto; um commit novo desfaz o aceite.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    ticket_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O pedido: a entidade no quadro.
+    """
+    number: Annotated[int, Field(ge=1)]
+    """
+    O número do pedido, na ordem em que foi escrito.
+    """
+    by: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
+    """
+    Quem aceitou.
+    """
+    pull_request: Annotated[int, Field(ge=1)]
+    """
+    O número do PR no GitHub.
+    """
+    head: Annotated[str, Field(pattern="^[0-9a-f]{40}$")]
+    """
+    O commit do topo do ramo do dev.
+    """
+
+
 class OfficeTicketArchivedV1(BaseModel):
     """
     O gerente arquivou um pedido "a fazer" ou "entregue" (ADR-0093, emenda de 28/nov): ele sai do quadro vivo sem voltar a nenhum dev. É a saída da entrega que perdeu num "Para todos", e do pedido que ninguém deve fazer. Com o PR aberto, o publicador o fecha com um comentário, e o fechamento não devolve o pedido.
@@ -3572,6 +3866,38 @@ class OfficeTicketDeliveredV1(BaseModel):
     """
 
 
+class OfficeTicketEscalatedV1(BaseModel):
+    """
+    A entrega de um pedido de projeto voltou sozinha ao dev o máximo de vezes e teve outro problema (o M35, ADR-0106): o pedido fica entregue, à espera do gerente.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    ticket_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O pedido: a entidade no quadro.
+    """
+    number: Annotated[int, Field(ge=1)]
+    """
+    O número do pedido, na ordem em que foi escrito.
+    """
+    returns: Annotated[int, Field(ge=1)]
+    """
+    Quantas vezes a entrega já voltou sozinha.
+    """
+    why: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
+    """
+    O problema de agora: `revisor`, `conflito`, `constituicao` ou `plano`.
+    """
+    comment: Annotated[str, Field(max_length=1000, min_length=1)]
+    """
+    O que falta, nas palavras do revisor ou do publicador.
+    """
+
+
 class OfficeTicketParkedV1(BaseModel):
     """
     O pedido foi para o estado `travado` (o M32, ADR-0103, decisão 4): fora do trabalho do dev, com o motivo na ficha e a nota de passagem guardada, à espera do gerente, que o solta para "a fazer" (`office.ticket.released.v1`) ou o arquiva. O dev fica livre para pegar o próximo.
@@ -3691,6 +4017,50 @@ class OfficeTicketPrOpenedV1(BaseModel):
     head: Annotated[str, Field(pattern="^[0-9a-f]{40}$")]
     """
     O commit do topo do ramo.
+    """
+
+
+class OfficeTicketPrReviewedV1(BaseModel):
+    """
+    O revisor de outra família leu a entrega de um pedido de projeto (o M35, ADR-0106): o veredito, preso ao commit que ele leu. Sem achado grave, é uma das quatro travas da integração.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    ticket_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O pedido: a entidade no quadro.
+    """
+    number: Annotated[int, Field(ge=1)]
+    """
+    O número do pedido, na ordem em que foi escrito.
+    """
+    pull_request: Annotated[int, Field(ge=1)]
+    """
+    O número do PR no GitHub.
+    """
+    head: Annotated[str, Field(pattern="^[0-9a-f]{40}$")]
+    """
+    O commit que o revisor leu.
+    """
+    verdict: Literal["mesclar", "conferir", "devolver"] | None = None
+    """
+    O veredito da primeira linha da revisão; sem o campo, o revisor não o disse.
+    """
+    grave: Annotated[int, Field(ge=0)]
+    """
+    Quantos achados graves a revisão tem.
+    """
+    findings: Annotated[int, Field(ge=0)]
+    """
+    Quantos achados a revisão tem, de qualquer gravidade.
+    """
+    model: Annotated[str, Field(max_length=128, pattern="^[a-z0-9][a-z0-9._:/-]*$")]
+    """
+    O modelo que revisou.
     """
 
 
@@ -3817,6 +4187,12 @@ class OfficeTicketReturnedV2(BaseModel):
     model: Annotated[str | None, Field(max_length=128, pattern="^[a-z0-9][a-z0-9._:/-]*$")] = None
     """
     O modelo da volta, com o harness, como um par que o kernel confere. Sem o campo, o padrão do harness escolhido, ou o mesmo de antes.
+    """
+    via: Annotated[str | None, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")] = (
+        None
+    )
+    """
+    Por onde a entrega de um projeto voltou sozinha ao dev (o M35, ADR-0106): `revisor` (um achado grave), `conflito`, `constituicao` ou `plano`. Sem o campo, o gerente a devolveu.
     """
 
 
@@ -6646,7 +7022,7 @@ class RealtimeWelcomeV1(BaseModel):
 
 class CmdOfficeProjectPlanV1(BaseModel):
     """
-    O plano de um projeto, lido pelo publicador do `plano.yaml` da entrega do pedido do plano (o M35, ADR-0106). O kernel confere o plano (as funções, as dependências só para trás, os tamanhos) e publica o office.project.plan_proposed; a recusa sai no world.command.rejected.
+    O plano de um projeto, lido pelo publicador do `plano.yaml` da entrega do pedido do plano (o M35, ADR-0106). O kernel confere o plano (as funções, as dependências só para trás, os tamanhos) e publica o office.project.plan_proposed; o plano que não confere volta a quem planeja, com o motivo, no office.ticket.returned.
     """
 
     model_config = ConfigDict(

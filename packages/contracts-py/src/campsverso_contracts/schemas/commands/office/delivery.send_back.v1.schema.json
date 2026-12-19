@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://commands/office/delivery.send_back.v1",
+  "title": "CmdOfficeDeliverySendBackV1",
+  "description": "O publicador não pôde integrar a entrega de um pedido de projeto (o M35, ADR-0106): o ramo do projeto andou e conflita, a constituição a recusou ou o plano não se lê. O kernel a devolve ao dev, na mesma conta das devoluções do revisor.",
+  "x-type": "campsverso.cmd.office.delivery.send_back.v1",
+  "x-visibility": "observer",
+  "x-producer": "codehost",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ticket_id",
+    "why",
+    "comment"
+  ],
+  "properties": {
+    "ticket_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O pedido: a entidade no quadro."
+    },
+    "why": {
+      "$ref": "contracts://common/defs.v1#/$defs/token",
+      "description": "Por que volta: `conflito`, `constituicao` ou `plano`."
+    },
+    "comment": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "O que o dev precisa consertar."
+    }
+  }
+}

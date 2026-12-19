@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/project.pr_closed.v1",
+  "title": "OfficeProjectPrClosedV1",
+  "description": "O proprietário fechou o PR final do projeto sem mesclar (o M35, ADR-0106): o projeto volta a andar.",
+  "x-type": "campsverso.office.project.pr_closed.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "pull_request"
+  ],
+  "properties": {
+    "project_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O projeto: a entidade no quadro."
+    },
+    "pull_request": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "O número do PR no GitHub."
+    }
+  }
+}

@@ -65,6 +65,9 @@ project:
   budget_max_usd: 1000
   active_max: 1
   plan_size: M
+  # Quantas vezes a entrega volta sozinha ao dev (o achado grave do revisor, o conflito com o ramo)
+  # antes de o pedido esperar o gerente.
+  auto_returns_max: 2
 
 # O expediente do dev, em dias da semana de 1 (segunda) a 7 (domingo). O cenário dá os números.
 schedule:
@@ -199,6 +202,23 @@ labels:
     text: "aprovou o plano do projeto"
   - event: campsverso.office.project.archived.v1
     text: "arquivou o projeto"
+  # A integração no ramo do projeto (o M35, ADR-0106).
+  - event: campsverso.office.ticket.pr_reviewed.v1
+    text: "o revisor leu o PR #{pull_request}: {findings} achados, {grave} graves"
+  - event: campsverso.office.ticket.approved.v1
+    text: "aceitou a entrega do pedido {number}: falta entrar no ramo do projeto"
+  - event: campsverso.office.ticket.escalated.v1
+    text: "o pedido {number} já voltou {returns} vezes e espera o gerente"
+  - event: campsverso.office.project.integrated.v1
+    text: "o pedido {number} entrou no ramo do projeto"
+  - event: campsverso.office.project.homologated.v1
+    text: "a homologação do projeto passou"
+  - event: campsverso.office.project.pr_opened.v1
+    text: "PR #{pull_request} do projeto aberto: falta mesclar no GitHub"
+  - event: campsverso.office.project.pr_closed.v1
+    text: "PR #{pull_request} do projeto fechado sem mesclar"
+  - event: campsverso.office.project.promoted.v1
+    text: "o projeto entrou no main"
   - event: campsverso.office.session.opened.v1 # o M32, ADR-0103
     text: "abriu a sessão {session} do pedido {number}"
   - event: campsverso.office.session.closed.v1

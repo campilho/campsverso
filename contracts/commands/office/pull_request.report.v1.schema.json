@@ -56,6 +56,11 @@
         "failure"
       ],
       "description": "O CI do topo do ramo: rodando, verde ou vermelho."
+    },
+    "merge_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$",
+      "description": "O commit da mesclagem, num PR mesclado no ramo de um projeto (o M35, ADR-0106): a ponta nova do ramo."
     }
   }
 }

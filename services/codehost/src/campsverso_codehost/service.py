@@ -21,7 +21,9 @@ confirmação; depois de uma queda, o serviço retoma dele, e o PR aberto de nov
 **O revisor de outra família** (parte 3 do M25): cada entrega publicada, aberta ou atualizada, entra
 numa fila (no mesmo arquivo), e o laço do serviço a esvazia fora do consumidor, porque uma revisão
 leva minutos e o lote do barramento não pode esperar tanto. A revisão vira um comentário no PR; o
-comentário passa pela lista de palavras proibidas antes de sair, e não chega ao mundo.
+comentário passa pela lista de palavras proibidas antes de sair, e não chega ao mundo. Num pedido de
+projeto (o M35), o veredito chega: é uma das travas da integração, e um achado grave devolve a
+entrega ao dev.
 
 **O projeto** (o M35, ADR-0106): quando um projeto abre, o publicador cria o ramo dele
 (`projeto/<nome>`) da ponta do `main`, com o requisito. A entrega de um pedido do projeto continua
@@ -35,7 +37,14 @@ from dataclasses import asdict, dataclass, replace
 from typing import Any, cast
 
 from campsverso_codehost.hands import Hand, apply, written
-from campsverso_codehost.reviewer import Review, ReviewInput, comment_body
+from campsverso_codehost.reviewer import (
+    Review,
+    ReviewInput,
+    comment_body,
+    findings_of,
+    for_the_dev,
+    graves,
+)
 from campsverso_contracts import CONTRACT_TYPES, subject
 from campsverso_ports import (
     MAIN,
@@ -62,6 +71,12 @@ RETURNED = "campsverso.office.ticket.returned.v2"
 ARCHIVED = "campsverso.office.ticket.archived.v1"
 RETRY_LIMIT = 60  # com a volta do vigia de 60 s, uma hora de tentativas
 REPORT = "campsverso.cmd.office.pull_request.report.v1"
+VERDICT = "campsverso.cmd.office.pull_request.review.v1"
+SEND_BACK = "campsverso.cmd.office.delivery.send_back.v1"
+REVIEW_TRIES = (
+    3  # a revisão de um pedido de projeto que nenhum modelo respondeu: sem ela, não entra
+)
+COMMENT_MAX = 1000  # o comentário da devolução, no quadro
 PLAN = "campsverso.cmd.office.project.plan.v1"
 PLAN_FUNCTION = "planejar"
 PROJECT_OPENED = "campsverso.office.project.opened.v1"
@@ -184,6 +199,8 @@ class CodeHostService:
         # novo, até `RETRY_LIMIT` vezes; uma entrega nova do mesmo pedido toma o lugar.
         self.pending: dict[str, dict[str, Any]] = {}
         self.reviews: list[dict[str, Any]] = []  # a fila do revisor: o PR, o topo e a entrega
+        # As revisões de projeto que nenhum modelo respondeu: a volta do vigia as devolve à fila.
+        self.unreviewed: list[dict[str, Any]] = []
         # A última entrega publicada de cada pedido, para revisar de novo à mão (make revisar).
         self.published: dict[str, dict[str, Any]] = {}
         # Os PRs dos pedidos arquivados que o GitHub ainda não fechou (a emenda da ADR-0093 de
@@ -214,6 +231,7 @@ class CodeHostService:
         self.open = {k: OpenPullRequest(**v) for k, v in saved["open"].items()}
         self.sent = saved["sent"]
         self.reviews = list(saved.get("reviews") or [])
+        self.unreviewed = list(saved.get("unreviewed") or [])
         self.published = dict(saved.get("published") or {})
         self.pending = dict(saved.get("pending") or {})
         self.closing = dict(saved.get("closing") or {})
@@ -229,6 +247,7 @@ class CodeHostService:
             "open": {k: asdict(v) for k, v in self.open.items()},
             "sent": self.sent,
             "reviews": self.reviews,
+            "unreviewed": self.unreviewed,
             "published": self.published,
             "pending": self.pending,
             "closing": self.closing,
@@ -345,8 +364,10 @@ class CodeHostService:
                 str(data["project"]) if data.get("project") else None,
                 str(data["function"]) if data.get("function") else None,
             )
-        elif kind == RETURNED and data.get("model") and ticket_id in self.tickets:
-            self.tickets[ticket_id] = replace(self.tickets[ticket_id], model=str(data["model"]))
+        elif kind == RETURNED:
+            self.plans.pop(ticket_id, None)  # o plano refeito vai de novo ao quadro
+            if data.get("model") and ticket_id in self.tickets:
+                self.tickets[ticket_id] = replace(self.tickets[ticket_id], model=str(data["model"]))
         elif kind == PR_OPENED:
             self.open[ticket_id] = OpenPullRequest(
                 int(data["pull_request"]),
@@ -390,17 +411,20 @@ class CodeHostService:
             self._telemetry.warning(
                 "codehost.refused", ticket_id=ticket_id, number=number, reasons=reasons
             )
+            if ticket.project is not None:
+                # Num projeto, o dev conserta sozinho; o motivo não repete a palavra proibida.
+                why = "O publicador recusou a entrega:\n" + "\n".join(f"- {r}" for r in reasons)
+                await self._send_back(ticket_id, "constituicao", why, cause)
             return
         dev = (by or "dev") if self._branch_by_dev else None
-        branch = branch_of(number, self._branch_prefix, dev)
         known = self.open.get(ticket_id)
+        # O pedido refeito segue no ramo do PR aberto, mesmo que outro dev o tenha pegado.
+        branch = branch_of(number, self._branch_prefix, dev) if known is None else known.branch
         base = MAIN if ticket.project is None else project_branch(ticket.project)
         try:
             if base != MAIN and await self._host.branch_head(base) is None:
                 raise CodeHostError(f"o ramo {base} ainda não existe")
             files = await self._files(str(patch["base"]), text)
-            if ticket.project is not None and ticket.function == PLAN_FUNCTION:
-                await self._plan(ticket_id, ticket, str(patch["ref"]), files, cause)
             # Sem PR aberto, o pedido começa da base dele: um ramo velho com o mesmo nome (o do
             # primeiro PR de todos, fechado) não pode ser o pai, ou o PR mostra o que não é do dev.
             head = await self._host.publish_branch(
@@ -416,6 +440,7 @@ class CodeHostService:
                 known.head = head
                 await self._report(ticket_id, known.pull_request, "updated", {"head": head}, cause)
                 self._queue_review(ticket_id, known.pull_request, head, str(patch["ref"]), by)
+                await self._plan(ticket_id, ticket, str(patch["ref"]), files, cause)
                 return
             pull = await self._host.open_pull_request(branch, title, body, base=base)
         except CodeHostError as error:
@@ -441,6 +466,7 @@ class CodeHostService:
         opened = {"url": pull.url, "branch": pull.branch, "head": pull.head}
         await self._report(ticket_id, pull.number, "opened", opened, cause)
         self._queue_review(ticket_id, pull.number, pull.head, str(patch["ref"]), by)
+        await self._plan(ticket_id, ticket, str(patch["ref"]), files, cause)
 
     async def _plan(
         self,
@@ -451,25 +477,44 @@ class CodeHostService:
         cause: Envelope,
     ) -> None:
         """O pedido do plano entregue (o M35, ADR-0106): o `plano.yaml` da entrega vai ao quadro,
-        e o gerente o aprova lá. Sem o arquivo, ou com um que não se lê, o plano não vai, e o
-        aviso fica no diário do serviço; o kernel recusa o plano que não confere (`bad_plan`)."""
+        depois do PR, porque a aprovação se prende ao topo dele. Sem o arquivo, ou com um que não
+        se lê, a entrega volta a quem planeja com o motivo; o plano que não confere, o kernel
+        devolve."""
+        if ticket.project is None or ticket.function != PLAN_FUNCTION:
+            return
         if self.plans.get(ticket_id) == ref:
             return
-        path = plan_path(str(ticket.project))
+        path = plan_path(ticket.project)
         text = files.get(path)
-        if text is None or self._plan_parse is None:
-            self._telemetry.warning("codehost.plan_missing", ticket_id=ticket_id, path=path)
+        problem: str | None = None
+        plan: object = None
+        if text is None:
+            problem = f"a entrega não traz o arquivo {path}"
+        elif self._plan_parse is None:
+            self._telemetry.warning("codehost.plan_unread", ticket_id=ticket_id, path=path)
             return
-        try:
-            plan = self._plan_parse(text)
-        except ValueError as error:
-            self._telemetry.warning(
-                "codehost.plan_unreadable", ticket_id=ticket_id, path=path, error=str(error)
+        else:
+            try:
+                plan = self._plan_parse(text)
+            except ValueError as error:
+                problem = f"o {path} não se lê: {error}"
+        self.plans[ticket_id] = ref
+        if problem is not None:
+            self._telemetry.warning("codehost.plan_refused", ticket_id=ticket_id, problem=problem)
+            await self._send_back(
+                ticket_id, "plano", f"O plano não chegou ao quadro: {problem}", cause
             )
             return
-        self.plans[ticket_id] = ref
         await self._command(PLAN, {"ticket_id": ticket_id, "plan": plan}, cause)
         self._telemetry.info("codehost.plan", ticket_id=ticket_id, number=ticket.number)
+
+    async def _send_back(
+        self, ticket_id: str, why: str, comment: str, cause: Envelope | None = None
+    ) -> None:
+        """A entrega de um projeto que não integra volta ao dev (o M35): quem decide é o kernel."""
+        text = comment if len(comment) <= COMMENT_MAX else comment[: COMMENT_MAX - 1] + "…"
+        await self._command(SEND_BACK, {"ticket_id": ticket_id, "why": why, "comment": text}, cause)
+        self._telemetry.info("codehost.sent_back", ticket_id=ticket_id, why=why)
 
     def _has_forbidden(self, text: str) -> bool:
         lowered = text.lower()
@@ -485,8 +530,12 @@ class CodeHostService:
         self.published[ticket_id] = item
         if self._reviewer is None:
             return
-        self.reviews = [r for r in self.reviews if r["pull_request"] != pull_request]
+        self._drop_reviews(pull_request)
         self.reviews.append({"ticket_id": ticket_id, **item})
+
+    def _drop_reviews(self, pull_request: int) -> None:
+        self.reviews = [r for r in self.reviews if r["pull_request"] != pull_request]
+        self.unreviewed = [r for r in self.unreviewed if r["pull_request"] != pull_request]
 
     def dev_model(self, ticket_id: str, dev: object) -> str | None:
         """O modelo que escreveu a entrega: o da ficha, ou o padrão do dev que entregou."""
@@ -523,6 +572,16 @@ class CodeHostService:
                 result = await self._reviewer(given)
                 if result is not None:
                     await self._comment(pull_request, result, comment_body(result, given))
+                    if ticket.project is not None:
+                        await self._verdict(item, result)
+            tries = int(item.get("tries") or 0) + 1
+            again = result is None and diff is not None and ticket.project is not None
+            if again and tries < REVIEW_TRIES and item in self.reviews:
+                # Num projeto, o veredito é uma das quatro travas: a volta do vigia tenta de novo.
+                self.reviews.remove(item)
+                self.unreviewed.append({**item, "tries": tries})
+                self._save()
+                continue
             if result is None:
                 self._telemetry.warning(
                     "codehost.review_failed",
@@ -534,6 +593,26 @@ class CodeHostService:
             self._save()
             done += 1
         return done
+
+    async def _verdict(self, item: Mapping[str, Any], review: Review) -> None:
+        """O veredito no quadro (o M35, ADR-0106), preso ao commit que o revisor leu."""
+        comment = for_the_dev(review.text, COMMENT_MAX)
+        if self._has_forbidden(comment):
+            comment = (
+                "O revisor achou algo na entrega, e o texto dele não pode sair. Releia o diff."
+            )
+        data: dict[str, Any] = {
+            "ticket_id": str(item["ticket_id"]),
+            "pull_request": int(item["pull_request"]),
+            "head": str(item["head"]),
+            "grave": graves(review.text),
+            "findings": len(findings_of(review.text)),
+            "comment": comment,
+            "model": review.model,
+        }
+        if review.verdict is not None:
+            data["verdict"] = review.verdict
+        await self._command(VERDICT, data, None)
 
     def _ticket(self, ticket_id: str) -> Ticket:
         known = self.tickets.get(ticket_id)
@@ -568,7 +647,7 @@ class CodeHostService:
         quê, e sai da vista do vigia e da fila do revisor. O kernel já o marcou como fechado: o
         relato do fechamento seria recusado."""
         self.open.pop(ticket_id, None)
-        self.reviews = [r for r in self.reviews if r["pull_request"] != pull_request]
+        self._drop_reviews(pull_request)
         why = str(comment).strip() if isinstance(comment, str) else ""
         if why and self._has_forbidden(why):  # o PR é público: o motivo fica só no quadro
             why = ""
@@ -620,7 +699,9 @@ class CodeHostService:
         ]
         for project_id in waiting_branch:
             await self._open_branch(project_id)
-        if waiting_branch:
+        if waiting_branch or self.unreviewed:
+            self.reviews += self.unreviewed
+            self.unreviewed = []
             self._save()
         closing = sorted(self.closing)
         for ticket_id in closing:

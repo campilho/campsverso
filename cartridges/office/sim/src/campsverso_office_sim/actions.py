@@ -78,6 +78,18 @@ SESSION_CLEARED: dict[str, Any] = {
     "trava": None,
     "pausa_pedida": None,
 }
+PR_OPEN = "aberto"
+PLAN_FUNCTION = "planejar"  # a função de quem escreve o plano de um projeto (o M35)
+# As travas da integração de um pedido de projeto (o M35, ADR-0106), presas ao topo do ramo: um
+# commit novo ou uma devolução as desfaz.
+GATES_CLEARED: dict[str, Any] = {
+    "revisao_topo": None,
+    "revisao_veredito": None,
+    "revisao_graves": None,
+    "aceite_topo": None,
+    "aceite_por": None,
+    "escalado": None,
+}
 
 
 def role(view: WorldView, avatar_id: str) -> str | None:
@@ -663,7 +675,9 @@ def _patch(raw: object) -> dict[str, Any] | None:
 
 @dataclass(frozen=True)
 class AcceptTicket(OfficeAction):
-    """O gerente aceita um pedido entregue: ele está pronto."""
+    """O gerente aceita um pedido entregue: ele está pronto. Num pedido de projeto com o PR aberto
+    (o M35), o aceite é a quarta trava: fica preso ao topo do ramo, e o pedido vira "aceito" quando
+    o publicador o mescla no ramo do projeto."""
 
     name: str = "accept_ticket"
 
@@ -674,23 +688,68 @@ class AcceptTicket(OfficeAction):
         found = _delivered(ctx)
         if isinstance(found, Rejection):
             return found
-        if found.attributes.get("pr_estado") == "aberto":  # o aceite é mesclar (ADR-0083)
+        if found.attributes.get("projeto") is not None:
+            return self._gate(found)
+        if found.attributes.get("pr_estado") == PR_OPEN:  # o aceite é mesclar (ADR-0083)
             number, pr = found.attributes["numero"], found.attributes["pr"]
             return Rejection("pr_open", f"o pedido {number} se aceita mesclando o PR #{pr}")
+        return None
+
+    def _gate(self, found: EntityView) -> Rejection | None:
+        """O que impede o aceite da entrega de um projeto."""
+        a, number = found.attributes, found.attributes["numero"]
+        if a.get("pr_estado") != PR_OPEN:
+            if a.get("patch") is None:
+                return None  # sem oficina nem publicador, o pedido se aceita no quadro
+            return Rejection("pr_pending", f"a entrega do pedido {number} ainda não virou um PR")
+        if a.get("funcao") == PLAN_FUNCTION:
+            return Rejection("plan_ticket", "o plano se aprova na janela do projeto")
+        head = a.get("pr_topo")
+        if a.get("revisao_topo") == head and int(cast(int, a.get("revisao_graves") or 0)) > 0:
+            return Rejection("grave_finding", f"o revisor achou algo grave no pedido {number}")
+        if a.get("aceite_topo") == head:
+            return Rejection("already_accepted", f"o pedido {number} já tem o aceite nesta entrega")
         return None
 
     def apply(self, ctx: ActionContext, ops: WorldOps) -> None:
         found = _delivered(ctx)
         assert not isinstance(found, Rejection)
-        ops.set_attributes(found.entity_id, visible={"estado": ACCEPTED})
-        ops.emit(
-            "campsverso.office.ticket.accepted.v1",
-            {
-                "ticket_id": found.entity_id,
-                "number": int(cast(int, found.attributes["numero"])),
-                "by": ctx.avatar_id,
-            },
-        )
+        if (
+            found.attributes.get("projeto") is not None
+            and found.attributes.get("pr_estado") == PR_OPEN
+        ):
+            approve_delivery(found, ctx.avatar_id, ops)
+            return
+        accept(found, ctx.avatar_id, ops)
+
+
+def accept(found: EntityView, by: str, ops: WorldOps) -> None:
+    """O pedido vira "aceito", com quem aceitou no fato."""
+    ops.set_attributes(found.entity_id, visible={"estado": ACCEPTED})
+    ops.emit(
+        "campsverso.office.ticket.accepted.v1",
+        {
+            "ticket_id": found.entity_id,
+            "number": int(cast(int, found.attributes["numero"])),
+            "by": by,
+        },
+    )
+
+
+def approve_delivery(found: EntityView, by: str, ops: WorldOps) -> None:
+    """O aceite da entrega de um projeto, preso ao topo do ramo de agora."""
+    head = str(found.attributes["pr_topo"])
+    ops.set_attributes(found.entity_id, visible={"aceite_topo": head, "aceite_por": by})
+    ops.emit(
+        "campsverso.office.ticket.approved.v1",
+        {
+            "ticket_id": found.entity_id,
+            "number": int(cast(int, found.attributes["numero"])),
+            "by": by,
+            "pull_request": int(cast(int, found.attributes["pr"])),
+            "head": head,
+        },
+    )
 
 
 # O nome de uma entidade no contrato (`entity.spawned.v1`) vai até 64 caracteres; o título do
@@ -730,6 +789,18 @@ class ReturnTicket(OfficeAction):
         comment = self._comment(ctx)
         if isinstance(comment, Rejection):
             return comment
+        a = found.attributes
+        if a.get("projeto") is not None and a.get("funcao") == PLAN_FUNCTION:
+            state = next(
+                (
+                    p.attributes.get("estado")
+                    for p in ctx.view.entities(PROJECT)
+                    if p.entity_id == a["projeto"]
+                ),
+                None,
+            )
+            if state != PLANNING:
+                return Rejection("wrong_state", "o plano deste projeto já foi aprovado")
         picked = self._system(ctx)
         return picked if isinstance(picked, Rejection) else None
 
@@ -746,6 +817,10 @@ class ReturnTicket(OfficeAction):
             "comentario": comment,
             **SESSION_CLEARED,
         }
+        if found.attributes.get("projeto") is not None:
+            # O gerente olhou: as travas e a conta das voltas sozinhas recomeçam, e outro dev da
+            # função pode pegar (o M35).
+            visible.update({**GATES_CLEARED, "voltas": 0, "para": None})
         returned: dict[str, Any] = {
             "ticket_id": found.entity_id,
             "number": int(cast(int, found.attributes["numero"])),

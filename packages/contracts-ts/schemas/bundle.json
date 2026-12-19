@@ -1074,6 +1074,33 @@
         }
       }
     },
+    "CmdOfficeDeliverySendBackV1": {
+      "title": "CmdOfficeDeliverySendBackV1",
+      "description": "O publicador não pôde integrar a entrega de um pedido de projeto (o M35, ADR-0106): o ramo do projeto andou e conflita, a constituição a recusou ou o plano não se lê. O kernel a devolve ao dev, na mesma conta das devoluções do revisor.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ticket_id",
+        "why",
+        "comment"
+      ],
+      "properties": {
+        "ticket_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O pedido: a entidade no quadro."
+        },
+        "why": {
+          "$ref": "#/$defs/Token",
+          "description": "Por que volta: `conflito`, `constituicao` ou `plano`."
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "O que o dev precisa consertar."
+        }
+      }
+    },
     "CmdOfficeHandAnswerV1": {
       "title": "CmdOfficeHandAnswerV1",
       "description": "A resposta do usuário a uma mão levantada, vinda do telefone (o M29, ADR-0098): a central da linha a manda ao kernel, que confere a mão, a opção e o texto como na resposta da tela e publica o `office.hand.answered.v1`, com o canal `phone` e o gerente como quem respondeu. Um botão traz a opção; uma resposta citando a pergunta traz o texto. O comando fica no diário, e o replay o refaz sem perguntar ao telefone.",
@@ -1118,9 +1145,30 @@
         }
       }
     },
+    "CmdOfficeProjectHomologateV1": {
+      "title": "CmdOfficeProjectHomologateV1",
+      "description": "A homologação passou na ponta do ramo de um projeto (o M35, ADR-0106). O kernel confere que é a ponta de agora e publica o office.project.homologated; com todos os pedidos do plano aceitos, o projeto fica homologado, e o publicador abre o PR final.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_id",
+        "head"
+      ],
+      "properties": {
+        "project_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O projeto: a entidade no quadro."
+        },
+        "head": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "O commit da ponta do ramo do projeto."
+        }
+      }
+    },
     "CmdOfficeProjectPlanV1": {
       "title": "CmdOfficeProjectPlanV1",
-      "description": "O plano de um projeto, lido pelo publicador do `plano.yaml` da entrega do pedido do plano (o M35, ADR-0106). O kernel confere o plano (as funções, as dependências só para trás, os tamanhos) e publica o office.project.plan_proposed; a recusa sai no world.command.rejected.",
+      "description": "O plano de um projeto, lido pelo publicador do `plano.yaml` da entrega do pedido do plano (o M35, ADR-0106). O kernel confere o plano (as funções, as dependências só para trás, os tamanhos) e publica o office.project.plan_proposed; o plano que não confere volta a quem planeja, com o motivo, no office.ticket.returned.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -1135,6 +1183,47 @@
         "plan": {
           "$ref": "#/$defs/DataPlanoV1",
           "description": "O plano, como está no arquivo."
+        }
+      }
+    },
+    "CmdOfficeProjectReportV1": {
+      "title": "CmdOfficeProjectReportV1",
+      "description": "Uma mudança no PR final de um projeto, do ramo dele para o `main` (o M35, ADR-0106), vinda do GitHub. Só o proprietário mescla esse PR: o publicador só o abre e relata.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_id",
+        "pull_request",
+        "state"
+      ],
+      "properties": {
+        "project_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O projeto: a entidade no quadro."
+        },
+        "pull_request": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número do PR no GitHub."
+        },
+        "state": {
+          "enum": [
+            "opened",
+            "merged",
+            "closed"
+          ],
+          "description": "Aberto, mesclado pelo proprietário (a promoção) ou fechado sem mesclar."
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$",
+          "maxLength": 200,
+          "description": "O endereço do PR, ao abrir."
+        },
+        "head": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "O commit da ponta do ramo do projeto."
         }
       }
     },
@@ -1191,6 +1280,72 @@
             "failure"
           ],
           "description": "O CI do topo do ramo: rodando, verde ou vermelho."
+        },
+        "merge_commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "O commit da mesclagem, num PR mesclado no ramo de um projeto (o M35, ADR-0106): a ponta nova do ramo."
+        }
+      }
+    },
+    "CmdOfficePullRequestReviewV1": {
+      "title": "CmdOfficePullRequestReviewV1",
+      "description": "O veredito do revisor de outra família sobre a entrega de um pedido de projeto (o M35, ADR-0106). O kernel o prende ao topo do ramo e publica o office.ticket.pr_reviewed; com um achado grave, devolve a entrega ao dev, até o máximo de vezes do office.yaml, e depois leva o pedido ao gerente.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ticket_id",
+        "pull_request",
+        "head",
+        "grave",
+        "findings",
+        "comment",
+        "model"
+      ],
+      "properties": {
+        "ticket_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O pedido: a entidade no quadro."
+        },
+        "pull_request": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número do PR no GitHub."
+        },
+        "head": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "O commit que o revisor leu."
+        },
+        "verdict": {
+          "enum": [
+            "mesclar",
+            "conferir",
+            "devolver"
+          ],
+          "description": "O veredito da primeira linha da revisão; sem o campo, o revisor não o disse."
+        },
+        "grave": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Quantos achados graves a revisão tem."
+        },
+        "findings": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Quantos achados a revisão tem, de qualquer gravidade."
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "O que o dev lê se a entrega voltar: os achados, os graves primeiro."
+        },
+        "model": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._:/-]*$",
+          "maxLength": 128,
+          "description": "O modelo que revisou."
         }
       }
     },
@@ -3792,6 +3947,69 @@
         }
       }
     },
+    "OfficeProjectHomologatedV1": {
+      "title": "OfficeProjectHomologatedV1",
+      "description": "A homologação passou na ponta do ramo do projeto (o M35, ADR-0106). Com `complete`, todos os pedidos do plano estão aceitos, e o projeto espera a promoção.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_id",
+        "head",
+        "complete"
+      ],
+      "properties": {
+        "project_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O projeto: a entidade no quadro."
+        },
+        "head": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "O commit da ponta do ramo do projeto."
+        },
+        "complete": {
+          "type": "boolean",
+          "description": "Todos os pedidos do projeto estão aceitos ou arquivados."
+        }
+      }
+    },
+    "OfficeProjectIntegratedV1": {
+      "title": "OfficeProjectIntegratedV1",
+      "description": "A entrega de um pedido entrou no ramo do projeto (o M35, ADR-0106), depois das quatro travas. A ponta nova do ramo espera a homologação.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_id",
+        "ticket_id",
+        "number",
+        "pull_request"
+      ],
+      "properties": {
+        "project_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O projeto: a entidade no quadro."
+        },
+        "ticket_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O pedido: a entidade no quadro."
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número do pedido, na ordem em que foi escrito."
+        },
+        "pull_request": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número do PR no GitHub."
+        },
+        "head": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "O commit da ponta do ramo do projeto."
+        }
+      }
+    },
     "OfficeProjectOpenedV1": {
       "title": "OfficeProjectOpenedV1",
       "description": "O proprietário abriu um projeto no quadro (o M35, ADR-0106): o requisito de uma página, o teto de gasto e se o projeto pode andar fora do expediente. O projeto nasce em \"planejando\", com o primeiro pedido, o do plano, para quem planeja.",
@@ -3908,6 +4126,82 @@
             "minimum": 1
           },
           "description": "Os números dos pedidos que nasceram, na ordem do plano."
+        }
+      }
+    },
+    "OfficeProjectPrClosedV1": {
+      "title": "OfficeProjectPrClosedV1",
+      "description": "O proprietário fechou o PR final do projeto sem mesclar (o M35, ADR-0106): o projeto volta a andar.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_id",
+        "pull_request"
+      ],
+      "properties": {
+        "project_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O projeto: a entidade no quadro."
+        },
+        "pull_request": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número do PR no GitHub."
+        }
+      }
+    },
+    "OfficeProjectPrOpenedV1": {
+      "title": "OfficeProjectPrOpenedV1",
+      "description": "O PR final do projeto, do ramo dele para o `main`, está aberto (o M35, ADR-0106): falta o proprietário mesclar.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_id",
+        "pull_request",
+        "url",
+        "head"
+      ],
+      "properties": {
+        "project_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O projeto: a entidade no quadro."
+        },
+        "pull_request": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número do PR no GitHub."
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$",
+          "maxLength": 200,
+          "description": "O endereço do PR."
+        },
+        "head": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "O commit da ponta do ramo do projeto."
+        }
+      }
+    },
+    "OfficeProjectPromotedV1": {
+      "title": "OfficeProjectPromotedV1",
+      "description": "O proprietário mesclou o PR final (o M35, ADR-0106): o projeto está no `main`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_id",
+        "pull_request"
+      ],
+      "properties": {
+        "project_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O projeto: a entidade no quadro."
+        },
+        "pull_request": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número do PR no GitHub."
         }
       }
     },
@@ -4297,6 +4591,44 @@
         }
       }
     },
+    "OfficeTicketApprovedV1": {
+      "title": "OfficeTicketApprovedV1",
+      "description": "O aceite de um pedido de projeto com o PR aberto (o M35, ADR-0106), preso ao topo do ramo: a quarta trava. O pedido vira \"aceito\" quando o publicador o mescla no ramo do projeto; um commit novo desfaz o aceite.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ticket_id",
+        "number",
+        "by",
+        "pull_request",
+        "head"
+      ],
+      "properties": {
+        "ticket_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O pedido: a entidade no quadro."
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número do pedido, na ordem em que foi escrito."
+        },
+        "by": {
+          "$ref": "#/$defs/EntityId",
+          "description": "Quem aceitou."
+        },
+        "pull_request": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número do PR no GitHub."
+        },
+        "head": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "O commit do topo do ramo do dev."
+        }
+      }
+    },
     "OfficeTicketArchivedV1": {
       "title": "OfficeTicketArchivedV1",
       "description": "O gerente arquivou um pedido \"a fazer\" ou \"entregue\" (ADR-0093, emenda de 28/nov): ele sai do quadro vivo sem voltar a nenhum dev. É a saída da entrega que perdeu num \"Para todos\", e do pedido que ninguém deve fazer. Com o PR aberto, o publicador o fecha com um comentário, e o fechamento não devolve o pedido.",
@@ -4508,6 +4840,45 @@
         }
       }
     },
+    "OfficeTicketEscalatedV1": {
+      "title": "OfficeTicketEscalatedV1",
+      "description": "A entrega de um pedido de projeto voltou sozinha ao dev o máximo de vezes e teve outro problema (o M35, ADR-0106): o pedido fica entregue, à espera do gerente.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ticket_id",
+        "number",
+        "returns",
+        "why",
+        "comment"
+      ],
+      "properties": {
+        "ticket_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O pedido: a entidade no quadro."
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número do pedido, na ordem em que foi escrito."
+        },
+        "returns": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Quantas vezes a entrega já voltou sozinha."
+        },
+        "why": {
+          "$ref": "#/$defs/Token",
+          "description": "O problema de agora: `revisor`, `conflito`, `constituicao` ou `plano`."
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "O que falta, nas palavras do revisor ou do publicador."
+        }
+      }
+    },
     "OfficeTicketParkedV1": {
       "title": "OfficeTicketParkedV1",
       "description": "O pedido foi para o estado `travado` (o M32, ADR-0103, decisão 4): fora do trabalho do dev, com o motivo na ficha e a nota de passagem guardada, à espera do gerente, que o solta para \"a fazer\" (`office.ticket.released.v1`) ou o arquiva. O dev fica livre para pegar o próximo.",
@@ -4655,6 +5026,66 @@
         }
       }
     },
+    "OfficeTicketPrReviewedV1": {
+      "title": "OfficeTicketPrReviewedV1",
+      "description": "O revisor de outra família leu a entrega de um pedido de projeto (o M35, ADR-0106): o veredito, preso ao commit que ele leu. Sem achado grave, é uma das quatro travas da integração.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ticket_id",
+        "number",
+        "pull_request",
+        "head",
+        "grave",
+        "findings",
+        "model"
+      ],
+      "properties": {
+        "ticket_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O pedido: a entidade no quadro."
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número do pedido, na ordem em que foi escrito."
+        },
+        "pull_request": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número do PR no GitHub."
+        },
+        "head": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "O commit que o revisor leu."
+        },
+        "verdict": {
+          "enum": [
+            "mesclar",
+            "conferir",
+            "devolver"
+          ],
+          "description": "O veredito da primeira linha da revisão; sem o campo, o revisor não o disse."
+        },
+        "grave": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Quantos achados graves a revisão tem."
+        },
+        "findings": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Quantos achados a revisão tem, de qualquer gravidade."
+        },
+        "model": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._:/-]*$",
+          "maxLength": 128,
+          "description": "O modelo que revisou."
+        }
+      }
+    },
     "OfficeTicketPrUpdatedV1": {
       "title": "OfficeTicketPrUpdatedV1",
       "description": "Um PR do dev mudou (ADR-0083): um commit novo no ramo (o dev refez o pedido devolvido) ou o resultado do CI.",
@@ -4798,6 +5229,10 @@
           "pattern": "^[a-z0-9][a-z0-9._:/-]*$",
           "maxLength": 128,
           "description": "O modelo da volta, com o harness, como um par que o kernel confere. Sem o campo, o padrão do harness escolhido, ou o mesmo de antes."
+        },
+        "via": {
+          "$ref": "#/$defs/Token",
+          "description": "Por onde a entrega de um projeto voltou sozinha ao dev (o M35, ADR-0106): `revisor` (um achado grave), `conflito`, `constituicao` ou `plano`. Sem o campo, o gerente a devolveu."
         }
       }
     },

@@ -1,0 +1,22 @@
+{
+  "specversion": "1.0",
+  "id": "01a12d2b-6c60-7a03-8b20-1a2b3c4d6e02",
+  "source": "/codehost/office-campsverso-05",
+  "type": "campsverso.cmd.office.delivery.send_back.v1",
+  "time": "2026-12-18T13:00:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts://commands/office/delivery.send_back.v1",
+  "worldid": "office-campsverso-05",
+  "cartridge": "office_campsverso",
+  "tick": 18000,
+  "simtime": "2026-12-18T10:00:00-03:00",
+  "seq": 7002,
+  "provenance": "real",
+  "visibility": "observer",
+  "data": {
+    "ticket_id": "pedido-004",
+    "why": "conflito",
+    "comment": "O ramo do projeto andou, e a entrega conflita com ele. Refaça sobre a ponta nova."
+  },
+  "actor": "codehost/publicador"
+}

@@ -1,0 +1,23 @@
+{
+  "specversion": "1.0",
+  "id": "01a12d2b-6c60-7a03-8b20-1a2b3c4d6e08",
+  "source": "/kernel/office-campsverso-05",
+  "type": "campsverso.office.project.integrated.v1",
+  "time": "2026-12-18T13:00:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts://events/office/project.integrated.v1",
+  "worldid": "office-campsverso-05",
+  "cartridge": "office_campsverso",
+  "tick": 18000,
+  "simtime": "2026-12-18T10:00:00-03:00",
+  "seq": 7008,
+  "provenance": "simulated",
+  "visibility": "world",
+  "data": {
+    "project_id": "projeto-ficha-na-tela",
+    "ticket_id": "pedido-004",
+    "number": 4,
+    "pull_request": 21,
+    "head": "7c6b8ac0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6"
+  }
+}

@@ -25,6 +25,9 @@ from campsverso_codehost.service import (
     REPORT,
     RETRY_LIMIT,
     RETURNED,
+    REVIEW_TRIES,
+    SEND_BACK,
+    VERDICT,
     CodeHostService,
     ReviewFn,
 )
@@ -604,8 +607,8 @@ async def test_o_pedido_do_plano_manda_o_plano_ao_quadro_uma_vez() -> None:
     assert len(_reports(bus)) == 1  # o PR do plano abre como o de qualquer pedido
 
 
-async def test_o_plano_que_falta_ou_nao_se_le_fica_no_diario() -> None:
-    for text, event in ((None, "codehost.plan_missing"), ("a: [", "codehost.plan_unreadable")):
+async def test_o_plano_que_falta_ou_nao_se_le_volta_a_quem_planeja() -> None:
+    for text, problem in ((None, "não traz o arquivo"), ("a: [", "não se lê")):
 
         async def files(base: str, patch: str, text: str | None = text) -> Mapping[str, str | None]:
             return {} if text is None else {"docs/projetos/x/plano.yaml": text}
@@ -638,7 +641,10 @@ async def test_o_plano_que_falta_ou_nao_se_le_fica_no_diario() -> None:
         await bus.publish(subject(CREATED, WORLD), _event(CREATED, created, 1))
         await _redeliver(bus, 2, "tiago")
         assert not [e for _, e in bus.published if e["type"] == PLAN]
-        assert event in telemetry.events("warning")
+        (back,) = [e["data"] for _, e in bus.published if e["type"] == SEND_BACK]
+        assert (back["ticket_id"], back["why"]) == ("pedido-001", "plano")
+        assert problem in back["comment"]
+        assert "codehost.plan_refused" in telemetry.events("warning")
 
 
 async def _deliver_in_project(bus: InMemoryBus, project_id: str) -> None:
@@ -703,3 +709,51 @@ async def test_o_requisito_com_uma_palavra_proibida_fica_so_no_quadro() -> None:
     assert text is not None
     assert "segredo" not in text.lower()
     assert "codehost.requirement_withheld" in telemetry.events("warning")
+
+
+async def test_o_veredito_de_um_pedido_de_projeto_vai_ao_quadro() -> None:
+    """O M35 (ADR-0106): o veredito e os achados graves, presos ao commit, e o que o dev lê. O do
+    pedido solto continua só no comentário do PR."""
+    text = "Falta coisa.\n\n1. **leve** · a.py:1 · nome.\n2. **grave** · b.py:2 · apaga o arquivo."
+    for project in ("projeto-x", None):
+        service, bus, _ = _service(MemoryCodeHost(), reviewer=Reviews(text))
+        await service.start()
+        await _open_project(bus, "projeto-x")
+        await (_deliver(bus) if project is None else _deliver_in_project(bus, project))
+        assert await service.review_pending() == 1
+        sent = [e["data"] for _, e in bus.published if e["type"] == VERDICT]
+        if project is None:
+            assert sent == []
+            continue
+        (verdict,) = sent
+        assert (verdict["grave"], verdict["findings"]) == (1, 2)
+        assert verdict["head"] == _reports(bus)[0]["head"]
+        assert verdict["comment"].splitlines()[1].startswith("2. **grave**")  # o grave primeiro
+
+
+async def test_a_revisao_de_um_projeto_tenta_de_novo_antes_de_desistir() -> None:
+    reviews = Reviews(None)
+    service, bus, telemetry = _service(MemoryCodeHost(), reviewer=reviews)
+    await service.start()
+    await _open_project(bus, "projeto-x")
+    await _deliver_in_project(bus, "projeto-x")
+    for _ in range(REVIEW_TRIES - 1):
+        assert await service.review_pending() == 0
+        assert service.reviews == []  # espera a volta do vigia, e não martela o modelo
+        await service.retry_pending()
+        assert len(service.reviews) == 1
+    assert await service.review_pending() == 1
+    assert service.reviews == []
+    assert len(reviews.read) == REVIEW_TRIES
+    assert "codehost.review_failed" in telemetry.events("warning")
+
+
+async def test_a_entrega_do_projeto_recusada_volta_com_o_motivo() -> None:
+    service, bus, _ = _service(MemoryCodeHost(), review=["CLAUDE.md: a constituição não muda"])
+    await service.start()
+    await _open_project(bus, "projeto-x")
+    await _deliver_in_project(bus, "projeto-x")
+    (back,) = [e["data"] for _, e in bus.published if e["type"] == SEND_BACK]
+    assert back["why"] == "constituicao"
+    assert "CLAUDE.md" in back["comment"]
+    assert _reports(bus) == []

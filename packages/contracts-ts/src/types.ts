@@ -771,6 +771,20 @@ export interface CmdClockStepV1 {
   ticks: number;
 }
 /**
+ * O publicador não pôde integrar a entrega de um pedido de projeto (o M35, ADR-0106): o ramo do projeto andou e conflita, a constituição a recusou ou o plano não se lê. O kernel a devolve ao dev, na mesma conta das devoluções do revisor.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "CmdOfficeDeliverySendBackV1".
+ */
+export interface CmdOfficeDeliverySendBackV1 {
+  ticket_id: EntityId;
+  why: Token;
+  /**
+   * O que o dev precisa consertar.
+   */
+  comment: string;
+}
+/**
  * A resposta do usuário a uma mão levantada, vinda do telefone (o M29, ADR-0098): a central da linha a manda ao kernel, que confere a mão, a opção e o texto como na resposta da tela e publica o `office.hand.answered.v1`, com o canal `phone` e o gerente como quem respondeu. Um botão traz a opção; uma resposta citando a pergunta traz o texto. O comando fica no diário, e o replay o refaz sem perguntar ao telefone.
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
@@ -800,7 +814,20 @@ export interface CmdOfficePhoneNoteV1 {
   text: string;
 }
 /**
- * O plano de um projeto, lido pelo publicador do `plano.yaml` da entrega do pedido do plano (o M35, ADR-0106). O kernel confere o plano (as funções, as dependências só para trás, os tamanhos) e publica o office.project.plan_proposed; a recusa sai no world.command.rejected.
+ * A homologação passou na ponta do ramo de um projeto (o M35, ADR-0106). O kernel confere que é a ponta de agora e publica o office.project.homologated; com todos os pedidos do plano aceitos, o projeto fica homologado, e o publicador abre o PR final.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "CmdOfficeProjectHomologateV1".
+ */
+export interface CmdOfficeProjectHomologateV1 {
+  project_id: EntityId;
+  /**
+   * O commit da ponta do ramo do projeto.
+   */
+  head: string;
+}
+/**
+ * O plano de um projeto, lido pelo publicador do `plano.yaml` da entrega do pedido do plano (o M35, ADR-0106). O kernel confere o plano (as funções, as dependências só para trás, os tamanhos) e publica o office.project.plan_proposed; o plano que não confere volta a quem planeja, com o motivo, no office.ticket.returned.
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
  * via the `definition` "CmdOfficeProjectPlanV1".
@@ -1033,6 +1060,31 @@ export interface PlanoItem {
       ];
 }
 /**
+ * Uma mudança no PR final de um projeto, do ramo dele para o `main` (o M35, ADR-0106), vinda do GitHub. Só o proprietário mescla esse PR: o publicador só o abre e relata.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "CmdOfficeProjectReportV1".
+ */
+export interface CmdOfficeProjectReportV1 {
+  project_id: EntityId;
+  /**
+   * O número do PR no GitHub.
+   */
+  pull_request: number;
+  /**
+   * Aberto, mesclado pelo proprietário (a promoção) ou fechado sem mesclar.
+   */
+  state: "opened" | "merged" | "closed";
+  /**
+   * O endereço do PR, ao abrir.
+   */
+  url?: string;
+  /**
+   * O commit da ponta do ramo do projeto.
+   */
+  head?: string;
+}
+/**
  * Uma mudança num PR do dev, vinda do GitHub (ADR-0083): o vigia do GitHub a manda ao kernel, que confere e publica o fato `office.ticket.pr_*`. O comando fica no diário, e o replay o refaz sem perguntar ao GitHub.
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
@@ -1064,6 +1116,47 @@ export interface CmdOfficePullRequestReportV1 {
    * O CI do topo do ramo: rodando, verde ou vermelho.
    */
   ci?: "pending" | "success" | "failure";
+  /**
+   * O commit da mesclagem, num PR mesclado no ramo de um projeto (o M35, ADR-0106): a ponta nova do ramo.
+   */
+  merge_commit?: string;
+}
+/**
+ * O veredito do revisor de outra família sobre a entrega de um pedido de projeto (o M35, ADR-0106). O kernel o prende ao topo do ramo e publica o office.ticket.pr_reviewed; com um achado grave, devolve a entrega ao dev, até o máximo de vezes do office.yaml, e depois leva o pedido ao gerente.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "CmdOfficePullRequestReviewV1".
+ */
+export interface CmdOfficePullRequestReviewV1 {
+  ticket_id: EntityId;
+  /**
+   * O número do PR no GitHub.
+   */
+  pull_request: number;
+  /**
+   * O commit que o revisor leu.
+   */
+  head: string;
+  /**
+   * O veredito da primeira linha da revisão; sem o campo, o revisor não o disse.
+   */
+  verdict?: "mesclar" | "conferir" | "devolver";
+  /**
+   * Quantos achados graves a revisão tem.
+   */
+  grave: number;
+  /**
+   * Quantos achados a revisão tem, de qualquer gravidade.
+   */
+  findings: number;
+  /**
+   * O que o dev lê se a entrega voltar: os achados, os graves primeiro.
+   */
+  comment: string;
+  /**
+   * O modelo que revisou.
+   */
+  model: string;
 }
 /**
  * O `/pausar <nome>` do telefone (o M32, ADR-0103): o gerente pausa o pedido que o dev está fazendo, como o botão "Pausar a sessão" da ficha. A central da linha manda; o kernel publica o office.session.pause_requested. A recusa (o dev sem pedido em "fazendo") sai no world.command.rejected, com o motivo em português, que a central leva ao usuário.
@@ -2971,6 +3064,45 @@ export interface OfficeProjectArchivedV1 {
   comment?: string;
 }
 /**
+ * A homologação passou na ponta do ramo do projeto (o M35, ADR-0106). Com `complete`, todos os pedidos do plano estão aceitos, e o projeto espera a promoção.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeProjectHomologatedV1".
+ */
+export interface OfficeProjectHomologatedV1 {
+  project_id: EntityId;
+  /**
+   * O commit da ponta do ramo do projeto.
+   */
+  head: string;
+  /**
+   * Todos os pedidos do projeto estão aceitos ou arquivados.
+   */
+  complete: boolean;
+}
+/**
+ * A entrega de um pedido entrou no ramo do projeto (o M35, ADR-0106), depois das quatro travas. A ponta nova do ramo espera a homologação.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeProjectIntegratedV1".
+ */
+export interface OfficeProjectIntegratedV1 {
+  project_id: EntityId;
+  ticket_id: EntityId;
+  /**
+   * O número do pedido, na ordem em que foi escrito.
+   */
+  number: number;
+  /**
+   * O número do PR no GitHub.
+   */
+  pull_request: number;
+  /**
+   * O commit da ponta do ramo do projeto.
+   */
+  head?: string;
+}
+/**
  * O proprietário abriu um projeto no quadro (o M35, ADR-0106): o requisito de uma página, o teto de gasto e se o projeto pode andar fora do expediente. O projeto nasce em "planejando", com o primeiro pedido, o do plano, para quem planeja.
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
@@ -3032,6 +3164,53 @@ export interface OfficeProjectPlannedV1 {
    * @maxItems 30
    */
   numbers: [number, ...number[]];
+}
+/**
+ * O proprietário fechou o PR final do projeto sem mesclar (o M35, ADR-0106): o projeto volta a andar.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeProjectPrClosedV1".
+ */
+export interface OfficeProjectPrClosedV1 {
+  project_id: EntityId;
+  /**
+   * O número do PR no GitHub.
+   */
+  pull_request: number;
+}
+/**
+ * O PR final do projeto, do ramo dele para o `main`, está aberto (o M35, ADR-0106): falta o proprietário mesclar.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeProjectPrOpenedV1".
+ */
+export interface OfficeProjectPrOpenedV1 {
+  project_id: EntityId;
+  /**
+   * O número do PR no GitHub.
+   */
+  pull_request: number;
+  /**
+   * O endereço do PR.
+   */
+  url: string;
+  /**
+   * O commit da ponta do ramo do projeto.
+   */
+  head: string;
+}
+/**
+ * O proprietário mesclou o PR final (o M35, ADR-0106): o projeto está no `main`.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeProjectPromotedV1".
+ */
+export interface OfficeProjectPromotedV1 {
+  project_id: EntityId;
+  /**
+   * O número do PR no GitHub.
+   */
+  pull_request: number;
 }
 /**
  * O dev refletiu sobre o pedido travado e escolheu uma saída (o M32, ADR-0103, decisões 4 e 5): uma chamada curta do modelo da mente dele, com uma ferramenta só e a lista fechada das saídas. O kernel confere o máximo de reflexões e de `outro_jeito` por pedido; dividir o pedido ou pedir outro dev viram uma mão ao gerente.
@@ -3245,6 +3424,28 @@ export interface OfficeTicketAcceptedV1 {
    */
   number: number;
   by: EntityId;
+}
+/**
+ * O aceite de um pedido de projeto com o PR aberto (o M35, ADR-0106), preso ao topo do ramo: a quarta trava. O pedido vira "aceito" quando o publicador o mescla no ramo do projeto; um commit novo desfaz o aceite.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeTicketApprovedV1".
+ */
+export interface OfficeTicketApprovedV1 {
+  ticket_id: EntityId;
+  /**
+   * O número do pedido, na ordem em que foi escrito.
+   */
+  number: number;
+  by: EntityId;
+  /**
+   * O número do PR no GitHub.
+   */
+  pull_request: number;
+  /**
+   * O commit do topo do ramo do dev.
+   */
+  head: string;
 }
 /**
  * O gerente arquivou um pedido "a fazer" ou "entregue" (ADR-0093, emenda de 28/nov): ele sai do quadro vivo sem voltar a nenhum dev. É a saída da entrega que perdeu num "Para todos", e do pedido que ninguém deve fazer. Com o PR aberto, o publicador o fecha com um comentário, e o fechamento não devolve o pedido.
@@ -3528,6 +3729,28 @@ export interface OfficeTicketPatch {
   removed: number;
 }
 /**
+ * A entrega de um pedido de projeto voltou sozinha ao dev o máximo de vezes e teve outro problema (o M35, ADR-0106): o pedido fica entregue, à espera do gerente.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeTicketEscalatedV1".
+ */
+export interface OfficeTicketEscalatedV1 {
+  ticket_id: EntityId;
+  /**
+   * O número do pedido, na ordem em que foi escrito.
+   */
+  number: number;
+  /**
+   * Quantas vezes a entrega já voltou sozinha.
+   */
+  returns: number;
+  why: Token;
+  /**
+   * O que falta, nas palavras do revisor ou do publicador.
+   */
+  comment: string;
+}
+/**
  * O pedido foi para o estado `travado` (o M32, ADR-0103, decisão 4): fora do trabalho do dev, com o motivo na ficha e a nota de passagem guardada, à espera do gerente, que o solta para "a fazer" (`office.ticket.released.v1`) ou o arquiva. O dev fica livre para pegar o próximo.
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
@@ -3613,6 +3836,43 @@ export interface OfficeTicketPrOpenedV1 {
   head: string;
 }
 /**
+ * O revisor de outra família leu a entrega de um pedido de projeto (o M35, ADR-0106): o veredito, preso ao commit que ele leu. Sem achado grave, é uma das quatro travas da integração.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeTicketPrReviewedV1".
+ */
+export interface OfficeTicketPrReviewedV1 {
+  ticket_id: EntityId;
+  /**
+   * O número do pedido, na ordem em que foi escrito.
+   */
+  number: number;
+  /**
+   * O número do PR no GitHub.
+   */
+  pull_request: number;
+  /**
+   * O commit que o revisor leu.
+   */
+  head: string;
+  /**
+   * O veredito da primeira linha da revisão; sem o campo, o revisor não o disse.
+   */
+  verdict?: "mesclar" | "conferir" | "devolver";
+  /**
+   * Quantos achados graves a revisão tem.
+   */
+  grave: number;
+  /**
+   * Quantos achados a revisão tem, de qualquer gravidade.
+   */
+  findings: number;
+  /**
+   * O modelo que revisou.
+   */
+  model: string;
+}
+/**
  * Um PR do dev mudou (ADR-0083): um commit novo no ramo (o dev refez o pedido devolvido) ou o resultado do CI.
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
@@ -3695,6 +3955,7 @@ export interface OfficeTicketReturnedV2 {
    * O modelo da volta, com o harness, como um par que o kernel confere. Sem o campo, o padrão do harness escolhido, ou o mesmo de antes.
    */
   model?: string;
+  via?: Token;
 }
 /**
  * O detector de trava do kernel disparou num pedido, no fechamento de uma sessão (o M32, ADR-0103, decisão 2). É uma função do cartucho, sem modelo: o pedido ganha a trava, a próxima sessão não abre, e o dev reflete e escolhe uma saída (`office.reflection.chosen.v1`). Sem reflexão sobrando, o kernel estaciona o pedido.

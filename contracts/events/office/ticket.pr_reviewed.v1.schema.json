@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/ticket.pr_reviewed.v1",
+  "title": "OfficeTicketPrReviewedV1",
+  "description": "O revisor de outra família leu a entrega de um pedido de projeto (o M35, ADR-0106): o veredito, preso ao commit que ele leu. Sem achado grave, é uma das quatro travas da integração.",
+  "x-type": "campsverso.office.ticket.pr_reviewed.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ticket_id",
+    "number",
+    "pull_request",
+    "head",
+    "grave",
+    "findings",
+    "model"
+  ],
+  "properties": {
+    "ticket_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O pedido: a entidade no quadro."
+    },
+    "number": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "O número do pedido, na ordem em que foi escrito."
+    },
+    "pull_request": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "O número do PR no GitHub."
+    },
+    "head": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$",
+      "description": "O commit que o revisor leu."
+    },
+    "verdict": {
+      "enum": [
+        "mesclar",
+        "conferir",
+        "devolver"
+      ],
+      "description": "O veredito da primeira linha da revisão; sem o campo, o revisor não o disse."
+    },
+    "grave": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Quantos achados graves a revisão tem."
+    },
+    "findings": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Quantos achados a revisão tem, de qualquer gravidade."
+    },
+    "model": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._:/-]*$",
+      "maxLength": 128,
+      "description": "O modelo que revisou."
+    }
+  }
+}

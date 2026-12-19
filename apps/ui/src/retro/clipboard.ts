@@ -16,7 +16,7 @@ import type { ArtManifest } from "../art/manifest.ts";
 import { el } from "../dom.ts";
 import { choiceName, choicesOf } from "../locale.ts";
 import { queueLine } from "./project.ts";
-import { ACCEPTANCE_MAX, COMMENT_MAX, DESCRIPTION_MAX, PR_URL, TITLE_MAX, parkedLine, ticketsOf, type NewTicket, type PullRequestView, type System, type TicketView } from "../panels/office.ts";
+import { ACCEPTANCE_MAX, COMMENT_MAX, DESCRIPTION_MAX, PR_URL, TITLE_MAX, acceptable, gatesLine, parkedLine, ticketsOf, type NewTicket, type PullRequestView, type System, type TicketView } from "../panels/office.ts";
 import { sealOf } from "./board.ts";
 import type { FaceCache } from "./faces.ts";
 import {
@@ -693,10 +693,13 @@ export class Clipboard {
         this.close();
       });
       bar.push(archive, give);
-      // Com o PR aberto, aceitar é mesclar no GitHub (ADR-0083): o quadro não aceita.
+      // Com o PR aberto, aceitar é mesclar no GitHub (ADR-0083): o quadro não aceita. O pedido de um
+      // projeto se aceita aqui, e o publicador o mescla no ramo do projeto (o M35).
       if (pr?.state === "aberto") {
-        bar.push(el("span", { className: "retro-clip-note retro-clip-merge" }, "Aceite mesclando o PR no GitHub: o quadro só acompanha."));
-      } else {
+        const note = ticket.gates === undefined ? "Aceite mesclando o PR no GitHub: o quadro só acompanha." : gatesLine(ticket.gates, pr);
+        bar.push(el("span", { className: "retro-clip-note retro-clip-merge" }, note));
+      }
+      if (acceptable(ticket)) {
         const accept = el("button", { className: "retro-take retro-put retro-accept" }, "Aceitar");
         accept.type = "button";
         accept.addEventListener("click", () => {

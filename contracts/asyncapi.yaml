@@ -301,6 +301,17 @@ channels:
     messages:
       CmdClockStepV1:
         $ref: '#/components/messages/CmdClockStepV1'
+  CmdOfficeDeliverySendBackV1:
+    address: campsverso.{worldid}.cmd.office.delivery.send_back.v1
+    title: campsverso.cmd.office.delivery.send_back.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      CmdOfficeDeliverySendBackV1:
+        $ref: '#/components/messages/CmdOfficeDeliverySendBackV1'
   CmdOfficeHandAnswerV1:
     address: campsverso.{worldid}.cmd.office.hand.answer.v1
     title: campsverso.cmd.office.hand.answer.v1
@@ -323,6 +334,17 @@ channels:
     messages:
       CmdOfficePhoneNoteV1:
         $ref: '#/components/messages/CmdOfficePhoneNoteV1'
+  CmdOfficeProjectHomologateV1:
+    address: campsverso.{worldid}.cmd.office.project.homologate.v1
+    title: campsverso.cmd.office.project.homologate.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      CmdOfficeProjectHomologateV1:
+        $ref: '#/components/messages/CmdOfficeProjectHomologateV1'
   CmdOfficeProjectPlanV1:
     address: campsverso.{worldid}.cmd.office.project.plan.v1
     title: campsverso.cmd.office.project.plan.v1
@@ -334,6 +356,17 @@ channels:
     messages:
       CmdOfficeProjectPlanV1:
         $ref: '#/components/messages/CmdOfficeProjectPlanV1'
+  CmdOfficeProjectReportV1:
+    address: campsverso.{worldid}.cmd.office.project.report.v1
+    title: campsverso.cmd.office.project.report.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      CmdOfficeProjectReportV1:
+        $ref: '#/components/messages/CmdOfficeProjectReportV1'
   CmdOfficePullRequestReportV1:
     address: campsverso.{worldid}.cmd.office.pull_request.report.v1
     title: campsverso.cmd.office.pull_request.report.v1
@@ -345,6 +378,17 @@ channels:
     messages:
       CmdOfficePullRequestReportV1:
         $ref: '#/components/messages/CmdOfficePullRequestReportV1'
+  CmdOfficePullRequestReviewV1:
+    address: campsverso.{worldid}.cmd.office.pull_request.review.v1
+    title: campsverso.cmd.office.pull_request.review.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      CmdOfficePullRequestReviewV1:
+        $ref: '#/components/messages/CmdOfficePullRequestReviewV1'
   CmdOfficeSessionPauseV1:
     address: campsverso.{worldid}.cmd.office.session.pause.v1
     title: campsverso.cmd.office.session.pause.v1
@@ -763,6 +807,28 @@ channels:
     messages:
       OfficeProjectArchivedV1:
         $ref: '#/components/messages/OfficeProjectArchivedV1'
+  OfficeProjectHomologatedV1:
+    address: campsverso.{worldid}.world.office.project.homologated.v1
+    title: campsverso.office.project.homologated.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OfficeProjectHomologatedV1:
+        $ref: '#/components/messages/OfficeProjectHomologatedV1'
+  OfficeProjectIntegratedV1:
+    address: campsverso.{worldid}.world.office.project.integrated.v1
+    title: campsverso.office.project.integrated.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OfficeProjectIntegratedV1:
+        $ref: '#/components/messages/OfficeProjectIntegratedV1'
   OfficeProjectOpenedV1:
     address: campsverso.{worldid}.world.office.project.opened.v1
     title: campsverso.office.project.opened.v1
@@ -796,6 +862,39 @@ channels:
     messages:
       OfficeProjectPlannedV1:
         $ref: '#/components/messages/OfficeProjectPlannedV1'
+  OfficeProjectPrClosedV1:
+    address: campsverso.{worldid}.world.office.project.pr_closed.v1
+    title: campsverso.office.project.pr_closed.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OfficeProjectPrClosedV1:
+        $ref: '#/components/messages/OfficeProjectPrClosedV1'
+  OfficeProjectPrOpenedV1:
+    address: campsverso.{worldid}.world.office.project.pr_opened.v1
+    title: campsverso.office.project.pr_opened.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OfficeProjectPrOpenedV1:
+        $ref: '#/components/messages/OfficeProjectPrOpenedV1'
+  OfficeProjectPromotedV1:
+    address: campsverso.{worldid}.world.office.project.promoted.v1
+    title: campsverso.office.project.promoted.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OfficeProjectPromotedV1:
+        $ref: '#/components/messages/OfficeProjectPromotedV1'
   OfficeReflectionChosenV1:
     address: campsverso.{worldid}.world.office.reflection.chosen.v1
     title: campsverso.office.reflection.chosen.v1
@@ -873,6 +972,17 @@ channels:
     messages:
       OfficeTicketAcceptedV1:
         $ref: '#/components/messages/OfficeTicketAcceptedV1'
+  OfficeTicketApprovedV1:
+    address: campsverso.{worldid}.world.office.ticket.approved.v1
+    title: campsverso.office.ticket.approved.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OfficeTicketApprovedV1:
+        $ref: '#/components/messages/OfficeTicketApprovedV1'
   OfficeTicketArchivedV1:
     address: campsverso.{worldid}.world.office.ticket.archived.v1
     title: campsverso.office.ticket.archived.v1
@@ -906,6 +1016,17 @@ channels:
     messages:
       OfficeTicketDeliveredV1:
         $ref: '#/components/messages/OfficeTicketDeliveredV1'
+  OfficeTicketEscalatedV1:
+    address: campsverso.{worldid}.world.office.ticket.escalated.v1
+    title: campsverso.office.ticket.escalated.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OfficeTicketEscalatedV1:
+        $ref: '#/components/messages/OfficeTicketEscalatedV1'
   OfficeTicketParkedV1:
     address: campsverso.{worldid}.world.office.ticket.parked.v1
     title: campsverso.office.ticket.parked.v1
@@ -950,6 +1071,17 @@ channels:
     messages:
       OfficeTicketPrOpenedV1:
         $ref: '#/components/messages/OfficeTicketPrOpenedV1'
+  OfficeTicketPrReviewedV1:
+    address: campsverso.{worldid}.world.office.ticket.pr_reviewed.v1
+    title: campsverso.office.ticket.pr_reviewed.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OfficeTicketPrReviewedV1:
+        $ref: '#/components/messages/OfficeTicketPrReviewedV1'
   OfficeTicketPrUpdatedV1:
     address: campsverso.{worldid}.world.office.ticket.pr_updated.v1
     title: campsverso.office.ticket.pr_updated.v1
@@ -1774,6 +1906,13 @@ operations:
     messages:
     - $ref: '#/channels/CmdClockStepV1/messages/CmdClockStepV1'
     x-producer: operator
+  sendCmdOfficeDeliverySendBackV1:
+    action: send
+    channel:
+      $ref: '#/channels/CmdOfficeDeliverySendBackV1'
+    messages:
+    - $ref: '#/channels/CmdOfficeDeliverySendBackV1/messages/CmdOfficeDeliverySendBackV1'
+    x-producer: codehost
   sendCmdOfficeHandAnswerV1:
     action: send
     channel:
@@ -1788,6 +1927,13 @@ operations:
     messages:
     - $ref: '#/channels/CmdOfficePhoneNoteV1/messages/CmdOfficePhoneNoteV1'
     x-producer: phone
+  sendCmdOfficeProjectHomologateV1:
+    action: send
+    channel:
+      $ref: '#/channels/CmdOfficeProjectHomologateV1'
+    messages:
+    - $ref: '#/channels/CmdOfficeProjectHomologateV1/messages/CmdOfficeProjectHomologateV1'
+    x-producer: operator
   sendCmdOfficeProjectPlanV1:
     action: send
     channel:
@@ -1795,12 +1941,26 @@ operations:
     messages:
     - $ref: '#/channels/CmdOfficeProjectPlanV1/messages/CmdOfficeProjectPlanV1'
     x-producer: codehost
+  sendCmdOfficeProjectReportV1:
+    action: send
+    channel:
+      $ref: '#/channels/CmdOfficeProjectReportV1'
+    messages:
+    - $ref: '#/channels/CmdOfficeProjectReportV1/messages/CmdOfficeProjectReportV1'
+    x-producer: codehost
   sendCmdOfficePullRequestReportV1:
     action: send
     channel:
       $ref: '#/channels/CmdOfficePullRequestReportV1'
     messages:
     - $ref: '#/channels/CmdOfficePullRequestReportV1/messages/CmdOfficePullRequestReportV1'
+    x-producer: codehost
+  sendCmdOfficePullRequestReviewV1:
+    action: send
+    channel:
+      $ref: '#/channels/CmdOfficePullRequestReviewV1'
+    messages:
+    - $ref: '#/channels/CmdOfficePullRequestReviewV1/messages/CmdOfficePullRequestReviewV1'
     x-producer: codehost
   sendCmdOfficeSessionPauseV1:
     action: send
@@ -2071,6 +2231,20 @@ operations:
     messages:
     - $ref: '#/channels/OfficeProjectArchivedV1/messages/OfficeProjectArchivedV1'
     x-producer: kernel
+  sendOfficeProjectHomologatedV1:
+    action: send
+    channel:
+      $ref: '#/channels/OfficeProjectHomologatedV1'
+    messages:
+    - $ref: '#/channels/OfficeProjectHomologatedV1/messages/OfficeProjectHomologatedV1'
+    x-producer: kernel
+  sendOfficeProjectIntegratedV1:
+    action: send
+    channel:
+      $ref: '#/channels/OfficeProjectIntegratedV1'
+    messages:
+    - $ref: '#/channels/OfficeProjectIntegratedV1/messages/OfficeProjectIntegratedV1'
+    x-producer: kernel
   sendOfficeProjectOpenedV1:
     action: send
     channel:
@@ -2091,6 +2265,27 @@ operations:
       $ref: '#/channels/OfficeProjectPlannedV1'
     messages:
     - $ref: '#/channels/OfficeProjectPlannedV1/messages/OfficeProjectPlannedV1'
+    x-producer: kernel
+  sendOfficeProjectPrClosedV1:
+    action: send
+    channel:
+      $ref: '#/channels/OfficeProjectPrClosedV1'
+    messages:
+    - $ref: '#/channels/OfficeProjectPrClosedV1/messages/OfficeProjectPrClosedV1'
+    x-producer: kernel
+  sendOfficeProjectPrOpenedV1:
+    action: send
+    channel:
+      $ref: '#/channels/OfficeProjectPrOpenedV1'
+    messages:
+    - $ref: '#/channels/OfficeProjectPrOpenedV1/messages/OfficeProjectPrOpenedV1'
+    x-producer: kernel
+  sendOfficeProjectPromotedV1:
+    action: send
+    channel:
+      $ref: '#/channels/OfficeProjectPromotedV1'
+    messages:
+    - $ref: '#/channels/OfficeProjectPromotedV1/messages/OfficeProjectPromotedV1'
     x-producer: kernel
   sendOfficeReflectionChosenV1:
     action: send
@@ -2141,6 +2336,13 @@ operations:
     messages:
     - $ref: '#/channels/OfficeTicketAcceptedV1/messages/OfficeTicketAcceptedV1'
     x-producer: kernel
+  sendOfficeTicketApprovedV1:
+    action: send
+    channel:
+      $ref: '#/channels/OfficeTicketApprovedV1'
+    messages:
+    - $ref: '#/channels/OfficeTicketApprovedV1/messages/OfficeTicketApprovedV1'
+    x-producer: kernel
   sendOfficeTicketArchivedV1:
     action: send
     channel:
@@ -2161,6 +2363,13 @@ operations:
       $ref: '#/channels/OfficeTicketDeliveredV1'
     messages:
     - $ref: '#/channels/OfficeTicketDeliveredV1/messages/OfficeTicketDeliveredV1'
+    x-producer: kernel
+  sendOfficeTicketEscalatedV1:
+    action: send
+    channel:
+      $ref: '#/channels/OfficeTicketEscalatedV1'
+    messages:
+    - $ref: '#/channels/OfficeTicketEscalatedV1/messages/OfficeTicketEscalatedV1'
     x-producer: kernel
   sendOfficeTicketParkedV1:
     action: send
@@ -2189,6 +2398,13 @@ operations:
       $ref: '#/channels/OfficeTicketPrOpenedV1'
     messages:
     - $ref: '#/channels/OfficeTicketPrOpenedV1/messages/OfficeTicketPrOpenedV1'
+    x-producer: kernel
+  sendOfficeTicketPrReviewedV1:
+    action: send
+    channel:
+      $ref: '#/channels/OfficeTicketPrReviewedV1'
+    messages:
+    - $ref: '#/channels/OfficeTicketPrReviewedV1/messages/OfficeTicketPrReviewedV1'
     x-producer: kernel
   sendOfficeTicketPrUpdatedV1:
     action: send
@@ -3483,6 +3699,29 @@ components:
           type: integer
           minimum: 1
           maximum: 1440
+    CmdOfficeDeliverySendBackV1:
+      title: CmdOfficeDeliverySendBackV1
+      description: 'O publicador não pôde integrar a entrega de um pedido de projeto (o M35, ADR-0106):
+        o ramo do projeto andou e conflita, a constituição a recusou ou o plano não se lê. O kernel a
+        devolve ao dev, na mesma conta das devoluções do revisor.'
+      type: object
+      additionalProperties: false
+      required:
+      - ticket_id
+      - why
+      - comment
+      properties:
+        ticket_id:
+          $ref: '#/components/schemas/EntityId'
+          description: 'O pedido: a entidade no quadro.'
+        why:
+          $ref: '#/components/schemas/Token'
+          description: 'Por que volta: `conflito`, `constituicao` ou `plano`.'
+        comment:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: O que o dev precisa consertar.
     CmdOfficeHandAnswerV1:
       title: CmdOfficeHandAnswerV1
       description: 'A resposta do usuário a uma mão levantada, vinda do telefone (o M29, ADR-0098): a
@@ -3525,11 +3764,30 @@ components:
           minLength: 1
           maxLength: 1000
           description: O recado, até 1.000 caracteres (o tamanho da resposta a uma mão).
+    CmdOfficeProjectHomologateV1:
+      title: CmdOfficeProjectHomologateV1
+      description: A homologação passou na ponta do ramo de um projeto (o M35, ADR-0106). O kernel confere
+        que é a ponta de agora e publica o office.project.homologated; com todos os pedidos do plano aceitos,
+        o projeto fica homologado, e o publicador abre o PR final.
+      type: object
+      additionalProperties: false
+      required:
+      - project_id
+      - head
+      properties:
+        project_id:
+          $ref: '#/components/schemas/EntityId'
+          description: 'O projeto: a entidade no quadro.'
+        head:
+          type: string
+          pattern: ^[0-9a-f]{40}$
+          description: O commit da ponta do ramo do projeto.
     CmdOfficeProjectPlanV1:
       title: CmdOfficeProjectPlanV1
       description: O plano de um projeto, lido pelo publicador do `plano.yaml` da entrega do pedido do
         plano (o M35, ADR-0106). O kernel confere o plano (as funções, as dependências só para trás, os
-        tamanhos) e publica o office.project.plan_proposed; a recusa sai no world.command.rejected.
+        tamanhos) e publica o office.project.plan_proposed; o plano que não confere volta a quem planeja,
+        com o motivo, no office.ticket.returned.
       type: object
       additionalProperties: false
       required:
@@ -3542,6 +3800,39 @@ components:
         plan:
           $ref: '#/components/schemas/DataPlanoV1'
           description: O plano, como está no arquivo.
+    CmdOfficeProjectReportV1:
+      title: CmdOfficeProjectReportV1
+      description: 'Uma mudança no PR final de um projeto, do ramo dele para o `main` (o M35, ADR-0106),
+        vinda do GitHub. Só o proprietário mescla esse PR: o publicador só o abre e relata.'
+      type: object
+      additionalProperties: false
+      required:
+      - project_id
+      - pull_request
+      - state
+      properties:
+        project_id:
+          $ref: '#/components/schemas/EntityId'
+          description: 'O projeto: a entidade no quadro.'
+        pull_request:
+          type: integer
+          minimum: 1
+          description: O número do PR no GitHub.
+        state:
+          enum:
+          - opened
+          - merged
+          - closed
+          description: Aberto, mesclado pelo proprietário (a promoção) ou fechado sem mesclar.
+        url:
+          type: string
+          pattern: ^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$
+          maxLength: 200
+          description: O endereço do PR, ao abrir.
+        head:
+          type: string
+          pattern: ^[0-9a-f]{40}$
+          description: O commit da ponta do ramo do projeto.
     CmdOfficePullRequestReportV1:
       title: CmdOfficePullRequestReportV1
       description: 'Uma mudança num PR do dev, vinda do GitHub (ADR-0083): o vigia do GitHub a manda ao
@@ -3588,6 +3879,63 @@ components:
           - success
           - failure
           description: 'O CI do topo do ramo: rodando, verde ou vermelho.'
+        merge_commit:
+          type: string
+          pattern: ^[0-9a-f]{40}$
+          description: 'O commit da mesclagem, num PR mesclado no ramo de um projeto (o M35, ADR-0106):
+            a ponta nova do ramo.'
+    CmdOfficePullRequestReviewV1:
+      title: CmdOfficePullRequestReviewV1
+      description: O veredito do revisor de outra família sobre a entrega de um pedido de projeto (o M35,
+        ADR-0106). O kernel o prende ao topo do ramo e publica o office.ticket.pr_reviewed; com um achado
+        grave, devolve a entrega ao dev, até o máximo de vezes do office.yaml, e depois leva o pedido
+        ao gerente.
+      type: object
+      additionalProperties: false
+      required:
+      - ticket_id
+      - pull_request
+      - head
+      - grave
+      - findings
+      - comment
+      - model
+      properties:
+        ticket_id:
+          $ref: '#/components/schemas/EntityId'
+          description: 'O pedido: a entidade no quadro.'
+        pull_request:
+          type: integer
+          minimum: 1
+          description: O número do PR no GitHub.
+        head:
+          type: string
+          pattern: ^[0-9a-f]{40}$
+          description: O commit que o revisor leu.
+        verdict:
+          enum:
+          - mesclar
+          - conferir
+          - devolver
+          description: O veredito da primeira linha da revisão; sem o campo, o revisor não o disse.
+        grave:
+          type: integer
+          minimum: 0
+          description: Quantos achados graves a revisão tem.
+        findings:
+          type: integer
+          minimum: 0
+          description: Quantos achados a revisão tem, de qualquer gravidade.
+        comment:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: 'O que o dev lê se a entrega voltar: os achados, os graves primeiro.'
+        model:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9._:/-]*$
+          maxLength: 128
+          description: O modelo que revisou.
     CmdOfficeSessionPauseV1:
       title: CmdOfficeSessionPauseV1
       description: 'O `/pausar <nome>` do telefone (o M32, ADR-0103): o gerente pausa o pedido que o dev
@@ -5730,6 +6078,57 @@ components:
         comment:
           type: string
           maxLength: 500
+    OfficeProjectHomologatedV1:
+      title: OfficeProjectHomologatedV1
+      description: A homologação passou na ponta do ramo do projeto (o M35, ADR-0106). Com `complete`,
+        todos os pedidos do plano estão aceitos, e o projeto espera a promoção.
+      type: object
+      additionalProperties: false
+      required:
+      - project_id
+      - head
+      - complete
+      properties:
+        project_id:
+          $ref: '#/components/schemas/EntityId'
+          description: 'O projeto: a entidade no quadro.'
+        head:
+          type: string
+          pattern: ^[0-9a-f]{40}$
+          description: O commit da ponta do ramo do projeto.
+        complete:
+          type: boolean
+          description: Todos os pedidos do projeto estão aceitos ou arquivados.
+    OfficeProjectIntegratedV1:
+      title: OfficeProjectIntegratedV1
+      description: A entrega de um pedido entrou no ramo do projeto (o M35, ADR-0106), depois das quatro
+        travas. A ponta nova do ramo espera a homologação.
+      type: object
+      additionalProperties: false
+      required:
+      - project_id
+      - ticket_id
+      - number
+      - pull_request
+      properties:
+        project_id:
+          $ref: '#/components/schemas/EntityId'
+          description: 'O projeto: a entidade no quadro.'
+        ticket_id:
+          $ref: '#/components/schemas/EntityId'
+          description: 'O pedido: a entidade no quadro.'
+        number:
+          type: integer
+          minimum: 1
+          description: O número do pedido, na ordem em que foi escrito.
+        pull_request:
+          type: integer
+          minimum: 1
+          description: O número do PR no GitHub.
+        head:
+          type: string
+          pattern: ^[0-9a-f]{40}$
+          description: O commit da ponta do ramo do projeto.
     OfficeProjectOpenedV1:
       title: OfficeProjectOpenedV1
       description: 'O proprietário abriu um projeto no quadro (o M35, ADR-0106): o requisito de uma página,
@@ -5829,6 +6228,67 @@ components:
             type: integer
             minimum: 1
           description: Os números dos pedidos que nasceram, na ordem do plano.
+    OfficeProjectPrClosedV1:
+      title: OfficeProjectPrClosedV1
+      description: 'O proprietário fechou o PR final do projeto sem mesclar (o M35, ADR-0106): o projeto
+        volta a andar.'
+      type: object
+      additionalProperties: false
+      required:
+      - project_id
+      - pull_request
+      properties:
+        project_id:
+          $ref: '#/components/schemas/EntityId'
+          description: 'O projeto: a entidade no quadro.'
+        pull_request:
+          type: integer
+          minimum: 1
+          description: O número do PR no GitHub.
+    OfficeProjectPrOpenedV1:
+      title: OfficeProjectPrOpenedV1
+      description: 'O PR final do projeto, do ramo dele para o `main`, está aberto (o M35, ADR-0106):
+        falta o proprietário mesclar.'
+      type: object
+      additionalProperties: false
+      required:
+      - project_id
+      - pull_request
+      - url
+      - head
+      properties:
+        project_id:
+          $ref: '#/components/schemas/EntityId'
+          description: 'O projeto: a entidade no quadro.'
+        pull_request:
+          type: integer
+          minimum: 1
+          description: O número do PR no GitHub.
+        url:
+          type: string
+          pattern: ^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$
+          maxLength: 200
+          description: O endereço do PR.
+        head:
+          type: string
+          pattern: ^[0-9a-f]{40}$
+          description: O commit da ponta do ramo do projeto.
+    OfficeProjectPromotedV1:
+      title: OfficeProjectPromotedV1
+      description: 'O proprietário mesclou o PR final (o M35, ADR-0106): o projeto está no `main`.'
+      type: object
+      additionalProperties: false
+      required:
+      - project_id
+      - pull_request
+      properties:
+        project_id:
+          $ref: '#/components/schemas/EntityId'
+          description: 'O projeto: a entidade no quadro.'
+        pull_request:
+          type: integer
+          minimum: 1
+          description: O número do PR no GitHub.
     OfficeReflectionChosenV1:
       title: OfficeReflectionChosenV1
       description: 'O dev refletiu sobre o pedido travado e escolheu uma saída (o M32, ADR-0103, decisões
@@ -6163,6 +6623,38 @@ components:
           description: O número do pedido, na ordem em que foi escrito.
         by:
           $ref: '#/components/schemas/EntityId'
+    OfficeTicketApprovedV1:
+      title: OfficeTicketApprovedV1
+      description: 'O aceite de um pedido de projeto com o PR aberto (o M35, ADR-0106), preso ao topo
+        do ramo: a quarta trava. O pedido vira "aceito" quando o publicador o mescla no ramo do projeto;
+        um commit novo desfaz o aceite.'
+      type: object
+      additionalProperties: false
+      required:
+      - ticket_id
+      - number
+      - by
+      - pull_request
+      - head
+      properties:
+        ticket_id:
+          $ref: '#/components/schemas/EntityId'
+          description: 'O pedido: a entidade no quadro.'
+        number:
+          type: integer
+          minimum: 1
+          description: O número do pedido, na ordem em que foi escrito.
+        by:
+          $ref: '#/components/schemas/EntityId'
+          description: Quem aceitou.
+        pull_request:
+          type: integer
+          minimum: 1
+          description: O número do PR no GitHub.
+        head:
+          type: string
+          pattern: ^[0-9a-f]{40}$
+          description: O commit do topo do ramo do dev.
     OfficeTicketArchivedV1:
       title: OfficeTicketArchivedV1
       description: 'O gerente arquivou um pedido "a fazer" ou "entregue" (ADR-0093, emenda de 28/nov):
@@ -6346,6 +6838,38 @@ components:
             removed:
               type: integer
               minimum: 0
+    OfficeTicketEscalatedV1:
+      title: OfficeTicketEscalatedV1
+      description: 'A entrega de um pedido de projeto voltou sozinha ao dev o máximo de vezes e teve outro
+        problema (o M35, ADR-0106): o pedido fica entregue, à espera do gerente.'
+      type: object
+      additionalProperties: false
+      required:
+      - ticket_id
+      - number
+      - returns
+      - why
+      - comment
+      properties:
+        ticket_id:
+          $ref: '#/components/schemas/EntityId'
+          description: 'O pedido: a entidade no quadro.'
+        number:
+          type: integer
+          minimum: 1
+          description: O número do pedido, na ordem em que foi escrito.
+        returns:
+          type: integer
+          minimum: 1
+          description: Quantas vezes a entrega já voltou sozinha.
+        why:
+          $ref: '#/components/schemas/Token'
+          description: 'O problema de agora: `revisor`, `conflito`, `constituicao` ou `plano`.'
+        comment:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: O que falta, nas palavras do revisor ou do publicador.
     OfficeTicketParkedV1:
       title: OfficeTicketParkedV1
       description: 'O pedido foi para o estado `travado` (o M32, ADR-0103, decisão 4): fora do trabalho
@@ -6471,6 +6995,55 @@ components:
           type: string
           pattern: ^[0-9a-f]{40}$
           description: O commit do topo do ramo.
+    OfficeTicketPrReviewedV1:
+      title: OfficeTicketPrReviewedV1
+      description: 'O revisor de outra família leu a entrega de um pedido de projeto (o M35, ADR-0106):
+        o veredito, preso ao commit que ele leu. Sem achado grave, é uma das quatro travas da integração.'
+      type: object
+      additionalProperties: false
+      required:
+      - ticket_id
+      - number
+      - pull_request
+      - head
+      - grave
+      - findings
+      - model
+      properties:
+        ticket_id:
+          $ref: '#/components/schemas/EntityId'
+          description: 'O pedido: a entidade no quadro.'
+        number:
+          type: integer
+          minimum: 1
+          description: O número do pedido, na ordem em que foi escrito.
+        pull_request:
+          type: integer
+          minimum: 1
+          description: O número do PR no GitHub.
+        head:
+          type: string
+          pattern: ^[0-9a-f]{40}$
+          description: O commit que o revisor leu.
+        verdict:
+          enum:
+          - mesclar
+          - conferir
+          - devolver
+          description: O veredito da primeira linha da revisão; sem o campo, o revisor não o disse.
+        grave:
+          type: integer
+          minimum: 0
+          description: Quantos achados graves a revisão tem.
+        findings:
+          type: integer
+          minimum: 0
+          description: Quantos achados a revisão tem, de qualquer gravidade.
+        model:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9._:/-]*$
+          maxLength: 128
+          description: O modelo que revisou.
     OfficeTicketPrUpdatedV1:
       title: OfficeTicketPrUpdatedV1
       description: 'Um PR do dev mudou (ADR-0083): um commit novo no ramo (o dev refez o pedido devolvido)
@@ -6596,6 +7169,10 @@ components:
           maxLength: 128
           description: O modelo da volta, com o harness, como um par que o kernel confere. Sem o campo,
             o padrão do harness escolhido, ou o mesmo de antes.
+        via:
+          $ref: '#/components/schemas/Token'
+          description: 'Por onde a entrega de um projeto voltou sozinha ao dev (o M35, ADR-0106): `revisor`
+            (um achado grave), `conflito`, `constituicao` ou `plano`. Sem o campo, o gerente a devolveu.'
     OfficeTicketStuckV1:
       title: OfficeTicketStuckV1
       description: 'O detector de trava do kernel disparou num pedido, no fechamento de uma sessão (o
@@ -9863,6 +10440,17 @@ components:
         $ref: '#/components/schemas/CmdClockStepV1'
       x-visibility: observer
       x-producer: operator
+    CmdOfficeDeliverySendBackV1:
+      name: campsverso.cmd.office.delivery.send_back.v1
+      title: CmdOfficeDeliverySendBackV1
+      summary: 'O publicador não pôde integrar a entrega de um pedido de projeto (o M35, ADR-0106): o
+        ramo do projeto andou e conflita, a constituição a recusou ou o plano não se lê. O kernel a devolve
+        ao dev, na mesma conta das devoluções do revisor.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/CmdOfficeDeliverySendBackV1'
+      x-visibility: observer
+      x-producer: codehost
     CmdOfficeHandAnswerV1:
       name: campsverso.cmd.office.hand.answer.v1
       title: CmdOfficeHandAnswerV1
@@ -9888,15 +10476,37 @@ components:
         $ref: '#/components/schemas/CmdOfficePhoneNoteV1'
       x-visibility: observer
       x-producer: phone
+    CmdOfficeProjectHomologateV1:
+      name: campsverso.cmd.office.project.homologate.v1
+      title: CmdOfficeProjectHomologateV1
+      summary: A homologação passou na ponta do ramo de um projeto (o M35, ADR-0106). O kernel confere
+        que é a ponta de agora e publica o office.project.homologated; com todos os pedidos do plano aceitos,
+        o projeto fica homologado, e o publicador abre o PR final.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/CmdOfficeProjectHomologateV1'
+      x-visibility: observer
+      x-producer: operator
     CmdOfficeProjectPlanV1:
       name: campsverso.cmd.office.project.plan.v1
       title: CmdOfficeProjectPlanV1
       summary: O plano de um projeto, lido pelo publicador do `plano.yaml` da entrega do pedido do plano
         (o M35, ADR-0106). O kernel confere o plano (as funções, as dependências só para trás, os tamanhos)
-        e publica o office.project.plan_proposed; a recusa sai no world.command.rejected.
+        e publica o office.project.plan_proposed; o plano que não confere volta a quem planeja, com o
+        motivo, no office.ticket.returned.
       contentType: application/json
       payload:
         $ref: '#/components/schemas/CmdOfficeProjectPlanV1'
+      x-visibility: observer
+      x-producer: codehost
+    CmdOfficeProjectReportV1:
+      name: campsverso.cmd.office.project.report.v1
+      title: CmdOfficeProjectReportV1
+      summary: 'Uma mudança no PR final de um projeto, do ramo dele para o `main` (o M35, ADR-0106), vinda
+        do GitHub. Só o proprietário mescla esse PR: o publicador só o abre e relata.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/CmdOfficeProjectReportV1'
       x-visibility: observer
       x-producer: codehost
     CmdOfficePullRequestReportV1:
@@ -9908,6 +10518,18 @@ components:
       contentType: application/json
       payload:
         $ref: '#/components/schemas/CmdOfficePullRequestReportV1'
+      x-visibility: observer
+      x-producer: codehost
+    CmdOfficePullRequestReviewV1:
+      name: campsverso.cmd.office.pull_request.review.v1
+      title: CmdOfficePullRequestReviewV1
+      summary: O veredito do revisor de outra família sobre a entrega de um pedido de projeto (o M35,
+        ADR-0106). O kernel o prende ao topo do ramo e publica o office.ticket.pr_reviewed; com um achado
+        grave, devolve a entrega ao dev, até o máximo de vezes do office.yaml, e depois leva o pedido
+        ao gerente.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/CmdOfficePullRequestReviewV1'
       x-visibility: observer
       x-producer: codehost
     CmdOfficeSessionPauseV1:
@@ -10322,6 +10944,26 @@ components:
         $ref: '#/components/schemas/OfficeProjectArchivedV1'
       x-visibility: world
       x-producer: kernel
+    OfficeProjectHomologatedV1:
+      name: campsverso.office.project.homologated.v1
+      title: OfficeProjectHomologatedV1
+      summary: A homologação passou na ponta do ramo do projeto (o M35, ADR-0106). Com `complete`, todos
+        os pedidos do plano estão aceitos, e o projeto espera a promoção.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OfficeProjectHomologatedV1'
+      x-visibility: world
+      x-producer: kernel
+    OfficeProjectIntegratedV1:
+      name: campsverso.office.project.integrated.v1
+      title: OfficeProjectIntegratedV1
+      summary: A entrega de um pedido entrou no ramo do projeto (o M35, ADR-0106), depois das quatro travas.
+        A ponta nova do ramo espera a homologação.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OfficeProjectIntegratedV1'
+      x-visibility: world
+      x-producer: kernel
     OfficeProjectOpenedV1:
       name: campsverso.office.project.opened.v1
       title: OfficeProjectOpenedV1
@@ -10352,6 +10994,35 @@ components:
       contentType: application/json
       payload:
         $ref: '#/components/schemas/OfficeProjectPlannedV1'
+      x-visibility: world
+      x-producer: kernel
+    OfficeProjectPrClosedV1:
+      name: campsverso.office.project.pr_closed.v1
+      title: OfficeProjectPrClosedV1
+      summary: 'O proprietário fechou o PR final do projeto sem mesclar (o M35, ADR-0106): o projeto volta
+        a andar.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OfficeProjectPrClosedV1'
+      x-visibility: world
+      x-producer: kernel
+    OfficeProjectPrOpenedV1:
+      name: campsverso.office.project.pr_opened.v1
+      title: OfficeProjectPrOpenedV1
+      summary: 'O PR final do projeto, do ramo dele para o `main`, está aberto (o M35, ADR-0106): falta
+        o proprietário mesclar.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OfficeProjectPrOpenedV1'
+      x-visibility: world
+      x-producer: kernel
+    OfficeProjectPromotedV1:
+      name: campsverso.office.project.promoted.v1
+      title: OfficeProjectPromotedV1
+      summary: 'O proprietário mesclou o PR final (o M35, ADR-0106): o projeto está no `main`.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OfficeProjectPromotedV1'
       x-visibility: world
       x-producer: kernel
     OfficeReflectionChosenV1:
@@ -10430,6 +11101,17 @@ components:
         $ref: '#/components/schemas/OfficeTicketAcceptedV1'
       x-visibility: world
       x-producer: kernel
+    OfficeTicketApprovedV1:
+      name: campsverso.office.ticket.approved.v1
+      title: OfficeTicketApprovedV1
+      summary: 'O aceite de um pedido de projeto com o PR aberto (o M35, ADR-0106), preso ao topo do ramo:
+        a quarta trava. O pedido vira "aceito" quando o publicador o mescla no ramo do projeto; um commit
+        novo desfaz o aceite.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OfficeTicketApprovedV1'
+      x-visibility: world
+      x-producer: kernel
     OfficeTicketArchivedV1:
       name: campsverso.office.ticket.archived.v1
       title: OfficeTicketArchivedV1
@@ -10459,6 +11141,16 @@ components:
       contentType: application/json
       payload:
         $ref: '#/components/schemas/OfficeTicketDeliveredV1'
+      x-visibility: world
+      x-producer: kernel
+    OfficeTicketEscalatedV1:
+      name: campsverso.office.ticket.escalated.v1
+      title: OfficeTicketEscalatedV1
+      summary: 'A entrega de um pedido de projeto voltou sozinha ao dev o máximo de vezes e teve outro
+        problema (o M35, ADR-0106): o pedido fica entregue, à espera do gerente.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OfficeTicketEscalatedV1'
       x-visibility: world
       x-producer: kernel
     OfficeTicketParkedV1:
@@ -10500,6 +11192,16 @@ components:
       contentType: application/json
       payload:
         $ref: '#/components/schemas/OfficeTicketPrOpenedV1'
+      x-visibility: world
+      x-producer: kernel
+    OfficeTicketPrReviewedV1:
+      name: campsverso.office.ticket.pr_reviewed.v1
+      title: OfficeTicketPrReviewedV1
+      summary: 'O revisor de outra família leu a entrega de um pedido de projeto (o M35, ADR-0106): o
+        veredito, preso ao commit que ele leu. Sem achado grave, é uma das quatro travas da integração.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OfficeTicketPrReviewedV1'
       x-visibility: world
       x-producer: kernel
     OfficeTicketPrUpdatedV1:

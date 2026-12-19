@@ -1,0 +1,27 @@
+{
+  "specversion": "1.0",
+  "id": "01a12d2b-6c60-7a03-8b20-1a2b3c4d6e01",
+  "source": "/codehost/office-campsverso-05",
+  "type": "campsverso.cmd.office.pull_request.review.v1",
+  "time": "2026-12-18T13:00:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts://commands/office/pull_request.review.v1",
+  "worldid": "office-campsverso-05",
+  "cartridge": "office_campsverso",
+  "tick": 18000,
+  "simtime": "2026-12-18T10:00:00-03:00",
+  "seq": 7001,
+  "provenance": "real",
+  "visibility": "observer",
+  "data": {
+    "ticket_id": "pedido-004",
+    "pull_request": 21,
+    "head": "7c6b8ac0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6",
+    "verdict": "devolver",
+    "grave": 1,
+    "findings": 2,
+    "comment": "1. **grave** · apps/ui/src/ficha.ts:42 · a aba some para o proprietário.",
+    "model": "openai/gpt-6.2-astra"
+  },
+  "actor": "codehost/publicador"
+}

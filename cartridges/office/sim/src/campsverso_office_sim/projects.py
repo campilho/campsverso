@@ -31,14 +31,22 @@ from campsverso_office_sim.actions import (
     ACCEPTED,
     ARCHIVED,
     DELIVERED,
+    GATES_CLEARED,
+    PLAN_FUNCTION,
     PLANNING,
+    PR_OPEN,
     PROJECT_ARCHIVED,
     PROJECT_WORKING,
     PROMOTED,
     RUNNING,
+    SESSION_CLEARED,
+    TODO,
     OfficeAction,
+    accept,
+    approve_delivery,
     archive,
     at_board,
+    manager,
     spawn_ticket,
     text,
     the_board,
@@ -48,7 +56,6 @@ from campsverso_office_sim.actions import (
 from campsverso_office_sim.config import NAMESPACE, PLAN_ITEM, PROJECT, section, words
 
 PLAN = "campsverso.cmd.office.project.plan.v1"
-PLAN_FUNCTION = "planejar"
 SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
 
@@ -197,6 +204,62 @@ class OpenProject(OfficeAction):
         )
 
 
+def count(entity: EntityView, key: str) -> int:
+    """Um número do pedido ou do projeto; sem ele, zero."""
+    value = entity.attributes.get(key)
+    return int(value) if isinstance(value, int) and not isinstance(value, bool) else 0
+
+
+def _settled_plan(view: WorldView, found: EntityView) -> bool:
+    """O pedido do plano que o proprietário já aprovou: refazê-lo não teria quem aprovasse."""
+    if found.attributes.get("funcao") != PLAN_FUNCTION:
+        return False
+    owner = project(view, found.attributes.get("projeto"))
+    return not isinstance(owner, Rejection) and owner.attributes.get("estado") != PLANNING
+
+
+def send_back(view: WorldView, found: EntityView, why: str, comment: str, ops: WorldOps) -> None:
+    """Devolve a entrega ao dev que a fez, sem o gerente; no máximo de voltas, fica com ele."""
+    number, returns = count(found, "numero"), count(found, "voltas")
+    most = int(section(view, "project")["auto_returns_max"])
+    if returns >= most or _settled_plan(view, found):
+        ops.set_attributes(found.entity_id, visible={"escalado": why, "comentario": comment})
+        ops.emit(
+            "campsverso.office.ticket.escalated.v1",
+            {
+                "ticket_id": found.entity_id,
+                "number": number,
+                "returns": returns,
+                "why": why,
+                "comment": comment,
+            },
+        )
+        return
+    ops.set_attributes(
+        found.entity_id,
+        visible={
+            **SESSION_CLEARED,
+            **GATES_CLEARED,
+            "estado": TODO,
+            "dono": None,
+            "para": found.attributes.get("dono"),  # quem fez refaz, no mesmo ramo
+            "trabalho": 0,
+            "comentario": comment,
+            "voltas": returns + 1,
+        },
+    )
+    ops.emit(
+        "campsverso.office.ticket.returned.v2",
+        {
+            "ticket_id": found.entity_id,
+            "number": number,
+            "by": manager(view),
+            "comment": comment,
+            "via": why,
+        },
+    )
+
+
 def plan_problem(view: WorldView, found: EntityView, plan: Mapping[str, Any]) -> str | None:
     """O que o kernel recusa num plano que o schema aceitou: o projeto errado, a função que
     ninguém tem, o item repetido e a dependência que não vem antes."""
@@ -223,7 +286,8 @@ def plan_problem(view: WorldView, found: EntityView, plan: Mapping[str, Any]) ->
 @dataclass(frozen=True)
 class ProposePlan:
     """`cmd.office.project.plan.v1`: o publicador leu o `plano.yaml` da entrega do pedido do plano.
-    O plano fica no projeto, à espera da aprovação; um plano novo substitui o que esperava."""
+    O plano fica no projeto, à espera da aprovação; um plano novo substitui o que esperava. O plano
+    que não confere volta a quem planeja, com o motivo."""
 
     type: str = PLAN
 
@@ -244,8 +308,9 @@ class ProposePlan:
             return Rejection("wrong_state", f"o projeto está {owner.attributes.get('estado')}")
         plan = cast(Mapping[str, Any], ctx.data["plan"])
         problem = plan_problem(ctx.view, owner, plan)
-        if problem is not None:
-            return Rejection("bad_plan", problem)
+        if problem is not None:  # volta a quem planeja, com o motivo
+            send_back(ctx.view, found, "plano", f"O plano não confere: {problem}.", ops)
+            return None
         board = the_board(ctx.view)
         if isinstance(board, Rejection):
             return board
@@ -292,7 +357,8 @@ class ProposePlan:
 def approve(view: WorldView, ops: WorldOps, found: EntityView, by: str, via: str) -> None:
     """Aprova o plano do projeto: os pedidos nascem na ordem dele, com as dependências trocadas
     pelos números, e o projeto passa a "em andamento". O pedido do plano é aceito aqui, a não ser
-    que tenha o PR aberto: aí o aceite vem com a mesclagem dele no ramo do projeto."""
+    que tenha o PR aberto: aí a aprovação é a quarta trava dele, e ele vira "aceito" quando o
+    publicador o mescla no ramo do projeto."""
     board = the_board(view)
     assert not isinstance(board, Rejection)
     numbers: dict[str, int] = {}
@@ -322,20 +388,11 @@ def approve(view: WorldView, ops: WorldOps, found: EntityView, by: str, via: str
     ops.set_attributes(found.entity_id, visible={"estado": RUNNING, "pedidos": pedidos})
     plan_number = found.attributes["pedido_plano"]
     plan_ticket = next((t for t in tickets(view) if t.attributes["numero"] == plan_number), None)
-    if (
-        plan_ticket is not None
-        and plan_ticket.attributes.get("estado") == DELIVERED
-        and plan_ticket.attributes.get("pr_estado") != "aberto"
-    ):
-        ops.set_attributes(plan_ticket.entity_id, visible={"estado": ACCEPTED})
-        ops.emit(
-            "campsverso.office.ticket.accepted.v1",
-            {
-                "ticket_id": plan_ticket.entity_id,
-                "number": int(cast(int, plan_ticket.attributes["numero"])),
-                "by": by,
-            },
-        )
+    if plan_ticket is not None and plan_ticket.attributes.get("estado") == DELIVERED:
+        if plan_ticket.attributes.get("pr_estado") == PR_OPEN:  # o aceite, preso ao topo do ramo
+            approve_delivery(plan_ticket, by, ops)
+        else:
+            accept(plan_ticket, by, ops)
     ops.emit(
         "campsverso.office.project.planned.v1",
         {"project_id": found.entity_id, "by": by, "via": via, "numbers": created},

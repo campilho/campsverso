@@ -4,7 +4,7 @@ import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 import { describe, expect, it } from "vitest";
 
 import { deliveryUrl, diffLines, summaryOf, summaryRef } from "./panels/delivery.ts";
-import { isOffice, parkedLine, pullRequestLine, summonLine, summonsOf, ticketsOf } from "./panels/office.ts";
+import { acceptable, gatesLine, isOffice, parkedLine, pullRequestLine, summonLine, summonsOf, ticketsOf, type TicketView } from "./panels/office.ts";
 import { BALLOON_CHARS, Balloons, balloonMs, balloonText } from "./speech.ts";
 import { clockText, realTime } from "./simclock.ts";
 
@@ -91,6 +91,31 @@ describe("o quadro dos pedidos", () => {
     expect(pullRequestLine({ number: 7, url, state: "aberto", ci: "success" })).toBe("PR #7 · aberto · CI verde");
     expect(pullRequestLine({ number: 7, url, state: "aberto", ci: "pending" })).toBe("PR #7 · aberto · CI rodando");
     expect(pullRequestLine({ number: 7, url, state: "mesclado", ci: "success" })).toBe("PR #7 · mesclado");
+  });
+
+  it("deixa aceitar a entrega de um projeto com o PR aberto, e diz o que falta para entrar no ramo (o M35)", () => {
+    const head = "a".repeat(40);
+    const pr = { pr: 7, pr_url: "https://github.com/campilho/campsverso/pull/7", pr_estado: "aberto", pr_ci: "success", pr_topo: head };
+    const read = (more: Record<string, unknown>): TicketView => {
+      const entities = { "pedido-002": { kind: "ticket", attributes: { numero: 2, estado: "entregue", funcao: "programar", ...pr, ...more } } };
+      const found = ticketsOf(state({ entities }))[0];
+      if (found === undefined) {
+        throw new Error("sem o pedido");
+      }
+      return found;
+    };
+    const line = (ticket: TicketView): string => (ticket.gates === undefined || ticket.pr === undefined ? "" : gatesLine(ticket.gates, ticket.pr));
+    expect(acceptable(read({}))).toBe(false); // o pedido solto se aceita mesclando no GitHub
+    const fresh = read({ projeto: "projeto-x", revisao_topo: "b".repeat(40), revisao_graves: 1 });
+    expect(acceptable(fresh)).toBe(true); // o veredito de outro commit não conta
+    expect(line(fresh)).toBe("Para entrar no ramo do projeto, falta o revisor e o aceite.");
+    const done = read({ projeto: "projeto-x", revisao_topo: head, revisao_graves: 0, aceite_topo: head });
+    expect(acceptable(done)).toBe(false);
+    expect(line(done)).toBe("As quatro travas passaram: entra no ramo do projeto em instantes.");
+    const barred = read({ projeto: "projeto-x", revisao_topo: head, revisao_graves: 1, escalado: "revisor" });
+    expect(acceptable(barred)).toBe(false);
+    expect(line(barred)).toContain("devolva com o que falta");
+    expect(line(read({ projeto: "projeto-x", funcao: "planejar" }))).toBe("O plano se aprova na janela do projeto.");
   });
 
   it("lê o pedido travado, a pausa pedida e o próximo passo da nota (o M32)", () => {

@@ -129,6 +129,63 @@ export interface TicketView {
   readonly project: string | undefined;
   readonly function: string | undefined;
   readonly depends: readonly number[];
+  /** As travas da integração de um pedido de projeto com o PR aberto (o M35). */
+  readonly gates?: GatesView | undefined;
+}
+
+/** O veredito do revisor e o aceite, presos ao commit de agora; e quem espera o gerente. */
+export interface GatesView {
+  readonly reviewed: boolean;
+  readonly grave: number;
+  readonly accepted: boolean;
+  /** A entrega já voltou sozinha o máximo de vezes: o gerente decide. */
+  readonly escalated: boolean;
+  /** O pedido do plano: aprova-se na janela do projeto. */
+  readonly plan: boolean;
+}
+
+function gatesOf(a: Readonly<Record<string, unknown>>): GatesView | undefined {
+  if (typeof a.projeto !== "string" || a.pr_estado !== "aberto" || a.estado !== "entregue") {
+    return undefined;
+  }
+  const head = text(a.pr_topo);
+  const reviewed = head !== "" && a.revisao_topo === head;
+  return {
+    reviewed,
+    grave: reviewed ? Number(a.revisao_graves ?? 0) : 0,
+    accepted: head !== "" && a.aceite_topo === head,
+    escalated: typeof a.escalado === "string",
+    plan: a.funcao === "planejar",
+  };
+}
+
+/** O que falta para a entrega entrar no ramo do projeto: "Falta o revisor e o aceite." */
+export function gatesLine(gates: GatesView, pr: PullRequestView): string {
+  if (gates.plan) {
+    return gates.accepted ? "O plano foi aprovado: entra no ramo do projeto com o CI verde." : "O plano se aprova na janela do projeto.";
+  }
+  if (gates.escalated || gates.grave > 0) {
+    return "O revisor ou o ramo barrou a entrega, e ela já voltou demais: devolva com o que falta, ou arquive.";
+  }
+  const missing = [
+    ...(pr.ci === "success" ? [] : ["o CI verde"]),
+    ...(gates.reviewed ? [] : ["o revisor"]),
+    ...(gates.accepted ? [] : ["o aceite"]),
+  ];
+  if (missing.length === 0) {
+    return "As quatro travas passaram: entra no ramo do projeto em instantes.";
+  }
+  const last = missing.pop() ?? "";
+  return `Para entrar no ramo do projeto, falta ${missing.length === 0 ? last : `${missing.join(", ")} e ${last}`}.`;
+}
+
+/** Se o gerente pode aceitar no quadro: com o PR aberto, só a entrega de um projeto (o M35). */
+export function acceptable(ticket: TicketView): boolean {
+  if (ticket.pr?.state !== "aberto") {
+    return true;
+  }
+  const gates = ticket.gates;
+  return gates !== undefined && !gates.plan && !gates.accepted && !gates.escalated && gates.grave === 0;
 }
 
 /** Por que o pedido estacionou: a saída do dev, o máximo do pedido ou a pausa do gerente. */
@@ -254,6 +311,7 @@ export function ticketsOf(state: ObserverState): TicketView[] {
       project: typeof a.projeto === "string" && a.projeto !== "" ? a.projeto : undefined,
       function: typeof a.funcao === "string" && a.funcao !== "" ? a.funcao : undefined,
       depends: typeof a.depende === "string" ? a.depende.split(/\s+/).filter((n) => n !== "").map(Number) : [],
+      gates: gatesOf(a),
     });
   }
   return found.sort((a, b) => a.number - b.number);
@@ -464,9 +522,10 @@ export class OfficePanel {
         el(
           "div",
           { className: "row" },
-          // Com o PR aberto, aceitar é mesclar no GitHub (ADR-0083): o quadro não aceita.
-          pr?.state === "aberto"
-            ? el("span", { className: "hint" }, `Aceite mesclando o PR #${String(pr.number)}`)
+          // Com o PR aberto, aceitar é mesclar no GitHub (ADR-0083): o quadro não aceita. O pedido
+          // de um projeto se aceita aqui, e o publicador o mescla no ramo do projeto (o M35).
+          pr?.state === "aberto" && !acceptable(ticket)
+            ? el("span", { className: "hint" }, ticket.gates === undefined ? `Aceite mesclando o PR #${String(pr.number)}` : gatesLine(ticket.gates, pr))
             : button("Aceitar", () => { this.actions.accept(ticket.id); }),
           comment,
           button("Devolver", () => {

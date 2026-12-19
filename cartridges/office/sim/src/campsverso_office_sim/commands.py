@@ -9,7 +9,9 @@ o topo, o CI e o estado (`pr_estado`: aberto, mesclado ou fechado).
 - **Aberto:** a entrega virou um PR. Só um pedido entregue, sem outro PR aberto.
 - **Mudou:** um commit novo no ramo (o dev refez o pedido devolvido) ou o resultado do CI.
 - **Mesclado:** o aceite. O pedido vai para "aceito", e sai também o `ticket.accepted`, como se o
-  gerente aceitasse no quadro: quem mescla é o humano, que é o gerente lá dentro. Num "Para todos",
+  gerente aceitasse no quadro: quem mescla é o humano, que é o gerente lá dentro. Num pedido de
+  projeto (o M35), quem mescla é o publicador, no ramo do projeto, e o aceite é de quem deu a
+  quarta trava (`integration.py`). Num "Para todos",
   os irmãos que não foram aceitos são arquivados, com o PR deles fechado (o plano do M32, §7).
 - **Fechado sem mesclar:** o pedido volta a "a fazer", e sai também o `ticket.returned`. Num "Para
   todos", o pedido é arquivado, e não volta ao dev: em 12/dez, o #15 fechado devolveu o pedido da
@@ -30,6 +32,8 @@ from campsverso_cartridge_api import (
 from campsverso_office_sim.actions import (
     ACCEPTED,
     ARCHIVED,
+    GATES_CLEARED,
+    PR_OPEN,
     TODO,
     archive,
     manager,
@@ -37,10 +41,11 @@ from campsverso_office_sim.actions import (
     ticket,
 )
 from campsverso_office_sim.hands import PhoneAnswer, PhoneNote
+from campsverso_office_sim.integration import INTEGRATION_COMMANDS, integrated
 from campsverso_office_sim.visits import VisitClose, VisitOpen
 
 REPORT = "campsverso.cmd.office.pull_request.report.v1"
-OPEN, MERGED, CLOSED = "aberto", "mesclado", "fechado"
+OPEN, MERGED, CLOSED = PR_OPEN, "mesclado", "fechado"
 PR = "campsverso.office.ticket.pr_"
 
 
@@ -71,7 +76,7 @@ class PullRequestReport:
         if state == "updated":
             return self._updated(found, pr, data, ops)
         if state == "merged":
-            return self._merged(ctx.view, found, pr, ops)
+            return self._merged(ctx.view, found, pr, data.get("merge_commit"), ops)
         return self._closed(ctx.view, found, pr, ops)
 
     def _opened(
@@ -122,6 +127,8 @@ class PullRequestReport:
         }
         if data.get("head"):
             changes["pr_topo"] = event["head"] = str(data["head"])
+            if found.attributes.get("projeto") is not None:  # o veredito e o aceite eram do velho
+                changes.update(GATES_CLEARED)
         if data.get("ci"):
             changes["pr_ci"] = event["ci"] = str(data["ci"])
         if not changes:
@@ -130,15 +137,21 @@ class PullRequestReport:
         ops.emit(f"{PR}updated.v1", event)
         return None
 
-    def _merged(self, view: WorldView, found: EntityView, pr: int, ops: WorldOps) -> None:
+    def _merged(
+        self, view: WorldView, found: EntityView, pr: int, commit: object, ops: WorldOps
+    ) -> None:
         number = _number(found)
         ops.set_attributes(found.entity_id, visible={"estado": ACCEPTED, "pr_estado": MERGED})
         event = {"ticket_id": found.entity_id, "number": number, "pull_request": pr}
         ops.emit(f"{PR}merged.v1", event)
+        # Num pedido de projeto (o M35), quem aceitou foi quem deu a quarta trava.
+        by = str(found.attributes.get("aceite_por") or manager(view))
         ops.emit(
             "campsverso.office.ticket.accepted.v1",
-            {"ticket_id": found.entity_id, "number": number, "by": manager(view)},
+            {"ticket_id": found.entity_id, "number": number, "by": by},
         )
+        if found.attributes.get("projeto") is not None:
+            integrated(view, found, pr, None if commit is None else str(commit), ops)
         comment = f"O pedido irmão {number} foi mesclado (PR #{pr})."
         for other in siblings(view, found):
             if other.attributes.get("estado") not in (ACCEPTED, ARCHIVED):
@@ -175,4 +188,11 @@ class PullRequestReport:
         )
 
 
-COMMANDS = (PullRequestReport(), PhoneAnswer(), PhoneNote(), VisitOpen(), VisitClose())
+COMMANDS = (
+    PullRequestReport(),
+    *INTEGRATION_COMMANDS,  # a integração no ramo do projeto (o M35)
+    PhoneAnswer(),
+    PhoneNote(),
+    VisitOpen(),
+    VisitClose(),
+)

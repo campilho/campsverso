@@ -8,8 +8,17 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
 
 - **O plano de um projeto,** `campsverso.data.plano.v1` (`data/plano.v1`): os pedidos em ordem, cada um com o nome no plano, o título, a descrição, o aceite, o tamanho, a função de quem pega, as dependências (só os itens anteriores) e os caminhos da segunda classe da constituição que ele pode tocar (`clearance`). Quem planeja entrega o arquivo em `docs/projetos/<projeto>/plano.yaml`.
 - **Os eventos novos do projeto,** do kernel: `campsverso.office.project.opened.v1` (o requisito, o teto em dólares, se anda fora do expediente e o número do pedido do plano), `campsverso.office.project.plan_proposed.v1` (o plano chegou e espera a aprovação), `campsverso.office.project.planned.v1` (aprovado pela tela ou pelo telefone, com os números dos pedidos que nasceram) e `campsverso.office.project.archived.v1`.
-- **O comando novo `campsverso.cmd.office.project.plan.v1`,** do publicador: o plano lido da entrega do pedido do plano. A recusa (o plano com a dependência para a frente, a função que ninguém da equipe tem, o pedido que não é o plano ou não foi entregue) sai no `world.command.rejected.v1`, com os motivos novos `not_plan` e `bad_plan`.
+- **O comando novo `campsverso.cmd.office.project.plan.v1`,** do publicador: o plano lido da entrega do pedido do plano. O plano que não confere (a dependência para a frente, a função que ninguém da equipe tem) volta a quem planeja, com o motivo (`via: plano`). A recusa do comando (o pedido que não é o plano ou não foi entregue) sai no `world.command.rejected.v1`, com o motivo novo `not_plan`.
 - O `office.ticket.created.v1` ganha quatro campos opcionais: `project`, `function`, `depends` (os números) e `clearance`. O pedido solto continua igual.
+- **A integração no ramo do projeto:** quatro comandos novos e oito eventos.
+  - `campsverso.cmd.office.pull_request.review.v1`, do publicador: o veredito do revisor, preso ao commit que ele leu, com o número de achados graves. O kernel publica `campsverso.office.ticket.pr_reviewed.v1`; um achado grave devolve a entrega ao dev sozinho.
+  - `campsverso.cmd.office.delivery.send_back.v1`, do publicador: a entrega que não integra (`why`: `conflito`, `constituicao` ou `plano`).
+  - `campsverso.office.ticket.approved.v1`: o aceite de um pedido de projeto com o PR aberto, preso ao topo do ramo. `campsverso.office.ticket.escalated.v1`: a entrega já voltou sozinha o máximo de vezes, e espera o gerente.
+  - `campsverso.office.project.integrated.v1`: a entrega entrou no ramo do projeto, com a ponta nova.
+  - `campsverso.cmd.office.project.homologate.v1`, do operador, e `campsverso.office.project.homologated.v1`: a ponta do ramo passou na homologação; `complete` diz se todos os pedidos estão aceitos.
+  - `campsverso.cmd.office.project.report.v1`, do publicador, com `campsverso.office.project.pr_opened.v1`, `pr_closed.v1` e `promoted.v1`: o PR final, do ramo do projeto para o `main`, que só o proprietário mescla.
+- O `office.ticket.returned.v2` ganha `via`, opcional: por onde a entrega voltou sozinha (`revisor`, `conflito`, `constituicao` ou `plano`). O `cmd.office.pull_request.report.v1` ganha `merge_commit`, opcional: a ponta nova do ramo do projeto.
+- O `action.rejected.v1` ganha os motivos `pr_pending`, `plan_ticket`, `grave_finding` e `already_accepted`, do aceite de um pedido de projeto.
 - O `action.rejected.v1` ganha o motivo `not_ready` (o pedido de outra função, o que espera outro ser aceito, o de um projeto parado) e o `no_plan` (aprovar antes de o plano chegar); o campo já era um token.
 
 ### A ficha (ADR-0105)

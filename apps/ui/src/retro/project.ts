@@ -8,7 +8,7 @@
 import type { ObserverState } from "@campsverso/contracts";
 
 import { el } from "../dom.ts";
-import { ticketsOf, type TicketView } from "../panels/office.ts";
+import { PR_URL, ticketsOf, type TicketView } from "../panels/office.ts";
 import { retroWindow } from "./about.ts";
 import { stateLabel } from "./tickets.ts";
 
@@ -57,6 +57,8 @@ export interface ProjectView {
   readonly branch: string;
   readonly planTicket: number | undefined;
   readonly summary: string | undefined;
+  /** O PR final, do ramo do projeto para o `main`, que só o proprietário mescla. */
+  readonly pr: { readonly number: number; readonly url: string } | undefined;
   readonly items: readonly PlanItemView[];
   readonly tickets: readonly TicketView[];
 }
@@ -118,6 +120,7 @@ export function projectOf(state: ObserverState): ProjectView | undefined {
     branch: text(a.ramo),
     planTicket: typeof a.pedido_plano === "number" ? a.pedido_plano : undefined,
     summary: typeof a.plano_resumo === "string" && a.plano_resumo !== "" ? a.plano_resumo : undefined,
+    pr: typeof a.pr === "number" && a.pr_estado === "aberto" ? { number: a.pr, url: text(a.pr_url) } : undefined,
     items: items.sort((x, y) => x.order - y.order),
     tickets: ticketsOf(state).filter((t) => t.project === id),
   };
@@ -289,6 +292,16 @@ export class ProjectDialog {
     );
     const requirement = el("details", { className: "retro-project-req" }, el("summary", {}, "O requisito"), el("p", {}, project.requirement));
     const parts: HTMLElement[] = [head, facts, requirement];
+    if (project.pr !== undefined) {
+      const line = `PR #${String(project.pr.number)}`;
+      const where = PR_URL.test(project.pr.url) ? el("a", {}, line) : el("span", {}, line);
+      if (where instanceof HTMLAnchorElement) {
+        where.href = project.pr.url;
+        where.target = "_blank";
+        where.rel = "noopener noreferrer";
+      }
+      parts.push(el("p", { className: "retro-project-note" }, "O projeto está pronto: para promover, mescle o ", where, " no GitHub."));
+    }
     if (project.state === "planejando") {
       parts.push(...this.plan(project, may));
     } else {
