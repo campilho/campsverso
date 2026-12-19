@@ -361,3 +361,21 @@ Dois rascunhos de cartuchos futuros, cada um em três variações. Cada variaç�
 - **A recepção:** nova no mapa. Tem o painel com o logo, o nome e a placa da versão do cartucho e do Campsverso.
 - **A tela do jogador:** o quadro dos pedidos dá lugar a um painel especializado em cada variação.
 - **A arte nova:** 15 folhas e 9 blocos do editor de mapas, em [cartuchos-novos/](cartuchos-novos/), com os seis mapas e o motor ([escritorio-arte-cartuchos.html](cartuchos-novos/escritorio-arte-cartuchos.html)). As 96 folhas de antes não mudaram nenhum pixel.
+
+## O projeto: o plano, as listas e a reunião (19/12)
+
+O pedido de 19/12: como se vê, se abre, se acompanha e se ajusta um projeto, a tarefa grande que o M35 trouxe ao escritório, e como a sala de reuniões entra nisso. É um rascunho de desenho, feito enquanto o M35 anda; o briefing é [briefing-projeto.md](briefing-projeto.md).
+- **A página 19 (22 quadros):** os prints estão em [projeto/](projeto/).
+- **A ideia:** o mesmo desenho de lista em três tamanhos, com as marcas da lista de tarefas do Claude Code.
+  - o plano do projeto: as tarefas, em fases;
+  - a lista de cada dev: os passos da tarefa de agora, com o tempo correndo;
+  - o plano do dia, que sai da reunião do dia.
+- **Abrir:** o requisito, a equipe e os limites (o teto, o prazo, a autonomia e as reuniões), e depois o plano para aprovar.
+- **Acompanhar:** o chip no alto, o painel "Projeto" no lugar do quadro, o placar na parede, a janela do dev e a janela do projeto (visão geral, linha do tempo, tempo e custo).
+- **Ajustar:** a tarefa que travou e as quatro travas, a mudança no plano com o efeito, e os avisos na tela e no telefone.
+- **A sala de reuniões:** cinco reuniões (a abertura, a do dia, a de rota, a de entrega, a de fecho) com pauta, rodadas e fim.
+  - A janela da reunião é por onde o dono, no gerente, fala com todos, vê o plano e decide.
+  - A ata é o que muda o mundo: os fatos, o plano, uma ficha do FOS 9000 e o resumo no telefone.
+- **Para todo cartucho:** o mesmo painel no Research Studio e no CampsCast; as funções, as travas e as palavras da entrega são dados do cartucho.
+- **A arte nova:** 6 folhas e 8 cenas, em [projeto/arte/](projeto/arte/), no motor em [projeto/arte/escritorio-arte-projeto.html](projeto/arte/escritorio-arte-projeto.html). As 111 folhas de antes não mudaram nenhum pixel.
+- **O que pede do mundo:** a lista de passos de um dev, a fase e o tamanho da tarefa, o prazo, a previsão, o plano do dia e a reunião (o M37). Está no briefing, com seis perguntas em aberto.
