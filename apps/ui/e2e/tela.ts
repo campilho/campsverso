@@ -1,5 +1,5 @@
 /** O que os testes no navegador têm em comum: onde ficam as telas salvas e o centro de um tile. */
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 export const SHOTS = "test-results/telas";
 
@@ -25,3 +25,20 @@ export async function tile(page: Page, x: number, y: number): Promise<{ x: numbe
   };
 }
 
+/** Solta o relógio do mundo que nasceu parado, para o dia começar junto com o teste e não com o
+ * servidor. Numa repetição do teste, o relógio já anda, e não há o que soltar. */
+export async function startClock(page: Page): Promise<void> {
+  const resume = page.getByRole("button", { name: "Retomar (P)" });
+  const pause = page.getByRole("button", { name: "Pausar (P)" });
+  await expect(resume.or(pause)).toBeEnabled({ timeout: 45_000 });
+  // Na primeira vez que o humano assume o gerente, a janela dos comandos abre por cima dos botões.
+  await expect(page.getByRole("button", { name: "Soltar o gerente" })).toBeEnabled({ timeout: 45_000 });
+  const understood = page.getByRole("button", { name: "Entendi" });
+  if (await understood.isVisible()) {
+    await understood.click();
+  }
+  if (await resume.isVisible()) {
+    await resume.click();
+  }
+  await expect(pause).toBeVisible();
+}

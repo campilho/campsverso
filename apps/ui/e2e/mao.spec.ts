@@ -3,11 +3,12 @@
  * do mundo, e o Kenji ia embora no meio da pergunta (o CI de 19/dez). */
 import { expect, test } from "@playwright/test";
 
-import { SHOTS } from "./tela.ts";
+import { SHOTS, startClock } from "./tela.ts";
 
 test("a mão levantada: a mãozinha sobre o dev, a fila na conversa e a resposta pelo botão (o M29)", async ({ page }) => {
   test.setTimeout(240_000);
   await page.goto("/?assumir=1");
+  await startClock(page);
   await expect(page.getByRole("button", { name: "Soltar o gerente" })).toBeEnabled({ timeout: 45_000 });
   const understood = page.getByRole("button", { name: "Entendi" });
   if (await understood.isVisible()) {

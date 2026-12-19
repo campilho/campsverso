@@ -3,13 +3,14 @@
  * um café na copa; e o robô da bancada trabalha antes da entrega. */
 import { expect, test } from "@playwright/test";
 
-import { SHOTS, tile } from "./tela.ts";
+import { SHOTS, startClock, tile } from "./tela.ts";
 
 test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a entrega", async ({ page }) => {
   // O tamanho saiu da tela (ADR-0093, decisão 11): o pedido é "M", e o dev-script trabalha 60
   // minutos do mundo, uns 50 s a 72×. Mais os até 120 s do testador.
   test.setTimeout(300_000);
   await page.goto("/?assumir=1");
+  await startClock(page);
   const hud = page.locator(".hud");
   await expect(hud).toContainText("human/camps-browser", { timeout: 45_000 }); // o gerente é do humano
   const understood = page.getByRole("button", { name: "Entendi" });

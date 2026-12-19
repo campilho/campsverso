@@ -9,6 +9,8 @@
  * - `escritorio` e `pessoas`: o demo do escritório, o segundo com o login e as pessoas de teste.
  * - `mao`: a mão levantada, num demo só dela, que começa de manhã. O mundo corre a 72×, e no fim da
  *   fila dos testes do escritório uma máquina lenta chegava às 18:00 do mundo, sem os devs.
+ * O `escritorio` e o `mao` nascem com o relógio parado, às 08:59, e o teste o solta ao abrir a tela
+ * (`startClock`): senão o dia corria enquanto o teste esperava a vez, e a entrega caía no almoço.
  * Com `CAMPSVERSO_E2E_SO=escritorio`, sobem só os servidores do escritório (`escritorio` e `mao`): a
  * homologação do M35 roda assim, num contêiner.
  * No CI usa o Chromium que o Playwright baixa; na máquina local, o Chrome já instalado.
@@ -59,8 +61,8 @@ const projects = [
     port: ARENA,
     command: `uv run --locked python -m campsverso_testkit.assistir --out data/sandbox/e2e-arena-${stamp} --port ${String(ARENA)}`,
   },
-  { name: "escritorio", spec: /escritorio\.spec\.ts/, port: OFFICE, command: sandbox("office-campsverso-demo", OFFICE) },
-  { name: "mao", group: "escritorio", spec: /mao\.spec\.ts/, port: HAND, command: sandbox("office-campsverso-demo", HAND) },
+  { name: "escritorio", spec: /escritorio\.spec\.ts/, port: OFFICE, command: sandbox("office-campsverso-demo", OFFICE, true) },
+  { name: "mao", group: "escritorio", spec: /mao\.spec\.ts/, port: HAND, command: sandbox("office-campsverso-demo", HAND, true) },
   { name: "pessoas", spec: /pessoas\.spec\.ts/, port: PEOPLE, command: sandbox("office-campsverso-demo", PEOPLE, false, true) },
   { name: "gabarito", spec: /gabarito\.spec\.ts/, port: GABARITO, command: sandbox("office-campsverso-demo", GABARITO, false, true) },
 ].filter(({ name, group }) => (only === undefined ? name !== "gabarito" : (group ?? name) === only));
