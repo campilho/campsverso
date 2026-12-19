@@ -58,4 +58,18 @@ Feitas numa noite, sem o usuário, que pediu as partes que não dependiam dele. 
 9. **O teto do projeto e o de um pedido nunca pausam o mundo.** O do dia e o total continuam valendo por cima.
 10. **O custo do revisor entra na conta.** Até aqui ele não era somado em teto nenhum. Agora o publicador mede a chamada, e ela conta no dia, no total, no pedido e no projeto, carimbada com o último instante do mundo que ele viu.
 
+## Adendo de 19/dez, à tarde: a parte 4 e a rodada de ajustes
+
+O usuário autorizou a parte 4, com até US$ 5 para a prova do Fable 5.2. As escolhas que o plano não tinha:
+
+1. **O Fable 5.2 fica com o andar da decisão.** Ele acertou os oito casos, duas vezes (`docs/arena/m35-a-decisao-do-gerente.md`). As duas rodadas custaram US$ 0,80, e uma decisão sai de US$ 0,03 a US$ 0,09. O Opus 5.5 não foi preciso.
+2. **Uma falha nunca aceita.** O modelo que falha, recusa ou escolhe uma ferramenta que não serve vira uma pergunta ao proprietário, escrita sem modelo.
+3. **A mente do gerente só decide pedidos de projeto,** e só a entrega que o revisor já leu naquele commit. O pedido solto, o plano e o escopo continuam do proprietário, e o kernel recusa o resto pela ficha.
+4. **A pergunta ao proprietário é uma mão levantada pelo gerente** (`ask_owner`), com os botões escolhidos pelo kernel: aprovar o plano, aceitar a entrega, dar a outro dev ou arquivar, e sempre o "Vejo na tela". Ela não vence, e só uma pessoa a responde. Uma resposta escrita volta ao dev com a pergunta junto.
+5. **O pedido travado pode ser dividido** em dois ou três, em fila, com a mesma alçada (`split_ticket`). O plano não cresce.
+6. **O teto sobe pelo telefone** com `/teto <dólares>`, só para o projeto aberto e até US$ 100 por ali; acima disso, na tela do operador. Isso fecha o item 8 do adendo anterior.
+7. **O convocar é uma regra do kernel, sem modelo,** com o `summon` à distância, e se cala com o humano no gerente.
+8. **O projeto tem rodadas de ajuste** (`adjust_project`), a pedido do usuário. O proprietário testa, escreve o que quer mudar na janela do projeto, e nasce outro pedido de plano. O `plano.yaml` da rodada traz só os pedidos dela. O ramo, o teto e o PR final são os mesmos. Só o proprietário pede, e uma rodada de cada vez.
+9. **Promover no meio de uma rodada** arquiva os pedidos que não entraram.
+
 **Falta conferir no primeiro projeto real:** a permissão do App para mesclar. A página do GitHub não diz qual é, e o testkit usa um GitHub falso.

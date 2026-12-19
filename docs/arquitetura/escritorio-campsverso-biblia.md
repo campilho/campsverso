@@ -113,7 +113,7 @@ Uma entidade `ticket` guardada no quadro, com os atributos:
 
 ### O projeto (o M35, ADR-0106)
 
-Um requisito de uma página que vira vários pedidos. É uma entidade `project` no quadro (`projeto-<nome>`), uma por vez, que só o proprietário abre, aprova e arquiva.
+Um requisito de uma página que vira vários pedidos. É uma entidade `project` no quadro (`projeto-<nome>`), uma por vez, que só o proprietário abre, aprova, ajusta e arquiva.
 
 | Estado | O que acontece |
 |---|---|
@@ -126,7 +126,9 @@ Um requisito de uma página que vira vários pedidos. É uma entidade `project` 
 
 - **O pedido de um projeto** tem a mais o `projeto`, a `funcao` de quem o pega, o `depende` (os números que precisam estar aceitos antes) e a `alcada` (os caminhos da segunda classe da constituição que o plano deu).
 - **A entrega entra no ramo `projeto/<nome>` sozinha, com quatro travas:** o CI verde, a constituição, o revisor sem achado grave e o aceite no quadro. O achado grave e o conflito devolvem a entrega ao mesmo dev, até duas vezes; depois, ela espera o gerente.
-- **O teto** (`teto`, em dólares) é escolhido na abertura. A guarda soma os pedidos do projeto, com o revisor; avisa aos 80% e, aos 100%, o dev estaciona o pedido e o projeto pausa. Para seguir, o operador sobe o teto e o gerente solta o pedido estacionado. O resto do escritório não para.
+- **Quem decide o aceite:** a mente do gerente, com um modelo mais forte só para isso (o Fable 5.2), lê o aceite, o diff e o revisor, e aceita, devolve, dá a outro dev ou divide o pedido travado. Ela leva ao telefone o plano pronto e o que é escolha do proprietário, e uma falha dela vira pergunta, nunca um aceite. O proprietário pode decidir antes, no quadro.
+- **A rodada de ajustes:** com o projeto em andamento ou homologado, o proprietário testa e escreve o que quer mudar ("Pedir ajustes", na janela). O projeto volta a `planejando`, com um pedido de plano novo, e o caminho se repete no mesmo ramo, no mesmo teto e no mesmo PR final.
+- **O teto** (`teto`, em dólares) é escolhido na abertura. A guarda soma os pedidos do projeto, com o revisor; avisa aos 80% e, aos 100%, o dev estaciona o pedido e o projeto pausa. Para seguir, o proprietário sobe o teto (o `/teto 40` no telefone, até US$ 100, ou a tela do operador), e o gerente solta o pedido estacionado. O resto do escritório não para.
 - **O `main` é só do humano:** o escritório abre o PR final, e o proprietário o mescla.
 
 ## 6. As ações
@@ -144,6 +146,9 @@ Um requisito de uma página que vira vários pedidos. É uma entidade `project` 
 | `raise_hand` | dev | qualquer lugar | 3 s | levanta a mão no pedido que está fazendo: a pergunta, até quatro opções curtas e o que fará se ninguém responder; até a resposta, não trabalha nem entrega (ADR-0098) |
 | `answer_hand` | gerente | qualquer lugar | 3 s | responde uma mão pela fila do painel: uma opção, um texto ou os dois; o fato e a mão (`controlador`) dizem quem respondeu, o humano ou a mente do gerente |
 | `phone_hand` | gerente | qualquer lugar | 5 s | leva uma mão aberta ao telefone, uma vez (o `office.hand.phoned.v1`), e a central a manda ao celular; quem liga é o telefonista |
+| `ask_owner` | gerente | qualquer lugar | 3 s | leva um assunto de projeto ao telefone do proprietário (o plano, a entrega ou o pedido travado), com os botões do kernel; uma vez por assunto (ADR-0106) |
+| `split_ticket` | gerente | ao lado do quadro | 20 s | divide em dois ou três, em fila, um pedido de projeto que já voltou sozinho o máximo de vezes |
+| `adjust_project` | gerente (só o proprietário) | ao lado do quadro | 20 s | abre mais uma rodada do projeto, com o que o proprietário quer mudar |
 | `drink` | todos | ao lado do bebedouro | 30 s | uma pausa da rotina, ilustrativa (ADR-0080) |
 | `coffee` | todos | ao lado da máquina de café | 2 min | um café, ilustrativo |
 | `restroom` | todos | ao lado da porta do banheiro, no corredor | 4 min | some atrás da porta, ilustrativo |
@@ -182,7 +187,7 @@ Fora do papel, a ação é recusada (`not_allowed`); longe do lugar, `not_adjace
   - quando um pedido já diz a resposta, ele responde sozinho (`answer_hand`), com o número do pedido e o trecho copiado dele, que a mente confere no título, no que fazer, no aceite e na devolução; a resposta sai com a citação ("Um por dia (o pedido 3 diz: “…”)"), o telefone não toca, e o fato leva o `controller` da mente;
   - no resto, ou se o trecho não confere, ou se o modelo falha, liga (`phone_hand`), e a pergunta vai como o dev a escreveu.
 
-  A resposta que um dev cancela ao falar com o gerente vai de novo, até três vezes. No teto do dia, sem o sinal da guarda ou com o `/parar`, a mente desliga, e o telefonista liga para toda mão. Não fala, não escreve pedido, não aceita, não devolve e não convoca: isso é do usuário.
+  A resposta que um dev cancela ao falar com o gerente vai de novo, até três vezes. No teto do dia, sem o sinal da guarda ou com o `/parar`, a mente desliga, e o telefonista liga para toda mão. Não fala nem escreve pedidos. Fora de um projeto, não aceita nem devolve; dentro dele, decide pelo andar da decisão (a seção do projeto), e convoca só pela regra.
 - **O gerente-script** (só nos testes e no soak):
   - escreve três pedidos por dia, às 09:30, 10:30 e 14:00;
   - cumprimenta o dev;

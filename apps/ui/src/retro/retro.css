@@ -875,7 +875,8 @@ body.retro aside.office h2 {
 
 .retro-project-field .retro-input,
 .retro-project-field input,
-.retro-project-field textarea {
+.retro-project-field textarea,
+.retro-project-adjust {
   font: 14px var(--texto);
   padding: 6px 8px;
   border: 2px solid var(--contorno);
@@ -890,6 +891,7 @@ body.retro aside.office h2 {
 }
 
 .retro-project-adjust {
+  box-sizing: border-box;
   width: 100%;
   min-height: 90px;
   resize: vertical;
