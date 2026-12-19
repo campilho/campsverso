@@ -62,7 +62,7 @@ async def test_a_entrega_vira_um_ramo(
         "tiago",
         LocalWorkshop(repo, tmp_path / "oficina", python_env=False, python=Path(sys.executable)),
         DiskBlobStore(deliveries),
-        lambda diff: review(diff, []),
+        lambda diff, clearance: review(diff, [], clearance),
         publish,
     )
     work: dict[str, Any] = {

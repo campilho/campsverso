@@ -24,7 +24,9 @@ from campsverso_ports import (
     note_of,
 )
 
-type Review = Callable[[str], list[str]]
+# A revisão do patch, com os caminhos da segunda classe que o plano deu ao pedido (o M35); None num
+# pedido solto.
+type Review = Callable[[str, Sequence[str] | None], list[str]]
 type Publish = Callable[[str, Mapping[str, Any]], Awaitable[None]]
 
 STEP = "campsverso.workshop.step.v2"
@@ -75,6 +77,13 @@ def project_branch(ticket: Mapping[str, Any]) -> str | None:
     `projeto/x`. None no pedido solto, que sai da versão que roda."""
     project = cast(Mapping[str, Any], ticket.get("attributes") or {}).get("projeto")
     return f"projeto/{str(project).removeprefix('projeto-')}" if project else None
+
+
+def clearance_of(ticket: Mapping[str, Any]) -> list[str] | None:
+    """Os caminhos da segunda classe da constituição que o plano aprovado deu ao pedido (o M35,
+    ADR-0106). None no pedido solto, que não tem plano."""
+    a = cast(Mapping[str, Any], ticket.get("attributes") or {})
+    return str(a.get("alcada") or "").split() if a.get("projeto") else None
 
 
 class WorkshopSession:
@@ -267,12 +276,16 @@ class WorkshopSession:
         return result
 
     async def finish(
-        self, space: Workspace, proposal: Mapping[str, Any], stamp: str
+        self,
+        space: Workspace,
+        proposal: Mapping[str, Any],
+        stamp: str,
+        clearance: Sequence[str] | None = None,
     ) -> dict[str, Any]:
         """O patch do espaço, revisado: a proposta de entrega com o resumo, ou a fala com o motivo
-        da recusa."""
+        da recusa. `clearance` é a alçada do pedido de um projeto (`clearance_of`)."""
         patch = await space.patch()
-        reasons = self._review(patch.text)
+        reasons = self._review(patch.text, clearance)
         if reasons:
             text = "Não posso entregar este pedido: " + "; ".join(reasons[:3]) + "."
             return {
@@ -331,7 +344,9 @@ class WorkshopSession:
                     break
             if not ready:
                 return dict(proposal)  # a sessão acabou sem pronto: a entrega vai sem patch
-            return await self.finish(space, proposal, stamp)
+            given = cast(Sequence[Any] | None, session.get("clearance"))
+            clearance = None if given is None else [str(c) for c in given]
+            return await self.finish(space, proposal, stamp, clearance)
         except (WorkshopError, OSError) as error:
             # A oficina caiu (o clone, o ambiente Python): o dev diz, como na sessão da mente, e o
             # mundo segue. Antes, o erro derrubava o controlador e, com ele, o sandbox (19/nov).

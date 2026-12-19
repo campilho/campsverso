@@ -45,7 +45,7 @@ const PROJECT: Entities = {
   "plano-001-02": {
     kind: "plan_item",
     display_name: "As abas",
-    attributes: { projeto: "projeto-ficha-na-tela", ordem: 2, chave: "abas", titulo: "As abas", aceite: "As três.", tamanho: "M", funcao: "programar", depende: "rota" },
+    attributes: { projeto: "projeto-ficha-na-tela", ordem: 2, chave: "abas", titulo: "As abas", aceite: "As três.", tamanho: "M", funcao: "programar", depende: "rota", alcada: "contracts/events/office/ package.json" },
   },
   "plano-001-01": {
     kind: "plan_item",
@@ -61,7 +61,16 @@ describe("a janela do projeto", () => {
     expect(project?.stateLabel).toBe("Planejando");
     expect(project?.branch).toBe("projeto/ficha-na-tela");
     expect(project?.items.map((i) => [i.key, i.depends])).toEqual([["rota", []], ["abas", ["rota"]]]);
+    expect(project?.items.map((i) => i.clearance)).toEqual([[], ["contracts/events/office/", "package.json"]]);
     expect(project?.summary).toBe("Dois pedidos.");
+    expect(project?.pr).toBeUndefined();
+  });
+
+  it("mostra o PR final enquanto ele espera a promoção", () => {
+    const ready = structuredClone(PROJECT) as Record<string, { attributes: Record<string, unknown> }>;
+    const url = "https://github.com/campilho/campsverso/pull/30";
+    Object.assign(ready["projeto-ficha-na-tela"]?.attributes ?? {}, { estado: "homologado", pr: 30, pr_url: url, pr_estado: "aberto" });
+    expect(projectOf(state(ready as unknown as Entities))?.pr).toEqual({ number: 30, url });
   });
 
   it("não mostra o projeto arquivado", () => {

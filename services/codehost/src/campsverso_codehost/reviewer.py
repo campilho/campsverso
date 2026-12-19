@@ -90,6 +90,9 @@ class ReviewInput:
     # As mãos do pedido (ADR-0100, decisão 6), já em linhas: o que o dev perguntou e o que o
     # gerente decidiu no caminho. Sem mãos, o pedido ao revisor é o mesmo de antes.
     hands: tuple[str, ...] = ()
+    # A alçada do pedido de um projeto (o M35): os caminhos da segunda classe que o plano aprovado
+    # lhe deu. Sem ela, o pedido ao revisor é o mesmo de antes.
+    clearance: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -179,6 +182,16 @@ def review_request(
     lines += ["# As regras do repositório", "", guide, ""]
     lines += ["# A constituição: os caminhos que o dev nunca muda (prefixos)", ""]
     lines += [f"- `{path}`" for path in constitution]
+    if item.clearance:
+        lines += [
+            "",
+            "# A alçada deste pedido",
+            "",
+            "O plano aprovado pelo proprietário deixa este pedido criar ou mudar estes caminhos, "
+            "mesmo que estejam na lista acima. Mexer neles não é defeito; o resto da lista vale.",
+            "",
+            *[f"- `{path}`" for path in item.clearance],
+        ]
     lines += ["", "# O diff da entrega", "", "```diff", diff.rstrip("\n"), "```" + cut]
     return ModelRequest(
         model=model,

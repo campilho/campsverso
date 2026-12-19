@@ -44,6 +44,8 @@ export interface PlanItemView {
   readonly size: string;
   readonly function: string;
   readonly depends: readonly string[];
+  /** Os caminhos "só com alçada" da constituição: aprovar o plano dá a permissão. */
+  readonly clearance: readonly string[];
 }
 
 export interface ProjectView {
@@ -106,6 +108,7 @@ export function projectOf(state: ObserverState): ProjectView | undefined {
       size: text(i.tamanho),
       function: text(i.funcao),
       depends: wordsOf(i.depende),
+      clearance: wordsOf(i.alcada),
     });
   }
   const state_ = text(a.estado);
@@ -336,6 +339,7 @@ export class ProjectDialog {
           el("div", { className: "retro-project-item-title" }, `${item.title} `, el("span", { className: "retro-project-size" }, item.size)),
           el("div", { className: "retro-project-item-line" }, queueLine(item.function, item.depends)),
           el("div", { className: "retro-project-item-accept" }, item.acceptance),
+          item.clearance.length > 0 && el("div", { className: "retro-project-item-line" }, `Aprovar dá alçada para mexer em: ${item.clearance.join(", ")}`),
         ),
       ),
     );

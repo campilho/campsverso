@@ -67,7 +67,7 @@ def _service(
         deliveries,
         state or MemoryBlobStore(),
         _files,
-        lambda _diff: list(review),
+        lambda _diff, _clearance: list(review),
         forbidden,
         FakeWallClock(),
         SequentialUuid7Ids(),
@@ -433,7 +433,7 @@ async def test_o_prefixo_dos_ramos_vale_para_o_pr() -> None:
         deliveries,
         MemoryBlobStore(),
         _files,
-        lambda _diff: [],
+        lambda _diff, _clearance: [],
         [],
         FakeWallClock(),
         SequentialUuid7Ids(),
@@ -459,7 +459,7 @@ async def test_com_varios_devs_o_ramo_leva_o_dev_que_entregou() -> None:
         deliveries,
         MemoryBlobStore(),
         _files,
-        lambda _diff: [],
+        lambda _diff, _clearance: [],
         [],
         FakeWallClock(),
         SequentialUuid7Ids(),
@@ -581,7 +581,7 @@ async def test_o_pedido_do_plano_manda_o_plano_ao_quadro_uma_vez() -> None:
         deliveries,
         MemoryBlobStore(),
         files,
-        lambda _diff: [],
+        lambda _diff, _clearance: [],
         (),
         FakeWallClock(),
         SequentialUuid7Ids(),
@@ -622,7 +622,7 @@ async def test_o_plano_que_falta_ou_nao_se_le_volta_a_quem_planeja() -> None:
             deliveries,
             MemoryBlobStore(),
             files,
-            lambda _diff: [],
+            lambda _diff, _clearance: [],
             (),
             FakeWallClock(),
             SequentialUuid7Ids(),
@@ -757,3 +757,39 @@ async def test_a_entrega_do_projeto_recusada_volta_com_o_motivo() -> None:
     assert back["why"] == "constituicao"
     assert "CLAUDE.md" in back["comment"]
     assert _reports(bus) == []
+
+
+async def test_o_publicador_confere_a_alcada_do_pedido_do_projeto() -> None:
+    """A segunda classe da constituição (o M35): a revisão recebe os caminhos que o plano deu; no
+    pedido solto, nenhum plano. O revisor também fica sabendo, e o estado guarda a alçada."""
+    given: list[Sequence[str] | None] = []
+
+    def review(_diff: str, clearance: Sequence[str] | None) -> Sequence[str]:
+        given.append(clearance)
+        return []
+
+    reviews, state = Reviews(), MemoryBlobStore()
+    service, bus, _ = _service(MemoryCodeHost(), reviewer=reviews, state=state)
+    service._review = review  # pyright: ignore[reportPrivateUsage]
+    await service.start()
+    await _open_project(bus, "projeto-x")
+    created = {
+        "ticket_id": "pedido-001",
+        "number": 1,
+        "title": "O fato da ficha",
+        "project": "projeto-x",
+        "function": "programar",
+        "clearance": ["contracts/events/office/"],
+    }
+    await bus.publish(subject(CREATED, WORLD), _event(CREATED, created, 1))
+    await _redeliver(bus, 2, "kenji")
+    assert given == [("contracts/events/office/",)]
+    await service.review_pending()
+    assert reviews.read[0].clearance == ("contracts/events/office/",)
+    again, _, _ = _service(MemoryCodeHost(), state=state)
+    assert again.tickets["pedido-001"].clearance == ("contracts/events/office/",)
+    loose, other, _ = _service(MemoryCodeHost())
+    loose._review = review  # pyright: ignore[reportPrivateUsage]
+    await loose.start()
+    await _deliver(other)
+    assert given[-1] is None

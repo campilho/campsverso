@@ -154,7 +154,9 @@ class OpenProject(OfficeAction):
                 f"Planeje o projeto {title}: divida o requisito em pedidos pequenos, em ordem, "
                 f"com o aceite, o tamanho, a função de quem pega e as dependências, e entregue o "
                 f"arquivo {folder}/plano.yaml, no schema contracts/data/plano.v1.schema.json, sem "
-                f"mudar código. O requisito está em {folder}/requisito.md, no ramo do projeto."
+                f"mudar código. Um pedido que precise de um contrato novo, um mundo novo, uma "
+                f"dependência ou da receita do computador declara os caminhos em `clearance`. O "
+                f"requisito está em {folder}/requisito.md, no ramo do projeto."
             ),
             "acceptance": (
                 "O plano.yaml passa no schema do plano; cada pedido tem o aceite, a função e as "

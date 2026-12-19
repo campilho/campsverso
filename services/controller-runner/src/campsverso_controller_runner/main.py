@@ -422,7 +422,7 @@ def _workshop(
         avatar,
         _shop(env, world, avatar, root),
         DiskBlobStore(deliveries),
-        lambda diff: review(diff, words),
+        lambda diff, clearance: review(diff, words, clearance),
     )
 
 

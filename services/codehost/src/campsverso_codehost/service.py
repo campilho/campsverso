@@ -84,8 +84,9 @@ ACTOR = "system/codehost"
 
 # O texto de cada arquivo mudado sobre a base, a partir do patch: o git, na raiz de composição.
 type PatchFiles = Callable[[str, str], Awaitable[Mapping[str, str | None]]]
-# A revisão do patch (a da oficina): os motivos para recusar, vazio quando pode sair.
-type PatchReview = Callable[[str], Sequence[str]]
+# A revisão do patch (a da oficina), com a alçada que o plano deu ao pedido (o M35; None num pedido
+# solto): os motivos para recusar, vazio quando pode sair.
+type PatchReview = Callable[[str, Sequence[str] | None], Sequence[str]]
 # O revisor de outra família: a revisão de uma entrega, ou None quando todos os modelos falham.
 type ReviewFn = Callable[[ReviewInput], Awaitable[Review | None]]
 # O texto do `plano.yaml` lido como dado (o YAML, na raiz de composição); um erro vira `ValueError`.
@@ -129,6 +130,7 @@ class Ticket:
     # o `plano.yaml`, que o publicador manda ao quadro.
     project: str | None = None
     function: str | None = None
+    clearance: tuple[str, ...] = ()  # a segunda classe da constituição que o plano lhe deu
 
 
 @dataclass
@@ -139,6 +141,12 @@ class Project:
     requirement: str
     created: bool = False  # o ramo já existe no repositório de fora
     attempts: int = 0
+
+
+def _ticket(saved: Mapping[str, Any]) -> Ticket:
+    """O pedido do arquivo: o JSON guarda a alçada como lista."""
+    fields: dict[str, Any] = {**saved, "clearance": tuple(saved.get("clearance") or ())}
+    return Ticket(**fields)
 
 
 def branch_of(number: int, prefix: str = "dev/", dev: str | None = None) -> str:
@@ -227,7 +235,7 @@ class CodeHostService:
             saved = json.loads(self._state.get(self._key))
         except FileNotFoundError, KeyError:
             return
-        self.tickets = {k: Ticket(**v) for k, v in saved["tickets"].items()}
+        self.tickets = {k: _ticket(v) for k, v in saved["tickets"].items()}
         self.open = {k: OpenPullRequest(**v) for k, v in saved["open"].items()}
         self.sent = saved["sent"]
         self.reviews = list(saved.get("reviews") or [])
@@ -363,6 +371,7 @@ class CodeHostService:
                 str(data["model"]) if data.get("model") else None,
                 str(data["project"]) if data.get("project") else None,
                 str(data["function"]) if data.get("function") else None,
+                tuple(str(c) for c in cast(Sequence[Any], data.get("clearance") or ())),
             )
         elif kind == RETURNED:
             self.plans.pop(ticket_id, None)  # o plano refeito vai de novo ao quadro
@@ -403,7 +412,7 @@ class CodeHostService:
         author = (
             None if by is None or name is None else CommitAuthor(name, f"{by}@campsverso.invalid")
         )
-        reasons = [*self._review(text)]
+        reasons = [*self._review(text, None if ticket.project is None else ticket.clearance)]
         if self._has_forbidden(f"{title}\n{body}"):
             reasons.append("o título ou a descrição tem uma palavra da lista proibida")
         if reasons:
@@ -568,6 +577,7 @@ class CodeHostService:
                     str(item["head"]),
                     self.dev_model(str(item["ticket_id"]), item.get("dev")),
                     tuple(self.hand_lines(str(item["ticket_id"]))),
+                    ticket.clearance,
                 )
                 result = await self._reviewer(given)
                 if result is not None:

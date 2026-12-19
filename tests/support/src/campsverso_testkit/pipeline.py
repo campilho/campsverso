@@ -458,7 +458,7 @@ class Pipeline:
                 self.deliveries,
                 MemoryBlobStore(),
                 functools.partial(files_after_patch, workshop_repo),
-                lambda diff: review(diff, []),
+                lambda diff, clearance: review(diff, [], clearance),
                 [],
                 self.clock,
                 self.ids,
@@ -486,7 +486,11 @@ class Pipeline:
                 python=None if self._python_env else Path(sys.executable),
             )
         return WorkshopSession(
-            worldid, avatar, shop, self.deliveries, lambda diff: review(diff, [])
+            worldid,
+            avatar,
+            shop,
+            self.deliveries,
+            lambda diff, clearance: review(diff, [], clearance),
         )
 
     async def start(self) -> None:

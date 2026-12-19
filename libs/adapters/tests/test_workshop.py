@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from campsverso_adapters.workshop_local import LocalWorkshop, steady, sync_env
-from campsverso_adapters.workshop_review import review
+from campsverso_adapters.workshop_review import review, second_class
 from campsverso_ports import BranchUnavailableError, WorkshopError
 
 GIT = [
@@ -237,6 +237,58 @@ def test_a_revisao_recusa_a_constituicao_os_testes_e_as_palavras() -> None:
     private = review(diff("tools/f.pem", "-----BEGIN " + "RSA PRIVATE KEY-----"))
     assert private == ["tools/f.pem: parece trazer uma chave ou um segredo"]
     assert review(diff("tools/g.py", "TOKEN = 'sessao-0123456789abcdef'")) == []
+
+
+def _patch(path: str, mode: str = "", old: str | None = None) -> str:
+    old = old or path
+    return f"diff --git a/{old} b/{path}\n{mode}--- a/{old}\n+++ b/{path}\n@@ -1 +1 @@\n+x\n"
+
+
+NEW, GONE = "new file mode 100644\n", "deleted file mode 100644\n"
+SCHEMA = "contracts/events/office/sheet.opened.v1.schema.json"
+
+
+@pytest.mark.parametrize(
+    ("patch", "clearance"),
+    [
+        (_patch(SCHEMA, NEW), [SCHEMA]),
+        (_patch(SCHEMA, NEW), ["contracts/events/office/"]),
+        (_patch(SCHEMA, NEW), ["contracts/events/*/sheet.*.json"]),
+        # O changelog e o AsyncAPI acompanham o contrato novo, sem declarar.
+        (_patch(SCHEMA, NEW) + _patch("contracts/CHANGELOG.md"), [SCHEMA]),
+        (_patch("config/worlds/office-novo.yaml", NEW), ["config/worlds/office-novo.yaml"]),
+        (_patch("cartridges/horta/sim/pyproject.toml", NEW), ["cartridges/horta/**"]),
+        (_patch("tools/computador/receita.yaml"), ["tools/computador/receita.yaml"]),
+    ],
+)
+def test_a_segunda_classe_passa_so_com_a_alcada_do_plano(patch: str, clearance: list[str]) -> None:
+    """O M35 (ADR-0106): o pedido solto e o de projeto sem a alçada são recusados; o CI avisa."""
+    assert review(patch, [], clearance) == []
+    assert review(patch) != []
+    assert any("só com alçada" in reason for reason in review(patch, [], []))
+    assert second_class(patch) != []
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        _patch("CLAUDE.md"),
+        _patch(SCHEMA),  # um contrato que já existe
+        _patch(SCHEMA, GONE),
+        _patch(SCHEMA, NEW, old="contracts/events/office/old.v1.schema.json"),
+        _patch("contracts/CHANGELOG.md"),  # sem um contrato novo
+        _patch("contracts/domains.json"),
+        _patch("config/worlds/office-campsverso-04.yaml"),
+        _patch("config/nats/nats.conf"),
+        _patch("config/worlds/../env/local.yaml"),
+        _patch("cartridges/office_campsverso/fichas/novo.yaml", NEW),
+        _patch("services/codehost/pyproject.toml"),
+        _patch("services/supervisor/novo.py", NEW),
+        _patch("uv.lock", GONE),
+    ],
+)
+def test_a_primeira_classe_nao_passa_com_alcada_nenhuma(patch: str) -> None:
+    assert review(patch, [], ["**", "contracts/", "config/", "services/"]) != []
 
 
 @pytest.mark.parametrize(

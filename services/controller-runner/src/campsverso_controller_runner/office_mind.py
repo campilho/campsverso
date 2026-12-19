@@ -69,7 +69,7 @@ from campsverso_controller_runner.hands import (
     RaisedHand,
 )
 from campsverso_controller_runner.runner import Controller
-from campsverso_controller_runner.workshop import WorkshopSession, project_branch
+from campsverso_controller_runner.workshop import WorkshopSession, clearance_of, project_branch
 from campsverso_mind import Clock, Memory, Mind
 from campsverso_ports import (
     BranchUnavailableError,
@@ -330,6 +330,9 @@ def handoff_lines(attributes: Mapping[str, Any]) -> list[str]:
     return lines
 
 
+BACK = "O gerente devolveu o pedido, com este comentário"
+
+
 def brief(ticket: Mapping[str, Any], hands: Sequence[Mapping[str, Any]] = ()) -> str:
     """O pedido como ele chega à sessão: o número, o título, o que fazer, o aceite, a devolução,
     as mãos levantadas nele e, da segunda sessão em diante, o número dela e a nota de passagem."""
@@ -341,7 +344,16 @@ def brief(ticket: Mapping[str, Any], hands: Sequence[Mapping[str, Any]] = ()) ->
         f"Teste de aceite: {a.get('aceite') or '(nenhum)'}",
     ]
     if a.get("comentario"):
-        lines.append(f"O gerente devolveu o pedido, com este comentário: {a['comentario']}")
+        # A volta sozinha (o M35) não é do gerente: é do revisor, do ramo ou da constituição.
+        back = "A entrega voltou a você, com este motivo" if a.get("voltas") else BACK
+        lines.append(f"{back}: {a['comentario']}")
+    clearance = clearance_of(ticket)
+    if clearance:
+        paths = ", ".join(f"`{path}`" for path in clearance)
+        lines.append(
+            f"O plano do projeto dá a este pedido a alçada para {paths}: você pode criar ou mudar "
+            "estes caminhos, que de outro modo são da constituição."
+        )
     lines += hand_lines([h for h in hands if not dropped(h)])
     session = a.get("sessao")
     if isinstance(session, int) and session > 1:
@@ -1173,7 +1185,7 @@ class OfficeMind:
                 ending, outcome = "pausa", None
                 close["note"] = _handoff(world.paused)
             elif result.done:
-                outcome = await self._outcome(space, result, number)
+                outcome = await self._outcome(space, result, ticket)
                 ending = "pronto" if outcome.get("action") == "deliver" else "falha"
             elif ticket_id in self._exceeded:  # o teto de gasto do pedido: vem de fora
                 ending = "interrupcao"
@@ -1338,9 +1350,9 @@ class OfficeMind:
         )
 
     async def _outcome(
-        self, space: Workspace, result: HandsResult, number: object
+        self, space: Workspace, result: HandsResult, ticket: Mapping[str, Any]
     ) -> dict[str, Any]:
-        summary = result.summary
+        number, summary = cast(Mapping[str, Any], ticket["attributes"])["numero"], result.summary
         if not result.done:
             self._warn("mind.session_unfinished", reason=result.reason, steps=result.turns)
             return _say(f"Não consegui terminar o pedido {number}: {result.reason}.")
@@ -1349,7 +1361,7 @@ class OfficeMind:
         )
         deliver: dict[str, Any] = {"action": "deliver", "params": {}, "intent": intent[:500]}
         stamp = f"{space.base[:12]}-{self.sessions}"
-        return await self._workshop.finish(space, deliver, stamp)
+        return await self._workshop.finish(space, deliver, stamp, clearance_of(ticket))
 
     async def stop(self) -> None:
         """Para a sessão entre um passo e outro, e espera ela acabar; a revisão também."""

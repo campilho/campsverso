@@ -66,7 +66,12 @@ def _session(
     blobs = MemoryBlobStore()
     shop = LocalWorkshop(repo, tmp_path / "oficina", python_env=False, python=Path(sys.executable))
     session = WorkshopSession(
-        "office-teste", "camps", shop, blobs, lambda diff: review(diff, words), publish
+        "office-teste",
+        "camps",
+        shop,
+        blobs,
+        lambda diff, clearance: review(diff, words, clearance),
+        publish,
     )
     return session, blobs, steps
 
@@ -142,7 +147,12 @@ async def test_a_sessao_fixa_chama_o_robo_e_entrega_mesmo_se_ele_falhar(
 
     shop = LocalWorkshop(repo, tmp_path / "oficina", python_env=False, python=Path(sys.executable))
     session = WorkshopSession(
-        "office-teste", "camps", shop, MemoryBlobStore(), lambda diff: review(diff, []), publish
+        "office-teste",
+        "camps",
+        shop,
+        MemoryBlobStore(),
+        lambda diff, clearance: review(diff, [], clearance),
+        publish,
     )
 
     def robot(robot_id: str, module: str) -> dict[str, Any]:
@@ -200,7 +210,12 @@ async def test_no_computador_do_dev_a_tela_sabe_quando_ele_liga_e_trabalha(
         computer, repo, tmp_path / "mac", python_env=False, python=PurePosixPath(sys.executable)
     )
     session = WorkshopSession(
-        "office-teste", "camps", shop, MemoryBlobStore(), lambda diff: review(diff, []), publish
+        "office-teste",
+        "camps",
+        shop,
+        MemoryBlobStore(),
+        lambda diff, clearance: review(diff, [], clearance),
+        publish,
     )
     space = await session.begin("pedido-001")
     await session.begin("pedido-001")  # já ligado: nada de novo
@@ -222,7 +237,7 @@ async def test_no_computador_do_dev_a_tela_sabe_quando_ele_liga_e_trabalha(
         "camps",
         LocalWorkshop(repo, tmp_path / "oficina", python_env=False, python=Path(sys.executable)),
         MemoryBlobStore(),
-        lambda diff: review(diff, []),
+        lambda diff, clearance: review(diff, [], clearance),
         publish,
     )
     before = len(events)
@@ -242,7 +257,12 @@ async def test_o_dev_vai_embora_e_o_computador_desliga(repo: Path, tmp_path: Pat
         computer, repo, tmp_path / "mac", python_env=False, python=PurePosixPath(sys.executable)
     )
     session = WorkshopSession(
-        "office-teste", "camps", shop, MemoryBlobStore(), lambda diff: review(diff, []), publish
+        "office-teste",
+        "camps",
+        shop,
+        MemoryBlobStore(),
+        lambda diff, clearance: review(diff, [], clearance),
+        publish,
     )
     await session.begin("pedido-001")
     await session.leave()

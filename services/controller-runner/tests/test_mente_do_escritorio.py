@@ -28,6 +28,7 @@ from campsverso_controller_runner.office_mind import (
     OfficeMind,
     _moved_line,  # pyright: ignore[reportPrivateUsage]
     actions_now,
+    brief,
 )
 from campsverso_controller_runner.runner import load_mind
 from campsverso_controller_runner.workshop import WorkshopSession
@@ -234,7 +235,7 @@ def _mind(
         "tiago",
         LocalWorkshop(repo, tmp_path / "oficina", python_env=False, python=Path(sys.executable)),
         MemoryBlobStore(),
-        lambda diff: review(diff, []),
+        lambda diff, clearance: review(diff, [], clearance),
         publish,
     )
     mind = OfficeMind(
@@ -1857,3 +1858,16 @@ async def test_a_mente_responde_a_pergunta_das_memorias_pelo_contrato(tmp_path: 
     assert (reply["day"], reply["beliefs"], reply["truncated"]) == (2, [], False)
     for wrong in ({**ask, "avatar_id": "kenji"}, {**ask, "day": True}, {**ask, "day": None}):
         assert await bus.ask(subject, wrong, timeout=1) == {"error": "pergunta fora do contrato"}
+
+
+def test_o_pedido_de_um_projeto_diz_a_alcada_e_por_que_voltou() -> None:
+    """O M35 (ADR-0106): a alçada que o plano deu entra no pedido da sessão; a volta sozinha não é
+    do gerente. O pedido solto chega como antes."""
+    loose = {"numero": 2, "titulo": "A rota", "aceite": "Abre.", "comentario": "Falta o teste."}
+    text = brief({"attributes": loose})
+    assert "O gerente devolveu o pedido, com este comentário: Falta o teste." in text
+    assert "alçada" not in text
+    paths = {"projeto": "projeto-x", "alcada": "contracts/events/office/ package.json", "voltas": 1}
+    text = brief({"attributes": {**loose, **paths}})
+    assert "A entrega voltou a você, com este motivo: Falta o teste." in text
+    assert "`contracts/events/office/`, `package.json`" in text

@@ -188,7 +188,7 @@ async def test_o_dev_que_vai_embora_desliga_o_computador(tmp_path: Any) -> None:
     shop = MachineWorkshop(
         computer, repo, tmp_path / "mac", python_env=False, python=PurePosixPath(sys.executable)
     )
-    session = WorkshopSession("w", "tiago", shop, MemoryBlobStore(), lambda diff: [])
+    session = WorkshopSession("w", "tiago", shop, MemoryBlobStore(), lambda diff, clearance: [])
     bus, ids, script = InMemoryBus(), SequentialUuid7Ids(), Notetaker()
     runner = ControllerRunner(
         "w", "tiago", script, bus, ids, FakeWallClock(), MemoryTelemetry(), workshop=session

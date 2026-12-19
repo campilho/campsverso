@@ -5,12 +5,20 @@ terceira vez no CI de cada PR do dev (ADR-0083).
 Função pura do texto do diff e da lista de palavras: sem git, sem disco, e só da biblioteca padrão.
 No CI, o arquivo roda sozinho, tirado do `main` e não do PR, para que o dev não mude a regra no
 mesmo PR que ela confere: `git diff origin/main...HEAD | python workshop_review.py`.
+
+**As duas classes** (o M35, ADR-0106). A primeira, "nunca pela oficina", é a constituição e o resto
+desta lista. A segunda, "só com alçada", é um contrato novo, um mundo novo, um manifesto (uma
+dependência ou um cartucho novo) e a receita do computador: passa quando o plano aprovado pelo
+proprietário declarou o caminho para aquele pedido (`clearance`). Quem confere a segunda é a oficina
+e o publicador, que conhecem o pedido; o CI confere a primeira e só avisa da segunda. Fora de um
+projeto, nada muda: a segunda classe é recusada como a primeira.
 """
 
 import re
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from pathlib import PurePosixPath
 
 # A constituição: o que o dev nunca muda. Os caminhos são prefixos, a partir da raiz do repositório.
 CONSTITUTION = (
@@ -52,6 +60,11 @@ MANIFESTS = (
     "pnpm-workspace.yaml",
     ".python-version",
 )
+# A segunda classe (o M35): o contrato novo, com o que o acompanha (o changelog e o AsyncAPI, que é
+# gerado), o mundo novo e a receita do computador com o Dockerfile gerado dela.
+CONTRACTS, WORLDS = "contracts/", "config/worlds/"
+CONTRACT_COMPANIONS = ("contracts/CHANGELOG.md", "contracts/asyncapi.yaml")
+RECIPE = ("tools/computador/receita.yaml", "tools/computador/Dockerfile")
 # As ADRs aceitas não mudam; uma ADR nova pode entrar.
 ADRS = "docs/decisoes/"
 # O que desliga uma verificação, numa linha nova.
@@ -125,13 +138,68 @@ def _is_manifest(path: str) -> bool:
     return path.rsplit("/", 1)[-1] in MANIFESTS and "/fixtures/" not in f"/{path}"
 
 
-def review(diff: str, forbidden: Sequence[str] = ()) -> list[str]:
-    """Os motivos para recusar o patch, em português; vazio quando ele pode ir ao gerente."""
+def _first_class(path: str) -> bool:
+    return any(path == c or path.startswith(c) for c in CONSTITUTION)
+
+
+def _second_class(f: _File, path: str, new_contract: bool) -> bool:
+    """Um caminho da segunda classe: o que só entra com a alçada do plano. Um contrato ou um mundo
+    que já existe, e qualquer arquivo apagado ou movido, ficam na primeira."""
+    if f.deleted or (f.old_path or f.path) != f.path:
+        return False
+    if path.startswith(CONTRACTS):
+        new = f.created and path.endswith(".json")
+        return new or (path in CONTRACT_COMPANIONS and new_contract)
+    if path.startswith(WORLDS):
+        return f.created
+    # O manifesto de uma pasta da primeira classe (o do publicador, o do supervisor) é dela.
+    return path in RECIPE or (_is_manifest(path) and not _first_class(path))
+
+
+def cleared(path: str, clearance: Sequence[str]) -> bool:
+    """O plano declarou este caminho: ele mesmo, a pasta dele (com a barra no fim) ou um glob."""
+    return any(
+        path.startswith(c) if c.endswith("/") else PurePosixPath(path).full_match(c)
+        for c in clearance
+    )
+
+
+def _new_contract(files: Sequence[_File], clearance: Sequence[str] | None) -> bool:
+    """O patch traz um contrato novo; com a alçada, um que ela declara. É o que deixa entrar o
+    changelog e o AsyncAPI, que o acompanham."""
+    return any(
+        f.created
+        and f.path.startswith(CONTRACTS)
+        and f.path.endswith(".json")
+        and (clearance is None or cleared(f.path, clearance))
+        for f in files
+    )
+
+
+def second_class(diff: str) -> list[str]:
+    """Os caminhos da segunda classe que o patch toca: o que o CI conta, sem recusar."""
+    files = _files(diff)
+    new_contract = _new_contract(files, None)
+    return [f.path for f in files if _second_class(f, f.path, new_contract)]
+
+
+def review(
+    diff: str, forbidden: Sequence[str] = (), clearance: Sequence[str] | None = None
+) -> list[str]:
+    """Os motivos para recusar o patch, em português; vazio quando ele pode ir ao gerente.
+
+    `clearance` são os caminhos da segunda classe que o plano aprovado deu ao pedido; None, num
+    pedido solto, que não tem plano: as duas classes são recusadas."""
     reasons: list[str] = []
     words = [w.strip().lower() for w in forbidden if w.strip()]
-    for f in _files(diff):
+    files = _files(diff)
+    new_contract = clearance is not None and _new_contract(files, clearance)
+    for f in files:
         for path in {f.path, f.old_path or f.path}:
-            if any(path == c or path.startswith(c) for c in CONSTITUTION):
+            if clearance is not None and _second_class(f, path, new_contract):
+                if path not in CONTRACT_COMPANIONS and not cleared(path, clearance):
+                    reasons.append(f"{path}: só com alçada, e o plano não a deu a este pedido")
+            elif _first_class(path):
                 reasons.append(f"{path}: a constituição não muda pela oficina")
             elif _is_manifest(path):
                 reasons.append(f"{path}: um manifesto ou uma trava não muda pela oficina")
@@ -158,8 +226,13 @@ def review(diff: str, forbidden: Sequence[str] = ()) -> list[str]:
 
 
 def main() -> int:
-    """O passo do CI nos PRs do dev: o diff na entrada, os motivos na saída, e 1 se houver algum."""
-    reasons = review(sys.stdin.read())
+    """O passo do CI nos PRs do dev: o diff na entrada, os motivos na saída, e 1 se houver algum. A
+    segunda classe sai como um aviso: quem a confere é o publicador, com o plano do projeto."""
+    diff = sys.stdin.read()
+    second = second_class(diff)
+    for path in second:
+        print(f"::notice title=só com alçada::{path}: o publicador conferiu com o plano do projeto")
+    reasons = review(diff, clearance=second)
     for reason in reasons:
         print(f"::error title=constituição::{reason}")
     print("a constituição está inteira" if not reasons else f"{len(reasons)} motivo(s)")

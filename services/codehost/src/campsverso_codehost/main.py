@@ -174,7 +174,7 @@ async def run(args: argparse.Namespace) -> int:
         DiskBlobStore(deliveries),
         DiskBlobStore(data_dir / "codehost"),
         functools.partial(files_after_patch, Path.cwd()),
-        lambda diff: review(diff, words),
+        lambda diff, clearance: review(diff, words, clearance),
         words,
         clock,
         Uuid7Ids(),
