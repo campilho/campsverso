@@ -77,13 +77,18 @@ def check(root: Path) -> None:
 
     pins = _pins(root)
     install = recipe.install
-    if install.keys() != {*pins, "uv"}:
-        raise ValueError("instalar deve conter apenas " + ", ".join(sorted([*pins, "uv"])))
+    # O uv e o Chromium não têm a versão numa fonte do repositório: aqui se confere só o formato, e
+    # o gerador da imagem prende o Chromium ao Playwright da trava.
+    expected_names = {*pins, "uv", "chromium"}
+    if install.keys() != expected_names:
+        raise ValueError("instalar deve conter apenas " + ", ".join(sorted(expected_names)))
     for name, expected in pins.items():
         if install[name] != expected:
             raise ValueError(f"{name}: a versão esperada é {expected}")
     if not re.fullmatch(r"\d+\.\d+\.\d+", install["uv"]):
         raise ValueError("uv precisa de uma versão no formato X.Y.Z")
+    if not re.fullmatch(r"\d+\.\d+\.\d+\.\d+", install["chromium"]):
+        raise ValueError("chromium precisa de uma versão no formato W.X.Y.Z")
 
 
 def main() -> int:

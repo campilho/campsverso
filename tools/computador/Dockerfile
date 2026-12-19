@@ -26,13 +26,21 @@
 # dele. Os pacotes do Debian (o git, o make e o ps) vêm da versão da base, sem data
 # fixada.
 #
-# Pendente: o Chromium do Playwright, para os testes da tela que o dev rodar (o plano,
-# §1).
+# O navegador dos testes da tela (o M35, ADR-0106) é o Chromium sem janela do
+# Playwright da trava, em /opt/campsverso/navegadores. O contêiner não deixa o Chromium
+# montar o cercado dele, que pede privilégios: o cercado é o próprio contêiner, e o
+# navegador só abre a tela que roda ali dentro.
 
-# ---- a base comum: o Debian e os programas que o dev usa (o git, o make e o ps)
+# ---- a base comum: o Debian, os programas que o dev usa (o git, o make e o ps) e as
+# bibliotecas do navegador
 FROM docker.io/library/debian:trixie-20261104-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 AS base
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends ca-certificates git make procps && \
+    apt-get install -y --no-install-recommends ca-certificates git make procps \
+      fonts-liberation fonts-noto-color-emoji libfontconfig1 libfreetype6 \
+      libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 libcairo2 libcups2t64 \
+      libdbus-1-3 libdrm2 libgbm1 libglib2.0-0t64 libnspr4 libnss3 libpango-1.0-0 libx11-6 \
+      libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 \
+    && \
     rm -rf /var/lib/apt/lists/*
 
 # ---- a construção: baixa cada ferramenta, confere o hash e enche os caches
@@ -165,6 +173,28 @@ RUN set -eu; \
     ln -s "$d/antigravity" /opt/campsverso/tools/bin/agy; \
     rm -f "$f"
 
+# chromium 159.0.8154.6. O hash: o chrome-headless-shell do Chrome for Testing, o arquivo que o
+# Playwright baixa; o Google publica o md5 (o x-goog-hash), que conferiu nas duas arquiteturas, e o
+# sha256 foi calculado por nós ao baixar em 19/dez.
+RUN set -eu; \
+    case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
+      arm64) url=https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.6/linux-arm64/chrome-headless-shell-linux-arm64.zip; hash=e1262e9f4f244c441dcb54aa0e9abe4cf7b266ab02dc666fd975bd55aba9b3dc; check=sha256sum ;; \
+      amd64) url=https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.6/linux64/chrome-headless-shell-linux64.zip; hash=77a6442fd3c8acd3bef9e1067fc26f5ef464277d22f0e8cb58dc3e4077a3e458; check=sha256sum ;; \
+      *) echo "chromium: sem download para esta arquitetura" >&2; exit 1 ;; \
+    esac; \
+    f=/tmp/chromium.zip; d=/opt/campsverso/tools/chromium; \
+    curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$f" "$url"; \
+    echo "$hash  $f" | "$check" -c -; \
+    mkdir -p "$d"; \
+    unzip -q "$f" -d "$d"; \
+    program="$(find "$d" -type f -name chrome-headless-shell -perm -u+x)"; \
+    test -n "$program"; \
+    touch "$d/INSTALLATION_COMPLETE"; \
+    mkdir -p /opt/campsverso/navegadores; \
+    ln -s "$d" /opt/campsverso/navegadores/chromium_headless_shell-1255; \
+    ln -s "$program" /opt/campsverso/tools/bin/chrome-headless-shell; \
+    rm -f "$f"
+
 ENV PATH=/opt/campsverso/tools/bin:$PATH
 RUN set -eu; \
     uv --version | grep -qF -- 'uv 0.13.13'; \
@@ -243,6 +273,9 @@ RUN for program in curl wget ssh scp; do \
         echo "$program na imagem" >&2; exit 1; \
       fi; \
     done
+# O navegador abre com as bibliotecas da base.
+RUN /opt/campsverso/tools/bin/chrome-headless-shell --version | \
+      grep -qF -- '159.0.8154.6'
 # As travas que encheram os caches, no formato do sha256sum.
 RUN printf '%s  %s\n' a6339d7b808f78c8ffebeffee866d314f6b9e8ad891dc9f415e75cac807336a4 uv.lock \
       e15e08c62af16099560de40aaa117a2001638afa331289cc690916afbe2e1e5b pnpm-lock.yaml > /opt/campsverso/travas.sha256
@@ -257,13 +290,15 @@ ENV PATH=/opt/campsverso/bin:/opt/campsverso/tools/bin:/usr/local/sbin:/usr/loca
     UV_CACHE_DIR=/home/dev/.cache/uv \
     pnpm_config_store_dir=/opt/campsverso/pnpm-store \
     pnpm_config_cache_dir=/opt/campsverso/pnpm-cache \
-    pnpm_config_offline=true
+    pnpm_config_offline=true \
+    PLAYWRIGHT_BROWSERS_PATH=/opt/campsverso/navegadores \
+    PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 LABEL org.opencontainers.image.title="campsverso-computador" \
       org.opencontainers.image.description="O computador do dev do Campsverso (ADR-0096)" \
       org.opencontainers.image.base.name="docker.io/library/debian:trixie-20261104-slim" \
       org.opencontainers.image.base.digest="sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2" \
-      campsverso.receita.sha256="22873e931b55afa0f5dffa46bda43e8286b8b30f775421e5403103efc2e2a8f0" \
-      campsverso.downloads.sha256="e3738bbf8bc35c656a7a0b083a41fd29c6695ae7c394b6362ecf557fb3227b56" \
+      campsverso.receita.sha256="140fe0d5d2f63414d8fe2d828df64fe27408c5edd994c68471ec4a7e788879d8" \
+      campsverso.downloads.sha256="c9cbcfa5c965fc3972cf0c2664242fcd9cf002287d7a13e8afd8b49b8928ee23" \
       campsverso.uv-lock.sha256="a6339d7b808f78c8ffebeffee866d314f6b9e8ad891dc9f415e75cac807336a4" \
       campsverso.pnpm-lock.sha256="e15e08c62af16099560de40aaa117a2001638afa331289cc690916afbe2e1e5b"
 USER 1000:1000

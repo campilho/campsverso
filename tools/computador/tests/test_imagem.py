@@ -1,5 +1,6 @@
 import hashlib
 import io
+import json
 import tarfile
 import tomllib
 from pathlib import Path
@@ -152,6 +153,32 @@ def test_node_and_pnpm_hashes_come_from_pnpm_lock(
     assert "pnpm, linux-arm64: o hash diverge" in capsys.readouterr().err
 
 
+def test_the_browser_is_the_one_playwright_looks_for(
+    clone: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Em 19/dez, o Chromium quase saiu de um Playwright velho, esquecido no node_modules."""
+    downloads = imagem.load(ROOT).downloads
+    core = ROOT / "apps/ui/node_modules/@playwright/test"
+    wanted = json.loads((core / "package.json").read_text())["version"]
+    assert downloads.playwright.version == wanted
+    browsers = (core.resolve() / "../../playwright-core/browsers.json").resolve()
+    if not browsers.is_file():  # o pnpm guarda cada pacote na pasta dele
+        store = ROOT / f"node_modules/.pnpm/playwright-core@{wanted}/node_modules/playwright-core"
+        browsers = store / "browsers.json"
+    (shell,) = [
+        browser
+        for browser in json.loads(browsers.read_text())["browsers"]
+        if browser["name"] == "chromium-headless-shell"
+    ]
+    assert shell["revision"] == downloads.playwright.revision
+    assert shell["browserVersion"] == downloads.tools["chromium"].version
+
+    lock = clone / "pnpm-lock.yaml"
+    lock.write_text(lock.read_text().replace(f"playwright-core@{wanted}", "playwright-core@9.9.9"))
+    assert imagem.main([], root=clone) == 1
+    assert f"o downloads.yaml é do Playwright {wanted}" in capsys.readouterr().err
+
+
 def test_check_fails_when_a_lock_changes(clone: Path, capsys: pytest.CaptureFixture[str]) -> None:
     with (clone / "uv.lock").open("a") as stream:
         stream.write("\n")
@@ -247,3 +274,5 @@ def test_runtime_has_no_network_tools_and_runs_as_dev() -> None:
     assert "RUN for program in curl wget ssh scp; do" in final  # e a imagem confere
     assert "USER 1000:1000" in final
     assert "UV_OFFLINE=1" in final
+    assert "chrome-headless-shell --version" in final  # o navegador abre na imagem pronta
+    assert f"PLAYWRIGHT_BROWSERS_PATH={imagem.BROWSERS}" in final

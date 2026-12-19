@@ -96,6 +96,8 @@ componentes:
   - {nome: vite, ecossistema: npm, classe: C, papel: "o empacotador da tela", fixado_em: [apps/ui/package.json, pnpm-lock.yaml], consulta: {npm: vite}}
   - {nome: vitest, ecossistema: npm, classe: C, papel: "os testes do TypeScript", fixado_em: [apps/ui/package.json, tools/contracts-ts/package.json, pnpm-lock.yaml], consulta: {npm: vitest}}
   - {nome: "@playwright/test", ecossistema: npm, classe: C, papel: "a tela num navegador de verdade (make ui-e2e)", fixado_em: [apps/ui/package.json, pnpm-lock.yaml], consulta: {npm: "@playwright/test"}}
+  # O Chromium troca junto com o Playwright: a versão é a do browsers.json dele (o gerador confere).
+  - {nome: chromium, ecossistema: binario, classe: C, papel: "o navegador dos testes da tela no computador do dev, sem internet (o M35)", fixado_em: [tools/computador/receita.yaml, tools/computador/downloads.yaml]}
   - {nome: "@asyncapi/parser", ecossistema: npm, classe: C, papel: "a conferência do asyncapi.yaml", fixado_em: [tools/contracts-ts/package.json, pnpm-lock.yaml], consulta: {npm: "@asyncapi/parser"}}
   - {nome: "@types/node", ecossistema: npm, classe: C, papel: "os tipos do Node", fixado_em: [tools/contracts-ts/package.json, pnpm-lock.yaml], consulta: {npm: "@types/node"}}
   - {nome: ajv, ecossistema: npm, classe: C, papel: "o segundo validador dos contratos (ADR-0033)", fixado_em: [tools/contracts-ts/package.json, pnpm-lock.yaml], consulta: {npm: ajv}}

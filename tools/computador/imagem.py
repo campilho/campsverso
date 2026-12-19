@@ -51,6 +51,15 @@ UV_SEED = f"{OPT}/uv-cache"
 PNPM_SEED = f"{OPT}/pnpm-store"
 PNPM_CACHE_SEED = f"{OPT}/pnpm-cache"
 LOCKS = f"{OPT}/travas.sha256"
+BROWSERS = f"{OPT}/navegadores"
+# O que o Chromium sem janela pede no Debian 13: a lista do Playwright para o debian13 e o deb.deps
+# do próprio navegador. As fontes são as dos textos da tela e os emojis.
+BROWSER_LIBS = (
+    "fonts-liberation fonts-noto-color-emoji libfontconfig1 libfreetype6",
+    "libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 libcairo2 libcups2t64",
+    "libdbus-1-3 libdrm2 libgbm1 libglib2.0-0t64 libnspr4 libnss3 libpango-1.0-0 libx11-6",
+    "libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2",
+)
 HOME = "/home/dev"
 PATH = f"{OPT}/bin:{TOOLS_BIN}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 # Os arquivos da raiz que o estágio dos caches copia, além dos pyproject.toml e package.json do
@@ -122,17 +131,28 @@ class Base(BaseModel):
     digest: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
 
 
+class Playwright(BaseModel):
+    """O Playwright da trava e a revisão do navegador que ele procura (o browsers.json dele)."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True, frozen=True)
+
+    version: str = Field(alias="versao", pattern=_VERSION)
+    revision: str = Field(alias="revisao", pattern=r"^[0-9]+$")
+
+
 class Downloads(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True, frozen=True)
 
     base: Base
+    playwright: Playwright
     tools: dict[str, Tool] = Field(alias="baixar")
 
 
 @dataclass(frozen=True)
 class Install:
     """Como uma ferramenta entra na imagem: o nome do arquivo baixado em /tmp e os comandos do sh,
-    com `$f` (o arquivo), `$d` (a pasta da ferramenta) e `{version}` (a versão da receita)."""
+    com `$f` (o arquivo), `$d` (a pasta da ferramenta), `{version}` (a versão da receita) e
+    `{revision}` (a revisão do navegador que o Playwright procura)."""
 
     file: str
     steps: tuple[str, ...]
@@ -198,6 +218,20 @@ INSTALLS: dict[str, Install] = {
             f'ln -s "$d/antigravity" {TOOLS_BIN}/agy;',
         ),
     ),
+    # Na pasta e com a marca que o Playwright procura: com o PLAYWRIGHT_BROWSERS_PATH, ele o acha
+    # sem baixar nada.
+    "chromium": Install(
+        "chromium.zip",
+        (
+            'unzip -q "$f" -d "$d";',
+            'program="$(find "$d" -type f -name chrome-headless-shell -perm -u+x)";',
+            'test -n "$program";',
+            'touch "$d/INSTALLATION_COMPLETE";',
+            f"mkdir -p {BROWSERS};",
+            f'ln -s "$d" {BROWSERS}/chromium_headless_shell-{{revision}};',
+            f'ln -s "$program" {TOOLS_BIN}/chrome-headless-shell;',
+        ),
+    ),
 }
 
 # As versões conferidas ainda na construção. O Claude Code, o Codex e o agy só rodam no contêiner
@@ -243,7 +277,7 @@ def load(root: Path) -> Sources:
         if name not in INSTALLS:
             raise ValueError(f"{name}: o gerador não sabe instalar esta ferramenta")
     _check_uv_lock(root, downloads.tools["claude-code"])
-    _check_pnpm_lock(root, downloads.tools["node"], downloads.tools["pnpm"])
+    _check_pnpm_lock(root, downloads)
     return Sources(recipe, downloads)
 
 
@@ -266,12 +300,19 @@ def _check_uv_lock(root: Path, claude: Tool) -> None:
             )
 
 
-def _check_pnpm_lock(root: Path, node: Tool, pnpm: Tool) -> None:
+def _check_pnpm_lock(root: Path, downloads: Downloads) -> None:
     """O Node e o pnpm têm os hashes que o pnpm-lock.yaml já guarda (o node@runtime e o programa
-    sozinho do pnpm, o @pnpm/exe)."""
+    sozinho do pnpm, o @pnpm/exe), e o navegador é o do Playwright da trava."""
+    node, pnpm = downloads.tools["node"], downloads.tools["pnpm"]
     packages: dict[str, Any] = {}
     for document in yaml.safe_load_all((root / "pnpm-lock.yaml").read_text()):
         packages.update(document.get("packages") or {})
+    wanted = downloads.playwright.version
+    if f"playwright-core@{wanted}" not in packages:
+        raise ValueError(
+            f"chromium: o downloads.yaml é do Playwright {wanted}, e o pnpm-lock.yaml fixa outro; "
+            "o navegador e a revisão estão no browsers.json do playwright-core novo"
+        )
     runtime = packages[f"node@runtime:{node.version}"]["resolution"]["variants"]
     for arch, artifact in node.artifacts().items():
         variants = [
@@ -347,14 +388,17 @@ def _run(fragments: Iterable[str]) -> list[str]:
     return [line + " \\" for line in lines[:-1]] + lines[-1:]
 
 
-def _download(name: str, tool: Tool) -> list[str]:
+def _download(name: str, tool: Tool, revision: str) -> list[str]:
     install = INSTALLS[name]
     cases = [
         f"  {dpkg}) url={artifact.url}; hash={artifact.digest}; check={artifact.algorithm}sum ;;"
         for arch, dpkg in ARCHES.items()
         for artifact in [tool.artifacts()[arch]]
     ]
-    steps = [step.replace("{version}", tool.version) for step in install.steps]
+    steps = [
+        step.replace("{version}", tool.version).replace("{revision}", revision)
+        for step in install.steps
+    ]
     return [
         *_comment(f"{name} {tool.version}. O hash: {tool.source}."),
         *_run(
@@ -391,6 +435,8 @@ def render(root: Path) -> str:
         for name, (command, expected) in VERSION_CHECKS.items()
     ]
     python = recipe.install["python"]
+    revision = downloads.playwright.revision
+    chromium = downloads.tools["chromium"].version
     labels = {
         "org.opencontainers.image.title": IMAGE,
         "org.opencontainers.image.description": "O computador do dev do Campsverso (ADR-0096)",
@@ -431,15 +477,20 @@ def render(root: Path) -> str:
         "# dele. Os pacotes do Debian (o git, o make e o ps) vêm da versão da base, sem data",
         "# fixada.",
         "#",
-        "# Pendente: o Chromium do Playwright, para os testes da tela que o dev rodar (o plano,",
-        "# §1).",
+        "# O navegador dos testes da tela (o M35, ADR-0106) é o Chromium sem janela do",
+        f"# Playwright da trava, em {BROWSERS}. O contêiner não deixa o Chromium",
+        "# montar o cercado dele, que pede privilégios: o cercado é o próprio contêiner, e o",
+        "# navegador só abre a tela que roda ali dentro.",
         "",
-        "# ---- a base comum: o Debian e os programas que o dev usa (o git, o make e o ps)",
+        "# ---- a base comum: o Debian, os programas que o dev usa (o git, o make e o ps) e as",
+        "# bibliotecas do navegador",
         f"FROM {base} AS base",
         *_run(
             [
                 "apt-get update &&",
-                "apt-get install -y --no-install-recommends ca-certificates git make procps &&",
+                "apt-get install -y --no-install-recommends ca-certificates git make procps",
+                *[f"  {libs}" for libs in BROWSER_LIBS],
+                "&&",
                 "rm -rf /var/lib/apt/lists/*",
             ]
         ),
@@ -458,7 +509,7 @@ def render(root: Path) -> str:
             ]
         ),
         "",
-        *[line for name in tools for line in _download(name, downloads.tools[name])],
+        *[line for name in tools for line in _download(name, downloads.tools[name], revision)],
         f"ENV PATH={TOOLS_BIN}:$PATH",
         *_run(["set -eu;", *checks[:-1], checks[-1].removesuffix(";")]),
         "",
@@ -503,6 +554,8 @@ def render(root: Path) -> str:
                 "done",
             ]
         ),
+        "# O navegador abre com as bibliotecas da base.",
+        *_run([f"{TOOLS_BIN}/chrome-headless-shell --version |", f"  grep -qF -- '{chromium}'"]),
         "# As travas que encheram os caches, no formato do sha256sum.",
         *_run(
             [
@@ -521,7 +574,9 @@ def render(root: Path) -> str:
         f"    UV_CACHE_DIR={HOME}/.cache/uv \\",
         f"    pnpm_config_store_dir={PNPM_SEED} \\",
         f"    pnpm_config_cache_dir={PNPM_CACHE_SEED} \\",
-        "    pnpm_config_offline=true",
+        "    pnpm_config_offline=true \\",
+        f"    PLAYWRIGHT_BROWSERS_PATH={BROWSERS} \\",
+        "    PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1",
         *[
             f'{"LABEL" if index == 0 else "     "} {key}="{value}"'
             + (" \\" if index < len(labels) - 1 else "")

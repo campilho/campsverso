@@ -10,6 +10,11 @@ base:
   # data é a mais nova com ao menos 7 dias de publicada em 29/nov (ADR-0094, decisão 12).
   imagem: docker.io/library/debian:trixie-20261104-slim
   digest: sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+# O navegador dos testes da tela (o M35): o Playwright do pnpm-lock.yaml procura uma revisão só, e o
+# gerador recusa a receita quando a trava muda de Playwright e o Chromium fica para trás.
+playwright:
+  versao: '1.65.2'
+  revisao: '1255'
 baixar:
   uv:
     versao: '0.13.13'
@@ -81,3 +86,15 @@ baixar:
     linux-amd64:
       url: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.14-5302690847260672/linux-x64/cli_linux_x64.tar.gz
       sha512: 83311d3f354567612dc16c1ae2ea9b503d6f6833aa4e138d39aa229da3f3bb99b0e4d7cca0bce4796b0060d6a51d8113eb7449ed5dc0e7900bf217107ea5bff9
+  chromium:
+    versao: '159.0.8154.6'
+    origem: >-
+      o chrome-headless-shell do Chrome for Testing, o arquivo que o Playwright baixa; o Google publica
+      o md5 (o x-goog-hash), que conferiu nas duas arquiteturas, e o sha256 foi calculado por nós ao
+      baixar em 19/dez
+    linux-arm64:
+      url: https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.6/linux-arm64/chrome-headless-shell-linux-arm64.zip
+      sha256: e1262e9f4f244c441dcb54aa0e9abe4cf7b266ab02dc666fd975bd55aba9b3dc
+    linux-amd64:
+      url: https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.6/linux64/chrome-headless-shell-linux64.zip
+      sha256: 77a6442fd3c8acd3bef9e1067fc26f5ef464277d22f0e8cb58dc3e4077a3e458
