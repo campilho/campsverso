@@ -17,6 +17,7 @@ const PORT = Number(process.env.CAMPSVERSO_E2E_PORT ?? "8799");
 const MORADA = PORT - 1;
 const ARENA = PORT - 2;
 const OFFICE = PORT - 3; // o escritório (ADR-0078)
+const GABARITO = PORT - 5; // o gabarito de um projeto, que a homologação traz (ADR-0106)
 const PEOPLE = PORT - 4; // o escritório com o login e as pessoas de teste (o M33, ADR-0104)
 const WORLD = process.env.MUNDO ?? "farm-camps-01"; // MUNDO=farm-boavista-01 abre a fazenda 2 (ADR-0062)
 const only = process.env.CAMPSVERSO_E2E_SO; // um projeto só, com o servidor dele
@@ -57,7 +58,8 @@ const projects = [
   },
   { name: "escritorio", spec: /escritorio\.spec\.ts/, port: OFFICE, command: sandbox("office-campsverso-demo", OFFICE) },
   { name: "pessoas", spec: /pessoas\.spec\.ts/, port: PEOPLE, command: sandbox("office-campsverso-demo", PEOPLE, false, true) },
-].filter((project) => only === undefined || project.name === only);
+  { name: "gabarito", spec: /gabarito\.spec\.ts/, port: GABARITO, command: sandbox("office-campsverso-demo", GABARITO, false, true) },
+].filter((project) => (only === undefined ? project.name !== "gabarito" : project.name === only));
 
 export default defineConfig({
   testDir: "e2e",

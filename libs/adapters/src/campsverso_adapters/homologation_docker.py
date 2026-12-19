@@ -5,7 +5,8 @@ um projeto, de pé, num contêiner da mesma imagem dos devs.
   mesmos freios do computador do dev (`computer_docker.py`). O código entra por um `git archive` do
   commit, pela entrada padrão.
 - **O que roda lá dentro,** em ordem: a preparação (o `uv sync`, o `pnpm install` e a tela, do cache
-  da imagem), os testes da tela do escritório (o Playwright, com a pilha própria deles) e o mundo de
+  da imagem), os testes da tela do escritório (o Playwright, com a pilha própria deles), o gabarito
+  do projeto, quando todos os pedidos dele estão na ponta, e o mundo de
   demonstração, com o dev-script e sem modelo, que fica de pé para o proprietário testar.
 - **A tela** sai por uma porta só, em `127.0.0.1`, pela entrada (`homologation_gate.py`), que tira
   os cookies do escritório vivo de cada pedido.
@@ -57,6 +58,11 @@ cd ~/projeto/apps/ui
 CI=1 CAMPSVERSO_E2E_SO=escritorio pnpm exec playwright test --project escritorio --reporter list \\
   --max-failures 1
 """
+GABARITO = """
+cd ~/projeto/apps/ui
+CI=1 CAMPSVERSO_E2E_SO=gabarito pnpm exec playwright test --project gabarito --reporter list \\
+  --max-failures 1
+"""
 DEMO = f"""
 cd ~/projeto
 exec uv run --locked python -m campsverso_testkit.sandbox \\
@@ -90,6 +96,7 @@ class HomologationSettings:
     image: str
     repo: Path  # o repositório de trabalho, de onde sai o commit
     photos: Path  # a foto de cada ponta que passou
+    gabaritos: Path | None = None  # <projeto>/gabarito.spec.ts, fora do git: os devs não o veem
     port: int = 8767
     remote: str = "origin"
     name: str = "campsverso-homologacao"
@@ -310,11 +317,17 @@ class DockerHomologation:
         path.write_bytes(base64.b64decode(found.group(1)))
         return path
 
-    async def homologate(self, branch: str, head: str) -> Passed | Failed:
+    def _gabarito(self, branch: str) -> Path | None:
+        if self._s.gabaritos is None:
+            return None
+        path = self._s.gabaritos / branch.removeprefix("projeto/") / "gabarito.spec.ts"
+        return path if path.is_file() else None
+
+    async def homologate(self, branch: str, head: str, *, final: bool = False) -> Passed | Failed:
         """A ponta `head` do ramo, do zero: a preparação, os testes da tela, o mundo de pé e a foto.
-        Depois de uma falha, nada fica de pé."""
+        Com `final`, o gabarito do projeto, se houver um. Depois de uma falha, nada fica de pé."""
         try:
-            found = await self._judge(branch, head)
+            found = await self._judge(branch, head, self._gabarito(branch) if final else None)
         except HomologationUnavailableError, asyncio.CancelledError:
             await self.remove()
             raise
@@ -322,7 +335,7 @@ class DockerHomologation:
             await self.remove()
         return found
 
-    async def _judge(self, branch: str, head: str) -> Passed | Failed:
+    async def _judge(self, branch: str, head: str, gabarito: Path | None) -> Passed | Failed:
         await self._git("fetch", "-q", self._s.remote, branch)
         await self._check_image(head)
         await self._create(head)
@@ -333,6 +346,13 @@ class DockerHomologation:
             ok, out = await self._step(script, seconds)
             if not ok:
                 return Failed(step, readable(out))
+        if gabarito is not None:  # só agora entra no contêiner, e por cima do que o ramo tiver
+            spec = f"{PROJECT}/apps/ui/e2e/gabarito.spec.ts"
+            text = gabarito.read_bytes()
+            await self._docker("exec", "-i", self._s.name, "sh", "-c", f"cat > {spec}", stdin=text)
+            ok, out = await self._step(GABARITO, self._s.tests_seconds)
+            if not ok:
+                return Failed("o gabarito do projeto", readable(out))
         await self._open()
         return await self._smoke() or Passed(await self._photo(head))
 

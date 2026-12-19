@@ -165,8 +165,8 @@ class DockerBox:
         self._docker = docker
         self.url = docker.url
 
-    async def judge(self, branch: str, head: str) -> Verdict:
-        found = await self._docker.homologate(branch, head)
+    async def judge(self, branch: str, head: str, final: bool) -> Verdict:
+        found = await self._docker.homologate(branch, head, final=final)
         if isinstance(found, Failed):
             return Verdict(step=found.step, report=found.report)
         return Verdict(photo=None if found.photo is None else str(found.photo))
@@ -193,6 +193,7 @@ def homologator(
         image=computer.image,
         repo=repo,
         photos=home / "homologacao",
+        gabaritos=repo / "data/gabaritos",
         docker=tuple(computer.docker),
     )
     return Homologator(DockerBox(DockerHomologation(settings)), journal, time.monotonic)

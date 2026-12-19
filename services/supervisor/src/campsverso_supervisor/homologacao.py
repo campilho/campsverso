@@ -5,7 +5,8 @@ O escritório vivo segue o `origin/main`; a homologação segue a ponta de `proj
 1. **Olhar:** o gateway da pilha viva diz o projeto aberto, a ponta do ramo e o que já foi julgado.
 2. **Julgar:** a ponta nova, de um projeto em andamento, sobe num contêiner só dela, sem internet
    (`homologation_docker.py`, nos adaptadores): a preparação, os testes da tela, o mundo de
-   demonstração de pé e a foto. Roda numa tarefa ao lado; o laço do supervisor segue olhando o
+   demonstração de pé e a foto. Com todos os pedidos dentro, roda também o gabarito do projeto, que
+   os devs não veem. Roda numa tarefa ao lado; o laço do supervisor segue olhando o
    escritório, e uma troca de versão espera ela acabar.
 3. **Dizer:** o resultado vai ao kernel pelo gateway, e ele decide. O que passou fica de pé para o
    proprietário testar; o diário leva a foto à central do telefone.
@@ -42,7 +43,9 @@ class Box(Protocol):
 
     url: str
 
-    async def judge(self, branch: str, head: str) -> Verdict: ...
+    async def judge(self, branch: str, head: str, final: bool) -> Verdict:
+        """Com `final`, todos os pedidos estão na ponta: o gabarito do projeto roda também."""
+        ...
 
     async def reopen(self, branch: str, head: str) -> None: ...
 
@@ -69,6 +72,7 @@ class _Work:
     title: str
     branch: str
     head: str
+    final: bool
     reopening: bool
 
 
@@ -103,7 +107,8 @@ class Homologator:
             return
         head = None if project is None else project.get("head")
         if self._task is not None and self._work is not None:
-            if self._work.head != head:  # a ponta andou, ou o projeto acabou
+            final = project is not None and project.get("complete") is True
+            if (self._work.head, self._work.final) != (head, final):  # andou, ou o projeto acabou
                 await self._cancel()
             elif self._task.done():
                 await self._collect(office)
@@ -123,15 +128,18 @@ class Homologator:
             return  # nada entrou no ramo ainda
         if self._after.get(head, 0.0) > self._monotonic():
             return
-        reopening = project.get("homologated") == head
+        final = project.get("complete") is True
+        # A ponta que passou antes de o último pedido ser arquivado passa de novo, como a final.
+        reopening = project.get("homologated") == head and not (
+            final and project.get("state") == "em_andamento"
+        )
         if reopening:
             if await self._box.answering():
                 return
         elif project.get("state") not in JUDGED or project.get("failed") == head:
             return
-        work = _Work(
-            str(project["id"]), str(project.get("title") or project["id"]), branch, head, reopening
-        )
+        title = str(project.get("title") or project["id"])
+        work = _Work(str(project["id"]), title, branch, head, final, reopening)
         self._after = {head: self._monotonic() + self._retry}
         self._journal.write(
             "reabrindo_homologacao" if reopening else "homologando",
@@ -146,7 +154,7 @@ class Homologator:
         if work.reopening:
             await self._box.reopen(work.branch, work.head)
             return None
-        return await self._box.judge(work.branch, work.head)
+        return await self._box.judge(work.branch, work.head, work.final)
 
     async def _collect(self, office: Office) -> None:
         assert self._task is not None

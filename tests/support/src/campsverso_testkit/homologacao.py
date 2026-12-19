@@ -5,7 +5,7 @@ Usa a imagem do computador do dev (`make computador-imagem`) e outra porta e out
 tocar na homologação do escritório vivo. A foto fica em `data/homologacao/`. No fim, a tela fica de
 pé até o Ctrl+C, e o contêiner sai.
 
-    uv run python -m campsverso_testkit.homologacao [--ramo main] [--sair]
+    uv run python -m campsverso_testkit.homologacao [--ramo main] [--imagem TAG] [--final] [--sair]
 """
 
 import argparse
@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[4]
 PORT = 8768
 
 
-async def rehearse(branch: str, *, leave: bool) -> int:
+async def rehearse(branch: str, image: str | None, *, final: bool, leave: bool) -> int:
     computer = load_env(ROOT / "config/env/local.yaml", ROOT).computer
     if computer is None:
         print("O config/env/local.yaml não tem o computador do dev.")
@@ -35,9 +35,10 @@ async def rehearse(branch: str, *, leave: bool) -> int:
     head = subprocess.run(argv, check=True, capture_output=True, text=True).stdout.strip()
     box = DockerHomologation(
         HomologationSettings(
-            image=computer.image,
+            image=image or computer.image,
             repo=ROOT,
             photos=ROOT / "data/homologacao",
+            gabaritos=ROOT / "data/gabaritos",
             port=PORT,
             remote=".",
             name="campsverso-homologacao-ensaio",
@@ -47,7 +48,7 @@ async def rehearse(branch: str, *, leave: bool) -> int:
     started = time.monotonic()
     print(f"Homologando {head[:7]} ({branch})...", flush=True)
     try:
-        found = await box.homologate(branch, head)
+        found = await box.homologate(branch, head, final=final)
     except HomologationUnavailableError as error:
         print(f"Não pôde julgar, e não é do ramo: {error}")
         return 1
@@ -68,10 +69,12 @@ async def rehearse(branch: str, *, leave: bool) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(prog="homologacao")
     parser.add_argument("--ramo", default="HEAD")
+    parser.add_argument("--imagem", help="outra imagem; sem ela, a do config/env/local.yaml")
+    parser.add_argument("--final", action="store_true", help="roda também o gabarito do projeto")
     parser.add_argument("--sair", action="store_true", help="não deixa a tela de pé")
     args = parser.parse_args()
     try:
-        return asyncio.run(rehearse(args.ramo, leave=args.sair))
+        return asyncio.run(rehearse(args.ramo, args.imagem, final=args.final, leave=args.sair))
     except KeyboardInterrupt:
         return 0
 

@@ -24,14 +24,16 @@ class Box:
         default_factory=dict[str, "Verdict | Exception"]
     )
     judged: list[str] = field(default_factory=list[str])
+    finals: list[bool] = field(default_factory=list[bool])
     reopened: list[str] = field(default_factory=list[str])
     canceled: list[str] = field(default_factory=list[str])
     removed: int = 0
     up: bool = False
     gate: asyncio.Event = field(default_factory=asyncio.Event)
 
-    async def judge(self, branch: str, head: str) -> Verdict:
+    async def judge(self, branch: str, head: str, final: bool) -> Verdict:
         self.judged.append(head)
+        self.finals.append(final)
         try:
             await self.gate.wait()
         except asyncio.CancelledError:
@@ -105,6 +107,7 @@ def _project(head: str | None = A, state: str = "em_andamento") -> dict[str, Any
         "head": head,
         "homologated": None,
         "failed": None,
+        "complete": False,
     }
 
 
@@ -215,3 +218,23 @@ async def test_sem_projeto_aberto_o_conteiner_sai_uma_vez(rig: Rig) -> None:
     await rig.turn()
     assert rig.box.removed == 1
     assert rig.steps() == []
+
+
+async def test_com_todos_os_pedidos_dentro_a_ponta_e_julgada_como_a_final(rig: Rig) -> None:
+    """O gabarito só roda no fim: antes, ele falharia à toa e abriria um conserto. E a ponta que já
+    passou volta quando o último pedido é arquivado depois dela, para o PR final abrir."""
+    rig.box.gate.set()
+    for _ in range(3):
+        await rig.turn()
+    assert (rig.box.judged, rig.box.finals) == ([A], [False])
+    assert rig.office.about is not None
+    rig.office.about["complete"] = True
+    rig.now += RETRY_SECONDS + 1
+    for _ in range(3):
+        await rig.turn()
+    assert (rig.box.judged, rig.box.finals) == ([A, A], [False, True])
+    rig.office.about["state"] = "homologado"  # o kernel viu tudo dentro
+    rig.now += RETRY_SECONDS + 1
+    for _ in range(3):
+        await rig.turn()
+    assert rig.box.judged == [A, A]

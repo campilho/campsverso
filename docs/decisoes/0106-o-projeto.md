@@ -86,6 +86,7 @@ O usuário autorizou o Chromium na imagem. As escolhas que o plano não tinha:
 6. **O telefone diz só o passo que falhou.** O que o passo imprimiu fica no pedido de conserto e na janela: é texto de código que ninguém leu.
 7. **A troca de versão espera a homologação acabar,** porque as duas juntas pesariam na fumaça da versão nova. Uma ponta nova no meio cancela o julgamento da velha.
 8. **Só os testes da tela do escritório rodam nela** (`CAMPSVERSO_E2E_SO=escritorio`), com a pilha própria deles. O resto da tela e os testes de Python já rodaram no CI de cada entrega.
+9. **O gabarito roda só no fim.** É um teste da tela que nós escrevemos antes do projeto, a partir do requisito, em `data/gabaritos/<projeto>/gabarito.spec.ts`: fora do git, para os devs não o verem. Ele entra no contêiner depois dos outros testes, e só quando todos os pedidos estão aceitos ou arquivados. Antes disso, falharia pelo que ainda não foi feito e abriria consertos à toa. Se a ponta já passou e o último pedido foi arquivado depois, ela é julgada de novo, agora com o gabarito. Quando ele falha, o pedido de conserto leva a saída do teste: o dev fica sabendo o que faltou, e não lê o arquivo.
 
 **A prova, em 19/dez, com o contêiner de verdade** numa máquina do Docker à parte (4 processadores e 4 GB): a ponta passou em 6 min 19 s, quase tudo nos dez testes da tela, porque ali o navegador desenha sem placa de vídeo. A reabertura, sem os testes, levou 11 s. O contêiner não alcança a internet, e a entrada só escuta em `127.0.0.1`.
 

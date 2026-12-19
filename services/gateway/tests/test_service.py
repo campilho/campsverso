@@ -999,6 +999,14 @@ async def test_a_homologacao_do_supervisor_vira_o_comando_ao_kernel(rig: Rig) ->
     }
     found = rig.gateway.health()["project"]
     assert (found["branch"], found["head"], found["homologated"]) == ("projeto/ficha", head, None)
+    assert found["complete"] is False  # nenhum pedido ainda
+    for number, state in ((1, "aceito"), (2, "entregue")):
+        about = {"projeto": project, "estado": state}
+        ticket = {"kind": "ticket", "attributes": about}
+        rig.gateway.projection.entities[f"pedido-00{number}"] = ticket
+    assert rig.gateway.health()["project"]["complete"] is False
+    rig.gateway.projection.entities["pedido-002"]["attributes"]["estado"] = "arquivado"
+    assert rig.gateway.health()["project"]["complete"] is True
     sent: list[Mapping[str, Any]] = []
 
     async def heard(_: str, envelope: Envelope) -> None:

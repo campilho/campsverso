@@ -509,8 +509,27 @@ class GatewayService:
                     "head": about.get("topo"),
                     "homologated": about.get("homologado_topo"),
                     "failed": about.get("falhou_topo"),
+                    "complete": self._complete(project_id),
                 }
         return None
+
+    def _complete(self, project_id: str) -> bool:
+        """Todos os pedidos do projeto aceitos ou arquivados: a homologação da ponta vale como a
+        final, com o gabarito. Quem decide é o kernel, pela mesma conta."""
+        entities = self.projection.entities
+        if (
+            cast(Mapping[str, Any], entities[project_id]["attributes"]).get("estado")
+            == "planejando"
+        ):
+            return False
+        states = [
+            about.get("estado")
+            for entity in entities.values()
+            if entity.get("kind") == "ticket"
+            and (about := cast(Mapping[str, Any], entity.get("attributes") or {})).get("projeto")
+            == project_id
+        ]
+        return bool(states) and all(state in ("aceito", "arquivado") for state in states)
 
     async def homologation(self, given: Mapping[str, Any]) -> str | None:
         """O resultado da homologação da ponta do ramo de um projeto, do supervisor (o M35,

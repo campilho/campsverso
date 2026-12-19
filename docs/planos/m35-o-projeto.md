@@ -336,9 +336,10 @@ Em 19/dez. As escolhas que o plano não tinha estão nos três adendos da ADR-01
 | 11 | o teto por projeto: o aviso aos 80%, o projeto pausado aos 100%, o gasto na janela, e o teto novo na tela do operador ou pelo `/teto` |
 | 12 | o Chromium na receita do computador, na versão que o Playwright da trava pede |
 | 13 | a homologação no supervisor: cada ponta num contêiner novo, os testes da tela, o mundo de demonstração em `127.0.0.1:8767` e a foto no telefone; a que falha abre um pedido de conserto, e não devolve o último (o plano dizia devolver, mas ele já está aceito e mesclado) |
+| 14 | o rascunho do requisito, em [m35-requisito-da-ficha.md](m35-requisito-da-ficha.md), à espera da correção do proprietário; o gabarito, fora do git, que a homologação roda quando todos os pedidos estão dentro |
 | a mais | a rodada de ajustes: o proprietário testa, pede mudanças e aprova um plano novo, no mesmo projeto |
 
-**Faltam:** a parte 7 (o primeiro projeto) e o fechamento. Antes do primeiro projeto, a imagem nova do computador, com o Chromium, precisa existir na máquina do escritório vivo: sem ela, a homologação avisa e espera.
+**Faltam:** o passo 15 (o primeiro projeto no escritório vivo) e o fechamento. Antes do primeiro projeto, a imagem nova do computador, com o Chromium, precisa existir na máquina do escritório vivo: sem ela, a homologação avisa e espera.
 
 ## Fontes
 
