@@ -106,6 +106,24 @@ Uma entidade `ticket` guardada no quadro, com os atributos:
 | `comentario` | o que o gerente disse ao devolver, até 1.000 caracteres (ADR-0092; eram 280), ou o motivo do arquivamento |
 | `maos`, `modelo` | quem programa e com que modelo, escolhidos na prancheta (ADR-0089); sem escolha, valem os do mundo |
 
+### O projeto (o M35, ADR-0106)
+
+Um requisito de uma página que vira vários pedidos. É uma entidade `project` no quadro (`projeto-<nome>`), uma por vez, que só o proprietário abre, aprova e arquiva.
+
+| Estado | O que acontece |
+|---|---|
+| `planejando` | nasceu o pedido do plano, da função `planejar` (o Tiago), que entrega o `docs/projetos/<nome>/plano.yaml` |
+| `em_andamento` | o proprietário aprovou o plano, e os pedidos nasceram na ordem dele |
+| `pausado` | o teto de gasto estourou: nenhum pedido dele sai do quadro |
+| `homologado` | a ponta do ramo passou na homologação, com todos os pedidos aceitos; o PR final abre |
+| `promovido` | o proprietário mesclou o PR final no `main` |
+| `arquivado` | encerrado sem promover |
+
+- **O pedido de um projeto** tem a mais o `projeto`, a `funcao` de quem o pega, o `depende` (os números que precisam estar aceitos antes) e a `alcada` (os caminhos da segunda classe da constituição que o plano deu).
+- **A entrega entra no ramo `projeto/<nome>` sozinha, com quatro travas:** o CI verde, a constituição, o revisor sem achado grave e o aceite no quadro. O achado grave e o conflito devolvem a entrega ao mesmo dev, até duas vezes; depois, ela espera o gerente.
+- **O teto** (`teto`, em dólares) é escolhido na abertura. A guarda soma os pedidos do projeto, com o revisor; avisa aos 80% e, aos 100%, o dev estaciona o pedido e o projeto pausa. Para seguir, o operador sobe o teto e o gerente solta o pedido estacionado. O resto do escritório não para.
+- **O `main` é só do humano:** o escritório abre o PR final, e o proprietário o mescla.
+
 ## 6. As ações
 
 | Ação | Quem | Onde | Duração | O que faz |

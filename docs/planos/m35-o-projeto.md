@@ -114,7 +114,7 @@ O gateway já serve `/fichas`, `/fichas/{id}`, as instruções e as memórias, c
 
 **O `main` continua só do humano, em duas camadas:**
 1. **No nosso código:** o publicador recusa mesclar em qualquer base que não comece com `projeto/`, com um teste. A mesclagem do PR final, do ramo do projeto para o `main`, não existe no publicador.
-2. **No GitHub:** uma regra no `main` (um conjunto de regras ou a proteção de ramo) que exige o PR e o CI verde e não deixa o App passar por cima. **Falta confirmar se o plano gratuito de um repositório pessoal tem essa regra:** a página dos conjuntos de regras de hoje fala só dos planos Team e Enterprise, e a da proteção de ramos fala das organizações. Mexer nas configurações do GitHub é do usuário, com o ok dele (a decisão 5). Hoje, o App pode escrever em qualquer ramo, e só o nosso código o segura.
+2. **No GitHub** *(emenda de 19/dez: a regra já existe, "main protegido", desde 20/nov, e o App não passa por ela; nada a fazer)*: uma regra no `main` (um conjunto de regras ou a proteção de ramo) que exige o PR e o CI verde e não deixa o App passar por cima. **Falta confirmar se o plano gratuito de um repositório pessoal tem essa regra:** a página dos conjuntos de regras de hoje fala só dos planos Team e Enterprise, e a da proteção de ramos fala das organizações. Mexer nas configurações do GitHub é do usuário, com o ok dele (a decisão 5). Hoje, o App pode escrever em qualquer ramo, e só o nosso código o segura.
 
 **O PR final:** quando o último pedido do plano é aceito e a homologação passa, o publicador abre um PR só, do ramo do projeto para o `main`, com o relatório (os pedidos, as devoluções, as mãos, o custo e o tempo, lidos dos fatos), as fotos da homologação e a conta. O proprietário mescla com um clique, e o supervisor troca o escritório vivo como hoje.
 
@@ -319,10 +319,27 @@ O resto (as partes 1 a 3, 5 e 6) não chama modelo: o testkit, o dev-script e as
 - a promoção pelo telefone e a mesclagem sem o humano no `main` (o N4, fora da v0.5);
 - o subprojeto paralelo, os textos da tela por língua (M36 e M37).
 
+## Como ficou: as partes 1, 2, 3 e 5
+
+Em 19/dez, em commits locais. As escolhas que o plano não tinha estão no adendo da ADR-0106.
+
+| Passo | O que ficou |
+|---|---|
+| 1 a 3 | o projeto e o plano no quadro, a fila por função e dependência, a janela "Projeto", o Tiago com `planejar` |
+| 4 | o ramo `projeto/<projeto>`, com o `requisito.md`; o PR de cada entrega nele, sobre a ponta de agora |
+| 5 | o CI com as regras sempre do `origin/main` |
+| 6 | o veredito no mundo, preso ao commit, e a volta sozinha até duas vezes |
+| 7 | a constituição em duas classes, com os caminhos que o plano aprovado deu |
+| 8 | a mesclagem só em `projeto/*`, e o PR final para o `main`, com o relatório; a regra do GitHub já existia |
+| 11 | o teto por projeto: o aviso aos 80%, o projeto pausado aos 100%, o gasto na janela e o teto novo na tela do operador |
+
+**Faltam:** a parte 4 (o gerente de dois andares e o convocar), a 6 (a homologação), a 7 (o primeiro projeto) e o fechamento. Até a parte 4, o aceite de cada pedido é do humano, no quadro; até a 6, o PR final espera o comando da homologação, que existe e ninguém manda.
+
 ## Fontes
 
 - O plano macro da v0.5 (§1, §6, §7 e §10) e as ADRs 0083 (só o humano mescla), 0096 (o computador do dev), 0101 (decisões 7 a 10 e 12), 0103 (o teto e o detector) e 0105 (a ficha, e o convocar que veio para cá).
 - O levantamento do código de 16/dez (o agente de leitura), resumido na seção "O que o levantamento mostrou".
 - [Os preços da Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), lidos em 16/dez: o Fable 5.2 a US$ 8 e 40 por milhão de tokens, o Opus 5.5 a 4 e 20, o Sonnet 5.5 a 2 e 10; o cache lido a 0,20, 0,20 e 0,10.
+- [Mesclar um PR pela API](https://docs.github.com/en/rest/pulls/pulls?apiVersion=2022-11-28) (GitHub, lida em 18/dez): o corpo leva o `sha` que o topo do PR tem de ter e o `merge_method`; 200 devolve o `sha` da mesclagem, 405 é o que não pode ser mesclado, e 409, o `sha` que não confere.
 - [As regras disponíveis num conjunto de regras](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) (GitHub, lidas em 16/dez): restringir as atualizações, exigir o PR e o CI, bloquear o push forçado; a lista de quem passa por cima pode ter papéis, times ou Apps.
 - [Sobre os conjuntos de regras](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) e [sobre os ramos protegidos](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) (GitHub, lidas em 16/dez): os ramos podem ser escolhidos por padrão (`fnmatch`); a página fala dos planos Team e Enterprise e das organizações, e não confirma o plano gratuito de um repositório pessoal.

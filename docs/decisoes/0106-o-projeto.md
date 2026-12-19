@@ -42,3 +42,20 @@ O usuário aprovou o plano em 17/dez, com as doze decisões como recomendadas, i
 - **O kernel ganha a ação à distância,** que vale para qualquer cartucho. As permissões continuam no kernel, e o assunto do NATS não muda.
 - **O gerente passa a ter dois modelos:** a rotina, com o Sonnet 5.5, e a decisão, com o Fable 5.2.
 - **O que o usuário faz:** o requisito final do primeiro projeto, a aprovação do plano no N2, a regra do `main` no GitHub, o ok da imagem nova com o navegador, o ok do teto e das provas pagas, e a promoção.
+
+## Adendo de 19/dez: o que as partes 2, 3 e 5 decidiram
+
+Feitas numa noite, sem o usuário, que pediu as partes que não dependiam dele. As escolhas abaixo não estavam no plano.
+
+1. **A regra do `main` no GitHub já existia.** O conjunto de regras "main protegido", ativo desde 20/nov, pede um PR com uma aprovação e três checagens verdes, recusa o push forçado e a exclusão, e só o administrador passa por cima. O App do publicador não passa. Nada a fazer na segunda camada da decisão 5.
+2. **O veredito e o aceite ficam presos ao commit.** Um commit novo desfaz os dois. O publicador mescla com o `sha` que as travas viram, e o GitHub recusa se o topo mudou.
+3. **A entrega que volta sozinha volta ao mesmo dev,** até duas vezes; depois, espera o gerente. O CI vermelho não devolve sozinho. A revisão que falha é tentada até três vezes, e o conflito, refeito sobre a ponta nova três vezes antes de voltar.
+4. **Um achado grave não passa pelo aceite do gerente.** Só o proprietário passa por cima, mesclando ele mesmo no GitHub.
+5. **No pedido do plano, a trava é a aprovação do proprietário;** o revisor só comenta.
+6. **A segunda classe cobre só arquivo novo** em `contracts/` e `config/worlds/`. Mexer num contrato ou num mundo que já existe continua na primeira.
+7. **O teto pausa o projeto inteiro.** Aos 100%, a sessão do dev para, ele estaciona o pedido (`teto_do_projeto`), e o kernel põe o projeto em `pausado`: nenhum outro pedido dele sai do quadro. Soltar ou arquivar o pedido estacionado retoma o projeto. Se o teto não subiu, o próximo dev para de novo antes de chamar o modelo.
+8. **O teto sobe na tela do operador, por enquanto.** Pelo telefone, como o plano pede, vem com a parte 4, com a alçada do gerente.
+9. **O teto do projeto e o de um pedido nunca pausam o mundo.** O do dia e o total continuam valendo por cima.
+10. **O custo do revisor entra na conta.** Até aqui ele não era somado em teto nenhum. Agora o publicador mede a chamada, e ela conta no dia, no total, no pedido e no projeto, carimbada com o último instante do mundo que ele viu.
+
+**Falta conferir no primeiro projeto real:** a permissão do App para mesclar. A página do GitHub não diz qual é, e o testkit usa um GitHub falso.

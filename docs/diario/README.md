@@ -56,6 +56,7 @@ O registro de cada sessão de trabalho: o que foi feito, o que deu errado, as de
 | [14/dez/2026](2026-12-14.md) | o escritório vivo como serviço do `launchd`, o passo 21 do M32; o plano do M33 aprovado (ADR-0104) e a parte 1, as pessoas e a sessão |
 | [15/dez/2026](2026-12-15.md) | o M33, as partes 2 e 3: os papéis no servidor, o convidado que só assiste, o comando em nome da pessoa e um assento por vez no kernel (o `take` e o `seat_taken`); o `make certificado`, a rede de casa só por HTTPS e o toque longo |
 | [16/dez/2026](2026-12-16.md) | o login e a rede de casa no escritório vivo (o Mac e um Galaxy S24 entraram); a autoridade no aparelho ficou opcional, e o resto da prova da parte 4 do M33, para o fim de semana; o M34, a ficha, do plano ao fechamento: um dado por pessoa, as permissões no kernel (`not_permitted`), a alçada do gerente, as rotas da ficha e o gerente que pausa o dev em laço; o convocar foi para o M35 |
+| [19/dez/2026](2026-12-19.md) | o M35, as partes 1, 2, 3 e 5 (ADR-0106): o projeto com o ramo dele, as quatro travas, a constituição em duas classes, o PR final que só o humano mescla e o teto por projeto; o custo do revisor passou a contar nos tetos |
 
 ## A v0.1 em números
 
