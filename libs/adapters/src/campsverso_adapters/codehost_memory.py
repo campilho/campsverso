@@ -10,7 +10,15 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
-from campsverso_ports import MAIN, CiState, CodeHostError, CommitAuthor, PullRequest
+from campsverso_ports import (
+    MAIN,
+    CiState,
+    CodeHostError,
+    CommitAuthor,
+    MergeConflictError,
+    PullRequest,
+    mergeable,
+)
 
 URL = "https://github.com/exemplo/campsverso/pull/{number}"
 
@@ -33,6 +41,7 @@ class MemoryCodeHost:
     bodies: dict[int, str] = field(default_factory=dict[int, str])
     comments: dict[int, list[str]] = field(default_factory=dict[int, list[str]])
     commit_cis: dict[str, CiState] = field(default_factory=dict[str, CiState])
+    conflicts: set[int] = field(default_factory=set[int])  # os PRs que conflitam com a base
     main: str = "0" * 40  # a ponta do ramo principal, que ninguém aqui muda
 
     async def publish_branch(
@@ -97,6 +106,26 @@ class MemoryCodeHost:
         pull = self._pull(number)
         if pull.state == "open":
             self.pulls[number] = replace(pull, state="closed")
+
+    async def merge_pull_request(self, number: int, head: str, message: str) -> str:
+        pull = await self.pull_request(number)
+        if not mergeable(pull.base):
+            raise CodeHostError(f"o PR #{number} vai ao {pull.base}: ali só o humano mescla")
+        if pull.state == "merged" and pull.merge_commit is not None:
+            return pull.merge_commit
+        if pull.state != "open":
+            raise CodeHostError(f"o PR #{number} está {pull.state}")
+        if pull.head != head or number in self.conflicts:
+            raise MergeConflictError(f"o PR #{number} não mescla em {pull.base}")
+        files: dict[str, str | None] = {}
+        for commit in self.branches[pull.branch]:
+            files |= commit.files
+        commits = self.branches[pull.base]
+        body = json.dumps([pull.base, commits[-1].sha, head, message])
+        sha = hashlib.sha1(body.encode(), usedforsecurity=False).hexdigest()
+        commits.append(Commit(sha, commits[-1].sha, files, message, joined=head))
+        self.pulls[number] = replace(pull, state="merged", merge_commit=sha)
+        return sha
 
     async def commit_ci(self, sha: str) -> CiState | None:
         return self.commit_cis.get(sha)

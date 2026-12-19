@@ -13,7 +13,7 @@ import pytest
 from campsverso_adapters.codehost_github import GitHubApp, GitHubCodeHost
 from campsverso_adapters.codehost_memory import MemoryCodeHost
 from campsverso_adapters.git_patch import files_after_patch
-from campsverso_ports import CodeHostError, CommitAuthor
+from campsverso_ports import CodeHostError, CommitAuthor, MergeConflictError
 
 BASE = "a" * 40
 
@@ -363,3 +363,57 @@ async def test_o_github_junta_a_base_que_andou(tmp_path: Path, status: str, pare
     assert await host.branch_head("projeto/nenhum") is None
     with pytest.raises(CodeHostError, match="ramo principal"):
         await host.publish_branch("main", BASE, {"a.md": "x"}, "não")
+
+
+class MergeApi(FakeApi):
+    """O GitHub diante da mesclagem: a base do PR e a resposta do PUT são do teste."""
+
+    def __init__(self, base: str, status: int = 200) -> None:
+        super().__init__()
+        self.base, self.status = base, status
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        if request.method == "GET" and request.url.path.endswith("/pulls/12"):
+            pull = {
+                "html_url": "https://github.com/campilho/campsverso/pull/12",
+                "state": "open",
+                "merge_commit_sha": "e" * 40,  # a mesclagem de teste do GitHub, que não vale
+                "head": {"sha": "c" * 40, "ref": "dev/pedido-1"},
+                "base": {"ref": self.base},
+            }
+            return httpx2.Response(200, json=pull)
+        if request.method == "PUT":
+            self.calls.append(("PUT", request.url.path, json.loads(request.content)))
+            answer = {"sha": "d" * 40, "merged": True, "message": "ok"}
+            return httpx2.Response(self.status, json=answer)
+        return super().__call__(request)
+
+
+async def test_o_github_mescla_so_no_ramo_do_projeto_e_com_o_topo_conferido(tmp_path: Path) -> None:
+    api = MergeApi("projeto/x")
+    host = _host(api, _key(tmp_path))
+    assert (await host.pull_request(12)).merge_commit is None
+    assert await host.merge_pull_request(12, "c" * 40, "Pedido 1\n\nO corpo") == "d" * 40
+    (put,) = [c for c in api.calls if c[0] == "PUT"]
+    assert put[1].endswith("/pulls/12/merge")
+    assert put[2] == {
+        "sha": "c" * 40,
+        "merge_method": "merge",
+        "commit_title": "Pedido 1",
+        "commit_message": "O corpo",
+    }
+    for base in ("main", "projeto/", "dev/x", "master"):
+        api = MergeApi(base)
+        with pytest.raises(CodeHostError, match="só o humano"):
+            await _host(api, _key(tmp_path)).merge_pull_request(12, "c" * 40, "m")
+        assert not [c for c in api.calls if c[0] == "PUT"]
+
+
+@pytest.mark.parametrize(("status", "conflict"), [(405, True), (409, True), (403, False)])
+async def test_o_pr_que_nao_mescla_e_um_conflito(
+    tmp_path: Path, status: int, conflict: bool
+) -> None:
+    host = _host(MergeApi("projeto/x", status), _key(tmp_path))
+    with pytest.raises(CodeHostError) as caught:
+        await host.merge_pull_request(12, "c" * 40, "m")
+    assert isinstance(caught.value, MergeConflictError) == conflict

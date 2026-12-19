@@ -204,6 +204,7 @@ async def run(args: argparse.Namespace) -> int:
                 next_watch = clock.monotonic() + settings.poll_seconds
                 await service.retry_pending()  # a entrega que a rede derrubou (21/nov)
                 await service.watch()
+                await service.integrate()  # as entregas de projeto que passaram pelas travas
             if reviewing is not None and reviewing.done():
                 if not reviewing.cancelled() and reviewing.exception() is not None:
                     telemetry.error("codehost.review_crashed", error=repr(reviewing.exception()))

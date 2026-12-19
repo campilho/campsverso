@@ -33,6 +33,7 @@ type View = Mapping[str, Any]
 type Proposal = dict[str, Any]
 
 TODO, DOING, DELIVERED = "a_fazer", "fazendo", "entregue"
+PLAN_FUNCTION = "planejar"  # a função do pedido do plano de um projeto (o M35)
 PR_OPEN = "aberto"  # o PR do pedido, no GitHub (ADR-0083)
 # As coisas da copa e das pausas (os tipos do gênero office; ADR-0080, ADR-0082).
 COOLER, COFFEE, COPA_TABLE, COPA_CHAIR, RESTROOM = (
@@ -336,7 +337,19 @@ def bench_calls(view: View) -> list[dict[str, Any]]:
     return calls
 
 
-def workshop_session(ticket: Mapping[str, Any], view: View | None = None) -> dict[str, Any]:
+def plan_step(ticket: Mapping[str, Any], plan: str | None) -> list[dict[str, Any]]:
+    """No pedido do plano de um projeto (o M35), o script escreve o plano pronto da configuração
+    dele (`plan`, só nos testes): sem modelo, ele não sabe planejar."""
+    a = attrs(ticket)
+    if plan is None or a.get("funcao") != PLAN_FUNCTION:
+        return []
+    path = f"docs/projetos/{str(a['projeto']).removeprefix('projeto-')}/plano.yaml"
+    return [{"tool": "escrever", "args": {"path": path, "content": plan}}]
+
+
+def workshop_session(
+    ticket: Mapping[str, Any], view: View | None = None, plan: str | None = None
+) -> dict[str, Any]:
     """A sessão do dev-script na oficina (ADR-0080), o script de reserva: sem modelo, ele registra o
     pedido num arquivo, chama os robôs da bancada que têm argumentos para ele e entrega. O
     controlador a roda pela porta da oficina antes de propor a entrega, e a tira da proposta num
@@ -373,6 +386,7 @@ def workshop_session(ticket: Mapping[str, Any], view: View | None = None) -> dic
                     "content": "\n".join(lines),
                 },
             },
+            *plan_step(ticket, plan),
             *([] if view is None else bench_calls(view)),
             {"tool": "ver_mudancas", "args": {}},
             {"tool": "pronto", "args": {}},
@@ -496,7 +510,7 @@ class DevScript:
                     "action": "deliver",
                     "params": {},
                     "intent": "entregar o pedido",
-                    "workshop": workshop_session(doing, view),
+                    "workshop": workshop_session(doing, view, self.config.get("plan")),
                 }
             chunk = int(self.config["chunk_seconds"])
             return {
@@ -798,6 +812,9 @@ class ManagerScript:
             for t in tickets(view)
             if attrs(t)["estado"] == DELIVERED and attrs(t).get("pr_estado") != PR_OPEN
         ]
+        project = self._project(view)
+        if project is not None:
+            return project if near_board else go_near(str(board["entity_id"]), "ir ao quadro")
         if delivered or len(due) > written_today:
             if not near_board:
                 return go_near(str(board["entity_id"]), "ir ao quadro")
@@ -819,6 +836,37 @@ class ManagerScript:
                 params["everyone"] = True
             return {"action": "write_ticket", "params": params, "intent": "escrever um pedido"}
         return wait(int(self.config["wait_seconds"]), "esperar")
+
+    def _project(self, view: View) -> Proposal | None:
+        """O proprietário de um projeto (o M35), com `project` na configuração (só nos testes):
+        abre o projeto, aprova o plano que chegou ao quadro e aceita cada entrega com o PR aberto,
+        uma vez por commit. Quem mescla no ramo é o publicador."""
+        wanted = cast(Mapping[str, Any] | None, self.config.get("project"))
+        if wanted is None or self.dev_came != day_of(view):
+            return None
+        found = next(iter(entities(view, "project")), None)
+        if found is None:
+            return {"action": "open_project", "params": dict(wanted), "intent": "abrir o projeto"}
+        for ticket in tickets(view):
+            a = attrs(ticket)
+            topped = a.get("pr_estado") == PR_OPEN and a.get("aceite_topo") != a.get("pr_topo")
+            if a["estado"] != DELIVERED or not topped or a.get("escalado"):
+                continue
+            if a.get("funcao") == PLAN_FUNCTION:
+                if attrs(found).get("plano") is None:
+                    continue  # o plano ainda não chegou ao quadro
+                return {
+                    "action": "approve_plan",
+                    "params": {"target": str(found["entity_id"])},
+                    "intent": "aprovar o plano",
+                }
+            if a.get("revisao_topo") == a.get("pr_topo") and not a.get("revisao_graves"):
+                return {
+                    "action": "accept_ticket",
+                    "params": {"target": str(ticket["entity_id"])},
+                    "intent": f"aceitar o pedido {a['numero']}",
+                }
+        return None
 
     def _written_today(self, view: View) -> int:
         suffix = f"(dia {day_of(view)})"

@@ -1,0 +1,223 @@
+"""Um projeto do começo ao fim, sem modelo (o M35, ADR-0106; o plano, §11): o dev-script planeja e
+programa, o gerente-script faz o proprietário, o revisor é falso, e o repositório de fora é um git
+de verdade numa pasta.
+
+O projeto abre; o ramo nasce do `main`; o plano vira três pedidos em fila; cada entrega entra no
+ramo só com as quatro travas; o achado grave volta sozinho ao dev; com a homologação, o PR final
+abre contra o `main`, e só a mesclagem do humano promove o projeto."""
+
+from itertools import pairwise
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from campsverso_codehost.reviewer import Review, ReviewInput, findings_of, parse
+from campsverso_contracts import CONTRACT_TYPES, subject
+from campsverso_kernel.replay import replay_day
+from campsverso_ports import MAIN, MergeConflictError
+from campsverso_testkit.git_host import GitCodeHost
+from campsverso_testkit.oficina import example_office_repo
+from campsverso_testkit.pipeline import Pipeline
+
+PROJECT, BRANCH = "projeto-diario", "projeto/diario"
+OPEN = {
+    "slug": "diario",
+    "title": "O diário da sala",
+    "requirement": "Um diário do que acontece na sala, por dia.",
+    "budget_usd": 5,
+    "off_hours": False,
+}
+PLAN = """\
+type: campsverso.data.plano.v1
+project: projeto-diario
+summary: O diário em três pedidos, um depois do outro.
+tickets:
+  - {id: formato, title: O formato do diário, acceptance: Um exemplo., size: P, function: programar}
+  - id: escrita
+    title: A escrita do diário
+    acceptance: O dia de hoje escrito.
+    size: P
+    function: programar
+    depends: [formato]
+  - id: leitura
+    title: A leitura do diário
+    acceptance: O dia de ontem lido.
+    size: P
+    function: programar
+    depends: [formato, escrita]
+"""
+HOMOLOGATE = "campsverso.cmd.office.project.homologate.v1"
+
+
+class Reviewer:
+    """O revisor falso: acha um defeito grave na primeira entrega da escrita, e só nela."""
+
+    def __init__(self) -> None:
+        self.read: list[tuple[str, str]] = []
+
+    async def __call__(self, item: ReviewInput) -> Review:
+        first = item.title not in [title for title, _ in self.read]
+        self.read.append((item.title, item.head))
+        grave = first and item.title == "A escrita do diário"
+        text = "Veredito: mesclar\n\nTudo certo."
+        if grave:
+            text = "Veredito: devolver\n\n1. **grave** · docs/a.md:1 · escreve o dia errado."
+        verdict, body, _ = parse(text)
+        found = len(findings_of(body))
+        return Review("google/gemini-4-neon", verdict, body, found, 0.02, False, None, "h")
+
+
+def _facts(pipeline: Pipeline, name: str) -> list[dict[str, Any]]:
+    return pipeline.of_type(f"office.{name}")
+
+
+async def _turn(pipeline: Pipeline) -> None:
+    """Dez minutos de mundo e uma volta do publicador, com o CI verde em todo PR novo."""
+    service, host = pipeline.codehost, pipeline.host
+    assert service is not None
+    assert host is not None
+    await pipeline.run_until(pipeline.core.tick + pipeline.day // 144)
+    await service.retry_pending()
+    await service.review_pending()
+    for number in sorted(host.pulls):
+        pull = await host.pull_request(number)
+        if pull.state == "open" and pull.ci is None:
+            host.set_ci(number, "success")
+    await service.watch()
+    await service.integrate()
+    assert service.failure is None
+
+
+async def _until(pipeline: Pipeline, name: str, count: int = 1) -> None:
+    end = pipeline.core.tick + 2 * pipeline.day
+    while len(_facts(pipeline, name)) < count:
+        assert pipeline.core.tick < end, f"{name} não chegou a {count} em dois dias"
+        await _turn(pipeline)
+
+
+async def _homologate(pipeline: Pipeline, head: str) -> None:
+    """A homologação é da parte 6: aqui, o comando do operador, como ela o mandará."""
+    info = CONTRACT_TYPES[HOMOLOGATE]
+    envelope = {
+        "specversion": "1.0",
+        "id": pipeline.ids.new_id(),
+        "source": f"/operator/{pipeline.worldid}",
+        "type": HOMOLOGATE,
+        "time": "2026-11-16T12:00:00.000Z",
+        "datacontenttype": "application/json",
+        "dataschema": info.dataschema,
+        "worldid": pipeline.worldid,
+        "cartridge": pipeline.cartridge,
+        "seq": 0,
+        "actor": "system/supervisor",
+        "provenance": "simulated",
+        "visibility": info.visibility,
+        "data": {"project_id": PROJECT, "head": head},
+    }
+    await pipeline.bus.publish(subject(HOMOLOGATE, pipeline.worldid), envelope)
+
+
+async def test_um_projeto_vai_do_pedido_ao_pr_final_sem_o_main(tmp_path: Path) -> None:
+    repo = example_office_repo(tmp_path)
+    host, reviewer = GitCodeHost(repo, tmp_path / "fora.git"), Reviewer()
+    pipeline = Pipeline(
+        cartridge="office_campsverso",
+        workshop_repo=repo,
+        codehost=True,
+        project_host=host,
+        reviewer=reviewer,
+        dev_config={"plan": PLAN},
+        helper_config={"gerente": {"tickets": [], "project": OPEN}},
+    )
+    main = host.main
+    await pipeline.start()
+
+    # O plano aprovado entra no ramo e vira três pedidos em fila.
+    await _until(pipeline, "project.planned.v1")
+    assert [t["title"] for t in _facts(pipeline, "ticket.created.v1")[1:]] == [
+        "O formato do diário",
+        "A escrita do diário",
+        "A leitura do diário",
+    ]
+    await _until(pipeline, "project.integrated.v1", 4)
+
+    # A fila: nenhum pedido sai antes de os anteriores dele entrarem no ramo.
+    order: list[tuple[str, int]] = []
+    for envelope in pipeline.envelopes:
+        for name in ("taken.v1", "accepted.v1"):
+            if envelope["type"] == f"campsverso.office.ticket.{name}":
+                order.append((name[:5], int(envelope["data"]["number"])))
+    numbers = [t["number"] for t in _facts(pipeline, "ticket.created.v1")]
+    for before, after in pairwise(numbers[1:]):  # o plano não é uma dependência dos pedidos
+        assert order.index(("accep", before)) < order.index(("taken", after))
+
+    # O achado grave voltou sozinho, uma vez, e a entrega refeita passou de novo pelo revisor.
+    (returned,) = _facts(pipeline, "ticket.returned.v2")
+    assert (returned["number"], returned["via"]) == (numbers[2], "revisor")
+    assert "**grave**" in returned["comment"]
+    assert [t for t, _ in reviewer.read].count("A escrita do diário") == 2
+    assert _facts(pipeline, "ticket.escalated.v1") == []
+
+    # Tudo no ramo do projeto, e nada no `main`.
+    files = host.files(BRANCH)
+    assert {"docs/projetos/diario/requisito.md", "docs/projetos/diario/plano.yaml"} <= set(files)
+    assert {f"docs/oficina/pedido-{n:03d}.md" for n in numbers} <= set(files)
+    assert host.files(MAIN) == host.files(main)
+    assert {p.base for p in host.pulls.values()} == {BRANCH}
+
+    # A homologação da ponta, com todos os pedidos dentro, abre o PR final.
+    tip = await host.branch_head(BRANCH)
+    assert tip is not None
+    assert _facts(pipeline, "project.integrated.v1")[-1]["head"] == tip
+    await _homologate(pipeline, tip)
+    await _until(pipeline, "project.pr_opened.v1")
+    assert _facts(pipeline, "project.homologated.v1")[-1]["complete"] is True
+    number = _facts(pipeline, "project.pr_opened.v1")[0]["pull_request"]
+    final = host.pulls[number]
+    assert (final.branch, final.base, final.state) == (BRANCH, MAIN, "open")
+    assert "4 pedido(s), 1 devolução(ões)" in host.bodies[number]
+    for _ in range(3):
+        await _turn(pipeline)
+    assert host.pulls[number].state == "open"  # o publicador não o mescla
+
+    # O humano mescla no GitHub: o projeto foi promovido.
+    host.merge(number)
+    await _until(pipeline, "project.promoted.v1")
+    assert pipeline.of_type("world.command.rejected.v1") == []
+
+    # O replay do primeiro dia dá o mesmo mundo.
+    while pipeline.core.tick % pipeline.day:
+        await pipeline.run_until((pipeline.core.tick // pipeline.day + 1) * pipeline.day)
+    core = pipeline.core
+    result = replay_day(
+        core.definition,
+        core.config,
+        pipeline.version,
+        pipeline.store,
+        pipeline.blobs,
+        pipeline.envelopes,
+        1,
+        pipeline.validator,
+    )
+    assert result.equal, result.first_difference()
+
+
+async def test_o_repositorio_de_fora_mescla_e_acusa_o_conflito_como_o_git(tmp_path: Path) -> None:
+    host = GitCodeHost(example_office_repo(tmp_path), tmp_path / "fora.git")
+    start = await host.publish_branch(BRANCH, host.main, {"a.md": "um\n"}, "o ramo")
+    heads = [
+        await host.publish_branch(f"dev/pedido-{n}", start, files, f"o pedido {n}")
+        for n, files in enumerate(({"a.md": "dois\n"}, {"b.md": "b\n"}, {"a.md": "três\n"}), 1)
+    ]
+    for n in (1, 2, 3):
+        await host.open_pull_request(f"dev/pedido-{n}", "t", "c", base=BRANCH)
+    await host.merge_pull_request(1, heads[0], "um")
+    tip = await host.merge_pull_request(2, heads[1], "dois")
+    with pytest.raises(MergeConflictError):
+        await host.merge_pull_request(3, heads[2], "três")
+    assert await host.branch_head(BRANCH) == tip
+    # Refeita sobre a ponta nova, a mesma entrega entra.
+    again = await host.publish_branch("dev/pedido-3", tip, {"a.md": "três\n"}, "r", join_base=True)
+    assert await host.merge_pull_request(3, again, "três") != tip
+    assert "b.md" in host.files(BRANCH)

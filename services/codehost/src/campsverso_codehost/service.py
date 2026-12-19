@@ -14,9 +14,10 @@ conhece e relata o que mudou: o topo, o CI, mesclado ou fechado. O mundo conhece
 muda nada, e o mesmo relato não sai duas vezes seguidas.
 
 Quem decide é o kernel: o serviço só propõe (`cmd.office.pull_request.report.v1`), como qualquer
-controlador (princípio 2). O modelo nunca vê o GitHub, e o serviço nunca mescla. O estado (os
-títulos dos pedidos, os PRs abertos e o último relato de cada um) vai para um arquivo antes de cada
-confirmação; depois de uma queda, o serviço retoma dele, e o PR aberto de novo é o mesmo.
+controlador (princípio 2). O modelo nunca vê o GitHub, e o serviço nunca mescla no `main`. O
+estado (os títulos dos pedidos, os PRs abertos e o último relato de cada um) vai para um arquivo
+antes de cada confirmação; depois de uma queda, o serviço retoma dele, e o PR aberto de novo é o
+mesmo.
 
 **O revisor de outra família** (parte 3 do M25): cada entrega publicada, aberta ou atualizada, entra
 numa fila (no mesmo arquivo), e o laço do serviço a esvazia fora do consumidor, porque uma revisão
@@ -29,14 +30,29 @@ entrega ao dev.
 (`projeto/<nome>`) da ponta do `main`, com o requisito. A entrega de um pedido do projeto continua
 no ramo do dev, mas o PR vai contra o ramo do projeto, e o commit nasce sobre a ponta dele. Enquanto
 o ramo não existe, a entrega espera, como quando a rede cai.
+
+**A integração** (`integrate`, o M35): a cada volta, a entrega de projeto que passou pelas quatro
+travas no mesmo commit (o CI, a constituição, o revisor e o aceite; `projects.py`) entra no ramo do
+projeto, sem o humano. A que conflita por três voltas seguidas volta ao dev. Com o projeto
+homologado inteiro, o publicador abre o PR final, do ramo do projeto para o `main`, com o relatório;
+o vigia conta quando o proprietário o mescla.
 """
 
 import json
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any, cast
 
 from campsverso_codehost.hands import Hand, apply, written
+from campsverso_codehost.projects import (
+    PLAN_FUNCTION,
+    Gates,
+    Work,
+    days_between,
+    final_body,
+    work_of,
+)
+from campsverso_codehost.projects import apply as count
 from campsverso_codehost.reviewer import (
     Review,
     ReviewInput,
@@ -56,9 +72,11 @@ from campsverso_ports import (
     Envelope,
     EventBus,
     IdGenerator,
+    MergeConflictError,
     PullRequest,
     Telemetry,
     WallClock,
+    mergeable,
 )
 
 CREATED = "campsverso.office.ticket.created.v1"
@@ -73,13 +91,23 @@ RETRY_LIMIT = 60  # com a volta do vigia de 60 s, uma hora de tentativas
 REPORT = "campsverso.cmd.office.pull_request.report.v1"
 VERDICT = "campsverso.cmd.office.pull_request.review.v1"
 SEND_BACK = "campsverso.cmd.office.delivery.send_back.v1"
-REVIEW_TRIES = (
-    3  # a revisão de um pedido de projeto que nenhum modelo respondeu: sem ela, não entra
-)
+# A revisão de um pedido de projeto que nenhum modelo respondeu: sem ela, a entrega não entra.
+REVIEW_TRIES = 3
+# As voltas seguidas sem mesclar no ramo antes de devolver: o GitHub responde o mesmo quando a base
+# acabou de andar, e a volta seguinte passa.
+CONFLICT_TRIES = 3
 COMMENT_MAX = 1000  # o comentário da devolução, no quadro
 PLAN = "campsverso.cmd.office.project.plan.v1"
-PLAN_FUNCTION = "planejar"
+PROJECT_REPORT = "campsverso.cmd.office.project.report.v1"
+REVIEWED = "campsverso.office.ticket.pr_reviewed.v1"
+APPROVED = "campsverso.office.ticket.approved.v1"
 PROJECT_OPENED = "campsverso.office.project.opened.v1"
+PROJECT_INTEGRATED = "campsverso.office.project.integrated.v1"
+PROJECT_HOMOLOGATED = "campsverso.office.project.homologated.v1"
+PROJECT_PR_OPENED = "campsverso.office.project.pr_opened.v1"
+PROJECT_PR_CLOSED = "campsverso.office.project.pr_closed.v1"
+PROJECT_PROMOTED = "campsverso.office.project.promoted.v1"
+PROJECT_ARCHIVED = "campsverso.office.project.archived.v1"
 ACTOR = "system/codehost"
 
 # O texto de cada arquivo mudado sobre a base, a partir do patch: o git, na raiz de composição.
@@ -117,6 +145,7 @@ class OpenPullRequest:
     branch: str
     head: str
     ci: str | None = "pending"
+    gates: Gates = field(default_factory=Gates)  # num pedido de projeto: o revisor e o aceite
 
 
 @dataclass(frozen=True)
@@ -141,12 +170,22 @@ class Project:
     requirement: str
     created: bool = False  # o ramo já existe no repositório de fora
     attempts: int = 0
+    opened: str | None = None  # quando abriu, no relógio do mundo
+    ready: str | None = None  # quando a homologação completa passou, à espera do PR final
+    pull_request: int | None = None  # o PR final, enquanto está aberto
+    pr_attempts: int = 0
 
 
 def _ticket(saved: Mapping[str, Any]) -> Ticket:
     """O pedido do arquivo: o JSON guarda a alçada como lista."""
     fields: dict[str, Any] = {**saved, "clearance": tuple(saved.get("clearance") or ())}
     return Ticket(**fields)
+
+
+def _open(saved: Mapping[str, Any]) -> OpenPullRequest:
+    gates = cast(Mapping[str, Any], saved.get("gates") or {})
+    fields: dict[str, Any] = {**saved, "gates": Gates(**gates)}
+    return OpenPullRequest(**fields)
 
 
 def branch_of(number: int, prefix: str = "dev/", dev: str | None = None) -> str:
@@ -220,11 +259,14 @@ class CodeHostService:
         # nem quando o GitHub falha e a volta do vigia publica de novo.
         self.plans: dict[str, str] = {}
         self.projects: dict[str, Project] = {}
+        # O que cada pedido de projeto levou, para o relatório do PR final.
+        self.works: dict[str, Work] = {}
         self._cartridge = ""
         self._load()
         self._consumer: Consumer | None = None
         self._projects_consumer: Consumer | None = None
         self._hands_consumer: Consumer | None = None
+        self._sessions_consumer: Consumer | None = None
         self._seq = 0
         self.failure: BaseException | None = None
 
@@ -236,7 +278,7 @@ class CodeHostService:
         except FileNotFoundError, KeyError:
             return
         self.tickets = {k: _ticket(v) for k, v in saved["tickets"].items()}
-        self.open = {k: OpenPullRequest(**v) for k, v in saved["open"].items()}
+        self.open = {k: _open(v) for k, v in saved["open"].items()}
         self.sent = saved["sent"]
         self.reviews = list(saved.get("reviews") or [])
         self.unreviewed = list(saved.get("unreviewed") or [])
@@ -247,6 +289,7 @@ class CodeHostService:
         self.plans = dict(saved.get("plans") or {})
         projects = cast(Mapping[str, Mapping[str, Any]], saved.get("projects") or {})
         self.projects = {k: Project(**v) for k, v in projects.items()}
+        self.works = dict(saved.get("works") or {})
         self._cartridge = saved["cartridge"]
 
     def _save(self) -> None:
@@ -262,6 +305,7 @@ class CodeHostService:
             "hands": self.hands,
             "plans": self.plans,
             "projects": {k: asdict(v) for k, v in self.projects.items()},
+            "works": self.works,
             "cartridge": self._cartridge,
         }
         self._state.put(self._key, json.dumps(saved, ensure_ascii=False).encode())
@@ -276,7 +320,10 @@ class CodeHostService:
         self._hands_consumer = await self._bus.consume(
             f"campsverso.{w}.world.office.hand.>", f"codehost-{w}-hands", self._on_hands
         )
-        # Os projetos, pelo mesmo motivo, num consumidor próprio (o M35).
+        # Os projetos e as sessões, pelo mesmo motivo, em consumidores próprios (o M35).
+        self._sessions_consumer = await self._bus.consume(
+            f"campsverso.{w}.world.office.session.>", f"codehost-{w}-sessions", self._on_sessions
+        )
         self._projects_consumer = await self._bus.consume(
             f"campsverso.{w}.world.office.project.>", f"codehost-{w}-projects", self._on_projects
         )
@@ -285,7 +332,12 @@ class CodeHostService:
         )
 
     async def stop(self) -> None:
-        for consumer in (self._consumer, self._projects_consumer, self._hands_consumer):
+        for consumer in (
+            self._consumer,
+            self._projects_consumer,
+            self._sessions_consumer,
+            self._hands_consumer,
+        ):
             if consumer is not None:
                 await consumer.unsubscribe()
 
@@ -297,20 +349,105 @@ class CodeHostService:
         if changed:
             self._save()
 
+    async def _on_sessions(self, batch: Sequence[tuple[str, Envelope]]) -> None:
+        changed = False
+        for _, envelope in batch:
+            data = cast(Mapping[str, Any], envelope["data"])
+            changed = count(self.works, str(envelope["type"]), data) or changed
+        if changed:
+            self._save()
+
     async def _on_projects(self, batch: Sequence[tuple[str, Envelope]]) -> None:
         try:
             for _, envelope in batch:
-                kind, data = str(envelope["type"]), cast(Mapping[str, Any], envelope["data"])
-                project_id = str(data["project_id"])
-                if kind == PROJECT_OPENED and project_id not in self.projects:
-                    self.projects[project_id] = Project(
-                        str(data["title"]), str(data["requirement"])
-                    )
-                    await self._open_branch(project_id)
+                self._cartridge = str(envelope["cartridge"])
+                await self._on_project(envelope, cast(Mapping[str, Any], envelope["data"]))
             self._save()
         except Exception as error:
             self.failure = error
             raise
+
+    async def _on_project(self, envelope: Envelope, data: Mapping[str, Any]) -> None:
+        kind, project_id = str(envelope["type"]), str(data["project_id"])
+        when = str(envelope["simtime"]) if envelope.get("simtime") else None
+        if kind == PROJECT_OPENED:
+            if project_id not in self.projects:
+                self.projects[project_id] = Project(
+                    str(data["title"]), str(data["requirement"]), opened=when
+                )
+                await self._open_branch(project_id)
+            return
+        project = self.projects.get(project_id)
+        if project is None:
+            return
+        if kind == PROJECT_INTEGRATED:
+            project.ready = None  # a ponta andou: a homologação de antes não vale
+        elif kind == PROJECT_HOMOLOGATED and data.get("complete"):
+            if project.pull_request is None:  # um PR final já aberto acompanha o ramo sozinho
+                project.ready, project.pr_attempts = when or str(envelope["time"]), 0
+                await self._open_final(project_id)
+        elif kind == PROJECT_PR_OPENED:
+            project.pull_request, project.ready = int(data["pull_request"]), None
+        elif kind in (PROJECT_PR_CLOSED, PROJECT_PROMOTED):
+            project.pull_request = project.ready = None
+        elif kind == PROJECT_ARCHIVED:
+            number, project.pull_request, project.ready = project.pull_request, None, None
+            if number is not None:
+                body = _closing_body(
+                    "O projeto foi arquivado",
+                    self._public(data.get("comment"))
+                    or "O proprietário arquivou o projeto no quadro do escritório.",
+                )
+                self.closing[project_id] = {"pull_request": number, "body": body, "attempts": 0}
+                await self._close(project_id)
+
+    async def _open_final(self, project_id: str) -> None:
+        """O PR final (o M35, ADR-0106): do ramo do projeto para o `main`, com o relatório. O
+        publicador só o abre; quem mescla é o proprietário."""
+        project, branch = self.projects[project_id], project_branch(project_id)
+        mine = sorted(
+            (t.number, t.title, self.works[key], len(self.hands.get(key) or {}))
+            for key, t in self.tickets.items()
+            if t.project == project_id and self.works.get(key, {}).get("pr") is not None
+        )
+        title = f"Projeto: {project.title}"
+        took = days_between(project.opened, project.ready)
+        body = final_body(project.title, branch, mine, self._dev_names, took)
+        if self._has_forbidden(f"{title}\n{body}"):  # o PR é público: o relatório fica no quadro
+            self._telemetry.warning("codehost.final_withheld", project_id=project_id)
+            title = "Projeto do escritório"
+            body = "O relatório deste projeto não pode sair; os pedidos estão no quadro."
+        try:
+            pull = await self._host.open_pull_request(branch, title, body)
+        except CodeHostError as error:
+            project.pr_attempts += 1
+            self._telemetry.warning(
+                "codehost.final_failed",
+                project_id=project_id,
+                tries=project.pr_attempts,
+                error=str(error),
+            )
+            return
+        project.pull_request, project.ready = pull.number, None
+        self._telemetry.info("codehost.final", project_id=project_id, pull_request=pull.number)
+        await self._project_report(
+            project_id, pull.number, "opened", {"url": pull.url, "head": pull.head}
+        )
+
+    async def _project_report(
+        self,
+        project_id: str,
+        pull_request: int,
+        state: str,
+        extra: Mapping[str, str] | None = None,
+    ) -> int:
+        mark = [pull_request, state]
+        if self.sent.get(project_id) == mark:
+            return 0
+        self.sent[project_id] = mark
+        data = {"project_id": project_id, "pull_request": pull_request, "state": state}
+        await self._command(PROJECT_REPORT, {**data, **(extra or {})}, None)
+        return 1
 
     async def _open_branch(self, project_id: str) -> None:
         """O ramo do projeto, da ponta do `main`, com o requisito num arquivo. O repositório é
@@ -362,6 +499,8 @@ class CodeHostService:
         kind, data = str(envelope["type"]), cast(Mapping[str, Any], envelope["data"])
         self._cartridge = str(envelope["cartridge"])
         ticket_id = str(data.get("ticket_id"))
+        if self._ticket(ticket_id).project is not None:
+            count(self.works, kind, data)
         if kind == CREATED:
             self.tickets[ticket_id] = Ticket(
                 int(data["number"]),
@@ -375,6 +514,8 @@ class CodeHostService:
             )
         elif kind == RETURNED:
             self.plans.pop(ticket_id, None)  # o plano refeito vai de novo ao quadro
+            if ticket_id in self.open:
+                self.open[ticket_id].gates = Gates()
             if data.get("model") and ticket_id in self.tickets:
                 self.tickets[ticket_id] = replace(self.tickets[ticket_id], model=str(data["model"]))
         elif kind == PR_OPENED:
@@ -386,8 +527,14 @@ class CodeHostService:
             )
         elif kind == PR_UPDATED and ticket_id in self.open:
             known = self.open[ticket_id]
-            known.head = str(data.get("head") or known.head)
+            if data.get("head") and str(data["head"]) != known.head:
+                known.head, known.gates = str(data["head"]), Gates()
             known.ci = str(data.get("ci") or known.ci)
+        elif kind == REVIEWED and ticket_id in self.open:
+            gates = self.open[ticket_id].gates
+            gates.reviewed, gates.graves = str(data["head"]), int(data["grave"])
+        elif kind == APPROVED and ticket_id in self.open:
+            self.open[ticket_id].gates.approved = str(data["head"])
         elif kind in (PR_MERGED, PR_CLOSED):
             self.open.pop(ticket_id, None)
         elif kind == ARCHIVED and data.get("pull_request"):
@@ -446,7 +593,7 @@ class CodeHostService:
                 join_base=base != MAIN,
             )
             if known is not None:  # o pedido devolvido e refeito: o PR acompanha o ramo
-                known.head = head
+                known.head, known.gates = head, Gates()
                 await self._report(ticket_id, known.pull_request, "updated", {"head": head}, cause)
                 self._queue_review(ticket_id, known.pull_request, head, str(patch["ref"]), by)
                 await self._plan(ticket_id, ticket, str(patch["ref"]), files, cause)
@@ -581,6 +728,9 @@ class CodeHostService:
                 )
                 result = await self._reviewer(given)
                 if result is not None:
+                    if ticket.project is not None and not result.replayed:
+                        work = work_of(self.works, str(item["ticket_id"]))
+                        work["review_usd"] += result.cost_usd or 0.0
                     await self._comment(pull_request, result, comment_body(result, given))
                     if ticket.project is not None:
                         await self._verdict(item, result)
@@ -658,23 +808,18 @@ class CodeHostService:
         relato do fechamento seria recusado."""
         self.open.pop(ticket_id, None)
         self._drop_reviews(pull_request)
-        why = str(comment).strip() if isinstance(comment, str) else ""
-        if why and self._has_forbidden(why):  # o PR é público: o motivo fica só no quadro
-            why = ""
-        body = "\n".join(
-            [
-                f"### O pedido {number} foi arquivado",
-                "",
-                why or "O gerente arquivou o pedido no quadro do escritório.",
-                "",
-                "---",
-                "",
-                "<sub>O PR fecha sem mesclar, e o ramo fica como registro. Arquivar não devolve o "
-                "pedido ao dev (ADR-0093, emenda de 28/nov).</sub>",
-            ]
+        body = _closing_body(
+            f"O pedido {number} foi arquivado",
+            self._public(comment) or "O gerente arquivou o pedido no quadro do escritório.",
+            " Arquivar não devolve o pedido ao dev (ADR-0093, emenda de 28/nov).",
         )
         self.closing[ticket_id] = {"pull_request": pull_request, "body": body, "attempts": 0}
         await self._close(ticket_id)
+
+    def _public(self, comment: object) -> str:
+        """Um comentário do quadro que pode ir a um PR, que é público; vazio quando não pode."""
+        text = str(comment).strip() if isinstance(comment, str) else ""
+        return "" if self._has_forbidden(text) else text
 
     async def _close(self, ticket_id: str) -> None:
         item = self.closing[ticket_id]
@@ -709,7 +854,14 @@ class CodeHostService:
         ]
         for project_id in waiting_branch:
             await self._open_branch(project_id)
-        if waiting_branch or self.unreviewed:
+        waiting_final = [
+            k
+            for k, p in sorted(self.projects.items())
+            if p.ready is not None and p.pr_attempts < RETRY_LIMIT
+        ]
+        for project_id in waiting_final:
+            await self._open_final(project_id)
+        if waiting_branch or waiting_final or self.unreviewed:
             self.reviews += self.unreviewed
             self.unreviewed = []
             self._save()
@@ -744,13 +896,93 @@ class CodeHostService:
                 )
                 continue
             reports += await self._compare(ticket_id, known, now)
+        for project_id, project in sorted(self.projects.items()):
+            if project.pull_request is not None:
+                reports += await self._watch_final(project_id, project.pull_request)
         if reports:
             self._save()
         return reports
 
+    async def _watch_final(self, project_id: str, number: int) -> int:
+        """O PR final: só interessa quando o proprietário o mescla, ou o fecha."""
+        try:
+            now = await self._host.pull_request(number)
+        except CodeHostError as error:
+            self._telemetry.warning("codehost.watch_failed", pull_request=number, error=str(error))
+            return 0
+        if now.state == "open":
+            return 0
+        return await self._project_report(project_id, number, now.state)
+
+    # ------------------------------------------------------------------ a integração
+
+    async def integrate(self) -> int:
+        """Mescla no ramo do projeto cada entrega que passou pelas quatro travas (o M35, ADR-0106).
+        Devolve quantas entraram. O `main` não passa por aqui: a base é conferida no GitHub, e a
+        porta recusa qualquer uma que não seja `projeto/*`."""
+        merged = 0
+        for ticket_id, known in sorted(self.open.items()):
+            ticket = self._ticket(ticket_id)
+            # A entrega refeita que o GitHub ainda não recebeu: o topo de lá é o de antes.
+            if ticket.project is None or ticket_id in self.pending:
+                continue
+            if known.gates.missing(known.head, known.ci, ticket.function):
+                continue
+            merged += await self._integrate(
+                ticket_id, ticket, known, project_branch(ticket.project)
+            )
+        return merged
+
+    async def _integrate(
+        self, ticket_id: str, ticket: Ticket, known: OpenPullRequest, base: str
+    ) -> int:
+        number = known.pull_request
+        try:
+            now = await self._host.pull_request(number)
+            if now.state != "open" or now.head != known.head or now.ci != "success":
+                return 0  # mudou desde a última volta: o vigia relata
+            if now.base != base or not mergeable(now.base):
+                raise CodeHostError(f"o PR #{number} vai ao {now.base}, e não ao {base}")
+            message = (
+                f"Pedido {ticket.number}: {ticket.title} (#{number})\n\n"
+                "Integrado pelo publicador do escritório com as quatro travas: o CI, a "
+                "constituição, o revisor e o aceite (ADR-0106)."
+            )
+            commit = await self._host.merge_pull_request(number, known.head, message)
+        except MergeConflictError as error:
+            known.gates.conflicts += 1
+            self._telemetry.warning(
+                "codehost.merge_conflict",
+                pull_request=number,
+                tries=known.gates.conflicts,
+                error=str(error),
+            )
+            if known.gates.conflicts >= CONFLICT_TRIES:
+                known.gates = Gates()
+                await self._send_back(
+                    ticket_id,
+                    "conflito",
+                    f"O ramo `{base}` andou, e a entrega conflita com ele. O espaço já sai da "
+                    "ponta nova: refaça a mudança sobre ela e entregue de novo.",
+                )
+            self._save()
+            return 0
+        except CodeHostError as error:  # a próxima volta tenta de novo
+            self._telemetry.warning("codehost.merge_failed", pull_request=number, error=str(error))
+            return 0
+        self._telemetry.info(
+            "codehost.integrated", ticket_id=ticket_id, pull_request=number, branch=base
+        )
+        await self._report(ticket_id, number, "merged", {"merge_commit": commit})
+        self._save()
+        return 1
+
     async def _compare(self, ticket_id: str, known: OpenPullRequest, now: PullRequest) -> int:
         if now.state == "merged":
-            return await self._report(ticket_id, known.pull_request, "merged")
+            # Num projeto, a ponta nova do ramo vai junto, também quando foi o humano que mesclou.
+            mine = self._ticket(ticket_id).project is not None and now.merge_commit is not None
+            extra = {"merge_commit": str(now.merge_commit)} if mine else None
+            return await self._report(ticket_id, known.pull_request, "merged", extra)
         if now.state == "closed":
             return await self._report(ticket_id, known.pull_request, "closed")
         changed: dict[str, str] = {}
@@ -808,6 +1040,12 @@ class CodeHostService:
             envelope["causationid"] = cause["id"]
         self._seq += 1
         await self._bus.publish(subject(kind, self._worldid), envelope)
+
+
+def _closing_body(title: str, why: str, after: str = "") -> str:
+    """O comentário de um PR que o publicador fecha, porque o quadro o arquivou."""
+    note = f"<sub>O PR fecha sem mesclar, e o ramo fica como registro.{after}</sub>"
+    return "\n".join([f"### {title}", "", why, "", "---", "", note])
 
 
 def _message(number: int, title: str) -> str:

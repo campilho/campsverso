@@ -40,13 +40,14 @@ from campsverso_adapters import (
     load_env,
     load_world,
 )
+from campsverso_adapters.plan_yaml import parse_plan
 from campsverso_adapters.workshop_local import LocalWorkshop
 from campsverso_adapters.workshop_machine import MachineWorkshop
 from campsverso_adapters.workshop_review import review
 from campsverso_budget.ledger import BudgetLimits
 from campsverso_budget.service import BudgetService
 from campsverso_cartridge_api import ControllerRef
-from campsverso_codehost.service import CodeHostService
+from campsverso_codehost.service import CodeHostService, ReviewFn
 from campsverso_controller_runner.manager_mind import ManagerMind
 from campsverso_controller_runner.office_mind import OfficeMind
 from campsverso_controller_runner.replay import Recorded, ReplayRunner
@@ -74,6 +75,7 @@ from campsverso_ports import (
     WorkshopPort,
 )
 from campsverso_testkit.farm import WORLD, make_core
+from campsverso_testkit.git_host import GitCodeHost
 from campsverso_testkit.nats_server import REPO
 
 DAY = 1440
@@ -153,6 +155,8 @@ class Pipeline:
         dev_config: Mapping[str, Any] | None = None,
         manager_port: ModelPort | None = None,
         dev_wrap: Callable[[Controller], Controller] | None = None,
+        reviewer: ReviewFn | None = None,
+        project_host: GitCodeHost | None = None,
     ) -> None:
         """`memory=True` dá à mente um caderno SQLite em memória (ADR-0060); `False` é o M10;
         uma porta pronta (um arquivo) serve ao teste de reinício. `cartridge` escolhe o mundo
@@ -171,6 +175,8 @@ class Pipeline:
         dev-script de todos os devs (o dev que pergunta de novo, do teste do laço do M29). Com
         `manager_port`, o gerente é a mente do gerente (o M29, o passo 8), padrão dele no mundo,
         com o script do gerente como rotina e o modelo nessa porta; o relógio é o contínuo.
+        `project_host` (o M35) é o repositório de fora de um projeto: o publicador escreve nele, a
+        oficina busca nele o ramo do projeto, e `reviewer` é o revisor.
         `dev_wrap` embrulha o script de cada dev (o dev em laço, da cena do gerente do M34)."""
         worldid, default_script, default_mind, avatar = WORLDS[cartridge]
         script = script or default_script
@@ -189,6 +195,7 @@ class Pipeline:
         manager_ref = ControllerRef("llm", MANAGER_ID)
         self._workshop_root = workshop_root
         self._python_env = python_env
+        self._remote = None if project_host is None else str(project_host.root)
         # O computador do dev (ADR-0096): com ele, a oficina mora lá dentro, e as mãos também.
         self._computer = computer
         core = make_core(
@@ -450,7 +457,7 @@ class Pipeline:
         if codehost:
             if workshop_repo is None:
                 raise ValueError("o publicador precisa do repositório da oficina: workshop_repo")
-            self.host = MemoryCodeHost()
+            self.host = project_host or MemoryCodeHost()
             self.codehost = CodeHostService(
                 worldid,
                 self.bus,
@@ -463,6 +470,8 @@ class Pipeline:
                 self.clock,
                 self.ids,
                 self.telemetry,
+                reviewer=reviewer,
+                plan_parse=parse_plan,
             )
 
     def _workshop(self, worldid: str, repo: Path, avatar: str) -> WorkshopSession:
@@ -484,6 +493,7 @@ class Pipeline:
                 root,
                 python_env=self._python_env,
                 python=None if self._python_env else Path(sys.executable),
+                remote=self._remote,
             )
         return WorkshopSession(
             worldid,

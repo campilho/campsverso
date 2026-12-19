@@ -29,8 +29,10 @@ from campsverso_ports import (
     CiState,
     CodeHostError,
     CommitAuthor,
+    MergeConflictError,
     PullRequest,
     PullRequestState,
+    mergeable,
 )
 
 API = "https://api.github.com"
@@ -136,6 +138,7 @@ class GitHubCodeHost:
         body: Mapping[str, Any] | None = None,
         *,
         missing: bool = False,
+        conflict: bool = False,
     ) -> Any:
         """Uma chamada ao repositório; com `missing`, um 404 devolve None. A rede que cai e a
         resposta que não é JSON (um 502 do GitHub com o corpo vazio derrubou o publicador do
@@ -161,7 +164,11 @@ class GitHubCodeHost:
                 message = str(cast(dict[str, Any], response.json()).get("message", ""))
             except ValueError:
                 message = response.text.strip()
-            raise CodeHostError(f"{method} {path}: {response.status_code} {message[:200]}")
+            # Na mesclagem, o 405 é o PR que não mescla, e o 409, o topo que já é outro.
+            refused = conflict and response.status_code in (405, 409)
+            raise (MergeConflictError if refused else CodeHostError)(
+                f"{method} {path}: {response.status_code} {message[:200]}"
+            )
         return _json(response, f"{method} {path}")
 
     async def publish_branch(
@@ -251,6 +258,9 @@ class GitHubCodeHost:
             state,
             _ci(cast(list[Mapping[str, Any]], runs.get("check_runs") or [])),
             str(cast(Mapping[str, Any], pull.get("base") or {}).get("ref") or self._main),
+            str(pull["merge_commit_sha"])
+            if state == "merged" and pull.get("merge_commit_sha")
+            else None,
         )
 
     async def comment(self, number: int, body: str) -> None:
@@ -258,6 +268,25 @@ class GitHubCodeHost:
 
     async def close_pull_request(self, number: int) -> None:
         await self._call("PATCH", f"/pulls/{number}", {"state": "closed"})
+
+    async def merge_pull_request(self, number: int, head: str, message: str) -> str:
+        """A mesclagem com o topo conferido (`sha`): o GitHub recusa com 409 se ele já é outro, e
+        com 405 quando o PR não mescla (o conflito). A base vem do GitHub, e não de quem chama."""
+        pull = await self.pull_request(number)
+        if pull.base == self._main or not mergeable(pull.base):
+            raise CodeHostError(f"o PR #{number} vai ao {pull.base}: ali só o humano mescla")
+        if pull.state == "merged" and pull.merge_commit is not None:
+            return pull.merge_commit  # mesclado antes de uma queda
+        if pull.state != "open":
+            raise CodeHostError(f"o PR #{number} está {pull.state}")
+        title, _, text = message.partition("\n\n")
+        merged = await self._call(
+            "PUT",
+            f"/pulls/{number}/merge",
+            {"sha": head, "merge_method": "merge", "commit_title": title, "commit_message": text},
+            conflict=True,
+        )
+        return str(merged["sha"])
 
     async def commit_ci(self, sha: str) -> CiState | None:
         runs = await self._call("GET", f"/commits/{sha}/check-runs")

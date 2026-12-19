@@ -3,7 +3,8 @@
 Quem a usa é o publicador e o vigia do GitHub, processos nossos; o modelo nunca a vê. O
 publicador põe a entrega do dev num ramo e abre o PR; o vigia lê o estado de cada PR aberto. Nada
 aqui toca no ramo principal: só o humano mescla nele, no GitHub. Desde o M35 (ADR-0106), a entrega
-de um projeto vai ao ramo dele (`projeto/<nome>`).
+de um projeto vai ao ramo dele (`projeto/<nome>`), e só nele a porta mescla: quem a implementa
+recusa qualquer outra base (`mergeable`).
 
 Os arquivos de um commit são o estado inteiro do que o dev mudou contra a base: o texto de cada
 arquivo, ou `None` para um arquivo apagado. No ramo de um pedido devolvido, o commit novo vai
@@ -15,6 +16,7 @@ from dataclasses import dataclass
 from typing import Literal, Protocol
 
 MAIN = "main"  # o ramo principal, que só o humano mescla
+PROJECT_PREFIX = "projeto/"  # os ramos de projeto, os únicos em que a porta mescla
 
 type PullRequestState = Literal["open", "merged", "closed"]
 type CiState = Literal["pending", "success", "failure"]
@@ -22,6 +24,15 @@ type CiState = Literal["pending", "success", "failure"]
 
 class CodeHostError(Exception):
     """O repositório de fora recusou ou não respondeu."""
+
+
+class MergeConflictError(CodeHostError):
+    """O PR não mescla do jeito que está: conflita com a base, ou o topo dele já é outro."""
+
+
+def mergeable(base: str) -> bool:
+    """A base em que a porta pode mesclar: só um ramo de projeto (ADR-0106, decisão 5)."""
+    return base.startswith(PROJECT_PREFIX) and len(base) > len(PROJECT_PREFIX)
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,6 +56,7 @@ class PullRequest:
     state: PullRequestState
     ci: CiState | None  # None: nenhuma verificação no topo ainda
     base: str = MAIN  # o ramo para onde ele vai: o principal, ou o do projeto
+    merge_commit: str | None = None  # o commit da mesclagem, num PR mesclado
 
 
 class CodeHostPort(Protocol):
@@ -91,6 +103,13 @@ class CodeHostPort(Protocol):
     async def close_pull_request(self, number: int) -> None:
         """Fecha o PR sem mesclar: o pedido arquivado pelo gerente (a emenda da ADR-0093 de
         28/nov). O ramo fica, como o de todo PR fechado."""
+        ...
+
+    async def merge_pull_request(self, number: int, head: str, message: str) -> str:
+        """Mescla o PR no ramo do projeto dele e devolve o commit da mesclagem (o M35). Recusa, com
+        `CodeHostError`, qualquer base que não seja um ramo de projeto: no principal, só o humano.
+        `head` é o topo que passou pelas travas: se o PR já tem outro, ou se conflita com a base,
+        levanta `MergeConflictError`. Um PR já mesclado devolve o commit que o mesclou."""
         ...
 
     async def commit_ci(self, sha: str) -> CiState | None:

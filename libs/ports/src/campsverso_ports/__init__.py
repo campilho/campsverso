@@ -16,12 +16,15 @@ from campsverso_ports.bus import (
 from campsverso_ports.clock import WallClock
 from campsverso_ports.codehost import (
     MAIN,
+    PROJECT_PREFIX,
     CiState,
     CodeHostError,
     CodeHostPort,
     CommitAuthor,
+    MergeConflictError,
     PullRequest,
     PullRequestState,
+    mergeable,
 )
 from campsverso_ports.computer import (
     COMPUTER_STATES,
@@ -152,6 +155,7 @@ __all__ = [
     "PASSWORD_MIN",
     "PHONE_DATA_MAX",
     "PHONE_TEXT_MAX",
+    "PROJECT_PREFIX",
     "RETRYABLE_ERRORS",
     "ROLES",
     "TOOLS",
@@ -201,6 +205,7 @@ __all__ = [
     "InputRow",
     "Meal",
     "MemoryPort",
+    "MergeConflictError",
     "Message",
     "ModelCallError",
     "ModelCapabilities",
@@ -255,6 +260,7 @@ __all__ = [
     "WorldStore",
     "canonical_request",
     "handoff",
+    "mergeable",
     "note_of",
     "request_sha256",
 ]
