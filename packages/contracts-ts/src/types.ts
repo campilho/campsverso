@@ -1551,6 +1551,7 @@ export interface DataPlanoV1 {
    * O plano em poucas linhas, para a tela e para o telefone.
    */
   summary?: string;
+  homologation?: PlanoHomologation;
   /**
    * Os pedidos, na ordem em que nascem no quadro.
    *
@@ -1558,6 +1559,16 @@ export interface DataPlanoV1 {
    * @maxItems 30
    */
   tickets: [PlanoItem, ...PlanoItem[]];
+}
+/**
+ * O mundo que a homologação sobe para o proprietário testar, quando o projeto tem um dele (ADR-0109). Sem o campo, o demo do escritório. Os testes da tela do escritório rodam sempre.
+ */
+export interface PlanoHomologation {
+  /**
+   * O nome do arquivo em `config/worlds/`, sem o `.yaml`. Até ele entrar no ramo, sobe o demo do escritório; com todos os pedidos dentro, a falta dele reprova a ponta.
+   */
+  world: string;
+  tests?: Token;
 }
 export interface PlanoItem {
   /**
@@ -5316,6 +5327,14 @@ export interface OfficeTicketCreatedV1 {
         string,
         string,
       ];
+  product?: Token;
+  parameters?: TicketParameters;
+}
+/**
+ * Os parâmetros do produto, pelo nome (ADR-0109): só vem com `product`.
+ */
+export interface TicketParameters {
+  [k: string]: string | number | boolean | undefined;
 }
 /**
  * O dev entregou um pedido (ADR-0078): o pedido passa a "entregue" e espera o gerente.
@@ -7829,6 +7848,7 @@ export interface RealtimeWelcomeV1 {
     commit: string;
     date: string;
   };
+  screen?: WelcomeScreen;
   notice?: RealtimeNoticeV1;
   /**
    * Os alertas de agora do escritório vivo (ADR-0100): o que falta e o serviço que ficou fora. Só vai quando há algum.
@@ -7851,6 +7871,13 @@ export interface RealtimeWelcomeV1 {
    * @maxItems 5000
    */
   events: EnvelopeV1[];
+}
+/**
+ * A tela que o cartucho do mundo pede (ADR-0109): a moldura e o painel ao lado do mapa. Sem ela, a tela decide pelo que há no mundo: o quadro dos pedidos faz dele um escritório.
+ */
+export interface WelcomeScreen {
+  frame: Token;
+  panel: Token;
 }
 /**
  * O mundo como se vê de fora, montado só com eventos publicados (ADR-0050). Genérico e sem nada de desenho: posições em tiles, trajetos em ticks, o que é do cartucho chega como atributo. Não carrega null: atributo nulo é atributo ausente, porque no merge patch null apaga.

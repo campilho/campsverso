@@ -1623,6 +1623,26 @@ class DataFichaV1(BaseModel):
     """
 
 
+class PlanoHomologation(BaseModel):
+    """
+    O mundo que a homologação sobe para o proprietário testar, quando o projeto tem um dele (ADR-0109). Sem o campo, o demo do escritório. Os testes da tela do escritório rodam sempre.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    world: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
+    """
+    O nome do arquivo em `config/worlds/`, sem o `.yaml`. Até ele entrar no ramo, sobe o demo do escritório; com todos os pedidos dentro, a falta dele reprova a ponta.
+    """
+    tests: Annotated[
+        str | None, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")
+    ] = None
+    """
+    O grupo de testes da tela do projeto: o `apps/ui/e2e/<tests>.spec.ts`, com o mesmo nome no `playwright.config.ts`.
+    """
+
+
 class Depend(RootModel[str]):
     root: Annotated[str, Field(max_length=40, pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
 
@@ -1693,6 +1713,10 @@ class DataPlanoV1(BaseModel):
     summary: Annotated[str | None, Field(max_length=1000)] = None
     """
     O plano em poucas linhas, para a tela e para o telefone.
+    """
+    homologation: Annotated[PlanoHomologation | None, Field(title="PlanoHomologation")] = None
+    """
+    O mundo que a homologação sobe para o proprietário testar, quando o projeto tem um dele (ADR-0109). Sem o campo, o demo do escritório. Os testes da tela do escritório rodam sempre.
     """
     tickets: Annotated[list[PlanoItem], Field(max_length=30, min_length=1)]
     """
@@ -4527,6 +4551,16 @@ class ClearanceItem1(RootModel[str]):
     root: Annotated[str, Field(max_length=200, pattern="^[A-Za-z0-9_.][A-Za-z0-9_./*-]*$")]
 
 
+class TicketParameters(RootModel[dict[str, Annotated[str, Field(max_length=200)] | float | bool]]):
+    root: Annotated[
+        dict[str, Annotated[str, Field(max_length=200)] | float | bool],
+        Field(max_length=12, min_length=1, title="TicketParameters"),
+    ]
+    """
+    Os parâmetros do produto, pelo nome (ADR-0109): só vem com `product`.
+    """
+
+
 class OfficeTicketCreatedV1(BaseModel):
     """
     O gerente escreveu um pedido no quadro (ADR-0078): o que o dev deve olhar, escolher e fazer, com o teste de aceite, o "pronto quando".
@@ -4613,6 +4647,16 @@ class OfficeTicketCreatedV1(BaseModel):
     stories: Annotated[list[Story] | None, Field(max_length=12, min_length=1)] = None
     """
     Só no pedido de um projeto (o M37): as histórias da especificação que ele atende.
+    """
+    product: Annotated[
+        str | None, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")
+    ] = None
+    """
+    O produto do catálogo que o pedido quer (ADR-0109). Sem o campo, o pedido é em texto livre.
+    """
+    parameters: Annotated[TicketParameters | None, Field(title="TicketParameters")] = None
+    """
+    Os parâmetros do produto, pelo nome (ADR-0109): só vem com `product`.
     """
 
 
@@ -7408,6 +7452,24 @@ class Build(BaseModel):
     ]
 
 
+class WelcomeScreen(BaseModel):
+    """
+    A tela que o cartucho do mundo pede (ADR-0109): a moldura e o painel ao lado do mapa. Sem ela, a tela decide pelo que há no mundo: o quadro dos pedidos faz dele um escritório.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    frame: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
+    """
+    `farm` ou `office`, a moldura retrô.
+    """
+    panel: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
+    """
+    O painel ao lado do mapa: `board`, o quadro dos pedidos, ou outro que a tela conheça.
+    """
+
+
 class Command(RootModel[str]):
     root: Annotated[str, Field(pattern="^campsverso\\.cmd\\.[a-z0-9_]+(\\.[a-z0-9_]+)+\\.v[0-9]+$")]
 
@@ -8166,6 +8228,10 @@ class RealtimeWelcomeV1(BaseModel):
     build: Build | None = None
     """
     A versão do código que o gateway roda (ADR-0083), quando o supervisor a diz: a placa da parede e o HUD. Sem ela, a tela não mostra placa.
+    """
+    screen: Annotated[WelcomeScreen | None, Field(title="WelcomeScreen")] = None
+    """
+    A tela que o cartucho do mundo pede (ADR-0109): a moldura e o painel ao lado do mapa. Sem ela, a tela decide pelo que há no mundo: o quadro dos pedidos faz dele um escritório.
     """
     notice: RealtimeNoticeV1 | None = None
     """

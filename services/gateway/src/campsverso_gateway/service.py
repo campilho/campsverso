@@ -244,6 +244,7 @@ class GatewayService:
         timeline: int = 500,
         player_clock: bool = False,
         build: Mapping[str, str] | None = None,
+        screen: Mapping[str, str] | None = None,
         release_after: float | None = None,
         idle_release_seconds: int | None = None,
         roles: Mapping[Role, Permissions] | None = None,
@@ -252,6 +253,7 @@ class GatewayService:
         self._roles = roles or DEFAULT_ROLES  # o M33 (ADR-0104)
         self._names = names  # login -> o nome que a tela mostra, para "o gerente está com Fulano"
         self._build = None if build is None else dict(build)  # a placa (ADR-0083)
+        self._screen = None if screen is None else dict(screen)  # a tela do cartucho (ADR-0109)
         self._commands: Mapping[View, tuple[str, ...]] = {
             **COMMANDS,
             "player": (*PLAYER_CLOCK, *PLAY_COMMANDS) if player_clock else PLAY_COMMANDS,
@@ -576,6 +578,9 @@ class GatewayService:
                     "homologated": about.get("homologado_topo"),
                     "failed": about.get("falhou_topo"),
                     "complete": self._complete(project_id),
+                    # O mundo do projeto e os testes da tela dele (ADR-0109); sem eles, o demo.
+                    "world": about.get("mundo_demo"),
+                    "tests": about.get("testes_tela"),
                 }
         return None
 
@@ -764,6 +769,7 @@ class GatewayService:
             },
             **({} if self._names is None else {"people": dict(self._names())}),
             **({} if self._build is None else {"build": self._build}),
+            **({} if self._screen is None else {"screen": self._screen}),
             **({} if (notice := self._recent_notice()) is None else {"notice": notice}),
             **({"alerts": self._alert_list()} if self._alerts else {}),
             **({} if self._idle_release is None else {"idle_release_seconds": self._idle_release}),

@@ -53,6 +53,7 @@ class Rig:
         *,
         player_clock: bool = False,
         build: Mapping[str, str] | None = None,
+        screen: Mapping[str, str] | None = None,
         release_after: float | None = None,
         idle_release_seconds: int | None = None,
     ) -> None:
@@ -62,6 +63,7 @@ class Rig:
         self.blobs = blobs or MemoryBlobStore()
         self.player_clock = player_clock
         self.build = build
+        self.screen = screen
         self.gateway = self.new_gateway()
         self.realtime = MemoryRealtime()
 
@@ -80,6 +82,7 @@ class Rig:
             flush_seconds=3600,  # os testes chamam flush() na hora certa
             player_clock=self.player_clock,
             build=self.build,
+            screen=self.screen,
             release_after=self.release_after,
             idle_release_seconds=self.idle_release_seconds,
         )
@@ -155,9 +158,10 @@ async def test_a_placa_vem_na_sessao_so_quando_o_supervisor_diz_a_versao(rig: Ri
     await rig.pipeline.run_until(30)
     rig.gateway.flush()
     _, welcome = await rig.connect("player")
-    assert "build" not in welcome
+    assert {"build", "screen"}.isdisjoint(welcome)
     build = {"commit": "a" * 40, "date": "2026-11-20T23:30:00-03:00"}
-    other = Rig(rig.pipeline, build=build)
+    screen = {"frame": "office", "panel": "board"}  # a tela do cartucho (ADR-0109)
+    other = Rig(rig.pipeline, build=build, screen=screen)
     await other.gateway.start()
     serving = asyncio.create_task(other.realtime.serve(other.gateway.handle))
     try:
@@ -165,6 +169,7 @@ async def test_a_placa_vem_na_sessao_so_quando_o_supervisor_diz_a_versao(rig: Ri
         other.gateway.flush()
         _, welcome = await other.connect("operator")
         assert welcome["build"] == build
+        assert welcome["screen"] == screen
     finally:
         await other.realtime.stop()
         await other.gateway.stop()
@@ -1064,9 +1069,15 @@ async def test_a_homologacao_do_supervisor_vira_o_comando_ao_kernel(rig: Rig) ->
     head, project = "a" * 40, "projeto-ficha"
     rig.gateway.projection.entities[project] = {
         "kind": "project",
-        "attributes": {"estado": "em_andamento", "ramo": "projeto/ficha", "topo": head},
+        "attributes": {
+            "estado": "em_andamento",
+            "ramo": "projeto/ficha",
+            "topo": head,
+            "mundo_demo": "office-novo-demo",  # o do plano (ADR-0109)
+        },
     }
     found = rig.gateway.health()["project"]
+    assert (found["world"], found["tests"]) == ("office-novo-demo", None)
     assert (found["branch"], found["head"], found["homologated"]) == ("projeto/ficha", head, None)
     assert found["complete"] is False  # nenhum pedido ainda
     for number, state in ((1, "aceito"), (2, "entregue")):

@@ -4,6 +4,12 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
 
 ## Depois da v0.4.0
 
+### O exame (ADR-0109)
+
+- O `realtime/welcome.v1` ganha `screen`, opcional: a moldura e o painel que o cartucho do mundo pede.
+- O `office.ticket.created.v1` ganha `product` e `parameters`, opcionais: um pedido de catálogo, com os parâmetros do produto.
+- O `data.plano.v1` ganha `homologation`, opcional: o mundo que a homologação sobe e o grupo de testes da tela do projeto.
+
 ### A reunião e a meta (ADR-0108)
 
 - **O pedido de um projeto em texto livre,** `campsverso.office.project.requested.v1`: o nome, o texto, o modelo, quem vai à abertura e o teto até os limites. O `office.project.opened.v1` continua saindo só quando há teto e plano, e ganha `model` e `specification`, opcionais.

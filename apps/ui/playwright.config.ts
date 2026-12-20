@@ -67,7 +67,7 @@ const projects = [
   { name: "mao", group: "escritorio", spec: /mao\.spec\.ts/, port: HAND, command: sandbox("office-campsverso-demo", HAND, true) },
   { name: "projeto", spec: /projeto\.spec\.ts/, port: PROJECT, command: sandbox("office-campsverso-demo", PROJECT, true) },
   { name: "pessoas", spec: /pessoas\.spec\.ts/, port: PEOPLE, command: sandbox("office-campsverso-demo", PEOPLE, false, true) },
-  { name: "gabarito", spec: /gabarito\.spec\.ts/, port: GABARITO, command: sandbox("office-campsverso-demo", GABARITO, false, true) },
+  { name: "gabarito", spec: /gabarito\.spec\.ts/, port: GABARITO, command: sandbox(process.env.CAMPSVERSO_E2E_MUNDO ?? "office-campsverso-demo", GABARITO, false, true) },
 ].filter(({ name, group }) => (only === undefined ? name !== "gabarito" : (group ?? name) === only));
 
 export default defineConfig({

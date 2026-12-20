@@ -83,16 +83,7 @@ knowledge:  # o acervo da organização, o FOS 9000 (ADR-0107): só num mundo co
 gateway:  # o WebSocket da UI (ADR-0050); só local; o login (login: true, people: privado/pessoas.json; o M33, ADR-0104) fica desligado aqui, e o escritório vivo o liga
   host: 127.0.0.1
   port: 8765
-  maps:  # id do mapa (o do session.started) -> arquivo Tiled do cartucho
-    farm_camps: cartridges/farm_camps/sim/src/campsverso_farm_camps_sim/data/map.tmj
-    farm_boavista: cartridges/farm_boavista/sim/src/campsverso_farm_boavista_sim/data/map.tmj
-    farm_morada_do_sol: cartridges/farm_morada_do_sol/sim/src/campsverso_farm_morada_do_sol_sim/data/map.tmj
-    farm_morada_do_sol-b: cartridges/farm_morada_do_sol/sim/src/campsverso_farm_morada_do_sol_sim/data/maps/b.tmj  # as variantes (ADR-0070)
-    farm_morada_do_sol-c: cartridges/farm_morada_do_sol/sim/src/campsverso_farm_morada_do_sol_sim/data/maps/c.tmj
-    farm_morada_do_sol-d: cartridges/farm_morada_do_sol/sim/src/campsverso_farm_morada_do_sol_sim/data/maps/d.tmj  # o mapa do M21 (ADR-0074)
-    office_campsverso: cartridges/office_campsverso/sim/src/campsverso_office_campsverso_sim/data/map.tmj  # o escritório (ADR-0078)
-    office_campsverso-reforma: cartridges/office_campsverso/sim/src/campsverso_office_campsverso_sim/data/maps/reforma.tmj  # a reforma (ADR-0097)
-    office_campsverso-fos: cartridges/office_campsverso/sim/src/campsverso_office_campsverso_sim/data/maps/fos.tmj  # a sala do FOS 9000 (ADR-0107)
+  # O mapa, a arte e a tela de cada cartucho não são listados aqui: saem da pasta dele (ADR-0109).
   ui_dir: apps/ui/dist  # a UI compilada (make ui-build); sem ela, só pelo Vite (make ui)
   lan: false  # a rede de casa (o M33, ADR-0104): true escuta também na rede, em lan_port, só com o login e o HTTPS do make certificado
   lan_port: 8766
@@ -100,10 +91,3 @@ gateway:  # o WebSocket da UI (ADR-0050); só local; o login (login: true, peopl
   release:  # no escritório, o gerente assumido volta à mente (o M32, ADR-0103); 0 desliga cada um
     after_seconds: 120  # sem nenhuma tela conectada (a aba fechada, a conexão que caiu)
     idle_minutes: 10  # sem mouse, teclado ou toque na tela (a tela bloqueada com a aba aberta)
-  art:  # arte dos cartuchos, do gênero ao cenário; a tela junta os manifestos nesta ordem (ADR-0053)
-    - {name: farm, dir: cartridges/farm/art, only_for: [farm_camps, farm_boavista, farm_morada_do_sol]}  # as fazendas, e não o escritório
-    - {name: farm_camps, dir: cartridges/farm_camps/art, only_for: [farm_camps, farm_boavista, farm_morada_do_sol]}
-    - {name: farm_boavista, dir: cartridges/farm_boavista/art, only_for: [farm_boavista, farm_morada_do_sol]}  # a fazenda 2 e quem a estende
-    - {name: farm_morada_do_sol, dir: cartridges/farm_morada_do_sol/art, only_for: [farm_morada_do_sol]}  # só na fazenda 3
-    - {name: office, dir: cartridges/office/art, only_for: [office_campsverso]}  # o escritório (ADR-0078)
-    - {name: office_campsverso, dir: cartridges/office_campsverso/art, only_for: [office_campsverso]}  # o escritório do Campsverso: o mapa visual e os personagens

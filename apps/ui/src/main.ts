@@ -34,7 +34,7 @@ import { CreditsDialog, RetroCredits } from "./panels/credits.ts";
 import { CommandsHelp } from "./panels/help.ts";
 import { renderHud } from "./panels/hud.ts";
 import { ActionMenu, selfHint, type MenuExtras } from "./panels/menu.ts";
-import { OfficePanel, isOffice, ticketsOf, type NewTicket, type System } from "./panels/office.ts";
+import { OfficePanel, ticketsOf, type NewTicket, type System } from "./panels/office.ts";
 import { openHands } from "./hand.ts";
 import { notesOf, ReadNotes } from "./notes.ts";
 import { OperatorPanel } from "./panels/operator.ts";
@@ -49,6 +49,7 @@ import { PhaserRenderer } from "./render/phaser.ts";
 import type { WorldRenderer } from "./render/renderer.ts";
 import { DisplayClock, clockText, isLive, realTime, tickSeconds } from "./simclock.ts";
 import { describe, shortType } from "./timeline.ts";
+import { panelOf, worldScreen } from "./screen.ts";
 import { Store } from "./store.ts";
 import { AboutDialog } from "./retro/about.ts";
 import { RetroBoard } from "./retro/board.ts";
@@ -180,7 +181,7 @@ const help = new CommandsHelp(world, () => {
   const state = store.state;
   const larger = grid !== undefined && (grid.width > 32 || grid.height > 18); // a VIEW do Phaser
   return {
-    farm: state === undefined || !isOffice(state),
+    farm: state === undefined || !inOffice(state),
     scrolls: larger || (retro.isMounted && retro.isPhone),
     pausable: state !== undefined && playerClock(),
     fos: hasFos(state),
@@ -307,7 +308,7 @@ function leaveOffice(): void {
 const retroCredits = new RetroCredits(document.body, () => { openAbout(); });
 const about = new AboutDialog(document.body, () => {
   const state = store.state;
-  if (state !== undefined && isOffice(state)) {
+  if (state !== undefined && inOffice(state)) {
     void retroCredits.open(art?.credits ?? [], "o escritório");
   } else {
     void credits.open(art?.credits ?? []);
@@ -476,6 +477,8 @@ const board = new RetroBoard((ticketId) => {
     clipboard.openTicket(ticketId, clipboardContext(store.state));
   }
 }, faces, { window: () => { openProject(); }, task: (ticketId) => { openTask(ticketId); } });
+/** Os painéis que um cartucho pode pedir ao lado do mapa, pelo nome no `cartucho.yaml` (ADR-0109). */
+const sidePanels: Readonly<Record<string, HTMLElement>> = { board: board.element };
 const retro = new RetroFrame(view, debug, {
   assume: () => {
     if (store.state !== undefined) {
@@ -562,18 +565,23 @@ function fitScreen(): void {
 matchMedia(PHONE).addEventListener("change", () => { requestAnimationFrame(fitScreen); });
 addEventListener("resize", () => { requestAnimationFrame(fitScreen); });
 
+/** A moldura do escritório, pela tela que o cartucho pede (ADR-0109). */
+function inOffice(state: ObserverState): boolean {
+  return worldScreen(store.welcome?.screen, state).frame === "office";
+}
+
 /** O projeto da tela, lido do estado só quando o painel se redesenha, e não a cada quadro. */
 let shownProject: ProjectView | undefined;
 
 function renderRetro(state: ObserverState): void {
-  if (run !== null || !isOffice(state)) {
+  if (run !== null || !inOffice(state)) {
     return;
   }
   if (!retro.isMounted) {
     retro.minimapSlot.append(minimap.element);
     requestAnimationFrame(fitScreen); // depois de a moldura ter tamanho
   }
-  retro.mount(appRoot, world, [board.element, talk.element], view === "operator" ? drawerOf(aside) : undefined, board.writeSlot);
+  retro.mount(appRoot, world, [panelOf(sidePanels, worldScreen(store.welcome?.screen, state).panel, board.element), talk.element], view === "operator" ? drawerOf(aside) : undefined, board.writeSlot);
   const mine = inControl(state, avatarId(), me());
   map.track?.(mine || retro.isPhone); // no celular, a câmera segue o gerente mesmo sem assumi-lo
   const shown = clockText(state, shownTick);
@@ -679,7 +687,7 @@ let seatBefore: Seat["kind"] = "free";
 function watchSeat(state: ObserverState): void {
   const now = seat(state);
   if (seatBefore === "mine" && now.kind === "taken") {
-    say(`${now.name} tomou ${isOffice(state) ? "o gerente" : avatarName(state)}.`);
+    say(`${now.name} tomou ${inOffice(state) ? "o gerente" : avatarName(state)}.`);
   }
   seatBefore = now.kind;
 }
@@ -1496,7 +1504,7 @@ function frame(now: number): void {
       }
     }
     if (panelDue) {
-      officeAside.hidden = !isOffice(state);
+      officeAside.hidden = !inOffice(state);
       if (!officeAside.hidden) {
         office.render(state, run === null && inControl(state, avatarId(), me()), ticketsUnderway(state), store.timeline);
       }

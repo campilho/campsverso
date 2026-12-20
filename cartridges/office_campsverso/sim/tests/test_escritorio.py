@@ -183,6 +183,43 @@ def test_o_gerente_escreve_o_pedido_no_quadro() -> None:
     assert "modelo" not in ticket.attributes
 
 
+def test_o_pedido_leva_o_produto_e_os_parametros() -> None:
+    """ADR-0109: o gênero confere a forma; que produtos existem é regra do cenário que os tem."""
+    core = _core()
+    _until(core, "09:00")
+    _manager_in(core)
+    _act(core, "gerente", "move", {"near": "quadro"}, HUMAN["id"])
+    given = {"praca": "Vila Exemplo", "cnae": "1091-1/02", "concorrentes": 5, "com_fontes": True}
+    wanted = {"title": "x", "product": "mercado_por_cnae", "parameters": given}
+    facts = _act(core, "gerente", "write_ticket", wanted, HUMAN["id"])
+    (created,) = _only(facts, "office.ticket.created")
+    assert (created["product"], created["parameters"]) == ("mercado_por_cnae", given)
+    attributes = core.world.entity_map["pedido-001"].attributes
+    assert attributes["produto"] == "mercado_por_cnae"
+    # Um atributo é um valor simples: os parâmetros são um JSON, com as chaves em ordem.
+    assert attributes["parametros"] == json.dumps(given, ensure_ascii=False, sort_keys=True)
+    # Sem o produto, o pedido é em texto livre, como antes.
+    free: dict[str, Any] = {"title": "x", "product": "", "parameters": {}}
+    facts = _act(core, "gerente", "write_ticket", free, HUMAN["id"])
+    assert {"product", "parameters"}.isdisjoint(_only(facts, "office.ticket.created")[0])
+    alone = _act(core, "gerente", "write_ticket", {"title": "x", "product": "p"}, HUMAN["id"])
+    assert "parameters" not in _only(alone, "office.ticket.created")[0]
+    for wrong in (
+        {"parameters": {"cnae": "1"}},  # os parâmetros vêm com o produto
+        {"product": "Mercado por CNAE"},
+        {"product": 3},
+        {"product": "p", "parameters": ["cnae"]},
+        {"product": "p", "parameters": {"CNAE": "1"}},
+        {"product": "p", "parameters": {"cnae": None}},
+        {"product": "p", "parameters": {"cnae": {"a": 1}}},
+        {"product": "p", "parameters": {"cnae": float("nan")}},
+        {"product": "p", "parameters": {"cnae": "1" * 201}},
+        {"product": "p", "parameters": {f"c{n}": n for n in range(13)}},
+    ):
+        refused = _act(core, "gerente", "write_ticket", {"title": "x", **wrong}, HUMAN["id"])
+        assert _only(refused, "action.rejected")[0]["reason"] == "invalid_params", wrong
+
+
 def test_a_prancheta_escolhe_quem_programa_e_o_modelo() -> None:
     """ADR-0089 e ADR-0093, decisão 18: o sistema do pedido, o harness com um modelo da língua
     dele, entre os que o cartucho oferece."""

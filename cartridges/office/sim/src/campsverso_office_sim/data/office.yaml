@@ -35,6 +35,8 @@ ticket:
   description_max: 1000
   acceptance_max: 500
   comment_max: 1000 # o mesmo da descrição: a ficha aberta tem um campo do tamanho do pedido (ADR-0092)
+  parameters_max: 12 # um pedido de catálogo (ADR-0109): quantos parâmetros
+  parameter_max: 200 # e o tamanho de cada um
   # O tamanho, em minutos de trabalho simulado: no M23, só o dev-script trabalha assim
   # (ADR-0078, decisão 11). A partir do M24 o trabalho é de verdade.
   sizes:

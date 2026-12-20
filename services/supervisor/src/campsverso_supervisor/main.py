@@ -51,7 +51,7 @@ from campsverso_adapters.homologation_docker import (
     HomologationSettings,
 )
 from campsverso_supervisor.cycle import CiCheck, Settings, Supervisor
-from campsverso_supervisor.homologacao import Homologator, Verdict
+from campsverso_supervisor.homologacao import Homologator, Scene, Verdict
 from campsverso_supervisor.receita import ENV
 from campsverso_supervisor.releases import GitReleases
 from campsverso_supervisor.stack import DirVault, ProcessStacks, StackConfig, reap
@@ -165,14 +165,16 @@ class DockerBox:
         self._docker = docker
         self.url = docker.url
 
-    async def judge(self, branch: str, head: str, final: bool) -> Verdict:
-        found = await self._docker.homologate(branch, head, final=final)
+    async def judge(self, branch: str, head: str, final: bool, scene: Scene) -> Verdict:
+        found = await self._docker.homologate(
+            branch, head, final=final, world=scene.world, tests=scene.tests
+        )
         if isinstance(found, Failed):
             return Verdict(step=found.step, report=found.report)
         return Verdict(photo=None if found.photo is None else str(found.photo))
 
-    async def reopen(self, branch: str, head: str) -> None:
-        await self._docker.reopen(branch, head)
+    async def reopen(self, branch: str, head: str, scene: Scene) -> None:
+        await self._docker.reopen(branch, head, world=scene.world)
 
     async def answering(self) -> bool:
         return await self._docker.answering()

@@ -116,6 +116,34 @@
         "pattern": "^h[0-9]{1,2}$"
       },
       "description": "Só no pedido de um projeto (o M37): as histórias da especificação que ele atende."
+    },
+    "product": {
+      "$ref": "contracts://common/defs.v1#/$defs/token",
+      "description": "O produto do catálogo que o pedido quer (ADR-0109). Sem o campo, o pedido é em texto livre."
+    },
+    "parameters": {
+      "type": "object",
+      "title": "TicketParameters",
+      "minProperties": 1,
+      "maxProperties": 12,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+        "maxLength": 64
+      },
+      "additionalProperties": {
+        "type": [
+          "string",
+          "number",
+          "boolean"
+        ],
+        "maxLength": 200
+      },
+      "description": "Os parâmetros do produto, pelo nome (ADR-0109): só vem com `product`."
     }
+  },
+  "dependentRequired": {
+    "parameters": [
+      "product"
+    ]
   }
 }

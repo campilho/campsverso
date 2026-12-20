@@ -13,6 +13,7 @@ from typing import Any, Literal, cast
 import yaml
 
 from campsverso_adapters.bus_nats import StreamSpec
+from campsverso_adapters.cartridge_files import CartridgeFiles
 from campsverso_adapters.fichas import dev_names, fichas_dir, read_fichas
 from campsverso_adapters.model_metered import ModelPrices
 from campsverso_adapters.model_recording import RecordingMode
@@ -50,24 +51,12 @@ class NatsSettings:
 
 
 @dataclass(frozen=True, slots=True)
-class ArtLayer:
-    """Uma camada de arte (ADR-0053); `only_for` restringe aos cartuchos listados (ADR-0062)."""
-
-    name: str
-    dir: Path
-    only_for: tuple[str, ...] | None = None
-
-    def applies_to(self, cartridge: str) -> bool:
-        return self.only_for is None or cartridge in self.only_for
-
-
-@dataclass(frozen=True, slots=True)
 class GatewaySettings:
     host: str = "127.0.0.1"  # só local na v0.1, sem login (ADR-0050)
     port: int = 8765
-    maps: dict[str, Path] = field(default_factory=dict[str, Path])  # id do mapa -> arquivo Tiled
+    # O mapa, a arte e a tela de cada cartucho saem da pasta dele (ADR-0109).
+    cartridges: CartridgeFiles = field(default_factory=lambda: CartridgeFiles(Path("cartridges")))
     ui_dir: Path | None = None  # UI compilada; sem ela, a UI roda pelo Vite (make ui)
-    art: tuple[ArtLayer, ...] = ()  # camadas de arte, do gênero ao cenário (ADR-0053)
     # No escritório, o gerente assumido volta à mente (o plano do M32, §7; ADR-0103): sem nenhuma
     # tela conectada por `release_after_seconds`, pelo gateway; e sem mouse, teclado ou toque por
     # `release_idle_minutes`, pela própria tela. Zero desliga cada um.
@@ -83,10 +72,6 @@ class GatewaySettings:
     lan: bool = False
     lan_port: int = 8766
     certificate: Path = Path("privado/certificado")
-
-    def art_for(self, cartridge: str) -> tuple[tuple[str, Path], ...]:
-        """As camadas que valem para o cartucho do mundo, na ordem."""
-        return tuple((a.name, a.dir) for a in self.art if a.applies_to(cartridge))
 
 
 @dataclass(frozen=True, slots=True)
@@ -409,8 +394,6 @@ def load_env(path: Path, root: Path | None = None) -> EnvSettings:
     kernel = cast(Mapping[str, Any], doc.get("kernel") or {})
     perception = cast(Mapping[str, Any], doc.get("perception") or {})
     models = cast(Mapping[str, Mapping[str, Any]], doc.get("models") or {})
-    maps = cast(Mapping[str, str], gateway.get("maps") or {})
-    art = cast(list[Mapping[str, str]], gateway.get("art") or [])
     release = cast(Mapping[str, Any], gateway.get("release") or {})
     shop = cast(Mapping[str, Any], doc.get("workshop") or {})
     data_dir = base / str(doc["data_dir"])
@@ -469,7 +452,7 @@ def load_env(path: Path, root: Path | None = None) -> EnvSettings:
         gateway=GatewaySettings(
             host=str(gateway.get("host", "127.0.0.1")),
             port=int(gateway.get("port", 8765)),
-            maps={str(k): base / str(v) for k, v in maps.items()},
+            cartridges=CartridgeFiles(base / "cartridges"),
             ui_dir=base / str(gateway["ui_dir"]) if gateway.get("ui_dir") else None,
             release_after_seconds=float(release.get("after_seconds", 120)),
             release_idle_minutes=float(release.get("idle_minutes", 10)),
@@ -478,16 +461,6 @@ def load_env(path: Path, root: Path | None = None) -> EnvSettings:
             lan=_flag(gateway.get("lan", False), "gateway.lan"),
             lan_port=int(gateway.get("lan_port", 8766)),
             certificate=base / str(gateway.get("certificate", "privado/certificado")),
-            art=tuple(
-                ArtLayer(
-                    str(layer["name"]),
-                    base / str(layer["dir"]),
-                    None
-                    if layer.get("only_for") is None
-                    else tuple(str(c) for c in cast(list[Any], layer["only_for"])),
-                )
-                for layer in art
-            ),
         ),
         pulse_seconds=float(kernel.get("pulse_seconds", 1.0)),
         perception=PerceptionSettings(

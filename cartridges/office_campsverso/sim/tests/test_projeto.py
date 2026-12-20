@@ -201,6 +201,20 @@ def test_o_plano_so_chega_entregue() -> None:
     assert core.world.entity_map["plano-001-02"].attributes["depende"] == "rota"
 
 
+def test_o_plano_diz_o_mundo_que_a_homologacao_sobe() -> None:
+    """ADR-0109: o mundo e os testes ficam no projeto, e o plano que não os diz não os apaga."""
+    core, _ = _opened()
+    _take(core, "tiago")
+    _deliver(core, "tiago")
+    scene = {"world": "office-novo-demo", "tests": "novo"}
+    _report(core, {**THREE, "homologation": scene})
+    project = core.world.entity_map[PROJECT].attributes
+    assert (project["mundo_demo"], project["testes_tela"]) == ("office-novo-demo", "novo")
+    _report(core, THREE)
+    project = core.world.entity_map[PROJECT].attributes
+    assert (project["mundo_demo"], project["testes_tela"]) == ("office-novo-demo", "novo")
+
+
 @pytest.mark.parametrize(
     ("plan", "problem"),
     [

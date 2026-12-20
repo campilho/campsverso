@@ -5,9 +5,11 @@ um projeto, de pé, num contêiner da mesma imagem dos devs.
   mesmos freios do computador do dev (`computer_docker.py`). O código entra por um `git archive` do
   commit, pela entrada padrão.
 - **O que roda lá dentro,** em ordem: a preparação (o `uv sync`, o `pnpm install` e a tela, do cache
-  da imagem), os testes da tela do escritório (o Playwright, com a pilha própria deles), o gabarito
-  do projeto, quando todos os pedidos dele estão na ponta, e o mundo de
-  demonstração, com o dev-script e sem modelo, que fica de pé para o proprietário testar.
+  da imagem), os testes da tela do escritório (o Playwright, com a pilha própria deles), os testes
+  da tela do projeto, se o plano os diz, o gabarito do projeto, quando todos os pedidos dele estão
+  na ponta, e o mundo de demonstração, sem modelo, que fica de pé para o proprietário testar.
+- **O mundo** é o que o plano aprovado diz (ADR-0109) ou, sem ele, o demo do escritório. Até o
+  arquivo dele entrar no ramo, sobe o demo; na ponta final, a falta dele é uma falha.
 - **A tela** sai por uma porta só, em `127.0.0.1`, pela entrada (`homologation_gate.py`), que tira
   os cookies do escritório vivo de cada pedido.
 
@@ -22,6 +24,7 @@ import hashlib
 import inspect
 import json
 import re
+import shlex
 import urllib.request
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -57,17 +60,42 @@ TESTS = """
 cd ~/projeto/apps/ui
 CI=1 CAMPSVERSO_E2E_SO=escritorio pnpm exec playwright test --reporter list --max-failures 1
 """
-GABARITO = """
+DEMO_WORLD = "office-campsverso-demo"
+
+
+def own_tests(group: str) -> str:
+    """Os testes da tela do projeto, no grupo que o plano diz."""
+    return f"""
 cd ~/projeto/apps/ui
-CI=1 CAMPSVERSO_E2E_SO=gabarito pnpm exec playwright test --project gabarito --reporter list \\
+CI=1 CAMPSVERSO_E2E_SO={shlex.quote(group)} pnpm exec playwright test --reporter list \\
   --max-failures 1
 """
-DEMO = f"""
+
+
+def gabarito_screen(world: str) -> str:
+    return f"""
+cd ~/projeto/apps/ui
+export CI=1 CAMPSVERSO_E2E_SO=gabarito CAMPSVERSO_E2E_MUNDO={shlex.quote(world)}
+pnpm exec playwright test --project gabarito --reporter list --max-failures 1
+"""
+
+
+def gabarito_script(world: str) -> str:
+    return f"""
+cd ~/projeto
+CAMPSVERSO_E2E_MUNDO={shlex.quote(world)} uv run --locked python ~/gabarito.py
+"""
+
+
+def demo(world: str) -> str:
+    return f"""
 cd ~/projeto
 exec uv run --locked python -m campsverso_testkit.sandbox \\
-  --world config/worlds/office-campsverso-demo.yaml --out ~/demo --port {DEMO_PORT} \\
+  --world {shlex.quote(f"config/worlds/{world}.yaml")} --out ~/demo --port {DEMO_PORT} \\
   > ~/demo.log 2>&1
 """
+
+
 PHOTO = f"""
 import {{ chromium }} from "@playwright/test";
 const browser = await chromium.launch({{ args: ["--enable-unsafe-swiftshader"] }});
@@ -83,6 +111,8 @@ try {{
   await browser.close();
 }}
 """
+_WORLD = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")  # o nome de um arquivo de config/worlds/
+_TESTS = re.compile(r"[a-z][a-z0-9_]*")
 _ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 
@@ -95,7 +125,9 @@ class HomologationSettings:
     image: str
     repo: Path  # o repositório de trabalho, de onde sai o commit
     photos: Path  # a foto de cada ponta que passou
-    gabaritos: Path | None = None  # <projeto>/gabarito.spec.ts, fora do git: os devs não o veem
+    # <projeto>/gabarito.spec.ts, na tela, e gabarito.py, um roteiro: um, outro ou os dois. Ficam
+    # fora do git: os devs não os veem.
+    gabaritos: Path | None = None
     port: int = 8767
     remote: str = "origin"
     name: str = "campsverso-homologacao"
@@ -258,10 +290,10 @@ class DockerHomologation:
             "exec", "-i", s.name, "tar", "-x", "-C", PROJECT, stdin=code, timeout=300
         )
 
-    async def _open(self) -> None:
+    async def _open(self, world: str) -> None:
         """Sobe o mundo de demonstração e a entrada dele em `127.0.0.1`."""
         s = self._s
-        await self._docker("exec", "-d", s.name, "bash", "-c", DEMO)
+        await self._docker("exec", "-d", s.name, "bash", "-c", demo(world))
         await self._docker(
             "exec", "-d", s.name, "python3", "-I", "-c", inspect.getsource(computer_porteira),
             str(INNER_PORT), "127.0.0.1", str(DEMO_PORT),
@@ -316,17 +348,29 @@ class DockerHomologation:
         path.write_bytes(base64.b64decode(found.group(1)))
         return path
 
-    def _gabarito(self, branch: str) -> Path | None:
+    def _gabarito(self, branch: str, name: str) -> Path | None:
         if self._s.gabaritos is None:
             return None
-        path = self._s.gabaritos / branch.removeprefix("projeto/") / "gabarito.spec.ts"
+        path = self._s.gabaritos / branch.removeprefix("projeto/") / name
         return path if path.is_file() else None
 
-    async def homologate(self, branch: str, head: str, *, final: bool = False) -> Passed | Failed:
+    async def _has(self, head: str, path: str) -> bool:
+        return bool((await self._git("ls-tree", "--name-only", head, "--", path)).strip())
+
+    async def homologate(
+        self,
+        branch: str,
+        head: str,
+        *,
+        final: bool = False,
+        world: str | None = None,
+        tests: str | None = None,
+    ) -> Passed | Failed:
         """A ponta `head` do ramo, do zero: a preparação, os testes da tela, o mundo de pé e a foto.
-        Com `final`, o gabarito do projeto, se houver um. Depois de uma falha, nada fica de pé."""
+        Com `final`, o gabarito do projeto, se houver um. `world` e `tests` são os do plano. Depois
+        de uma falha, nada fica de pé."""
         try:
-            found = await self._judge(branch, head, self._gabarito(branch) if final else None)
+            found = await self._judge(branch, head, final, world, tests)
         except HomologationUnavailableError, asyncio.CancelledError:
             await self.remove()
             raise
@@ -334,33 +378,64 @@ class DockerHomologation:
             await self.remove()
         return found
 
-    async def _judge(self, branch: str, head: str, gabarito: Path | None) -> Passed | Failed:
+    async def _world(self, head: str, world: str | None) -> str | None:
+        """O mundo a subir: o do projeto, se já está na ponta; None, se ainda não está."""
+        if world is None:
+            return DEMO_WORLD
+        if not _WORLD.fullmatch(world):
+            raise HomologationUnavailableError(f"{world!r} não é o nome de um mundo")
+        return world if await self._has(head, f"config/worlds/{world}.yaml") else None
+
+    async def _judge(
+        self, branch: str, head: str, final: bool, world: str | None, tests: str | None
+    ) -> Passed | Failed:
+        if tests is not None and not _TESTS.fullmatch(tests):
+            raise HomologationUnavailableError(f"{tests!r} não é o nome de um grupo de testes")
         await self._git("fetch", "-q", self._s.remote, branch)
+        shown = await self._world(head, world)
+        if shown is None and final:
+            return Failed("o mundo do projeto", f"Falta o config/worlds/{world}.yaml no ramo.")
+        shown = shown or DEMO_WORLD
+        own = tests is not None and await self._has(head, f"apps/ui/e2e/{tests}.spec.ts")
+        if tests is not None and not own and final:
+            return Failed("os testes do projeto", f"Falta o apps/ui/e2e/{tests}.spec.ts no ramo.")
         await self._check_image(head)
         await self._create(head)
-        for step, script, seconds in (
+        steps = [
             ("a preparação", PREPARE, self._s.prepare_seconds),
             ("os testes da tela", TESTS, self._s.tests_seconds),
-        ):
+        ]
+        if tests is not None and own:
+            steps.append(("os testes do projeto", own_tests(tests), self._s.tests_seconds))
+        for step, script, seconds in steps:
             ok, out = await self._step(script, seconds)
             if not ok:
                 return Failed(step, readable(out))
-        if gabarito is not None:  # só agora entra no contêiner, e por cima do que o ramo tiver
-            spec = f"{PROJECT}/apps/ui/e2e/gabarito.spec.ts"
+        for name, target, script in (
+            ("gabarito.spec.ts", f"{PROJECT}/apps/ui/e2e/gabarito.spec.ts", gabarito_screen(shown)),
+            ("gabarito.py", f"{HOME}/gabarito.py", gabarito_script(shown)),
+        ):
+            gabarito = self._gabarito(branch, name) if final else None
+            if gabarito is None:
+                continue
+            # Só agora entra no contêiner, e por cima do que o ramo tiver.
             text = gabarito.read_bytes()
-            await self._docker("exec", "-i", self._s.name, "sh", "-c", f"cat > {spec}", stdin=text)
-            ok, out = await self._step(GABARITO, self._s.tests_seconds)
+            await self._docker(
+                "exec", "-i", self._s.name, "sh", "-c", f"cat > {target}", stdin=text
+            )
+            ok, out = await self._step(script, self._s.tests_seconds)
             if not ok:
                 return Failed("o gabarito do projeto", readable(out))
-        await self._open()
+        await self._open(shown)
         return await self._smoke() or Passed(await self._photo(head))
 
-    async def reopen(self, branch: str, head: str) -> None:
+    async def reopen(self, branch: str, head: str, *, world: str | None = None) -> None:
         """A ponta que já passou, de pé outra vez, sem os testes (o Mac reiniciou)."""
         await self._git("fetch", "-q", self._s.remote, branch)
+        shown = await self._world(head, world) or DEMO_WORLD
         await self._check_image(head)
         await self._create(head)
         ok, out = await self._step(PREPARE, self._s.prepare_seconds)
         if not ok:
             raise HomologationUnavailableError(readable(out))
-        await self._open()
+        await self._open(shown)

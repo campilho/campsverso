@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from campsverso_supervisor.homologacao import ALERT, RETRY_SECONDS, Homologator, Verdict
+from campsverso_supervisor.homologacao import ALERT, RETRY_SECONDS, Homologator, Scene, Verdict
 from campsverso_supervisor.state import Journal
 
 A, B = "a" * 40, "b" * 40
@@ -25,14 +25,16 @@ class Box:
     )
     judged: list[str] = field(default_factory=list[str])
     finals: list[bool] = field(default_factory=list[bool])
+    scenes: list[Scene] = field(default_factory=list[Scene])
     reopened: list[str] = field(default_factory=list[str])
     canceled: list[str] = field(default_factory=list[str])
     removed: int = 0
     up: bool = False
     gate: asyncio.Event = field(default_factory=asyncio.Event)
 
-    async def judge(self, branch: str, head: str, final: bool) -> Verdict:
+    async def judge(self, branch: str, head: str, final: bool, scene: Scene) -> Verdict:
         self.judged.append(head)
+        self.scenes.append(scene)
         self.finals.append(final)
         try:
             await self.gate.wait()
@@ -45,8 +47,9 @@ class Box:
         self.up = found.step is None
         return found
 
-    async def reopen(self, branch: str, head: str) -> None:
+    async def reopen(self, branch: str, head: str, scene: Scene) -> None:
         self.reopened.append(head)
+        self.scenes.append(scene)
         self.up = True
 
     async def answering(self) -> bool:
@@ -238,3 +241,19 @@ async def test_com_todos_os_pedidos_dentro_a_ponta_e_julgada_como_a_final(rig: R
     for _ in range(3):
         await rig.turn()
     assert rig.box.judged == [A, A]
+
+
+async def test_o_mundo_do_plano_vai_ao_computador_ao_julgar_e_ao_reabrir(rig: Rig) -> None:
+    """ADR-0109: o projeto que é um cartucho novo sobe no mundo dele."""
+    rig.box.gate.set()
+    rig.office.about = {**_project(), "world": "office-novo-demo", "tests": "novo"}
+    await rig.turn()
+    await rig.turn()
+    wanted = Scene("office-novo-demo", "novo")
+    assert rig.box.scenes == [wanted]
+    rig.office.about = {**(rig.office.about or {}), "homologated": A, "state": "homologado"}
+    rig.box.up = False
+    rig.now += 3600
+    await rig.turn()
+    await rig.turn()
+    assert (rig.box.reopened, rig.box.scenes) == ([A], [wanted, wanted])

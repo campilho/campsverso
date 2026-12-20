@@ -26,7 +26,15 @@ ROOT = Path(__file__).resolve().parents[4]
 PORT = 8768
 
 
-async def rehearse(branch: str, image: str | None, *, final: bool, leave: bool) -> int:
+async def rehearse(
+    branch: str,
+    image: str | None,
+    *,
+    final: bool,
+    leave: bool,
+    world: str | None = None,
+    tests: str | None = None,
+) -> int:
     computer = load_env(ROOT / "config/env/local.yaml", ROOT).computer
     if computer is None:
         print("O config/env/local.yaml não tem o computador do dev.")
@@ -48,7 +56,7 @@ async def rehearse(branch: str, image: str | None, *, final: bool, leave: bool) 
     started = time.monotonic()
     print(f"Homologando {head[:7]} ({branch})...", flush=True)
     try:
-        found = await box.homologate(branch, head, final=final)
+        found = await box.homologate(branch, head, final=final, world=world, tests=tests)
     except HomologationUnavailableError as error:
         print(f"Não pôde julgar, e não é do ramo: {error}")
         return 1
@@ -72,9 +80,20 @@ def main() -> int:
     parser.add_argument("--imagem", help="outra imagem; sem ela, a do config/env/local.yaml")
     parser.add_argument("--final", action="store_true", help="roda também o gabarito do projeto")
     parser.add_argument("--sair", action="store_true", help="não deixa a tela de pé")
+    parser.add_argument("--mundo", help="o mundo do projeto, como no plano (ADR-0109)")
+    parser.add_argument("--testes", help="o grupo de testes da tela do projeto, como no plano")
     args = parser.parse_args()
     try:
-        return asyncio.run(rehearse(args.ramo, args.imagem, final=args.final, leave=args.sair))
+        return asyncio.run(
+            rehearse(
+                args.ramo,
+                args.imagem,
+                final=args.final,
+                leave=args.sair,
+                world=args.mundo,
+                tests=args.testes,
+            )
+        )
     except KeyboardInterrupt:
         return 0
 

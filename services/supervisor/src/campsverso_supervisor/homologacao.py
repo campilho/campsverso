@@ -38,16 +38,25 @@ class Verdict:
     report: str = ""
 
 
+@dataclass(frozen=True)
+class Scene:
+    """O que o plano aprovado manda subir (ADR-0109): o mundo do projeto e o grupo de testes da tela
+    dele. Sem eles, o demo do escritório."""
+
+    world: str | None = None
+    tests: str | None = None
+
+
 class Box(Protocol):
     """O computador da homologação."""
 
     url: str
 
-    async def judge(self, branch: str, head: str, final: bool) -> Verdict:
+    async def judge(self, branch: str, head: str, final: bool, scene: Scene) -> Verdict:
         """Com `final`, todos os pedidos estão na ponta: o gabarito do projeto roda também."""
         ...
 
-    async def reopen(self, branch: str, head: str) -> None: ...
+    async def reopen(self, branch: str, head: str, scene: Scene) -> None: ...
 
     async def answering(self) -> bool: ...
 
@@ -74,6 +83,7 @@ class _Work:
     head: str
     final: bool
     reopening: bool
+    scene: Scene
 
 
 class Homologator:
@@ -139,7 +149,8 @@ class Homologator:
         elif project.get("state") not in JUDGED or project.get("failed") == head:
             return
         title = str(project.get("title") or project["id"])
-        work = _Work(str(project["id"]), title, branch, head, final, reopening)
+        scene = Scene(project.get("world"), project.get("tests"))
+        work = _Work(str(project["id"]), title, branch, head, final, reopening, scene)
         self._after = {head: self._monotonic() + self._retry}
         self._journal.write(
             "reabrindo_homologacao" if reopening else "homologando",
@@ -152,9 +163,9 @@ class Homologator:
 
     async def _do(self, work: _Work) -> Verdict | None:
         if work.reopening:
-            await self._box.reopen(work.branch, work.head)
+            await self._box.reopen(work.branch, work.head, work.scene)
             return None
-        return await self._box.judge(work.branch, work.head, work.final)
+        return await self._box.judge(work.branch, work.head, work.final, work.scene)
 
     async def _collect(self, office: Office) -> None:
         assert self._task is not None

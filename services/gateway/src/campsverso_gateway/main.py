@@ -100,9 +100,9 @@ async def watch(args: argparse.Namespace) -> int:
     realtime = FastApiRealtime(
         settings.host,
         port,
-        settings.maps,
+        settings.cartridges.maps(),
         settings.ui_dir,
-        settings.art_for(cartridge),
+        settings.cartridges.art(cartridge),
         runs=service.runs,
     )
     stop = asyncio.Event()
@@ -218,6 +218,7 @@ async def run(args: argparse.Namespace) -> int:
         ContractValidator(),
         player_clock=args.relogio_do_jogador,
         build=_build(os.environ),
+        screen=env.gateway.cartridges.screen(world.cartridge),
         # No escritório (o mundo com a oficina), o gerente sem tela ou sem uso volta à mente (o
         # M32, §7; ADR-0103); fora dele, nunca.
         release_after=(env.gateway.release_after_seconds or None) if world.workshop else None,
@@ -250,9 +251,9 @@ async def run(args: argparse.Namespace) -> int:
     realtime = FastApiRealtime(
         settings.host,
         port,
-        settings.maps,
+        settings.cartridges.maps(),
         settings.ui_dir,
-        settings.art_for(world.cartridge),
+        settings.cartridges.art(world.cartridge),
         deliveries=deliveries,
         status=service.health,
         notice=service.notice,

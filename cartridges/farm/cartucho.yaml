@@ -1,0 +1,4 @@
+# O que o gateway e a tela precisam saber deste cartucho (ADR-0109): quem ele estende, igual ao
+# manifesto do código, e a tela que ele pede: a moldura (`frame`) e o painel ao lado do mapa (`panel`).
+extends: []
+screen: {frame: farm, panel: farm}

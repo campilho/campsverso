@@ -437,6 +437,15 @@ def _story_fields(item: Mapping[str, Any]) -> dict[str, str]:
     }
 
 
+def _scene(plan: Mapping[str, Any]) -> dict[str, str | None]:
+    """O mundo que a homologação sobe e os testes da tela dele (ADR-0109), quando o plano os diz.
+    O plano de uma rodada de ajustes que não os repete fica com os de antes."""
+    given = cast(Mapping[str, Any] | None, plan.get("homologation"))
+    if given is None:
+        return {}
+    return {"mundo_demo": str(given["world"]), "testes_tela": given.get("tests")}
+
+
 @dataclass(frozen=True)
 class ProposePlan:
     """`cmd.office.project.plan.v1`: o publicador leu o `plano.yaml` da entrega do pedido do plano.
@@ -496,7 +505,7 @@ class ProposePlan:
         summary = str(plan.get("summary") or "")
         ops.set_attributes(
             owner.entity_id,
-            visible={"plano": len(items), "plano_resumo": summary or None},
+            visible={"plano": len(items), "plano_resumo": summary or None, **_scene(plan)},
         )
         event: dict[str, Any] = {
             "project_id": owner.entity_id,

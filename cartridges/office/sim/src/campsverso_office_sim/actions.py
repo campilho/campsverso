@@ -5,6 +5,9 @@ script) o pega, trabalha na mesa e entrega. Cada papel faz só o que é dele, e 
 resto. A duração vem em segundos, e o kernel converte em ticks.
 """
 
+import json
+import math
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, ClassVar, cast
@@ -230,6 +233,42 @@ def text(params: Mapping[str, Any], key: str, limit: int, *, required: bool) -> 
     return value
 
 
+_FIELD = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*")  # o nome de um produto e o de um parâmetro
+
+
+def catalogue(
+    params: Mapping[str, Any], limits: Mapping[str, Any]
+) -> tuple[str | None, str | None] | Rejection:
+    """O produto do pedido e os parâmetros dele (ADR-0109), opcionais: o gênero confere só a forma.
+    Que produtos existem, e o que cada um pede, é regra do cenário que os tem. Os parâmetros
+    voltam como um JSON de chaves ordenadas, porque um atributo é um valor simples."""
+    product, raw = params.get("product"), params.get("parameters")
+    if product in (None, ""):
+        if raw:
+            return Rejection("invalid_params", "parameters vem com o product")
+        return None, None
+    if not isinstance(product, str) or len(product) > 64 or not _FIELD.fullmatch(product):
+        return Rejection("invalid_params", "product é o nome de um produto, em snake_case")
+    if raw is None:
+        return product, None
+    if not isinstance(raw, Mapping):
+        return Rejection("invalid_params", "parameters é uma lista de nomes com valores")
+    given = cast(Mapping[object, object], raw)
+    many, longest = int(limits["parameters_max"]), int(limits["parameter_max"])
+    if len(given) > many:
+        return Rejection("invalid_params", f"parameters passa de {many} campos")
+    for name, value in given.items():
+        if not isinstance(name, str) or len(name) > 64 or not _FIELD.fullmatch(name):
+            return Rejection("invalid_params", f"o parâmetro {name!r} precisa ser em snake_case")
+        if not isinstance(value, str | int | float) or (
+            isinstance(value, float) and not math.isfinite(value)
+        ):
+            return Rejection("invalid_params", f"{name} é um texto, um número, ou sim ou não")
+        if isinstance(value, str) and len(value) > longest:
+            return Rejection("invalid_params", f"{name} passa de {longest} caracteres")
+    return product, json.dumps(given, ensure_ascii=False, sort_keys=True) if given else None
+
+
 @dataclass(frozen=True)
 class OfficeAction:
     """Uma ação do escritório: um lugar e uma duração em segundos. Quem pode fazê-la está na
@@ -360,6 +399,10 @@ class WriteTicket(OfficeAction):
         if isinstance(picked, Rejection):
             return picked
         found["harness"], found["model"] = picked
+        wanted = catalogue(ctx.params, limits)
+        if isinstance(wanted, Rejection):
+            return wanted
+        found["product"], found["parameters"] = wanted
         # Para quem e para todos (ADR-0093, decisão 8): um dev do elenco, ou uma ficha para cada.
         cast_devs = devs(ctx.view)
         assignee = ctx.params.get("assignee")
@@ -466,6 +509,8 @@ def spawn_ticket(
         "alcada": " ".join(clearance) or None,
         "fase": phase,
         "historias": " ".join(stories) or None,
+        "produto": fields.get("product"),
+        "parametros": fields.get("parameters"),
     }
     attributes.update({k: v for k, v in chosen.items() if v is not None})
     ops.spawn(
@@ -497,6 +542,8 @@ def spawn_ticket(
         "clearance": list(clearance) or None,
         "phase": phase,
         "stories": list(stories) or None,
+        "product": fields.get("product"),
+        "parameters": json.loads(fields.get("parameters") or "null"),
     }
     created.update({k: v for k, v in optional.items() if v is not None})
     ops.emit("campsverso.office.ticket.created.v1", created)

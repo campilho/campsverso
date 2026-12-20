@@ -4,6 +4,10 @@
   "view": "operator",
   "avatar_id": "camps",
   "idle_release_seconds": 600,
+  "screen": {
+    "frame": "farm",
+    "panel": "farm"
+  },
   "commands": [
     "campsverso.cmd.clock.pause.v1",
     "campsverso.cmd.clock.resume.v1",

@@ -121,7 +121,7 @@ def test_o_gateway_serve_o_mapa_logico_de_cada_variante() -> None:
     gateway serve pelo id do mapa (`/content/maps/<id>.tmj`): uma variante fora da lista abre sem
     câmera e sem névoa (o mapa d, achado pelo usuário em 28/out)."""
     root = ART.parents[2]
-    maps = load_env(root / "config" / "env" / "local.yaml", root).gateway.maps
+    maps = load_env(root / "config" / "env" / "local.yaml", root).gateway.cartridges.maps()
     for name in recipes():
         path = maps[f"farm_morada_do_sol-{name}"]
         assert path == MAPS / f"{name}.tmj", name

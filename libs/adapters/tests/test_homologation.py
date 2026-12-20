@@ -3,6 +3,7 @@ passo que falhou. O contêiner de verdade é do `make ensaio-homologacao`, fora 
 
 import asyncio
 import contextlib
+import re
 import socket
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
@@ -15,6 +16,7 @@ from campsverso_adapters.homologation_docker import (
     DockerHomologation,
     Failed,
     HomologationSettings,
+    HomologationUnavailableError,
     Passed,
     readable,
 )
@@ -106,14 +108,18 @@ def test_o_relato_comeca_na_primeira_falha_dos_testes_sem_as_cores() -> None:
 class Rehearsed(DockerHomologation):
     """A homologação sem o Docker: anota o que entraria no contêiner e os passos, na ordem."""
 
-    def __init__(self, settings: HomologationSettings, *, gabarito_passes: bool) -> None:
+    def __init__(
+        self, settings: HomologationSettings, *, gabarito_passes: bool, tip: tuple[str, ...] = ()
+    ) -> None:
         super().__init__(settings)
+        self.tip = tip  # o que está na ponta do ramo
+        self.worlds: list[str] = []
         self.gabarito_passes = gabarito_passes
         self.done: list[str] = []
         self.entered: list[bytes] = []
 
     async def _git(self, *args: str) -> bytes:
-        return b""
+        return args[-1].encode() if args[0] == "ls-tree" and args[-1] in self.tip else b""
 
     async def _check_image(self, head: str) -> None: ...
 
@@ -125,15 +131,16 @@ class Rehearsed(DockerHomologation):
         return ""
 
     async def _step(self, script: str, seconds: float) -> tuple[bool, str]:
-        step = next(
-            (s for s in ("gabarito", "escritorio") if f"CAMPSVERSO_E2E_SO={s} " in script),
-            "preparo",
-        )
+        found = re.search(r"CAMPSVERSO_E2E_SO=(\w+)", script)
+        step = "roteiro" if "gabarito.py" in script else found.group(1) if found else "preparo"
         self.done.append(step)
-        return step != "gabarito" or self.gabarito_passes, "  1) falta a aba"
+        if world := re.search(r"CAMPSVERSO_E2E_MUNDO=(\S+)", script):
+            self.worlds.append(world.group(1))
+        return step not in ("gabarito", "roteiro") or self.gabarito_passes, "  1) falta a aba"
 
-    async def _open(self) -> None:
+    async def _open(self, world: str) -> None:
         self.done.append("mundo")
+        self.worlds.append(world)
 
     async def _smoke(self) -> Failed | None:
         return None
@@ -166,3 +173,61 @@ async def test_o_gabarito_so_entra_na_ponta_final_e_depois_dos_outros_testes(
 
     other = Rehearsed(settings, gabarito_passes=False)  # um projeto sem gabarito passa sem ele
     assert isinstance(await other.homologate("projeto/outro", "a" * 40, final=True), Passed)
+
+
+DEMO = "office-campsverso-demo"
+NOVO = "office-novo-demo"
+NOVO_FILES = (f"config/worlds/{NOVO}.yaml", "apps/ui/e2e/novo.spec.ts")
+
+
+async def test_o_projeto_sobe_no_mundo_dele_quando_ele_entra_no_ramo(tmp_path: Path) -> None:
+    """ADR-0109: o plano diz o mundo e os testes. Os primeiros pedidos chegam antes deles."""
+    folder = tmp_path / "novo"
+    folder.mkdir()
+    (folder / "gabarito.spec.ts").write_text("na tela")
+    (folder / "gabarito.py").write_text("o roteiro")
+    settings = HomologationSettings(image="x", repo=tmp_path, photos=tmp_path, gabaritos=tmp_path)
+
+    early = Rehearsed(settings, gabarito_passes=True)
+    assert isinstance(
+        await early.homologate("projeto/novo", "a" * 40, world=NOVO, tests="novo"), Passed
+    )
+    assert (early.done, early.worlds) == (["preparo", "escritorio", "mundo"], [DEMO])
+
+    final = Rehearsed(settings, gabarito_passes=True, tip=NOVO_FILES)
+    found = await final.homologate("projeto/novo", "a" * 40, final=True, world=NOVO, tests="novo")
+    assert isinstance(found, Passed)
+    # Os testes do escritório rodam sempre, antes dos do projeto.
+    assert final.done == ["preparo", "escritorio", "novo", "gabarito", "roteiro", "mundo"]
+    assert final.entered == [b"na tela", b"o roteiro"]
+    assert final.worlds == [NOVO, NOVO, NOVO]
+
+    again = Rehearsed(settings, gabarito_passes=True, tip=NOVO_FILES)
+    await again.reopen("projeto/novo", "a" * 40, world=NOVO)
+    assert (again.done, again.worlds) == (["preparo", "mundo"], [NOVO])
+
+
+@pytest.mark.parametrize(
+    ("tip", "step"),
+    [((), "o mundo do projeto"), (NOVO_FILES[:1], "os testes do projeto")],
+)
+async def test_na_ponta_final_o_mundo_e_os_testes_do_plano_tem_de_existir(
+    tmp_path: Path, tip: tuple[str, ...], step: str
+) -> None:
+    settings = HomologationSettings(image="x", repo=tmp_path, photos=tmp_path)
+    box = Rehearsed(settings, gabarito_passes=True, tip=tip)
+    found = await box.homologate("projeto/novo", "a" * 40, final=True, world=NOVO, tests="novo")
+    assert isinstance(found, Failed)
+    assert found.step == step
+    assert box.done == ["tira"]  # nem chega a subir o contêiner
+
+
+@pytest.mark.parametrize("wrong", [{"world": "../x"}, {"world": "a; rm"}, {"tests": "a b"}])
+async def test_um_nome_estranho_nao_chega_ao_conteiner(
+    tmp_path: Path, wrong: dict[str, str]
+) -> None:
+    settings = HomologationSettings(image="x", repo=tmp_path, photos=tmp_path)
+    box = Rehearsed(settings, gabarito_passes=True)
+    with pytest.raises(HomologationUnavailableError, match="não é o nome"):
+        await box.homologate("projeto/novo", "a" * 40, **wrong)  # pyright: ignore[reportArgumentType]
+    assert box.done == ["tira"]

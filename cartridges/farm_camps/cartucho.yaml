@@ -1,0 +1,3 @@
+# O que o gateway e a tela precisam saber deste cartucho (ADR-0109): quem ele estende, igual ao
+# manifesto do código. A tela é a de quem ele estende.
+extends: [farm]

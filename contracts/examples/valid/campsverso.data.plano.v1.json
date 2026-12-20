@@ -2,6 +2,10 @@
   "type": "campsverso.data.plano.v1",
   "project": "projeto-ficha-na-tela",
   "summary": "A tela da ficha em três pedidos: a rota da tela, as abas e os testes.",
+  "homologation": {
+    "world": "office-campsverso-demo",
+    "tests": "ficha"
+  },
   "tickets": [
     {
       "id": "abrir-a-ficha",

@@ -1,6 +1,6 @@
 # M38 — O exame e o fechamento
 
-**Proposto em 20/dez/2026, à espera da aprovação do usuário.** Parte do plano macro da v0.5 (§10, ADR-0101) e da emenda de 19/dez. As decisões estão na §10; aprovadas, viram a ADR-0109.
+**Proposto e aprovado pelo usuário em 20/dez/2026,** com as nove decisões como recomendadas (ADR-0109). Parte do plano macro da v0.5 (§10, ADR-0101) e da emenda de 19/dez.
 
 **Em uma frase:** o escritório faz um ensaio, a tela da ficha, e depois o exame, um cartucho novo inteiro a partir de uma página; nós fechamos as lacunas antes, medimos tudo e publicamos a v0.5.0.
 

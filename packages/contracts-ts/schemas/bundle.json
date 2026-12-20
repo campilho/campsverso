@@ -2316,6 +2316,27 @@
           "maxLength": 1000,
           "description": "O plano em poucas linhas, para a tela e para o telefone."
         },
+        "homologation": {
+          "type": "object",
+          "title": "PlanoHomologation",
+          "additionalProperties": false,
+          "required": [
+            "world"
+          ],
+          "description": "O mundo que a homologação sobe para o proprietário testar, quando o projeto tem um dele (ADR-0109). Sem o campo, o demo do escritório. Os testes da tela do escritório rodam sempre.",
+          "properties": {
+            "world": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "maxLength": 64,
+              "description": "O nome do arquivo em `config/worlds/`, sem o `.yaml`. Até ele entrar no ramo, sobe o demo do escritório; com todos os pedidos dentro, a falta dele reprova a ponta."
+            },
+            "tests": {
+              "$ref": "#/$defs/Token",
+              "description": "O grupo de testes da tela do projeto: o `apps/ui/e2e/<tests>.spec.ts`, com o mesmo nome no `playwright.config.ts`."
+            }
+          }
+        },
         "tickets": {
           "type": "array",
           "minItems": 1,
@@ -5928,7 +5949,31 @@
             "pattern": "^h[0-9]{1,2}$"
           },
           "description": "Só no pedido de um projeto (o M37): as histórias da especificação que ele atende."
+        },
+        "product": {
+          "$ref": "#/$defs/Token",
+          "description": "O produto do catálogo que o pedido quer (ADR-0109). Sem o campo, o pedido é em texto livre."
+        },
+        "parameters": {
+          "type": "object",
+          "title": "TicketParameters",
+          "minProperties": 1,
+          "maxProperties": 12,
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ],
+            "maxLength": 200
+          },
+          "description": "Os parâmetros do produto, pelo nome (ADR-0109): só vem com `product`."
         }
+      },
+      "dependentRequired": {
+        "parameters": [
+          "product"
+        ]
       }
     },
     "OfficeTicketDeliveredV1": {
@@ -9786,6 +9831,26 @@
             "date": {
               "type": "string",
               "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$"
+            }
+          }
+        },
+        "screen": {
+          "type": "object",
+          "title": "WelcomeScreen",
+          "additionalProperties": false,
+          "required": [
+            "frame",
+            "panel"
+          ],
+          "description": "A tela que o cartucho do mundo pede (ADR-0109): a moldura e o painel ao lado do mapa. Sem ela, a tela decide pelo que há no mundo: o quadro dos pedidos faz dele um escritório.",
+          "properties": {
+            "frame": {
+              "$ref": "#/$defs/Token",
+              "description": "`farm` ou `office`, a moldura retrô."
+            },
+            "panel": {
+              "$ref": "#/$defs/Token",
+              "description": "O painel ao lado do mapa: `board`, o quadro dos pedidos, ou outro que a tela conheça."
             }
           }
         },

@@ -1,0 +1,32 @@
+{
+  "specversion": "1.0",
+  "id": "01a12d2b-6c62-7d00-8e10-5a6b7c8d9e11",
+  "source": "/kernel/office-campsverso-01",
+  "type": "campsverso.office.ticket.created.v1",
+  "time": "2026-11-23T12:10:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts://events/office/ticket.created.v1",
+  "worldid": "office-campsverso-01",
+  "cartridge": "office_campsverso",
+  "tick": 1290000,
+  "simtime": "2026-11-23T09:10:00-03:00",
+  "seq": 5100,
+  "provenance": "simulated",
+  "visibility": "world",
+  "data": {
+    "ticket_id": "pedido-021",
+    "number": 21,
+    "title": "Mercado de padarias",
+    "description": "O mercado de padarias do bairro, para uma cliente nova.",
+    "acceptance": "O relatório tem o setor, a praça e as fontes.",
+    "size": "M",
+    "author": "gerente",
+    "product": "mercado_por_cnae",
+    "parameters": {
+      "cnae": "1091-1/02",
+      "praca": "Vila Exemplo",
+      "concorrentes": 5,
+      "com_fontes": true
+    }
+  }
+}
