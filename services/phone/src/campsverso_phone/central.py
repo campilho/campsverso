@@ -87,6 +87,13 @@ QUESTION_RAISED = "campsverso.office.question.raised.v1"
 QUESTION_ANSWERED = "campsverso.office.question.answered.v1"
 QUESTION_ANSWER = "campsverso.cmd.office.question.answer.v1"
 HOWS = {"decidam": ("Decidam vocês", "delegada"), "pular": ("Pular", "pulada")}
+MEETING_CLOSED = "campsverso.office.meeting.closed.v1"  # o resumo da reunião vai ao celular
+CHOICES = {
+    "devolver": "devolver",
+    "outro_dev": "dar a outro dev",
+    "dividir": "dividir",
+    "perguntar": "perguntar a você",
+}
 NOTE = "campsverso.cmd.office.phone.note.v1"
 NOTED = "campsverso.office.phone.noted.v1"
 SWITCH = "campsverso.cmd.ops.minds.switch.v1"
@@ -161,6 +168,30 @@ def question_text(name: str, data: Mapping[str, Any]) -> str:
         parts.append(f"Por quê: {data['why']}")
     parts.append(f"Recomenda: {options[int(data['recommended']) - 1]}")
     return _clip("\n".join(parts), TEXT_MAX)
+
+
+def meeting_text(data: Mapping[str, Any], said: Sequence[tuple[str, str, str | None]]) -> str:
+    """O resumo de uma reunião que acabou: na abertura, só quantas perguntas vêm, porque cada uma
+    chega sozinha; nas outras, uma linha por fala, com a saída que a pessoa apoia na de rota."""
+    project = project_name(str(data["project_id"]))
+    if data["kind"] == "abertura":
+        asked = int(data.get("questions") or 0)
+        ending = {0: "sem perguntas para você", 1: "com uma pergunta para você"}.get(
+            asked, f"com {asked} perguntas para você"
+        )
+        return f"A reunião de abertura do projeto {project} acabou, {ending}."
+    about = f"do projeto {project}"
+    if data.get("ticket_id"):
+        about = f"do {str(data['ticket_id']).replace('-', ' ')} ({project})"
+    head = {"repasse": f"O repasse {about}:", "rota": f"A reunião de rota {about}:"}[data["kind"]]
+    room = (TEXT_MAX - len(head) - 60) // max(1, len(said)) - 30
+    lines = [
+        f"{name}{f' (apoia {CHOICES.get(choice, choice)})' if choice else ''}: {_clip(text, room)}"
+        for name, text, choice in said
+    ]
+    if data["kind"] == "rota":
+        lines.append("O gerente decide agora.")
+    return _clip("\n".join([head, *lines]), TEXT_MAX)
 
 
 def question_closing(data: Mapping[str, Any]) -> str:
@@ -505,6 +536,25 @@ class PhoneCentral:
         if kind == VISIT_CLOSED and self._caught_up:
             text = VISIT_ENDED.get(str(data.get("reason")), "A visita pelo telefone acabou.")
             self._enqueue(f"visita:{envelope['id']}", "reply", text, now)
+        elif kind == MEETING_CLOSED and self._caught_up and data.get("spoke"):
+            text = meeting_text(data, self._said(str(data["meeting_id"])))
+            self._enqueue(f"reuniao:{envelope['id']}", "reply", text, now)
+
+    def _said(self, meeting: str) -> list[tuple[str, str, str | None]]:
+        """As falas de uma reunião, na ordem: quem, o quê e a saída que apoia."""
+        mine = [
+            attributes
+            for entity in self.world.entities.values()
+            if entity.get("kind") == "meeting_speech"
+            and (attributes := cast(Mapping[str, Any], entity.get("attributes") or {})).get(
+                "reuniao"
+            )
+            == meeting
+        ]
+        return [
+            (self._name(str(s["quem"])), str(s["texto"]), cast(str | None, s.get("saida")))
+            for s in sorted(mine, key=lambda s: int(s["ordem"]))
+        ]
 
     def _paused(self, data: Mapping[str, Any]) -> str:
         head = f"Pausei o pedido {data.get('number')} de {self._name(str(data.get('dev')))}"

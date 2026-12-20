@@ -42,6 +42,8 @@ O usuário aprovou o plano em 20/dez, com as quatorze recomendações.
 10. **As perguntas mínimas ficam em `reuniao.yaml`,** com o resto do texto da mente, e não num arquivo só delas.
 11. **O teto aos 80% só avisa.** O plano previa uma reunião de rota também aí. *Por quê:* o aviso já chega ao proprietário, que é quem muda o teto.
 12. **Um projeto de "Só especificar" encerrado antes dos limites** guarda a especificação no quadro e no arquivo do mundo, e não no repositório, porque o ramo do projeto só nasce com o teto.
+13. **A ata é montada dos fatos, sem modelo,** pelo próprio FOS 9000, que lê o arquivo do mundo como já faz com as memórias. A da abertura espera a última resposta do proprietário. Uma ata recusada ou descartada não volta. *Por quê:* pedir a um modelo que resuma a reunião custaria mais uma chamada e poderia trocar o que foi dito.
+14. **O resumo no telefone:** uma linha por fala no repasse e na de rota. Na abertura, só quantas perguntas vêm, porque cada uma já chega sozinha, com os botões.
 
 ## Consequências
 

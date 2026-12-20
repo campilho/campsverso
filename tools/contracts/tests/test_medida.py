@@ -9,7 +9,7 @@ from campsverso_tools.medida import collect, main, render
 OFFICE = "campsverso.office."
 
 
-def _fact(kind: str, at: str, **data: Any) -> dict[str, Any]:
+def _fact(kind: str, at: str, /, **data: Any) -> dict[str, Any]:
     return {"type": kind, "simtime": f"2026-12-14T{at}:00-03:00", "time": "x", "data": data}
 
 
@@ -88,6 +88,60 @@ def test_a_medida_por_pedido_e_por_dia() -> None:
     ) in report
     assert "| seg 14/12 | 3 | 0 | 1 | 1 | 1 | 1 | US$ 1,25 | 1 | 0 | 1 (240 min) |" in report
     assert "13/12" not in report  # a troca do dia de antes fica fora do período
+
+
+def _meeting(number: int, kind: str, *said: str | None, **more: Any) -> list[dict[str, Any]]:
+    about = {"meeting_id": f"reuniao-{number:03d}"}
+    head = {**about, "kind": kind, "project_id": "projeto-ficha", **more}
+    return [
+        _fact(OFFICE + "meeting.called.v1", "09:00", **head, agenda="x", people=["kenji"]),
+        *(
+            _fact(
+                OFFICE + "meeting.said.v1",
+                "09:01",
+                **about,
+                avatar_id="kenji",
+                text="x",
+                **({"choice": choice} if choice else {}),
+            )
+            for choice in said
+        ),
+        _fact(OFFICE + "meeting.closed.v1", "09:05", **head, reason="completa", spoke=["kenji"]),
+    ]
+
+
+def _question(number: int, how: str, **answer: Any) -> list[dict[str, Any]]:
+    about = {"question_id": f"pergunta-{number:03d}"}
+    return [
+        _fact(
+            OFFICE + "question.raised.v1", "09:02", **about, meeting_id="reuniao-001", recommended=1
+        ),
+        _fact(OFFICE + "question.answered.v1", "09:30", **about, how=how, **answer),
+    ]
+
+
+def test_as_reunioes_dizem_o_que_mudaram() -> None:
+    stuck = {"ticket_id": "pedido-007"}
+    events = [
+        *_meeting(1, "abertura", None, None),
+        *_question(1, "opcao", option=1),
+        *_question(2, "opcao", option=2),
+        *_question(3, "texto", answer="De outro jeito."),
+        *_question(4, "delegada", option=1),
+        *_meeting(2, "rota", "dividir", "dividir", "devolver", **stuck),
+        _fact(OFFICE + "ticket.returned.v2", "09:06", **T, comment="x", via="revisao"),  # sozinho
+        _fact(OFFICE + "ticket.split.v1", "09:07", **T, by="gerente", into=[8, 9]),
+        *_meeting(3, "rota", "dividir", "dividir", "devolver", **stuck),
+        _fact(OFFICE + "ticket.returned.v2", "10:06", **T, by="gerente", comment="x"),
+        *_meeting(4, "repasse", None),
+    ]
+    measure = collect(events)
+    assert [m.decided for m in measure.meetings.values()] == [None, "dividir", "devolver", None]
+    report = render("w", Path("arquivo"), measure)
+    assert "| ficha | abertura | 1 | 2 | 2 de 4 respostas fora da recomendada |" in report
+    assert "| ficha | rota | 2 | 6 | 1 de 2 decisões fora do apoio |" in report
+    assert "| ficha | repasse | 1 | 1 | — |" in report
+    assert "As reuniões" not in render("w", Path("arquivo"), collect(EVENTS))
 
 
 def test_sem_o_arquivo_a_medida_diz_e_sai_com_1(tmp_path: Path) -> None:

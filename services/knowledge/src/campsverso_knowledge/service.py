@@ -78,6 +78,13 @@ class KnowledgeService:
         """As memórias dos devs, como estão no arquivo dos fatos."""
         return self._library.port.sync_memories(drafts, self._library.now())
 
+    def minutes(self, drafts: Sequence[Draft]) -> int:
+        """As atas das reuniões que ainda não passaram pela Revisão."""
+        added = self._library.port.sync_minutes(drafts, self._library.now())
+        if added:
+            self.changed()
+        return added
+
     async def start(self) -> None:
         self.purge()
         self._desk.recover()

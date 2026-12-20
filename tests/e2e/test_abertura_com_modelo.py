@@ -10,11 +10,13 @@ from typing import Any
 
 from campsverso_controller_runner.meeting_voice import MeetingVoice
 from campsverso_controller_runner.runner import Controller
+from campsverso_knowledge.minutes import minutes_drafts
 from campsverso_office_mind import meetings
 from campsverso_ports import ModelCapabilities, ModelRequest, ModelResponse, ModelUsage
 from campsverso_testkit.git_host import GitCodeHost
 from campsverso_testkit.oficina import example_office_repo
 from campsverso_testkit.pipeline import Pipeline
+from campsverso_tools.medida import collect
 from campsverso_world_view import apply_delta
 
 PROJECT = "projeto-diario"
@@ -169,6 +171,14 @@ async def test_da_reuniao_a_especificacao_com_o_modelo_e_o_custo_no_projeto(tmp_
     assert [c["purpose"] for c in calls] == list(paid)
     assert all(c["project_id"] == PROJECT and "ticket_id" not in c for c in calls)
     assert pipeline.of_type("action.rejected.v1") == []
+    # Dos mesmos fatos saem a ata, que vai à Revisão do FOS 9000, e a conta da medida.
+    questions = _facts(pipeline, "question.raised.v1")
+    (minutes,) = minutes_drafts(pipeline.envelopes, {"tiago": "Tiago"})
+    assert minutes.title.startswith("Reunião de abertura do projeto diario, ")
+    assert [s.place for s in minutes.sections][-1] == "as perguntas e as respostas"
+    (meeting,) = collect(pipeline.envelopes).meetings.values()
+    assert (meeting.kind, meeting.speeches, meeting.questions) == ("abertura", 3, len(questions))
+    assert meeting.closed
 
 
 async def test_tres_devs_que_sempre_querem_falar_e_a_reuniao_acaba() -> None:

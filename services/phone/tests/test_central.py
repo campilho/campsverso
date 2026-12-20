@@ -25,6 +25,7 @@ from campsverso_phone.central import (
     BUDGET_SET,
     ENTERED,
     LIMIT_REACHED,
+    MEETING_CLOSED,
     NOTE,
     PAIR,
     PAUSE,
@@ -61,7 +62,7 @@ CONTRACTS = catalog.find_contracts_dir(Path(__file__).resolve().parent)
 MESSAGES = MessageValidator(catalog.load(CONTRACTS))
 
 
-def _fact(kind: str, **data: Any) -> dict[str, Any]:
+def _fact(kind: str, /, **data: Any) -> dict[str, Any]:
     seq = next(_SEQ)
     return {
         "specversion": "1.0",
@@ -1066,6 +1067,48 @@ def _asked(**extra: Any) -> dict[str, Any]:
         "avatar_id": "livia",
     }
     return _fact(QUESTION_RAISED, **(data | extra))
+
+
+def _speech(order: int, who: str, text: str, choice: str | None = None) -> dict[str, Any]:
+    about = {"reuniao": "reuniao-002", "ordem": order, "quem": who, "texto": text}
+    return {"kind": "meeting_speech", "attributes": {**about, "saida": choice}}
+
+
+async def test_o_resumo_da_reuniao_chega_ao_celular_uma_vez() -> None:
+    """O M37 (ADR-0108): uma linha por fala, com a saída de cada um; na abertura, só a conta."""
+    office = Office()
+    route: dict[str, Any] = {
+        "meeting_id": "reuniao-002",
+        "kind": "rota",
+        "project_id": "projeto-ficha",
+        "ticket_id": "pedido-004",
+        "reason": "completa",
+        "spoke": ["kenji", "livia"],
+    }
+    office.central.on_fact(_fact(MEETING_CLOSED, **route))
+    await office.central.pump()
+    assert office.telegram.sent == []  # o que aconteceu antes de a central subir não avisa
+    office.central._caught_up = True  # pyright: ignore[reportPrivateUsage]
+    office.central.world.entities["fala-2"] = _speech(2, "livia", "O teste e a tela.", "dividir")
+    office.central.world.entities["fala-1"] = _speech(1, "kenji", "x" * 900, "perguntar")
+    fact = _fact(MEETING_CLOSED, **route)
+    office.central.on_fact(fact)
+    office.central.on_fact(fact)  # o mesmo fato de novo, depois de uma queda
+    await office.central.pump()
+    (sent,) = office.telegram.sent
+    lines = sent.text.splitlines()
+    assert lines[0] == "A reunião de rota do pedido 004 (ficha):"
+    assert lines[1].startswith("Kenji (apoia perguntar a você): xxx")
+    assert lines[2:] == ["Lívia (apoia dividir): O teste e a tela.", "O gerente decide agora."]
+    assert len(sent.text) <= 1000
+    opening = {"kind": "abertura", "ticket_id": None, "questions": 1}
+    office.central.on_fact(_fact(MEETING_CLOSED, **(route | opening)))
+    office.central.on_fact(_fact(MEETING_CLOSED, **(route | {"spoke": [], "reason": "ninguem"})))
+    await office.central.pump()
+    assert len(office.telegram.sent) == 2  # ninguém veio: nada a contar
+    assert office.telegram.sent[-1].text == (
+        "A reunião de abertura do projeto ficha acabou, com uma pergunta para você."
+    )
 
 
 async def test_a_pergunta_da_abertura_toca_com_os_dois_botoes_a_mais() -> None:

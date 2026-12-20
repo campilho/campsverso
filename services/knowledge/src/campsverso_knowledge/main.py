@@ -54,12 +54,14 @@ from campsverso_knowledge.answer import Asker, Desk
 from campsverso_knowledge.intake import Intake
 from campsverso_knowledge.library import Library, stamp
 from campsverso_knowledge.memories import PREFIX, memory_drafts
+from campsverso_knowledge.minutes import MEETINGS, QUESTIONS, minutes_drafts
 from campsverso_knowledge.repository import repository_drafts
 from campsverso_knowledge.service import ASK, PULSE, REPLY, KnowledgeService, Valid
 from campsverso_ports import Draft, EventBus, KnowledgeError, ModelPort, ModelResponse, WallClock
 
 TIMEZONE = ZoneInfo("America/Sao_Paulo")
 MEMORIES_SECONDS = 1800.0  # as memórias mudam uma vez por dia, na revisão da manhã
+MINUTES_SECONDS = 300.0  # a ata chega à Revisão até cinco minutos depois da reunião
 CONTROLLER = {"type": "llm", "id": "llm/fos"}  # quem fez a chamada, nos `llm.call.*`
 
 
@@ -233,6 +235,26 @@ async def run(args: argparse.Namespace) -> int:
     def read_memories() -> list[Draft]:
         return memory_drafts((fact for w in worlds for fact in archive.read(w)), names)
 
+    # Só as atas deste mundo: as reuniões começam com ele, e os de antes não tinham nenhuma.
+    held_here = [
+        ArchivedFacts(args.archive_dir or env.archive_dir, prefix)
+        for prefix in (MEETINGS, QUESTIONS)
+    ]
+
+    def read_minutes() -> list[Draft]:
+        return minutes_drafts(
+            (f for source in held_here for f in source.read(world.worldid)), names
+        )
+
+    async def take_minutes() -> None:
+        while True:
+            try:
+                if added := service.minutes(await asyncio.to_thread(read_minutes)):
+                    telemetry.info("knowledge.minutes", added=added)
+            except (OSError, ValueError, LookupError) as error:  # tenta de novo na volta seguinte
+                telemetry.error("knowledge.minutes_failed", error=repr(error))
+            await asyncio.sleep(MINUTES_SECONDS)
+
     async def remember() -> None:
         while True:
             try:
@@ -244,6 +266,7 @@ async def run(args: argparse.Namespace) -> int:
 
     beating: asyncio.Task[None] | None = None
     remembering: asyncio.Task[None] | None = None
+    minuting: asyncio.Task[None] | None = None
     try:
         updated = service.sync(drafts)
         await service.start()
@@ -258,6 +281,7 @@ async def run(args: argparse.Namespace) -> int:
         )
         beating = asyncio.create_task(service.beat(stop))
         remembering = asyncio.create_task(remember())
+        minuting = asyncio.create_task(take_minutes())
         while not stop.is_set() and not beating.done():
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(stop.wait(), 1.0)
@@ -266,7 +290,7 @@ async def run(args: argparse.Namespace) -> int:
             return 1
         telemetry.info("knowledge.stopped")
     finally:
-        for task in (beating, remembering):
+        for task in (beating, remembering, minuting):
             if task is not None:
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError, Exception):

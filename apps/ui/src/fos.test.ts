@@ -32,7 +32,7 @@ describe("a janela do FOS 9000 (o M36, ADR-0107)", () => {
     expect(dateText("2026-12-31")).toBe("31/12/2026");
     expect(plainText("## Contato\n\n| Dia | Hora |\n|---|---|\n| sábado | **8h** |")).toBe("Contato · Dia · Hora · sábado · 8h");
     expect([sizeText(12), sizeText(2048), sizeText(1_258_291)]).toEqual(["12 B", "2 KB", "1,2 MB"]);
-    expect([whoText("fos"), whoText("ana")]).toEqual(["FOS 9000", "Ana"]);
+    expect([whoText("fos"), whoText("ana"), whoText("reunioes")]).toEqual(["FOS 9000", "Ana", "a ata da reunião"]);
     expect(sentence("não achei este item")).toBe("Não achei este item.");
   });
 

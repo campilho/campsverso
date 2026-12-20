@@ -10,6 +10,10 @@ Lê o arquivo de um mundo e, se houver, o diário do supervisor, e escreve, sem 
   humano assumiu um avatar e o custo; do diário do supervisor, as trocas de versão, as quedas e o
   sono do Mac (quantas vezes e quantos minutos).
 
+E **as reuniões** de cada projeto (o M37, ADR-0108): quantas, com quantas falas, e o que mudaram. Na
+abertura, as perguntas em que o proprietário não ficou com a opção recomendada; na de rota, as vezes
+em que o gerente não seguiu a saída mais apoiada. Se uma reunião não muda nada, ela é só custo.
+
 O dia é o do mundo (o `simtime`); a linha do diário, a hora de São Paulo. `--de` e `--ate` limitam
 os dias, os dois inclusive.
 """
@@ -47,6 +51,13 @@ RETURNED = (OFFICE + "ticket.returned.v1", OFFICE + "ticket.returned.v2")
 ACCEPTED = OFFICE + "ticket.accepted.v1"
 ARCHIVED = OFFICE + "ticket.archived.v1"
 MERGED = OFFICE + "ticket.pr_merged.v1"
+MEETING_CALLED = OFFICE + "meeting.called.v1"
+MEETING_SAID = OFFICE + "meeting.said.v1"
+MEETING_CLOSED = OFFICE + "meeting.closed.v1"
+QUESTION_RAISED = OFFICE + "question.raised.v1"
+QUESTION_ANSWERED = OFFICE + "question.answered.v1"
+SPLIT = OFFICE + "ticket.split.v1"
+MEETINGS = ("abertura", "repasse", "rota")
 POSSESSED = "campsverso.avatar.possessed.v1"
 LLM = "campsverso.llm.call.completed.v1"
 ENDINGS = ("pronto", "mao", "pausa", "interrupcao", "falha")
@@ -97,9 +108,31 @@ class Day:
 
 
 @dataclass
+class Meeting:
+    kind: str
+    project: str
+    ticket_id: str | None = None
+    speeches: int = 0
+    choices: Counter[str] = field(default_factory=Counter[str])
+    questions: int = 0
+    changed: int = 0  # as respostas diferentes da recomendada
+    closed: bool = False
+    decided: str | None = None  # na de rota: o que o gerente fez depois
+
+    @property
+    def overruled(self) -> bool:
+        """O gerente não seguiu nenhuma das saídas mais apoiadas."""
+        if self.decided is None or not self.choices:
+            return False
+        most = max(self.choices.values())
+        return self.choices[self.decided] < most
+
+
+@dataclass
 class Measure:
     tickets: dict[str, Ticket] = field(default_factory=dict[str, Ticket])
     days: dict[str, Day] = field(default_factory=dict[str, Day])
+    meetings: dict[str, Meeting] = field(default_factory=dict[str, Meeting])
 
 
 def _at(envelope: Mapping[str, Any]) -> datetime | None:
@@ -116,6 +149,7 @@ def collect(
 ) -> Measure:
     """Os pedidos e os dias do período. Um pedido entra se algo dele aconteceu no período."""
     measure = Measure()
+    asked: dict[str, tuple[str, int]] = {}  # a pergunta, a reunião dela e a opção recomendada
 
     def inside(date: str) -> bool:
         return not ((since and date < since) or (until and date > until))
@@ -138,8 +172,9 @@ def collect(
             if (ticket_id := data.get("ticket_id")) is not None:
                 _ticket(measure, str(ticket_id), None).cost += cost
             continue
+        _meeting(measure, asked, kind, data)
         ticket_id = data.get("ticket_id")
-        if not isinstance(ticket_id, str):
+        if not isinstance(ticket_id, str) or kind in (MEETING_CALLED, MEETING_CLOSED):
             continue
         number = data.get("ticket_number") if kind in (RAISED, ANSWERED, EXPIRED) else None
         ticket = _ticket(measure, ticket_id, data.get("number") if number is None else number)
@@ -147,6 +182,52 @@ def collect(
     for entry in journal:
         _journal(measure, entry, inside)
     return measure
+
+
+def _meeting(
+    measure: Measure, asked: dict[str, tuple[str, int]], kind: str, data: Mapping[str, Any]
+) -> None:
+    """Um fato de uma reunião, ou a decisão do gerente sobre o pedido da última de rota dele."""
+    if kind == MEETING_CALLED:
+        measure.meetings[str(data["meeting_id"])] = Meeting(
+            str(data["kind"]), str(data["project_id"]), cast(str | None, data.get("ticket_id"))
+        )
+    elif kind in (MEETING_SAID, MEETING_CLOSED, QUESTION_RAISED):
+        found = measure.meetings.get(str(data["meeting_id"]))
+        if found is None:
+            return  # chamada antes do período
+        if kind == MEETING_SAID:
+            found.speeches += 1
+            if data.get("choice"):
+                found.choices[str(data["choice"])] += 1
+        elif kind == QUESTION_RAISED:
+            found.questions += 1
+            asked[str(data["question_id"])] = (str(data["meeting_id"]), int(data["recommended"]))
+        else:
+            found.closed = True
+    elif kind == QUESTION_ANSWERED:
+        if (about := asked.get(str(data["question_id"]))) is not None:
+            same = data["how"] == "delegada" or data.get("option") == about[1]
+            measure.meetings[about[0]].changed += not same
+    elif (decided := _decided(kind, data)) is not None:
+        waiting = [
+            m
+            for m in measure.meetings.values()
+            if m.closed and m.ticket_id == data.get("ticket_id") and m.decided is None
+        ]
+        for found in waiting:
+            found.decided = decided
+
+
+def _decided(kind: str, data: Mapping[str, Any]) -> str | None:
+    """A saída que o gerente deu a um pedido travado, com os nomes das saídas da reunião."""
+    if kind == SPLIT:
+        return "dividir"
+    if kind in RETURNED and not data.get("via"):  # com `via`, voltou sozinho
+        return "outro_dev" if data.get("assignee") else "devolver"
+    if kind == RAISED:
+        return "perguntar"
+    return "aceitar" if kind == ACCEPTED else None
 
 
 def _ticket(measure: Measure, ticket_id: str, number: Any) -> Ticket:
@@ -284,6 +365,7 @@ def render(world: str, folder: Path, measure: Measure) -> str:
                 f" | {_counts(t.manager)} | {_usd(t.cost)} | {_duration(t)} | {t.end} |"
             )
         lines.append("")
+    lines += _meetings(measure)
     lines += ["## Por dia", ""]
     days = {d: v for d, v in sorted(measure.days.items()) if not v.empty()}
     if not days:
@@ -305,6 +387,36 @@ def render(world: str, folder: Path, measure: Measure) -> str:
     total = sum(d.cost for d in days.values())
     lines += ["", f"O custo do período: {_usd(total)}.", ""]
     return "\n".join(lines)
+
+
+def _meetings(measure: Measure) -> list[str]:
+    """As reuniões por projeto e por tipo; nada num mundo em que não houve nenhuma."""
+    groups: dict[tuple[str, int], list[Meeting]] = {}
+    for m in measure.meetings.values():
+        groups.setdefault((m.project, MEETINGS.index(m.kind)), []).append(m)
+    if not groups:
+        return []
+    lines = [
+        "## As reuniões",
+        "",
+        "| Projeto | Reunião | Quantas | Falas | O que mudou |",
+        "|---|---|---:|---:|---|",
+    ]
+    for (project, kind), held in sorted(groups.items()):
+        changed = "—"
+        if MEETINGS[kind] == "abertura":
+            asked = sum(m.questions for m in held)
+            changed = f"{sum(m.changed for m in held)} de {asked} respostas fora da recomendada"
+        elif MEETINGS[kind] == "rota":
+            decided = [m for m in held if m.decided is not None and m.choices]
+            changed = (
+                f"{sum(m.overruled for m in decided)} de {len(decided)} decisões fora do apoio"
+            )
+        lines.append(
+            f"| {project.removeprefix('projeto-')} | {MEETINGS[kind]} | {len(held)}"
+            f" | {sum(m.speeches for m in held)} | {changed} |"
+        )
+    return [*lines, ""]
 
 
 def main(argv: Sequence[str] | None = None) -> int:

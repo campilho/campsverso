@@ -106,6 +106,9 @@ export function whoText(who: string): string {
   if (who === "repositorio") {
     return "o repositório";
   }
+  if (who === "reunioes") {
+    return "a ata da reunião";
+  }
   if (who === "camps-browser") {
     return "nesta máquina"; // sem o login, quem está no navegador
   }

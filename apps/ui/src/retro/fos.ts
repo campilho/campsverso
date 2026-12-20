@@ -652,7 +652,7 @@ export class FosDialog {
       el(
         "dl",
         { className: "fos-facts" },
-        ...row(origin.source === "ensinado" ? "ensinou" : "carregou", `${whoText(origin.by)}, em ${dateText(origin.at)}`),
+        ...row(origin.by === "reunioes" ? "veio de" : origin.source === "ensinado" ? "ensinou" : "carregou", `${whoText(origin.by)}, em ${dateText(origin.at)}`),
         ...row("de onde", ours || origin.source === undefined ? undefined : origin.source),
         ...row("aprovou", origin.approved_by === undefined ? undefined : `${whoText(origin.approved_by)}${origin.approved_at === undefined ? "" : `, em ${dateText(origin.approved_at)}`}`),
         ...row("validade", item.valid_until === undefined ? "sem prazo" : `até ${dateText(item.valid_until)}`),

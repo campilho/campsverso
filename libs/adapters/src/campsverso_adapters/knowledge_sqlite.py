@@ -78,6 +78,7 @@ CREATE TABLE IF NOT EXISTS answers (
 );
 CREATE INDEX IF NOT EXISTS answers_who ON answers (who, seq);
 CREATE TABLE IF NOT EXISTS spending (month TEXT PRIMARY KEY, usd REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS minutes (source TEXT PRIMARY KEY, at TEXT NOT NULL);
 """
 
 
@@ -422,6 +423,21 @@ class SqliteKnowledge:
                 self._drop_text(gone.item_id)
                 self._db.execute("DELETE FROM items WHERE item_id = ?", (gone.item_id,))
         return changed
+
+    def sync_minutes(self, drafts: Sequence[Draft], at: str) -> int:
+        # A lista das origens fica à parte dos itens: um descarte apaga o item, e a ata montada de
+        # novo dos mesmos fatos voltaria à Revisão a cada leitura.
+        seen = {str(row["source"]) for row in self._db.execute("SELECT source FROM minutes")}
+        added = 0
+        for draft in drafts:
+            if draft.origin.source in seen:
+                continue
+            with self._change():
+                item = self._insert(draft, "held" if draft.held else "proposed")
+                self._note(draft.origin.by, at, "proposed", item.item_id, item.title)
+                self._db.execute("INSERT INTO minutes VALUES (?, ?)", (draft.origin.source, at))
+            added += 1
+        return added
 
     def _drop_text(self, item_id: str) -> None:
         self._unindex(item_id)
