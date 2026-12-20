@@ -42,9 +42,13 @@ test("um assento, uma pessoa por vez: a Ana assume, a Bia assiste e o Camps toma
   await expect(bia.getByRole("button", { name: "Escrever pedido" })).toBeDisabled();
 
   const camps = await enter(browser, "camps", "/");
-  await camps.getByRole("button", { name: "Tomar o gerente" }).click({ timeout: 30_000 });
+  // O aviso da Ana fica seis segundos na tela: a espera por ele começa junto com o clique. Numa
+  // máquina lenta, olhar depois de conferir a tela do Camps já era tarde.
+  await Promise.all([
+    expect(ana.getByText("Camps tomou o gerente.")).toBeVisible({ timeout: 60_000 }),
+    camps.getByRole("button", { name: "Tomar o gerente" }).click({ timeout: 30_000 }),
+  ]);
   await expect(camps.locator(".hud")).toContainText("human/camps", { timeout: 30_000 });
-  await expect(ana.getByText("Camps tomou o gerente.")).toBeVisible({ timeout: 30_000 });
   await expect(ana.getByRole("button", { name: "O gerente está com Camps" })).toBeDisabled();
   await expect(bia.getByRole("button", { name: "O gerente está com Camps" })).toBeDisabled();
 });
