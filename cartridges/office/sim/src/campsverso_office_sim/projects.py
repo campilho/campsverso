@@ -16,8 +16,9 @@ homologado.
 Um projeto ativo por vez no M35 (`project.active_max`): a homologação é uma só.
 """
 
+import json
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -40,6 +41,7 @@ from campsverso_office_sim.actions import (
     PLANNING,
     PR_OPEN,
     PROJECT_ARCHIVED,
+    PROJECT_BEFORE,
     PROJECT_PAUSED,
     PROJECT_WORKING,
     PROMOTED,
@@ -61,6 +63,7 @@ from campsverso_office_sim.actions import (
 from campsverso_office_sim.config import NAMESPACE, PLAN_ITEM, PROJECT, section, words
 
 PLAN = "campsverso.cmd.office.project.plan.v1"
+APPROVED_DAY = "aprovado_dia"  # no projeto (oculto): o repasse só vem no dia seguinte (o M37)
 SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
 
@@ -94,6 +97,84 @@ def team_functions(view: WorldView) -> frozenset[str]:
     return frozenset(str(f) for functions in given.values() for f in functions)
 
 
+def identity(view: WorldView, params: Mapping[str, Any]) -> tuple[str, str] | Rejection:
+    """O id e o título de um projeto novo: o nome livre, o lugar vago (um por vez) e alguém da
+    equipe que planeje."""
+    rules = section(view, "project")
+    slug = params.get("slug")
+    if not isinstance(slug, str) or not SLUG.fullmatch(slug):
+        return Rejection("invalid_params", "slug é o nome do projeto: minúsculas, números e -")
+    if len(slug) > int(rules["slug_max"]):
+        return Rejection("invalid_params", f"slug passa de {rules['slug_max']} caracteres")
+    project_id = f"projeto-{slug}"
+    if any(p.entity_id == project_id for p in view.entities(PROJECT)):
+        return Rejection("invalid_params", f"já há um projeto {slug}")
+    # O pausado pelo teto também ocupa o lugar: ele volta quando o gerente solta o pedido.
+    taken = (*PROJECT_BEFORE, *PROJECT_WORKING, PROJECT_PAUSED)
+    active = [p for p in view.entities(PROJECT) if p.attributes.get("estado") in taken]
+    if len(active) >= int(rules["active_max"]):
+        return Rejection("busy", f"já há um projeto em andamento: {active[0].display_name}")
+    title = text(params, "title", int(section(view, "ticket")["title_max"]), required=True)
+    if isinstance(title, Rejection):
+        return title
+    if PLAN_FUNCTION not in team_functions(view):
+        return Rejection("invalid_params", "ninguém do elenco tem a função planejar")
+    return project_id, title
+
+
+def budget_of(view: WorldView, params: Mapping[str, Any]) -> tuple[float, bool] | Rejection:
+    """O teto em dólares e se o projeto anda fora do expediente."""
+    budget = params.get("budget_usd")
+    top = float(section(view, "project")["budget_max_usd"])
+    if not isinstance(budget, int | float) or isinstance(budget, bool) or not 0 < budget <= top:
+        return Rejection("invalid_params", f"budget_usd é o teto em dólares, até {top:g}")
+    off_hours = params.get("off_hours", False)
+    if not isinstance(off_hours, bool):
+        return Rejection("invalid_params", "off_hours é sim ou não")
+    return float(budget), off_hours
+
+
+def ask_plan(
+    view: WorldView, ops: WorldOps, board_id: str, project_id: str, title: str, by: str
+) -> int:
+    """O pedido do plano, para quem planeja; devolve o número. Com uma especificação (o M37), o
+    plano parte dela e diz que história cada pedido atende."""
+    folder = path_of(project_id)
+    specified = spec_of(view.entity(project_id)) is not None
+    extra = (
+        f" A especificação está em {folder}/especificacao.yaml, ao lado do requisito: cada pedido "
+        "diz a `phase` e as `stories` que atende, e nenhuma história fica sem pedido."
+        if specified
+        else ""
+    )
+    fields = {
+        "title": f"O plano: {title}"[: int(section(view, "ticket")["title_max"])],
+        "description": (
+            f"Planeje o projeto {title}: divida o requisito em pedidos pequenos, em ordem, "
+            f"com o aceite, o tamanho, a função de quem pega e as dependências, e entregue o "
+            f"arquivo {folder}/plano.yaml, no schema contracts/data/plano.v1.schema.json, sem "
+            f"mudar código. Um pedido que precise de um contrato novo, um mundo novo, uma "
+            f"dependência ou da receita do computador declara os caminhos em `clearance`. O "
+            f"requisito está em {folder}/requisito.md, no ramo do projeto.{extra}"
+        ),
+        "acceptance": (
+            "O plano.yaml passa no schema do plano; cada pedido tem o aceite, a função e as "
+            "dependências, e nenhum depende de um pedido que vem depois."
+            + (" Toda história da especificação tem ao menos um pedido." if specified else "")
+        ),
+        "size": str(section(view, "project")["plan_size"]),
+    }
+    number = spawn_ticket(ops, board_id, by, fields, project=project_id, function=PLAN_FUNCTION)
+    ops.set_attributes(project_id, visible={"pedido_plano": number})
+    return number
+
+
+def spec_of(found: EntityView) -> dict[str, Any] | None:
+    """A especificação do projeto (o M37, `openings.py`), ou nada."""
+    raw = found.attributes.get("especificacao")
+    return None if not raw else cast(dict[str, Any], json.loads(str(raw)))
+
+
 @dataclass(frozen=True)
 class OpenProject(OfficeAction):
     """O proprietário abre um projeto no quadro (o M35, ADR-0106): o nome (o ramo será
@@ -102,42 +183,23 @@ class OpenProject(OfficeAction):
     name: str = "open_project"
 
     def _fields(self, ctx: ActionContext) -> dict[str, Any] | Rejection:
-        rules = section(ctx.view, "project")
-        slug = ctx.params.get("slug")
-        if not isinstance(slug, str) or not SLUG.fullmatch(slug):
-            return Rejection("invalid_params", "slug é o nome do projeto: minúsculas, números e -")
-        if len(slug) > int(rules["slug_max"]):
-            return Rejection("invalid_params", f"slug passa de {rules['slug_max']} caracteres")
-        project_id = f"projeto-{slug}"
-        if any(p.entity_id == project_id for p in ctx.view.entities(PROJECT)):
-            return Rejection("invalid_params", f"já há um projeto {slug}")
-        # O pausado pelo teto também ocupa o lugar: ele volta quando o gerente solta o pedido.
-        taken = (*PROJECT_WORKING, PROJECT_PAUSED)
-        active = [p for p in ctx.view.entities(PROJECT) if p.attributes.get("estado") in taken]
-        if len(active) >= int(rules["active_max"]):
-            return Rejection("busy", f"já há um projeto em andamento: {active[0].display_name}")
-        limits = section(ctx.view, "ticket")
-        title = text(ctx.params, "title", int(limits["title_max"]), required=True)
-        if isinstance(title, Rejection):
-            return title
-        requirement = text(ctx.params, "requirement", int(rules["requirement_max"]), required=True)
+        named = identity(ctx.view, ctx.params)
+        if isinstance(named, Rejection):
+            return named
+        project_id, title = named
+        limit = int(section(ctx.view, "project")["requirement_max"])
+        requirement = text(ctx.params, "requirement", limit, required=True)
         if isinstance(requirement, Rejection):
             return requirement
-        budget = ctx.params.get("budget_usd")
-        top = float(rules["budget_max_usd"])
-        if not isinstance(budget, int | float) or isinstance(budget, bool) or not 0 < budget <= top:
-            return Rejection("invalid_params", f"budget_usd é o teto em dólares, até {top:g}")
-        off_hours = ctx.params.get("off_hours", False)
-        if not isinstance(off_hours, bool):
-            return Rejection("invalid_params", "off_hours é sim ou não")
-        if PLAN_FUNCTION not in team_functions(ctx.view):
-            return Rejection("invalid_params", "ninguém do elenco tem a função planejar")
+        budget = budget_of(ctx.view, ctx.params)
+        if isinstance(budget, Rejection):
+            return budget
         return {
             "project_id": project_id,
             "title": title,
             "requirement": requirement,
-            "budget_usd": float(budget),
-            "off_hours": off_hours,
+            "budget_usd": budget[0],
+            "off_hours": budget[1],
         }
 
     def check(self, ctx: ActionContext) -> Rejection | None:
@@ -152,23 +214,6 @@ class OpenProject(OfficeAction):
         assert not isinstance(board, Rejection)
         assert not isinstance(fields, Rejection)
         project_id, title = str(fields["project_id"]), str(fields["title"])
-        folder = path_of(project_id)
-        plan_fields = {
-            "title": f"O plano: {title}"[: int(section(ctx.view, "ticket")["title_max"])],
-            "description": (
-                f"Planeje o projeto {title}: divida o requisito em pedidos pequenos, em ordem, "
-                f"com o aceite, o tamanho, a função de quem pega e as dependências, e entregue o "
-                f"arquivo {folder}/plano.yaml, no schema contracts/data/plano.v1.schema.json, sem "
-                f"mudar código. Um pedido que precise de um contrato novo, um mundo novo, uma "
-                f"dependência ou da receita do computador declara os caminhos em `clearance`. O "
-                f"requisito está em {folder}/requisito.md, no ramo do projeto."
-            ),
-            "acceptance": (
-                "O plano.yaml passa no schema do plano; cada pedido tem o aceite, a função e as "
-                "dependências, e nenhum depende de um pedido que vem depois."
-            ),
-            "size": str(section(ctx.view, "project")["plan_size"]),
-        }
         ops.spawn(
             SpawnDef(
                 project_id,
@@ -188,15 +233,7 @@ class OpenProject(OfficeAction):
                 },
             )
         )
-        number = spawn_ticket(
-            ops,
-            board.entity_id,
-            ctx.avatar_id,
-            plan_fields,
-            project=project_id,
-            function=PLAN_FUNCTION,
-        )
-        ops.set_attributes(project_id, visible={"pedido_plano": number})
+        number = ask_plan(ctx.view, ops, board.entity_id, project_id, title, ctx.avatar_id)
         ops.emit(
             "campsverso.office.project.opened.v1",
             {
@@ -309,7 +346,10 @@ def send_back(view: WorldView, found: EntityView, why: str, comment: str, ops: W
     number, returns = count(found, "numero"), count(found, "voltas")
     most = int(section(view, "project")["auto_returns_max"])
     if returns >= most or _settled_plan(view, found):
-        ops.set_attributes(found.entity_id, visible={"escalado": why, "comentario": comment})
+        visible: dict[str, Any] = {"escalado": why, "comentario": comment}
+        if section(view, "meetings")["automatic"]:  # o kernel chama a reunião de rota (o M37)
+            visible["rota"] = "pendente"
+        ops.set_attributes(found.entity_id, visible=visible)
         ops.emit(
             "campsverso.office.ticket.escalated.v1",
             {
@@ -366,7 +406,35 @@ def plan_problem(view: WorldView, found: EntityView, plan: Mapping[str, Any]) ->
             if need not in seen:
                 return f"o item {key} depende de {need}, que não vem antes dele no plano"
         seen.add(key)
+    return _uncovered(found, plan)
+
+
+def _uncovered(found: EntityView, plan: Mapping[str, Any]) -> str | None:
+    """A história da especificação que o plano esqueceu, ou a que ele inventou (o M37). Só na
+    primeira rodada: o plano dos ajustes traz só o que mudou."""
+    spec = spec_of(found)
+    if spec is None or count(found, "rodada"):
+        return None
+    stories = [str(s["id"]) for s in cast(list[Mapping[str, Any]], spec["stories"])]
+    covered: set[str] = set()
+    for item in cast(list[Mapping[str, Any]], plan.get("tickets") or ()):
+        for story in cast(list[str], item.get("stories") or ()):
+            if story not in stories:
+                return f"o item {item['id']} cita a história {story}, que a especificação não tem"
+            covered.add(story)
+    missing = [s for s in stories if s not in covered]
+    if missing:
+        return f"nenhum pedido atende a história {missing[0]} da especificação"
     return None
+
+
+def _story_fields(item: Mapping[str, Any]) -> dict[str, str]:
+    """A fase e as histórias do item, só quando o plano as diz (o M37)."""
+    phase, stories = item.get("phase"), cast(list[str], item.get("stories") or ())
+    return {
+        **({"fase": str(phase)} if phase else {}),
+        **({"historias": " ".join(stories)} if stories else {}),
+    }
 
 
 @dataclass(frozen=True)
@@ -421,6 +489,7 @@ class ProposePlan:
                         "funcao": str(item["function"]),
                         "depende": " ".join(cast(list[str], item.get("depends") or ())) or None,
                         "alcada": " ".join(cast(list[str], item.get("clearance") or ())) or None,
+                        **_story_fields(item),
                     },
                 )
             )
@@ -466,12 +535,18 @@ def approve(view: WorldView, ops: WorldOps, found: EntityView, by: str, via: str
             function=str(a["funcao"]),
             depends=[numbers[need] for need in words(a.get("depende"))],
             clearance=words(a.get("alcada")),
+            phase=None if a.get("fase") is None else str(a["fase"]),
+            stories=words(a.get("historias")),
         )
         numbers[str(a["chave"])] = number
         created.append(number)
         ops.despawn(item.entity_id, "plano_aprovado")
     pedidos = " ".join([*words(found.attributes.get("pedidos")), *(str(n) for n in created)])
-    ops.set_attributes(found.entity_id, visible={"estado": RUNNING, "pedidos": pedidos})
+    ops.set_attributes(
+        found.entity_id,
+        visible={"estado": RUNNING, "pedidos": pedidos},
+        hidden={APPROVED_DAY: view.day},
+    )
     plan_number = found.attributes["pedido_plano"]
     plan_ticket = next((t for t in tickets(view) if t.attributes["numero"] == plan_number), None)
     if plan_ticket is not None and plan_ticket.attributes.get("estado") == DELIVERED:
@@ -520,6 +595,7 @@ class ArchiveProject(OfficeAction):
     """O proprietário arquiva o projeto: os pedidos dele que não foram aceitos saem junto."""
 
     name: str = "archive_project"
+    closers: tuple[Callable[[WorldView, WorldOps, str], None], ...] = ()
 
     def _found(self, ctx: ActionContext) -> EntityView | Rejection:
         found = project(ctx.view, ctx.params.get("target"))
@@ -553,6 +629,8 @@ class ArchiveProject(OfficeAction):
                 "estado"
             ) not in (ACCEPTED, ARCHIVED):
                 archive(ctx.view, other, why, ctx.avatar_id, ops)
+        for close in self.closers:  # a reunião e as perguntas abertas (o M37)
+            close(ctx.view, ops, found.entity_id)
         ops.set_attributes(found.entity_id, visible={"estado": PROJECT_ARCHIVED})
         event: dict[str, Any] = {"project_id": found.entity_id, "by": ctx.avatar_id}
         if comment:
@@ -564,6 +642,6 @@ PROJECT_ACTIONS: tuple[OfficeAction, ...] = (
     OpenProject(),
     ApprovePlan(),
     AdjustProject(),
-    ArchiveProject(),
 )
+# O `archive_project` nasce em `openings.py`, com o que fecha a reunião e as perguntas do projeto.
 PROJECT_COMMANDS = (ProposePlan(),)

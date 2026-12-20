@@ -76,6 +76,9 @@ HAND = "hand"
 PROJECT = "project"
 # Um item do plano que espera a aprovação (o M35): vira um pedido quando o plano é aprovado.
 PLAN_ITEM = "plan_item"
+# A reunião (o M37, ADR-0108): ela, as falas dela e as perguntas ao proprietário. Sem lugar no
+# mapa, como a mão: todos as veem, e a tela as reencontra ao recarregar.
+MEETING, SPEECH, QUESTION = "meeting", "meeting_speech", "question"
 # Os papéis, no atributo `papel` de cada avatar (ADR-0077: o dev é sempre um LLM ou um script).
 DEV, MANAGER, GUARD = "dev", "gerente", "vigia"
 

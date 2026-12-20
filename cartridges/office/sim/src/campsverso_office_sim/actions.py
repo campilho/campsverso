@@ -63,6 +63,10 @@ PARKED = "travado"
 PLANNING, RUNNING, HOMOLOGATED = "planejando", "em_andamento", "homologado"
 PROMOTED, PROJECT_PAUSED, PROJECT_ARCHIVED = "promovido", "pausado", "arquivado"
 PROJECT_WORKING = (PLANNING, RUNNING, HOMOLOGATED)
+# Antes do plano (o M37, ADR-0108): a reunião de abertura, as perguntas ao proprietário, a
+# especificação sendo escrita e os limites, que ele escolhe. O projeto ainda não tem pedidos.
+OPENING, ASKING, SPECIFYING, LIMITS = "abertura", "perguntas", "especificando", "limites"
+PROJECT_BEFORE = (OPENING, ASKING, SPECIFYING, LIMITS)
 # A mão aberta e a mão de um pedido arquivado em andamento (o cancelar, ADR-0103, decisão 14).
 HAND_OPEN_STATE, HAND_CANCELLED = "aberta", "cancelada"
 SIZES = ("P", "M", "G")
@@ -88,6 +92,7 @@ GATES_CLEARED: dict[str, Any] = {
     "aceite_por": None,
     "escalado": None,
     "com_dono": None,  # o proprietário disse que vê na tela (`owner.py`)
+    "rota": None,  # a reunião de rota da entrega que travou (`meetings.py`, o M37)
 }
 
 
@@ -426,6 +431,8 @@ def spawn_ticket(
     function: str | None = None,
     depends: Sequence[int] = (),
     clearance: Sequence[str] = (),
+    phase: str | None = None,
+    stories: Sequence[str] = (),
 ) -> int:
     """Uma ficha no quadro e o fato dela; devolve o número. Escrita pelo gerente (`WriteTicket`)
     ou nascida do plano aprovado de um projeto (o M35, `projects.py`), com o projeto, a função de
@@ -457,6 +464,8 @@ def spawn_ticket(
         "funcao": function,
         "depende": " ".join(str(n) for n in depends) or None,
         "alcada": " ".join(clearance) or None,
+        "fase": phase,
+        "historias": " ".join(stories) or None,
     }
     attributes.update({k: v for k, v in chosen.items() if v is not None})
     ops.spawn(
@@ -486,6 +495,8 @@ def spawn_ticket(
         "function": function,
         "depends": list(depends) or None,
         "clearance": list(clearance) or None,
+        "phase": phase,
+        "stories": list(stories) or None,
     }
     created.update({k: v for k, v in optional.items() if v is not None})
     ops.emit("campsverso.office.ticket.created.v1", created)

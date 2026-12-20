@@ -21,6 +21,8 @@ from campsverso_office_sim.actions import ALL_ACTIONS
 from campsverso_office_sim.calls import CALL_ACTIONS, CALL_SYSTEM
 from campsverso_office_sim.commands import COMMANDS
 from campsverso_office_sim.hands import HAND_ACTIONS, HAND_SYSTEM
+from campsverso_office_sim.meetings import MEETING_ACTIONS, MEETING_SYSTEM
+from campsverso_office_sim.openings import OPENING_ACTIONS, OPENING_COMMANDS, OPENING_SYSTEM
 from campsverso_office_sim.owner import OWNER_ACTIONS, OWNER_COMMANDS, OWNER_SYSTEM
 from campsverso_office_sim.projects import PROJECT_ACTIONS, PROJECT_COMMANDS
 from campsverso_office_sim.sessions import SESSION_ACTIONS
@@ -73,6 +75,10 @@ def _kinds() -> tuple[KindDef, ...]:
         KindDef(config.HAND),  # a mão levantada (o M29): sem lugar no mapa, como uma ficha solta
         KindDef(config.PROJECT),  # o projeto (o M35): no quadro, como o pedido
         KindDef(config.PLAN_ITEM),  # um item do plano à espera da aprovação (o M35)
+        # A reunião, as falas dela e as perguntas ao proprietário (o M37): sem lugar no mapa.
+        KindDef(config.MEETING),
+        KindDef(config.SPEECH),
+        KindDef(config.QUESTION),
     )
 
 
@@ -160,17 +166,27 @@ class OfficeCartridge:
             *STUCK_ACTIONS,
             *PROJECT_ACTIONS,
             *OWNER_ACTIONS,  # a alçada do gerente (o M35)
+            *MEETING_ACTIONS,  # a reunião e a abertura do projeto (o M37)
+            *OPENING_ACTIONS,
         ):
             if data["actions"][action.name].get("interrupt") not in INTERRUPTS:  # ADR-0052
                 raise ValueError(f"office.yaml: {action.name} precisa de interrupt em {INTERRUPTS}")
             world.add_action(action)
-        for system in (*build_systems(data), HAND_SYSTEM, CALL_SYSTEM, OWNER_SYSTEM):
+        for system in (
+            *build_systems(data),
+            HAND_SYSTEM,
+            CALL_SYSTEM,
+            OWNER_SYSTEM,
+            MEETING_SYSTEM,
+            OPENING_SYSTEM,
+        ):
             world.add_system(system)
         for command in (
             *COMMANDS,
             *STUCK_COMMANDS,
             *PROJECT_COMMANDS,  # o plano do projeto (o M35)
             *OWNER_COMMANDS,  # a resposta que vem do telefone
+            *OPENING_COMMANDS,  # a resposta de uma pergunta da abertura (o M37)
         ):  # o que vem de fora: o PR do dev (ADR-0083, ADR-0084)
             world.add_command(command)
         for label in labels(data):

@@ -72,6 +72,52 @@ project:
   # espera o proprietário.
   auto_returns_max: 2
   repair_size: M # o tamanho do pedido de conserto
+  # A previsão dos limites (o M37, ADR-0108): uma tabela fixa, até haver histórico. Um pedido a cada
+  # tantos critérios de aceite, mais o do plano; a folga dá o teto sugerido.
+  forecast:
+    criteria_per_ticket: 2
+    ticket_usd: 1.5
+    ticket_minutes: 15
+    plan_usd: 1
+    plan_minutes: 10
+    margin: 1.6
+
+# A reunião (o M37, ADR-0108): o kernel chama, dá a vez e encerra. Todo número aqui é um teto, e
+# nenhum passo espera um modelo: a vez vence, e a reunião também.
+meetings:
+  automatic: false # o repasse e a de rota se chamam sozinhas só no mapa que as liga
+  rounds: 1
+  turn_minutes: 3 # a vez de quem não fala
+  gather_minutes: 10 # depois do primeiro que chegou, a reunião começa com quem está
+  # Quanto a chamada espera o primeiro, em minutos com algum convidado na sala.
+  patience_minutes: { abertura: 60, repasse: 15, rota: 15 }
+  minutes: { abertura: 15, repasse: 10, rota: 15 }
+  per_day: 4 # por projeto
+  keep: 6 # quantas encerradas ficam no mundo, para a ata
+  agenda_max: 1000
+  text_max: 600
+  # As perguntas da abertura, uma por item, e o que cada modelo de projeto pergunta.
+  questions_max: 5
+  questions_per_turn: 2
+  question_max: 300
+  why_max: 200
+  options_max: 4
+  option_max: 60
+  items:
+    objetivo: [funcionalidade, defeito, especificar]
+    quem_usa: [funcionalidade, especificar]
+    escopo: [funcionalidade, especificar]
+    caminho: [funcionalidade, especificar]
+    erros: [funcionalidade, defeito, especificar]
+    dados: [funcionalidade, especificar]
+    qualidades: [funcionalidade, especificar]
+    aceite: [funcionalidade, defeito, especificar]
+    reproduzir: [defeito]
+    nao_muda: [defeito]
+  opening_budget_usd: 2 # o teto do projeto até os limites
+  specify_minutes: 60 # quem planeja, livre na sala: depois disso, o projeto espera o proprietário
+  # O repasse: no começo do expediente, uma vez por dia, no projeto que atravessou a noite.
+  daily: { after_minutes: 10, window_minutes: 60, tickets_min: 2, devs_min: 2 }
 
 # O expediente do dev, em dias da semana de 1 (segunda) a 7 (domingo). O cenário dá os números.
 schedule:
@@ -114,6 +160,17 @@ actions:
   approve_plan: { seconds: 5, interrupt: cancel }
   adjust_project: { seconds: 20, interrupt: cancel }
   archive_project: { seconds: 3, interrupt: cancel }
+  # A abertura e a reunião (o M37, ADR-0108). Falar e escrever não se interrompem: a resposta do
+  # modelo já foi paga.
+  request_project: { seconds: 20, interrupt: cancel }
+  answer_question: { seconds: 2, interrupt: cancel }
+  write_spec: { seconds: 20, interrupt: never }
+  retry_spec: { seconds: 2, interrupt: cancel }
+  set_limits: { seconds: 5, interrupt: cancel }
+  join_meeting: { seconds: 2, interrupt: cancel }
+  say_meeting: { seconds: 6, interrupt: never }
+  pass_meeting: { seconds: 1, interrupt: never }
+  close_meeting: { seconds: 2, interrupt: cancel }
   archive_ticket: { seconds: 2, interrupt: cancel } # arquivar (a emenda da ADR-0093 de 28/nov); 2 s desde 14/dez, para arquivar muitos (ADR-0103)
   # A convocação (a parte 5 do M25): o gerente liga para o dev, ou o dispensa, de onde estiver.
   summon: { seconds: 5, interrupt: cancel }
@@ -166,14 +223,18 @@ sessions:
 # `todos`); sem as permissões na ficha, os três tipos têm as do papel. O kernel recusa o resto com
 # `not_permitted`. Andar, esperar e falar são do corpo, e ficam fora da tabela.
 roles:
-  todos: [coffee, drink, fridge, light_off, light_on, lunch, microwave, restroom, trash, tv, videogame]
+  # A reunião é de quem foi convidado, de qualquer papel (o M37): o kernel confere o convite e a vez.
+  todos:
+    [coffee, drink, fridge, light_off, light_on, lunch, microwave, restroom, trash, tv, videogame,
+     join_meeting, say_meeting, pass_meeting]
   gerente:
     [write_ticket, accept_ticket, return_ticket, archive_ticket, summon, dismiss, answer_hand,
      phone_hand, release_ticket, pause_ticket, open_project, approve_plan, adjust_project,
-     archive_project, ask_owner, split_ticket]
+     archive_project, ask_owner, split_ticket, request_project, answer_question, retry_spec,
+     set_limits, close_meeting]
   dev:
     [take_ticket, work, deliver, go_home, raise_hand, open_session, close_session, reflect,
-     park_ticket]
+     park_ticket, write_spec]
   vigia: []
 
 # A visita pelo telefone (o M29; ADR-0098, decisão 12): quantas vezes por dia o `/abrir` abre o
@@ -206,6 +267,35 @@ labels:
   # O projeto (o M35, ADR-0106).
   - event: campsverso.office.project.opened.v1
     text: "abriu o projeto {title}"
+  # A abertura e a reunião (o M37, ADR-0108).
+  - event: campsverso.office.project.requested.v1
+    text: "pediu o projeto {title}"
+  - event: campsverso.office.project.specified.v1
+    text: "escreveu a especificação do projeto"
+  - event: campsverso.office.question.raised.v1
+    text: "perguntou ao proprietário: {question}"
+  - event: campsverso.office.question.answered.v1
+    where: { how: pulada }
+    text: "pulou a pergunta {number}"
+  - event: campsverso.office.question.answered.v1
+    where: { how: delegada }
+    text: "deixou a pergunta {number} com os devs: {answer}"
+  - event: campsverso.office.question.answered.v1
+    text: "respondeu a pergunta {number}: {answer}"
+  - event: campsverso.office.meeting.called.v1
+    text: "reunião chamada: {agenda}"
+  - event: campsverso.office.meeting.started.v1
+    text: "a reunião começou"
+  - event: campsverso.office.meeting.said.v1
+    text: "disse na reunião: “{text}”"
+  - event: campsverso.office.meeting.passed.v1
+    where: { reason: nada }
+    text: "passou a vez na reunião"
+  - event: campsverso.office.meeting.closed.v1
+    where: { reason: ninguem }
+    text: "a reunião não aconteceu: ninguém estava livre"
+  - event: campsverso.office.meeting.closed.v1
+    text: "a reunião acabou"
   - event: campsverso.office.project.plan_proposed.v1
     text: "o plano do projeto chegou: {tickets} pedidos"
   - event: campsverso.office.project.planned.v1
