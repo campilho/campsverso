@@ -641,6 +641,11 @@ export class RetroFrame {
     if (arrangement === "grande") {
       // O pino vermelho do "Escrever pedido" no cabeçalho do quadro (§6).
       write.prepend(el("i", { className: "retro-pin" }));
+      // Nas janelas menores fica só o verbo, e a linha das pessoas cabe; o leitor de tela lê o resto.
+      const [verb, who] = [take.textContent.split(" ")[0] ?? "", " o gerente"];
+      if (take.textContent === `${verb}${who}`) {
+        take.replaceChildren(verb, el("span", { className: "retro-take-who" }, who));
+      }
       this.takeSlot.replaceChildren(...loose, take);
       this.writeSlot?.replaceChildren(project, write);
       this.commands.replaceChildren();

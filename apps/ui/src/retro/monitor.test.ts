@@ -46,15 +46,16 @@ describe("a escala da sala no monitor maior", () => {
 
   // A sala do FOS 9000 tem 32 colunas (ADR-0107): o zoom fica o mesmo, e a tela mostra as que cabem.
   it.each([
-    [1288, 720, 23],
-    [1456, 816, 24],
-    [1728, 980, 24],
+    [1288, 720, 20],
+    [1456, 816, 20],
+    [1728, 980, 21],
     [2400, 816, 32],
   ])("em %i x %i, a sala de 32 colunas mostra %i delas no zoom de sempre", (width, height, columns) => {
     const layout = roomLayout(width, height, 1024);
     expect(layout.scale).toBe(roomLayout(width, height).scale);
     expect(layout.view / 32).toBe(columns);
-    expect(layout.right).toBeGreaterThanOrEqual(400);
+    // As colunas a mais saem da sobra do quadro, e nunca do quadro: com 403 px, ele cortava as abas.
+    expect(layout.right).toBeGreaterThanOrEqual(Math.min(540, roomLayout(width, height).right));
   });
 
   it("a sala de 20 colunas fica como era", () => {

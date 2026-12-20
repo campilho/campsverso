@@ -18,6 +18,9 @@ const MONITOR_HEIGHT = 102;
 const MONITOR_WIDTH = 44;
 /** A coluna da direita, o quadro e a conversa, nunca fica com menos que isso. */
 const RIGHT_MIN = 400;
+/** Uma sala maior que 20 colunas só mostra mais colunas com o que passar disto: abaixo, as abas do
+ * quadro cortam o nome (20/dez, no escritório vivo, numa janela de 1456 x 819). */
+const RIGHT_ROOMY = 540;
 /** Numa janela muito baixa, a sala não encolhe além disso: a página rola. */
 const SMALLEST = 0.75;
 
@@ -33,14 +36,14 @@ export interface Layout {
   readonly right: number;
 }
 
-/** A escala é sempre a da sala de 20 colunas: uma sala mais larga não encolhe, ocupa a largura que a
- * coluna da direita deixa, em casas inteiras, e rola no resto. */
+/** A escala é sempre a da sala de 20 colunas: uma sala mais larga não encolhe, ocupa a largura que
+ * uma coluna da direita folgada deixa, em casas inteiras, e rola no resto. */
 export function roomLayout(width: number, height: number, room: number = ROOM.width): Layout {
   const column = height - TOP - GAP - PAGE;
   const byHeight = (column - MONITOR_HEIGHT) / ROOM.height;
   const byWidth = (width - 2 * PAGE - GAP - RIGHT_MIN - MONITOR_WIDTH) / ROOM.width;
   const scale = Math.max(SMALLEST, Math.min(byHeight, byWidth));
-  const fits = Math.floor((width - 2 * PAGE - GAP - RIGHT_MIN - MONITOR_WIDTH) / scale / TILE) * TILE;
+  const fits = Math.floor((width - 2 * PAGE - GAP - RIGHT_ROOMY - MONITOR_WIDTH) / scale / TILE) * TILE;
   const view = Math.max(Math.min(room, ROOM.width), Math.min(room, fits));
   const monitor = view * scale + MONITOR_WIDTH;
   return { scale, view, monitor, right: width - 2 * PAGE - GAP - monitor };

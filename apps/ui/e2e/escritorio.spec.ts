@@ -476,10 +476,11 @@ test("sem uso, a tela avisa e solta o gerente, e um toque o segura (o M32, ADR-0
 
 test("o monitor maior: a sala na altura toda, o relógio de 7 segmentos e o pedido no quadro (ADR-0092)", async ({ page }) => {
   // As duas janelas do briefing-tela-2.md, §6, com a escala da sala de cada uma.
-  // A sala do demo tem 32 colunas (ADR-0107): o zoom é o mesmo, e a tela mostra as que cabem.
+  // A sala do demo tem 32 colunas (ADR-0107): o zoom é o mesmo, e a tela mostra as que cabem sem
+  // apertar o quadro.
   for (const [width, height, scale, columns] of [
-    [1288, 720, 1.09, 23],
-    [1456, 816, 1.28, 24],
+    [1288, 720, 1.09, 20],
+    [1456, 816, 1.28, 20],
   ] as const) {
     await page.setViewportSize({ width, height });
     await page.goto("/?view=player");
@@ -519,6 +520,9 @@ test("o monitor maior: a sala na altura toda, o relógio de 7 segmentos e o pedi
     await expect(page.locator(".retro-board-head").getByRole("button", { name: "Escrever pedido" })).toBeVisible();
     // Os dois botões cabem dentro do cabeçalho (com o "Projeto", o segundo saía do quadro).
     expect(await page.locator(".retro-board-head").evaluate((head) => head.scrollWidth - head.clientWidth)).toBe(0);
+    // Nenhuma aba do quadro aparece com o nome cortado ("A fa…", no escritório vivo de 20/dez).
+    const cut = await page.locator(".retro-tab > span:first-child").evaluateAll((names) => names.filter((n) => n.scrollWidth > n.clientWidth).map((n) => n.textContent));
+    expect(cut).toEqual([]);
     await page.screenshot({ path: `${SHOTS}/escritorio-grande-${String(width)}.png` });
   }
 });
@@ -603,12 +607,12 @@ test("a sala maior que a tela rola no zoom de sempre: o arrasto, o mapa inteiro 
     await release.click();
   }
   await expect(page.getByRole("button", { name: "Assumir o gerente" })).toBeEnabled();
-  await expect.poll(() => canvas.evaluate((c: HTMLCanvasElement) => c.width), { timeout: 10_000 }).toBe(24 * 32);
+  await expect.poll(() => canvas.evaluate((c: HTMLCanvasElement) => c.width), { timeout: 10_000 }).toBe(20 * 32);
   const box = await canvas.boundingBox();
   if (box === null) {
     throw new Error("a sala não está na tela");
   }
-  expect(Math.abs(box.width / (24 * 32) - (816 - 60 - 102) / 512)).toBeLessThan(0.01); // o zoom de 20 colunas
+  expect(Math.abs(box.width / (20 * 32) - (816 - 60 - 102) / 512)).toBeLessThan(0.01); // o zoom de 20 colunas
   // Sem ninguém no gerente, a câmera fica onde a pessoa a deixou: a máquina do FOS 9000, fora da
   // tela, entra com o arrasto.
   const where = async (): Promise<number> => (await tile(page, 26, 2)).x;

@@ -3650,6 +3650,27 @@ body.retro .phaser.rola canvas {
     white-space: nowrap;
   }
 
+  /* Numa janela de até 1400 px, com o botão do FOS 9000 no painel, a linha das pessoas não cabia:
+     o botão do gerente mostra só o verbo, e os espaços diminuem. */
+  @media (max-width: 1400px) {
+    .retro-panel {
+      gap: 8px;
+    }
+
+    .retro-panel .retro-take {
+      padding: 0 12px;
+    }
+
+    .retro-take-who {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: pre;
+    }
+  }
+
   /* A coluna da direita fica com o resto da largura. */
   .retro-rightwrap {
     flex: 1 1 0;
