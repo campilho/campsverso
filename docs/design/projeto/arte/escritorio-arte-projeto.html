@@ -6823,33 +6823,33 @@ function amostrasProjeto() {
   const MESA = { tiago: [2, 5], kenji: [2, 9], livia: [6, 9] };
   const naMesa = (id, f = 0) => [...MESA[id], 'digitando', 0, f];
   // 1. o dia de trabalho: cada um na sua lista; a Lívia travou
-  r.cena.trabalho = url(cenaProjeto({ hora: 10, placar: ['andando', 5, 12], tela: 0,
+  r.cena.trabalho = url(cenaProjeto({ hora: 9, placar: ['andando', 5, 12], tela: 0,
     atores: { tiago: naMesa('tiago', 1), kenji: naMesa('kenji', 2), livia: naMesa('livia', 3), gerente: [10, 6, 'andar', 2, 2] },
     mesas: { tiago: 2, kenji: 5, livia: 6 }, robos: { testador: 'trabalhando' },
     baloes: [[2, 5, 0, true], [2, 9, 0, true], [6, 9, 2, true]] }));
   // 2. a convocação: os três a caminho da sala; o gerente já está lá
   r.cena.convocando = url(cenaProjeto({ hora: 9, placar: ['andando', 4, 12], tela: 2, rodadas: 0,
     atores: { tiago: [13, 7, 'andar', 1, 1], kenji: [10, 7, 'andar', 1, 4], livia: [9, 9, 'andar', 0, 2], gerente: [15, 2, 'parado', 2] },
-    etiquetas: [[15 * T - 2, 6 * T - 40, 'reunião do dia, 09:00']] }));
+    etiquetas: [[15 * T - 2, 6 * T - 40, 'o repasse, 09:00']] }));
   // 3. a reunião do dia: a lista na projeção; o Kenji com a palavra
-  const mesa = { tiago: [16, 4, 'sentado', 0], kenji: [17, 4, 'sentado', 0], livia: [18, 3, 'sentado', 3] };
+  const mesa = { tiago: [16, 4, 'sentado', 0], kenji: [17, 4, 'sentado', 0], livia: [18, 3, 'sentado', 1] };
   r.cena.diaria = url(cenaProjeto({ hora: 9, placar: ['andando', 4, 12], tela: 11, rodadas: 1, flip: 1,
-    atores: { ...mesa, gerente: [15, 2, 'parado', 1] }, vez: [18, 3], falas: [[18, 3, '...']] }));
+    atores: { ...mesa, gerente: [15, 2, 'parado', 3] }, vez: [18, 3], falas: [[18, 3, '...']] }));
   // 4. a reunião de rota: o gráfico na projeção; a Lívia explica a trava
-  r.cena.rota = url(cenaProjeto({ hora: 11, placar: ['travado', 5, 12], tela: 5, rodadas: 2, flip: 1,
-    atores: { ...mesa, gerente: [15, 2, 'parado', 1] }, vez: [18, 3], falas: [[18, 3, '...']] }));
+  r.cena.rota = url(cenaProjeto({ hora: 10, placar: ['travado', 5, 12], tela: 5, rodadas: 2, flip: 1,
+    atores: { ...mesa, gerente: [15, 2, 'parado', 3] }, vez: [18, 3], falas: [[18, 3, '...']] }));
   // 5. a reunião de entrega: a tela nova na projeção
-  r.cena.entrega = url(cenaProjeto({ hora: 4, placar: ['pronto', 12, 12], tela: 10, rodadas: 1, flip: 1,
-    atores: { ...mesa, gerente: [15, 2, 'parado', 1] }, vez: [16, 4], falas: [[16, 4, '...']] }));
-  // 6. a abertura: o requisito na projeção; o Tiago, que planeja, de pé
-  r.cena.abertura = url(cenaProjeto({ hora: 2, placar: ['planejando', 0, 12], tela: 7, rodadas: 2, flip: 0,
-    atores: { tiago: [15, 2, 'parado', 1], kenji: [17, 4, 'sentado', 0], livia: [18, 3, 'sentado', 3], gerente: [16, 4, 'sentado', 0] }, vez: [15, 2],
-    falas: [[15, 2, '...']] }));
+  r.cena.entrega = url(cenaProjeto({ hora: 10, placar: ['pronto', 12, 12], tela: 10, rodadas: 1, flip: 1,
+    atores: { ...mesa, gerente: [15, 2, 'parado', 3] }, vez: [16, 4], falas: [[16, 4, '...']] }));
+  // 6. a abertura: o pedido na projeção; só quem foi escolhido senta, e a Lívia segue na mesa dela
+  r.cena.abertura = url(cenaProjeto({ hora: 5, placar: ['planejando', 0, 0], tela: 7, rodadas: 1, flip: 0,
+    atores: { tiago: [16, 4, 'sentado', 0], kenji: [17, 4, 'sentado', 0], livia: naMesa('livia', 2), gerente: [15, 2, 'parado', 3] }, mesas: { livia: 2 },
+    vez: [16, 4], falas: [[16, 4, '...']] }));
   // 0. antes do projeto: o escritório com pedidos soltos, sem o placar
-  r.cena.antes = url(cenaProjeto({ hora: 1, tela: 0,
-    atores: { tiago: [14, 10, 'parado', 2], kenji: naMesa('kenji', 1), livia: [12, 4, 'sofa_tv', 0], gerente: [10, 5, 'parado', 3] }, mesas: { kenji: 1 } }));
+  r.cena.antes = url(cenaProjeto({ hora: 5, tela: 0,
+    atores: { tiago: [14, 10, 'parado', 2], kenji: naMesa('kenji', 1), livia: naMesa('livia', 2), gerente: [10, 5, 'parado', 3] }, mesas: { kenji: 1, livia: 2 } }));
   // 7. o projeto pausado: o teto bateu; ninguém nas mesas do projeto
-  r.cena.pausado = url(cenaProjeto({ hora: 3, placar: ['pausado', 7, 12], tela: 0,
+  r.cena.pausado = url(cenaProjeto({ hora: 10, placar: ['pausado', 7, 12], tela: 0,
     atores: { tiago: [14, 10, 'parado', 2], kenji: naMesa('kenji'), livia: [12, 4, 'sofa_tv', 0], gerente: [10, 5, 'parado', 3] }, mesas: { kenji: 1 },
     baloes: [[2, 9, 1, true]] }));
   for (const nome of ['placar_projeto', 'placar_digitos', 'placa_rodadas', 'balao_lista', 'vez', 'icone_projeto', 'icones', 'baloes'])
