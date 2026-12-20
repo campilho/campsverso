@@ -342,6 +342,12 @@ export const CONTRACT_TYPES = {
     producer: "kernel",
     dataschema: "contracts://events/farm/crop.withered.v1",
   },
+  "campsverso.knowledge.asked.v1": {
+    kind: "event",
+    visibility: "observer",
+    producer: "knowledge",
+    dataschema: "contracts://events/knowledge/asked.v1",
+  },
   "campsverso.llm.call.completed.v1": {
     kind: "event",
     visibility: "observer",
@@ -990,6 +996,7 @@ export interface PayloadByType {
   "campsverso.farm.crop.knocked_down.v1": T.FarmCropKnockedDownV1;
   "campsverso.farm.crop.matured.v1": T.FarmCropMaturedV1;
   "campsverso.farm.crop.withered.v1": T.FarmCropWitheredV1;
+  "campsverso.knowledge.asked.v1": T.KnowledgeAskedV1;
   "campsverso.llm.call.completed.v1": T.LlmCallCompletedV1;
   "campsverso.llm.call.failed.v1": T.LlmCallFailedV1;
   "campsverso.memory.belief.formed.v1": T.MemoryBeliefFormedV1;

@@ -804,7 +804,13 @@ async def test_o_jogador_que_pede_a_visao_do_operador_recebe_a_do_jogador(rig: R
     ana, welcome = await rig.connect("operator", ANA)
 
     assert welcome["view"] == "player"
-    assert welcome["person"] == {"login": "ana", "name": "Ana", "role": "player", "take": False}
+    assert welcome["person"] == {
+        "login": "ana",
+        "name": "Ana",
+        "role": "player",
+        "take": False,
+        "fos": ["ask", "propose", "read"],
+    }
     assert set(welcome["commands"]) == {PROPOSE, POSSESS, RELEASE}
     assert "costs" not in welcome["state"]
     reply = await _ask(ana, "campsverso.cmd.clock.pause.v1", {"reason": "debug"})
@@ -985,6 +991,68 @@ async def test_o_gateway_pergunta_as_memorias_a_mente(rig: Rig) -> None:
         "day": 4,
     }
     assert await rig.gateway.memories("tiao") is None
+
+
+async def test_a_maquina_do_fos_na_tela_e_o_selo_so_de_quem_revisa(rig: Rig) -> None:
+    """O M36 (ADR-0107): o estado da máquina vai a todas as visões, e quantas coisas esperam a
+    revisão só a quem revisa, em qualquer das duas visões. Sem sinal, a máquina para."""
+    owner, welcome = await rig.connect("player")
+    ana, hers = await rig.connect("player", ANA)
+    guest, _ = await rig.connect("player", Person("gui", "Gui", "guest", 1))
+    operator, _ = await rig.connect("operator")
+    assert "fos" not in welcome["state"]
+    assert hers["person"]["fos"] == ["ask", "propose", "read"]
+    pulse = {
+        "type": "campsverso.live.knowledge.v1",
+        "worldid": WORLD,
+        "state": "esperando",
+        "waiting": 3,
+        "pulse_seconds": 5,
+        "sent_at": "2026-12-07T13:00:01.250Z",
+    }
+    await rig.pipeline.inner.announce(f"campsverso.{WORLD}.live.knowledge", pulse)
+    rig.gateway.flush()
+    seen = {"alive": True, "state": "esperando"}
+    for client, expected in (
+        (owner, seen | {"waiting": 3}),
+        (operator, seen | {"waiting": 3}),
+        (ana, seen),
+        (guest, seen),
+    ):
+        update = dict(await client.receive_until("update"))
+        assert MESSAGES.validate(update) == []
+        assert update["patch"]["fos"] == expected
+    rig.pipeline.clock.advance(15.5)
+    rig.gateway.flush()
+    stopped = (await ana.receive_until("update"))["patch"]["fos"]
+    assert stopped == {"alive": False, "state": "parado"}
+
+
+async def test_o_pedido_ao_acervo_leva_os_direitos_do_papel(rig: Rig) -> None:
+    """Quem pede e o que pode vêm da sessão: o que a tela puser no corpo não conta."""
+    asked: list[tuple[str, Mapping[str, Any]]] = []
+
+    async def service(subject: str, message: Mapping[str, Any]) -> Mapping[str, Any]:
+        asked.append((subject.rsplit(".", 1)[-1], message))
+        return {"type": "campsverso.live.knowledge.reply.v1", "worldid": WORLD, "ok": True}
+
+    body = {"op": "approve", "item_id": "item-0001", "who": "camps", "rights": ["approve"]}
+    assert await rig.gateway.knowledge(ANA, body) is None  # ninguém responde
+    for where in ("ask", "upload"):
+        await rig.pipeline.bus.answer(f"campsverso.{WORLD}.live.knowledge.{where}", service)
+    reply = await rig.gateway.knowledge(ANA, body)
+    assert reply is not None
+    assert reply["ok"] is True
+    await rig.gateway.knowledge(ANA, {"op": "upload", "upload": "a" * 32}, upload=True)
+    assert [where for where, _ in asked] == ["ask", "upload"]
+    assert asked[0][1] == {
+        "type": "campsverso.live.knowledge.ask.v1",
+        "worldid": WORLD,
+        "who": "ana",
+        "rights": ["ask", "propose", "read"],
+        "op": "approve",
+        "item_id": "item-0001",
+    }
 
 
 async def test_a_homologacao_do_supervisor_vira_o_comando_ao_kernel(rig: Rig) -> None:

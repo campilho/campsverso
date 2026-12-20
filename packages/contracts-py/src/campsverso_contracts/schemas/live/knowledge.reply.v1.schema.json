@@ -1,0 +1,196 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://live/knowledge.reply.v1",
+  "title": "LiveKnowledgeReplyV1",
+  "description": "A resposta do serviço do acervo a um pedido (o M36, ADR-0107): só o que a pessoa pode ver, porque o filtro fica na busca. Com `error`, nada mudou, e a frase é para a pessoa.",
+  "x-message": "campsverso.live.knowledge.reply.v1",
+  "x-producer": "knowledge",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "worldid",
+    "ok"
+  ],
+  "properties": {
+    "type": {
+      "const": "campsverso.live.knowledge.reply.v1"
+    },
+    "worldid": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "error": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "refused": {
+      "type": "boolean",
+      "description": "O papel da pessoa não pode isso."
+    },
+    "item": {
+      "$ref": "contracts://common/defs.v1#/$defs/knowledge_item"
+    },
+    "items": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "$ref": "contracts://common/defs.v1#/$defs/knowledge_item"
+      }
+    },
+    "sections": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+        "title": "LiveKnowledgeSection",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "place",
+          "text"
+        ],
+        "properties": {
+          "place": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "truncated": {
+      "type": "boolean",
+      "description": "O texto foi cortado; o resto está no original."
+    },
+    "excerpts": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "$ref": "contracts://common/defs.v1#/$defs/knowledge_excerpt"
+      }
+    },
+    "hidden": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "original": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "O hash do arquivo original, para o gateway o servir como download."
+    },
+    "log": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "title": "LiveKnowledgeLogEntry",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entry_id",
+          "at",
+          "who",
+          "action"
+        ],
+        "properties": {
+          "entry_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "at": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "who": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._/-]*$",
+            "maxLength": 80
+          },
+          "action": {
+            "$ref": "contracts://common/defs.v1#/$defs/token"
+          },
+          "item_id": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "detail": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      }
+    },
+    "answer": {
+      "$ref": "contracts://common/defs.v1#/$defs/knowledge_answer"
+    },
+    "answers": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "$ref": "contracts://common/defs.v1#/$defs/knowledge_answer"
+      }
+    },
+    "state": {
+      "title": "LiveKnowledgeState",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "counts",
+        "month",
+        "spent_usd",
+        "cap_usd"
+      ],
+      "properties": {
+        "organization": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "propertyNames": {
+            "pattern": "^[a-z_]+$"
+          }
+        },
+        "month": {
+          "type": "string",
+          "maxLength": 7
+        },
+        "spent_usd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cap_usd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "model": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "asked": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "As perguntas deste mês."
+        },
+        "rules": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rules_chars": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

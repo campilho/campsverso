@@ -220,6 +220,7 @@ def compose(args: argparse.Namespace, ci: CiCheck | None = None) -> Supervisor:
         codehost=world.codehost is not None,
         phone=world.phone is not None,
         journal=journal,
+        organization=home / "organizacao",
         mind=args.mind,
         login=bool(args.login),
         lan=bool(args.rede),

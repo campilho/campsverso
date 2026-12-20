@@ -40,6 +40,7 @@ from campsverso_adapters.identity_file import FileIdentity, IdentityFileError
 
 # Fora do __init__ dos adaptadores: só o gateway carrega o FastAPI.
 from campsverso_adapters.realtime_fastapi import FastApiRealtime, FichaRoutes, Lan
+from campsverso_adapters.realtime_knowledge import KnowledgeRoutes
 from campsverso_gateway.service import GatewayService
 from campsverso_gateway.watch import WatchService
 
@@ -49,6 +50,9 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--env", type=Path, default=Path("config/env/local.yaml"))
     parser.add_argument("--world", type=Path, default=Path("config/worlds/farm-camps-01.yaml"))
     parser.add_argument("--data-dir", type=Path, help="substitui data_dir do ambiente")
+    parser.add_argument(
+        "--organization-dir", type=Path, help="substitui knowledge.dir do ambiente (o M36)"
+    )
     parser.add_argument("--nats-url", help="substitui nats.url do ambiente")
     parser.add_argument("--port", type=int, help="substitui gateway.port do ambiente")
     parser.add_argument(
@@ -230,6 +234,13 @@ async def run(args: argparse.Namespace) -> int:
         instructions=service.instructions,
         memories=service.memories,
     )
+    knowledge = None
+    if world.organization is not None:
+        knowledge = KnowledgeRoutes(
+            folder=(args.organization_dir or env.knowledge.dir) / world.organization,
+            ask=service.knowledge,
+            sends=lambda person: "propose" in roles[person.role].fos,
+        )
     port = args.port or settings.port
     # As entregas da oficina (ADR-0080), para o "ver o patch" do gerente: as do sandbox ficam na
     # pasta dele, como a oficina do controlador.
@@ -251,6 +262,7 @@ async def run(args: argparse.Namespace) -> int:
         telemetry=telemetry,
         lan=lan,
         fichas=fichas if world.fichas else None,
+        knowledge=knowledge,
     )
     stop = asyncio.Event()
     for signum in (signal.SIGINT, signal.SIGTERM):

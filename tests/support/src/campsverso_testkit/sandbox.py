@@ -168,7 +168,11 @@ def run(
     world = world_of(
         out, mind, source, paused=paused or play, resume=resume, github=github, phone=phone
     )
-    publishes = yaml.safe_load(world.read_text(encoding="utf-8")).get("codehost") is not None
+    described = yaml.safe_load(world.read_text(encoding="utf-8"))
+    publishes = described.get("codehost") is not None
+    # O FOS 9000 (o M36, ADR-0107): o acervo do sandbox fica na pasta dele, e nunca no da máquina.
+    remembers = described.get("organization") is not None
+    organization = ("--organization-dir", str(out / "organizacao"))
     stop = {"now": False}
 
     def interrupt(_signum: int, _frame: object) -> None:
@@ -190,7 +194,12 @@ def run(
             str(port),
             "--relogio-do-jogador",  # quem joga o sandbox também pausa (ADR-0074)
             *(("--login", "--pessoas", str(write_test_people(out))) if people else ()),
+            *(organization if remembers else ()),
         )
+        if remembers:
+            processes.spawn(
+                "knowledge", "campsverso_knowledge.main", "--world", str(world), *organization
+            )
         wanted = mind_names(mind)
         if wanted:
             processes.spawn(
@@ -259,7 +268,9 @@ def run(
         finally:
             processes.stop("kernel")  # parada elegante primeiro: o último snapshot vai ao arquivo
             minds = [n for n in processes.running if n == "mind" or n.startswith("mind-")]
-            extra = [n for n in ("budget", "codehost", "phone") if n in processes.running]
+            extra = [
+                n for n in ("budget", "codehost", "phone", "knowledge") if n in processes.running
+            ]
             processes.stop(*minds, *extra)
             processes.stop(*[n for n in ("helpers",) if n in processes.running])
             processes.stop("gateway", "controller", "perception", "archiver")

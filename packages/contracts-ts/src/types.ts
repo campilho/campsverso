@@ -676,6 +676,691 @@ export interface RealtimeAlert {
   text: string;
 }
 /**
+ * Um item do acervo da organização (o M36, ADR-0107): a ficha, sem o texto.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "KnowledgeItem".
+ */
+export interface KnowledgeItem {
+  item_id: string;
+  title: string;
+  kind: "document" | "record" | "rule";
+  status: "proposed" | "held" | "approved" | "rejected" | "archived" | "discarding";
+  origin: KnowledgeOrigin;
+  summary?: string;
+  project?: string;
+  valid_until?: string;
+  replaces?: string;
+  replaced_by?: string;
+  reserved?: boolean;
+  restricted?: boolean;
+  /**
+   * @maxItems 20
+   */
+  held?:
+    | []
+    | [string]
+    | [string, string]
+    | [string, string, string]
+    | [string, string, string, string]
+    | [string, string, string, string, string]
+    | [string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string, string]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ];
+  filename?: string;
+  size?: number;
+  /**
+   * O arquivo original está guardado e dá para baixar.
+   */
+  original?: boolean;
+  discard_at?: string;
+}
+export interface KnowledgeOrigin {
+  by: string;
+  at: string;
+  source?: string;
+  commit?: string;
+  approved_by?: string;
+  approved_at?: string;
+}
+/**
+ * Um trecho do acervo, com o item e o lugar de onde veio.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "KnowledgeExcerpt".
+ */
+export interface KnowledgeExcerpt {
+  excerpt_id?: number;
+  item_id: string;
+  title: string;
+  kind: "document" | "record" | "rule";
+  place: string;
+  text: string;
+  approved_at?: string;
+  restricted?: boolean;
+}
+/**
+ * Uma pergunta ao FOS 9000 e, quando pronta, a resposta com as fontes.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "KnowledgeAnswer".
+ */
+export interface KnowledgeAnswer {
+  question_id: string;
+  who?: string;
+  /**
+   * A pergunta.
+   */
+  text: string;
+  at: string;
+  /**
+   * `not_found`: não há isso no acervo. `capped`: o teto do mês foi atingido.
+   */
+  state: "pending" | "answered" | "not_found" | "failed" | "capped";
+  /**
+   * @maxItems 200
+   */
+  parts?: KnowledgePart[];
+  /**
+   * @maxItems 20
+   */
+  sources?:
+    | []
+    | [KnowledgeExcerpt]
+    | [KnowledgeExcerpt, KnowledgeExcerpt]
+    | [KnowledgeExcerpt, KnowledgeExcerpt, KnowledgeExcerpt]
+    | [KnowledgeExcerpt, KnowledgeExcerpt, KnowledgeExcerpt, KnowledgeExcerpt]
+    | [KnowledgeExcerpt, KnowledgeExcerpt, KnowledgeExcerpt, KnowledgeExcerpt, KnowledgeExcerpt]
+    | [
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+      ]
+    | [
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+      ]
+    | [
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+      ]
+    | [
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+      ]
+    | [
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+      ]
+    | [
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+      ]
+    | [
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+      ]
+    | [
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+      ]
+    | [
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+      ]
+    | [
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+      ]
+    | [
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+      ]
+    | [
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+      ]
+    | [
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+      ]
+    | [
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+      ]
+    | [
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+        KnowledgeExcerpt,
+      ];
+  /**
+   * O texto não cita fonte nenhuma.
+   */
+  unsourced?: boolean;
+  /**
+   * Quantos itens casaram e quem pergunta não pode ver.
+   */
+  hidden?: number;
+  /**
+   * Duas fontes discordam; a mais nova vale.
+   */
+  conflict?: boolean;
+  usd?: number;
+  model?: string;
+  why?: string;
+}
+export interface KnowledgePart {
+  text: string;
+  /**
+   * As fontes deste pedaço: a posição de cada uma em `sources`, a partir de 1.
+   *
+   * @maxItems 20
+   */
+  sources:
+    | []
+    | [number]
+    | [number, number]
+    | [number, number, number]
+    | [number, number, number, number]
+    | [number, number, number, number, number]
+    | [number, number, number, number, number, number]
+    | [number, number, number, number, number, number, number]
+    | [number, number, number, number, number, number, number, number]
+    | [number, number, number, number, number, number, number, number, number]
+    | [number, number, number, number, number, number, number, number, number, number]
+    | [number, number, number, number, number, number, number, number, number, number, number]
+    | [
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+      ]
+    | [
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+      ]
+    | [
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+      ]
+    | [
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+      ]
+    | [
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+      ]
+    | [
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+      ]
+    | [
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+      ]
+    | [
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+      ]
+    | [
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+      ];
+}
+/**
  * Controlador propõe uma ação para o avatar.
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
@@ -2671,6 +3356,31 @@ export interface FarmCropWitheredV1 {
    * Viradas seguidas sem rega; 0 quando a planta madura murchou porque ninguém a colheu (ADR-0062).
    */
   dry_days: number;
+}
+/**
+ * Alguém perguntou ao FOS 9000, e a resposta saiu (o M36, ADR-0107): quem, quantas fontes e o custo, para o `make medida` e a tela. O texto da pergunta não vai: fica só no registro da organização. O custo de cada chamada de modelo sai nos `llm.call.*`, que a guarda soma. A visibilidade é observer: nenhuma mente o lê.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "KnowledgeAskedV1".
+ */
+export interface KnowledgeAskedV1 {
+  /**
+   * O login da pessoa ou o id do dev.
+   */
+  who: string;
+  by: "person" | "dev";
+  outcome: "answered" | "not_found" | "failed" | "capped";
+  /**
+   * Quantas fontes a resposta cita.
+   */
+  sources: number;
+  /**
+   * Quantos itens casaram e quem perguntou não podia ver.
+   */
+  hidden?: number;
+  usd: number;
+  ticket_id?: EntityId;
+  ms?: number;
 }
 /**
  * Uma chamada de modelo terminou (ADR-0058): quem chamou, qual modelo, tokens, custo e latência. Nunca leva o prompt nem a resposta. Publicado pelo decorador da porta, não pelo adaptador.
@@ -5550,6 +6260,357 @@ export interface LiveKernelV1 {
   sent_at: string;
 }
 /**
+ * Um pedido ao serviço do acervo (o M36, ADR-0107), por pergunta e resposta do NATS, sem stream. Dois assuntos: campsverso.<mundo>.live.knowledge.ask, em que só o gateway pede, com os direitos do papel da pessoa; e campsverso.<mundo>.live.knowledge.dev.<avatar>, em que só a mente do dev pede, e o serviço ignora os direitos que vierem: os do dev são fixos. A resposta é a `campsverso.live.knowledge.reply.v1`.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "LiveKnowledgeAskV1".
+ */
+export interface LiveKnowledgeAskV1 {
+  type: "campsverso.live.knowledge.ask.v1";
+  worldid: string;
+  /**
+   * Quem pede: o login da pessoa (`ana`) ou o id do dev (`tiago`).
+   */
+  who: string;
+  /**
+   * O que o papel da pessoa pode, do `config/papeis.yaml`: `ask`, `read`, `read_reserved`, `pending`, `propose`, `approve`, `approve_rule`, `memories`, `reserve`, `discard` e `log`. Vazio: nada.
+   *
+   * @maxItems 20
+   */
+  rights?:
+    | []
+    | [Token]
+    | [Token, Token]
+    | [Token, Token, Token]
+    | [Token, Token, Token, Token]
+    | [Token, Token, Token, Token, Token]
+    | [Token, Token, Token, Token, Token, Token]
+    | [Token, Token, Token, Token, Token, Token, Token]
+    | [Token, Token, Token, Token, Token, Token, Token, Token]
+    | [Token, Token, Token, Token, Token, Token, Token, Token, Token]
+    | [Token, Token, Token, Token, Token, Token, Token, Token, Token, Token]
+    | [Token, Token, Token, Token, Token, Token, Token, Token, Token, Token, Token]
+    | [Token, Token, Token, Token, Token, Token, Token, Token, Token, Token, Token, Token]
+    | [Token, Token, Token, Token, Token, Token, Token, Token, Token, Token, Token, Token, Token]
+    | [
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+      ]
+    | [
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+      ]
+    | [
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+      ]
+    | [
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+      ]
+    | [
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+      ]
+    | [
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+      ]
+    | [
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+      ];
+  /**
+   * O que se pede. `question` abre uma pergunta e volta logo com o id dela; `answer` diz se a resposta já veio.
+   */
+  op:
+    | "state"
+    | "items"
+    | "item"
+    | "search"
+    | "original"
+    | "propose"
+    | "upload"
+    | "amend"
+    | "approve"
+    | "release"
+    | "reject"
+    | "archive"
+    | "restore"
+    | "discard"
+    | "log"
+    | "question"
+    | "answer"
+    | "questions";
+  item_id?: string;
+  question_id?: string;
+  /**
+   * As palavras da busca, a pergunta, o texto de uma ficha ou o motivo.
+   */
+  text?: string;
+  title?: string;
+  summary?: string;
+  kind?: "document" | "record" | "rule";
+  /**
+   * O projeto; vazio tira.
+   */
+  project?: string;
+  /**
+   * AAAA-MM-DD; vazio tira.
+   */
+  valid_until?: string;
+  replaces?: string;
+  reserved?: boolean;
+  restricted?: boolean;
+  /**
+   * @maxItems 6
+   */
+  statuses?:
+    | []
+    | ["proposed" | "held" | "approved" | "rejected" | "archived" | "discarding"]
+    | [
+        "proposed" | "held" | "approved" | "rejected" | "archived" | "discarding",
+        "proposed" | "held" | "approved" | "rejected" | "archived" | "discarding",
+      ]
+    | [
+        "proposed" | "held" | "approved" | "rejected" | "archived" | "discarding",
+        "proposed" | "held" | "approved" | "rejected" | "archived" | "discarding",
+        "proposed" | "held" | "approved" | "rejected" | "archived" | "discarding",
+      ]
+    | [
+        "proposed" | "held" | "approved" | "rejected" | "archived" | "discarding",
+        "proposed" | "held" | "approved" | "rejected" | "archived" | "discarding",
+        "proposed" | "held" | "approved" | "rejected" | "archived" | "discarding",
+        "proposed" | "held" | "approved" | "rejected" | "archived" | "discarding",
+      ]
+    | [
+        "proposed" | "held" | "approved" | "rejected" | "archived" | "discarding",
+        "proposed" | "held" | "approved" | "rejected" | "archived" | "discarding",
+        "proposed" | "held" | "approved" | "rejected" | "archived" | "discarding",
+        "proposed" | "held" | "approved" | "rejected" | "archived" | "discarding",
+        "proposed" | "held" | "approved" | "rejected" | "archived" | "discarding",
+      ]
+    | [
+        "proposed" | "held" | "approved" | "rejected" | "archived" | "discarding",
+        "proposed" | "held" | "approved" | "rejected" | "archived" | "discarding",
+        "proposed" | "held" | "approved" | "rejected" | "archived" | "discarding",
+        "proposed" | "held" | "approved" | "rejected" | "archived" | "discarding",
+        "proposed" | "held" | "approved" | "rejected" | "archived" | "discarding",
+        "proposed" | "held" | "approved" | "rejected" | "archived" | "discarding",
+      ];
+  /**
+   * O arquivo na pasta de entrada, pelo nome que o gateway lhe deu.
+   */
+  upload?: string;
+  filename?: string;
+  ticket_id?: EntityId;
+  limit?: number;
+  before?: number;
+}
+/**
+ * A resposta do serviço do acervo a um pedido (o M36, ADR-0107): só o que a pessoa pode ver, porque o filtro fica na busca. Com `error`, nada mudou, e a frase é para a pessoa.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "LiveKnowledgeReplyV1".
+ */
+export interface LiveKnowledgeReplyV1 {
+  type: "campsverso.live.knowledge.reply.v1";
+  worldid: string;
+  ok: boolean;
+  error?: string;
+  /**
+   * O papel da pessoa não pode isso.
+   */
+  refused?: boolean;
+  item?: KnowledgeItem;
+  /**
+   * @maxItems 500
+   */
+  items?: KnowledgeItem[];
+  /**
+   * @maxItems 5000
+   */
+  sections?: LiveKnowledgeSection[];
+  /**
+   * O texto foi cortado; o resto está no original.
+   */
+  truncated?: boolean;
+  /**
+   * @maxItems 50
+   */
+  excerpts?: KnowledgeExcerpt[];
+  hidden?: number;
+  /**
+   * O hash do arquivo original, para o gateway o servir como download.
+   */
+  original?: string;
+  /**
+   * @maxItems 500
+   */
+  log?: LiveKnowledgeLogEntry[];
+  answer?: KnowledgeAnswer;
+  /**
+   * @maxItems 100
+   */
+  answers?: KnowledgeAnswer[];
+  state?: LiveKnowledgeState;
+}
+export interface LiveKnowledgeSection {
+  place: string;
+  text: string;
+}
+export interface LiveKnowledgeLogEntry {
+  entry_id: number;
+  at: string;
+  who: string;
+  action: Token;
+  item_id?: string;
+  detail?: string;
+}
+export interface LiveKnowledgeState {
+  organization?: string;
+  counts: {
+    [k: string]: number | undefined;
+  };
+  month: string;
+  spent_usd: number;
+  cap_usd: number;
+  model?: string;
+  /**
+   * As perguntas deste mês.
+   */
+  asked?: number;
+  rules?: number;
+  rules_chars?: number;
+}
+/**
+ * O sinal de vida do FOS 9000 (o M36, ADR-0107), como o da central do telefone: o estado da máquina, para a sala, e quantas coisas esperam a revisão, para o selo de quem revisa. Vai a cada pulse_seconds e logo que muda, para campsverso.<mundo>.live.knowledge, que nenhum stream guarda. Nada do acervo vai aqui.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "LiveKnowledgeV1".
+ */
+export interface LiveKnowledgeV1 {
+  type: "campsverso.live.knowledge.v1";
+  worldid: string;
+  state:
+    | "ocioso"
+    | "recebendo"
+    | "consultando"
+    | "respondendo"
+    | "esperando"
+    | "rotina"
+    | "lote"
+    | "parado";
+  waiting: number;
+  pulse_seconds: number;
+  sent_at: string;
+}
+/**
  * A pergunta do gateway à mente de um avatar pelas memórias de um dia (o M34, ADR-0105, decisão 7), em campsverso.<mundo>.live.mind.memories.<avatar>: pergunta e resposta do NATS, sem stream. Só o gateway pode perguntar (a permissão do assunto), e a resposta é a `campsverso.live.memories.v1`.
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
@@ -5765,6 +6826,159 @@ export interface RealtimeWelcomeV1 {
      * O papel toma um assento ocupado por outra pessoa (o proprietário).
      */
     take: boolean;
+    /**
+     * O que a pessoa pode no acervo (o M36, ADR-0107), para a tela mostrar só o que ela usa; quem confere é o serviço.
+     *
+     * @maxItems 20
+     */
+    fos?:
+      | []
+      | [Token]
+      | [Token, Token]
+      | [Token, Token, Token]
+      | [Token, Token, Token, Token]
+      | [Token, Token, Token, Token, Token]
+      | [Token, Token, Token, Token, Token, Token]
+      | [Token, Token, Token, Token, Token, Token, Token]
+      | [Token, Token, Token, Token, Token, Token, Token, Token]
+      | [Token, Token, Token, Token, Token, Token, Token, Token, Token]
+      | [Token, Token, Token, Token, Token, Token, Token, Token, Token, Token]
+      | [Token, Token, Token, Token, Token, Token, Token, Token, Token, Token, Token]
+      | [Token, Token, Token, Token, Token, Token, Token, Token, Token, Token, Token, Token]
+      | [Token, Token, Token, Token, Token, Token, Token, Token, Token, Token, Token, Token, Token]
+      | [
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+        ]
+      | [
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+        ]
+      | [
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+        ]
+      | [
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+        ]
+      | [
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+        ]
+      | [
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+        ]
+      | [
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+          Token,
+        ];
   };
   /**
    * O nome de cada pessoa pelo login, para a tela dizer com quem está o avatar ("o gerente está com Fulano").
@@ -5873,6 +7087,7 @@ export interface ObserverState {
   };
   costs?: ObserverCosts;
   phone?: ObserverPhone;
+  fos?: ObserverFos;
   workshop?: ObserverWorkshop;
   decisions: {
     [k: string]: ObserverDecision | undefined;
@@ -6117,6 +7332,14 @@ export interface ObserverPhone {
    * Até quando o código vale.
    */
   expires_at?: string;
+}
+/**
+ * O último sinal de vida do FOS 9000 (o M36, ADR-0107): o estado da máquina na sala, que todas as visões veem, e quantas coisas esperam a revisão, só para quem revisa. `alive` vira falso depois de 3 sinais perdidos. Ausente num mundo sem o acervo.
+ */
+export interface ObserverFos {
+  alive: boolean;
+  state: Token;
+  waiting?: number;
 }
 /**
  * A oficina do dev (ADR-0080), projetada dos eventos workshop.*: o último passo de cada dev, que acende o monitor da mesa (lendo, testes verdes ou vermelhos), e a última chamada de cada robô, que o anima na bancada.

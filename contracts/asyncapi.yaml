@@ -631,6 +631,17 @@ channels:
     messages:
       FarmCropWitheredV1:
         $ref: '#/components/messages/FarmCropWitheredV1'
+  KnowledgeAskedV1:
+    address: campsverso.{worldid}.observer.knowledge.asked.v1
+    title: campsverso.knowledge.asked.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      KnowledgeAskedV1:
+        $ref: '#/components/messages/KnowledgeAskedV1'
   LlmCallCompletedV1:
     address: campsverso.{worldid}.observer.llm.call.completed.v1
     title: campsverso.llm.call.completed.v1
@@ -1760,6 +1771,42 @@ channels:
     messages:
       LiveKernelV1:
         $ref: '#/components/messages/LiveKernelV1'
+  LiveKnowledgeAskV1:
+    address: campsverso.{worldid}.live.knowledge.ask
+    title: campsverso.live.knowledge.ask.v1
+    description: 'Fora dos streams: não fica no histórico nem no arquivo JSONL.'
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      LiveKnowledgeAskV1:
+        $ref: '#/components/messages/LiveKnowledgeAskV1'
+  LiveKnowledgeReplyV1:
+    address: campsverso.{worldid}.live.knowledge.reply
+    title: campsverso.live.knowledge.reply.v1
+    description: 'Fora dos streams: não fica no histórico nem no arquivo JSONL.'
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      LiveKnowledgeReplyV1:
+        $ref: '#/components/messages/LiveKnowledgeReplyV1'
+  LiveKnowledgeV1:
+    address: campsverso.{worldid}.live.knowledge
+    title: campsverso.live.knowledge.v1
+    description: 'Fora dos streams: não fica no histórico nem no arquivo JSONL.'
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      LiveKnowledgeV1:
+        $ref: '#/components/messages/LiveKnowledgeV1'
   LiveMemoriesAskV1:
     address: campsverso.{worldid}.live.memories.ask
     title: campsverso.live.memories.ask.v1
@@ -2182,6 +2229,13 @@ operations:
     messages:
     - $ref: '#/channels/FarmCropWitheredV1/messages/FarmCropWitheredV1'
     x-producer: kernel
+  sendKnowledgeAskedV1:
+    action: send
+    channel:
+      $ref: '#/channels/KnowledgeAskedV1'
+    messages:
+    - $ref: '#/channels/KnowledgeAskedV1/messages/KnowledgeAskedV1'
+    x-producer: knowledge
   sendLlmCallCompletedV1:
     action: send
     channel:
@@ -2931,6 +2985,29 @@ operations:
     messages:
     - $ref: '#/channels/LiveKernelV1/messages/LiveKernelV1'
     x-producer: kernel
+  sendLiveKnowledgeAskV1:
+    action: send
+    channel:
+      $ref: '#/channels/LiveKnowledgeAskV1'
+    messages:
+    - $ref: '#/channels/LiveKnowledgeAskV1/messages/LiveKnowledgeAskV1'
+    x-producer:
+    - gateway
+    - controller
+  sendLiveKnowledgeReplyV1:
+    action: send
+    channel:
+      $ref: '#/channels/LiveKnowledgeReplyV1'
+    messages:
+    - $ref: '#/channels/LiveKnowledgeReplyV1/messages/LiveKnowledgeReplyV1'
+    x-producer: knowledge
+  sendLiveKnowledgeV1:
+    action: send
+    channel:
+      $ref: '#/channels/LiveKnowledgeV1'
+    messages:
+    - $ref: '#/channels/LiveKnowledgeV1/messages/LiveKnowledgeV1'
+    x-producer: knowledge
   sendLiveMemoriesAskV1:
     action: send
     channel:
@@ -3672,6 +3749,227 @@ components:
           minLength: 1
           maxLength: 300
           description: A frase da faixa, pronta.
+    KnowledgeItem:
+      title: KnowledgeItem
+      type: object
+      additionalProperties: false
+      required:
+      - item_id
+      - title
+      - kind
+      - status
+      - origin
+      properties:
+        item_id:
+          type: string
+          pattern: ^item-[0-9]{4,}$
+          maxLength: 20
+        title:
+          type: string
+          maxLength: 200
+        kind:
+          type: string
+          enum:
+          - document
+          - record
+          - rule
+        status:
+          type: string
+          enum:
+          - proposed
+          - held
+          - approved
+          - rejected
+          - archived
+          - discarding
+        origin:
+          type: object
+          title: KnowledgeOrigin
+          additionalProperties: false
+          required:
+          - by
+          - at
+          properties:
+            by:
+              type: string
+              pattern: ^[a-z0-9][a-z0-9._/-]*$
+              maxLength: 80
+            at:
+              type: string
+              maxLength: 40
+            source:
+              type: string
+              maxLength: 1000
+            commit:
+              type: string
+              maxLength: 64
+            approved_by:
+              type: string
+              pattern: ^[a-z0-9][a-z0-9._/-]*$
+              maxLength: 80
+            approved_at:
+              type: string
+              maxLength: 40
+        summary:
+          type: string
+          maxLength: 1200
+        project:
+          type: string
+          maxLength: 64
+        valid_until:
+          type: string
+          maxLength: 10
+        replaces:
+          type: string
+          pattern: ^item-[0-9]{4,}$
+          maxLength: 20
+        replaced_by:
+          type: string
+          pattern: ^item-[0-9]{4,}$
+          maxLength: 20
+        reserved:
+          type: boolean
+        restricted:
+          type: boolean
+        held:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 300
+        filename:
+          type: string
+          maxLength: 255
+        size:
+          type: integer
+          minimum: 0
+        original:
+          type: boolean
+          description: O arquivo original está guardado e dá para baixar.
+        discard_at:
+          type: string
+          maxLength: 40
+      description: 'Um item do acervo da organização (o M36, ADR-0107): a ficha, sem o texto.'
+    KnowledgeExcerpt:
+      title: KnowledgeExcerpt
+      type: object
+      additionalProperties: false
+      required:
+      - item_id
+      - title
+      - kind
+      - place
+      - text
+      properties:
+        excerpt_id:
+          type: integer
+          minimum: 1
+        item_id:
+          type: string
+          pattern: ^item-[0-9]{4,}$
+          maxLength: 20
+        title:
+          type: string
+          maxLength: 200
+        kind:
+          type: string
+          enum:
+          - document
+          - record
+          - rule
+        place:
+          type: string
+          maxLength: 1000
+        text:
+          type: string
+          maxLength: 4000
+        approved_at:
+          type: string
+          maxLength: 40
+        restricted:
+          type: boolean
+      description: Um trecho do acervo, com o item e o lugar de onde veio.
+    KnowledgeAnswer:
+      title: KnowledgeAnswer
+      type: object
+      additionalProperties: false
+      required:
+      - question_id
+      - text
+      - at
+      - state
+      properties:
+        question_id:
+          type: string
+          minLength: 1
+          maxLength: 40
+        who:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9._/-]*$
+          maxLength: 80
+        text:
+          type: string
+          maxLength: 4000
+          description: A pergunta.
+        at:
+          type: string
+          maxLength: 40
+        state:
+          type: string
+          enum:
+          - pending
+          - answered
+          - not_found
+          - failed
+          - capped
+          description: '`not_found`: não há isso no acervo. `capped`: o teto do mês foi atingido.'
+        parts:
+          type: array
+          maxItems: 200
+          items:
+            title: KnowledgePart
+            type: object
+            additionalProperties: false
+            required:
+            - text
+            - sources
+            properties:
+              text:
+                type: string
+                maxLength: 8000
+              sources:
+                type: array
+                maxItems: 20
+                items:
+                  type: integer
+                  minimum: 1
+                description: 'As fontes deste pedaço: a posição de cada uma em `sources`, a partir de
+                  1.'
+        sources:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/KnowledgeExcerpt'
+        unsourced:
+          type: boolean
+          description: O texto não cita fonte nenhuma.
+        hidden:
+          type: integer
+          minimum: 0
+          description: Quantos itens casaram e quem pergunta não pode ver.
+        conflict:
+          type: boolean
+          description: Duas fontes discordam; a mais nova vale.
+        usd:
+          type: number
+          minimum: 0
+        model:
+          type: string
+          maxLength: 80
+        why:
+          type: string
+          maxLength: 300
+      description: Uma pergunta ao FOS 9000 e, quando pronta, a resposta com as fontes.
     CmdActionProposeV1:
       title: CmdActionProposeV1
       description: Controlador propõe uma ação para o avatar.
@@ -5470,6 +5768,55 @@ components:
           minimum: 0
           description: Viradas seguidas sem rega; 0 quando a planta madura murchou porque ninguém a colheu
             (ADR-0062).
+    KnowledgeAskedV1:
+      title: KnowledgeAskedV1
+      description: 'Alguém perguntou ao FOS 9000, e a resposta saiu (o M36, ADR-0107): quem, quantas fontes
+        e o custo, para o `make medida` e a tela. O texto da pergunta não vai: fica só no registro da
+        organização. O custo de cada chamada de modelo sai nos `llm.call.*`, que a guarda soma. A visibilidade
+        é observer: nenhuma mente o lê.'
+      type: object
+      additionalProperties: false
+      required:
+      - who
+      - by
+      - outcome
+      - sources
+      - usd
+      properties:
+        who:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9._/-]*$
+          maxLength: 80
+          description: O login da pessoa ou o id do dev.
+        by:
+          type: string
+          enum:
+          - person
+          - dev
+        outcome:
+          type: string
+          enum:
+          - answered
+          - not_found
+          - failed
+          - capped
+        sources:
+          type: integer
+          minimum: 0
+          description: Quantas fontes a resposta cita.
+        hidden:
+          type: integer
+          minimum: 0
+          description: Quantos itens casaram e quem perguntou não podia ver.
+        usd:
+          type: number
+          minimum: 0
+        ticket_id:
+          $ref: '#/components/schemas/EntityId'
+          description: O pedido em que o dev trabalhava.
+        ms:
+          type: integer
+          minimum: 0
     LlmCallCompletedV1:
       title: LlmCallCompletedV1
       description: 'Uma chamada de modelo terminou (ADR-0058): quem chamou, qual modelo, tokens, custo
@@ -9410,6 +9757,320 @@ components:
           type: string
           format: date-time
           description: Relógio de parede de quem mandou.
+    LiveKnowledgeAskV1:
+      title: LiveKnowledgeAskV1
+      description: 'Um pedido ao serviço do acervo (o M36, ADR-0107), por pergunta e resposta do NATS,
+        sem stream. Dois assuntos: campsverso.<mundo>.live.knowledge.ask, em que só o gateway pede, com
+        os direitos do papel da pessoa; e campsverso.<mundo>.live.knowledge.dev.<avatar>, em que só a
+        mente do dev pede, e o serviço ignora os direitos que vierem: os do dev são fixos. A resposta
+        é a `campsverso.live.knowledge.reply.v1`.'
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      - worldid
+      - who
+      - op
+      properties:
+        type:
+          const: campsverso.live.knowledge.ask.v1
+        worldid:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          maxLength: 64
+        who:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9._/-]*$
+          maxLength: 80
+          description: 'Quem pede: o login da pessoa (`ana`) ou o id do dev (`tiago`).'
+        rights:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/Token'
+          description: 'O que o papel da pessoa pode, do `config/papeis.yaml`: `ask`, `read`, `read_reserved`,
+            `pending`, `propose`, `approve`, `approve_rule`, `memories`, `reserve`, `discard` e `log`.
+            Vazio: nada.'
+        op:
+          type: string
+          enum:
+          - state
+          - items
+          - item
+          - search
+          - original
+          - propose
+          - upload
+          - amend
+          - approve
+          - release
+          - reject
+          - archive
+          - restore
+          - discard
+          - log
+          - question
+          - answer
+          - questions
+          description: O que se pede. `question` abre uma pergunta e volta logo com o id dela; `answer`
+            diz se a resposta já veio.
+        item_id:
+          type: string
+          pattern: ^item-[0-9]{4,}$
+          maxLength: 20
+        question_id:
+          type: string
+          minLength: 1
+          maxLength: 40
+          pattern: ^[a-z0-9-]+$
+        text:
+          type: string
+          maxLength: 4000
+          description: As palavras da busca, a pergunta, o texto de uma ficha ou o motivo.
+        title:
+          type: string
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 1200
+        kind:
+          type: string
+          enum:
+          - document
+          - record
+          - rule
+        project:
+          type: string
+          maxLength: 64
+          description: O projeto; vazio tira.
+        valid_until:
+          type: string
+          pattern: ^([0-9]{4}-[0-9]{2}-[0-9]{2})?$
+          description: AAAA-MM-DD; vazio tira.
+        replaces:
+          type: string
+          pattern: ^item-[0-9]{4,}$
+          maxLength: 20
+        reserved:
+          type: boolean
+        restricted:
+          type: boolean
+        statuses:
+          type: array
+          maxItems: 6
+          items:
+            type: string
+            enum:
+            - proposed
+            - held
+            - approved
+            - rejected
+            - archived
+            - discarding
+        upload:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[a-f0-9]{16,64}$
+          description: O arquivo na pasta de entrada, pelo nome que o gateway lhe deu.
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 255
+        ticket_id:
+          $ref: '#/components/schemas/EntityId'
+          description: 'O pedido em que o dev trabalha: o custo da pergunta conta nele.'
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 500
+        before:
+          type: integer
+          minimum: 1
+    LiveKnowledgeReplyV1:
+      title: LiveKnowledgeReplyV1
+      description: 'A resposta do serviço do acervo a um pedido (o M36, ADR-0107): só o que a pessoa pode
+        ver, porque o filtro fica na busca. Com `error`, nada mudou, e a frase é para a pessoa.'
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      - worldid
+      - ok
+      properties:
+        type:
+          const: campsverso.live.knowledge.reply.v1
+        worldid:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          maxLength: 64
+        ok:
+          type: boolean
+        error:
+          type: string
+          maxLength: 300
+        refused:
+          type: boolean
+          description: O papel da pessoa não pode isso.
+        item:
+          $ref: '#/components/schemas/KnowledgeItem'
+        items:
+          type: array
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/KnowledgeItem'
+        sections:
+          type: array
+          maxItems: 5000
+          items:
+            title: LiveKnowledgeSection
+            type: object
+            additionalProperties: false
+            required:
+            - place
+            - text
+            properties:
+              place:
+                type: string
+                maxLength: 1000
+              text:
+                type: string
+        truncated:
+          type: boolean
+          description: O texto foi cortado; o resto está no original.
+        excerpts:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/KnowledgeExcerpt'
+        hidden:
+          type: integer
+          minimum: 0
+        original:
+          type: string
+          maxLength: 64
+          pattern: ^[a-f0-9]{64}$
+          description: O hash do arquivo original, para o gateway o servir como download.
+        log:
+          type: array
+          maxItems: 500
+          items:
+            title: LiveKnowledgeLogEntry
+            type: object
+            additionalProperties: false
+            required:
+            - entry_id
+            - at
+            - who
+            - action
+            properties:
+              entry_id:
+                type: integer
+                minimum: 1
+              at:
+                type: string
+                maxLength: 40
+              who:
+                type: string
+                pattern: ^[a-z0-9][a-z0-9._/-]*$
+                maxLength: 80
+              action:
+                $ref: '#/components/schemas/Token'
+              item_id:
+                type: string
+                maxLength: 20
+              detail:
+                type: string
+                maxLength: 500
+        answer:
+          $ref: '#/components/schemas/KnowledgeAnswer'
+        answers:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/KnowledgeAnswer'
+        state:
+          title: LiveKnowledgeState
+          type: object
+          additionalProperties: false
+          required:
+          - counts
+          - month
+          - spent_usd
+          - cap_usd
+          properties:
+            organization:
+              type: string
+              maxLength: 64
+            counts:
+              type: object
+              additionalProperties:
+                type: integer
+                minimum: 0
+            month:
+              type: string
+              maxLength: 7
+            spent_usd:
+              type: number
+              minimum: 0
+            cap_usd:
+              type: number
+              minimum: 0
+            model:
+              type: string
+              maxLength: 80
+            asked:
+              type: integer
+              minimum: 0
+              description: As perguntas deste mês.
+            rules:
+              type: integer
+              minimum: 0
+            rules_chars:
+              type: integer
+              minimum: 0
+    LiveKnowledgeV1:
+      title: LiveKnowledgeV1
+      description: 'O sinal de vida do FOS 9000 (o M36, ADR-0107), como o da central do telefone: o estado
+        da máquina, para a sala, e quantas coisas esperam a revisão, para o selo de quem revisa. Vai a
+        cada pulse_seconds e logo que muda, para campsverso.<mundo>.live.knowledge, que nenhum stream
+        guarda. Nada do acervo vai aqui.'
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      - worldid
+      - state
+      - waiting
+      - pulse_seconds
+      - sent_at
+      properties:
+        type:
+          const: campsverso.live.knowledge.v1
+        worldid:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          maxLength: 64
+        state:
+          type: string
+          enum:
+          - ocioso
+          - recebendo
+          - consultando
+          - respondendo
+          - esperando
+          - rotina
+          - lote
+          - parado
+        waiting:
+          type: integer
+          minimum: 0
+        pulse_seconds:
+          type: number
+          exclusiveMinimum: 0
+        sent_at:
+          type: string
+          format: date-time
     LiveMemoriesAskV1:
       title: LiveMemoriesAskV1
       description: 'A pergunta do gateway à mente de um avatar pelas memórias de um dia (o M34, ADR-0105,
@@ -9812,6 +10473,13 @@ components:
             take:
               type: boolean
               description: O papel toma um assento ocupado por outra pessoa (o proprietário).
+            fos:
+              type: array
+              maxItems: 20
+              items:
+                $ref: '#/components/schemas/Token'
+              description: O que a pessoa pode no acervo (o M36, ADR-0107), para a tela mostrar só o que
+                ela usa; quem confere é o serviço.
         people:
           type: object
           maxProperties: 100
@@ -10379,6 +11047,24 @@ components:
                   type: string
                   format: date-time
                   description: Até quando o código vale.
+            fos:
+              type: object
+              title: ObserverFos
+              additionalProperties: false
+              description: 'O último sinal de vida do FOS 9000 (o M36, ADR-0107): o estado da máquina
+                na sala, que todas as visões veem, e quantas coisas esperam a revisão, só para quem revisa.
+                `alive` vira falso depois de 3 sinais perdidos. Ausente num mundo sem o acervo.'
+              required:
+              - alive
+              - state
+              properties:
+                alive:
+                  type: boolean
+                state:
+                  $ref: '#/components/schemas/Token'
+                waiting:
+                  type: integer
+                  minimum: 0
             workshop:
               type: object
               title: ObserverWorkshop
@@ -11177,6 +11863,18 @@ components:
         $ref: '#/components/schemas/FarmCropWitheredV1'
       x-visibility: world
       x-producer: kernel
+    KnowledgeAskedV1:
+      name: campsverso.knowledge.asked.v1
+      title: KnowledgeAskedV1
+      summary: 'Alguém perguntou ao FOS 9000, e a resposta saiu (o M36, ADR-0107): quem, quantas fontes
+        e o custo, para o `make medida` e a tela. O texto da pergunta não vai: fica só no registro da
+        organização. O custo de cada chamada de modelo sai nos `llm.call.*`, que a guarda soma. A visibilidade
+        é observer: nenhuma mente o lê.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/KnowledgeAskedV1'
+      x-visibility: observer
+      x-producer: knowledge
     LlmCallCompletedV1:
       name: campsverso.llm.call.completed.v1
       title: LlmCallCompletedV1
@@ -12272,6 +12970,39 @@ components:
       payload:
         $ref: '#/components/schemas/LiveKernelV1'
       x-producer: kernel
+    LiveKnowledgeAskV1:
+      name: campsverso.live.knowledge.ask.v1
+      title: LiveKnowledgeAskV1
+      summary: 'Um pedido ao serviço do acervo (o M36, ADR-0107), por pergunta e resposta do NATS, sem
+        stream. Dois assuntos: campsverso.<mundo>.live.knowledge.ask, em que só o gateway pede, com os
+        direitos do papel da pessoa; e campsverso.<mundo>.live.knowledge.dev.<avatar>, em que só a mente
+        do dev pede, e o serviço ignora os direitos que vierem: os do dev são fixos. A resposta é a `campsverso.live.knowledge.reply.v1`.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/LiveKnowledgeAskV1'
+      x-producer:
+      - gateway
+      - controller
+    LiveKnowledgeReplyV1:
+      name: campsverso.live.knowledge.reply.v1
+      title: LiveKnowledgeReplyV1
+      summary: 'A resposta do serviço do acervo a um pedido (o M36, ADR-0107): só o que a pessoa pode
+        ver, porque o filtro fica na busca. Com `error`, nada mudou, e a frase é para a pessoa.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/LiveKnowledgeReplyV1'
+      x-producer: knowledge
+    LiveKnowledgeV1:
+      name: campsverso.live.knowledge.v1
+      title: LiveKnowledgeV1
+      summary: 'O sinal de vida do FOS 9000 (o M36, ADR-0107), como o da central do telefone: o estado
+        da máquina, para a sala, e quantas coisas esperam a revisão, para o selo de quem revisa. Vai a
+        cada pulse_seconds e logo que muda, para campsverso.<mundo>.live.knowledge, que nenhum stream
+        guarda. Nada do acervo vai aqui.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/LiveKnowledgeV1'
+      x-producer: knowledge
     LiveMemoriesAskV1:
       name: campsverso.live.memories.ask.v1
       title: LiveMemoriesAskV1

@@ -1,0 +1,15 @@
+[project]
+name = "campsverso-knowledge"
+version = "0.1.0.dev0"
+description = "O FOS 9000: o acervo da organização, com a revisão, a busca e as respostas com fontes (M36, ADR-0107)."
+requires-python = ">=3.14"
+license = "MIT"
+dependencies = [
+  "campsverso-contracts",
+  "campsverso-ports",
+  "campsverso-adapters",  # só o main.py (raiz de composição) importa
+]
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"

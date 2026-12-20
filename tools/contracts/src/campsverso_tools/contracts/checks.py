@@ -25,7 +25,7 @@ TYPE_NAME = re.compile(r"^campsverso\.(cmd\.)?([a-z0-9_]+)\.[a-z0-9_]+(\.[a-z0-9
 # os modelos Pydantic gerados precisariam de apelidos.
 RESERVED = frozenset(keyword.kwlist) | {"to"}
 PRODUCERS = frozenset(
-    {"kernel", "perception", "controller", "operator", "budget", "codehost", "phone"}
+    {"kernel", "perception", "controller", "operator", "budget", "codehost", "phone", "knowledge"}
 )
 
 

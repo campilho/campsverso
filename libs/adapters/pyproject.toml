@@ -19,6 +19,7 @@ dependencies = [
   "httpx2>=2.13",
   "cryptography>=50.0.2",  # o certificado da rede de casa (o M33, ADR-0104); já vinha pelo mcp
   "claude-agent-sdk==0.2.189",
+  "pypdf==7.3.1",  # a leitura dos PDFs do acervo, num processo à parte (o M36, ADR-0107)
 ]
 
 [build-system]

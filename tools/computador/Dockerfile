@@ -248,6 +248,7 @@ COPY services/codehost/pyproject.toml services/codehost/pyproject.toml
 COPY services/controller-runner/pyproject.toml services/controller-runner/pyproject.toml
 COPY services/gateway/pyproject.toml services/gateway/pyproject.toml
 COPY services/kernel/pyproject.toml services/kernel/pyproject.toml
+COPY services/knowledge/pyproject.toml services/knowledge/pyproject.toml
 COPY services/perception/pyproject.toml services/perception/pyproject.toml
 COPY services/phone/pyproject.toml services/phone/pyproject.toml
 COPY services/supervisor/pyproject.toml services/supervisor/pyproject.toml
@@ -277,7 +278,7 @@ RUN for program in curl wget ssh scp; do \
 RUN /opt/campsverso/tools/bin/chrome-headless-shell --version | \
       grep -qF -- '159.0.8154.6'
 # As travas que encheram os caches, no formato do sha256sum.
-RUN printf '%s  %s\n' a6339d7b808f78c8ffebeffee866d314f6b9e8ad891dc9f415e75cac807336a4 uv.lock \
+RUN printf '%s  %s\n' 60443af19c5403e99d918ed312c24303e615b92dfaa35fe7cc841ab35c02161c uv.lock \
       e15e08c62af16099560de40aaa117a2001638afa331289cc690916afbe2e1e5b pnpm-lock.yaml > /opt/campsverso/travas.sha256
 # O computador não tem internet: o uv e o pnpm já começam sem rede.
 ENV PATH=/opt/campsverso/bin:/opt/campsverso/tools/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
@@ -299,7 +300,7 @@ LABEL org.opencontainers.image.title="campsverso-computador" \
       org.opencontainers.image.base.digest="sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2" \
       campsverso.receita.sha256="140fe0d5d2f63414d8fe2d828df64fe27408c5edd994c68471ec4a7e788879d8" \
       campsverso.downloads.sha256="c9cbcfa5c965fc3972cf0c2664242fcd9cf002287d7a13e8afd8b49b8928ee23" \
-      campsverso.uv-lock.sha256="a6339d7b808f78c8ffebeffee866d314f6b9e8ad891dc9f415e75cac807336a4" \
+      campsverso.uv-lock.sha256="60443af19c5403e99d918ed312c24303e615b92dfaa35fe7cc841ab35c02161c" \
       campsverso.pnpm-lock.sha256="e15e08c62af16099560de40aaa117a2001638afa331289cc690916afbe2e1e5b"
 USER 1000:1000
 WORKDIR /home/dev

@@ -11,7 +11,10 @@ from campsverso_adapters.certificate import Names, write
 from campsverso_supervisor import conferir
 
 ROOT = Path(__file__).resolve().parents[3]
-ROLES = "KERNEL ARCHIVER PERCEPTION CONTROLLER GATEWAY OPERATOR BUDGET MIND HELPERS CODEHOST PHONE"
+ROLES = (
+    "KERNEL ARCHIVER PERCEPTION CONTROLLER GATEWAY OPERATOR BUDGET MIND HELPERS CODEHOST PHONE"
+    " KNOWLEDGE"
+)
 COLIMA = '{"name":"campsverso","status":"Running"}\n{"name":"default","status":"Stopped"}'
 
 
@@ -78,7 +81,7 @@ def test_sem_as_senhas_do_nats_o_conserto_e_o_make_secrets(tmp_path: Path) -> No
     empty = tmp_path / ".env"
     empty.write_text("")
     senhas = next(i for i in _levels(empty, _all_there())[0].items if "NATS" in i.what)
-    assert senhas == conferir.Item("as 11 senhas do NATS no .env", False, "make secrets")
+    assert senhas == conferir.Item("as 12 senhas do NATS no .env", False, "make secrets")
 
 
 def test_o_nivel_2_pede_a_chave_da_anthropic_e_o_resto_e_opcional(tmp_path: Path) -> None:

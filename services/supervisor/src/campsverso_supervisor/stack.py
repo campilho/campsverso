@@ -39,6 +39,7 @@ from typing import Any, cast
 from campsverso_supervisor import receita
 from campsverso_supervisor.cycle import Build, Health, Missing
 
+ORIGINALS = ("originais", "entrada")  # os arquivos da organização, que a fumaça não copia
 _ROLE = re.compile(r"\$NATS_([A-Z]+)_PASSWORD")
 WORKSHOP = "oficina"  # os clones de trabalho do dev: grandes, e refeitos a cada pedido
 # A receita na worktree de uma versão (ADR-0100): as de antes dela não a têm.
@@ -285,6 +286,9 @@ class StackConfig:
     codehost: bool = True
     phone: bool = True  # a central do telefone (o M29): só na pilha viva, nunca na fumaça
     journal: Path | None = None  # o diário do supervisor, que a central lê para os alarmes
+    # As organizações do acervo (o M36, ADR-0107): ao lado dos dados, e não dentro, porque a volta
+    # de versão desfaz os dados. A fumaça usa uma cópia do índice.
+    organization: Path | None = None
     mind: str | None = None
     # A entrada com a senha e a rede de casa no gateway (o M33, ADR-0104): a rede só na pilha
     # viva, que tem a porta fixa dela; a fumaça sobe só com o login.
@@ -320,6 +324,7 @@ class ProcessStack:
         mind: str | None = None,
         run_minds: bool = True,
         lan: bool = False,
+        organization: Path | None = None,
     ) -> None:
         self.slot = slot.resolve()
         self._config = config
@@ -333,6 +338,7 @@ class ProcessStack:
         self._mind = mind
         self._run_minds = run_minds
         self._lan = lan and config.lan and config.login
+        self._organization = organization
         self._world: str | None = None
         self.processes: dict[str, subprocess.Popen[bytes]] = {}
         self._env: dict[str, str] = {}
@@ -400,6 +406,7 @@ class ProcessStack:
             "phone": self._phone,
             "journal": None if c.journal is None else str(c.journal),
             "minds": mind_names(self._mind) if self._run_minds else [],
+            "organization_dir": None if self._organization is None else str(self._organization),
             "login": c.login,
             "lan": self._lan,
         }
@@ -672,6 +679,7 @@ class ProcessStacks:
             label=f"vivo-{slot.name}",
             mind=c.mind,
             lan=True,  # a rede de casa só na pilha viva (com o lan da configuração)
+            organization=c.organization,
         )
         try:
             await stack.start(archiver=archiver)
@@ -689,6 +697,9 @@ class ProcessStacks:
                 self._config.data, data, ignore=shutil.ignore_patterns(WORKSHOP), symlinks=True
             )
         data.mkdir(parents=True, exist_ok=True)
+        home = self._config.organization
+        if home is not None and home.is_dir():  # o índice do acervo; os arquivos não fazem falta
+            shutil.copytree(home, root / "organizacao", ignore=shutil.ignore_patterns(*ORIGINALS))
         try:
             closed = await self._close_copy(live, data, root, build)
             if closed is not None:
@@ -720,6 +731,7 @@ class ProcessStacks:
             codehost=False,  # a fumaça não fala com o GitHub
             phone=False,  # nem com o telefone: uma central só lê a linha do bot
             mind=self._config.mind,  # o mundo da pilha viva, com o gerente de mente (6/dez)...
+            organization=None if self._config.organization is None else root / "organizacao",
             run_minds=False,  # ...mas sem os processos das mentes: a fumaça não chama o modelo
         )
 

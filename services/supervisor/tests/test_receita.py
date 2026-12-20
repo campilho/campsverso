@@ -40,12 +40,13 @@ PARAMS: dict[str, Any] = {
     "phone": True,
     "journal": "/vivo/versoes/supervisor.jsonl",
     "minds": ["tiago_escritorio", "gerente_escritorio"],
+    "organization_dir": "/vivo/organizacao",
 }
 
 
 def test_a_receita_da_os_comandos_de_hoje_e_marca_a_borda() -> None:
     """Os mesmos comandos que o supervisor montava até o `64da067`, agora na versão; a borda é a
-    central, o publicador e as mentes."""
+    central, o publicador, o FOS 9000 e as mentes."""
     found = {s["name"]: s for s in receita.services(PARAMS)}
     assert list(found) == [
         "kernel",
@@ -56,6 +57,7 @@ def test_a_receita_da_os_comandos_de_hoje_e_marca_a_borda() -> None:
         "budget",
         "codehost",
         "phone",
+        "knowledge",
         "mind-tiago_escritorio",
         "mind-gerente_escritorio",
         "archiver",
@@ -80,8 +82,19 @@ def test_a_receita_da_os_comandos_de_hoje_e_marca_a_borda() -> None:
         "--archive-dir",
         "/vivo/arquivo",
     ]
+    folder = ["--organization-dir", "/vivo/organizacao"]  # fora dos dados do mundo (ADR-0107)
+    assert found["knowledge"]["argv"] == [
+        "-m",
+        "campsverso_knowledge.main",
+        *base,
+        "--world",
+        PARAMS["world"],
+        *folder,
+    ]
+    assert found["gateway"]["argv"][-2:] == folder
     edge = sorted(name for name, s in found.items() if s["edge"])
-    assert edge == ["codehost", "mind-gerente_escritorio", "mind-tiago_escritorio", "phone"]
+    minds = ["mind-gerente_escritorio", "mind-tiago_escritorio"]
+    assert edge == ["codehost", "knowledge", *minds, "phone"]
     # As mentes pausam a sessão com o SIGUSR1 da troca (o M32); os outros, não.
     pause = sorted(name for name, s in found.items() if s.get("pause"))
     assert pause == ["mind-gerente_escritorio", "mind-tiago_escritorio"]
@@ -361,6 +374,7 @@ def test_o_gateway_com_o_login_e_a_rede_de_casa() -> None:
     nos parâmetros (um supervisor mais velho) sobe o gateway como antes."""
 
     def gateway(params: dict[str, Any]) -> list[str]:
+        params = {k: v for k, v in params.items() if k != "organization_dir"}
         return next(s["argv"] for s in receita.services(params) if s["name"] == "gateway")
 
     assert "--login" not in gateway(PARAMS)

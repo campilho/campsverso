@@ -25,11 +25,12 @@ def observer_state(
     pulse: Mapping[str, Any] | None = None,
     guard: Mapping[str, Any] | None = None,
     phone: Mapping[str, Any] | None = None,
+    fos: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """O estado da UI; `pulse` é o último pulso do kernel, já com `alive` (ADR-0051), `guard` o
     último sinal da guarda de orçamento, que vai para `costs.guard` (ADR-0080), e `phone` o da
     central do telefone (o M29), com o código do "Ligar o telefone". A visão do jogador não passa
-    nem um nem outro."""
+    nem um nem outro. `fos` é o do FOS 9000 (o M36): todos veem a máquina da sala."""
     p = projection
     costs = p.costs if guard is None else {**p.costs, "guard": guard}
     return without_nulls(
@@ -58,6 +59,7 @@ def observer_state(
             "memory": p.memory,
             "costs": costs,  # só o operador (ADR-0074); a visão do jogador o tira
             "phone": phone,  # só o operador (ADR-0098)
+            "fos": fos,
             # O monitor da mesa e os robôs da bancada (ADR-0080): o gerente os vê na sala.
             "workshop": p.workshop or None,
         }
@@ -70,7 +72,10 @@ _OWN_KEYED = ("needs", "asleep", "sleep", "controllers", "decisions", "memory")
 
 
 def player_state(
-    projection: Projection, avatar_id: str, pulse: Mapping[str, Any] | None = None
+    projection: Projection,
+    avatar_id: str,
+    pulse: Mapping[str, Any] | None = None,
+    fos: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """A visão do jogador (ADR-0072, decisão 8): o que o avatar dele percebe, com a mesma regra da
     percepção (o raio da hora, as construções de longe, nada do que outro avatar carrega). O
@@ -80,7 +85,9 @@ def player_state(
     caminhada não sai evento até a chegada, e a vista do tick do último evento ficava parada onde
     a caminhada começou, enquanto a tela via o avatar andar. A tela apagava a lembrança do que
     ficava no caminho (achado do usuário no mapa d)."""
-    state = observer_state(projection, pulse)
+    # Quantas coisas esperam a revisão é só de quem revisa (ADR-0107).
+    shown = None if fos is None else {k: v for k, v in fos.items() if k != "waiting"}
+    state = observer_state(projection, pulse, fos=shown)
     tick = projection.tick
     if pulse is not None and isinstance(pulse.get("tick"), int):
         tick = max(tick, int(pulse["tick"]))

@@ -49,6 +49,9 @@ class Permissions:
     # e arquivar um projeto são do proprietário e do operador, ainda que o jogador esteja com o
     # gerente.
     denied_actions: frozenset[str] = frozenset()
+    # O que o papel pode no acervo (o M36, ADR-0107): `ask`, `read`, `read_reserved`, `pending`,
+    # `propose`, `approve`, `approve_rule`, `memories`, `reserve`, `discard` e `log`.
+    fos: frozenset[str] = frozenset()
 
 
 class IdentityPort(Protocol):

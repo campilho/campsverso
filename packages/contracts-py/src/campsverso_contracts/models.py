@@ -582,6 +582,125 @@ class RealtimeAlert(BaseModel):
     """
 
 
+class KnowledgeOrigin(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    by: Annotated[str, Field(max_length=80, pattern="^[a-z0-9][a-z0-9._/-]*$")]
+    at: Annotated[str, Field(max_length=40)]
+    source: Annotated[str | None, Field(max_length=1000)] = None
+    commit: Annotated[str | None, Field(max_length=64)] = None
+    approved_by: Annotated[str | None, Field(max_length=80, pattern="^[a-z0-9][a-z0-9._/-]*$")] = (
+        None
+    )
+    approved_at: Annotated[str | None, Field(max_length=40)] = None
+
+
+class HeldItem(RootModel[str]):
+    root: Annotated[str, Field(max_length=300)]
+
+
+class KnowledgeItem(BaseModel):
+    """
+    Um item do acervo da organização (o M36, ADR-0107): a ficha, sem o texto.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    item_id: Annotated[str, Field(max_length=20, pattern="^item-[0-9]{4,}$")]
+    title: Annotated[str, Field(max_length=200)]
+    kind: Literal["document", "record", "rule"]
+    status: Literal["proposed", "held", "approved", "rejected", "archived", "discarding"]
+    origin: Annotated[KnowledgeOrigin, Field(title="KnowledgeOrigin")]
+    summary: Annotated[str | None, Field(max_length=1200)] = None
+    project: Annotated[str | None, Field(max_length=64)] = None
+    valid_until: Annotated[str | None, Field(max_length=10)] = None
+    replaces: Annotated[str | None, Field(max_length=20, pattern="^item-[0-9]{4,}$")] = None
+    replaced_by: Annotated[str | None, Field(max_length=20, pattern="^item-[0-9]{4,}$")] = None
+    reserved: bool | None = None
+    restricted: bool | None = None
+    held: Annotated[list[HeldItem] | None, Field(max_length=20)] = None
+    filename: Annotated[str | None, Field(max_length=255)] = None
+    size: Annotated[int | None, Field(ge=0)] = None
+    original: bool | None = None
+    """
+    O arquivo original está guardado e dá para baixar.
+    """
+    discard_at: Annotated[str | None, Field(max_length=40)] = None
+
+
+class KnowledgeExcerpt(BaseModel):
+    """
+    Um trecho do acervo, com o item e o lugar de onde veio.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    excerpt_id: Annotated[int | None, Field(ge=1)] = None
+    item_id: Annotated[str, Field(max_length=20, pattern="^item-[0-9]{4,}$")]
+    title: Annotated[str, Field(max_length=200)]
+    kind: Literal["document", "record", "rule"]
+    place: Annotated[str, Field(max_length=1000)]
+    text: Annotated[str, Field(max_length=4000)]
+    approved_at: Annotated[str | None, Field(max_length=40)] = None
+    restricted: bool | None = None
+
+
+class Source(RootModel[int]):
+    root: Annotated[int, Field(ge=1)]
+
+
+class KnowledgePart(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    text: Annotated[str, Field(max_length=8000)]
+    sources: Annotated[list[Source], Field(max_length=20)]
+    """
+    As fontes deste pedaço: a posição de cada uma em `sources`, a partir de 1.
+    """
+
+
+class KnowledgeAnswer(BaseModel):
+    """
+    Uma pergunta ao FOS 9000 e, quando pronta, a resposta com as fontes.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    question_id: Annotated[str, Field(max_length=40, min_length=1)]
+    who: Annotated[str | None, Field(max_length=80, pattern="^[a-z0-9][a-z0-9._/-]*$")] = None
+    text: Annotated[str, Field(max_length=4000)]
+    """
+    A pergunta.
+    """
+    at: Annotated[str, Field(max_length=40)]
+    state: Literal["pending", "answered", "not_found", "failed", "capped"]
+    """
+    `not_found`: não há isso no acervo. `capped`: o teto do mês foi atingido.
+    """
+    parts: Annotated[list[KnowledgePart] | None, Field(max_length=200)] = None
+    sources: Annotated[list[KnowledgeExcerpt] | None, Field(max_length=20)] = None
+    unsourced: bool | None = None
+    """
+    O texto não cita fonte nenhuma.
+    """
+    hidden: Annotated[int | None, Field(ge=0)] = None
+    """
+    Quantos itens casaram e quem pergunta não pode ver.
+    """
+    conflict: bool | None = None
+    """
+    Duas fontes discordam; a mais nova vale.
+    """
+    usd: Annotated[float | None, Field(ge=0.0)] = None
+    model: Annotated[str | None, Field(max_length=80)] = None
+    why: Annotated[str | None, Field(max_length=300)] = None
+
+
 class CmdActionProposeV1(BaseModel):
     """
     Controlador propõe uma ação para o avatar.
@@ -2437,6 +2556,39 @@ class FarmCropWitheredV1(BaseModel):
     """
     Viradas seguidas sem rega; 0 quando a planta madura murchou porque ninguém a colheu (ADR-0062).
     """
+
+
+class KnowledgeAskedV1(BaseModel):
+    """
+    Alguém perguntou ao FOS 9000, e a resposta saiu (o M36, ADR-0107): quem, quantas fontes e o custo, para o `make medida` e a tela. O texto da pergunta não vai: fica só no registro da organização. O custo de cada chamada de modelo sai nos `llm.call.*`, que a guarda soma. A visibilidade é observer: nenhuma mente o lê.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    who: Annotated[str, Field(max_length=80, pattern="^[a-z0-9][a-z0-9._/-]*$")]
+    """
+    O login da pessoa ou o id do dev.
+    """
+    by: Literal["person", "dev"]
+    outcome: Literal["answered", "not_found", "failed", "capped"]
+    sources: Annotated[int, Field(ge=0)]
+    """
+    Quantas fontes a resposta cita.
+    """
+    hidden: Annotated[int | None, Field(ge=0)] = None
+    """
+    Quantos itens casaram e quem perguntou não podia ver.
+    """
+    usd: Annotated[float, Field(ge=0.0)]
+    ticket_id: Annotated[
+        str | None,
+        Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId"),
+    ] = None
+    """
+    O pedido em que o dev trabalhava.
+    """
+    ms: Annotated[int | None, Field(ge=0)] = None
 
 
 class Advisor(BaseModel):
@@ -6256,6 +6408,195 @@ class LiveKernelV1(BaseModel):
     """
 
 
+class LiveKnowledgeAskV1(BaseModel):
+    """
+    Um pedido ao serviço do acervo (o M36, ADR-0107), por pergunta e resposta do NATS, sem stream. Dois assuntos: campsverso.<mundo>.live.knowledge.ask, em que só o gateway pede, com os direitos do papel da pessoa; e campsverso.<mundo>.live.knowledge.dev.<avatar>, em que só a mente do dev pede, e o serviço ignora os direitos que vierem: os do dev são fixos. A resposta é a `campsverso.live.knowledge.reply.v1`.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    type: Literal["campsverso.live.knowledge.ask.v1"]
+    worldid: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
+    who: Annotated[str, Field(max_length=80, pattern="^[a-z0-9][a-z0-9._/-]*$")]
+    """
+    Quem pede: o login da pessoa (`ana`) ou o id do dev (`tiago`).
+    """
+    rights: Annotated[list[Token] | None, Field(max_length=20)] = None
+    """
+    O que o papel da pessoa pode, do `config/papeis.yaml`: `ask`, `read`, `read_reserved`, `pending`, `propose`, `approve`, `approve_rule`, `memories`, `reserve`, `discard` e `log`. Vazio: nada.
+    """
+    op: Literal[
+        "state",
+        "items",
+        "item",
+        "search",
+        "original",
+        "propose",
+        "upload",
+        "amend",
+        "approve",
+        "release",
+        "reject",
+        "archive",
+        "restore",
+        "discard",
+        "log",
+        "question",
+        "answer",
+        "questions",
+    ]
+    """
+    O que se pede. `question` abre uma pergunta e volta logo com o id dela; `answer` diz se a resposta já veio.
+    """
+    item_id: Annotated[str | None, Field(max_length=20, pattern="^item-[0-9]{4,}$")] = None
+    question_id: Annotated[
+        str | None, Field(max_length=40, min_length=1, pattern="^[a-z0-9-]+$")
+    ] = None
+    text: Annotated[str | None, Field(max_length=4000)] = None
+    """
+    As palavras da busca, a pergunta, o texto de uma ficha ou o motivo.
+    """
+    title: Annotated[str | None, Field(max_length=200)] = None
+    summary: Annotated[str | None, Field(max_length=1200)] = None
+    kind: Literal["document", "record", "rule"] | None = None
+    project: Annotated[str | None, Field(max_length=64)] = None
+    """
+    O projeto; vazio tira.
+    """
+    valid_until: Annotated[str | None, Field(pattern="^([0-9]{4}-[0-9]{2}-[0-9]{2})?$")] = None
+    """
+    AAAA-MM-DD; vazio tira.
+    """
+    replaces: Annotated[str | None, Field(max_length=20, pattern="^item-[0-9]{4,}$")] = None
+    reserved: bool | None = None
+    restricted: bool | None = None
+    statuses: Annotated[
+        list[Literal["proposed", "held", "approved", "rejected", "archived", "discarding"]] | None,
+        Field(max_length=6),
+    ] = None
+    upload: Annotated[
+        str | None, Field(max_length=64, min_length=1, pattern="^[a-f0-9]{16,64}$")
+    ] = None
+    """
+    O arquivo na pasta de entrada, pelo nome que o gateway lhe deu.
+    """
+    filename: Annotated[str | None, Field(max_length=255, min_length=1)] = None
+    ticket_id: Annotated[
+        str | None,
+        Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId"),
+    ] = None
+    """
+    O pedido em que o dev trabalha: o custo da pergunta conta nele.
+    """
+    limit: Annotated[int | None, Field(ge=1, le=500)] = None
+    before: Annotated[int | None, Field(ge=1)] = None
+
+
+class LiveKnowledgeSection(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    place: Annotated[str, Field(max_length=1000)]
+    text: str
+
+
+class LiveKnowledgeLogEntry(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    entry_id: Annotated[int, Field(ge=1)]
+    at: Annotated[str, Field(max_length=40)]
+    who: Annotated[str, Field(max_length=80, pattern="^[a-z0-9][a-z0-9._/-]*$")]
+    action: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
+    """
+    Nome definido pelo cartucho ou pelo kernel: ação, fase, estágio, necessidade, tipo de entidade, motivo.
+    """
+    item_id: Annotated[str | None, Field(max_length=20)] = None
+    detail: Annotated[str | None, Field(max_length=500)] = None
+
+
+CountsAdditionalProperty = TypeAliasType("CountsAdditionalProperty", Annotated[int, Field(ge=0)])
+
+
+class LiveKnowledgeState(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    organization: Annotated[str | None, Field(max_length=64)] = None
+    counts: dict[str, CountsAdditionalProperty]
+    month: Annotated[str, Field(max_length=7)]
+    spent_usd: Annotated[float, Field(ge=0.0)]
+    cap_usd: Annotated[float, Field(ge=0.0)]
+    model: Annotated[str | None, Field(max_length=80)] = None
+    asked: Annotated[int | None, Field(ge=0)] = None
+    """
+    As perguntas deste mês.
+    """
+    rules: Annotated[int | None, Field(ge=0)] = None
+    rules_chars: Annotated[int | None, Field(ge=0)] = None
+
+
+class LiveKnowledgeReplyV1(BaseModel):
+    """
+    A resposta do serviço do acervo a um pedido (o M36, ADR-0107): só o que a pessoa pode ver, porque o filtro fica na busca. Com `error`, nada mudou, e a frase é para a pessoa.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    type: Literal["campsverso.live.knowledge.reply.v1"]
+    worldid: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
+    ok: bool
+    error: Annotated[str | None, Field(max_length=300)] = None
+    refused: bool | None = None
+    """
+    O papel da pessoa não pode isso.
+    """
+    item: KnowledgeItem | None = None
+    items: Annotated[list[KnowledgeItem] | None, Field(max_length=500)] = None
+    sections: Annotated[list[LiveKnowledgeSection] | None, Field(max_length=5000)] = None
+    truncated: bool | None = None
+    """
+    O texto foi cortado; o resto está no original.
+    """
+    excerpts: Annotated[list[KnowledgeExcerpt] | None, Field(max_length=50)] = None
+    hidden: Annotated[int | None, Field(ge=0)] = None
+    original: Annotated[str | None, Field(max_length=64, pattern="^[a-f0-9]{64}$")] = None
+    """
+    O hash do arquivo original, para o gateway o servir como download.
+    """
+    log: Annotated[list[LiveKnowledgeLogEntry] | None, Field(max_length=500)] = None
+    answer: KnowledgeAnswer | None = None
+    answers: Annotated[list[KnowledgeAnswer] | None, Field(max_length=100)] = None
+    state: Annotated[LiveKnowledgeState | None, Field(title="LiveKnowledgeState")] = None
+
+
+class LiveKnowledgeV1(BaseModel):
+    """
+    O sinal de vida do FOS 9000 (o M36, ADR-0107), como o da central do telefone: o estado da máquina, para a sala, e quantas coisas esperam a revisão, para o selo de quem revisa. Vai a cada pulse_seconds e logo que muda, para campsverso.<mundo>.live.knowledge, que nenhum stream guarda. Nada do acervo vai aqui.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    type: Literal["campsverso.live.knowledge.v1"]
+    worldid: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
+    state: Literal[
+        "ocioso",
+        "recebendo",
+        "consultando",
+        "respondendo",
+        "esperando",
+        "rotina",
+        "lote",
+        "parado",
+    ]
+    waiting: Annotated[int, Field(ge=0)]
+    pulse_seconds: Annotated[float, Field(gt=0.0)]
+    sent_at: AwareDatetime
+
+
 class LiveMemoriesAskV1(BaseModel):
     """
     A pergunta do gateway à mente de um avatar pelas memórias de um dia (o M34, ADR-0105, decisão 7), em campsverso.<mundo>.live.mind.memories.<avatar>: pergunta e resposta do NATS, sem stream. Só o gateway pode perguntar (a permissão do assunto), e a resposta é a `campsverso.live.memories.v1`.
@@ -6513,6 +6854,10 @@ class Person(BaseModel):
     take: bool
     """
     O papel toma um assento ocupado por outra pessoa (o proprietário).
+    """
+    fos: Annotated[list[Token] | None, Field(max_length=20)] = None
+    """
+    O que a pessoa pode no acervo (o M36, ADR-0107), para a tela mostrar só o que ela usa; quem confere é o serviço.
     """
 
 
@@ -6955,6 +7300,22 @@ class ObserverPhone(BaseModel):
     """
 
 
+class ObserverFos(BaseModel):
+    """
+    O último sinal de vida do FOS 9000 (o M36, ADR-0107): o estado da máquina na sala, que todas as visões veem, e quantas coisas esperam a revisão, só para quem revisa. `alive` vira falso depois de 3 sinais perdidos. Ausente num mundo sem o acervo.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    alive: bool
+    state: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
+    """
+    Nome definido pelo cartucho ou pelo kernel: ação, fase, estágio, necessidade, tipo de entidade, motivo.
+    """
+    waiting: Annotated[int | None, Field(ge=0)] = None
+
+
 class ObserverWorkshopComputer(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -7233,6 +7594,10 @@ class ObserverState(BaseModel):
     phone: Annotated[ObserverPhone | None, Field(title="ObserverPhone")] = None
     """
     O último sinal de vida da central do telefone (o M29, ADR-0098, passo 7): se há um telefone pareado e, enquanto vale, o código do "Ligar o telefone". `alive` vira falso depois de 3 sinais perdidos, e o código some com ele. Só a visão do operador o vê; ausente num mundo sem a central.
+    """
+    fos: Annotated[ObserverFos | None, Field(title="ObserverFos")] = None
+    """
+    O último sinal de vida do FOS 9000 (o M36, ADR-0107): o estado da máquina na sala, que todas as visões veem, e quantas coisas esperam a revisão, só para quem revisa. `alive` vira falso depois de 3 sinais perdidos. Ausente num mundo sem o acervo.
     """
     workshop: Annotated[ObserverWorkshop | None, Field(title="ObserverWorkshop")] = None
     """

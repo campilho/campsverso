@@ -7,12 +7,17 @@
 # `ficha`, as `instrucoes` que o modelo recebe e as `memorias`, que guardam o que o usuário
 # respondeu pelo telefone (só o proprietário e o operador). `denied_actions` são as ações que o papel
 # não propõe nem com o avatar na mão: o projeto (abrir, aprovar o plano, arquivar) é do proprietário
-# e do operador (o M35, ADR-0106).
+# e do operador (o M35, ADR-0106). `fos` é o que o papel pode no acervo do FOS 9000 (o M36, ADR-0107):
+# perguntar (`ask`), ler (`read`, e `read_reserved` para o reservado), ver o que espera a revisão
+# (`pending`), carregar e ensinar (`propose`), aprovar (`approve`, e `approve_rule` para uma regra da
+# casa, só do proprietário), receber as memórias dos devs nas respostas (`memories`), reservar,
+# descartar e ler o registro (`log`). O convidado só assiste: perguntar gasta.
 roles:
   owner:
     views: [operator, player]
     take: true
     fichas: [ficha, instrucoes, memorias]
+    fos: [ask, read, read_reserved, pending, propose, approve, approve_rule, memories, reserve, discard, log]
     commands: &tudo
       - campsverso.cmd.clock.pause.v1
       - campsverso.cmd.clock.resume.v1
@@ -27,10 +32,12 @@ roles:
   operator:
     views: [operator, player]
     fichas: [ficha, instrucoes, memorias]
+    fos: [ask, read, read_reserved, pending, propose, approve, memories, log]
     commands: *tudo
   player:
     views: [player]
     fichas: [ficha, instrucoes]
+    fos: [ask, read, propose]
     denied_actions: &projeto [open_project, approve_plan, adjust_project, archive_project]
     commands:
       - campsverso.cmd.action.propose.v1

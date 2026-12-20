@@ -468,6 +468,14 @@ CONTRACT_TYPES: Final[dict[str, ContractType]] = {
             models.FarmCropWitheredV1,
         ),
         ContractType(
+            "campsverso.knowledge.asked.v1",
+            "event",
+            "observer",
+            "knowledge",
+            "contracts://events/knowledge/asked.v1",
+            models.KnowledgeAskedV1,
+        ),
+        ContractType(
             "campsverso.llm.call.completed.v1",
             "event",
             "observer",

@@ -9,10 +9,12 @@ from campsverso_adapters.clocks import FakeWallClock, SystemWallClock
 from campsverso_adapters.codehost_github import GitHubApp, GitHubCodeHost
 from campsverso_adapters.codehost_memory import MemoryCodeHost
 from campsverso_adapters.contract_validation import ContractValidator, Problem
+from campsverso_adapters.documents import ProcessDocumentReader
 from campsverso_adapters.flags_yaml import YamlFlags
 from campsverso_adapters.git_patch import files_after_patch
 from campsverso_adapters.identity_file import FileIdentity, IdentityFileError, ScryptCost
 from campsverso_adapters.ids import SequentialUuid7Ids, Uuid7Ids
+from campsverso_adapters.knowledge_sqlite import SqliteKnowledge
 from campsverso_adapters.memory_sqlite import SqliteMemory, moved_copy
 from campsverso_adapters.model_anthropic import AnthropicModel
 from campsverso_adapters.model_metered import MeteredModel, ModelPrices, cost_usd
@@ -73,12 +75,14 @@ __all__ = [
     "NatsBus",
     "OpenRouterModel",
     "Problem",
+    "ProcessDocumentReader",
     "RecordingMode",
     "RecordingModel",
     "RobotDaySummary",
     "RobotPhoneCheck",
     "ScryptCost",
     "SequentialUuid7Ids",
+    "SqliteKnowledge",
     "SqliteMemory",
     "SqlitePhoneLedger",
     "SqliteWorldStore",

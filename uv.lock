@@ -35,6 +35,7 @@ members = [
     "campsverso-farm-sim",
     "campsverso-gateway",
     "campsverso-kernel",
+    "campsverso-knowledge",
     "campsverso-mind",
     "campsverso-office-campsverso-mind",
     "campsverso-office-campsverso-sim",
@@ -165,6 +166,7 @@ dependencies = [
     { name = "campsverso-farm-sim" },
     { name = "campsverso-gateway" },
     { name = "campsverso-kernel" },
+    { name = "campsverso-knowledge" },
     { name = "campsverso-mind" },
     { name = "campsverso-office-campsverso-mind" },
     { name = "campsverso-office-campsverso-sim" },
@@ -217,6 +219,7 @@ requires-dist = [
     { name = "campsverso-farm-sim", editable = "cartridges/farm/sim" },
     { name = "campsverso-gateway", editable = "services/gateway" },
     { name = "campsverso-kernel", editable = "services/kernel" },
+    { name = "campsverso-knowledge", editable = "services/knowledge" },
     { name = "campsverso-mind", editable = "libs/mind" },
     { name = "campsverso-office-campsverso-mind", editable = "cartridges/office_campsverso/mind" },
     { name = "campsverso-office-campsverso-sim", editable = "cartridges/office_campsverso/sim" },
@@ -261,6 +264,7 @@ dependencies = [
     { name = "httpx2" },
     { name = "jsonschema" },
     { name = "nats-py" },
+    { name = "pypdf" },
     { name = "pyyaml" },
     { name = "referencing" },
     { name = "rfc3339-validator" },
@@ -279,6 +283,7 @@ requires-dist = [
     { name = "httpx2", specifier = ">=2.13" },
     { name = "jsonschema", specifier = ">=4.25" },
     { name = "nats-py", specifier = ">=2.16" },
+    { name = "pypdf", specifier = "==7.3.1" },
     { name = "pyyaml", specifier = ">=6" },
     { name = "referencing", specifier = ">=0.36" },
     { name = "rfc3339-validator", specifier = ">=0.1.4" },
@@ -586,6 +591,23 @@ requires-dist = [
 ]
 
 [[package]]
+name = "campsverso-knowledge"
+version = "0.1.0.dev0"
+source = { editable = "services/knowledge" }
+dependencies = [
+    { name = "campsverso-adapters" },
+    { name = "campsverso-contracts" },
+    { name = "campsverso-ports" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "campsverso-adapters", editable = "libs/adapters" },
+    { name = "campsverso-contracts", editable = "packages/contracts-py" },
+    { name = "campsverso-ports", editable = "libs/ports" },
+]
+
+[[package]]
 name = "campsverso-mind"
 version = "0.1.0.dev0"
 source = { editable = "libs/mind" }
@@ -755,6 +777,7 @@ dependencies = [
     { name = "campsverso-contracts" },
     { name = "campsverso-controller-runner" },
     { name = "campsverso-kernel" },
+    { name = "campsverso-knowledge" },
     { name = "campsverso-mind" },
     { name = "campsverso-perception" },
     { name = "campsverso-phone" },
@@ -772,6 +795,7 @@ requires-dist = [
     { name = "campsverso-contracts", editable = "packages/contracts-py" },
     { name = "campsverso-controller-runner", editable = "services/controller-runner" },
     { name = "campsverso-kernel", editable = "services/kernel" },
+    { name = "campsverso-knowledge", editable = "services/knowledge" },
     { name = "campsverso-mind", editable = "libs/mind" },
     { name = "campsverso-perception", editable = "services/perception" },
     { name = "campsverso-phone", editable = "services/phone" },
@@ -1723,6 +1747,15 @@ wheels = [
 [package.optional-dependencies]
 crypto = [
     { name = "cryptography" },
+]
+
+[[package]]
+name = "pypdf"
+version = "7.3.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/e5/d0/f3a47dbd3f5b0cb678f4b58f0ee38e44eb168b0a9f0e1b462fa946be5a43/pypdf-7.3.1.tar.gz", hash = "sha256:b4ff1c72c540a8491e7bab197e34eb4f21db5d92e4c962a66b1cf4abf336e234", size = 7289174, upload-time = "2026-12-08T10:34:01.965Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0c/27/855f823c6d03844599493065fe6128070150f623bd009eb1cb6c5aa9f7b3/pypdf-7.3.1-py3-none-any.whl", hash = "sha256:2068a8b29c28e498eb1c1fe531c53ef8f9be323252cb42fb9b3d1d3190ea91c3", size = 437077, upload-time = "2026-12-08T10:34:00.251Z" },
 ]
 
 [[package]]

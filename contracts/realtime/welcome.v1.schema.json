@@ -67,6 +67,14 @@
         "take": {
           "type": "boolean",
           "description": "O papel toma um assento ocupado por outra pessoa (o proprietário)."
+        },
+        "fos": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "$ref": "contracts://common/defs.v1#/$defs/token"
+          },
+          "description": "O que a pessoa pode no acervo (o M36, ADR-0107), para a tela mostrar só o que ela usa; quem confere é o serviço."
         }
       }
     },
@@ -832,6 +840,28 @@
               "type": "string",
               "format": "date-time",
               "description": "Até quando o código vale."
+            }
+          }
+        },
+        "fos": {
+          "type": "object",
+          "title": "ObserverFos",
+          "additionalProperties": false,
+          "description": "O último sinal de vida do FOS 9000 (o M36, ADR-0107): o estado da máquina na sala, que todas as visões veem, e quantas coisas esperam a revisão, só para quem revisa. `alive` vira falso depois de 3 sinais perdidos. Ausente num mundo sem o acervo.",
+          "required": [
+            "alive",
+            "state"
+          ],
+          "properties": {
+            "alive": {
+              "type": "boolean"
+            },
+            "state": {
+              "$ref": "contracts://common/defs.v1#/$defs/token"
+            },
+            "waiting": {
+              "type": "integer",
+              "minimum": 0
             }
           }
         },

@@ -1,0 +1,12 @@
+{
+  "type": "campsverso.live.knowledge.ask.v1",
+  "worldid": "office-campsverso-05",
+  "who": "ana",
+  "rights": [
+    "ask",
+    "read"
+  ],
+  "op": "search",
+  "text": "prazo do contrato",
+  "limit": 8
+}

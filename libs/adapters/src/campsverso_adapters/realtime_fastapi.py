@@ -8,6 +8,7 @@
   pasta `locale/` ao lado da `art/` de cada camada; a tela os junta na ordem do índice da arte.
 - `/content/entregas/<mundo>/<pedido>/<carimbo>.patch` e `.json`: o patch que o dev entregou da
   oficina e o resumo dele (ADR-0080), para o gerente ver antes de aceitar. Só leitura, e só esses.
+- `/acervo`: os pedidos da janela do FOS 9000 (o M36; `realtime_knowledge.py`).
 - `/`: a UI compilada, quando há uma pasta para ela (fora do modo de desenvolvimento).
 - `/entrar` e `/sair`: a entrada com o login e a senha, e a saída (o M33, ADR-0104).
 
@@ -48,6 +49,7 @@ from fastapi.staticfiles import StaticFiles
 from campsverso_adapters.access import COOKIE, Access
 from campsverso_adapters.fichas import FOLDER as FICHAS
 from campsverso_adapters.fichas import locale_of_fichas, read_fichas
+from campsverso_adapters.realtime_knowledge import KnowledgeRoutes, add_knowledge_routes
 from campsverso_ports import (
     ConnectionClosedError,
     ConnectionHandler,
@@ -264,9 +266,11 @@ class FastApiRealtime:
         telemetry: Telemetry | None = None,
         lan: Lan | None = None,
         fichas: FichaRoutes | None = None,
+        knowledge: KnowledgeRoutes | None = None,
     ) -> None:
         self.host, self.port = host, port
         self._fichas = fichas  # as rotas da ficha (o M34); sem elas, nenhuma
+        self._knowledge = knowledge  # as do acervo (o M36)
         self._access = access or Access.open()  # sem login: toda tela é o proprietário local
         if lan is not None and not self._access.required:
             raise ValueError("a rede de casa só com o login (o M33, ADR-0104)")
@@ -430,6 +434,16 @@ class FastApiRealtime:
             if found is None:
                 raise HTTPException(status_code=503, detail=f"a mente de {avatar_id} não respondeu")
             return found
+
+        def _ours(request: Request) -> bool:
+            """A mesma regra do `/ws`: a página desta máquina e, com o login, a deste endereço."""
+            origin = request.headers.get("origin")
+            here = not access.required or same_site(origin, request.headers.get("host"))
+            return here and local_origin(origin, self._origins)
+
+        add_knowledge_routes(
+            app, self._knowledge, lambda request: access.who(request.cookies.get(COOKIE)), _ours
+        )
 
         @app.get("/arena/runs")
         async def runs() -> list[dict[str, Any]]:  # pyright: ignore[reportUnusedFunction]

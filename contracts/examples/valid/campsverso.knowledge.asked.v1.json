@@ -1,0 +1,26 @@
+{
+  "specversion": "1.0",
+  "id": "01a12d2b-6c90-7a01-8b16-1a2b3c4d5f36",
+  "source": "/knowledge/office-campsverso-05",
+  "type": "campsverso.knowledge.asked.v1",
+  "time": "2026-12-07T13:20:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts://events/knowledge/asked.v1",
+  "worldid": "office-campsverso-05",
+  "cartridge": "office_campsverso",
+  "tick": 19200,
+  "simtime": "2026-12-07T10:20:00-03:00",
+  "seq": 4012,
+  "provenance": "simulated",
+  "visibility": "observer",
+  "data": {
+    "who": "tiago",
+    "by": "dev",
+    "outcome": "answered",
+    "sources": 2,
+    "hidden": 0,
+    "usd": 0.041,
+    "ticket_id": "pedido-003",
+    "ms": 8200
+  }
+}

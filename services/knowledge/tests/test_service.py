@@ -1,0 +1,146 @@
+"""O serviço do FOS 9000 no barramento (o M36, ADR-0107): quem responde a quem, com quais direitos,
+e o sinal de vida da máquina da sala."""
+
+import asyncio
+import contextlib
+from collections.abc import AsyncIterator, Mapping
+from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from campsverso_adapters import (
+    DiskBlobStore,
+    FakeWallClock,
+    InMemoryBus,
+    MemoryTelemetry,
+    ProcessDocumentReader,
+    SqliteKnowledge,
+)
+from campsverso_knowledge.intake import Intake
+from campsverso_knowledge.library import Library
+from campsverso_knowledge.main import (
+    _parse,  # pyright: ignore[reportPrivateUsage]
+    commit_of,
+    run,
+    validators,
+)
+from campsverso_knowledge.service import ASK, KnowledgeService
+from campsverso_ports import BusUnavailableError
+
+W = "office-campsverso-demo"
+OWNER = ["ask", "read", "read_reserved", "pending", "propose", "approve", "approve_rule", "log"]
+
+
+class Office:
+    def __init__(self, folder: Path) -> None:
+        self.bus, self.clock = InMemoryBus(), FakeWallClock()
+        self.telemetry = MemoryTelemetry()
+        self.library = Library(
+            SqliteKnowledge(":memory:"),
+            self.clock,
+            ZoneInfo("America/Sao_Paulo"),
+            organization="exemplo",
+            cap_usd=10.0,
+        )
+        blobs = DiskBlobStore(folder)
+        self.inbox = folder / "entrada"
+        self.inbox.mkdir()
+        intake = Intake(self.library, self.inbox, blobs, ProcessDocumentReader())
+        self.service = KnowledgeService(
+            W, self.bus, self.library, intake, blobs, self.clock, self.telemetry, validators()
+        )
+
+    async def ask(self, where: str, who: str, op: str, **more: Any) -> Mapping[str, Any]:
+        message = {"type": ASK, "worldid": W, "who": who, "op": op, **more}
+        return await self.bus.ask(f"campsverso.{W}.live.knowledge.{where}", message, 5)
+
+
+@pytest.fixture
+async def office(tmp_path: Path) -> AsyncIterator[Office]:
+    office = Office(tmp_path)
+    await office.service.start()
+    yield office
+    await office.service.stop()
+
+
+async def test_a_pessoa_pede_com_os_direitos_do_papel(office: Office) -> None:
+    given = {"title": "Feira", "text": "A feira abre às 8."}
+    reply = await office.ask("ask", "ana", "propose", rights=["propose", "read"], **given)
+    item = reply["item"]["item_id"]
+    assert (await office.ask("ask", "ana", "approve", rights=["read"], item_id=item))["refused"]
+    assert (await office.ask("ask", "ana", "items"))["refused"]  # sem direitos, nada
+    assert (await office.ask("ask", "rosa", "approve", rights=OWNER, item_id=item))["ok"]
+
+
+async def test_os_direitos_de_um_dev_sao_fixos_e_o_nome_vem_do_assunto(office: Office) -> None:
+    given = {"title": "Ideia", "text": "Um robô que conta o estoque."}
+    reply = await office.ask("dev.kenji", "camps", "propose", rights=OWNER, **given)
+    assert (reply["item"]["origin"]["by"], reply["item"]["status"]) == ("kenji", "proposed")
+    item = reply["item"]["item_id"]
+    for op in ("approve", "log", "items", "upload"):
+        assert (await office.ask("dev.kenji", "kenji", op, rights=OWNER, item_id=item))["refused"]
+    await office.ask("ask", "rosa", "approve", rights=OWNER, item_id=item)
+    assert (await office.ask("dev.livia", "livia", "search", text="estoque"))["excerpts"]
+
+
+async def test_um_pedido_torto_nao_derruba_o_servico(office: Office) -> None:
+    reply = await office.ask("ask", "ana", "apagar_tudo", rights=OWNER)
+    assert reply == {
+        "type": "campsverso.live.knowledge.reply.v1",
+        "worldid": W,
+        "ok": False,
+        "error": "não entendi o pedido",
+    }
+
+
+async def test_o_sinal_de_vida_diz_o_que_espera(office: Office) -> None:
+    assert (office.service.pulse()["state"], office.service.pulse()["waiting"]) == ("ocioso", 0)
+    assert validators()(office.service.pulse())
+    (office.inbox / ("cd" * 16)).write_bytes(b"O mel chega cedo.")
+    more = {"upload": "cd" * 16, "filename": "mel.txt", "rights": ["propose"]}
+    assert (await office.ask("upload", "ana", "upload", **more))["ok"]
+    assert (office.service.pulse()["state"], office.service.pulse()["waiting"]) == ("esperando", 1)
+    office.service.working(True)
+    assert office.service.pulse()["state"] == "recebendo"
+    stop = asyncio.Event()
+    beating = asyncio.create_task(office.service.beat(stop))
+    async with asyncio.timeout(5):
+        while len(office.bus.announced) < 1:
+            await asyncio.sleep(0.01)
+        office.service.working(False)  # a mudança adianta o próximo
+        while len(office.bus.announced) < 2:
+            await asyncio.sleep(0.01)
+    stop.set()
+    office.service.changed()
+    await asyncio.wait_for(beating, 5)
+    assert [m["state"] for _, m in office.bus.announced][:2] == ["recebendo", "esperando"]
+
+
+async def test_parado_ninguem_responde(office: Office) -> None:
+    await office.service.stop()
+    with contextlib.suppress(BusUnavailableError):
+        await office.ask("ask", "ana", "state", rights=OWNER)
+        raise AssertionError("alguém respondeu")
+
+
+@pytest.mark.parametrize("world", ["farm-camps-01", "office-campsverso-demo"])
+async def test_sem_a_organizacao_ou_sem_a_senha_o_processo_so_espera(
+    world: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("NATS_KNOWLEDGE_PASSWORD", raising=False)
+    args = _parse(["--world", f"config/worlds/{world}.yaml", "--organization-dir", str(tmp_path)])
+    task = asyncio.create_task(run(args))
+    await asyncio.sleep(0.2)
+    assert not task.done()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_o_commit_da_versao_no_ar() -> None:
+    assert commit_of({"CAMPSVERSO_COMMIT": "a" * 40}) == "a" * 40
+    assert commit_of({"CAMPSVERSO_COMMIT": "main; rm"}) is None
+    assert commit_of({}) is None

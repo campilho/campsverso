@@ -754,7 +754,12 @@ def _version(build: Build) -> str:
 
 
 # Os nomes dos serviços da borda nos avisos e nos alarmes (ADR-0100).
-SERVICE_LABELS = {"phone": "a central do telefone", "codehost": "o publicador", "mind": "a mente"}
+SERVICE_LABELS = {
+    "phone": "a central do telefone",
+    "codehost": "o publicador",
+    "knowledge": "o FOS 9000",
+    "mind": "a mente",
+}
 
 
 def service_label(name: str) -> str:

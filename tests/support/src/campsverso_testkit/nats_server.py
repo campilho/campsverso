@@ -29,6 +29,7 @@ ROLES = (
     "helpers",
     "codehost",
     "phone",
+    "knowledge",
 )
 
 

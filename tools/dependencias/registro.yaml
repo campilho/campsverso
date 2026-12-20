@@ -50,6 +50,7 @@ componentes:
   - {nome: fastapi, ecossistema: pypi, classe: B, papel: "o gateway (a tela) e a porta das mãos", fixado_em: [libs/adapters/pyproject.toml, uv.lock], consulta: {pypi: fastapi}}
   - {nome: uvicorn, ecossistema: pypi, classe: B, papel: "o servidor do gateway", fixado_em: [libs/adapters/pyproject.toml, uv.lock], consulta: {pypi: uvicorn}}
   - {nome: cryptography, ecossistema: pypi, classe: B, papel: "o certificado da rede de casa: a autoridade com as restrições de nome e o do gateway (o M33, ADR-0104)", fixado_em: [libs/adapters/pyproject.toml, uv.lock], consulta: {pypi: cryptography}}
+  - {nome: pypdf, ecossistema: pypi, classe: B, papel: "a leitura dos PDFs do acervo, num processo à parte (o M36, ADR-0107)", fixado_em: [libs/adapters/pyproject.toml, uv.lock], consulta: {pypi: pypdf}}
   - {nome: websockets, ecossistema: pypi, classe: B, papel: "o WebSocket do gateway", fixado_em: [libs/adapters/pyproject.toml, uv.lock], consulta: {pypi: websockets}}
   - {nome: nats-py, ecossistema: pypi, classe: B, papel: "o cliente do barramento", fixado_em: [libs/adapters/pyproject.toml, uv.lock], consulta: {pypi: nats-py}}
   - {nome: pydantic, ecossistema: pypi, classe: B, papel: "os modelos gerados dos contratos e as configurações", fixado_em: [packages/contracts-py/pyproject.toml, uv.lock], consulta: {pypi: pydantic}}

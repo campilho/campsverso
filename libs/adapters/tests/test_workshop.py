@@ -296,6 +296,7 @@ def test_a_primeira_classe_nao_passa_com_alcada_nenhuma(patch: str) -> None:
     [
         "services/supervisor/src/campsverso_supervisor/main.py",
         "services/phone/src/campsverso_phone/main.py",
+        "services/knowledge/src/campsverso_knowledge/library.py",
         "services/gateway/src/campsverso_gateway/app.py",
         "libs/adapters/src/campsverso_adapters/hands_gate.py",
         "libs/adapters/src/campsverso_adapters/hands_customs.py",

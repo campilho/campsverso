@@ -1,0 +1,8 @@
+{
+  "type": "campsverso.live.knowledge.v1",
+  "worldid": "office-campsverso-05",
+  "state": "esperando",
+  "waiting": 3,
+  "pulse_seconds": 5,
+  "sent_at": "2026-12-19T15:00:00Z"
+}

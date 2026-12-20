@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://live/knowledge.ask.v1",
+  "title": "LiveKnowledgeAskV1",
+  "description": "Um pedido ao serviço do acervo (o M36, ADR-0107), por pergunta e resposta do NATS, sem stream. Dois assuntos: campsverso.<mundo>.live.knowledge.ask, em que só o gateway pede, com os direitos do papel da pessoa; e campsverso.<mundo>.live.knowledge.dev.<avatar>, em que só a mente do dev pede, e o serviço ignora os direitos que vierem: os do dev são fixos. A resposta é a `campsverso.live.knowledge.reply.v1`.",
+  "x-message": "campsverso.live.knowledge.ask.v1",
+  "x-producer": [
+    "gateway",
+    "controller"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "worldid",
+    "who",
+    "op"
+  ],
+  "properties": {
+    "type": {
+      "const": "campsverso.live.knowledge.ask.v1"
+    },
+    "worldid": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "who": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._/-]*$",
+      "maxLength": 80,
+      "description": "Quem pede: o login da pessoa (`ana`) ou o id do dev (`tiago`)."
+    },
+    "rights": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "$ref": "contracts://common/defs.v1#/$defs/token"
+      },
+      "description": "O que o papel da pessoa pode, do `config/papeis.yaml`: `ask`, `read`, `read_reserved`, `pending`, `propose`, `approve`, `approve_rule`, `memories`, `reserve`, `discard` e `log`. Vazio: nada."
+    },
+    "op": {
+      "type": "string",
+      "enum": [
+        "state",
+        "items",
+        "item",
+        "search",
+        "original",
+        "propose",
+        "upload",
+        "amend",
+        "approve",
+        "release",
+        "reject",
+        "archive",
+        "restore",
+        "discard",
+        "log",
+        "question",
+        "answer",
+        "questions"
+      ],
+      "description": "O que se pede. `question` abre uma pergunta e volta logo com o id dela; `answer` diz se a resposta já veio."
+    },
+    "item_id": {
+      "type": "string",
+      "pattern": "^item-[0-9]{4,}$",
+      "maxLength": 20
+    },
+    "question_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "text": {
+      "type": "string",
+      "maxLength": 4000,
+      "description": "As palavras da busca, a pergunta, o texto de uma ficha ou o motivo."
+    },
+    "title": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "summary": {
+      "type": "string",
+      "maxLength": 1200
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "document",
+        "record",
+        "rule"
+      ]
+    },
+    "project": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "O projeto; vazio tira."
+    },
+    "valid_until": {
+      "type": "string",
+      "pattern": "^([0-9]{4}-[0-9]{2}-[0-9]{2})?$",
+      "description": "AAAA-MM-DD; vazio tira."
+    },
+    "replaces": {
+      "type": "string",
+      "pattern": "^item-[0-9]{4,}$",
+      "maxLength": 20
+    },
+    "reserved": {
+      "type": "boolean"
+    },
+    "restricted": {
+      "type": "boolean"
+    },
+    "statuses": {
+      "type": "array",
+      "maxItems": 6,
+      "items": {
+        "type": "string",
+        "enum": [
+          "proposed",
+          "held",
+          "approved",
+          "rejected",
+          "archived",
+          "discarding"
+        ]
+      }
+    },
+    "upload": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-f0-9]{16,64}$",
+      "description": "O arquivo na pasta de entrada, pelo nome que o gateway lhe deu."
+    },
+    "filename": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "ticket_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O pedido em que o dev trabalha: o custo da pergunta conta nele."
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 500
+    },
+    "before": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

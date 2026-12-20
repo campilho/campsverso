@@ -76,7 +76,10 @@ def services(params: Mapping[str, Any]) -> list[dict[str, Any]]:
         *(("--login",) if params.get("login") else ()),
         *(("--rede",) if params.get("lan") else ()),
     )
-    add("gateway", "campsverso_gateway.main", "--port", str(params["gateway_port"]), *door)
+    # O acervo da organização (o M36, ADR-0107): o gateway deixa ali o arquivo que chega.
+    organization = _text(params, "organization_dir")
+    fos = () if organization is None else ("--organization-dir", organization)
+    add("gateway", "campsverso_gateway.main", "--port", str(params["gateway_port"]), *door, *fos)
     if params.get("budget", True):
         add("budget", "campsverso_budget.main")
     if params.get("codehost", True):
@@ -88,6 +91,10 @@ def services(params: Mapping[str, Any]) -> list[dict[str, Any]]:
         extra = () if journal is None else ("--supervisor-journal", journal)
         archive = ("--archive-dir", str(params["archive_dir"]))  # o resumo do dia lê o arquivo
         add("phone", "campsverso_phone.main", *extra, *archive, edge=True)
+    if organization is not None:  # o FOS 9000 (o M36, ADR-0107); sem a organização, só espera
+        # Sem a pasta dos dados: o acervo não é do mundo.
+        here = ("--world", str(params["world"]))
+        add("knowledge", "campsverso_knowledge.main", *here, *fos, with_world=False, edge=True)
     # As mentes dos devs (ADR-0093): uma por processo.
     minds = names(params.get("minds"))
     for name in minds:

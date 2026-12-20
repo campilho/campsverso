@@ -121,6 +121,16 @@ class ComputerSettings:
 
 
 @dataclass(frozen=True, slots=True)
+class KnowledgeSettings:
+    """O acervo da organização (o M36, ADR-0107): a pasta das organizações, o teto por mês do FOS e
+    o modelo que responde."""
+
+    dir: Path = Path("data/organizacao")
+    usd_per_month: float = 10.0
+    model: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class EnvSettings:
     data_dir: Path
     archive_dir: Path
@@ -138,6 +148,7 @@ class EnvSettings:
     flex_routes: Mapping[str, str] = field(default_factory=dict[str, str])
     workshop: WorkshopSettings | None = None  # a oficina (ADR-0080); None: data/oficina, sem lista
     computer: ComputerSettings | None = None  # os computadores dos devs (ADR-0096); None: nenhum
+    knowledge: KnowledgeSettings = field(default_factory=KnowledgeSettings)  # o acervo (ADR-0107)
 
 
 type ClockMode = Literal["continuous", "max"]
@@ -275,6 +286,8 @@ class WorldSettings:
     # O computador do dev (ADR-0096): a oficina e as mãos moram num contêiner de cada dev, e não no
     # Mac. Pede a seção `computador` do ambiente.
     computer: bool = False
+    # A organização dona do acervo (o M36, ADR-0107): o nome da pasta dela. None: sem o FOS 9000.
+    organization: str | None = None
     # As fichas das pessoas do cenário (o M34, ADR-0105), conferidas pelo schema: o nome de cada
     # dev, a mente e as mãos padrão. Um cartucho sem a pasta `fichas/` não tem nenhuma.
     fichas: Mapping[str, DataFichaV1] = field(default_factory=dict[str, DataFichaV1])
@@ -286,6 +299,19 @@ def _read(path: Path) -> Mapping[str, Any]:
 
 ROLE_VIEWS = ("operator", "player")
 FICHA_PARTS = ("ficha", "instrucoes", "memorias")  # o M34 (ADR-0105, decisão 8)
+FOS_RIGHTS = (  # o acervo (o M36, ADR-0107)
+    "ask",
+    "read",
+    "read_reserved",
+    "pending",
+    "propose",
+    "approve",
+    "approve_rule",
+    "memories",
+    "reserve",
+    "discard",
+    "log",
+)
 COMMAND_TYPE = re.compile(r"^campsverso\.cmd\.[a-z0-9_]+(\.[a-z0-9_]+)+\.v[0-9]+$")
 ACTION_NAME = re.compile(r"^[a-z][a-z0-9_]*$")  # o nome de uma ação (um token)
 
@@ -311,6 +337,9 @@ def load_roles(path: Path) -> dict[Role, Permissions]:
         denied = frozenset(str(a) for a in cast(list[Any], spec.get("denied_actions") or []))
         if any(not ACTION_NAME.match(a) for a in denied):
             raise ValueError(f"{path}: {role}.denied_actions tem um nome de ação errado")
+        fos = frozenset(str(x) for x in cast(list[Any], spec.get("fos") or []))
+        if not fos <= set(FOS_RIGHTS):
+            raise ValueError(f"{path}: {role}.fos é uma lista de {', '.join(FOS_RIGHTS)}")
         roles[role] = Permissions(
             views=views,
             commands=commands,
@@ -318,6 +347,7 @@ def load_roles(path: Path) -> dict[Role, Permissions]:
             guest=_flag(spec.get("guest", False), f"{role}.guest"),
             fichas=parts,
             denied_actions=denied,
+            fos=fos,
         )
     return roles
 
@@ -404,9 +434,15 @@ def load_env(path: Path, root: Path | None = None) -> EnvSettings:
             docker=tuple(str(x) for x in cast(list[Any], box.get("docker") or ["docker"])),
         )
     )
+    fos = cast(Mapping[str, Any], doc.get("knowledge") or {})
     return EnvSettings(
         workshop=workshop,
         computer=computer,
+        knowledge=KnowledgeSettings(
+            dir=base / str(fos.get("dir") or "data/organizacao"),
+            usd_per_month=float(fos.get("usd_per_month", 10.0)),
+            model=None if fos.get("model") is None else str(fos["model"]),
+        ),
         data_dir=base / str(doc["data_dir"]),
         archive_dir=base / str(archive["dir"]),
         validate_events=bool(doc.get("validate_events", True)),
@@ -586,8 +622,12 @@ def load_world(path: Path, root: Path | None = None) -> WorldSettings:
     avatar = str(doc.get("avatar") or doc.get("player") or "camps")
     fichas = read_fichas(fichas_dir(root or Path.cwd(), str(doc["cartridge"])))
     names = dev_names(fichas)  # o nome de cada dev, da ficha; o mundo pode pôr outro por cima
+    organization = doc.get("organization")
+    if organization is not None and not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", str(organization)):
+        raise ValueError(f"organization inválida: {organization!r} (letras minúsculas e hífens)")
     return WorldSettings(
         fichas=fichas,
+        organization=None if organization is None else str(organization),
         anchor=anchor,
         workshop=bool(doc.get("workshop", False)),
         computer=bool(doc.get("computador", False)),

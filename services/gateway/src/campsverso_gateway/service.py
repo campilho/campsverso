@@ -105,22 +105,30 @@ _ALL = frozenset((*CLOCK_COMMANDS, *PLAY_COMMANDS, BUDGET_SET, PHONE_PAIR))
 _EVERYTHING = frozenset({"ficha", "instrucoes", "memorias"})  # as partes da ficha (o M34)
 # As ações do projeto (o M35, ADR-0106): só o proprietário e o operador.
 PROJECT_ACTIONS = frozenset({"open_project", "approve_plan", "adjust_project", "archive_project"})
+# O acervo (o M36, ADR-0107): o operador aprova o comum; uma regra da casa, só o proprietário.
+_FOS_PLAYER = frozenset({"ask", "read", "propose"})
+_FOS_OPERATOR = _FOS_PLAYER | {"read_reserved", "pending", "approve", "memories", "log"}
+_FOS_OWNER = _FOS_OPERATOR | {"approve_rule", "reserve", "discard"}
 DEFAULT_ROLES: Mapping[Role, Permissions] = {
     "owner": Permissions(
-        views=("operator", "player"), commands=_ALL, take=True, fichas=_EVERYTHING
+        views=("operator", "player"), commands=_ALL, take=True, fichas=_EVERYTHING, fos=_FOS_OWNER
     ),
-    "operator": Permissions(views=("operator", "player"), commands=_ALL, fichas=_EVERYTHING),
+    "operator": Permissions(
+        views=("operator", "player"), commands=_ALL, fichas=_EVERYTHING, fos=_FOS_OPERATOR
+    ),
     "player": Permissions(
         views=("player",),
         commands=frozenset(PLAY_COMMANDS),
         fichas=frozenset({"ficha", "instrucoes"}),
         denied_actions=PROJECT_ACTIONS,
+        fos=_FOS_PLAYER,
     ),
     "guest": Permissions(
         views=("player",), commands=frozenset(), guest=True, denied_actions=PROJECT_ACTIONS
     ),
 }
 GUEST = "guest"  # a chave do estado do convidado, ao lado das duas visões
+REVIEWER = "reviewer"  # a do jogador que revisa o acervo: a mesma, com o selo do FOS (ADR-0107)
 VISIBLE: Mapping[View, frozenset[str]] = {
     "player": frozenset({"world", "agent"}),
     "operator": frozenset({"world", "agent", "internal", "observer"}),
@@ -137,6 +145,7 @@ QUEUE_LIMIT = 2000  # mensagens esperando uma UI lenta; acima disso, a conexão 
 PULSE = "campsverso.live.kernel.v1"
 GUARD_PULSE = "campsverso.live.budget.v1"
 LINE_PULSE = "campsverso.live.phone.v1"
+FOS_PULSE = "campsverso.live.knowledge.v1"
 COMMAND_REJECTED = "campsverso.world.command.rejected.v1"
 WORKSHOP = "campsverso.workshop."  # os fatos da oficina, que o jogador também vê (ADR-0089)
 # O recado do telefone (ADR-0098): `observer`, para nenhuma mente o ler, e na tela do gerente.
@@ -155,6 +164,10 @@ INSTRUCTIONS = "campsverso.cognition.instructions.published.v1"
 MEMORIES_ASK = "campsverso.live.memories.ask.v1"
 MEMORIES = "campsverso.live.memories.v1"
 MEMORIES_SECONDS = 3.0
+KNOWLEDGE_ASK = "campsverso.live.knowledge.ask.v1"
+KNOWLEDGE_REPLY = "campsverso.live.knowledge.reply.v1"
+KNOWLEDGE_SECONDS = 10.0
+UPLOAD_SECONDS = 80.0  # a leitura tem 60 s; a permissão de responder, 90 s
 PULSES_TO_SILENCE = 3  # pulsos perdidos até o kernel ficar "sem sinal" (ADR-0051)
 # Uma sessão na oficina conta como em andamento até 5 minutos simulados depois do último passo que
 # não foi a entrega: a troca de versão espera o dev terminar (ADR-0083).
@@ -172,6 +185,7 @@ class _Client:
     view: View  # a que o papel permite, e não a que o endereço pediu (o M33)
     commands: tuple[str, ...]  # os da visão que o papel também tem
     guest: bool = False  # só assiste
+    reviews: bool = False  # aprova no acervo: vê o selo do FOS 9000 (o M36)
     queue: asyncio.Queue[Message] = field(
         default_factory=lambda: asyncio.Queue[Message](QUEUE_LIMIT)
     )
@@ -183,7 +197,9 @@ class _Client:
 
     @property
     def state_key(self) -> str:
-        return GUEST if self.guest else self.view
+        if self.guest:
+            return GUEST
+        return REVIEWER if self.reviews and self.view == "player" else self.view
 
     def sees(self, envelope: Envelope) -> bool:
         """O que a visão vê, mais a recusa dos próprios comandos: quem joga precisa saber por que
@@ -268,6 +284,8 @@ class GatewayService:
         self._guard: dict[str, Any] | None = None  # o último sinal da guarda e quando chegou
         self._line_live: Subscription | None = None
         self._line: dict[str, Any] | None = None  # o último sinal da central do telefone
+        self._fos_live: Subscription | None = None
+        self._fos: dict[str, Any] | None = None  # o último sinal do FOS 9000 (o M36)
         self._pulse: dict[str, Any] | None = None  # o último pulso e quando chegou
         self._states = self._views()  # como ficou no último flush, por visão
         self._flusher: asyncio.Task[None] | None = None
@@ -378,6 +396,7 @@ class GatewayService:
         self._live = await self._bus.subscribe(f"campsverso.{w}.live.kernel", self._on_pulse)
         self._guard_live = await self._bus.subscribe(f"campsverso.{w}.live.budget", self._on_guard)
         self._line_live = await self._bus.subscribe(f"campsverso.{w}.live.phone", self._on_line)
+        self._fos_live = await self._bus.subscribe(f"campsverso.{w}.live.knowledge", self._on_fos)
         self._flusher = asyncio.create_task(self._flush_loop())
         self._schedule_release()  # a tela que fechou antes de o gateway subir (a troca de versão)
 
@@ -391,10 +410,10 @@ class GatewayService:
         for consumer in self._consumers:
             await consumer.unsubscribe()
         self._consumers.clear()
-        for live in (self._live, self._guard_live, self._line_live):
+        for live in (self._live, self._guard_live, self._line_live, self._fos_live):
             if live is not None:
                 await live.unsubscribe()
-        self._live = self._guard_live = self._line_live = None
+        self._live = self._guard_live = self._line_live = self._fos_live = None
 
     async def caught_up(self) -> None:
         """Todos os streams entregues até agora já estão na projeção (para testes e para subir)."""
@@ -484,6 +503,47 @@ class GatewayService:
         if alive and not state["paired"] and message.get("code") and message.get("expires_at"):
             state["code"], state["expires_at"] = message["code"], message["expires_at"]
         return state
+
+    async def _on_fos(self, _: str, message: Envelope) -> None:
+        """O sinal de vida do FOS 9000 (o M36, ADR-0107): como o da guarda, só na memória."""
+        if message.get("type") != FOS_PULSE or not isinstance(message.get("waiting"), int):
+            return
+        self._fos = {"message": dict(message), "at": self._clock.monotonic()}
+
+    def _fos_state(self) -> dict[str, Any] | None:
+        """A máquina da sala; sem sinal, ela fica parada."""
+        if self._fos is None:
+            return None
+        message = cast(Mapping[str, Any], self._fos["message"])
+        every = float(message.get("pulse_seconds") or 5.0)
+        alive = self._clock.monotonic() - self._fos["at"] <= PULSES_TO_SILENCE * every
+        return {
+            "alive": alive,
+            "state": str(message["state"]) if alive else "parado",
+            "waiting": int(message["waiting"]),
+        }
+
+    async def knowledge(
+        self, person: Person, body: Mapping[str, Any], *, upload: bool = False
+    ) -> Mapping[str, Any] | None:
+        """Um pedido da pessoa ao acervo (o M36, ADR-0107), com os direitos do papel dela: quem
+        confere é o serviço. Ler um arquivo demora mais, num assunto à parte. None quando o serviço
+        não responde."""
+        ask = {
+            **body,
+            "type": KNOWLEDGE_ASK,
+            "worldid": self._worldid,
+            "who": person.login,
+            "rights": sorted(self._roles[person.role].fos),
+        }
+        where, seconds = ("upload", UPLOAD_SECONDS) if upload else ("ask", KNOWLEDGE_SECONDS)
+        try:
+            reply = await self._bus.ask(
+                f"campsverso.{self._worldid}.live.knowledge.{where}", ask, seconds
+            )
+        except BusUnavailableError:
+            return None
+        return reply if reply.get("type") == KNOWLEDGE_REPLY else None
 
     def health(self) -> dict[str, Any]:
         """O que o `/health` diz ao supervisor do escritório vivo (ADR-0083): o tick, o pulso do
@@ -650,12 +710,14 @@ class GatewayService:
 
     def _views(self) -> dict[str, dict[str, Any]]:
         pulse = self._pulse_state()
-        player = player_state(self.projection, self._avatar, pulse)
+        fos = self._fos_state()
+        player = player_state(self.projection, self._avatar, pulse, fos)
         return {
             "operator": observer_state(
-                self.projection, pulse, self._guard_state(), self._line_state()
+                self.projection, pulse, self._guard_state(), self._line_state(), fos
             ),
             "player": player,
+            REVIEWER: player if fos is None else {**player, "fos": fos},
             GUEST: guest_state(player),
         }
 
@@ -692,6 +754,7 @@ class GatewayService:
                 "name": person.name,
                 "role": person.role,
                 "take": self._roles[person.role].take,
+                "fos": sorted(self._roles[person.role].fos),
             },
             **({} if self._names is None else {"people": dict(self._names())}),
             **({} if self._build is None else {"build": self._build}),
@@ -734,7 +797,14 @@ class GatewayService:
             View, connection.view if connection.view in policy.views else policy.views[0]
         )
         commands = tuple(c for c in self._commands[view] if c in policy.commands)
-        return _Client(connection, self._avatar, view, commands, guest=policy.guest)
+        return _Client(
+            connection,
+            self._avatar,
+            view,
+            commands,
+            guest=policy.guest,
+            reviews="approve" in policy.fos,
+        )
 
     def _holder(self) -> str | None:
         """O controlador humano que tem o avatar do jogador agora, ou None."""

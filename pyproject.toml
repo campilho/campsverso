@@ -22,6 +22,7 @@ dependencies = [
   "campsverso-codehost",
   "campsverso-supervisor",
   "campsverso-phone",
+  "campsverso-knowledge",
   "campsverso-farm-sim",
   "campsverso-farm-script",
   "campsverso-farm-camps-sim",
@@ -108,6 +109,7 @@ campsverso-budget = { workspace = true }
 campsverso-codehost = { workspace = true }
 campsverso-supervisor = { workspace = true }
 campsverso-phone = { workspace = true }
+campsverso-knowledge = { workspace = true }
 campsverso-farm-sim = { workspace = true }
 campsverso-farm-script = { workspace = true }
 campsverso-farm-camps-sim = { workspace = true }
@@ -206,6 +208,7 @@ root_packages = [
   "campsverso_codehost",
   "campsverso_supervisor",
   "campsverso_phone",
+  "campsverso_knowledge",
   "campsverso_farm_sim",
   "campsverso_farm_script",
   "campsverso_office_script",
@@ -241,6 +244,7 @@ forbidden_modules = [
   "campsverso_codehost",
   "campsverso_supervisor",
   "campsverso_phone",
+  "campsverso_knowledge",
   "campsverso_farm_sim",
   "campsverso_farm_script",
   "campsverso_office_script",
@@ -281,6 +285,7 @@ forbidden_modules = [
   "campsverso_codehost",
   "campsverso_supervisor",
   "campsverso_phone",
+  "campsverso_knowledge",
   "campsverso_farm_sim",
   "campsverso_farm_script",
   "campsverso_office_script",
@@ -306,6 +311,7 @@ modules = [
   "campsverso_codehost",
   "campsverso_supervisor",
   "campsverso_phone",
+  "campsverso_knowledge",
 ]
 
 [[tool.importlinter.contracts]]
@@ -321,6 +327,7 @@ source_modules = [
   "campsverso_codehost",
   "campsverso_supervisor",
   "campsverso_phone",
+  "campsverso_knowledge",
 ]
 forbidden_modules = [
   "campsverso_farm_sim",
@@ -354,6 +361,7 @@ forbidden_modules = [
   "campsverso_codehost",
   "campsverso_supervisor",
   "campsverso_phone",
+  "campsverso_knowledge",
   "campsverso_farm_sim",
   "campsverso_farm_camps_sim",
   "campsverso_farm_boavista_sim",
@@ -379,6 +387,7 @@ forbidden_modules = [
   "campsverso_codehost",
   "campsverso_supervisor",
   "campsverso_phone",
+  "campsverso_knowledge",
   "campsverso_office_sim",
   "campsverso_office_campsverso_sim",
 ]
@@ -405,6 +414,7 @@ forbidden_modules = [
   "campsverso_codehost",
   "campsverso_supervisor",
   "campsverso_phone",
+  "campsverso_knowledge",
 ]
 
 [[tool.importlinter.contracts]]
@@ -427,6 +437,7 @@ forbidden_modules = [
   "campsverso_codehost",
   "campsverso_supervisor",
   "campsverso_phone",
+  "campsverso_knowledge",
   "campsverso_farm_sim",
   "campsverso_farm_script",
   "campsverso_office_script",
@@ -452,6 +463,7 @@ source_modules = [
   "campsverso_codehost",
   "campsverso_supervisor",
   "campsverso_phone",
+  "campsverso_knowledge",
   "campsverso_world_view",
   "campsverso_mind",
   "campsverso_ports",
@@ -501,6 +513,7 @@ forbidden_modules = [
   "campsverso_codehost",
   "campsverso_supervisor",
   "campsverso_phone",
+  "campsverso_knowledge",
   "campsverso_farm_sim",
   "campsverso_farm_script",
   "campsverso_office_script",
@@ -529,6 +542,7 @@ forbidden_modules = [
   "campsverso_codehost",
   "campsverso_supervisor",
   "campsverso_phone",
+  "campsverso_knowledge",
   "campsverso_farm_sim",
   "campsverso_farm_script",
   "campsverso_office_script",
@@ -560,6 +574,7 @@ source_modules = [
   "campsverso_codehost",
   "campsverso_supervisor",
   "campsverso_phone",
+  "campsverso_knowledge",
 ]
 forbidden_modules = ["campsverso_adapters"]
 ignore_imports = [
@@ -596,6 +611,8 @@ ignore_imports = [
   "campsverso_gateway.pessoa -> campsverso_adapters.identity_file",
   "campsverso_phone.main -> campsverso_adapters",
   "campsverso_phone.main -> campsverso_adapters.**",
+  "campsverso_knowledge.main -> campsverso_adapters",
+  "campsverso_knowledge.main -> campsverso_adapters.**",
 ]
 unmatched_ignore_imports_alerting = "none"
 
@@ -618,6 +635,7 @@ source_modules = [
   "campsverso_codehost",
   "campsverso_supervisor",
   "campsverso_phone",
+  "campsverso_knowledge",
   "campsverso_farm_sim",
   "campsverso_farm_script",
   "campsverso_office_script",

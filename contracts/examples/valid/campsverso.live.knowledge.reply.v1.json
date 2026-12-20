@@ -1,0 +1,17 @@
+{
+  "type": "campsverso.live.knowledge.reply.v1",
+  "worldid": "office-campsverso-05",
+  "ok": true,
+  "hidden": 1,
+  "excerpts": [
+    {
+      "excerpt_id": 12,
+      "item_id": "item-0003",
+      "title": "Contrato da Oficina Aurora",
+      "kind": "document",
+      "place": "página 2",
+      "text": "O prazo é de 30 dias.",
+      "approved_at": "2026-12-19T12:00:00Z"
+    }
+  ]
+}

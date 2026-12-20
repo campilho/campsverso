@@ -1,5 +1,5 @@
 {
-  "$comment": "Domínios de tipos de evento e comando. Os do kernel são reservados (contratos §14.3); os de cartucho usam o nome do cartucho que declara o evento (ADR-0031); os de biblioteca são das bibliotecas de mundo que os cartuchos escolhem usar (ADR-0069); a oficina do dev (`workshop`, ADR-0080) é da plataforma.",
+  "$comment": "Domínios de tipos de evento e comando. Os do kernel são reservados (contratos §14.3); os de cartucho usam o nome do cartucho que declara o evento (ADR-0031); os de biblioteca são das bibliotecas de mundo que os cartuchos escolhem usar (ADR-0069); a oficina do dev (`workshop`, ADR-0080) e o acervo da organização (`knowledge`, ADR-0107) são da plataforma.",
   "kernel": [
     "world",
     "action",
@@ -17,7 +17,8 @@
     "llm",
     "ops",
     "clock",
-    "workshop"
+    "workshop",
+    "knowledge"
   ],
   "cartridges": [
     "farm",

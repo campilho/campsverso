@@ -37,6 +37,7 @@ CONSTITUTION = (
     # a porta das mãos com a alfândega e o cercado, o computador do dev e as dependências.
     "services/supervisor/",
     "services/phone/",
+    "services/knowledge/",
     "services/gateway/",
     "libs/adapters/src/campsverso_adapters/hands_gate.py",
     "libs/adapters/src/campsverso_adapters/hands_customs.py",

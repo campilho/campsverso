@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/knowledge/asked.v1",
+  "title": "KnowledgeAskedV1",
+  "description": "Alguém perguntou ao FOS 9000, e a resposta saiu (o M36, ADR-0107): quem, quantas fontes e o custo, para o `make medida` e a tela. O texto da pergunta não vai: fica só no registro da organização. O custo de cada chamada de modelo sai nos `llm.call.*`, que a guarda soma. A visibilidade é observer: nenhuma mente o lê.",
+  "x-type": "campsverso.knowledge.asked.v1",
+  "x-visibility": "observer",
+  "x-producer": "knowledge",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "who",
+    "by",
+    "outcome",
+    "sources",
+    "usd"
+  ],
+  "properties": {
+    "who": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._/-]*$",
+      "maxLength": 80,
+      "description": "O login da pessoa ou o id do dev."
+    },
+    "by": {
+      "type": "string",
+      "enum": [
+        "person",
+        "dev"
+      ]
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "answered",
+        "not_found",
+        "failed",
+        "capped"
+      ]
+    },
+    "sources": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Quantas fontes a resposta cita."
+    },
+    "hidden": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Quantos itens casaram e quem perguntou não podia ver."
+    },
+    "usd": {
+      "type": "number",
+      "minimum": 0
+    },
+    "ticket_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O pedido em que o dev trabalhava."
+    },
+    "ms": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

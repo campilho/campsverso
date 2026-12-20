@@ -74,6 +74,11 @@ computador:  # o computador do dev (ADR-0096): um contêiner por dev no motor do
   memoria: 3g
   nucleos: "4"
 
+knowledge:  # o acervo da organização, o FOS 9000 (ADR-0107): só num mundo com `organization`
+  dir: data/organizacao  # uma pasta por organização: o índice, os originais e a entrada
+  usd_per_month: 10.00  # o teto próprio do FOS; nele, a busca e a revisão continuam
+  model: claude-sonnet-5-5  # quem responde (a decisão 8)
+
 gateway:  # o WebSocket da UI (ADR-0050); só local; o login (login: true, people: privado/pessoas.json; o M33, ADR-0104) fica desligado aqui, e o escritório vivo o liga
   host: 127.0.0.1
   port: 8765

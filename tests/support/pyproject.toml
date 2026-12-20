@@ -16,6 +16,7 @@ dependencies = [
   "campsverso-budget",
   "campsverso-codehost",
   "campsverso-phone",
+  "campsverso-knowledge",
   "campsverso-tools",
   "pyyaml>=6",
 ]

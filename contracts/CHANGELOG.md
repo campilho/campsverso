@@ -4,6 +4,14 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
 
 ## Depois da v0.4.0
 
+### O FOS 9000 (ADR-0107)
+
+- **Um domínio e um produtor novos,** `knowledge`: o acervo da organização, que não é do mundo nem do kernel.
+- **O pedido e a resposta do acervo,** `campsverso.live.knowledge.ask.v1` e `campsverso.live.knowledge.reply.v1` (em `live/`, sem stream): as fichas, a busca, a revisão, o registro e as perguntas. O gateway pede em `live.knowledge.ask`, com os direitos do papel da pessoa; a mente de um dev, em `live.knowledge.dev.<avatar>`, com os direitos fixos do dev.
+- **O sinal de vida do FOS,** `campsverso.live.knowledge.v1`: o estado da máquina e quantas coisas esperam a revisão.
+- O `realtime/welcome.v1` ganha `fos` no estado, opcional (o estado da máquina e, para quem revisa, quantas coisas esperam), e `fos` em `person`, opcional: o que a pessoa pode no acervo.
+- **`campsverso.knowledge.asked.v1`** (novo, `observer`): quem perguntou, quantas fontes e o custo, sem o texto da pergunta.
+
 ### O projeto (ADR-0106)
 
 - **O plano de um projeto,** `campsverso.data.plano.v1` (`data/plano.v1`): os pedidos em ordem, cada um com o nome no plano, o título, a descrição, o aceite, o tamanho, a função de quem pega, as dependências (só os itens anteriores) e os caminhos da segunda classe da constituição que ele pode tocar (`clearance`). Quem planeja entrega o arquivo em `docs/projetos/<projeto>/plano.yaml`.
