@@ -173,7 +173,7 @@ async function staged(page: Page, state: "planejando" | "em_andamento", meeting:
     const server = ws.connectToServer();
     ws.onMessage((message) => { server.send(message); });
     server.onMessage((message) => {
-      const said = JSON.parse(String(message)) as { type: string; state?: { entities: Record<string, unknown>; costs?: unknown } };
+      const said = JSON.parse(String(message)) as { type: string; state?: { entities: Record<string, unknown>; costs?: unknown }; patch?: { entities?: Record<string, unknown> } };
       if (said.type === "campsverso.realtime.welcome.v1" && said.state !== undefined) {
         Object.assign(said.state.entities, entities);
         if (typeof meeting.vez === "string") {
@@ -184,6 +184,14 @@ async function staged(page: Page, state: "planejando" | "em_andamento", meeting:
         }
         said.state.costs = { guard: { alive: true, limits: { usd_per_sim_day: 10, usd_total: 30 }, spent_total_usd: 9, exceeded: [], projects: { [PROJECT]: { spent_usd: 9.4, limit_usd: 25 } } } };
         ws.send(JSON.stringify(said));
+        return;
+      }
+      // O demo segue vivo, com o projeto do primeiro teste, e os ids são os mesmos: quando o dev pega
+      // ou entrega o pedido-001 de lá, a mudança não pode cair por cima do montado.
+      const changed = said.patch?.entities;
+      if (changed !== undefined && Object.keys(changed).some((id) => id in entities)) {
+        const others = Object.entries(changed).filter(([id]) => !(id in entities));
+        ws.send(JSON.stringify({ ...said, patch: { ...said.patch, entities: Object.fromEntries(others) } }));
         return;
       }
       ws.send(message);
