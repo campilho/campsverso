@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/meeting.passed.v1",
+  "title": "OfficeMeetingPassedV1",
+  "description": "Alguém não usou a vez numa reunião (o M37, ADR-0108), e ela seguiu.",
+  "x-type": "campsverso.office.meeting.passed.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "meeting_id",
+    "avatar_id",
+    "round",
+    "reason"
+  ],
+  "properties": {
+    "meeting_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "A reunião: a entidade no mundo (`reuniao-001`)."
+    },
+    "avatar_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id"
+    },
+    "round": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "A rodada."
+    },
+    "reason": {
+      "$ref": "contracts://common/defs.v1#/$defs/token",
+      "description": "Por quê: `nada` (a pessoa passou a vez), `tempo` (a vez venceu) ou `saiu` (a pessoa deixou a sala)."
+    }
+  }
+}

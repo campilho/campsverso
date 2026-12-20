@@ -5,7 +5,10 @@
   "description": "Uma chamada de modelo terminou (ADR-0058): quem chamou, qual modelo, tokens, custo e latência. Nunca leva o prompt nem a resposta. Publicado pelo decorador da porta, não pelo adaptador.",
   "x-type": "campsverso.llm.call.completed.v1",
   "x-visibility": "observer",
-  "x-producer": ["controller", "codehost"],
+  "x-producer": [
+    "controller",
+    "codehost"
+  ],
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -36,6 +39,10 @@
     "ticket_id": {
       "$ref": "contracts://common/defs.v1#/$defs/entity_id",
       "description": "O pedido do escritório em que a mente trabalhava (ADR-0080): a guarda soma o gasto por pedido."
+    },
+    "project_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O projeto em nome de quem se chamou, sem um pedido (o M37, ADR-0108): uma reunião ou a especificação. A guarda soma o gasto ao projeto."
     },
     "provider": {
       "$ref": "contracts://common/defs.v1#/$defs/token",

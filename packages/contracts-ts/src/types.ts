@@ -1760,6 +1760,42 @@ export interface PlanoItem {
         string,
         string,
       ];
+  /**
+   * A fase do plano em que a tarefa entra (o M37), para a tela agrupar.
+   */
+  phase?: string;
+  /**
+   * As histórias da especificação que a tarefa atende (o M37). Com uma especificação, o plano cobre todas.
+   *
+   * @minItems 1
+   * @maxItems 12
+   */
+  stories?:
+    | [string]
+    | [string, string]
+    | [string, string, string]
+    | [string, string, string, string]
+    | [string, string, string, string, string]
+    | [string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string, string]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ];
 }
 /**
  * Uma mudança no PR final de um projeto, do ramo dele para o `main` (o M35, ADR-0106), vinda do GitHub. Só o proprietário mescla esse PR: o publicador só o abre e relata.
@@ -1859,6 +1895,27 @@ export interface CmdOfficePullRequestReviewV1 {
    * O modelo que revisou.
    */
   model: string;
+}
+/**
+ * A resposta do proprietário a uma pergunta da abertura, vinda do telefone (o M37, ADR-0108). O kernel confere a pergunta e a opção como na tela e publica o `office.question.answered.v1`, com o canal `phone`. Traz a opção, o texto ou o `how`.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "CmdOfficeQuestionAnswerV1".
+ */
+export interface CmdOfficeQuestionAnswerV1 {
+  question_id: EntityId;
+  /**
+   * A opção do botão tocado, contada de 1.
+   */
+  option?: number;
+  /**
+   * O que o proprietário escreveu, citando a pergunta.
+   */
+  text?: string;
+  /**
+   * O botão "Decidam vocês" ou "Pular".
+   */
+  how?: "delegada" | "pulada";
 }
 /**
  * O `/pausar <nome>` do telefone (o M32, ADR-0103): o gerente pausa o pedido que o dev está fazendo, como o botão "Pausar a sessão" da ficha. A central da linha manda; o kernel publica o office.session.pause_requested. A recusa (o dev sem pedido em "fazendo") sai no world.command.rejected, com o motivo em português, que a central leva ao usuário.
@@ -1982,6 +2039,205 @@ export interface CmdWorldVersionRecordV1 {
    * @maxItems 100
    */
   pull_requests?: number[];
+}
+/**
+ * A especificação de um projeto (o M37, ADR-0108): o quê e o porquê, antes do como. Sai da reunião de abertura e das respostas do proprietário; o publicador a grava em `docs/projetos/<projeto>/especificacao.yaml`, ao lado do requisito, e o plano cobre cada história dela.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "DataEspecificacaoV1".
+ */
+export interface DataEspecificacaoV1 {
+  type: "campsverso.data.especificacao.v1";
+  project: EntityId;
+  /**
+   * Para quê, e como saber que deu certo.
+   */
+  objective: string;
+  /**
+   * As histórias, da mais importante para a menos.
+   *
+   * @minItems 1
+   * @maxItems 12
+   */
+  stories:
+    | [EspecificacaoHistoria]
+    | [EspecificacaoHistoria, EspecificacaoHistoria]
+    | [EspecificacaoHistoria, EspecificacaoHistoria, EspecificacaoHistoria]
+    | [EspecificacaoHistoria, EspecificacaoHistoria, EspecificacaoHistoria, EspecificacaoHistoria]
+    | [
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+      ]
+    | [
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+      ]
+    | [
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+      ]
+    | [
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+      ]
+    | [
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+      ]
+    | [
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+      ]
+    | [
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+      ]
+    | [
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+        EspecificacaoHistoria,
+      ];
+  /**
+   * O que fica de fora.
+   *
+   * @maxItems 12
+   */
+  out_of_scope?:
+    | []
+    | [string]
+    | [string, string]
+    | [string, string, string]
+    | [string, string, string, string]
+    | [string, string, string, string, string]
+    | [string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string, string]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ];
+  /**
+   * O que ficou sem resposta, e o que se assume no lugar.
+   *
+   * @maxItems 12
+   */
+  open?:
+    | []
+    | [string]
+    | [string, string]
+    | [string, string, string]
+    | [string, string, string, string]
+    | [string, string, string, string, string]
+    | [string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string, string]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ];
+}
+export interface EspecificacaoHistoria {
+  /**
+   * O nome da história, que as tarefas do plano citam (`h1`).
+   */
+  id: string;
+  title: string;
+  /**
+   * 1 é indispensável; 3 pode ficar para depois.
+   */
+  priority: number;
+  /**
+   * Os critérios de aceite, na forma "QUANDO isto, O SISTEMA DEVE aquilo".
+   *
+   * @minItems 1
+   * @maxItems 8
+   */
+  criteria:
+    | [string]
+    | [string, string]
+    | [string, string, string]
+    | [string, string, string, string]
+    | [string, string, string, string, string]
+    | [string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string];
 }
 /**
  * A ficha de uma pessoa do mundo (o M34, ADR-0105): um dado só, feito à mão, num arquivo por pessoa no cenário (`cartridges/<cenário>/fichas/<id>.yaml`). Diz quem ela é (o nome, o artigo e o cartão), o papel dela no gênero, a mente e as mãos padrão e o acordo de convocação. O mundo pode pôr outra mente ou outras mãos por cima. As fichas entram na constituição: o dev não muda a própria ficha nem a de outro.
@@ -3393,6 +3649,7 @@ export interface LlmCallCompletedV1 {
   purpose: Token;
   avatar_id?: EntityId;
   ticket_id?: EntityId;
+  project_id?: EntityId;
   provider: Token;
   model: string;
   /**
@@ -3746,6 +4003,423 @@ export interface OfficeLimitReachedV1 {
   detail?: string;
 }
 /**
+ * O kernel chamou uma reunião (o M37, ADR-0108). Ninguém para uma sessão por causa dela: quem está livre vai à mesa, e ela começa com quem veio. Sem ninguém, acaba sozinha.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeMeetingCalledV1".
+ */
+export interface OfficeMeetingCalledV1 {
+  meeting_id: EntityId;
+  /**
+   * O número da reunião, na ordem em que foram chamadas no mundo.
+   */
+  number: number;
+  kind: Token;
+  project_id: EntityId;
+  /**
+   * A pauta, montada pelo kernel a partir do quadro.
+   */
+  agenda: string;
+  /**
+   * Os convidados, na ordem da fala.
+   *
+   * @minItems 1
+   * @maxItems 10
+   */
+  people:
+    | [EntityId]
+    | [EntityId, EntityId]
+    | [EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+      ];
+  ticket_id?: EntityId;
+}
+/**
+ * A reunião acabou (o M37, ADR-0108): quem encerra é sempre o kernel, com o que ela tiver. As falas e a ordem do dia estão nos fatos dela.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeMeetingClosedV1".
+ */
+export interface OfficeMeetingClosedV1 {
+  meeting_id: EntityId;
+  kind: Token;
+  project_id: EntityId;
+  reason: Token;
+  /**
+   * Quem falou, na ordem.
+   *
+   * @maxItems 10
+   */
+  spoke:
+    | []
+    | [EntityId]
+    | [EntityId, EntityId]
+    | [EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+      ];
+  /**
+   * Só na abertura: quantas perguntas ficaram para o proprietário.
+   */
+  questions?: number;
+  ticket_id?: EntityId;
+}
+/**
+ * Alguém não usou a vez numa reunião (o M37, ADR-0108), e ela seguiu.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeMeetingPassedV1".
+ */
+export interface OfficeMeetingPassedV1 {
+  meeting_id: EntityId;
+  avatar_id: EntityId;
+  /**
+   * A rodada.
+   */
+  round: number;
+  reason: Token;
+}
+/**
+ * Uma fala numa reunião (o M37, ADR-0108), de quem estava com a vez. Não é o `avatar.spoke.v1` de propósito: fora da vez, nenhuma mente responde.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeMeetingSaidV1".
+ */
+export interface OfficeMeetingSaidV1 {
+  meeting_id: EntityId;
+  avatar_id: EntityId;
+  /**
+   * A rodada.
+   */
+  round: number;
+  text: string;
+  /**
+   * Só na abertura: os itens das perguntas mínimas que o pedido já responde, para quem fala.
+   *
+   * @minItems 1
+   * @maxItems 20
+   */
+  covered?:
+    | [Token]
+    | [Token, Token]
+    | [Token, Token, Token]
+    | [Token, Token, Token, Token]
+    | [Token, Token, Token, Token, Token]
+    | [Token, Token, Token, Token, Token, Token]
+    | [Token, Token, Token, Token, Token, Token, Token]
+    | [Token, Token, Token, Token, Token, Token, Token, Token]
+    | [Token, Token, Token, Token, Token, Token, Token, Token, Token]
+    | [Token, Token, Token, Token, Token, Token, Token, Token, Token, Token]
+    | [Token, Token, Token, Token, Token, Token, Token, Token, Token, Token, Token]
+    | [Token, Token, Token, Token, Token, Token, Token, Token, Token, Token, Token, Token]
+    | [Token, Token, Token, Token, Token, Token, Token, Token, Token, Token, Token, Token, Token]
+    | [
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+      ]
+    | [
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+      ]
+    | [
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+      ]
+    | [
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+      ]
+    | [
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+      ]
+    | [
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+      ]
+    | [
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+        Token,
+      ];
+  choice?: Token;
+  /**
+   * Só no fecho do repasse: a ordem do dia, quem pega o quê primeiro.
+   *
+   * @minItems 1
+   * @maxItems 10
+   */
+  order?:
+    | [MeetingOrderItem]
+    | [MeetingOrderItem, MeetingOrderItem]
+    | [MeetingOrderItem, MeetingOrderItem, MeetingOrderItem]
+    | [MeetingOrderItem, MeetingOrderItem, MeetingOrderItem, MeetingOrderItem]
+    | [MeetingOrderItem, MeetingOrderItem, MeetingOrderItem, MeetingOrderItem, MeetingOrderItem]
+    | [
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+      ]
+    | [
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+      ]
+    | [
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+      ]
+    | [
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+      ]
+    | [
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+        MeetingOrderItem,
+      ];
+}
+export interface MeetingOrderItem {
+  /**
+   * O pedido.
+   */
+  ticket_number: number;
+  avatar_id: EntityId;
+}
+/**
+ * A reunião começou, com quem está na mesa (o M37, ADR-0108).
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeMeetingStartedV1".
+ */
+export interface OfficeMeetingStartedV1 {
+  meeting_id: EntityId;
+  kind: Token;
+  project_id: EntityId;
+  /**
+   * Quem está, na ordem da fala.
+   *
+   * @minItems 1
+   * @maxItems 10
+   */
+  people:
+    | [EntityId]
+    | [EntityId, EntityId]
+    | [EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+      ];
+  /**
+   * Os convidados que não vieram: recebem a ata.
+   *
+   * @minItems 1
+   * @maxItems 10
+   */
+  missing?:
+    | [EntityId]
+    | [EntityId, EntityId]
+    | [EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+        EntityId,
+      ];
+  /**
+   * O tick em que o kernel encerra a reunião, com o que ela tiver.
+   */
+  ends_by_tick: number;
+}
+/**
  * Um recado chegou pelo telefone (o M29, ADR-0098, decisão 8). É do gerente, que leva o telefone, e fica na conversa da tela como "Camps (telefone)" e na fila, até o gerente marcá-lo como lido. A visibilidade é observer, e não world: nenhuma mente acorda com um recado nem o lê (o plano do M29, §3).
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
@@ -3922,6 +4596,8 @@ export interface OfficeProjectOpenedV1 {
    */
   plan_ticket: number;
   by: EntityId;
+  model?: Token;
+  specification?: DataEspecificacaoV1;
 }
 /**
  * O plano chegou ao projeto (o M35, ADR-0106): o publicador leu o `plano.yaml` da entrega do pedido do plano e o mandou ao kernel, que o conferiu. Fica à espera da aprovação: do proprietário na tela (N2), ou dele pelo telefone (N3). Um plano novo substitui o que esperava.
@@ -4005,6 +4681,129 @@ export interface OfficeProjectPromotedV1 {
    * O número do PR no GitHub.
    */
   pull_request: number;
+}
+/**
+ * O proprietário pediu um projeto (o M37, ADR-0108): o nome, um texto livre, o modelo e quem vai à reunião de abertura. O projeto existe no quadro, ainda sem teto, sem especificação e sem pedidos; o `office.project.opened.v1` sai depois, com os limites. Até lá, vale o teto da abertura.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeProjectRequestedV1".
+ */
+export interface OfficeProjectRequestedV1 {
+  project_id: EntityId;
+  title: string;
+  /**
+   * O que se espera, nas palavras do proprietário.
+   */
+  request: string;
+  model: Token;
+  /**
+   * Os devs escolhidos para a abertura.
+   *
+   * @minItems 1
+   * @maxItems 8
+   */
+  people:
+    | [EntityId]
+    | [EntityId, EntityId]
+    | [EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId]
+    | [EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId, EntityId];
+  /**
+   * O teto de gasto do projeto até os limites, em dólares (a guarda de orçamento, no escopo `project`).
+   */
+  opening_budget_usd: number;
+  by: EntityId;
+}
+/**
+ * A especificação do projeto ficou pronta (o M37, ADR-0108): quem planeja a escreveu depois das respostas. Espera os limites, que o proprietário escolhe com a sugestão ao lado.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeProjectSpecifiedV1".
+ */
+export interface OfficeProjectSpecifiedV1 {
+  project_id: EntityId;
+  by: EntityId;
+  specification: DataEspecificacaoV1;
+  forecast: ProjectForecast;
+}
+/**
+ * A previsão do kernel, por uma tabela fixa do gênero: quantas tarefas, quanto custam, quanto tempo levam e o teto sugerido.
+ */
+export interface ProjectForecast {
+  /**
+   * As tarefas previstas.
+   */
+  tickets: number;
+  usd: number;
+  /**
+   * O tempo de trabalho previsto.
+   */
+  minutes: number;
+  suggested_usd: number;
+}
+/**
+ * O proprietário resolveu uma pergunta da abertura (o M37, ADR-0108), pela tela ou pelo telefone.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeQuestionAnsweredV1".
+ */
+export interface OfficeQuestionAnsweredV1 {
+  question_id: EntityId;
+  /**
+   * O número da pergunta.
+   */
+  number: number;
+  project_id: EntityId;
+  how: Token;
+  /**
+   * A opção que vale, contada de 1.
+   */
+  option?: number;
+  /**
+   * A resposta em texto; numa opção, o texto dela e o comentário.
+   */
+  answer?: string;
+  by: EntityId;
+  /**
+   * Por onde a resposta veio.
+   */
+  channel: "screen" | "phone";
+}
+/**
+ * Uma pergunta da reunião de abertura ao proprietário (o M37, ADR-0108): o item das perguntas mínimas, as opções e a recomendada. Não vence; o telefone a recebe com os botões.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeQuestionRaisedV1".
+ */
+export interface OfficeQuestionRaisedV1 {
+  question_id: EntityId;
+  /**
+   * O número da pergunta, na ordem em que foram feitas no mundo.
+   */
+  number: number;
+  project_id: EntityId;
+  meeting_id: EntityId;
+  item: Token;
+  question: string;
+  /**
+   * Por que a resposta muda o projeto.
+   */
+  why?: string;
+  /**
+   * As respostas propostas, que viram os botões.
+   *
+   * @minItems 2
+   * @maxItems 4
+   */
+  options: [string, string] | [string, string, string] | [string, string, string, string];
+  /**
+   * A opção que a pessoa recomenda, contada de 1.
+   */
+  recommended: number;
+  avatar_id: EntityId;
 }
 /**
  * O dev refletiu sobre o pedido travado e escolheu uma saída (o M32, ADR-0103, decisões 4 e 5): uma chamada curta do modelo da mente dele, com uma ferramenta só e a lista fechada das saídas. O kernel confere o máximo de reflexões e de `outro_jeito` por pedido; dividir o pedido ou pedir outro dev viram uma mão ao gerente.
@@ -4468,6 +5267,42 @@ export interface OfficeTicketCreatedV1 {
         string,
         string,
         string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ];
+  /**
+   * Só no pedido de um projeto (o M37): a fase do plano.
+   */
+  phase?: string;
+  /**
+   * Só no pedido de um projeto (o M37): as histórias da especificação que ele atende.
+   *
+   * @minItems 1
+   * @maxItems 12
+   */
+  stories?:
+    | [string]
+    | [string, string]
+    | [string, string, string]
+    | [string, string, string, string]
+    | [string, string, string, string, string]
+    | [string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string, string]
+    | [
         string,
         string,
         string,

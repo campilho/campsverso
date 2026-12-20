@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://commands/office/question.answer.v1",
+  "title": "CmdOfficeQuestionAnswerV1",
+  "description": "A resposta do proprietário a uma pergunta da abertura, vinda do telefone (o M37, ADR-0108). O kernel confere a pergunta e a opção como na tela e publica o `office.question.answered.v1`, com o canal `phone`. Traz a opção, o texto ou o `how`.",
+  "x-type": "campsverso.cmd.office.question.answer.v1",
+  "x-visibility": "observer",
+  "x-producer": "phone",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "question_id"
+  ],
+  "properties": {
+    "question_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "A pergunta: a entidade no mundo (`pergunta-001`)."
+    },
+    "option": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4,
+      "description": "A opção do botão tocado, contada de 1."
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "O que o proprietário escreveu, citando a pergunta."
+    },
+    "how": {
+      "enum": [
+        "delegada",
+        "pulada"
+      ],
+      "description": "O botão \"Decidam vocês\" ou \"Pular\"."
+    }
+  }
+}

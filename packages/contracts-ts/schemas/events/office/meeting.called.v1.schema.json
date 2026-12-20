@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/meeting.called.v1",
+  "title": "OfficeMeetingCalledV1",
+  "description": "O kernel chamou uma reunião (o M37, ADR-0108). Ninguém para uma sessão por causa dela: quem está livre vai à mesa, e ela começa com quem veio. Sem ninguém, acaba sozinha.",
+  "x-type": "campsverso.office.meeting.called.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "meeting_id",
+    "number",
+    "kind",
+    "project_id",
+    "agenda",
+    "people"
+  ],
+  "properties": {
+    "meeting_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "A reunião: a entidade no mundo (`reuniao-001`)."
+    },
+    "number": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "O número da reunião, na ordem em que foram chamadas no mundo."
+    },
+    "kind": {
+      "$ref": "contracts://common/defs.v1#/$defs/token",
+      "description": "Que reunião é: `abertura`, `repasse` ou `rota`."
+    },
+    "project_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O projeto: a entidade no quadro (`projeto-<nome>`)."
+    },
+    "agenda": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "A pauta, montada pelo kernel a partir do quadro."
+    },
+    "people": {
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "$ref": "contracts://common/defs.v1#/$defs/entity_id"
+      },
+      "description": "Os convidados, na ordem da fala."
+    },
+    "ticket_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "Só na de rota: a tarefa que travou."
+    }
+  }
+}

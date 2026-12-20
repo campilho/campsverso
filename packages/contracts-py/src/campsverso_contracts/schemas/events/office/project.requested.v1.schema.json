@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/project.requested.v1",
+  "title": "OfficeProjectRequestedV1",
+  "description": "O proprietário pediu um projeto (o M37, ADR-0108): o nome, um texto livre, o modelo e quem vai à reunião de abertura. O projeto existe no quadro, ainda sem teto, sem especificação e sem pedidos; o `office.project.opened.v1` sai depois, com os limites. Até lá, vale o teto da abertura.",
+  "x-type": "campsverso.office.project.requested.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "title",
+    "request",
+    "model",
+    "people",
+    "opening_budget_usd",
+    "by"
+  ],
+  "properties": {
+    "project_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O projeto: a entidade no quadro (`projeto-<nome>`)."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "request": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 6000,
+      "description": "O que se espera, nas palavras do proprietário."
+    },
+    "model": {
+      "$ref": "contracts://common/defs.v1#/$defs/token",
+      "description": "O modelo do projeto: `funcionalidade`, `defeito` ou `especificar` (para na especificação)."
+    },
+    "people": {
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "$ref": "contracts://common/defs.v1#/$defs/entity_id"
+      },
+      "description": "Os devs escolhidos para a abertura."
+    },
+    "opening_budget_usd": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1000,
+      "description": "O teto de gasto do projeto até os limites, em dólares (a guarda de orçamento, no escopo `project`)."
+    },
+    "by": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "Quem pediu: o gerente, que o proprietário controla."
+    }
+  }
+}

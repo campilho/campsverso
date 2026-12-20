@@ -51,6 +51,13 @@
     "by": {
       "$ref": "contracts://common/defs.v1#/$defs/entity_id",
       "description": "Quem abriu: o gerente, que o proprietário controla."
+    },
+    "model": {
+      "$ref": "contracts://common/defs.v1#/$defs/token",
+      "description": "O modelo do projeto: `funcionalidade`, `defeito` ou `especificar` (para na especificação)."
+    },
+    "specification": {
+      "$ref": "contracts://data/especificacao.v1"
     }
   }
 }

@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/meeting.started.v1",
+  "title": "OfficeMeetingStartedV1",
+  "description": "A reunião começou, com quem está na mesa (o M37, ADR-0108).",
+  "x-type": "campsverso.office.meeting.started.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "meeting_id",
+    "kind",
+    "project_id",
+    "people",
+    "ends_by_tick"
+  ],
+  "properties": {
+    "meeting_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "A reunião: a entidade no mundo (`reuniao-001`)."
+    },
+    "kind": {
+      "$ref": "contracts://common/defs.v1#/$defs/token",
+      "description": "Que reunião é: `abertura`, `repasse` ou `rota`."
+    },
+    "project_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O projeto: a entidade no quadro (`projeto-<nome>`)."
+    },
+    "people": {
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "$ref": "contracts://common/defs.v1#/$defs/entity_id"
+      },
+      "description": "Quem está, na ordem da fala."
+    },
+    "missing": {
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "$ref": "contracts://common/defs.v1#/$defs/entity_id"
+      },
+      "description": "Os convidados que não vieram: recebem a ata."
+    },
+    "ends_by_tick": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "O tick em que o kernel encerra a reunião, com o que ela tiver."
+    }
+  }
+}

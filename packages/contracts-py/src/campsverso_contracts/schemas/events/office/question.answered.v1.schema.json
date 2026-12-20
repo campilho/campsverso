@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/question.answered.v1",
+  "title": "OfficeQuestionAnsweredV1",
+  "description": "O proprietário resolveu uma pergunta da abertura (o M37, ADR-0108), pela tela ou pelo telefone.",
+  "x-type": "campsverso.office.question.answered.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "question_id",
+    "number",
+    "project_id",
+    "how",
+    "by",
+    "channel"
+  ],
+  "properties": {
+    "question_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "A pergunta: a entidade no mundo (`pergunta-001`)."
+    },
+    "number": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "O número da pergunta."
+    },
+    "project_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O projeto: a entidade no quadro (`projeto-<nome>`)."
+    },
+    "how": {
+      "$ref": "contracts://common/defs.v1#/$defs/token",
+      "description": "Como: `opcao`, `texto`, `delegada` (\"Decidam vocês\": vale a recomendada) ou `pulada` (fica em aberto na especificação)."
+    },
+    "option": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4,
+      "description": "A opção que vale, contada de 1."
+    },
+    "answer": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "A resposta em texto; numa opção, o texto dela e o comentário."
+    },
+    "by": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id"
+    },
+    "channel": {
+      "enum": [
+        "screen",
+        "phone"
+      ],
+      "description": "Por onde a resposta veio."
+    }
+  }
+}

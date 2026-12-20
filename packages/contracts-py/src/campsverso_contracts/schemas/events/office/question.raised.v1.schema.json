@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/question.raised.v1",
+  "title": "OfficeQuestionRaisedV1",
+  "description": "Uma pergunta da reunião de abertura ao proprietário (o M37, ADR-0108): o item das perguntas mínimas, as opções e a recomendada. Não vence; o telefone a recebe com os botões.",
+  "x-type": "campsverso.office.question.raised.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "question_id",
+    "number",
+    "project_id",
+    "meeting_id",
+    "item",
+    "question",
+    "options",
+    "recommended",
+    "avatar_id"
+  ],
+  "properties": {
+    "question_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "A pergunta: a entidade no mundo (`pergunta-001`)."
+    },
+    "number": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "O número da pergunta, na ordem em que foram feitas no mundo."
+    },
+    "project_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O projeto: a entidade no quadro (`projeto-<nome>`)."
+    },
+    "meeting_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "A reunião: a entidade no mundo (`reuniao-001`)."
+    },
+    "item": {
+      "$ref": "contracts://common/defs.v1#/$defs/token",
+      "description": "O item das perguntas mínimas (`objetivo`, `quem_usa`, `escopo`…)."
+    },
+    "question": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    },
+    "why": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Por que a resposta muda o projeto."
+    },
+    "options": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 4,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60
+      },
+      "description": "As respostas propostas, que viram os botões."
+    },
+    "recommended": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4,
+      "description": "A opção que a pessoa recomenda, contada de 1."
+    },
+    "avatar_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "Quem perguntou."
+    }
+  }
+}

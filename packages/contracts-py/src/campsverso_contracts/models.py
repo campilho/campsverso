@@ -1085,6 +1085,34 @@ class CmdOfficePullRequestReviewV1(BaseModel):
     """
 
 
+class CmdOfficeQuestionAnswerV1(BaseModel):
+    """
+    A resposta do proprietário a uma pergunta da abertura, vinda do telefone (o M37, ADR-0108). O kernel confere a pergunta e a opção como na tela e publica o `office.question.answered.v1`, com o canal `phone`. Traz a opção, o texto ou o `how`.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    question_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    A pergunta: a entidade no mundo (`pergunta-001`).
+    """
+    option: Annotated[int | None, Field(ge=1, le=4)] = None
+    """
+    A opção do botão tocado, contada de 1.
+    """
+    text: Annotated[str | None, Field(max_length=1000, min_length=1)] = None
+    """
+    O que o proprietário escreveu, citando a pergunta.
+    """
+    how: Literal["delegada", "pulada"] | None = None
+    """
+    O botão "Decidam vocês" ou "Pular".
+    """
+
+
 class CmdOfficeSessionPauseV1(BaseModel):
     """
     O `/pausar <nome>` do telefone (o M32, ADR-0103): o gerente pausa o pedido que o dev está fazendo, como o botão "Pausar a sessão" da ficha. A central da linha manda; o kernel publica o office.session.pause_requested. A recusa (o dev sem pedido em "fazendo") sai no world.command.rejected, com o motivo em português, que a central leva ao usuário.
@@ -1232,6 +1260,70 @@ class CmdWorldVersionRecordV1(BaseModel):
     pull_requests: Annotated[list[PullRequest] | None, Field(max_length=100)] = None
     """
     Os PRs mesclados desde a versão de antes, quando o supervisor os conhece.
+    """
+
+
+class Criterion(RootModel[str]):
+    root: Annotated[str, Field(max_length=300, min_length=1)]
+
+
+class EspecificacaoHistoria(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    id: Annotated[str, Field(pattern="^h[0-9]{1,2}$")]
+    """
+    O nome da história, que as tarefas do plano citam (`h1`).
+    """
+    title: Annotated[str, Field(max_length=120, min_length=1)]
+    priority: Annotated[int, Field(ge=1, le=3)]
+    """
+    1 é indispensável; 3 pode ficar para depois.
+    """
+    criteria: Annotated[list[Criterion], Field(max_length=8, min_length=1)]
+    """
+    Os critérios de aceite, na forma "QUANDO isto, O SISTEMA DEVE aquilo".
+    """
+
+
+class OutOfScopeItem(RootModel[str]):
+    root: Annotated[str, Field(max_length=300, min_length=1)]
+
+
+class OpenItem(RootModel[str]):
+    root: Annotated[str, Field(max_length=300, min_length=1)]
+
+
+class DataEspecificacaoV1(BaseModel):
+    """
+    A especificação de um projeto (o M37, ADR-0108): o quê e o porquê, antes do como. Sai da reunião de abertura e das respostas do proprietário; o publicador a grava em `docs/projetos/<projeto>/especificacao.yaml`, ao lado do requisito, e o plano cobre cada história dela.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    type: Literal["campsverso.data.especificacao.v1"]
+    project: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O projeto: a entidade no quadro (`projeto-<nome>`).
+    """
+    objective: Annotated[str, Field(max_length=1000, min_length=1)]
+    """
+    Para quê, e como saber que deu certo.
+    """
+    stories: Annotated[list[EspecificacaoHistoria], Field(max_length=12, min_length=1)]
+    """
+    As histórias, da mais importante para a menos.
+    """
+    out_of_scope: Annotated[list[OutOfScopeItem] | None, Field(max_length=12)] = None
+    """
+    O que fica de fora.
+    """
+    open: Annotated[list[OpenItem] | None, Field(max_length=12)] = None
+    """
+    O que ficou sem resposta, e o que se assume no lugar.
     """
 
 
@@ -1542,6 +1634,10 @@ class ClearanceItem(RootModel[str]):
     """
 
 
+class Story(RootModel[str]):
+    root: Annotated[str, Field(pattern="^h[0-9]{1,2}$")]
+
+
 class PlanoItem(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -1568,6 +1664,14 @@ class PlanoItem(BaseModel):
     clearance: Annotated[list[ClearanceItem] | None, Field(max_length=20)] = None
     """
     Os caminhos da segunda classe da constituição ("só com alçada") que o pedido pode tocar. A aprovação do plano vale como o ok de antemão do proprietário.
+    """
+    phase: Annotated[str | None, Field(max_length=60, min_length=1)] = None
+    """
+    A fase do plano em que a tarefa entra (o M37), para a tela agrupar.
+    """
+    stories: Annotated[list[Story] | None, Field(max_length=12, min_length=1)] = None
+    """
+    As histórias da especificação que a tarefa atende (o M37). Com uma especificação, o plano cobre todas.
     """
 
 
@@ -2640,6 +2744,13 @@ class LlmCallCompletedV1(BaseModel):
     """
     O pedido do escritório em que a mente trabalhava (ADR-0080): a guarda soma o gasto por pedido.
     """
+    project_id: Annotated[
+        str | None,
+        Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId"),
+    ] = None
+    """
+    O projeto em nome de quem se chamou, sem um pedido (o M37, ADR-0108): uma reunião ou a especificação. A guarda soma o gasto ao projeto.
+    """
     provider: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
     """
     O provedor do adaptador: anthropic, openrouter…
@@ -3201,15 +3312,15 @@ class OfficeLimitReachedV1(BaseModel):
     )
     limit: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
     """
-    Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`, `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida` e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo` (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada) `respostas_dev` (o fusível de respostas do dev), e as do M32 (ADR-0103): `sessoes_por_pedido` e `sessao_sem_mudanca` (os freios da sessão no kernel), `reflexoes_por_pedido` e `outro_jeito_por_pedido` (os freios da reflexão), `teto_do_pedido` (o pedido estacionado no teto de gasto) e `teto_do_projeto` (o pedido estacionado, e o projeto pausado, no teto de gasto do projeto, ADR-0106).
+    Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`, `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida` e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo` (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada) `respostas_dev` (o fusível de respostas do dev), e as do M32 (ADR-0103): `sessoes_por_pedido` e `sessao_sem_mudanca` (os freios da sessão no kernel), `reflexoes_por_pedido` e `outro_jeito_por_pedido` (os freios da reflexão), `teto_do_pedido` (o pedido estacionado no teto de gasto) e `teto_do_projeto` (o pedido estacionado, e o projeto pausado, no teto de gasto do projeto, ADR-0106), e as do M37 (ADR-0108): `reuniao_tempo` e `reunioes_por_dia` (os tetos da reunião) e `especificacao_tempo` (a especificação que não veio).
     """
     who: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
     """
-    Quem a atingiu: o dev (`tiago`), a linha (`linha`) ou o usuário pelo telefone (`telefone`).
+    Quem a atingiu: o dev (`tiago`), a linha (`linha`) o usuário pelo telefone (`telefone`) ou a reunião (`reuniao`).
     """
     outcome: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
     """
-    O que aconteceu depois: `recusou` (o kernel recusou o pedido), `largou` (a mensagem não saiu), `abriu` e `fechou` (o fusível; fecha só pelo `/religar`), `barrou` (o robô), `ignorou` (a conversa de fora) ou `rotina` (a rotina responde no lugar do modelo) ou `parou` (o pedido fica sem a próxima sessão) ou `estacionou` (o pedido foi para `travado`).
+    O que aconteceu depois: `recusou` (o kernel recusou o pedido), `largou` (a mensagem não saiu), `abriu` e `fechou` (o fusível; fecha só pelo `/religar`), `barrou` (o robô), `ignorou` (a conversa de fora) ou `rotina` (a rotina responde no lugar do modelo) ou `parou` (o pedido fica sem a próxima sessão) ou `estacionou` (o pedido foi para `travado`) ou `encerrou` (a reunião acabou com o que tinha).
     """
     threshold: Annotated[int | None, Field(ge=0)] = None
     """
@@ -3226,6 +3337,221 @@ class OfficeLimitReachedV1(BaseModel):
     detail: Annotated[str | None, Field(max_length=200, min_length=1)] = None
     """
     O motivo em poucas palavras, sem o texto de ninguém: o que o robô `telefone` disse da mensagem, ou a falha da linha.
+    """
+
+
+class OfficeMeetingCalledV1(BaseModel):
+    """
+    O kernel chamou uma reunião (o M37, ADR-0108). Ninguém para uma sessão por causa dela: quem está livre vai à mesa, e ela começa com quem veio. Sem ninguém, acaba sozinha.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    meeting_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    A reunião: a entidade no mundo (`reuniao-001`).
+    """
+    number: Annotated[int, Field(ge=1)]
+    """
+    O número da reunião, na ordem em que foram chamadas no mundo.
+    """
+    kind: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
+    """
+    Que reunião é: `abertura`, `repasse` ou `rota`.
+    """
+    project_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O projeto: a entidade no quadro (`projeto-<nome>`).
+    """
+    agenda: Annotated[str, Field(max_length=1000, min_length=1)]
+    """
+    A pauta, montada pelo kernel a partir do quadro.
+    """
+    people: Annotated[list[EntityId], Field(max_length=10, min_length=1)]
+    """
+    Os convidados, na ordem da fala.
+    """
+    ticket_id: Annotated[
+        str | None,
+        Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId"),
+    ] = None
+    """
+    Só na de rota: a tarefa que travou.
+    """
+
+
+class OfficeMeetingClosedV1(BaseModel):
+    """
+    A reunião acabou (o M37, ADR-0108): quem encerra é sempre o kernel, com o que ela tiver. As falas e a ordem do dia estão nos fatos dela.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    meeting_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    A reunião: a entidade no mundo (`reuniao-001`).
+    """
+    kind: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
+    """
+    Que reunião é: `abertura`, `repasse` ou `rota`.
+    """
+    project_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O projeto: a entidade no quadro (`projeto-<nome>`).
+    """
+    reason: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
+    """
+    Por que acabou: `completa`, `tempo` (o teto de minutos), `ninguem` (nenhum convidado veio), `encerrada` (o proprietário encerrou) ou `cancelada` (o projeto foi arquivado).
+    """
+    spoke: Annotated[list[EntityId], Field(max_length=10)]
+    """
+    Quem falou, na ordem.
+    """
+    questions: Annotated[int | None, Field(ge=0, le=5)] = None
+    """
+    Só na abertura: quantas perguntas ficaram para o proprietário.
+    """
+    ticket_id: Annotated[
+        str | None,
+        Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId"),
+    ] = None
+    """
+    Só na de rota: a tarefa que travou.
+    """
+
+
+class OfficeMeetingPassedV1(BaseModel):
+    """
+    Alguém não usou a vez numa reunião (o M37, ADR-0108), e ela seguiu.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    meeting_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    A reunião: a entidade no mundo (`reuniao-001`).
+    """
+    avatar_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    Id legível e estável de uma entidade: camps, plot-e-03, bed.
+    """
+    round: Annotated[int, Field(ge=1)]
+    """
+    A rodada.
+    """
+    reason: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
+    """
+    Por quê: `nada` (a pessoa passou a vez), `tempo` (a vez venceu) ou `saiu` (a pessoa deixou a sala).
+    """
+
+
+class MeetingOrderItem(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    ticket_number: Annotated[int, Field(ge=1)]
+    """
+    O pedido.
+    """
+    avatar_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O dev que o pega primeiro.
+    """
+
+
+class OfficeMeetingSaidV1(BaseModel):
+    """
+    Uma fala numa reunião (o M37, ADR-0108), de quem estava com a vez. Não é o `avatar.spoke.v1` de propósito: fora da vez, nenhuma mente responde.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    meeting_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    A reunião: a entidade no mundo (`reuniao-001`).
+    """
+    avatar_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    Id legível e estável de uma entidade: camps, plot-e-03, bed.
+    """
+    round: Annotated[int, Field(ge=1)]
+    """
+    A rodada.
+    """
+    text: Annotated[str, Field(max_length=600, min_length=1)]
+    covered: Annotated[list[Token] | None, Field(max_length=20, min_length=1)] = None
+    """
+    Só na abertura: os itens das perguntas mínimas que o pedido já responde, para quem fala.
+    """
+    choice: Annotated[
+        str | None, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")
+    ] = None
+    """
+    Só na de rota: a saída que a pessoa apoia (`devolver`, `outro_dev`, `dividir` ou `perguntar`).
+    """
+    order: Annotated[list[MeetingOrderItem] | None, Field(max_length=10, min_length=1)] = None
+    """
+    Só no fecho do repasse: a ordem do dia, quem pega o quê primeiro.
+    """
+
+
+class OfficeMeetingStartedV1(BaseModel):
+    """
+    A reunião começou, com quem está na mesa (o M37, ADR-0108).
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    meeting_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    A reunião: a entidade no mundo (`reuniao-001`).
+    """
+    kind: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
+    """
+    Que reunião é: `abertura`, `repasse` ou `rota`.
+    """
+    project_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O projeto: a entidade no quadro (`projeto-<nome>`).
+    """
+    people: Annotated[list[EntityId], Field(max_length=10, min_length=1)]
+    """
+    Quem está, na ordem da fala.
+    """
+    missing: Annotated[list[EntityId] | None, Field(max_length=10, min_length=1)] = None
+    """
+    Os convidados que não vieram: recebem a ata.
+    """
+    ends_by_tick: Annotated[int, Field(ge=0)]
+    """
+    O tick em que o kernel encerra a reunião, com o que ela tiver.
     """
 
 
@@ -3493,6 +3819,13 @@ class OfficeProjectOpenedV1(BaseModel):
     """
     Quem abriu: o gerente, que o proprietário controla.
     """
+    model: Annotated[
+        str | None, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")
+    ] = None
+    """
+    O modelo do projeto: `funcionalidade`, `defeito` ou `especificar` (para na especificação).
+    """
+    specification: DataEspecificacaoV1 | None = None
 
 
 class OfficeProjectPlanProposedV1(BaseModel):
@@ -3625,6 +3958,189 @@ class OfficeProjectPromotedV1(BaseModel):
     pull_request: Annotated[int, Field(ge=1)]
     """
     O número do PR no GitHub.
+    """
+
+
+class OfficeProjectRequestedV1(BaseModel):
+    """
+    O proprietário pediu um projeto (o M37, ADR-0108): o nome, um texto livre, o modelo e quem vai à reunião de abertura. O projeto existe no quadro, ainda sem teto, sem especificação e sem pedidos; o `office.project.opened.v1` sai depois, com os limites. Até lá, vale o teto da abertura.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    project_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O projeto: a entidade no quadro (`projeto-<nome>`).
+    """
+    title: Annotated[str, Field(max_length=80, min_length=1)]
+    request: Annotated[str, Field(max_length=6000, min_length=1)]
+    """
+    O que se espera, nas palavras do proprietário.
+    """
+    model: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
+    """
+    O modelo do projeto: `funcionalidade`, `defeito` ou `especificar` (para na especificação).
+    """
+    people: Annotated[list[EntityId], Field(max_length=8, min_length=1)]
+    """
+    Os devs escolhidos para a abertura.
+    """
+    opening_budget_usd: Annotated[float, Field(gt=0.0, le=1000.0)]
+    """
+    O teto de gasto do projeto até os limites, em dólares (a guarda de orçamento, no escopo `project`).
+    """
+    by: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
+    """
+    Quem pediu: o gerente, que o proprietário controla.
+    """
+
+
+class ProjectForecast(BaseModel):
+    """
+    A previsão do kernel, por uma tabela fixa do gênero: quantas tarefas, quanto custam, quanto tempo levam e o teto sugerido.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    tickets: Annotated[int, Field(ge=1)]
+    """
+    As tarefas previstas.
+    """
+    usd: Annotated[float, Field(ge=0.0)]
+    minutes: Annotated[int, Field(ge=0)]
+    """
+    O tempo de trabalho previsto.
+    """
+    suggested_usd: Annotated[float, Field(gt=0.0)]
+
+
+class OfficeProjectSpecifiedV1(BaseModel):
+    """
+    A especificação do projeto ficou pronta (o M37, ADR-0108): quem planeja a escreveu depois das respostas. Espera os limites, que o proprietário escolhe com a sugestão ao lado.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    project_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O projeto: a entidade no quadro (`projeto-<nome>`).
+    """
+    by: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
+    """
+    Quem a escreveu.
+    """
+    specification: DataEspecificacaoV1
+    forecast: Annotated[ProjectForecast, Field(title="ProjectForecast")]
+    """
+    A previsão do kernel, por uma tabela fixa do gênero: quantas tarefas, quanto custam, quanto tempo levam e o teto sugerido.
+    """
+
+
+class OfficeQuestionAnsweredV1(BaseModel):
+    """
+    O proprietário resolveu uma pergunta da abertura (o M37, ADR-0108), pela tela ou pelo telefone.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    question_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    A pergunta: a entidade no mundo (`pergunta-001`).
+    """
+    number: Annotated[int, Field(ge=1)]
+    """
+    O número da pergunta.
+    """
+    project_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O projeto: a entidade no quadro (`projeto-<nome>`).
+    """
+    how: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
+    """
+    Como: `opcao`, `texto`, `delegada` ("Decidam vocês": vale a recomendada) ou `pulada` (fica em aberto na especificação).
+    """
+    option: Annotated[int | None, Field(ge=1, le=4)] = None
+    """
+    A opção que vale, contada de 1.
+    """
+    answer: Annotated[str | None, Field(max_length=1000, min_length=1)] = None
+    """
+    A resposta em texto; numa opção, o texto dela e o comentário.
+    """
+    by: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
+    """
+    Id legível e estável de uma entidade: camps, plot-e-03, bed.
+    """
+    channel: Literal["screen", "phone"]
+    """
+    Por onde a resposta veio.
+    """
+
+
+class OfficeQuestionRaisedV1(BaseModel):
+    """
+    Uma pergunta da reunião de abertura ao proprietário (o M37, ADR-0108): o item das perguntas mínimas, as opções e a recomendada. Não vence; o telefone a recebe com os botões.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    question_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    A pergunta: a entidade no mundo (`pergunta-001`).
+    """
+    number: Annotated[int, Field(ge=1)]
+    """
+    O número da pergunta, na ordem em que foram feitas no mundo.
+    """
+    project_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O projeto: a entidade no quadro (`projeto-<nome>`).
+    """
+    meeting_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    A reunião: a entidade no mundo (`reuniao-001`).
+    """
+    item: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
+    """
+    O item das perguntas mínimas (`objetivo`, `quem_usa`, `escopo`…).
+    """
+    question: Annotated[str, Field(max_length=300, min_length=1)]
+    why: Annotated[str | None, Field(max_length=200, min_length=1)] = None
+    """
+    Por que a resposta muda o projeto.
+    """
+    options: Annotated[list[Option], Field(max_length=4, min_length=2)]
+    """
+    As respostas propostas, que viram os botões.
+    """
+    recommended: Annotated[int, Field(ge=1, le=4)]
+    """
+    A opção que a pessoa recomenda, contada de 1.
+    """
+    avatar_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    Quem perguntou.
     """
 
 
@@ -4089,6 +4605,14 @@ class OfficeTicketCreatedV1(BaseModel):
     clearance: Annotated[list[ClearanceItem1] | None, Field(max_length=20)] = None
     """
     Os caminhos da segunda classe da constituição que o plano aprovado deixou o pedido tocar (o M35).
+    """
+    phase: Annotated[str | None, Field(max_length=60, min_length=1)] = None
+    """
+    Só no pedido de um projeto (o M37): a fase do plano.
+    """
+    stories: Annotated[list[Story] | None, Field(max_length=12, min_length=1)] = None
+    """
+    Só no pedido de um projeto (o M37): as histórias da especificação que ele atende.
     """
 
 

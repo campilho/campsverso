@@ -1,0 +1,29 @@
+{
+  "type": "campsverso.data.especificacao.v1",
+  "project": "projeto-ficha-na-tela",
+  "objective": "Ver, numa janela só de leitura, quem é cada pessoa do escritório. Deu certo se ninguém precisar abrir o arquivo da ficha.",
+  "stories": [
+    {
+      "id": "h1",
+      "title": "Ver a ficha de uma pessoa",
+      "priority": 1,
+      "criteria": [
+        "QUANDO alguém clica no nome de uma pessoa, O SISTEMA DEVE abrir a ficha dela."
+      ]
+    },
+    {
+      "id": "h2",
+      "title": "Ver só o que o meu papel permite",
+      "priority": 1,
+      "criteria": [
+        "QUANDO um convidado abre uma ficha, O SISTEMA DEVE esconder as memórias."
+      ]
+    }
+  ],
+  "out_of_scope": [
+    "Editar a ficha."
+  ],
+  "open": [
+    "A ordem das abas: fica a da folha de desenho."
+  ]
+}

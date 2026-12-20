@@ -94,6 +94,23 @@
               "description": "Um caminho do repositório, relativo à raiz; o `*` vale como no glob."
             },
             "description": "Os caminhos da segunda classe da constituição (\"só com alçada\") que o pedido pode tocar. A aprovação do plano vale como o ok de antemão do proprietário."
+          },
+          "phase": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "A fase do plano em que a tarefa entra (o M37), para a tela agrupar."
+          },
+          "stories": {
+            "type": "array",
+            "uniqueItems": true,
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+              "type": "string",
+              "pattern": "^h[0-9]{1,2}$"
+            },
+            "description": "As histórias da especificação que a tarefa atende (o M37). Com uma especificação, o plano cobre todas."
           }
         }
       },

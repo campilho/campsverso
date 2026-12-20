@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts://events/office/meeting.closed.v1",
+  "title": "OfficeMeetingClosedV1",
+  "description": "A reunião acabou (o M37, ADR-0108): quem encerra é sempre o kernel, com o que ela tiver. As falas e a ordem do dia estão nos fatos dela.",
+  "x-type": "campsverso.office.meeting.closed.v1",
+  "x-visibility": "world",
+  "x-producer": "kernel",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "meeting_id",
+    "kind",
+    "project_id",
+    "reason",
+    "spoke"
+  ],
+  "properties": {
+    "meeting_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "A reunião: a entidade no mundo (`reuniao-001`)."
+    },
+    "kind": {
+      "$ref": "contracts://common/defs.v1#/$defs/token",
+      "description": "Que reunião é: `abertura`, `repasse` ou `rota`."
+    },
+    "project_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "O projeto: a entidade no quadro (`projeto-<nome>`)."
+    },
+    "reason": {
+      "$ref": "contracts://common/defs.v1#/$defs/token",
+      "description": "Por que acabou: `completa`, `tempo` (o teto de minutos), `ninguem` (nenhum convidado veio), `encerrada` (o proprietário encerrou) ou `cancelada` (o projeto foi arquivado)."
+    },
+    "spoke": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 10,
+      "items": {
+        "$ref": "contracts://common/defs.v1#/$defs/entity_id"
+      },
+      "description": "Quem falou, na ordem."
+    },
+    "questions": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5,
+      "description": "Só na abertura: quantas perguntas ficaram para o proprietário."
+    },
+    "ticket_id": {
+      "$ref": "contracts://common/defs.v1#/$defs/entity_id",
+      "description": "Só na de rota: a tarefa que travou."
+    }
+  }
+}

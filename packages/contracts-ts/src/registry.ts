@@ -216,6 +216,12 @@ export const CONTRACT_TYPES = {
     producer: "codehost",
     dataschema: "contracts://commands/office/pull_request.review.v1",
   },
+  "campsverso.cmd.office.question.answer.v1": {
+    kind: "command",
+    visibility: "observer",
+    producer: "phone",
+    dataschema: "contracts://commands/office/question.answer.v1",
+  },
   "campsverso.cmd.office.session.pause.v1": {
     kind: "command",
     visibility: "observer",
@@ -426,6 +432,36 @@ export const CONTRACT_TYPES = {
     producer: "kernel|phone|controller",
     dataschema: "contracts://events/office/limit.reached.v1",
   },
+  "campsverso.office.meeting.called.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/meeting.called.v1",
+  },
+  "campsverso.office.meeting.closed.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/meeting.closed.v1",
+  },
+  "campsverso.office.meeting.passed.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/meeting.passed.v1",
+  },
+  "campsverso.office.meeting.said.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/meeting.said.v1",
+  },
+  "campsverso.office.meeting.started.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/meeting.started.v1",
+  },
   "campsverso.office.phone.noted.v1": {
     kind: "event",
     visibility: "observer",
@@ -509,6 +545,30 @@ export const CONTRACT_TYPES = {
     visibility: "world",
     producer: "kernel",
     dataschema: "contracts://events/office/project.promoted.v1",
+  },
+  "campsverso.office.project.requested.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/project.requested.v1",
+  },
+  "campsverso.office.project.specified.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/project.specified.v1",
+  },
+  "campsverso.office.question.answered.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/question.answered.v1",
+  },
+  "campsverso.office.question.raised.v1": {
+    kind: "event",
+    visibility: "world",
+    producer: "kernel",
+    dataschema: "contracts://events/office/question.raised.v1",
   },
   "campsverso.office.reflection.chosen.v1": {
     kind: "event",
@@ -975,6 +1035,7 @@ export interface PayloadByType {
   "campsverso.cmd.office.project.report.v1": T.CmdOfficeProjectReportV1;
   "campsverso.cmd.office.pull_request.report.v1": T.CmdOfficePullRequestReportV1;
   "campsverso.cmd.office.pull_request.review.v1": T.CmdOfficePullRequestReviewV1;
+  "campsverso.cmd.office.question.answer.v1": T.CmdOfficeQuestionAnswerV1;
   "campsverso.cmd.office.session.pause.v1": T.CmdOfficeSessionPauseV1;
   "campsverso.cmd.office.visit.close.v1": T.CmdOfficeVisitCloseV1;
   "campsverso.cmd.office.visit.open.v1": T.CmdOfficeVisitOpenV1;
@@ -1010,6 +1071,11 @@ export interface PayloadByType {
   "campsverso.office.hand.raised.v1": T.OfficeHandRaisedV1;
   "campsverso.office.light.switched.v1": T.OfficeLightSwitchedV1;
   "campsverso.office.limit.reached.v1": T.OfficeLimitReachedV1;
+  "campsverso.office.meeting.called.v1": T.OfficeMeetingCalledV1;
+  "campsverso.office.meeting.closed.v1": T.OfficeMeetingClosedV1;
+  "campsverso.office.meeting.passed.v1": T.OfficeMeetingPassedV1;
+  "campsverso.office.meeting.said.v1": T.OfficeMeetingSaidV1;
+  "campsverso.office.meeting.started.v1": T.OfficeMeetingStartedV1;
   "campsverso.office.phone.noted.v1": T.OfficePhoneNotedV1;
   "campsverso.office.phone.received.v1": T.OfficePhoneReceivedV1;
   "campsverso.office.phone.sent.v1": T.OfficePhoneSentV1;
@@ -1024,6 +1090,10 @@ export interface PayloadByType {
   "campsverso.office.project.pr_closed.v1": T.OfficeProjectPrClosedV1;
   "campsverso.office.project.pr_opened.v1": T.OfficeProjectPrOpenedV1;
   "campsverso.office.project.promoted.v1": T.OfficeProjectPromotedV1;
+  "campsverso.office.project.requested.v1": T.OfficeProjectRequestedV1;
+  "campsverso.office.project.specified.v1": T.OfficeProjectSpecifiedV1;
+  "campsverso.office.question.answered.v1": T.OfficeQuestionAnsweredV1;
+  "campsverso.office.question.raised.v1": T.OfficeQuestionRaisedV1;
   "campsverso.office.reflection.chosen.v1": T.OfficeReflectionChosenV1;
   "campsverso.office.session.closed.v1": T.OfficeSessionClosedV1;
   "campsverso.office.session.opened.v1": T.OfficeSessionOpenedV1;

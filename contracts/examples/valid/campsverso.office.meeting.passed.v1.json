@@ -1,0 +1,22 @@
+{
+  "specversion": "1.0",
+  "id": "01a12d2b-6c60-7a00-8b37-1a2b3c4d5e05",
+  "source": "/kernel/office-campsverso-05",
+  "type": "campsverso.office.meeting.passed.v1",
+  "time": "2026-12-20T13:00:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts://events/office/meeting.passed.v1",
+  "worldid": "office-campsverso-05",
+  "cartridge": "office_campsverso",
+  "tick": 18000,
+  "simtime": "2026-12-20T10:00:00-03:00",
+  "seq": 6000,
+  "provenance": "simulated",
+  "visibility": "world",
+  "data": {
+    "meeting_id": "reuniao-001",
+    "avatar_id": "livia",
+    "round": 1,
+    "reason": "tempo"
+  }
+}

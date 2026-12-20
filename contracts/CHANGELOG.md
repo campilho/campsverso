@@ -4,6 +4,15 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
 
 ## Depois da v0.4.0
 
+### A reunião e a meta (ADR-0108)
+
+- **O pedido de um projeto em texto livre,** `campsverso.office.project.requested.v1`: o nome, o texto, o modelo, quem vai à abertura e o teto até os limites. O `office.project.opened.v1` continua saindo só quando há teto e plano, e ganha `model` e `specification`, opcionais.
+- **A reunião,** cinco eventos do kernel: `campsverso.office.meeting.called.v1`, `started.v1`, `said.v1`, `passed.v1` e `closed.v1`. A fala de uma reunião não é o `avatar.spoke.v1`: fora da vez, nenhuma mente responde.
+- **As perguntas da abertura:** `campsverso.office.question.raised.v1` e `answered.v1`, e o comando `campsverso.cmd.office.question.answer.v1`, do telefone.
+- **A especificação,** `campsverso.data.especificacao.v1` (`data/especificacao.v1`): o objetivo, as histórias com os critérios, o que fica de fora e o que ficou em aberto. Sai no `campsverso.office.project.specified.v1`, com a previsão do kernel.
+- O `data.plano.v1` ganha `phase` e `stories` em cada pedido, e o `office.ticket.created.v1`, os mesmos dois, todos opcionais.
+- O `llm.call.completed.v1` ganha `project_id`, opcional: a chamada feita em nome de um projeto, sem um pedido.
+
 ### O FOS 9000 (ADR-0107)
 
 - **Um domínio e um produtor novos,** `knowledge`: o acervo da organização, que não é do mundo nem do kernel.

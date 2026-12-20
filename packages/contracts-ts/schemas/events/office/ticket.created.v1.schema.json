@@ -99,6 +99,23 @@
         "maxLength": 200
       },
       "description": "Os caminhos da segunda classe da constituição que o plano aprovado deixou o pedido tocar (o M35)."
+    },
+    "phase": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "description": "Só no pedido de um projeto (o M37): a fase do plano."
+    },
+    "stories": {
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "type": "string",
+        "pattern": "^h[0-9]{1,2}$"
+      },
+      "description": "Só no pedido de um projeto (o M37): as histórias da especificação que ele atende."
     }
   }
 }

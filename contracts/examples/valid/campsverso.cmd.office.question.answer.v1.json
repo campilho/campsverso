@@ -1,0 +1,19 @@
+{
+  "specversion": "1.0",
+  "id": "01a12d2b-6c60-7a00-8b37-1a2b3c4d5e20",
+  "source": "/phone/office-campsverso-05",
+  "type": "campsverso.cmd.office.question.answer.v1",
+  "time": "2026-12-05T13:00:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts://commands/office/question.answer.v1",
+  "worldid": "office-campsverso-05",
+  "cartridge": "office_campsverso",
+  "seq": 1,
+  "provenance": "real",
+  "visibility": "observer",
+  "data": {
+    "question_id": "pergunta-001",
+    "option": 1
+  },
+  "actor": "system/phone"
+}

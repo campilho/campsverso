@@ -1,6 +1,6 @@
 # M37 — A reunião e a meta
 
-**Proposto em 20/dez/2026, à espera da aprovação do usuário.** Nenhum código antes dela. As decisões da §11 viram a ADR-0108.
+**Aprovado em 20/dez/2026,** com as recomendações da §11, que estão na ADR-0108. O que mudou ao construir está no adendo dela.
 
 **Em uma frase:** o proprietário escreve o que quer em texto livre, os devs se reúnem e perguntam o que falta, sai uma especificação, e o plano dela vira fichas no mural, com uma tela que mostra o projeto andar.
 

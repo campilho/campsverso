@@ -1666,6 +1666,40 @@
         }
       }
     },
+    "CmdOfficeQuestionAnswerV1": {
+      "title": "CmdOfficeQuestionAnswerV1",
+      "description": "A resposta do proprietário a uma pergunta da abertura, vinda do telefone (o M37, ADR-0108). O kernel confere a pergunta e a opção como na tela e publica o `office.question.answered.v1`, com o canal `phone`. Traz a opção, o texto ou o `how`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "question_id"
+      ],
+      "properties": {
+        "question_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "A pergunta: a entidade no mundo (`pergunta-001`)."
+        },
+        "option": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4,
+          "description": "A opção do botão tocado, contada de 1."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "O que o proprietário escreveu, citando a pergunta."
+        },
+        "how": {
+          "enum": [
+            "delegada",
+            "pulada"
+          ],
+          "description": "O botão \"Decidam vocês\" ou \"Pular\"."
+        }
+      }
+    },
     "CmdOfficeSessionPauseV1": {
       "title": "CmdOfficeSessionPauseV1",
       "description": "O `/pausar <nome>` do telefone (o M32, ADR-0103): o gerente pausa o pedido que o dev está fazendo, como o botão \"Pausar a sessão\" da ficha. A central da linha manda; o kernel publica o office.session.pause_requested. A recusa (o dev sem pedido em \"fazendo\") sai no world.command.rejected, com o motivo em português, que a central leva ao usuário.",
@@ -1847,6 +1881,99 @@
           },
           "maxItems": 100,
           "description": "Os PRs mesclados desde a versão de antes, quando o supervisor os conhece."
+        }
+      }
+    },
+    "DataEspecificacaoV1": {
+      "title": "DataEspecificacaoV1",
+      "description": "A especificação de um projeto (o M37, ADR-0108): o quê e o porquê, antes do como. Sai da reunião de abertura e das respostas do proprietário; o publicador a grava em `docs/projetos/<projeto>/especificacao.yaml`, ao lado do requisito, e o plano cobre cada história dela.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "project",
+        "objective",
+        "stories"
+      ],
+      "properties": {
+        "type": {
+          "const": "campsverso.data.especificacao.v1"
+        },
+        "project": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O projeto: a entidade no quadro (`projeto-<nome>`)."
+        },
+        "objective": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Para quê, e como saber que deu certo."
+        },
+        "stories": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "title": "EspecificacaoHistoria",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "title",
+              "priority",
+              "criteria"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^h[0-9]{1,2}$",
+                "description": "O nome da história, que as tarefas do plano citam (`h1`)."
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "priority": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3,
+                "description": "1 é indispensável; 3 pode ficar para depois."
+              },
+              "criteria": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 8,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "description": "Os critérios de aceite, na forma \"QUANDO isto, O SISTEMA DEVE aquilo\"."
+              }
+            }
+          },
+          "description": "As histórias, da mais importante para a menos."
+        },
+        "out_of_scope": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "description": "O que fica de fora."
+        },
+        "open": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "description": "O que ficou sem resposta, e o que se assume no lugar."
         }
       }
     },
@@ -2259,6 +2386,23 @@
                   "description": "Um caminho do repositório, relativo à raiz; o `*` vale como no glob."
                 },
                 "description": "Os caminhos da segunda classe da constituição (\"só com alçada\") que o pedido pode tocar. A aprovação do plano vale como o ok de antemão do proprietário."
+              },
+              "phase": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60,
+                "description": "A fase do plano em que a tarefa entra (o M37), para a tela agrupar."
+              },
+              "stories": {
+                "type": "array",
+                "uniqueItems": true,
+                "minItems": 1,
+                "maxItems": 12,
+                "items": {
+                  "type": "string",
+                  "pattern": "^h[0-9]{1,2}$"
+                },
+                "description": "As histórias da especificação que a tarefa atende (o M37). Com uma especificação, o plano cobre todas."
               }
             }
           },
@@ -3489,6 +3633,10 @@
           "$ref": "#/$defs/EntityId",
           "description": "O pedido do escritório em que a mente trabalhava (ADR-0080): a guarda soma o gasto por pedido."
         },
+        "project_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O projeto em nome de quem se chamou, sem um pedido (o M37, ADR-0108): uma reunião ou a especificação. A guarda soma o gasto ao projeto."
+        },
         "provider": {
           "$ref": "#/$defs/Token",
           "description": "O provedor do adaptador: anthropic, openrouter…"
@@ -4217,15 +4365,15 @@
       "properties": {
         "limit": {
           "$ref": "#/$defs/Token",
-          "description": "Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`, `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida` e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo` (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada) `respostas_dev` (o fusível de respostas do dev), e as do M32 (ADR-0103): `sessoes_por_pedido` e `sessao_sem_mudanca` (os freios da sessão no kernel), `reflexoes_por_pedido` e `outro_jeito_por_pedido` (os freios da reflexão), `teto_do_pedido` (o pedido estacionado no teto de gasto) e `teto_do_projeto` (o pedido estacionado, e o projeto pausado, no teto de gasto do projeto, ADR-0106)."
+          "description": "Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`, `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida` e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo` (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada) `respostas_dev` (o fusível de respostas do dev), e as do M32 (ADR-0103): `sessoes_por_pedido` e `sessao_sem_mudanca` (os freios da sessão no kernel), `reflexoes_por_pedido` e `outro_jeito_por_pedido` (os freios da reflexão), `teto_do_pedido` (o pedido estacionado no teto de gasto) e `teto_do_projeto` (o pedido estacionado, e o projeto pausado, no teto de gasto do projeto, ADR-0106), e as do M37 (ADR-0108): `reuniao_tempo` e `reunioes_por_dia` (os tetos da reunião) e `especificacao_tempo` (a especificação que não veio)."
         },
         "who": {
           "$ref": "#/$defs/EntityId",
-          "description": "Quem a atingiu: o dev (`tiago`), a linha (`linha`) ou o usuário pelo telefone (`telefone`)."
+          "description": "Quem a atingiu: o dev (`tiago`), a linha (`linha`) o usuário pelo telefone (`telefone`) ou a reunião (`reuniao`)."
         },
         "outcome": {
           "$ref": "#/$defs/Token",
-          "description": "O que aconteceu depois: `recusou` (o kernel recusou o pedido), `largou` (a mensagem não saiu), `abriu` e `fechou` (o fusível; fecha só pelo `/religar`), `barrou` (o robô), `ignorou` (a conversa de fora) ou `rotina` (a rotina responde no lugar do modelo) ou `parou` (o pedido fica sem a próxima sessão) ou `estacionou` (o pedido foi para `travado`)."
+          "description": "O que aconteceu depois: `recusou` (o kernel recusou o pedido), `largou` (a mensagem não saiu), `abriu` e `fechou` (o fusível; fecha só pelo `/religar`), `barrou` (o robô), `ignorou` (a conversa de fora) ou `rotina` (a rotina responde no lugar do modelo) ou `parou` (o pedido fica sem a próxima sessão) ou `estacionou` (o pedido foi para `travado`) ou `encerrou` (a reunião acabou com o que tinha)."
         },
         "threshold": {
           "type": "integer",
@@ -4249,6 +4397,262 @@
           "minLength": 1,
           "maxLength": 200,
           "description": "O motivo em poucas palavras, sem o texto de ninguém: o que o robô `telefone` disse da mensagem, ou a falha da linha."
+        }
+      }
+    },
+    "OfficeMeetingCalledV1": {
+      "title": "OfficeMeetingCalledV1",
+      "description": "O kernel chamou uma reunião (o M37, ADR-0108). Ninguém para uma sessão por causa dela: quem está livre vai à mesa, e ela começa com quem veio. Sem ninguém, acaba sozinha.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "meeting_id",
+        "number",
+        "kind",
+        "project_id",
+        "agenda",
+        "people"
+      ],
+      "properties": {
+        "meeting_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "A reunião: a entidade no mundo (`reuniao-001`)."
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número da reunião, na ordem em que foram chamadas no mundo."
+        },
+        "kind": {
+          "$ref": "#/$defs/Token",
+          "description": "Que reunião é: `abertura`, `repasse` ou `rota`."
+        },
+        "project_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O projeto: a entidade no quadro (`projeto-<nome>`)."
+        },
+        "agenda": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "A pauta, montada pelo kernel a partir do quadro."
+        },
+        "people": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/EntityId"
+          },
+          "description": "Os convidados, na ordem da fala."
+        },
+        "ticket_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "Só na de rota: a tarefa que travou."
+        }
+      }
+    },
+    "OfficeMeetingClosedV1": {
+      "title": "OfficeMeetingClosedV1",
+      "description": "A reunião acabou (o M37, ADR-0108): quem encerra é sempre o kernel, com o que ela tiver. As falas e a ordem do dia estão nos fatos dela.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "meeting_id",
+        "kind",
+        "project_id",
+        "reason",
+        "spoke"
+      ],
+      "properties": {
+        "meeting_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "A reunião: a entidade no mundo (`reuniao-001`)."
+        },
+        "kind": {
+          "$ref": "#/$defs/Token",
+          "description": "Que reunião é: `abertura`, `repasse` ou `rota`."
+        },
+        "project_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O projeto: a entidade no quadro (`projeto-<nome>`)."
+        },
+        "reason": {
+          "$ref": "#/$defs/Token",
+          "description": "Por que acabou: `completa`, `tempo` (o teto de minutos), `ninguem` (nenhum convidado veio), `encerrada` (o proprietário encerrou) ou `cancelada` (o projeto foi arquivado)."
+        },
+        "spoke": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/EntityId"
+          },
+          "description": "Quem falou, na ordem."
+        },
+        "questions": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5,
+          "description": "Só na abertura: quantas perguntas ficaram para o proprietário."
+        },
+        "ticket_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "Só na de rota: a tarefa que travou."
+        }
+      }
+    },
+    "OfficeMeetingPassedV1": {
+      "title": "OfficeMeetingPassedV1",
+      "description": "Alguém não usou a vez numa reunião (o M37, ADR-0108), e ela seguiu.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "meeting_id",
+        "avatar_id",
+        "round",
+        "reason"
+      ],
+      "properties": {
+        "meeting_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "A reunião: a entidade no mundo (`reuniao-001`)."
+        },
+        "avatar_id": {
+          "$ref": "#/$defs/EntityId"
+        },
+        "round": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A rodada."
+        },
+        "reason": {
+          "$ref": "#/$defs/Token",
+          "description": "Por quê: `nada` (a pessoa passou a vez), `tempo` (a vez venceu) ou `saiu` (a pessoa deixou a sala)."
+        }
+      }
+    },
+    "OfficeMeetingSaidV1": {
+      "title": "OfficeMeetingSaidV1",
+      "description": "Uma fala numa reunião (o M37, ADR-0108), de quem estava com a vez. Não é o `avatar.spoke.v1` de propósito: fora da vez, nenhuma mente responde.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "meeting_id",
+        "avatar_id",
+        "round",
+        "text"
+      ],
+      "properties": {
+        "meeting_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "A reunião: a entidade no mundo (`reuniao-001`)."
+        },
+        "avatar_id": {
+          "$ref": "#/$defs/EntityId"
+        },
+        "round": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A rodada."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "covered": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/Token"
+          },
+          "description": "Só na abertura: os itens das perguntas mínimas que o pedido já responde, para quem fala."
+        },
+        "choice": {
+          "$ref": "#/$defs/Token",
+          "description": "Só na de rota: a saída que a pessoa apoia (`devolver`, `outro_dev`, `dividir` ou `perguntar`)."
+        },
+        "order": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "title": "MeetingOrderItem",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ticket_number",
+              "avatar_id"
+            ],
+            "properties": {
+              "ticket_number": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "O pedido."
+              },
+              "avatar_id": {
+                "$ref": "#/$defs/EntityId",
+                "description": "O dev que o pega primeiro."
+              }
+            }
+          },
+          "description": "Só no fecho do repasse: a ordem do dia, quem pega o quê primeiro."
+        }
+      }
+    },
+    "OfficeMeetingStartedV1": {
+      "title": "OfficeMeetingStartedV1",
+      "description": "A reunião começou, com quem está na mesa (o M37, ADR-0108).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "meeting_id",
+        "kind",
+        "project_id",
+        "people",
+        "ends_by_tick"
+      ],
+      "properties": {
+        "meeting_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "A reunião: a entidade no mundo (`reuniao-001`)."
+        },
+        "kind": {
+          "$ref": "#/$defs/Token",
+          "description": "Que reunião é: `abertura`, `repasse` ou `rota`."
+        },
+        "project_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O projeto: a entidade no quadro (`projeto-<nome>`)."
+        },
+        "people": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/EntityId"
+          },
+          "description": "Quem está, na ordem da fala."
+        },
+        "missing": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/EntityId"
+          },
+          "description": "Os convidados que não vieram: recebem a ata."
+        },
+        "ends_by_tick": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "O tick em que o kernel encerra a reunião, com o que ela tiver."
         }
       }
     },
@@ -4556,6 +4960,13 @@
         "by": {
           "$ref": "#/$defs/EntityId",
           "description": "Quem abriu: o gerente, que o proprietário controla."
+        },
+        "model": {
+          "$ref": "#/$defs/Token",
+          "description": "O modelo do projeto: `funcionalidade`, `defeito` ou `especificar` (para na especificação)."
+        },
+        "specification": {
+          "$ref": "#/$defs/DataEspecificacaoV1"
         }
       }
     },
@@ -4700,6 +5111,246 @@
           "type": "integer",
           "minimum": 1,
           "description": "O número do PR no GitHub."
+        }
+      }
+    },
+    "OfficeProjectRequestedV1": {
+      "title": "OfficeProjectRequestedV1",
+      "description": "O proprietário pediu um projeto (o M37, ADR-0108): o nome, um texto livre, o modelo e quem vai à reunião de abertura. O projeto existe no quadro, ainda sem teto, sem especificação e sem pedidos; o `office.project.opened.v1` sai depois, com os limites. Até lá, vale o teto da abertura.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_id",
+        "title",
+        "request",
+        "model",
+        "people",
+        "opening_budget_usd",
+        "by"
+      ],
+      "properties": {
+        "project_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O projeto: a entidade no quadro (`projeto-<nome>`)."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "request": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 6000,
+          "description": "O que se espera, nas palavras do proprietário."
+        },
+        "model": {
+          "$ref": "#/$defs/Token",
+          "description": "O modelo do projeto: `funcionalidade`, `defeito` ou `especificar` (para na especificação)."
+        },
+        "people": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/EntityId"
+          },
+          "description": "Os devs escolhidos para a abertura."
+        },
+        "opening_budget_usd": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000,
+          "description": "O teto de gasto do projeto até os limites, em dólares (a guarda de orçamento, no escopo `project`)."
+        },
+        "by": {
+          "$ref": "#/$defs/EntityId",
+          "description": "Quem pediu: o gerente, que o proprietário controla."
+        }
+      }
+    },
+    "OfficeProjectSpecifiedV1": {
+      "title": "OfficeProjectSpecifiedV1",
+      "description": "A especificação do projeto ficou pronta (o M37, ADR-0108): quem planeja a escreveu depois das respostas. Espera os limites, que o proprietário escolhe com a sugestão ao lado.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_id",
+        "by",
+        "specification",
+        "forecast"
+      ],
+      "properties": {
+        "project_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O projeto: a entidade no quadro (`projeto-<nome>`)."
+        },
+        "by": {
+          "$ref": "#/$defs/EntityId",
+          "description": "Quem a escreveu."
+        },
+        "specification": {
+          "$ref": "#/$defs/DataEspecificacaoV1"
+        },
+        "forecast": {
+          "title": "ProjectForecast",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tickets",
+            "usd",
+            "minutes",
+            "suggested_usd"
+          ],
+          "description": "A previsão do kernel, por uma tabela fixa do gênero: quantas tarefas, quanto custam, quanto tempo levam e o teto sugerido.",
+          "properties": {
+            "tickets": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "As tarefas previstas."
+            },
+            "usd": {
+              "type": "number",
+              "minimum": 0
+            },
+            "minutes": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "O tempo de trabalho previsto."
+            },
+            "suggested_usd": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        }
+      }
+    },
+    "OfficeQuestionAnsweredV1": {
+      "title": "OfficeQuestionAnsweredV1",
+      "description": "O proprietário resolveu uma pergunta da abertura (o M37, ADR-0108), pela tela ou pelo telefone.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "question_id",
+        "number",
+        "project_id",
+        "how",
+        "by",
+        "channel"
+      ],
+      "properties": {
+        "question_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "A pergunta: a entidade no mundo (`pergunta-001`)."
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número da pergunta."
+        },
+        "project_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O projeto: a entidade no quadro (`projeto-<nome>`)."
+        },
+        "how": {
+          "$ref": "#/$defs/Token",
+          "description": "Como: `opcao`, `texto`, `delegada` (\"Decidam vocês\": vale a recomendada) ou `pulada` (fica em aberto na especificação)."
+        },
+        "option": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4,
+          "description": "A opção que vale, contada de 1."
+        },
+        "answer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "A resposta em texto; numa opção, o texto dela e o comentário."
+        },
+        "by": {
+          "$ref": "#/$defs/EntityId"
+        },
+        "channel": {
+          "enum": [
+            "screen",
+            "phone"
+          ],
+          "description": "Por onde a resposta veio."
+        }
+      }
+    },
+    "OfficeQuestionRaisedV1": {
+      "title": "OfficeQuestionRaisedV1",
+      "description": "Uma pergunta da reunião de abertura ao proprietário (o M37, ADR-0108): o item das perguntas mínimas, as opções e a recomendada. Não vence; o telefone a recebe com os botões.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "question_id",
+        "number",
+        "project_id",
+        "meeting_id",
+        "item",
+        "question",
+        "options",
+        "recommended",
+        "avatar_id"
+      ],
+      "properties": {
+        "question_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "A pergunta: a entidade no mundo (`pergunta-001`)."
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "O número da pergunta, na ordem em que foram feitas no mundo."
+        },
+        "project_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "O projeto: a entidade no quadro (`projeto-<nome>`)."
+        },
+        "meeting_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "A reunião: a entidade no mundo (`reuniao-001`)."
+        },
+        "item": {
+          "$ref": "#/$defs/Token",
+          "description": "O item das perguntas mínimas (`objetivo`, `quem_usa`, `escopo`…)."
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "why": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Por que a resposta muda o projeto."
+        },
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 4,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "description": "As respostas propostas, que viram os botões."
+        },
+        "recommended": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4,
+          "description": "A opção que a pessoa recomenda, contada de 1."
+        },
+        "avatar_id": {
+          "$ref": "#/$defs/EntityId",
+          "description": "Quem perguntou."
         }
       }
     },
@@ -5260,6 +5911,23 @@
             "maxLength": 200
           },
           "description": "Os caminhos da segunda classe da constituição que o plano aprovado deixou o pedido tocar (o M35)."
+        },
+        "phase": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Só no pedido de um projeto (o M37): a fase do plano."
+        },
+        "stories": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "pattern": "^h[0-9]{1,2}$"
+          },
+          "description": "Só no pedido de um projeto (o M37): as histórias da especificação que ele atende."
         }
       }
     },
