@@ -40,6 +40,14 @@ def test_o_sandbox_com_github_publica_em_ramos_so_dele(tmp_path: Path) -> None:
     assert world["codehost"]["branch_prefix"] == "dev/sandbox-20261121-103000/"
 
 
+def test_o_sandbox_do_escritorio_vivo_nao_publica_nem_liga_sem_pedir(tmp_path: Path) -> None:
+    live = Path(__file__).parents[2] / "config" / "worlds" / "office-campsverso-05.yaml"
+    write = sandbox._world_file  # pyright: ignore[reportPrivateUsage]
+    world = yaml.safe_load(write(tmp_path, source=live).read_text("utf-8"))
+    assert not {"codehost", "phone"} & set(world)
+    assert {"codehost", "phone"} <= set(yaml.safe_load(live.read_text("utf-8")))
+
+
 def test_o_sandbox_com_telefone_liga_a_linha_so_ao_bot_de_testes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -90,6 +90,10 @@ def _world_file(
     phone: bool = False,
 ) -> Path:
     world = yaml.safe_load(source.read_text(encoding="utf-8"))
+    # O mundo do escritório vivo traz o GitHub e o telefone de verdade: sem pedir, um sandbox dele
+    # não publica nada nem liga para ninguém.
+    world.pop("codehost", None)
+    world.pop("phone", None)
     if phone:
         helpers = cast(dict[str, Any], world.get("helpers") or {})
         if "gerente" not in cast(list[str], helpers.get("avatars", [])):
