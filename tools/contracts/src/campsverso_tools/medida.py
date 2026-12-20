@@ -14,6 +14,9 @@ E **as reuniões** de cada projeto (o M37, ADR-0108): quantas, com quantas falas
 abertura, as perguntas em que o proprietário não ficou com a opção recomendada; na de rota, as vezes
 em que o gerente não seguiu a saída mais apoiada. Se uma reunião não muda nada, ela é só custo.
 
+E **os projetos** (o M38, ADR-0109): o nível de autonomia, as intervenções nossas, o custo e o tempo
+de cada um (`medida_projetos.py`).
+
 O dia é o do mundo (o `simtime`); a linha do diário, a hora de São Paulo. `--de` e `--ate` limitam
 os dias, os dois inclusive.
 """
@@ -30,6 +33,13 @@ from typing import Any, cast
 from zoneinfo import ZoneInfo
 
 from campsverso_tools.limits_report import WEEKDAYS, when
+from campsverso_tools.medida_projetos import (
+    Intervention,
+    Project,
+    Projects,
+    read_interventions,
+    render_projects,
+)
 from campsverso_tools.metrics import read_archive
 
 SAO_PAULO = ZoneInfo("America/Sao_Paulo")
@@ -133,6 +143,7 @@ class Measure:
     tickets: dict[str, Ticket] = field(default_factory=dict[str, Ticket])
     days: dict[str, Day] = field(default_factory=dict[str, Day])
     meetings: dict[str, Meeting] = field(default_factory=dict[str, Meeting])
+    projects: dict[str, Project] = field(default_factory=dict[str, Project])
 
 
 def _at(envelope: Mapping[str, Any]) -> datetime | None:
@@ -146,15 +157,18 @@ def collect(
     *,
     since: str | None = None,
     until: str | None = None,
+    interventions: Sequence[tuple[str, Intervention]] = (),
 ) -> Measure:
-    """Os pedidos e os dias do período. Um pedido entra se algo dele aconteceu no período."""
-    measure = Measure()
+    """Os pedidos, os dias e os projetos do período. Um pedido entra se algo dele aconteceu no
+    período; um projeto também, e entra inteiro."""
+    measure, projects = Measure(), Projects()
     asked: dict[str, tuple[str, int]] = {}  # a pergunta, a reunião dela e a opção recomendada
 
     def inside(date: str) -> bool:
         return not ((since and date < since) or (until and date > until))
 
     for envelope in events:
+        projects.add(envelope)
         kind = str(envelope.get("type"))
         if not (kind.startswith(OFFICE) or kind in (POSSESSED, LLM)):
             continue
@@ -181,6 +195,8 @@ def collect(
         _ticket_event(ticket, day, kind, data, _at(envelope))
     for entry in journal:
         _journal(measure, entry, inside)
+    projects.by_hand(interventions)
+    measure.projects = projects.inside(since, until)
     return measure
 
 
@@ -365,6 +381,7 @@ def render(world: str, folder: Path, measure: Measure) -> str:
                 f" | {_counts(t.manager)} | {_usd(t.cost)} | {_duration(t)} | {t.end} |"
             )
         lines.append("")
+    lines += render_projects(measure.projects)
     lines += _meetings(measure)
     lines += ["## Por dia", ""]
     days = {d: v for d, v in sorted(measure.days.items()) if not v.empty()}
@@ -425,6 +442,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--diario", type=Path, help="o diário do supervisor (supervisor.jsonl)")
     parser.add_argument("--de", dest="since", help="o primeiro dia, AAAA-MM-DD")
     parser.add_argument("--ate", dest="until", help="o último dia, AAAA-MM-DD")
+    parser.add_argument(
+        "--intervencoes", type=Path, help="a lista das intervenções escrita à mão (YAML)"
+    )
     args = parser.parse_args(argv)
     folder = cast(Path, args.archive)
     if not folder.is_dir():
@@ -437,8 +457,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             except ValueError:
                 print(f"medida: o dia {value!r} não é AAAA-MM-DD", file=sys.stderr)
                 return 2
+    try:
+        written = [] if args.intervencoes is None else read_interventions(args.intervencoes)
+    except (OSError, ValueError) as error:
+        print(f"medida: {error}", file=sys.stderr)
+        return 2
     measure = collect(
-        read_archive(folder), read_journal(args.diario), since=args.since, until=args.until
+        read_archive(folder),
+        read_journal(args.diario),
+        since=args.since,
+        until=args.until,
+        interventions=written,
     )
     sys.stdout.write(render(folder.name, folder, measure))
     return 0

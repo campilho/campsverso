@@ -1,0 +1,10 @@
+# As intervenções nossas num projeto do escritório que os fatos do mundo não mostram (ADR-0109): um
+# conserto no `main`, um serviço reiniciado à mão, um commit direto no ramo do projeto. Escritas na
+# hora, com o motivo. O `make medida` soma estas às que ele acha sozinho nos fatos.
+#
+# - projeto: ficha-na-tela
+#   quando: 2026-12-21 10:30
+#   o_que: consertamos o publicador no main e reiniciamos o escritório
+#   por_que: o App não tinha a permissão de mesclar no ramo
+#   mexeu_no_trabalho: false   # true se mexeu no código, no ramo ou num pedido do projeto (o N1)
+[]
