@@ -20,13 +20,19 @@ const TESTS = /pytest|\btests?\b/i;
 // Os fatos do quadro, da convocação, da luz e da mão levantada (o M29), em qualquer versão: o
 // `ticket.returned.v2` (ADR-0092) entra como o v1 dos dias antigos.
 // A reflexão e a pausa pedida (o M32) também; a sessão aberta e fechada, não: seriam muitas linhas.
-const SYSTEM = /^campsverso\.office\.((ticket|staff|light|hand|visit|reflection)\.[a-z_]+|session\.pause_requested)\.v\d+$/;
+const SYSTEM = /^campsverso\.office\.((ticket|staff|light|hand|visit|reflection)\.[a-z_]+|session\.pause_requested|meeting\.(called|closed)|question\.(raised|answered)|project\.(requested|specified|opened|plan_proposed|planned|adjusted|archived))\.v\d+$/;
 const LIGHT = "campsverso.office.light.switched.v1";
 // A mão levantada: quem levantou é o dev do fato, e não um `by`.
 const HAND = /^campsverso\.office\.hand\.[a-z_]+\.v\d+$/;
 const HAND_RAISED = "campsverso.office.hand.raised.v1";
 // A pergunta e a resposta da mão viram falas (o M29, o passo 7b); a mão vencida segue do sistema.
 const HAND_ANSWERED = "campsverso.office.hand.answered.v1";
+// A fala na reunião (o M37, ADR-0108) é uma fala como as outras; a pergunta ao proprietário, os
+// limites e o plano são linhas do sistema.
+const MEETING_SAID = "campsverso.office.meeting.said.v1";
+const QUESTION_RAISED = "campsverso.office.question.raised.v1";
+// Os fatos da reunião e do plano que não têm quem: a frase começa por eles.
+const NOBODY = /^campsverso\.office\.(meeting\.[a-z_]+|project\.plan_proposed)\.v\d+$/;
 // A visita pelo telefone (o M29, o passo 5): a que acaba sem o `/fechar` não tem quem a fechou.
 const VISIT_CLOSED = "campsverso.office.visit.closed.v1";
 
@@ -289,7 +295,7 @@ export class TalkLog {
       }
       return true;
     }
-    return event.type === SPOKE || event.type === NOTED || event.type === ROBOT_CALLED || SYSTEM.test(event.type);
+    return event.type === SPOKE || event.type === MEETING_SAID || event.type === NOTED || event.type === ROBOT_CALLED || SYSTEM.test(event.type);
   }
 }
 
@@ -356,7 +362,7 @@ export function linesOf(
     if (event.type === NOTED && typeof data.by === "string" && typeof data.text === "string") {
       // O recado do telefone (o M29, o passo 5): a fala de quem leva o telefone, marcada.
       lines.push({ kind: "speech", id: event.id, who: data.by, name: phoneName(state, data.by), text: data.text, mine: data.by === me, time });
-    } else if (event.type === SPOKE && typeof data.avatar_id === "string" && typeof data.text === "string") {
+    } else if ((event.type === SPOKE || event.type === MEETING_SAID) && typeof data.avatar_id === "string" && typeof data.text === "string") {
       lines.push({
         kind: "speech",
         id: event.id,
@@ -401,9 +407,9 @@ export function linesOf(
         // A luz que o temporizador do prédio acende ou apaga não tem quem (ADR-0088); a mão vencida
         // também não, e a frase começa por ela: "A mão do pedido 2 venceu".
         const ended = event.type === VISIT_CLOSED && data.reason !== "fechado";
-        const who = ended ? undefined : (data.by ?? data.author ?? data.dev);
+        const who = ended ? undefined : (data.by ?? data.author ?? data.dev ?? (event.type === QUESTION_RAISED ? data.avatar_id : undefined));
         const actor = nameOf(state, who) ?? (event.type === LIGHT ? "O temporizador" : undefined);
-        const alone = HAND.test(event.type) || ended ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+        const alone = HAND.test(event.type) || NOBODY.test(event.type) || ended ? text.charAt(0).toUpperCase() + text.slice(1) : text;
         lines.push({ kind: "system", id: event.id, text: actor === undefined ? alone : `${actor} ${text}`, time });
       }
     }

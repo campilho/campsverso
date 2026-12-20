@@ -194,7 +194,7 @@ const icons = new ItemIcons(() => {
 // Para os testes no navegador (Playwright): onde fica, na tela, o centro de um tile; o que o
 // jogador enxerga nele; o ícone de um item; onde a tela desenhou um avatar no último quadro; o que
 // cada avatar falou (a fala que interrompe, ADR-0080); o que a oficina de uma coisa mostra (o robô);
-// o que vai sobre a cabeça de um avatar (a mãozinha, o M29).
+// o que vai sobre a cabeça de um avatar (a mãozinha, o M29); e o projeto na parede (o M37).
 const saidBy = new Map<string, string[]>();
 Object.assign(window, {
   campsverso: {
@@ -205,6 +205,7 @@ Object.assign(window, {
     sight: (x: number, y: number) => map.sight?.(x, y),
     look: (id: string) => map.workshopLook?.(id),
     head: (id: string) => map.headOf?.(id),
+    wall: () => map.projectWall?.(),
     itemIcon: (item: string) => icons.url(item),
   },
 });
@@ -785,7 +786,7 @@ store.onEvents((events) => {
     if (event.type === TICKET_CREATED && data?.author === avatarId() && typeof data.title === "string") {
       clipboard.created(data.title); // a ficha nasceu: o rascunho da prancheta some
     }
-    if (event.type === SPOKE && typeof data?.avatar_id === "string" && typeof data.text === "string") {
+    if ((event.type === SPOKE || event.type === MEETING_SAID) && typeof data?.avatar_id === "string" && typeof data.text === "string") {
       map.speak?.(data.avatar_id, data.text); // o balão (ADR-0078); a linha do tempo guarda o texto inteiro
       saidBy.set(data.avatar_id, [...(saidBy.get(data.avatar_id) ?? []), data.text].slice(-20));
     }
@@ -813,6 +814,7 @@ store.onEvents((events) => {
 const MOVED = "campsverso.world.entity.moved.v1";
 const TICKET_CREATED = "campsverso.office.ticket.created.v1";
 const SPOKE = "campsverso.avatar.spoke.v1";
+const MEETING_SAID = "campsverso.office.meeting.said.v1"; // a fala na reunião também sai no balão (ADR-0108)
 
 function observeMove(data: Record<string, unknown>): void {
   const origin = data.origin as Tile | undefined;

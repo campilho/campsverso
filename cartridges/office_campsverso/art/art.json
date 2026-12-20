@@ -12,6 +12,8 @@
       "cards": {
         "x": 160
       },
+      "scoreboard": { "sheet": "placar_projeto", "digits": "placar_digitos", "x": 288, "y": 0, "done": [8, 14], "total": [8, 30], "step": 10, "thread": [6, 44, 20, 3] },
+      "rounds": { "sheet": "placa_rodadas", "x": 608, "y": 0 },
       "plaque": {
         "sheet": "placa_versao_larga",
         "x": 605,
@@ -189,6 +191,8 @@
     "office_campsverso-reforma": {
       "about": "A reforma do escritório (ADR-0097; docs/design/briefing-arte-reforma.md, §7): o quadro uma casa à esquerda, a placa larga na face da parede de baixo, as luminárias da planta nova, a porta de entrada que abre, o interruptor na altura da mão, a TV e o sofá da sala de TV e os arquivos encostados nos cubículos.",
       "cards": { "x": 32 },
+      "scoreboard": { "sheet": "placar_projeto", "digits": "placar_digitos", "x": 160, "y": 0, "done": [8, 14], "total": [8, 30], "step": 10, "thread": [6, 44, 20, 3] },
+      "rounds": { "sheet": "placa_rodadas", "x": 480, "y": 0 },
       "plaque": { "sheet": "placa_versao_larga", "x": 477, "y": 383, "frame": 0, "text": { "x": 12, "y": 14, "width": 104 } },
       "lights": {
         "lamps": [[2.5, 4.4], [6.5, 4.4], [2.5, 8.4], [6.5, 8.4], [2.5, 2.6], [16.5, 3.5], [12.5, 4], [15.5, 10.6], [9.5, 10.6]],

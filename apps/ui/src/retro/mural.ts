@@ -13,6 +13,7 @@ import type { FaceCache } from "./faces.ts";
 import { chipsOf } from "./model.ts";
 import { isOpening, liveMeeting, meetingName, openingLine } from "./opening.ts";
 import { budgetText, type ProjectView } from "./project.ts";
+import { waitsOwner } from "./wall.ts";
 import { MARKS, markOf, phasesOf, progressLine, progressOf, waitsFor, workerOf } from "./tasks.ts";
 
 export type MuralTab = "plano" | "pessoas" | "quadro";
@@ -54,7 +55,7 @@ function summary(project: ProjectView, state: ObserverState, actions: MuralActio
     : project.state === "planejando" && project.items.length > 0
       ? "O plano espera a sua aprovação."
       : progressLine(progress);
-  const waits = project.questions.some((q) => q.open) || project.state === "limites" || (project.state === "planejando" && project.items.length > 0);
+  const waits = waitsOwner(project);
   return el(
     "section",
     { className: "mural-summary" },
@@ -189,7 +190,7 @@ export interface ProjectChip {
 export function projectChip(project: ProjectView): ProjectChip {
   const progress = progressOf(project);
   const opening = isOpening(project.state);
-  const waiting = project.questions.some((q) => q.open) || project.state === "limites" || (project.state === "planejando" && project.items.length > 0);
+  const waiting = waitsOwner(project);
   const count = opening || progress.total === 0 ? project.stateLabel.toLowerCase() : `${String(progress.done)}/${String(progress.total)}`;
   const money = project.spent === undefined ? "" : usd(project.spent);
   return {

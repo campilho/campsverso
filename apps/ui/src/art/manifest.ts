@@ -266,6 +266,12 @@ export interface ArtManifest {
   readonly cards?: Cards;
   /** A placa da versão na parede (`Plaque`, ADR-0083). */
   readonly plaque?: Plaque;
+  /** O placar do projeto na parede do fundo (`Scoreboard`, ADR-0108). */
+  readonly scoreboard?: Scoreboard;
+  /** A placa das rodadas, na parede da sala de reunião (ADR-0108). */
+  readonly rounds?: { readonly sheet: string; readonly x: number; readonly y: number };
+  /** A vez de falar: o triângulo sobre quem está com a palavra, em dois quadros (ADR-0108). */
+  readonly turn?: { readonly sheet: string };
   /** Outros arquivos JSON da mesma camada, juntados antes deste (o `baloes.json` gerado pelo
    * `make arte-escritorio`); o que este diz vale por cima. */
   readonly include?: readonly string[];
@@ -417,6 +423,23 @@ export interface Plaque {
   readonly frame?: number;
   /** O retângulo de uma linha onde a tela escreve `<commit> <dd/mm>`, centrado. */
   readonly text: { readonly x: number; readonly y: number; readonly width: number; readonly color: string };
+}
+
+/** O placar do projeto na parede (o M37, ADR-0108): a folha, com um quadro por estado e os cartões em
+ * branco; o canto de cima à esquerda em pixels do mapa; e, dentro dele, onde a tela escreve as
+ * tarefas feitas e o total (dois algarismos cada) e pinta o fio do progresso. */
+export interface Scoreboard {
+  readonly sheet: string;
+  /** A folha dos algarismos, do 0 ao 9. */
+  readonly digits: string;
+  readonly x: number;
+  readonly y: number;
+  readonly done: readonly [number, number];
+  readonly total: readonly [number, number];
+  /** Do primeiro algarismo ao segundo. */
+  readonly step: number;
+  /** O fio do progresso: [x, y, largura, altura]. */
+  readonly thread: readonly [number, number, number, number];
 }
 
 /** O selo do PR de um pedido: aberto (com o CI, quando há), mesclado; fechado sem mesclar, nenhum. */

@@ -76,7 +76,11 @@
     "sofa_dois": { "image": "sofa_dois.png", "frame_width": 64, "frame_height": 64 },
     "mesinha_abajur": { "image": "mesinha_abajur.png", "frame_width": 32, "frame_height": 64 },
     "placa_versao_larga": { "image": "placa_versao_larga.png", "frame_width": 128, "frame_height": 64 },
-    "interruptor_alto": { "image": "interruptor_alto.png", "frame_width": 32, "frame_height": 64 }
+    "interruptor_alto": { "image": "interruptor_alto.png", "frame_width": 32, "frame_height": 64 },
+    "placar_projeto": { "image": "placar_projeto.png", "frame_width": 32, "frame_height": 64 },
+    "placar_digitos": { "image": "placar_digitos.png", "frame_width": 6, "frame_height": 10 },
+    "placa_rodadas": { "image": "placa_rodadas.png", "frame_width": 32, "frame_height": 64 },
+    "vez": { "image": "vez.png", "frame_width": 16, "frame_height": 16 }
   },
   "tiles": {
     "wall": { "color": "#cdbb8f" },
@@ -249,6 +253,7 @@
       "in_use": { "actions": ["restroom"], "frames": [1] }
     }
   },
+  "turn": { "sheet": "vez" },
   "time_tiles": {
     "night": {
       "janela-comeco": "janela-noite-comeco",

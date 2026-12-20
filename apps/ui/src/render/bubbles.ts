@@ -17,6 +17,8 @@ const FONT = "ui-monospace, monospace";
 /** A textura da mãozinha levantada (o M29). */
 const HAND_KEY = "mao-levantada";
 const NO_WRAP = 1000;
+/** O quanto o triângulo da vez empurra a fala para cima. */
+const TURN_HEIGHT = 13;
 
 function color(hex: string): number {
   return Number.parseInt(hex.replace("#", ""), 16);
@@ -125,6 +127,8 @@ export interface HeadInput {
   readonly hover: string | undefined;
   /** A mão levantada (o M29): a mãozinha no balão, no lugar do ícone da ação, até a resposta. */
   readonly hand?: boolean;
+  /** A vez de falar na reunião (o M37): a folha do triângulo e o quadro de agora. */
+  readonly turn?: { readonly sheet: string; readonly frame: number } | undefined;
 }
 
 /** Uma caixa de texto montada: a imagem, a textura e o texto dela. */
@@ -171,6 +175,7 @@ export class HeadView {
   private readonly balloon: Phaser.GameObjects.Text;
   // Com a arte: o balão com o ícone e o fio, a etiqueta e a fala.
   private bubble: { readonly group: Phaser.GameObjects.Container; readonly icon: Phaser.GameObjects.Image; readonly thread: Phaser.GameObjects.Graphics } | undefined;
+  private turn: Phaser.GameObjects.Image | undefined;
   private tip: Box | undefined;
   private speech: Box | undefined;
   private kit: BubbleKit | undefined;
@@ -268,6 +273,15 @@ export class HeadView {
     } else {
       tip.hide();
     }
+    // A vez de falar: o triângulo fica acima do balão, e a fala, acima dele.
+    const marked = input.turn !== undefined && tipText === undefined;
+    if (marked) {
+      this.turn ??= this.scene.add.image(0, 0, input.turn.sheet, 0).setOrigin(0.5, 1).setDepth(60);
+      this.turn.setTexture(input.turn.sheet, input.turn.frame).setPosition(x, above - 1);
+      above -= TURN_HEIGHT;
+    }
+    this.turn?.setVisible(marked);
+
     // A ação sem ícone (e o mouse em cima de quem faz algo) guarda a barra embaixo da etiqueta.
     this.drawBar(x, top, showBubble || hand ? undefined : progress);
 

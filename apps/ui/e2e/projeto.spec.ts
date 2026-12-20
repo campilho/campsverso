@@ -112,7 +112,7 @@ const SPEC = {
 };
 
 /** Um mundo com o projeto adiante: as entidades entram nas boas-vindas, e o resto é o demo. */
-async function staged(page: Page, state: "planejando" | "em_andamento"): Promise<void> {
+async function staged(page: Page, state: "planejando" | "em_andamento", meeting: Record<string, unknown> = {}): Promise<void> {
   const going = state === "em_andamento";
   const head = "a".repeat(40);
   const items = [
@@ -138,7 +138,7 @@ async function staged(page: Page, state: "planejando" | "em_andamento"): Promise
     "reuniao-001": {
       kind: "meeting",
       display_name: "A reunião de abertura",
-      attributes: { numero: 1, tipo: "abertura", projeto: PROJECT, pauta: "O diário da sala", convidados: "kenji livia tiago", presentes: "kenji livia tiago", falaram: "kenji livia tiago", estado: "encerrada", rodada: 1, rodadas: 2, motivo: "completa", tick: 400, dia: 1 },
+      attributes: { numero: 1, tipo: "abertura", projeto: PROJECT, pauta: "O diário da sala", convidados: "kenji livia tiago", presentes: "kenji livia tiago", falaram: "kenji livia tiago", estado: "encerrada", rodada: 1, rodadas: 2, motivo: "completa", tick: 400, dia: 1, ...meeting },
     },
     "fala-001-01": { kind: "meeting_speech", display_name: "Fala", attributes: { reuniao: "reuniao-001", ordem: 1, quem: "livia", rodada: 1, texto: "Falta saber quem vai ler.", tick: 420 } },
     "pergunta-001": {
@@ -176,6 +176,12 @@ async function staged(page: Page, state: "planejando" | "em_andamento"): Promise
       const said = JSON.parse(String(message)) as { type: string; state?: { entities: Record<string, unknown>; costs?: unknown } };
       if (said.type === "campsverso.realtime.welcome.v1" && said.state !== undefined) {
         Object.assign(said.state.entities, entities);
+        if (typeof meeting.vez === "string") {
+          // Quem fala, na sala de reunião; a página pode abrir antes de o dev nascer no mundo.
+          const speaker = meeting.vez;
+          const born = said.state.entities[speaker] ?? { entity_id: speaker, kind: "avatar", display_name: "Lívia", attributes: { papel: "dev", funcoes: "programar" } };
+          said.state.entities[speaker] = { ...born, position: { x: 20, y: 5 } };
+        }
         said.state.costs = { guard: { alive: true, limits: { usd_per_sim_day: 10, usd_total: 30 }, spent_total_usd: 9, exceeded: [], projects: { [PROJECT]: { spent_usd: 9.4, limit_usd: 25 } } } };
         ws.send(JSON.stringify(said));
         return;
@@ -241,6 +247,17 @@ test("com o plano andando: o mural, as pessoas, a tarefa, a visão geral e as at
   await dialog.getByRole("tab", { name: "Especificação" }).click();
   await expect(dialog).toContainText("Guardar em PDF");
   await page.screenshot({ path: `${SHOTS}/projeto-10-especificacao.png` });
+});
+
+test("a reunião na sala: o placar, a placa das rodadas, a vez e a fala no mapa", async ({ page }) => {
+  await staged(page, "em_andamento", { estado: "andamento", rodada: 2, rodadas: 2, vez: "livia" });
+  await page.setViewportSize({ width: 1456, height: 1000 });
+  await page.goto("/?view=player");
+  await dismissHelp(page);
+  await expect(page.locator(".retro-top-project")).toBeVisible({ timeout: 45_000 });
+  await expect.poll(async () => await page.evaluate(() => (window as unknown as { campsverso: { wall(): unknown } }).campsverso.wall())).toEqual({ score: 1, rounds: 3, turn: "livia" });
+  await page.getByRole("button", { name: "Mapa inteiro" }).click();
+  await page.screenshot({ path: `${SHOTS}/projeto-14-mapa.png` });
 });
 
 test("no celular, o mural e a janela do projeto cabem na largura", async ({ page }) => {

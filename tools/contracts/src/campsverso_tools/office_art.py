@@ -38,6 +38,8 @@ SOURCE = REPO / "docs/design/escritorio-arte/folhas"
 # As salas novas e o FOS 9000 (ADR-0107): as folhas vieram em outras pastas do design.
 ROOMS = REPO / "docs/design/mapas/folhas-novas"
 ORACLE = REPO / "docs/design/oraculo/folhas-novas"
+# O projeto no mapa (o M37, ADR-0108): o placar, a placa das rodadas e a vez de falar.
+PROJECT = REPO / "docs/design/projeto/arte/folhas-novas"
 GENRE = REPO / "cartridges/office/art"
 SCENARIO = REPO / "cartridges/office_campsverso/art"
 SCREEN = REPO / "docs/design/escritorio-arte/tela"
@@ -145,14 +147,19 @@ WALL_PIECES = (
     *((f"janela-sp-noite-{name}", "janela_sp_noite", k) for k, name in enumerate(SP_WINDOW)),
     ("placa-entrada", "placa_entrada", 0),
 )
-# O que a sala do FOS 9000 usa, copiado para o gênero: a pasta, a folha e o nome no cartucho.
-FOS_SHEETS = (
+# O que a sala do FOS 9000 e o projeto usam, copiado para o gênero: a pasta, a folha e o nome no
+# cartucho.
+COPIED = (
     (ORACLE, "ora_mainframe", "fos_maquina"),
     (ORACLE, "ora_impressora", "fos_impressora"),
     (ORACLE, "ora_fitas", "fos_fitas"),
     (ORACLE, "ora_selo", "fos_selo"),
     (ROOMS, "fichario", "fichario"),
     (ROOMS, "estante", "estante"),
+    (PROJECT, "placar_projeto", "placar_projeto"),
+    (PROJECT, "placar_digitos", "placar_digitos"),
+    (PROJECT, "placa_rodadas", "placa_rodadas"),
+    (PROJECT, "vez", "vez"),
 )
 # Os pisos das salas novas, na folha `piso`: o taco e o elevado.
 FLOORS = (("piso-taco", 1), ("piso-elevado", 4))
@@ -419,7 +426,7 @@ def outputs() -> dict[Path, bytes]:
     }
     for name in (*FURNITURE, *LOOSE, *INTERFACE):
         files[GENRE / f"{name}.png"] = (SOURCE / f"{name}.png").read_bytes()
-    for folder, source, name in FOS_SHEETS:
+    for folder, source, name in COPIED:
         files[GENRE / f"{name}.png"] = (folder / f"{source}.png").read_bytes()
     files[GENRE / "bancada_ilha.png"] = encode_png(island())
     files[GENRE / "fonte.png"] = encode_png(font_sheet())

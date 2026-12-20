@@ -51,6 +51,7 @@ import { BubbleKit, HeadView } from "./bubbles.ts";
 import { el } from "../dom.ts";
 import { FogMemory, FogStore, lightHeld, serverCenter, visionRadius, type Sight } from "../fog.ts";
 import { handOf } from "../hand.ts";
+import { roundsOf, scoreOf } from "../retro/wall.ts";
 import { MotionClock, type Point } from "../motion.ts";
 import { Balloons } from "../speech.ts";
 import { overHead } from "../progress.ts";
@@ -80,6 +81,9 @@ const FEET = 2; // os pés do LPC ficam um pouco acima da borda do quadro
 /** Por quanto tempo, depois do último quadro em que o desenho se mexeu, o avatar continua com a
  * animação de andar: entre dois passos do teclado ele não pisca para o parado. */
 const WALK_HOLD_MS = 120;
+/** De quanto em quanto a parede olha o projeto, e o triângulo da vez troca de quadro. */
+const WALL_MS = 250;
+const TURN_MS = 400;
 
 interface Frame {
   readonly state: ObserverState;
@@ -239,6 +243,7 @@ class AvatarView {
     seat?: Facing,
     kit?: BubbleKit,
     pointer?: Point,
+    speaking?: string,
   ): void {
     const { state, tick } = frame;
     const action = state.actions[id];
@@ -356,6 +361,7 @@ class AvatarView {
             : `${who} – ${progress.label}`
         : undefined,
       hand: hand !== undefined,
+      turn: speaking === undefined ? undefined : { sheet: speaking, frame: Math.floor(time / TURN_MS) % 2 },
     });
   }
 
@@ -449,6 +455,12 @@ class WorldScene extends Phaser.Scene {
   /** A placa da versão na parede (ADR-0083): a imagem, montada uma vez por versão. */
   private plaque: Phaser.GameObjects.Image | undefined;
   private plaqueKey = "";
+  /** O placar do projeto e a placa das rodadas na parede (ADR-0108), e quem está com a palavra. */
+  private scoreboard: { group: Phaser.GameObjects.Container; back: Phaser.GameObjects.Image; digits: Phaser.GameObjects.Image[]; thread: Phaser.GameObjects.Graphics } | undefined;
+  private rounds: Phaser.GameObjects.Image | undefined;
+  private wallAt = Number.NEGATIVE_INFINITY;
+  private speaking: string | undefined;
+  onWall: { score: number; rounds: number; turn: string | undefined } | undefined;
   /** A versão que o escritório vivo roda, quando o supervisor a diz. */
   build: { readonly commit: string; readonly date: string } | undefined;
   /** O caminho que o desenho de cada avatar faz nesta tela (ADR-0078). */
@@ -551,6 +563,7 @@ class WorldScene extends Phaser.Scene {
     this.drawDecor(mode, minute);
     this.drawCards(state);
     this.drawPlaque();
+    this.drawProjectWall(state, time);
     this.aim();
     this.tint(state.season);
     // Com zoom, o que não rola encolhe em volta do centro: o retângulo cresce na mesma conta.
@@ -759,6 +772,49 @@ class WorldScene extends Phaser.Scene {
       this.plaque.setTexture(key);
     }
     this.plaque?.setPosition(plaque.x, plaque.y).setVisible(true);
+  }
+
+  /** A folha do triângulo da vez, quando ela já chegou. */
+  private turnSheet(): string | undefined {
+    const sheet = this.art.turn?.sheet;
+    return sheet !== undefined && this.textures.exists(sheet) ? sheet : undefined;
+  }
+
+  /** O projeto na parede (ADR-0108): o placar com as tarefas feitas, o total, o fio e a luz do estado,
+   * e a placa das rodadas na sala de reunião. Olha o estado quatro vezes por segundo, e não a cada
+   * quadro da tela. */
+  private drawProjectWall(state: ObserverState, time: number): void {
+    const { scoreboard, rounds } = this.art;
+    if (time - this.wallAt < WALL_MS || (scoreboard === undefined && rounds === undefined)) {
+      return;
+    }
+    this.wallAt = time;
+    const score = scoreOf(state);
+    const { frame, turn } = roundsOf(state);
+    this.speaking = turn;
+    if (rounds !== undefined && this.textures.exists(rounds.sheet)) {
+      this.rounds ??= this.add.image(0, 0, rounds.sheet, 0).setOrigin(0, 0).setDepth(1);
+      this.rounds.setTexture(rounds.sheet, frame).setPosition(rounds.x, rounds.y);
+    }
+    this.rounds?.setVisible(rounds !== undefined && score !== undefined);
+    if (scoreboard === undefined || score === undefined || !this.textures.exists(scoreboard.sheet) || !this.textures.exists(scoreboard.digits)) {
+      this.scoreboard?.group.setVisible(false);
+      this.onWall = undefined;
+      return;
+    }
+    if (this.scoreboard === undefined) {
+      const back = this.add.image(0, 0, scoreboard.sheet, 0).setOrigin(0, 0);
+      const digits = [scoreboard.done, scoreboard.total].flatMap(([x, y]) => [0, 1].map((i) => this.add.image(x + i * scoreboard.step, y, scoreboard.digits, 0).setOrigin(0, 0)));
+      const thread = this.add.graphics();
+      this.scoreboard = { group: this.add.container(0, 0, [back, ...digits, thread]).setDepth(1), back, digits, thread };
+    }
+    const { group, back, digits, thread } = this.scoreboard;
+    this.onWall = { score: score.frame, rounds: frame, turn };
+    group.setPosition(scoreboard.x, scoreboard.y).setVisible(true);
+    back.setTexture(scoreboard.sheet, score.frame);
+    [...score.done, ...score.total].forEach((digit, i) => digits[i]?.setTexture(scoreboard.digits, digit));
+    const [x, y, width, height] = scoreboard.thread;
+    thread.clear().fillStyle(Number.parseInt(score.color.slice(1), 16), 1).fillRect(x, y, Math.round(width * score.share), height);
   }
 
   /** As peças sobre os tiles de um tipo (ADR-0082): a divisória dos cubículos, com a profundidade
@@ -1092,7 +1148,7 @@ class WorldScene extends Phaser.Scene {
           }
         }
       }
-      view.show(this, lookOf(this.art, "avatar", entity.attributes), art, frame, id, at, time, this.bedOf(state, id), said, seat, kit, pointer);
+      view.show(this, lookOf(this.art, "avatar", entity.attributes), art, frame, id, at, time, this.bedOf(state, id), said, seat, kit, pointer, this.speaking === id ? this.turnSheet() : undefined);
     }
     for (const [id, view] of this.avatars) {
       if (!seen.has(id)) {
@@ -1442,6 +1498,10 @@ export class PhaserRenderer implements WorldRenderer {
 
   headOf(avatarId: string): string | undefined {
     return this.scene.headOf(avatarId);
+  }
+
+  projectWall(): { score: number; rounds: number; turn: string | undefined } | undefined {
+    return this.scene.onWall;
   }
 
   setBuild(build: { readonly commit: string; readonly date: string } | undefined): void {
