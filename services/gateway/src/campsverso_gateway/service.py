@@ -103,8 +103,14 @@ HUMAN_ID = "human/camps-browser"
 # Os papéis de `config/papeis.yaml`, para quem não os passa (os testes); um teste confere os dois.
 _ALL = frozenset((*CLOCK_COMMANDS, *PLAY_COMMANDS, BUDGET_SET, PHONE_PAIR))
 _EVERYTHING = frozenset({"ficha", "instrucoes", "memorias"})  # as partes da ficha (o M34)
-# As ações do projeto (o M35, ADR-0106): só o proprietário e o operador.
-PROJECT_ACTIONS = frozenset({"open_project", "approve_plan", "adjust_project", "archive_project"})
+# As ações do projeto (o M35, ADR-0106) e da abertura dele (o M37, ADR-0108): só o proprietário e o
+# operador.
+PROJECT_ACTIONS = frozenset(
+    (
+        *("open_project", "approve_plan", "adjust_project", "archive_project"),
+        *("request_project", "answer_question", "retry_spec", "set_limits", "close_meeting"),
+    )
+)
 # O acervo (o M36, ADR-0107): o operador aprova o comum; uma regra da casa, só o proprietário.
 _FOS_PLAYER = frozenset({"ask", "read", "propose"})
 _FOS_OPERATOR = _FOS_PLAYER | {"read_reserved", "pending", "approve", "memories", "log"}

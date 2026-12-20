@@ -29,6 +29,7 @@ from campsverso_gateway.service import (
     PHONE_PAIR,
     PLAY_COMMANDS,
     POSSESS,
+    PROJECT_ACTIONS,
     PROPOSE,
     RELEASE,
     GatewayService,
@@ -822,7 +823,7 @@ async def test_o_projeto_e_do_proprietario_e_do_operador(rig: Rig) -> None:
     projeto; o gateway recusa pela pessoa, antes do kernel. As outras ações seguem."""
     rig.gateway.flush()
     ana, _ = await rig.connect("player", ANA)
-    for action in ("open_project", "approve_plan", "adjust_project", "archive_project"):
+    for action in sorted(PROJECT_ACTIONS):
         data: dict[str, Any] = {"avatar_id": "camps", "action": action, "params": {}}
         reply = await _ask(ana, PROPOSE, data)
         assert (reply["error"]["code"], reply["error"]["message"]) == (

@@ -38,7 +38,9 @@ roles:
     views: [player]
     fichas: [ficha, instrucoes]
     fos: [ask, read, propose]
-    denied_actions: &projeto [open_project, approve_plan, adjust_project, archive_project]
+    denied_actions: &projeto
+      [open_project, approve_plan, adjust_project, archive_project, request_project, answer_question,
+       retry_spec, set_limits, close_meeting]
     commands:
       - campsverso.cmd.action.propose.v1
       - campsverso.cmd.avatar.possess.v1

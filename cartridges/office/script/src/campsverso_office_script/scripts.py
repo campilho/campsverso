@@ -27,10 +27,30 @@ from typing import Any, cast
 
 import yaml
 
-DATA = Path(__file__).parent / "data" / "escritorio.yaml"
+from campsverso_office_script.meetings import attending, meeting_step, plan_of, write_spec
+from campsverso_office_script.view import (
+    Proposal,
+    View,
+    adjacent,
+    at,
+    attrs,
+    day_of,
+    entities,
+    entity,
+    go_near,
+    go_to,
+    me,
+    minute_of,
+    minutes,
+    position,
+    present,
+    say,
+    tickets,
+    wait,
+    xy,
+)
 
-type View = Mapping[str, Any]
-type Proposal = dict[str, Any]
+DATA = Path(__file__).parent / "data" / "escritorio.yaml"
 
 TODO, DOING, DELIVERED = "a_fazer", "fazendo", "entregue"
 PLAN_FUNCTION = "planejar"  # a função do pedido do plano de um projeto (o M35)
@@ -77,52 +97,9 @@ def load_config() -> dict[str, Any]:
     return cast(dict[str, Any], yaml.safe_load(DATA.read_text(encoding="utf-8")))
 
 
-def minute_of(view: View) -> int:
-    """O minuto do dia na hora da foto (o relógio do mundo, no fuso dele)."""
-    hhmm = str(view["clock"]["sim_time"])[11:16]
-    return int(hhmm[:2]) * 60 + int(hhmm[3:5])
-
-
-def minutes(hhmm: str) -> int:
-    return int(hhmm[:2]) * 60 + int(hhmm[3:5])
-
-
-def day_of(view: View) -> int:
-    return int(view["clock"]["day"])
-
-
-def me(view: View) -> str:
-    return str(view["self"]["entity_id"])
-
-
-def position(view: View) -> Mapping[str, int] | None:
-    return cast(Mapping[str, int] | None, view["self"].get("position"))
-
-
-def entities(view: View, kind: str) -> list[Mapping[str, Any]]:
-    return [e for e in cast(Sequence[Mapping[str, Any]], view["entities"]) if e["kind"] == kind]
-
-
-def entity(view: View, entity_id: str) -> Mapping[str, Any] | None:
-    found = (
-        e
-        for e in cast(Sequence[Mapping[str, Any]], view["entities"])
-        if e["entity_id"] == entity_id
-    )
-    return next(found, None)
-
-
-def present(view: View, avatar_id: str) -> bool:
-    found = entity(view, avatar_id)
-    return found is not None and found.get("position") is not None
-
-
-def tickets(view: View) -> list[Mapping[str, Any]]:
-    return sorted(entities(view, "ticket"), key=lambda t: int(t["attributes"]["numero"]))
-
-
-def attrs(item: Mapping[str, Any]) -> Mapping[str, Any]:
-    return cast(Mapping[str, Any], item["attributes"])
+def _with_meetings(data: Mapping[str, Any], name: str) -> dict[str, Any]:
+    """A configuração de um script, com a parte da reunião, que é a mesma para todos (o M37)."""
+    return {**cast(Mapping[str, Any], data[name]), "meetings": data["meetings"]}
 
 
 # Os estados do projeto em que os pedidos dele saem do quadro (o M35, ADR-0106).
@@ -145,33 +122,6 @@ def ready(view: View, item: Mapping[str, Any], me: str) -> bool:
             return False
     accepted = {int(attrs(t)["numero"]) for t in tickets(view) if attrs(t)["estado"] == "aceito"}
     return all(int(n) in accepted for n in str(a.get("depende") or "").split())
-
-
-def adjacent(a: Mapping[str, int] | None, b: Mapping[str, int] | None) -> bool:
-    return a is not None and b is not None and max(abs(a["x"] - b["x"]), abs(a["y"] - b["y"])) <= 1
-
-
-def at(a: Mapping[str, int] | None, x: int, y: int) -> bool:
-    return a is not None and a["x"] == x and a["y"] == y
-
-
-def go_near(entity_id: str, intent: str) -> Proposal:
-    return {"action": "move", "params": {"near": entity_id}, "intent": intent}
-
-
-def go_to(x: int, y: int, intent: str) -> Proposal:
-    return {"action": "move", "params": {"target": {"x": x, "y": y}}, "intent": intent}
-
-
-def wait(seconds: int, intent: str) -> Proposal:
-    return {"action": "wait", "params": {"seconds": seconds}, "intent": intent}
-
-
-def say(text: str, to: str | None, intent: str) -> Proposal:
-    params: dict[str, Any] = {"text": text}
-    if to is not None:
-        params["to"] = to
-    return {"action": "say", "params": params, "intent": intent}
 
 
 def heard_from_others(view: View) -> list[Mapping[str, Any]]:
@@ -246,8 +196,8 @@ class Routine:
                 continue
             if action == "lunch":
                 seat = chair_by(view, thing, COPA_CHAIR)
-                if seat is not None and not at(position(view), *_xy(seat)):
-                    return go_to(*_xy(seat), f"rotina: ir {label}")
+                if seat is not None and not at(position(view), *xy(seat)):
+                    return go_to(*xy(seat), f"rotina: ir {label}")
             if not adjacent(position(view), thing.get("position")):
                 return go_near(str(thing["entity_id"]), f"rotina: ir {label}")
             self.lunched[day] = step + 1
@@ -294,8 +244,8 @@ class Routine:
         found = self.lunch(view) or self.pause(view)
         if found is not None:
             return found
-        if desk_chair is not None and not at(position(view), *_xy(desk_chair)):
-            return go_to(*_xy(desk_chair), "rotina: voltar para a mesa")
+        if desk_chair is not None and not at(position(view), *xy(desk_chair)):
+            return go_to(*xy(desk_chair), "rotina: voltar para a mesa")
         return wait(wait_seconds, "rotina: esperar um pedido no quadro")
 
 
@@ -337,17 +287,30 @@ def bench_calls(view: View) -> list[dict[str, Any]]:
     return calls
 
 
-def plan_step(ticket: Mapping[str, Any], plan: str | Sequence[str] | None) -> list[dict[str, Any]]:
+def plan_step(
+    ticket: Mapping[str, Any],
+    plan: str | Sequence[str] | None,
+    project: Mapping[str, Any] | None = None,
+) -> list[dict[str, Any]]:
     """No pedido do plano de um projeto (o M35), o script escreve o plano pronto da configuração
-    dele (`plan`, só nos testes): sem modelo, ele não sabe planejar. Uma lista traz um por rodada:
-    o primeiro, e o dos ajustes."""
+    dele (`plan`, só nos testes) ou, no projeto com especificação (o M37), um pedido por história.
+    Uma lista traz um por rodada: o primeiro, e o dos ajustes."""
     a = attrs(ticket)
-    if plan is None or a.get("funcao") != PLAN_FUNCTION:
+    if a.get("funcao") != PLAN_FUNCTION:
+        return []
+    if plan is None:
+        plan = None if project is None else plan_of(project)
+    if plan is None:
         return []
     if not isinstance(plan, str):
         plan = plan[1 if str(a.get("titulo") or "").startswith("Ajustes") else 0]
     path = f"docs/projetos/{str(a['projeto']).removeprefix('projeto-')}/plano.yaml"
     return [{"tool": "escrever", "args": {"path": path, "content": plan}}]
+
+
+def _project_of(ticket: Mapping[str, Any], view: View | None) -> Mapping[str, Any] | None:
+    project = attrs(ticket).get("projeto")
+    return None if view is None or not project else entity(view, str(project))
 
 
 def workshop_session(
@@ -391,7 +354,7 @@ def workshop_session(
                     "content": "\n".join(lines),
                 },
             },
-            *plan_step(ticket, plan),
+            *plan_step(ticket, plan, _project_of(ticket, view)),
             *([] if view is None else bench_calls(view)),
             {"tool": "ver_mudancas", "args": {}},
             {"tool": "pronto", "args": {}},
@@ -430,7 +393,7 @@ class DevScript:
     @classmethod
     def load(cls) -> DevScript:
         data = load_config()
-        return cls(cast(Mapping[str, Any], data["dev"]), cast(Mapping[str, int], data["sizes"]))
+        return cls(_with_meetings(data, "dev"), cast(Mapping[str, int], data["sizes"]))
 
     @property
     def controller_type(self) -> str:
@@ -469,6 +432,12 @@ class DevScript:
         if manager_id is not None and present(view, manager_id) and self.greeted != day_of(view):
             self.greeted = day_of(view)
             return say(self._line("morning"), manager_id, "cumprimentar o gerente")
+        # A reunião (o M37): quem já está na mesa fica nela; quem foi chamado vai, depois do almoço.
+        about = cast(Mapping[str, Any], self.config["meetings"])
+        if attending(view):
+            talk = meeting_step(view, about)
+            if talk is not None:
+                return talk
         # O aviso do almoço, nos minutos antes da saída: sem ele, o dev sumia da sala ao meio-dia
         # (a primeira partida do usuário no escritório).
         lunch = minutes(str(self.config["lunch_at"]))
@@ -483,6 +452,9 @@ class DevScript:
         lunch = self.routine.lunch(view)  # o almoço vem antes do trabalho simulado
         if lunch is not None:
             return lunch
+        opening = meeting_step(view, about) or write_spec(view)
+        if opening is not None:
+            return opening
         doing = next(
             (
                 t
@@ -586,15 +558,10 @@ class DevScript:
         self, chair: Mapping[str, Any] | None, desk: Mapping[str, Any] | None, intent: str
     ) -> Proposal:
         if chair is not None:
-            x, y = _xy(chair)
+            x, y = xy(chair)
             return go_to(x, y, intent)
         assert desk is not None
         return go_near(str(desk["entity_id"]), intent)
-
-
-def _xy(item: Mapping[str, Any]) -> tuple[int, int]:
-    spot = cast(Mapping[str, int], item["position"])
-    return int(spot["x"]), int(spot["y"])
 
 
 # ---------------------------------------------------------------------------------- o vigia
@@ -822,6 +789,9 @@ class ManagerScript:
             phoned = phone_next(view)
             if phoned is not None:
                 return phoned
+        talk = meeting_step(view, cast(Mapping[str, Any], self.config["meetings"]))
+        if talk is not None:
+            return talk
         board = next(iter(entities(view, "board")), None)
         if board is None:
             return wait(int(self.config["wait_seconds"]), "sem quadro")
@@ -867,13 +837,33 @@ class ManagerScript:
         """O proprietário de um projeto (o M35), com `project` na configuração (só nos testes):
         abre o projeto, aprova o plano que chegou ao quadro e aceita cada entrega com o PR aberto,
         uma vez por commit. Quem mescla no ramo é o publicador. Com `adjust`, pede os ajustes uma
-        vez, com o projeto homologado."""
+        vez, com o projeto homologado. Com `limits` (o M37), o projeto passa pela abertura: ele o
+        pede, responde cada pergunta (`answers`, pelo item, ou a primeira opção) e põe o teto."""
         wanted = cast(Mapping[str, Any] | None, self.config.get("project"))
         if wanted is None or self.dev_came != day_of(view):
             return None
         found = next(iter(entities(view, "project")), None)
+        limits = cast(Mapping[str, Any] | None, self.config.get("limits"))
         if found is None:
-            return {"action": "open_project", "params": dict(wanted), "intent": "abrir o projeto"}
+            action = "open_project" if limits is None else "request_project"
+            return {"action": action, "params": dict(wanted), "intent": "abrir o projeto"}
+        if limits is not None and attrs(found).get("estado") == "limites":
+            return {
+                "action": "set_limits",
+                "params": {"target": str(found["entity_id"]), **limits},
+                "intent": "pôr o teto do projeto",
+            }
+        asked = next(
+            (q for q in entities(view, "question") if attrs(q)["estado"] == "aberta"), None
+        )
+        if asked is not None:
+            answers = cast(Mapping[str, Any], self.config.get("answers") or {})
+            answer = cast(Mapping[str, Any], answers.get(str(attrs(asked)["item"]), {"option": 1}))
+            return {
+                "action": "answer_question",
+                "params": {"target": str(asked["entity_id"]), **answer},
+                "intent": f"responder a pergunta {attrs(asked)['numero']}",
+            }
         about, request = attrs(found), self.config.get("adjust")
         if request and about.get("estado") == "homologado" and not about.get("rodada"):
             return {
@@ -988,6 +978,9 @@ class TelephonistScript:
         phoned = phone_next(view)
         if phoned is not None:
             return phoned
+        talk = meeting_step(view, cast(Mapping[str, Any], self.config["meetings"]))
+        if talk is not None:
+            return talk
         here = position(view)
         seat = self._seat(view, here)
         if seat is not None:
@@ -1024,7 +1017,7 @@ def staff(avatar_id: str) -> GuardScript | TelephonistScript:
     sem ninguém nele, o M29)."""
     data = load_config()
     if avatar_id == "gerente":
-        return TelephonistScript(cast(Mapping[str, Any], data["telefonista"]))
+        return TelephonistScript(_with_meetings(data, "telefonista"))
     return GuardScript(cast(Mapping[str, Any], data["vigia"]))
 
 
@@ -1033,7 +1026,7 @@ def staff_for_tests(avatar_id: str) -> GuardScript | ManagerScript:
     soak (ADR-0078, decisão 17), que escreve os pedidos do roteiro no lugar do humano."""
     data = load_config()
     if avatar_id == "gerente":
-        return ManagerScript(cast(Mapping[str, Any], data["gerente"]))
+        return ManagerScript(_with_meetings(data, "gerente"))
     return GuardScript(cast(Mapping[str, Any], data["vigia"]))
 
 
@@ -1044,7 +1037,7 @@ def staff_with_line(avatar_id: str) -> GuardScript | ManagerScript:
     data = load_config()
     if avatar_id != "gerente":
         return GuardScript(cast(Mapping[str, Any], data["vigia"]))
-    config = cast(Mapping[str, Any], data["gerente"])
+    config = _with_meetings(data, "gerente")
     line = cast(Mapping[str, Any], data["gerente_linha"])
     tickets = [
         {**t, "description": f"{t['description']}\n{line['question']}"}

@@ -84,3 +84,50 @@ gerente:
 # pergunta em cada pedido, e cada mão levada ao telefone.
 gerente_linha:
   question: "Pergunta: entrego hoje ou deixo para amanhã? (Hoje/Amanhã)"
+
+# A reunião sem modelo (o M37, ADR-0108): o que o dev e o gerente dizem na vez deles, e as perguntas
+# prontas da abertura. Cada um faz a primeira da lista do modelo que ninguém fez.
+meetings:
+  wait_seconds: 10
+  lines:
+    opening: "Tenho uma pergunta antes do plano."
+    route: "Eu devolveria mais uma vez, com o motivo mais claro."
+    free: "Estou livre e pego o próximo da fila."
+    working: "Sigo no pedido {number}."
+    order: "A ordem do dia está no quadro."
+    no_order: "Cada um segue no que está."
+  by_model:
+    funcionalidade: [quem_usa, caminho, aceite]
+    especificar: [quem_usa, escopo, aceite]
+    defeito: [reproduzir, nao_muda, aceite]
+  questions:
+    quem_usa:
+      question: "Quem vai usar isto?"
+      why: "Muda quem vê e o que se testa."
+      options: ["Só eu", "Quem trabalha no escritório", "Também quem visita"]
+      recommended: 1
+    caminho:
+      question: "Por onde se chega até isto?"
+      why: "Diz em que tela ou comando mexer."
+      options: ["Por um botão na tela", "Por um comando no terminal"]
+      recommended: 1
+    escopo:
+      question: "A primeira versão pode ser só o essencial?"
+      why: "O que fica de fora vira outro projeto."
+      options: ["Só o essencial", "Tudo de uma vez"]
+      recommended: 1
+    reproduzir:
+      question: "O defeito acontece sempre ou às vezes?"
+      why: "Diz como escrever o teste que falha."
+      options: ["Sempre", "Às vezes"]
+      recommended: 1
+    nao_muda:
+      question: "O que está em volta fica como está?"
+      why: "O conserto não deve mudar o que já funciona."
+      options: ["Fica como está", "Pode mudar"]
+      recommended: 1
+    aceite:
+      question: "Como você vai conferir que ficou pronto?"
+      why: "Vira o teste de aceite."
+      options: ["Abrindo a tela", "Lendo o resultado dos testes"]
+      recommended: 1
