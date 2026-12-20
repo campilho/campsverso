@@ -17,6 +17,7 @@ import "@fontsource/jetbrains-mono/600.css";
 import "@fontsource/patrick-hand/400.css";
 import "./style.css";
 import "./retro/retro.css";
+import "./retro/fos.css";
 
 import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 
@@ -62,7 +63,9 @@ import { Minimap } from "./retro/minimap.ts";
 import { chipsOf, clockView, lightOf, versionLine } from "./retro/model.ts";
 import { systemOf } from "./retro/system.ts";
 import { linesOf, peopleOf, TalkLog } from "./retro/talk.ts";
+import { FosDialog, type FosContext } from "./retro/fos.ts";
 import { ProjectDialog, type ProjectContext } from "./retro/project.ts";
+import { EVERY_RIGHT, machineLine, onMachine } from "./fos/model.ts";
 import { ghostsOf } from "./retro/tickets.ts";
 import { parseTiledMap, tileAt as terrainAt, type TileGrid } from "./tiled.ts";
 import { devDesks, screenAt } from "./workshop.ts";
@@ -177,6 +180,7 @@ const help = new CommandsHelp(world, () => {
     farm: state === undefined || !isOffice(state),
     scrolls: larger || (retro.isMounted && retro.isPhone),
     pausable: state !== undefined && playerClock(),
+    fos: hasFos(state),
   };
 });
 const queue = new ActionQueue();
@@ -339,6 +343,37 @@ const project = new ProjectDialog(document.body, {
   },
 });
 
+// O FOS 9000 (o M36, ADR-0107): a janela do acervo, aberta pela máquina da sala, pela tecla O e pelo
+// rosto no painel. Não é coisa do mundo: pergunta ao serviço pelas rotas do gateway.
+const fos = new FosDialog(document.body);
+
+/** O mundo tem o acervo, e o papel de quem olha entra nele (o convidado não entra). */
+function hasFos(state: ObserverState | undefined): boolean {
+  return run === null && state?.fos !== undefined && fosRights().size > 0;
+}
+
+function fosRights(): FosContext["rights"] {
+  const person = store.welcome?.person;
+  return person === undefined ? EVERY_RIGHT : new Set(person.fos ?? []);
+}
+
+function fosContext(state: ObserverState): FosContext {
+  const manager = run === null && store.status === "open" && inControl(state, avatarId(), me());
+  return {
+    fos: state.fos,
+    rights: fosRights(),
+    person: store.welcome?.person?.name,
+    ticket: manager ? (title, text) => { clipboard.openWith(title, text, clipboardContext(state)); } : undefined,
+  };
+}
+
+function openFos(): void {
+  const state = store.state;
+  if (state !== undefined && hasFos(state)) {
+    fos.open(fosContext(state));
+  }
+}
+
 function projectContext(state: ObserverState): ProjectContext {
   const role = store.welcome?.person?.role;
   return {
@@ -437,6 +472,7 @@ const retro = new RetroFrame(view, debug, {
     }
   },
   about: () => { openAbout(); },
+  fos: openFos,
 });
 
 // A gaveta do operador (§3.8): o painel de hoje, com a versão ao lado do caderno e as métricas
@@ -536,7 +572,16 @@ function renderRetro(state: ObserverState): void {
     counts: { tickets: ticketsOf(state).length, talk: talkCount },
     camera: map.cameraMode?.() ?? "seguir",
     scrolls: map.scrolls?.() === true,
+    fos: hasFos(state)
+      ? { state: state.fos?.alive === true ? state.fos.state : "parado", line: machineLine(state.fos), waiting: state.fos?.waiting ?? 0 }
+      : undefined,
   });
+  if (fakeFos === undefined) {
+    map.setService?.("fos", state.fos === undefined ? undefined : { state: state.fos.alive ? state.fos.state : "parado", waiting: state.fos.waiting ?? 0 });
+  }
+  if (fos.isOpen) {
+    fos.update(fosContext(state));
+  }
   if (retro.isPhone) {
     minimap.draw(grid, art?.manifest, state, avatarId(), map.viewRect?.());
   }
@@ -1010,6 +1055,10 @@ map.element.addEventListener("click", (event) => {
     devScreen.open(dev, state, shownTick);
     return;
   }
+  if (hasFos(state) && onMachine(state, tile.x, tile.y)) {
+    openFos(); // ver o acervo não é jogar: não pede o gerente
+    return;
+  }
   if (!inControl(state, avatarId(), me())) {
     say(`Assuma o controle de ${avatarName(state)} para jogar.`);
     return;
@@ -1326,6 +1375,10 @@ document.addEventListener("keydown", (event) => {
     help.show();
     return;
   }
+  if (key === "o" && hasFos(store.state)) {
+    openFos();
+    return;
+  }
   if (key === "p" && store.state !== undefined && playerClock()) {
     togglePause(store.state);
     return;
@@ -1444,6 +1497,7 @@ void loadArt().then((loaded) => {
   map.setArt(loaded.manifest);
   retro.setArt(loaded.manifest);
   devScreen.setArt(loaded.manifest);
+  fos.setArt(loaded.manifest);
   board.setArt(loaded.manifest);
   faces.setArt(loaded.manifest);
   icons.setArt(loaded.manifest);

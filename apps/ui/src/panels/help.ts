@@ -19,6 +19,8 @@ export interface CommandsContext {
   readonly scrolls: boolean;
   /** A tela pode pausar o relógio (o sandbox). */
   readonly pausable: boolean;
+  /** O mundo tem o acervo do FOS 9000 (ADR-0107). */
+  readonly fos?: boolean;
 }
 
 export type Gesture = "clique" | "direito" | "arrastar";
@@ -57,6 +59,9 @@ export function commandsFor(context: CommandsContext): { readonly mouse: readonl
   ];
   if (context.scrolls) {
     keys.push({ keys: ["espaço"], text: "volta a seguir o avatar" });
+  }
+  if (context.fos === true) {
+    keys.push({ keys: ["O"], text: "abre o FOS 9000" });
   }
   if (context.pausable) {
     keys.push({ keys: ["P"], text: "pausa e retoma o relógio" });

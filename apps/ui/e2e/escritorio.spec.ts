@@ -632,6 +632,153 @@ test("a sala maior que a tela rola no zoom de sempre: o arrasto, o mapa inteiro 
   await expect(whole).toHaveAttribute("aria-pressed", "false");
 });
 
+test("o FOS 9000: carregar, rever, achar e desfazer, sem assumir o gerente (o M36, ADR-0107)", async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 1456, height: 816 });
+  await page.goto("/");
+  const chip = page.getByRole("button", { name: /^FOS 9000/ });
+  await expect(chip).toBeVisible({ timeout: 45_000 });
+
+  // A janela abre pela tecla O, pelo rosto no painel e pela própria máquina, na sala dela.
+  const fos = page.getByRole("dialog", { name: "FOS 9000" });
+  await page.keyboard.press("o");
+  await expect(fos).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(fos).toBeHidden();
+  const machine = await tile(page, 26, 2);
+  await page.mouse.click(machine.x, machine.y);
+  await expect(fos).toBeVisible();
+
+  // Dois arquivos: um limpo e um com um CPF (inventado), que fica retido.
+  await fos.getByRole("button", { name: "Acervo", exact: true }).click();
+  await fos.getByRole("button", { name: "Carregar", exact: true }).click();
+  await fos.locator('input[type="file"]').setInputFiles([
+    { name: "padaria-aurora.md", mimeType: "text/markdown", buffer: Buffer.from("# Padaria Aurora\n\nA Padaria Aurora recebe entregas até as **8h**, de segunda a sábado.") },
+    { name: "contrato-aurora.md", mimeType: "text/markdown", buffer: Buffer.from("# Contrato\n\nFale com a loja: 111.444.777-35.") },
+  ]);
+  await expect(fos.locator(".fos-sent")).toHaveCount(2);
+  await expect(fos.getByRole("button", { name: /^Revisão/ })).toContainText("2", { timeout: 30_000 });
+
+  // A Revisão: aprovar um, recusar o outro com o motivo.
+  await fos.getByRole("button", { name: /^Revisão/ }).click();
+  const clean = fos.locator(".fos-review", { hasText: "padaria-aurora" });
+  const held = fos.locator(".fos-review", { hasText: "contrato-aurora" });
+  await expect(held).toContainText("retido");
+  await page.screenshot({ path: `${SHOTS}/escritorio-fos-revisao.png` });
+  if ((await held.getAttribute("open")) === null) {
+    await held.locator("summary").click();
+  }
+  await expect(held).toContainText("um CPF");
+  await held.getByRole("button", { name: "Recusar" }).click();
+  const why = page.getByRole("dialog", { name: /^Recusar/ });
+  await why.getByLabel("O motivo").fill("Tem um CPF.");
+  await why.getByRole("button", { name: "Recusar" }).click();
+  await expect(held).toHaveCount(0);
+  if ((await clean.getAttribute("open")) === null) {
+    await clean.locator("summary").click();
+  }
+  await clean.getByRole("button", { name: "Aprovar" }).click();
+  await expect(clean).toHaveCount(0);
+
+  // O Acervo acha o texto, sem as marcas do Markdown.
+  await fos.getByRole("button", { name: "Acervo", exact: true }).click();
+  await fos.getByLabel("Buscar no acervo").fill("padaria entregas sabado");
+  await expect(fos.locator(".fos-excerpts li").first()).toContainText("recebe entregas até as 8h", { timeout: 15_000 });
+  await page.screenshot({ path: `${SHOTS}/escritorio-fos-acervo.png` });
+
+  // O Registro conta o que mudou, e desfaz.
+  await fos.getByRole("button", { name: "Registro" }).click();
+  const line = fos.locator("tr", { hasText: "aprovou" }).first();
+  await expect(line).toContainText("padaria-aurora");
+  await line.getByRole("button", { name: "Desfazer" }).click();
+  await expect(fos.locator("tbody tr").first()).toContainText("arquivou"); // desfazer uma aprovação arquiva
+
+  // No celular, a janela cabe na largura, com as seções em cima.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(fos.getByRole("button", { name: /^Revisão/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: `${SHOTS}/escritorio-fos-celular.png` });
+});
+
+test("o FOS 9000: perguntar e ensinar, com uma resposta encenada (o M36, ADR-0107)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1456, height: 816 });
+  // O servidor do teste não tem modelo: as perguntas são respondidas aqui, e o resto vai a ele.
+  const source = { item_id: "doc-9999", title: "Aviso da Padaria Aurora", place: "Entregas", text: "A padaria recebe entregas até as 8h." };
+  const asked = { question_id: "q-1", text: "Até que horas a padaria recebe entregas?", at: "2026-12-19T09:00:00-03:00" };
+  const answer = { ...asked, state: "answered", usd: 0.012, hidden: 1, sources: [source], parts: [{ text: "As entregas vão até as 8h.", sources: [1] }] };
+  let polls = 0;
+  let model = false;
+  await page.route("**/acervo", async (route) => {
+    const body = route.request().postDataJSON() as { op: string };
+    if (body.op === "question") {
+      await route.fulfill({ json: { answer: { ...asked, state: "pending" } } });
+    } else if (body.op === "answer") {
+      polls += 1;
+      await route.fulfill({ json: { answer: polls < 2 ? { ...asked, state: "pending" } : answer } });
+    } else if (body.op === "questions") {
+      await route.fulfill({ json: { answers: polls > 1 ? [answer] : [] } });
+    } else if (body.op === "state" && model) {
+      const response = await route.fetch();
+      const reply = (await response.json()) as { state: Record<string, unknown> };
+      await route.fulfill({ response, json: { ...reply, state: { ...reply.state, model: "claude-sonnet-5-5" } } });
+    } else {
+      await route.continue();
+    }
+  });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: /^FOS 9000/ })).toBeVisible({ timeout: 45_000 });
+  await page.keyboard.press("o");
+  const fos = page.getByRole("dialog", { name: "FOS 9000" });
+
+  // Sem um modelo, a seção diz isso e oferece a busca.
+  await fos.getByRole("button", { name: "Perguntar" }).click();
+  await expect(fos.getByText("Agora não há um modelo para responder.")).toBeVisible();
+  await fos.getByRole("button", { name: "Buscar no Acervo" }).click();
+  await expect(fos.getByLabel("Buscar no acervo")).toBeVisible();
+
+  // Com ele, a pergunta espera e a resposta traz as fontes e o aviso do que o papel não vê.
+  model = true;
+  await fos.getByRole("button", { name: "Perguntar" }).click();
+  const box = fos.getByLabel("A pergunta");
+  await box.fill(asked.text);
+  await box.press("Enter");
+  await expect(fos.getByText("Consultando o acervo…")).toBeVisible();
+  await expect(fos.getByText("As entregas vão até as 8h.")).toBeVisible({ timeout: 10_000 });
+  await expect(box).toHaveValue("");
+  await expect(fos.getByRole("button", { name: "Fonte 1: Aviso da Padaria Aurora" })).toBeVisible();
+  await expect(fos.getByText("Existe mais um item sobre isto")).toBeVisible();
+  await expect(fos.getByRole("button", { name: "Virar pedido" })).toHaveCount(0); // ninguém assumiu o gerente
+  await fos.locator(".fos-sources summary").click();
+  await expect(fos.getByText("A padaria recebe entregas até as 8h.")).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/escritorio-fos-perguntar.png` });
+
+  // A resposta errada abre a ficha que entra no lugar da fonte; aqui, sem trocar nada.
+  await fos.locator(".fos-answer").getByRole("button", { name: "Essa resposta está errada" }).click();
+  await expect(fos.locator(".fos-swap")).toContainText("Aviso da Padaria Aurora");
+  await fos.getByRole("button", { name: "Não trocar" }).click();
+  await expect(fos.locator(".fos-swap")).toBeHidden();
+  await fos.getByLabel("O que ele precisa saber").fill("A padaria recebe entregas até as 9h.");
+  await page.screenshot({ path: `${SHOTS}/escritorio-fos-ensinar.png` });
+  await fos.getByRole("button", { name: "Mandar à Revisão" }).click();
+  await expect(fos.getByText(/^Na Revisão:/)).toBeVisible();
+  await fos.getByRole("button", { name: /^Revisão/ }).click();
+  await expect(fos.locator(".fos-review", { hasText: "Até que horas a padaria recebe entregas" })).toBeVisible();
+
+  // Uma regra da casa tem um tamanho, porque vai em toda chamada dos devs.
+  await fos.getByRole("button", { name: "Ensinar" }).click();
+  await fos.getByLabel("O que ele precisa saber").fill("Escreva em português simples. ".repeat(20));
+  await fos.getByLabel("Que tipo de ficha").selectOption("rule");
+  await expect(fos.getByRole("button", { name: "Mandar à Revisão" })).toBeDisabled();
+
+  // No celular, as duas seções cabem.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fos.getByRole("button", { name: "Perguntar" }).click();
+  await expect(fos.getByText("As entregas vão até as 8h.")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: `${SHOTS}/escritorio-fos-perguntar-celular.png` });
+});
+
 test("no celular, a câmera segue o gerente num recorte da sala, e as abas trocam o painel (§4)", async ({ page }) => {
   await page.setViewportSize({ width: 402, height: 874 });
   await page.goto("/?view=player");

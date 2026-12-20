@@ -48,3 +48,32 @@ test("um assento, uma pessoa por vez: a Ana assume, a Bia assiste e o Camps toma
   await expect(ana.getByRole("button", { name: "O gerente está com Camps" })).toBeDisabled();
   await expect(bia.getByRole("button", { name: "O gerente está com Camps" })).toBeDisabled();
 });
+
+test("o FOS 9000 por papel: a Ana propõe e não aprova, a Bia não o vê, e o Camps aprova (o M36)", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const open = async (page: Page): Promise<ReturnType<Page["getByRole"]>> => {
+    await expect(page.getByRole("button", { name: /^FOS 9000/ }).first()).toBeVisible({ timeout: 45_000 });
+    await dismissHelp(page);
+    await page.keyboard.press("o");
+    return page.getByRole("dialog", { name: "FOS 9000" });
+  };
+  const ana = await enter(browser, "ana", "/");
+  const hers = await open(ana);
+  await expect(hers.getByRole("button", { name: /^Revisão/ })).toHaveCount(0);
+  const post = (page: Page, body: Record<string, unknown>): Promise<number> =>
+    page.evaluate(async (b) => (await fetch("/acervo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) })).status, body);
+  expect(await post(ana, { op: "propose", title: "Feira da praça", text: "A feira é aos sábados." })).toBe(200);
+  expect(await post(ana, { op: "log" })).toBe(403); // a guarda é do servidor, e não da tela
+
+  const bia = await enter(browser, "bia", "/");
+  await expect(bia.locator(".retro-board")).toContainText("Quadro dos pedidos", { timeout: 45_000 });
+  await expect(bia.getByRole("button", { name: /^FOS 9000/ })).toHaveCount(0);
+  expect(await post(bia, { op: "items" })).toBe(403);
+
+  const camps = await enter(browser, "camps", "/");
+  const his = await open(camps);
+  const card = his.locator(".fos-review", { hasText: "Feira da praça" });
+  await expect(card).toContainText("Ana");
+  await card.getByRole("button", { name: "Aprovar" }).click();
+  await expect(card).toHaveCount(0);
+});

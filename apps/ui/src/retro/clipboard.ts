@@ -272,6 +272,22 @@ export class Clipboard {
     title.focus();
   }
 
+  /** Um pedido novo já começado, como uma resposta do FOS 9000. Um rascunho em andamento não se
+   * perde: o texto entra depois dele. */
+  openWith(title: string, description: string, ctx: ClipboardContext): void {
+    if (!ctx.manager) {
+      return;
+    }
+    const old = this.draft;
+    this.draft = {
+      ...old,
+      title: old.title === "" ? title.slice(0, TITLE_MAX) : old.title,
+      description: (old.description === "" ? description : `${old.description}\n\n${description}`).slice(0, DESCRIPTION_MAX),
+    };
+    saveDraft(this.draft);
+    this.openNew(ctx);
+  }
+
   /** Um clique numa ficha do quadro: a prancheta em leitura. */
   openTicket(ticketId: string, ctx: ClipboardContext): void {
     if (!ticketsOf(ctx.state).some((t) => t.id === ticketId)) {

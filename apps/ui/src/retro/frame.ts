@@ -16,6 +16,7 @@ import { el } from "../dom.ts";
 import { ofName, theName } from "../locale.ts";
 import { summonsOf } from "../panels/office.ts";
 import { Portrait } from "../panels/portrait.ts";
+import { FosPortrait } from "./fosportrait.ts";
 import { actionIcon } from "./icons.ts";
 import { BIG, ROOM, roomLayout, SHRINK, shrinkSteps, type Shrink } from "./layout.ts";
 import type { Chip, ClockView, Light } from "./model.ts";
@@ -39,6 +40,8 @@ export interface FrameActions {
   camera(mode: Camera): void;
   /** A tela do dev: a sessão dele na oficina (ADR-0089). */
   screen(devId: string): void;
+  /** A janela do FOS 9000 (o M36, ADR-0107). */
+  fos(): void;
 }
 
 export type Camera = "sala" | "seguir" | "livre";
@@ -80,6 +83,8 @@ export interface FrameInput {
   readonly camera: Camera;
   /** A sala é maior que a tela: os botões da câmera aparecem também no computador e no tablet. */
   readonly scrolls: boolean;
+  /** A máquina do FOS 9000, num mundo com o acervo: o estado, a frase e o que espera a revisão. */
+  readonly fos: { readonly state: string; readonly line: string; readonly waiting: number } | undefined;
 }
 
 const TELA = "/tela";
@@ -144,6 +149,9 @@ export class RetroFrame {
   private readonly topClock = el("div", { className: "retro-top-clock" });
   private writeSlot: HTMLElement | undefined;
   /** O botão de convocar ou dispensar de cada dev (ADR-0093): no chip dele, ou ao lado do "Assumir". */
+  private readonly fosFace = new FosPortrait();
+  private readonly fosBadge = el("span", { className: "fos-badge" });
+  private readonly fosChip: HTMLButtonElement;
   private summonButtons = new Map<string, HTMLButtonElement>();
   private last: FrameInput | undefined;
   // As peças do celular (§4): a faixa, as abas, o painel das pessoas e a barra de ação.
@@ -206,6 +214,9 @@ export class RetroFrame {
     this.helpButton = button("?", "retro-help", () => { this.actions.help(); });
     this.helpButton.setAttribute("aria-label", "Os comandos");
     this.footClock = el("div", { className: "retro-foot-clock" });
+    this.fosChip = button("", "fos-chip", () => { this.actions.fos(); });
+    this.fosChip.append(this.fosFace.element, this.fosBadge);
+    this.fosChip.hidden = true;
     this.panelClockBox = el(
       "div",
       { className: "retro-panel-clock" },
@@ -295,7 +306,7 @@ export class RetroFrame {
     this.cameraButtons.sala.textContent = phone ? "sala" : "Mapa inteiro";
     this.cameraButtons.seguir.textContent = phone ? "seguir" : "Seguir o gerente";
     if (arrangement === "grande") {
-      this.panel.replaceChildren(this.panelClockBox, this.people, this.helpButton, this.takeSlot);
+      this.panel.replaceChildren(this.panelClockBox, this.people, this.fosChip, this.helpButton, this.takeSlot);
       this.topClock.append(this.footClock);
       this.screen.append(this.cameraBox); // numa sala maior que a tela (ADR-0107), no canto dela
     } else {
@@ -413,6 +424,7 @@ export class RetroFrame {
 
   setArt(art: ArtManifest): void {
     this.art = art;
+    this.fosFace.setArt(art);
     for (const [id, picture] of this.portraits) {
       picture.setArt(art, id);
     }
@@ -463,9 +475,26 @@ export class RetroFrame {
       this.shownClock = input.clockKey;
       this.footClock.replaceChildren(...input.clockButtons());
     }
+    this.renderFos(input.fos);
     const summons = this.summonsOf(input);
     this.renderCommands(input, summons);
     this.renderChips(input.chips, summons);
+  }
+
+  /** O rosto do FOS 9000 no painel do monitor, com o número do que espera a revisão. */
+  private renderFos(fos: FrameInput["fos"]): void {
+    this.fosChip.hidden = fos === undefined;
+    if (fos === undefined) {
+      return;
+    }
+    this.fosFace.show(fos.state);
+    const label = `FOS 9000: ${fos.line}`;
+    if (this.fosChip.title !== label) {
+      this.fosChip.title = label;
+      this.fosChip.setAttribute("aria-label", label);
+    }
+    this.fosBadge.hidden = fos.waiting === 0;
+    this.fosBadge.textContent = String(fos.waiting);
   }
 
   /** As convocações dos devs (ADR-0093: um por dev), quando o gerente é de quem joga e o dev está
@@ -590,7 +619,7 @@ export class RetroFrame {
 
   private renderCommands(input: FrameInput, summons: readonly Summon[]): void {
     const arrangement = this.arrangement();
-    const key = JSON.stringify([input.mine, input.seat, input.mayAssume, input.mayTake, input.connected, summons.map((s) => [s.id, s.summoned, s.name]), arrangement]);
+    const key = JSON.stringify([input.mine, input.seat, input.mayAssume, input.mayTake, input.connected, summons.map((s) => [s.id, s.summoned, s.name]), arrangement, input.fos?.waiting]);
     if (key === this.shownCommands) {
       return; // refazer o botão sem mudança engoliria cliques
     }
@@ -605,6 +634,8 @@ export class RetroFrame {
     pressed(take, input.mine);
     const write = button("Escrever pedido", "retro-small retro-write", () => { this.actions.write(); }, input.mine && input.connected);
     const project = button("Projeto", "retro-small retro-project-button", () => { this.actions.project(); }, input.connected);
+    const waiting = input.fos?.waiting ?? 0;
+    const fos = input.fos === undefined ? [] : [button(waiting === 0 ? "FOS 9000" : `FOS 9000 · ${String(waiting)}`, "retro-small", () => { this.actions.fos(); })];
     this.summonButtons = new Map(summons.map((s) => [s.id, this.summonAction(s, input.connected)]));
     const loose = summons.filter((s) => !this.summonInChip(s)).map((s) => this.summonButtons.get(s.id)).filter((b) => b !== undefined);
     if (arrangement === "grande") {
@@ -616,7 +647,7 @@ export class RetroFrame {
     } else {
       this.takeSlot.replaceChildren();
       this.writeSlot?.replaceChildren();
-      this.commands.replaceChildren(take, write, project, ...this.summonButtons.values());
+      this.commands.replaceChildren(take, write, project, ...fos, ...this.summonButtons.values());
     }
   }
 
