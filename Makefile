@@ -207,6 +207,9 @@ revisor-calibrar: ## a calibração do revisor (ADR-0083, parte 3): os casos de 
 gerente-prova: ## a prova da decisão do gerente num projeto (ADR-0106, decisão 5): os oito casos de tests/fixtures/gerente no Fable 5.2, numa fita, com teto de US$ 5 (TETO=); MODELO= escolhe outro; chama a API; o relatório em docs/arena/m35-a-decisao-do-gerente.md
 	uv run --locked --env-file .env python -m campsverso_tools.gerente provar --teto $(or $(TETO),5) $(if $(MODELO),--model $(MODELO),)
 
+abertura-prova: ## a prova da abertura de um projeto (ADR-0108): os quatro pedidos de tests/fixtures/abertura pela reunião inteira, com o modelo da ficha de cada dev, numa fita, com teto de US$ 5 (TETO=); CASO= escolhe um; chama a API; o relatório em docs/arena/m37-a-abertura.md
+	uv run --locked --env-file .env python -m campsverso_tools.abertura provar --teto $(or $(TETO),5) $(if $(CASO),--case $(CASO),)
+
 fos-prova: ## a prova de perguntas do FOS 9000 (ADR-0107): as quarenta de tests/fixtures/fos no Sonnet 5.5, com teto de US$ 5 (TETO=); MODELO= escolhe outro; chama a API; o relatório em docs/arena/m36-as-perguntas-do-fos.md; BUSCA=1 mede só a busca, sem chave nem custo
 	$(if $(BUSCA),$(PY) python -m campsverso_testkit.fos busca,uv run --locked --env-file .env python -m campsverso_testkit.fos provar --teto $(or $(TETO),5) $(if $(MODELO),--model $(MODELO),))
 

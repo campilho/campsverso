@@ -35,6 +35,13 @@ O usuário aprovou o plano em 20/dez, com as quatorze recomendações.
 3. **O teto de custo de uma reunião sai da conta do pior caso,** e não de uma soma na hora: uma chamada por vez, com um máximo de saída, e textos de tamanho limitado. Um teste refaz a conta com a tabela de preços. *Por quê:* assim o teto vale mesmo com a guarda fora do ar.
 4. **As reuniões que se chamam sozinhas** (o repasse e a de rota) são ligadas pelo mapa do mundo (`meetings.automatic`). Nos mundos antigos, nada muda.
 5. **O caminho do M35 continua:** o `open_project` ainda abre um projeto direto com o requisito e o teto, sem reunião. É o que os testes e os scripts usam.
+6. **Uma fala é uma chamada de modelo, e uma falha passa a vez.** Sem resposta do modelo, ou com o teto atingido, a pessoa passa; no repasse, diz a linha do script. *Por quê:* a reunião nunca fica esperando um provedor.
+7. **Com um modelo no dev, a especificação pronta do script nunca é usada.** São duas tentativas, com uma pausa de 10 minutos quando a falha é do provedor, que não conta como tentativa. Depois, vale o prazo do kernel (60 minutos), e o projeto espera o proprietário. *Por quê:* uma especificação de mentira passaria por verdadeira.
+8. **O custo:** o da abertura e o do repasse vão para o projeto; o da reunião de rota, para o pedido travado, que já é do projeto. O `llm.call.completed.v1` ganhou o `project_id`.
+9. **A mesa da decisão espera a reunião de rota do pedido** e só então decide, com o que a equipe disse. Sem reunião, o texto que vai ao modelo é o de antes, letra por letra, e a fita da prova de 19/dez continua valendo.
+10. **As perguntas mínimas ficam em `reuniao.yaml`,** com o resto do texto da mente, e não num arquivo só delas.
+11. **O teto aos 80% só avisa.** O plano previa uma reunião de rota também aí. *Por quê:* o aviso já chega ao proprietário, que é quem muda o teto.
+12. **Um projeto de "Só especificar" encerrado antes dos limites** guarda a especificação no quadro e no arquivo do mundo, e não no repositório, porque o ramo do projeto só nasce com o teto.
 
 ## Consequências
 

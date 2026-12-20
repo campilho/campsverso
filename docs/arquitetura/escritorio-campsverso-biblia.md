@@ -117,6 +117,10 @@ Um requisito de uma página que vira vários pedidos. É uma entidade `project` 
 
 | Estado | O que acontece |
 |---|---|
+| `abertura` | o proprietário escreveu o que quer; os devs convidados se reúnem e perguntam o que falta (o M37, ADR-0108) |
+| `perguntas` | as perguntas esperam o proprietário, na tela e no telefone, sem prazo |
+| `especificando` | quem planeja escreve a especificação: o objetivo, as histórias com os critérios, o que fica de fora |
+| `limites` | o proprietário escolhe o teto, com uma sugestão, ou arquiva |
 | `planejando` | nasceu o pedido do plano, da função `planejar` (o Tiago), que entrega o `docs/projetos/<nome>/plano.yaml` |
 | `em_andamento` | o proprietário aprovou o plano, e os pedidos nasceram na ordem dele |
 | `pausado` | o teto de gasto estourou: nenhum pedido dele sai do quadro |
@@ -132,6 +136,22 @@ Um requisito de uma página que vira vários pedidos. É uma entidade `project` 
 - **A rodada de ajustes:** com o projeto em andamento ou homologado, o proprietário testa e escreve o que quer mudar ("Pedir ajustes", na janela). O projeto volta a `planejando`, com um pedido de plano novo, e o caminho se repete no mesmo ramo, no mesmo teto e no mesmo PR final.
 - **O teto** (`teto`, em dólares) é escolhido na abertura. A guarda soma os pedidos do projeto, com o revisor; avisa aos 80% e, aos 100%, o dev estaciona o pedido e o projeto pausa. Para seguir, o proprietário sobe o teto (o `/teto 40` no telefone, até US$ 100, ou a tela do operador), e o gerente solta o pedido estacionado. O resto do escritório não para.
 - **O `main` é só do humano:** o escritório abre o PR final, e o proprietário o mescla.
+
+### A reunião (o M37, ADR-0108)
+
+Uma entidade `meeting`, sempre de um projeto. O kernel a conduz, e o modelo só fala na vez dele. São três tipos:
+
+| Tipo | Quando | Quem | O que sai |
+|---|---|---|---|
+| `abertura` | o proprietário escreve o pedido do projeto | os devs convidados | no máximo cinco perguntas, com duas a quatro opções e uma recomendada |
+| `repasse` | uma vez por dia, no começo do expediente, no projeto que atravessou a noite | os devs que estão na sala e o gerente | o que cada um fez, o que fará e o que o impede |
+| `rota` | um pedido do projeto travou | os devs que estão na sala | a opinião de cada um; o gerente decide depois |
+
+- **A vez:** cada pessoa fala uma vez por rodada, na ordem da sala. Quem não fala em 3 minutos perde a vez.
+- **O fim é garantido:** uma rodada, 10 a 15 minutos por reunião, quatro reuniões por projeto por dia. Ela começa com quem já chegou e não para a sessão de ninguém.
+- **As perguntas** são entidades `question`. O proprietário escolhe uma opção, escreve a resposta ou diz "decidam vocês", que vale a recomendada.
+- **As reuniões que se chamam sozinhas,** o repasse e a de rota, são ligadas pelo mapa do mundo (`meetings.automatic`).
+- **Fora da reunião,** um dev só responde ao gerente.
 
 ## 6. As ações
 
@@ -151,6 +171,15 @@ Um requisito de uma página que vira vários pedidos. É uma entidade `project` 
 | `ask_owner` | gerente | qualquer lugar | 3 s | leva um assunto de projeto ao telefone do proprietário (o plano, a entrega ou o pedido travado), com os botões do kernel; uma vez por assunto (ADR-0106) |
 | `split_ticket` | gerente | ao lado do quadro | 20 s | divide em dois ou três, em fila, um pedido de projeto que já voltou sozinho o máximo de vezes |
 | `adjust_project` | gerente (só o proprietário) | ao lado do quadro | 20 s | abre mais uma rodada do projeto, com o que o proprietário quer mudar |
+| `request_project` | gerente (só o proprietário) | ao lado do quadro | 20 s | pede um projeto em texto livre e chama a reunião de abertura (ADR-0108) |
+| `join_meeting` | dev | ao lado da mesa de reunião | 2 s | o convidado senta à mesa |
+| `say_meeting` | quem está com a vez | na reunião | 6 s | a fala, com as perguntas na abertura |
+| `pass_meeting` | quem está com a vez | na reunião | 1 s | passa a vez |
+| `close_meeting` | gerente (só o proprietário) | qualquer lugar | 2 s | encerra a reunião com o que ela já tem |
+| `answer_question` | gerente (só o proprietário) | qualquer lugar | 2 s | responde uma pergunta da abertura: uma opção, um texto, "decidam vocês" ou "pular" |
+| `write_spec` | dev que planeja | qualquer lugar | 20 s | escreve a especificação do projeto |
+| `retry_spec` | gerente (só o proprietário) | qualquer lugar | 2 s | manda tentar de novo a especificação que parou |
+| `set_limits` | gerente (só o proprietário) | ao lado do quadro | 5 s | põe o teto do projeto e manda planejar |
 | `drink` | todos | ao lado do bebedouro | 30 s | uma pausa da rotina, ilustrativa (ADR-0080) |
 | `coffee` | todos | ao lado da máquina de café | 2 min | um café, ilustrativo |
 | `restroom` | todos | ao lado da porta do banheiro, no corredor | 4 min | some atrás da porta, ilustrativo |

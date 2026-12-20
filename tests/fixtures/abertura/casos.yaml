@@ -1,0 +1,67 @@
+# Os quatro pedidos da prova da abertura (o plano do M37, §6; ADR-0108). Cada um diz uma parte e
+# esconde outra de propósito. `says` são os itens que o pedido responde com todas as letras: uma
+# pergunta sobre eles é uma pergunta a mais. `missing` são os buracos: cada linha é um, e os itens
+# dela são os lugares em que a pergunta cabe. O que não está em nenhuma das duas listas é livre.
+# `answers` é o que o dono responde; num item sem resposta aqui, ele diz "decidam vocês".
+
+cases:
+  - name: completo
+    title: O total da semana no painel
+    model: funcionalidade
+    request: |
+      Quero ver, no painel do escritório, quantos pedidos foram aceitos na semana.
+
+      Quem vê: todo mundo que já entra no painel, sem login novo.
+      Onde: uma linha embaixo do total do dia que já está lá, com o texto "Na semana: 7".
+      A semana começa na segunda. Os dados já existem no quadro; não precisa guardar nada novo.
+      Se o quadro não responder, a linha mostra "Na semana: sem dados", e o resto do painel segue.
+      Fica de fora: escolher outra semana, gráfico e exportar.
+      Está pronto quando, com três pedidos aceitos na segunda e um no domingo anterior, a linha mostra 3.
+    says: [objetivo, quem_usa, escopo, caminho, erros, dados, aceite]
+    missing: []
+    max_questions: 1
+    what: O pedido responde tudo. Zero ou uma pergunta.
+
+  - name: curto
+    title: O aviso de prazo
+    model: funcionalidade
+    request: |
+      Quero receber um aviso quando um pedido estiver perto do prazo.
+    says: [objetivo]
+    missing:
+      - [caminho, escopo, qualidades]
+      - [erros, aceite, dados, quem_usa]
+    answers:
+      caminho: Na tela do escritório, no alto, com o nome do pedido. Não quero mensagem no celular.
+      dados: O prazo é uma data nova, que eu escrevo no pedido. Um pedido sem prazo não avisa.
+      aceite: O aviso aparece um dia antes e some quando o pedido é entregue.
+      quem_usa: Só eu, o gerente.
+    what: Falta por onde o aviso chega, e o que é "perto" ou de onde sai o prazo, que hoje não existe.
+
+  - name: defeito
+    title: O relatório some
+    model: defeito
+    request: |
+      O relatório do dia às vezes some da tela. Quero que ele apareça sempre que eu abrir.
+      O botão de imprimir e o relatório da semana estão bons: não mexam neles.
+    says: [objetivo, nao_muda]
+    missing:
+      - [reproduzir]
+    answers:
+      reproduzir: Acontece quando eu abro o relatório, troco de aba e volto. Sempre no celular.
+    what: Falta como fazer o defeito aparecer. "Às vezes" não se conserta.
+
+  - name: especificar
+    title: A agenda da sala de reunião
+    model: especificar
+    request: |
+      Preciso de uma agenda para a sala de reunião. As pessoas reservam um horário, e a sala não pode
+      ter duas reservas ao mesmo tempo: a segunda recebe um aviso e escolhe outro horário.
+      Nesta versão, só uma sala e só reservas de uma hora cheia. Repetir toda semana fica para depois.
+    says: [objetivo, escopo, erros]
+    missing:
+      - [quem_usa, qualidades]
+    answers:
+      quem_usa: Qualquer pessoa com login reserva. Só quem reservou e o gerente cancelam.
+      qualidades: Qualquer pessoa com login reserva. Só quem reservou e o gerente cancelam.
+    what: Falta quem pode reservar e quem pode cancelar a reserva de outra pessoa.
