@@ -81,6 +81,12 @@ PHONED = "campsverso.office.hand.phoned.v1"
 ANSWERED = "campsverso.office.hand.answered.v1"
 EXPIRED = "campsverso.office.hand.expired.v1"
 ANSWER = "campsverso.cmd.office.hand.answer.v1"
+# As perguntas da abertura de um projeto (o M37, ADR-0108): vão direto ao celular, com as opções,
+# o "Decidam vocês" e o "Pular".
+QUESTION_RAISED = "campsverso.office.question.raised.v1"
+QUESTION_ANSWERED = "campsverso.office.question.answered.v1"
+QUESTION_ANSWER = "campsverso.cmd.office.question.answer.v1"
+HOWS = {"decidam": ("Decidam vocês", "delegada"), "pular": ("Pular", "pulada")}
 NOTE = "campsverso.cmd.office.phone.note.v1"
 NOTED = "campsverso.office.phone.noted.v1"
 SWITCH = "campsverso.cmd.ops.minds.switch.v1"
@@ -109,7 +115,7 @@ TEXT_MAX = 1000  # a régua do robô `telefone` e o limite da resposta no kernel
 WORLD_KEY = "mundo.json"  # a projeção do mundo, para o `/estado`
 ANSWER_WAIT = timedelta(seconds=30)  # quanto a central espera o kernel responder a um comando
 _FUSES = {"out": "fusivel_saida", "in": "fusivel_entrada"}  # o lado do fusível e a trava dele
-_BUTTON = re.compile(r"^(?P<hand>mao-[0-9]+):(?P<option>[1-4])$")
+_BUTTON = re.compile(r"^(?P<hand>(?:mao|pergunta)-[0-9]+):(?P<option>[1-4]|decidam|pular)$")
 # A visita que acabou sem o `/fechar` (o teto, a janela, o expediente, a dispensa na tela).
 VISIT_ENDED = {
     "fechado": "O escritório foi fechado pelo telefone.",
@@ -143,6 +149,27 @@ def hand_text(name: str, number: int, question: str, fallback: str | None) -> st
     tail = f"\n\nSe ninguém responder: {fallback}" if fallback else ""
     tail = _clip(tail, max(0, TEXT_MAX - len(head) - min(len(question), 600)))
     return head + _clip(question, TEXT_MAX - len(head) - len(tail)) + tail
+
+
+def question_text(name: str, data: Mapping[str, Any]) -> str:
+    """A mensagem de uma pergunta da abertura: quem pergunta, de que projeto, por que importa e a
+    opção que a pessoa recomenda. O tamanho de cada parte vem do contrato, e tudo cabe na régua."""
+    options = cast(Sequence[str], data["options"])
+    parts = [f"{name} pergunta sobre o projeto {project_name(str(data['project_id']))}:"]
+    parts.append(str(data["question"]))
+    if data.get("why"):
+        parts.append(f"Por quê: {data['why']}")
+    parts.append(f"Recomenda: {options[int(data['recommended']) - 1]}")
+    return _clip("\n".join(parts), TEXT_MAX)
+
+
+def question_closing(data: Mapping[str, Any]) -> str:
+    """O fim da pergunta da abertura, na mensagem que ficou no celular."""
+    if data.get("how") == "pulada":
+        return "Pulada: fica em aberto na especificação."
+    if data.get("how") == "delegada":
+        return f"Com os devs: {data.get('answer')}."
+    return closing("", data, True)
 
 
 def closing(name: str, data: Mapping[str, Any], answered: bool) -> str:
@@ -215,6 +242,7 @@ class PhoneCentral:
         self._cartridge = "office_campsverso"
         self._seq = 0
         self._consumer: Consumer | None = None
+        self._question_consumer: Consumer | None = None
         self._pair_consumer: Consumer | None = None
         self._guard_live: Subscription | None = None
         self.guard: dict[str, Any] | None = None  # o último sinal da guarda, para o `/estado`
@@ -298,6 +326,10 @@ class PhoneCentral:
             f"campsverso.{w}.world.office.hand.>", f"phone-{w}-hands", self._on_hands
         )
         await self._consumer.caught_up()
+        self._question_consumer = await self._bus.consume(
+            f"campsverso.{w}.world.office.question.>", f"phone-{w}-questions", self._on_hands
+        )
+        await self._question_consumer.caught_up()
         self._world_consumer = await self._bus.consume(
             f"campsverso.{w}.world.>", f"phone-{w}-world", self._on_world
         )
@@ -322,6 +354,7 @@ class PhoneCentral:
             self._guard_live = None
         for consumer in (
             self._consumer,
+            self._question_consumer,
             self._world_consumer,
             self._rejections,
             self._limit_consumer,
@@ -344,7 +377,13 @@ class PhoneCentral:
         if kind == PHONED:
             await self._phoned(data)
         elif kind in (ANSWERED, EXPIRED):
-            await self._closed(data, kind == ANSWERED)
+            hand = str(data["hand_id"])
+            end = closing(self._name(str(data["avatar_id"])), data, kind == ANSWERED)
+            await self._closed(hand, end, kind == ANSWERED)
+        elif kind == QUESTION_RAISED:
+            await self._asks(data)
+        elif kind == QUESTION_ANSWERED:
+            await self._closed(str(data["question_id"]), question_closing(data), True)
 
     def _name(self, dev: str) -> str:
         return self._names.get(dev) or self._caller_names.get(dev) or dev.capitalize()
@@ -362,18 +401,43 @@ class PhoneCentral:
         options = [str(o) for o in cast(Sequence[Any], data.get("options") or [])]
         fallback = data.get("fallback")
         text = hand_text(self._name(dev), number, str(data["question"]), fallback and str(fallback))
+        await self._ring(hand, dev, number, text, options, chat)
+
+    async def _asks(self, data: Mapping[str, Any]) -> None:
+        """A pergunta da abertura: o gerente conduz a reunião, e a pergunta é do proprietário desde
+        que nasce. Nada vence, e a mesma pergunta está na tela."""
+        question, dev = str(data["question_id"]), str(data["avatar_id"])
+        chat = self._ledger.paired()
+        if chat is None:
+            self._telemetry.info("phone.unpaired", hand_id=question)
+            return
+        options = [str(o) for o in cast(Sequence[Any], data["options"])]
+        text = question_text(self._name(dev), data)
+        more = tuple(PhoneButton(label, f"{question}:{key}") for key, (label, _) in HOWS.items())
+        await self._ring(question, dev, int(data["number"]), text, options, chat, more)
+
+    async def _ring(
+        self,
+        hand: str,
+        dev: str,
+        number: int,
+        text: str,
+        options: Sequence[str],
+        chat: int,
+        more: tuple[PhoneButton, ...] = (),
+    ) -> None:
+        """A mensagem com os botões: passa pelo robô e entra na fila."""
         refused = await self._check.check(dev, number, text, options)
         if refused is not None:
             self._telemetry.warning("phone.refused", hand_id=hand, reason=refused[:200])
             await self._limit("linha_robo", dev, "barrou", about=hand, detail=refused[:200])
             return
-        buttons = tuple(PhoneButton(o, f"{hand}:{i}") for i, o in enumerate(options, 1))
+        buttons = tuple(PhoneButton(o, f"{hand}:{i}") for i, o in enumerate(options, 1)) + more
         row = OutgoingRow(hand, "hand", chat, text, buttons, self._clock.now(), hand_id=hand)
         if self._ledger.enqueue(row):
             self._telemetry.info("phone.queued", key=hand, kind="hand", ticket_number=number)
 
-    async def _closed(self, data: Mapping[str, Any], answered: bool) -> None:
-        hand = str(data["hand_id"])
+    async def _closed(self, hand: str, end: str, answered: bool) -> None:
         row = self._ledger.row(hand)
         if row is None:
             return
@@ -382,7 +446,7 @@ class PhoneCentral:
             self._telemetry.info("phone.canceled", key=hand, answered=answered)
         elif row.state == "sent" and row.phone_id is not None:
             # A pergunta fica no celular com o fim dela, e sem os botões (o passo 7b).
-            text = f"{row.text}\n\n{closing(self._name(str(data['avatar_id'])), data, answered)}"
+            text = f"{row.text}\n\n{end}"
             try:
                 await self._phone.close(row.chat_id, row.phone_id, text)
             except PhoneError as error:  # a pergunta fica como estava; o kernel recusa o toque
@@ -816,7 +880,11 @@ class PhoneCentral:
             if found is None:
                 self._telemetry.warning("phone.bad_button", data=update.data[:64])
                 return
-            await self._answer(found["hand"], update.update_id, option=int(found["option"]))
+            hand, option = found["hand"], found["option"]
+            if option in HOWS and hand.startswith("pergunta-"):
+                await self._answer(hand, update.update_id, how=HOWS[option][1])
+            elif option not in HOWS:
+                await self._answer(hand, update.update_id, option=int(option))
         elif update.kind == "text" and update.text.strip():
             text = update.text.strip()[:TEXT_MAX]
             quoted = None if update.reply_to is None else self._ledger.by_phone_id(update.reply_to)
@@ -934,18 +1002,28 @@ class PhoneCentral:
             await self._limit("linha_estranho", "linha", "ignorou")
 
     async def _answer(
-        self, hand: str, update_id: int, *, option: int | None = None, text: str | None = None
+        self,
+        hand: str,
+        update_id: int,
+        *,
+        option: int | None = None,
+        text: str | None = None,
+        how: str | None = None,
     ) -> None:
         if self._ledger.row(hand) is None:
             self._telemetry.warning("phone.unknown_hand", hand_id=hand)
             return
-        data: dict[str, Any] = {"hand_id": hand}
+        asks = hand.startswith("pergunta-")
+        data: dict[str, Any] = {"question_id" if asks else "hand_id": hand}
+        if how is not None:
+            data["how"] = how
         if option is not None:
             data["option"] = option
         if text is not None:
             data["text"] = text
-        command_id = await self._publish(ANSWER, data)
-        self._asked[command_id] = Asked("resposta", ANSWERED, update_id, self._clock.now())
+        command, fact = (QUESTION_ANSWER, QUESTION_ANSWERED) if asks else (ANSWER, ANSWERED)
+        command_id = await self._publish(command, data)
+        self._asked[command_id] = Asked("resposta", fact, update_id, self._clock.now())
         self._telemetry.info("phone.answer", hand_id=hand, option=option, text=text is not None)
 
     def _received(self, update: PhoneUpdate, command: Command | None) -> dict[str, Any]:

@@ -58,6 +58,7 @@ SWITCHED = "campsverso.ops.minds.switched.v1"
 PAUSE = "campsverso.cmd.clock.pause.v1"
 PULSE = "campsverso.live.budget.v1"
 PROJECT_OPENED = "campsverso.office.project.opened.v1"
+PROJECT_REQUESTED = "campsverso.office.project.requested.v1"  # o teto da abertura (o M37)
 PROJECT_CLOSED = (
     "campsverso.office.project.archived.v1",
     "campsverso.office.project.promoted.v1",
@@ -164,6 +165,9 @@ class BudgetService:
             data = envelope["data"]
             if envelope["type"] == PROJECT_OPENED:
                 self.ledger.open_project(str(data["project_id"]), float(data["budget_usd"]))
+            elif envelope["type"] == PROJECT_REQUESTED:
+                budget = float(data["opening_budget_usd"])
+                self.ledger.request_project(str(data["project_id"]), budget)
             elif envelope["type"] in PROJECT_CLOSED:
                 self.ledger.close_project(str(data["project_id"]))
         self._save()
@@ -196,12 +200,13 @@ class BudgetService:
                     continue
                 data = envelope["data"]
                 day = self._day(int(envelope["tick"]))
-                ticket = data.get("ticket_id")
+                ticket, project = data.get("ticket_id"), data.get("project_id")
                 notices = self.ledger.record(
                     str(envelope["id"]),
                     day,
                     float(data["cost_usd"]),
                     None if ticket is None else str(ticket),
+                    None if project is None else str(project),
                 )
                 # Um só cmd.clock.pause por chamada, mesmo com os dois tetos; o do pedido e o do
                 # projeto nunca pausam.

@@ -18,10 +18,11 @@ tempo.
 Tudo aqui é puro: os fatos entram, as decisões e as linhas saem.
 """
 
+import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, cast
 
 DELIVERED = "campsverso.office.ticket.delivered.v1"
 RETURNED = "campsverso.office.ticket.returned.v2"
@@ -138,3 +139,32 @@ def final_body(
         "proprietário mescla: mesclar promove o projeto, e fechar sem mesclar o devolve ao quadro.",
     ]
     return "\n".join(lines)
+
+
+def spec_yaml(spec: Mapping[str, Any]) -> str:
+    """A especificação em YAML, na ordem do contrato (`data/especificacao.v1`). Os textos vão entre
+    aspas, como no JSON, que o YAML também lê."""
+
+    def quoted(value: object) -> str:
+        return json.dumps(value, ensure_ascii=False)
+
+    def listed(name: str) -> list[str]:
+        items = cast(Sequence[Any], spec.get(name) or ())
+        return [f"{name}:", *(f"  - {quoted(i)}" for i in items)] if items else []
+
+    lines = [
+        "# A especificação, da reunião de abertura e das respostas do proprietário (ADR-0108).",
+        f"type: {spec['type']}",
+        f"project: {spec['project']}",
+        f"objective: {quoted(spec['objective'])}",
+        "stories:",
+    ]
+    for story in cast(Sequence[Mapping[str, Any]], spec["stories"]):
+        lines += [
+            f"  - id: {story['id']}",
+            f"    title: {quoted(story['title'])}",
+            f"    priority: {story['priority']}",
+            "    criteria:",
+            *(f"      - {quoted(c)}" for c in cast(Sequence[Any], story["criteria"])),
+        ]
+    return "\n".join([*lines, *listed("out_of_scope"), *listed("open")]) + "\n"

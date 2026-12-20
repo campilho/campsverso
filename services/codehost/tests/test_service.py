@@ -129,8 +129,13 @@ async def _redeliver(bus: InMemoryBus, seq: int, by: str = "camps") -> None:
     await bus.publish(subject(DELIVERED, WORLD), _event(DELIVERED, delivered, seq))
 
 
-async def _open_project(bus: InMemoryBus, project_id: str, requirement: str = "Uma tela.") -> None:
-    opened = {
+async def _open_project(
+    bus: InMemoryBus,
+    project_id: str,
+    requirement: str = "Uma tela.",
+    specification: Mapping[str, Any] | None = None,
+) -> None:
+    opened: dict[str, Any] = {
         "project_id": project_id,
         "title": "A ficha na tela",
         "requirement": requirement,
@@ -139,6 +144,8 @@ async def _open_project(bus: InMemoryBus, project_id: str, requirement: str = "U
         "plan_ticket": 1,
         "by": "gerente",
     }
+    if specification is not None:
+        opened["specification"] = specification
     await bus.publish(subject(PROJECT_OPENED, WORLD), _event(PROJECT_OPENED, opened, 100))
 
 
@@ -709,6 +716,29 @@ async def test_o_requisito_com_uma_palavra_proibida_fica_so_no_quadro() -> None:
     assert text is not None
     assert "segredo" not in text.lower()
     assert "codehost.requirement_withheld" in telemetry.events("warning")
+
+
+async def test_a_especificacao_vai_ao_ramo_ao_lado_do_requisito() -> None:
+    """O M37 (ADR-0108): o YAML que o publicador escreve volta igual ao que o mundo guardou."""
+    spec: dict[str, Any] = {
+        "type": "campsverso.data.especificacao.v1",
+        "project": "projeto-x",
+        "objective": 'Ver quem é quem: "sem" abrir o arquivo.',
+        "stories": [
+            {"id": "h1", "title": "Ver", "priority": 1, "criteria": ["QUANDO clica, DEVE abrir."]}
+        ],
+        "open": ["A ordem das abas?"],
+    }
+    host = MemoryCodeHost()
+    service, bus, telemetry = _service(host, forbidden=["segredo"])
+    await service.start()
+    await _open_project(bus, "projeto-x", specification=spec)
+    (commit,) = host.branches["projeto/x"]
+    assert parse_plan(str(commit.files["docs/projetos/x/especificacao.yaml"])) == spec
+    await _open_project(bus, "projeto-y", specification={**spec, "objective": "O Segredo."})
+    (held,) = host.branches["projeto/y"]
+    assert "segredo" not in str(held.files["docs/projetos/y/especificacao.yaml"]).lower()
+    assert "codehost.specification_withheld" in telemetry.events("warning")
 
 
 async def test_o_veredito_de_um_pedido_de_projeto_vai_ao_quadro() -> None:

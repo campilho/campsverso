@@ -11,6 +11,7 @@ from campsverso_budget.service import (
     PAUSE,
     PROJECT_CLOSED,
     PROJECT_OPENED,
+    PROJECT_REQUESTED,
     PULSE,
     SET,
     SWITCH,
@@ -434,6 +435,17 @@ async def test_o_teto_do_projeto_vem_da_abertura_e_para_so_o_projeto() -> None:
     await guard.start()
     await pipeline.bus.subscribe(f"campsverso.{WORLD}.live.budget", heard)
     await pipeline.start()
+    requested = {
+        "project_id": "projeto-x",
+        "title": "O x",
+        "request": "Um x.",
+        "model": "funcionalidade",
+        "people": ["tiago"],
+        "opening_budget_usd": 1,
+        "by": "gerente",
+    }
+    await put(_fact(pipeline, PROJECT_REQUESTED, requested))  # o teto da abertura (o M37)
+    assert guard.ledger.projects == {"projeto-x": 1.0}
     await put(_fact(pipeline, PROJECT_OPENED, opened))
     await put(_fact(pipeline, TICKET_CREATED, ticket))
     await guard.announce_pulse(5.0)

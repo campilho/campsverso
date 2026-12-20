@@ -12,7 +12,9 @@ sobe acima do gasto deixa de estar estourado, e os avisos acima do gasto voltam 
 
 O projeto (o M35) nasce com o teto dele, escolhido na abertura. O gasto de um projeto é a soma dos
 pedidos dele, e não uma conta à parte: o pedido que a guarda só liga ao projeto depois da primeira
-chamada conta inteiro. O projeto arquivado ou promovido sai do sinal de vida, e a conta fica.
+chamada conta inteiro. A reunião de abertura e a especificação vêm antes de haver pedido (o M37,
+ADR-0108): a chamada delas traz o projeto, e o teto é o da abertura até o proprietário escolher o
+do projeto. O projeto arquivado ou promovido sai do sinal de vida, e a conta fica.
 
 O freio das mentes (o M29, `cmd.ops.minds.switch`) também fica aqui: puxado pelo `/parar` do
 telefone, ele vale depois de uma queda, até o `/religar`."""
@@ -100,6 +102,12 @@ class BudgetLedger:
         self.projects: dict[str, float] = {k: float(v) for k, v in raw.get("projects", {}).items()}
         self.closed: set[str] = {str(p) for p in raw.get("closed", [])}
         self.project_of: dict[str, str] = {k: str(v) for k, v in raw.get("project_of", {}).items()}
+        # O que se gastou em nome de um projeto, sem um pedido, e os que ainda estão na abertura,
+        # com o teto dela (o M37).
+        self.by_project: dict[str, float] = {
+            k: float(v) for k, v in raw.get("by_project", {}).items()
+        }
+        self.opening: set[str] = {str(p) for p in raw.get("opening", [])}
         # O freio das mentes (o M29): o `/parar` do telefone, até o `/religar`.
         self.stopped: bool = bool(raw.get("stopped", False))
 
@@ -122,6 +130,10 @@ class BudgetLedger:
             out["projects"] = self.projects
             out["closed"] = sorted(self.closed)
             out["project_of"] = self.project_of
+        if self.by_project:
+            out["by_project"] = self.by_project
+        if self.opening:
+            out["opening"] = sorted(self.opening)
         if self.stopped:
             out["stopped"] = True
         return out
@@ -130,8 +142,19 @@ class BudgetLedger:
 
     def open_project(self, project_id: str, limit_usd: float) -> None:
         """O projeto abriu, com o teto escolhido na abertura. Uma reentrega não desfaz o teto que o
-        operador já subiu."""
+        operador já subiu. O que vinha da reunião de abertura troca o teto dela por este."""
+        if project_id in self.opening:
+            self.opening.discard(project_id)
+            self.projects[project_id] = limit_usd
+            self._settle()
+            return
         self.projects.setdefault(project_id, limit_usd)
+
+    def request_project(self, project_id: str, limit_usd: float) -> None:
+        """O projeto foi pedido (o M37): até os limites, vale o teto da abertura."""
+        if project_id not in self.projects:
+            self.projects[project_id] = limit_usd
+            self.opening.add(project_id)
 
     def close_project(self, project_id: str) -> None:
         """O projeto foi arquivado ou promovido: o teto dele não segura mais nada."""
@@ -141,9 +164,10 @@ class BudgetLedger:
         self.project_of[ticket_id] = project_id
 
     def project_spent(self, project_id: str) -> float:
-        """O gasto do projeto: a soma dos pedidos dele."""
+        """O gasto do projeto: a soma dos pedidos dele e o que se gastou em nome dele sem um."""
         mine = (t for t, p in self.project_of.items() if p == project_id)
-        return round(sum(self.by_ticket.get(t, 0.0) for t in mine), 8)
+        direct = self.by_project.get(project_id, 0.0)
+        return round(direct + sum(self.by_ticket.get(t, 0.0) for t in mine), 8)
 
     def open_projects(self) -> dict[str, dict[str, float]]:
         """O gasto e o teto de cada projeto aberto, para o sinal de vida."""
@@ -161,11 +185,17 @@ class BudgetLedger:
         return sorted(unknown)
 
     def record(
-        self, event_id: str, day: int, cost_usd: float, ticket_id: str | None = None
+        self,
+        event_id: str,
+        day: int,
+        cost_usd: float,
+        ticket_id: str | None = None,
+        project_id: str | None = None,
     ) -> list[Notice]:
         """Soma uma chamada cobrada e devolve os avisos novos, do menor limiar ao maior: o dia, o
-        pedido, o projeto dele, o total. Com um teto já estourado, devolve o aviso dele de novo
-        (`repeated`)."""
+        pedido, o projeto, o total. O projeto da chamada só conta sem um pedido: com ele, o projeto
+        é o do pedido, e nada soma duas vezes. Com um teto já estourado, devolve o aviso dele de
+        novo (`repeated`)."""
         if event_id in self.seen:
             return []
         self.seen.append(event_id)
@@ -183,11 +213,14 @@ class BudgetLedger:
             self.by_ticket[ticket_id] = spent
             if self.limits.usd_per_ticket is not None:
                 notices += self._notices("ticket", ticket_id, spent, self.limits.usd_per_ticket)
-            project = self.project_of.get(ticket_id)
-            if project is not None and project in self.projects and project not in self.closed:
-                notices += self._notices(
-                    "project", project, self.project_spent(project), self.projects[project]
-                )
+            project_id = self.project_of.get(ticket_id)
+        elif project_id is not None:
+            spent = round(self.by_project.get(project_id, 0.0) + cost_usd, 8)
+            self.by_project[project_id] = spent
+        if project_id in self.projects and project_id not in self.closed:
+            notices += self._notices(
+                "project", project_id, self.project_spent(project_id), self.projects[project_id]
+            )
         notices += self._notices("total", "", self.total, self.limits.usd_total)
         return notices
 

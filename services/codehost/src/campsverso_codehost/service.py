@@ -50,6 +50,7 @@ from campsverso_codehost.projects import (
     Work,
     days_between,
     final_body,
+    spec_yaml,
     work_of,
 )
 from campsverso_codehost.projects import apply as count
@@ -169,6 +170,7 @@ class Project:
 
     title: str
     requirement: str
+    specification: str | None = None  # o YAML da especificação, quando há (o M37)
     created: bool = False  # o ramo já existe no repositório de fora
     attempts: int = 0
     opened: str | None = None  # quando abriu, no relógio do mundo
@@ -386,8 +388,12 @@ class CodeHostService:
         when = str(envelope["simtime"]) if envelope.get("simtime") else None
         if kind == PROJECT_OPENED:
             if project_id not in self.projects:
+                spec = cast(Mapping[str, Any] | None, data.get("specification"))
                 self.projects[project_id] = Project(
-                    str(data["title"]), str(data["requirement"]), opened=when
+                    str(data["title"]),
+                    str(data["requirement"]),
+                    None if spec is None else spec_yaml(spec),
+                    opened=when,
                 )
                 await self._open_branch(project_id)
             return
@@ -464,13 +470,21 @@ class CodeHostService:
         return 1
 
     async def _open_branch(self, project_id: str) -> None:
-        """O ramo do projeto, da ponta do `main`, com o requisito num arquivo. O repositório é
-        público: um requisito com uma palavra da lista proibida fica só no quadro."""
+        """O ramo do projeto, da ponta do `main`, com o requisito num arquivo e, se há, a
+        especificação noutro (o M37). O repositório é público: o texto com uma palavra da lista
+        proibida fica só no quadro."""
         project, branch = self.projects[project_id], project_branch(project_id)
         text = f"# {project.title}\n\n{project.requirement.strip()}\n"
         if self._has_forbidden(text):
             self._telemetry.warning("codehost.requirement_withheld", project_id=project_id)
             text = "# O requisito\n\nO requisito deste projeto fica só no quadro do escritório.\n"
+        files = {project_path(project_id, "requisito.md"): text}
+        if project.specification is not None:
+            spec = project.specification
+            if self._has_forbidden(spec):
+                self._telemetry.warning("codehost.specification_withheld", project_id=project_id)
+                spec = "# A especificação deste projeto fica só no quadro do escritório.\n"
+            files[project_path(project_id, "especificacao.yaml")] = spec
         try:
             if await self._host.branch_head(branch) is None:
                 main = await self._host.branch_head(MAIN)
@@ -480,7 +494,7 @@ class CodeHostService:
                 await self._host.publish_branch(
                     branch,
                     main,
-                    {project_path(project_id, "requisito.md"): text},
+                    files,
                     f"docs: o requisito do projeto {name}\n\n"
                     "Aberto no quadro do escritório e publicado pelo publicador (ADR-0106).",
                 )

@@ -30,6 +30,9 @@ from campsverso_phone.central import (
     PAUSE,
     PAUSE_REQUESTED,
     PHONED,
+    QUESTION_ANSWER,
+    QUESTION_ANSWERED,
+    QUESTION_RAISED,
     RECEIVED,
     SENT,
     SWITCH,
@@ -1046,3 +1049,65 @@ async def test_a_pergunta_do_gerente_leva_o_nome_dele() -> None:
     await office.central.on_hand(_phoned(avatar_id="gerente", options=options))
     await office.central.pump()
     assert office.telegram.sent[-1].text.startswith("Camps pergunta no pedido")
+
+
+def _asked(**extra: Any) -> dict[str, Any]:
+    """Uma pergunta da reunião de abertura (o M37)."""
+    data: dict[str, Any] = {
+        "question_id": "pergunta-001",
+        "number": 1,
+        "project_id": "projeto-ficha-na-tela",
+        "meeting_id": "reuniao-001",
+        "item": "quem_usa",
+        "question": "O que o convidado vê?",
+        "why": "Muda o teste de permissão.",
+        "options": ["Só a ficha", "Tudo"],
+        "recommended": 1,
+        "avatar_id": "livia",
+    }
+    return _fact(QUESTION_RAISED, **(data | extra))
+
+
+async def test_a_pergunta_da_abertura_toca_com_os_dois_botoes_a_mais() -> None:
+    """O M37 (ADR-0108): as opções, o "Decidam vocês" e o "Pular"; a resposta tem o seu comando."""
+    office = Office()
+    await office.central.on_hand(_asked())
+    await office.central.pump()
+    (sent,) = office.telegram.sent
+    assert sent.text == (
+        "Lívia pergunta sobre o projeto ficha-na-tela:\nO que o convidado vê?\n"
+        "Por quê: Muda o teste de permissão.\nRecomenda: Só a ficha"
+    )
+    for tap in ("pergunta-001:2", "pergunta-001:decidam", "pergunta-001:pular"):
+        office.telegram.taps(USER, sent.message_id, tap)
+    office.telegram.says(USER, "Só o nome.", reply_to=sent.message_id)
+    office.telegram.taps(USER, sent.message_id, "mao-001:pular")  # nenhuma mão tem este botão
+    await office.central.listen(0)
+    said = {"question_id": "pergunta-001"}
+    assert office.facts(QUESTION_ANSWER) == [
+        {**said, "option": 2},
+        {**said, "how": "delegada"},
+        {**said, "how": "pulada"},
+        {**said, "text": "Só o nome."},
+    ]
+    assert office.answers() == []
+
+
+async def test_a_pergunta_da_abertura_resolvida_diz_o_fim() -> None:
+    office = Office()
+    for number in (1, 2, 3):
+        await office.central.on_hand(_asked(question_id=f"pergunta-00{number}", number=number))
+    await office.central.pump()
+    ends = (
+        {"how": "opcao", "answer": "Tudo", "channel": "screen"},
+        {"how": "delegada", "answer": "Só a ficha", "channel": "phone"},
+        {"how": "pulada", "channel": "phone"},
+    )
+    for number, end in enumerate(ends, 1):
+        data = {"question_id": f"pergunta-00{number}", **end}
+        await office.central.on_hand(_fact(QUESTION_ANSWERED, **data))
+    assert [m.text.rsplit("\n\n", 1)[1] for m in office.telegram.sent] == [
+        "Respondida na tela: Tudo.",
+        "Com os devs: Só a ficha.",
+        "Pulada: fica em aberto na especificação.",
+    ]

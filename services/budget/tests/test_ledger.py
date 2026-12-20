@@ -162,3 +162,22 @@ def test_uma_chamada_atrasada_nao_leva_a_guarda_de_volta_a_ontem() -> None:
     ledger.record("a", 2, 1.2)
     ledger.record("b", 1, 0.1)
     assert (ledger.last_day, ledger.exceeded_now(), ledger.by_day["1"]) == (2, ["day"], 0.1)
+
+
+def test_a_abertura_conta_no_projeto_e_o_teto_dela_da_lugar_ao_escolhido() -> None:
+    """O M37 (ADR-0108): a reunião gasta antes de haver pedido, sob o teto da abertura."""
+    ledger = BudgetLedger(BudgetLimits(50.0, 100.0))
+    ledger.request_project("projeto-x", 2.0)
+    notices = ledger.record("a", 1, 1.0, None, "projeto-x")
+    assert [(n.scope, n.threshold_pct, n.limit_usd) for n in notices] == [("project", 50, 2.0)]
+    back = BudgetLedger(ledger.limits, json.loads(json.dumps(ledger.export())))
+    back.record("b", 1, 1.5, None, "projeto-x")
+    assert back.exceeded_now() == ["projeto-x"]
+    back.open_project("projeto-x", 10.0)  # os limites do proprietário
+    assert back.exceeded_now() == []
+    back.assign("pedido-001", "projeto-x")
+    back.record("c", 1, 0.5, "pedido-001", "projeto-x")  # com o pedido, soma uma vez só
+    assert back.open_projects() == {"projeto-x": {"spent_usd": 3.0, "limit_usd": 10.0}}
+    back.request_project("projeto-x", 2.0)  # as reentregas não desfazem nada
+    back.open_project("projeto-x", 2.0)
+    assert back.projects["projeto-x"] == 10.0
