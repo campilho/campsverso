@@ -13,7 +13,6 @@ from campsverso_ports import ModelCapabilities, ModelRequest, ModelResponse, Mod
 from campsverso_tools.abertura import (
     CHECKS,
     QUESTIONS_MAX,
-    RESULTS,
     SLIM,
     Case,
     grade,
@@ -162,7 +161,6 @@ async def test_a_reuniao_inteira_com_um_modelo_de_mentira() -> None:
     assert case.answers["caminho"] in report
 
 
-@pytest.mark.skipif(not RESULTS.is_file(), reason="a prova ainda não rodou (make abertura-prova)")
 async def test_a_prova_gravada_passa_e_a_fita_a_reproduz() -> None:
     team = load_team()
     results: list[dict[str, Any]] = []

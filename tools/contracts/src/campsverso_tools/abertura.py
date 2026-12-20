@@ -410,6 +410,7 @@ def render(saved: Mapping[str, Any], cases: Sequence[Case], notes: Sequence[str]
     models = cast(Mapping[str, str], saved.get("models") or {})
     who = ", ".join(f"{dev} com `{m}`" for dev, m in models.items())
     total = sum(float(r.get("cost_usd") or 0) for r in mine)
+    usd = f"{total:.2f}".replace(".", ",")
     lines = [
         "# A abertura de um projeto",
         "",
@@ -419,9 +420,7 @@ def render(saved: Mapping[str, Any], cases: Sequence[Case], notes: Sequence[str]
         "",
         f"Rodada de {str(saved.get('date', ''))[:10]}: {who}. Quatro pedidos passaram pela reunião "
         "inteira, pela mesma voz do escritório vivo, e a nota sai por código. **"
-        f"{'Passou' if passed(mine) else 'Não passou'}**, por US$ {total:.2f}.".replace(
-            ".", ",", 0
-        ),
+        f"{'Passou' if passed(mine) else 'Não passou'}**, por US$ {usd}.",
         "",
         "| pedido | " + " | ".join(label for _, label in CHECKS) + " | perguntas | custo |",
         "|---|" + "---|" * (len(CHECKS) + 2),
@@ -458,7 +457,7 @@ def _meeting(case: Case, result: Mapping[str, Any]) -> list[str]:
     for s in cast(Sequence[Mapping[str, Any]], result["speeches"]):
         lines.append(f"- **{s['who']}:** {s['text'] or '(passou a vez)'}")
     for q in cast(Sequence[Mapping[str, Any]], result["questions"]):
-        options = " / ".join(cast(Sequence[str], q["opcoes_lista"]))
+        options = " / ".join(str(o).rstrip(".") for o in cast(Sequence[str], q["opcoes_lista"]))
         lines += [
             "",
             f"**{q['numero']}. {q['pergunta']}** (`{q['item']}`, {q['quem']})",
@@ -472,7 +471,8 @@ def _meeting(case: Case, result: Mapping[str, Any]) -> list[str]:
             lines += [f"- {c}" for c in cast(Sequence[str], story["criteria"])]
         for name, label in (("out_of_scope", "Fica de fora"), ("open", "Em aberto")):
             if spec.get(name):
-                lines += ["", f"**{label}:** " + " ".join(cast(Sequence[str], spec[name]))]
+                lines += ["", f"**{label}:**", ""]
+                lines += [f"- {item}" for item in cast(Sequence[str], spec[name])]
     return [*lines, "", "</details>", ""]
 
 

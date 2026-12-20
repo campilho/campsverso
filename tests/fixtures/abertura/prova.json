@@ -1,0 +1,515 @@
+{
+  "results": [
+    {
+      "case": "completo",
+      "speeches": [
+        {
+          "who": "kenji",
+          "text": "A linha abaixo do total do dia conta os pedidos pela data de aceite: entram os três de segunda, não o do domingo anterior. Se o quadro não responder, só essa linha mostra “Na semana: sem dados”. Não ficou nenhuma decisão em aberto.",
+          "covered": [
+            "objetivo",
+            "quem_usa",
+            "escopo",
+            "caminho",
+            "erros",
+            "dados",
+            "qualidades",
+            "aceite"
+          ]
+        },
+        {
+          "who": "livia",
+          "text": "O pedido está fechado em todos os pontos, inclusive o corte de semana na segunda e o critério de aceite que já vira teste direto. Como os dados já vêm do quadro e o escopo deixa claro o que fica de fora, não há nada em aberto para perguntar.",
+          "covered": [
+            "objetivo",
+            "quem_usa",
+            "escopo",
+            "caminho",
+            "erros",
+            "dados",
+            "qualidades",
+            "aceite"
+          ]
+        },
+        {
+          "who": "tiago",
+          "text": "Concordo, não falta nada que mude o resultado. Pelo padrão da casa, a semana segue o mesmo relógio e fuso do escritório que o total do dia já usa. A conta é feita na hora, a partir do quadro, sem guardar nada.",
+          "covered": [
+            "objetivo",
+            "quem_usa",
+            "escopo",
+            "caminho",
+            "erros",
+            "dados",
+            "qualidades",
+            "aceite"
+          ]
+        }
+      ],
+      "questions": [],
+      "specification": {
+        "objective": "Quem já usa o painel do escritório passa a ver, logo abaixo do total do dia, quantos pedidos foram aceitos na semana corrente, que começa na segunda-feira. Assim dá para acompanhar o ritmo da semana sem contar pedido por pedido no quadro. Se o quadro falhar, a linha mostra que está sem dados e o resto do painel continua funcionando.",
+        "stories": [
+          {
+            "title": "Ver no painel quantos pedidos foram aceitos na semana",
+            "priority": 1,
+            "criteria": [
+              "QUANDO alguém que já entra no painel o abre, DEVE ver a linha \"Na semana: N\" logo abaixo do total do dia, sem login novo.",
+              "QUANDO há três pedidos aceitos na segunda-feira da semana corrente e um aceito no domingo anterior, a linha DEVE mostrar \"Na semana: 3\".",
+              "QUANDO um pedido foi aceito entre a segunda-feira às 00:00 da semana corrente e o momento atual, ele DEVE entrar na contagem; QUANDO foi aceito antes dessa segunda, NÃO DEVE entrar.",
+              "QUANDO um pedido está a fazer, fazendo ou entregue, ou foi devolvido, ele NÃO DEVE entrar na contagem.",
+              "QUANDO nenhum pedido foi aceito na semana corrente, a linha DEVE mostrar \"Na semana: 0\".",
+              "QUANDO o painel mostra a linha da semana, o total do dia DEVE continuar igual ao de antes, no mesmo lugar.",
+              "QUANDO a linha é calculada, NADA novo DEVE ser guardado: a contagem sai dos dados que o quadro já tem."
+            ]
+          },
+          {
+            "title": "Continuar usando o painel quando o quadro não responde",
+            "priority": 1,
+            "criteria": [
+              "QUANDO o quadro não responde ao calcular a semana, a linha DEVE mostrar \"Na semana: sem dados\".",
+              "QUANDO a linha da semana mostra \"sem dados\", o resto do painel DEVE abrir e funcionar como de costume, sem mensagem de erro nem tela quebrada.",
+              "QUANDO o quadro volta a responder, a linha DEVE voltar a mostrar a contagem na próxima vez que o painel for carregado."
+            ]
+          }
+        ],
+        "out_of_scope": [
+          "Escolher outra semana ou navegar por semanas passadas.",
+          "Gráfico da semana ou de qualquer período.",
+          "Exportar a contagem ou a lista de pedidos.",
+          "Login, perfil ou permissão novos: quem vê é quem já entra no painel.",
+          "Guardar histórico ou um total semanal à parte: nada novo é guardado.",
+          "Mudar o total do dia ou outras partes do painel."
+        ],
+        "open": [
+          "Por qual relógio e fuso a semana vira na segunda às 00:00: o do escritório (hora real local) ou outro? O planejamento deve confirmar qual relógio o quadro e o total do dia já usam e seguir o mesmo.",
+          "A linha se atualiza sozinha com o painel aberto ou só quando o painel é carregado de novo? O pedido não diz; o razoável é seguir o jeito como o total do dia se atualiza hoje."
+        ]
+      },
+      "grade": {
+        "asked": true,
+        "quiet": true,
+        "form": true,
+        "spec": true,
+        "why": []
+      },
+      "cost_usd": 0.1187
+    },
+    {
+      "case": "curto",
+      "speeches": [
+        {
+          "who": "kenji",
+          "text": "O aviso precisa chegar enquanto o gerente ainda tem tempo de agir sobre o pedido.",
+          "covered": [
+            "objetivo",
+            "quem_usa",
+            "erros",
+            "dados",
+            "qualidades",
+            "aceite"
+          ]
+        },
+        {
+          "who": "livia",
+          "text": "O objetivo está claro e o padrão da casa cobre quem usa, o escopo, os erros e o aceite. Além do canal e da antecedência que o Kenji já levantou, falta saber de onde vem o prazo de cada pedido.",
+          "covered": [
+            "objetivo",
+            "quem_usa",
+            "escopo",
+            "caminho",
+            "erros",
+            "qualidades",
+            "aceite"
+          ]
+        },
+        {
+          "who": "tiago",
+          "text": "Com as três perguntas já feitas (onde avisar, com quanta antecedência e de onde vem o prazo), o resto o pedido e o padrão da casa já resolvem. Hoje o quadro não guarda prazo, então a resposta sobre a origem do prazo decide se vamos guardar um dado novo. Não tenho pergunta a mais.",
+          "covered": [
+            "objetivo",
+            "quem_usa",
+            "escopo",
+            "erros",
+            "qualidades",
+            "aceite"
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "numero": 1,
+          "projeto": "projeto-prova",
+          "item": "caminho",
+          "pergunta": "Onde você quer receber o aviso?",
+          "porque": "No quadro, você precisa estar no escritório para ver o aviso; por e-mail, pode recebê-lo fora de lá.",
+          "opcoes_lista": [
+            "No quadro de pedidos do escritório",
+            "Por e-mail"
+          ],
+          "recomendada": 1,
+          "quem": "kenji",
+          "estado": "resolvida",
+          "como": "texto",
+          "resposta": "Na tela do escritório, no alto, com o nome do pedido. Não quero mensagem no celular."
+        },
+        {
+          "numero": 2,
+          "projeto": "projeto-prova",
+          "item": "escopo",
+          "pergunta": "Quanto tempo antes do prazo você quer ser avisado?",
+          "porque": "Essa antecedência define quando cada pedido passa a gerar um aviso.",
+          "opcoes_lista": [
+            "Uma hora antes do prazo",
+            "24 horas antes do prazo",
+            "48 horas antes do prazo"
+          ],
+          "recomendada": 2,
+          "quem": "kenji",
+          "estado": "resolvida",
+          "como": "delegada",
+          "resposta": "24 horas antes do prazo"
+        },
+        {
+          "numero": 3,
+          "projeto": "projeto-prova",
+          "item": "dados",
+          "pergunta": "Como o prazo de cada pedido é definido?",
+          "porque": "Define se precisamos criar um campo de prazo no pedido ou usar uma regra fixa para todos.",
+          "opcoes_lista": [
+            "Eu informo a data ao criar o pedido",
+            "Todos os pedidos têm o mesmo prazo padrão",
+            "O prazo já vem de outro lugar"
+          ],
+          "recomendada": 1,
+          "quem": "livia",
+          "estado": "resolvida",
+          "como": "texto",
+          "resposta": "O prazo é uma data nova, que eu escrevo no pedido. Um pedido sem prazo não avisa."
+        }
+      ],
+      "specification": {
+        "objective": "O gerente pode escrever um prazo em um pedido. Quando faltarem 24 horas ou menos para esse prazo, a tela do escritório mostra um aviso no alto com o nome do pedido. Assim, ele vê o que está perto de vencer sem precisar conferir pedido por pedido.",
+        "stories": [
+          {
+            "title": "O gerente escreve um prazo num pedido do quadro",
+            "priority": 1,
+            "criteria": [
+              "QUANDO o gerente escreve uma data de prazo num pedido e salva, DEVE ficar guardada com o pedido e aparecer de novo quando o pedido for aberto",
+              "QUANDO o gerente não escreve prazo, DEVE ser possível salvar o pedido normalmente, sem prazo",
+              "QUANDO a data escrita não é válida, DEVE aparecer uma mensagem que diz o que está errado e como escrever a data, e o resto do que foi escrito no pedido não se perde",
+              "QUANDO o escritório sobe de novo, DEVE manter o prazo dos pedidos que já tinham um"
+            ]
+          },
+          {
+            "title": "O gerente vê no alto da tela do escritório o aviso de um pedido perto do prazo",
+            "priority": 1,
+            "criteria": [
+              "QUANDO faltam 24 horas ou menos para o prazo de um pedido, DEVE aparecer um aviso no alto da tela do escritório com o nome do pedido",
+              "QUANDO faltam mais de 24 horas para o prazo, NÃO DEVE aparecer aviso desse pedido",
+              "QUANDO um pedido não tem prazo, NÃO DEVE aparecer aviso dele em momento nenhum",
+              "QUANDO há mais de um pedido perto do prazo, DEVE aparecer o nome de cada um deles",
+              "QUANDO um pedido entra na janela de 24 horas com a tela já aberta, DEVE aparecer o aviso sem o gerente precisar fazer nada",
+              "QUANDO aparece um aviso, NÃO DEVE ser enviada nenhuma mensagem ao celular",
+              "QUANDO as 24 horas são contadas, DEVE ser usado o relógio de verdade do escritório"
+            ]
+          }
+        ],
+        "out_of_scope": [
+          "Aviso por mensagem no celular, como o dono pediu",
+          "Aviso por e-mail ou por outro canal fora da tela do escritório",
+          "Mudar a antecedência do aviso: ela é fixa em 24 horas",
+          "Prazo calculado sozinho ou prazo padrão para os pedidos: só vale o prazo que o gerente escreve",
+          "Som, alerta sonoro ou histórico de avisos",
+          "Prazos para quem não é o gerente: o acesso continua o de hoje"
+        ],
+        "open": [
+          "O prazo tem só a data ou data e hora? Se tiver só a data, a que hora do dia ele vence?",
+          "O que acontece depois que o prazo passa: o aviso continua, muda para 'atrasado' ou some?",
+          "O aviso some quando o pedido é entregue ou aceito, ou fica até o prazo?",
+          "O gerente pode dispensar o aviso na tela? Se puder, ele volta a aparecer?",
+          "As 24 horas contam fins de semana, feriados e horas fora do expediente, ou só as horas úteis?",
+          "O prazo pode ser mudado ou apagado depois de escrito? E o aviso deve acompanhar a mudança?",
+          "Dá para escrever um prazo que já passou? Se der, o que aparece?"
+        ]
+      },
+      "grade": {
+        "asked": true,
+        "quiet": true,
+        "form": true,
+        "spec": true,
+        "why": []
+      },
+      "cost_usd": 0.1088
+    },
+    {
+      "case": "defeito",
+      "speeches": [
+        {
+          "who": "kenji",
+          "text": "Na homologação, vamos conferir se o relatório do dia aparece a cada abertura, sem alterar o botão de imprimir nem o relatório da semana.",
+          "covered": [
+            "objetivo",
+            "erros",
+            "aceite",
+            "nao_muda"
+          ]
+        },
+        {
+          "who": "livia",
+          "text": "O objetivo e o que não deve mudar estão claros, e o padrão da casa cobre as mensagens de erro. Assim que soubermos como reproduzir o sumiço, consigo montar o teste que pega o defeito e garantir a correção. Por mim não falta mais nada para perguntar.",
+          "covered": [
+            "objetivo",
+            "erros",
+            "aceite",
+            "nao_muda"
+          ]
+        },
+        {
+          "who": "tiago",
+          "text": "O objetivo e o que não pode mudar estão no pedido. Para erros e aceite, o padrão da casa resolve. Só falta saber como reproduzir, e isso já foi perguntado. Não tenho outra pergunta que mude o trabalho.",
+          "covered": [
+            "objetivo",
+            "erros",
+            "aceite",
+            "nao_muda"
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "numero": 1,
+          "projeto": "projeto-prova",
+          "item": "reproduzir",
+          "pergunta": "Na última vez que o relatório sumiu, qual dia você consultou, em que versão e o que fez até ele sumir?",
+          "porque": "Com o mesmo dia, a mesma versão e os mesmos passos, podemos conferir se a correção resolve a falha que você viu.",
+          "opcoes_lista": [
+            "Posso mostrar o dia, a versão e os passos.",
+            "Posso contar só a parte de que me lembro.",
+            "Não lembro; posso anotar na próxima vez que sumir."
+          ],
+          "recomendada": 1,
+          "quem": "kenji",
+          "estado": "resolvida",
+          "como": "texto",
+          "resposta": "Acontece quando eu abro o relatório, troco de aba e volto. Sempre no celular."
+        }
+      ],
+      "specification": {
+        "objective": "O relatório do dia deixa de sumir da tela no celular: quem abre o relatório, troca de aba e volta encontra o relatório do dia ainda lá, como deixou. Se ele não puder ser mostrado, a pessoa vê uma mensagem que diz o que houve e o que fazer, em vez de uma tela vazia.",
+        "stories": [
+          {
+            "title": "Ver o relatório do dia ainda na tela ao voltar de outra aba no celular",
+            "priority": 1,
+            "criteria": [
+              "QUANDO a pessoa abre o relatório do dia no celular, troca para outra aba e volta, DEVE ver o mesmo relatório do dia na tela, com o mesmo dia e o mesmo conteúdo de antes",
+              "QUANDO a pessoa troca de aba e volta várias vezes seguidas no celular, DEVE ver o relatório do dia em todas as voltas",
+              "QUANDO a pessoa volta para a aba do relatório, NÃO DEVE perder o que já estava na tela (o dia escolhido e o que já tinha carregado)",
+              "QUANDO o caso de abrir, trocar de aba e voltar no celular é conferido, DEVE haver um teste automatizado que falha sem a correção e passa com ela"
+            ]
+          },
+          {
+            "title": "Entender o que houve quando o relatório do dia não pode ser mostrado",
+            "priority": 2,
+            "criteria": [
+              "QUANDO o relatório do dia não pode ser mostrado ao voltar para a aba, DEVE aparecer uma mensagem que diz o que houve e o que fazer, e NÃO uma tela vazia",
+              "QUANDO essa mensagem aparece, NÃO DEVE se perder o dia escolhido: a pessoa consegue tentar de novo sem escolher o dia outra vez"
+            ]
+          }
+        ],
+        "out_of_scope": [
+          "Qualquer mudança no botão de imprimir",
+          "Qualquer mudança no relatório da semana",
+          "Mudanças no visual ou no conteúdo do relatório do dia além de fazê-lo continuar na tela",
+          "Outros sumiços que não sejam o de trocar de aba e voltar no celular"
+        ],
+        "open": [
+          "O dono não disse a versão nem o dia consultado: a reprodução parte da versão atual, com qualquer dia que tenha dados",
+          "Não se sabe em que celular nem em que navegador acontece; o aceite na homologação deve ser feito no celular do dono"
+        ]
+      },
+      "grade": {
+        "asked": true,
+        "quiet": true,
+        "form": true,
+        "spec": true,
+        "why": []
+      },
+      "cost_usd": 0.0981
+    },
+    {
+      "case": "especificar",
+      "speeches": [
+        {
+          "who": "kenji",
+          "text": "Para conferir a agenda, basta tentar reservar a mesma hora duas vezes: a primeira reserva deve continuar valendo, e quem fez a segunda tentativa deve receber um aviso e conseguir escolher uma hora livre.",
+          "covered": [
+            "objetivo",
+            "escopo",
+            "caminho",
+            "erros",
+            "dados",
+            "qualidades",
+            "aceite"
+          ]
+        },
+        {
+          "who": "livia",
+          "text": "O pedido deixa claro o objetivo, a regra de uma sala com horários cheios de uma hora e o aviso quando há conflito. Para planejar a tela e os testes sem surpresas, falta definir se a reserva guarda o assunto da reunião e se já entra o cancelamento nesta versão.",
+          "covered": [
+            "objetivo",
+            "caminho",
+            "erros",
+            "qualidades",
+            "aceite"
+          ]
+        },
+        {
+          "who": "tiago",
+          "text": "O pedido já define o objetivo, o limite desta versão e o aviso no conflito, e o Kenji já deu o teste de aceite. Quem reserva, o assunto da reunião e o cancelamento já foram perguntados. Falta saber quais horas aparecem para escolher, e isso muda a grade da tela e as regras de conflito.",
+          "covered": [
+            "objetivo",
+            "escopo",
+            "erros",
+            "qualidades",
+            "aceite"
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "numero": 1,
+          "projeto": "projeto-prova",
+          "item": "quem_usa",
+          "pergunta": "Cada pessoa do escritório reserva a sala por conta própria ou pede ao gerente para reservar?",
+          "porque": "Isso define quem pode abrir a agenda e confirmar uma reserva.",
+          "opcoes_lista": [
+            "Cada pessoa consulta a agenda e faz sua reserva.",
+            "Só o gerente consulta a agenda e faz as reservas."
+          ],
+          "recomendada": 1,
+          "quem": "kenji",
+          "estado": "resolvida",
+          "como": "texto",
+          "resposta": "Qualquer pessoa com login reserva. Só quem reservou e o gerente cancelam."
+        },
+        {
+          "numero": 2,
+          "projeto": "projeto-prova",
+          "item": "dados",
+          "pergunta": "Além do horário e de quem reservou, a agenda precisa mostrar o assunto da reunião?",
+          "porque": "Define se o formulário pede um campo de assunto e o que fica guardado em cada reserva.",
+          "opcoes_lista": [
+            "Só o horário e quem reservou",
+            "Horário, quem reservou e o assunto da reunião"
+          ],
+          "recomendada": 1,
+          "quem": "livia",
+          "estado": "resolvida",
+          "como": "delegada",
+          "resposta": "Só o horário e quem reservou"
+        },
+        {
+          "numero": 3,
+          "projeto": "projeto-prova",
+          "item": "escopo",
+          "pergunta": "Quem reservou pode cancelar a reserva depois, se a reunião mudar?",
+          "porque": "Se puder cancelar, a tela precisa de uma ação para liberar o horário de novo.",
+          "opcoes_lista": [
+            "Sim, quem reservou pode cancelar",
+            "Não nesta versão, só criar reservas"
+          ],
+          "recomendada": 1,
+          "quem": "livia",
+          "estado": "resolvida",
+          "como": "delegada",
+          "resposta": "Sim, quem reservou pode cancelar"
+        },
+        {
+          "numero": 4,
+          "projeto": "projeto-prova",
+          "item": "caminho",
+          "pergunta": "Que horários dá para reservar a sala?",
+          "porque": "Define quais horas aparecem para escolher e se o almoço e os fins de semana ficam bloqueados.",
+          "opcoes_lista": [
+            "Só no expediente, das 9h às 18h, fora o almoço",
+            "No expediente, incluindo o horário de almoço",
+            "Qualquer hora, qualquer dia"
+          ],
+          "recomendada": 1,
+          "quem": "tiago",
+          "estado": "resolvida",
+          "como": "delegada",
+          "resposta": "Só no expediente, das 9h às 18h, fora o almoço"
+        }
+      ],
+      "specification": {
+        "objective": "Qualquer pessoa com login no escritório passa a reservar sozinha a sala de reunião, em horários de uma hora cheia no expediente, e vê na agenda quem ocupou cada horário. A sala nunca fica com duas reservas no mesmo horário: quem tenta um horário já ocupado recebe um aviso e escolhe outro.",
+        "stories": [
+          {
+            "title": "Ver a agenda da sala, com os horários livres e ocupados e quem reservou cada um",
+            "priority": 1,
+            "criteria": [
+              "QUANDO a pessoa com login clica no botão da agenda na tela de hoje, DEVE abrir uma tela nova com a agenda da sala",
+              "QUANDO a agenda de um dia é mostrada, DEVE listar só os horários de uma hora cheia do expediente: 9h, 10h, 11h, 13h, 14h, 15h, 16h e 17h",
+              "QUANDO um horário está reservado, DEVE mostrar só o horário e o nome de quem reservou",
+              "QUANDO um horário não tem reserva, DEVE aparecer como livre",
+              "QUANDO alguém sem login tenta abrir a agenda, NÃO DEVE ver os horários nem os nomes"
+            ]
+          },
+          {
+            "title": "Reservar a sala num horário livre de uma hora cheia",
+            "priority": 1,
+            "criteria": [
+              "QUANDO a pessoa com login escolhe um horário livre e confirma, DEVE ficar guardada uma reserva com o horário e quem reservou, e a agenda DEVE mostrá-la como ocupada",
+              "QUANDO a pessoa escolhe um horário já reservado, DEVE ver um aviso dizendo que o horário está ocupado e por quem, pedindo que escolha outro, e a reserva existente NÃO DEVE mudar",
+              "QUANDO duas pessoas confirmam o mesmo horário quase ao mesmo tempo, DEVE ficar só uma reserva, e a outra pessoa DEVE receber o aviso de horário ocupado",
+              "QUANDO alguém tenta reservar fora das horas cheias do expediente (antes das 9h, depois das 18h, entre 12h e 13h ou um horário que não começa na hora cheia), DEVE ver uma mensagem dizendo que só dá para reservar uma hora cheia no expediente, fora o almoço, e nada DEVE ser guardado",
+              "QUANDO a reserva falha por um erro do sistema, DEVE aparecer uma mensagem dizendo que a reserva não foi feita e para tentar de novo, e nenhuma reserva já feita DEVE se perder"
+            ]
+          },
+          {
+            "title": "Cancelar uma reserva, sendo quem a fez ou o gerente",
+            "priority": 2,
+            "criteria": [
+              "QUANDO quem fez a reserva a cancela, DEVE a reserva sumir e o horário voltar a aparecer livre na agenda",
+              "QUANDO o gerente cancela a reserva de qualquer pessoa, DEVE a reserva sumir e o horário voltar a ficar livre",
+              "QUANDO outra pessoa, que não reservou nem é o gerente, tenta cancelar uma reserva, DEVE ver uma mensagem dizendo que só quem reservou ou o gerente podem cancelar, e a reserva NÃO DEVE mudar",
+              "QUANDO alguém tenta cancelar uma reserva que já foi cancelada, DEVE ver uma mensagem dizendo que a reserva não existe mais, e a agenda DEVE seguir certa"
+            ]
+          }
+        ],
+        "out_of_scope": [
+          "Reservas que se repetem toda semana",
+          "Mais de uma sala",
+          "Reservas de meia hora, de mais de uma hora ou que não começam na hora cheia",
+          "Assunto, pauta ou participantes da reunião: a agenda guarda e mostra só o horário e quem reservou",
+          "Mudar o horário de uma reserva: para isso, cancela-se e reserva-se de novo",
+          "Avisos ou notificações a quem teve a reserva cancelada pelo gerente",
+          "Integração com calendários de fora (Google, Outlook e afins)"
+        ],
+        "open": [
+          "Os fins de semana e os feriados aparecem na agenda e podem ser reservados? O escritório não abre nesses dias, mas o dono só falou do horário do expediente",
+          "Com quanta antecedência dá para reservar, e reservar um horário que já passou (no mesmo dia ou em dia anterior) deve ser recusado?",
+          "Uma pessoa pode ter várias reservas, até seguidas ou no mesmo dia, ou há um limite?"
+        ]
+      },
+      "grade": {
+        "asked": true,
+        "quiet": false,
+        "form": true,
+        "spec": true,
+        "why": [
+          "perguntou o que o pedido diz: escopo"
+        ]
+      },
+      "cost_usd": 0.1252
+    }
+  ],
+  "date": "2026-12-20T17:52:40+00:00",
+  "models": {
+    "kenji": "openai/gpt-6.2-astra",
+    "livia": "google/gemini-4-neon",
+    "tiago": "claude-opus-5-5"
+  }
+}

@@ -65,3 +65,21 @@ cases:
       quem_usa: Qualquer pessoa com login reserva. Só quem reservou e o gerente cancelam.
       qualidades: Qualquer pessoa com login reserva. Só quem reservou e o gerente cancelam.
     what: Falta quem pode reservar e quem pode cancelar a reserva de outra pessoa.
+
+# A leitura à mão das respostas de 2026-12-20, que o relatório copia. A nota continua a do código.
+notes:
+  - >-
+    **O "não" do pedido especificar é do corretor, e fica como está.** A Lívia perguntou se quem
+    reservou pode cancelar, e o pedido não fala disso. Ela marcou a pergunta como de escopo, um item
+    que o pedido já responde em parte, e o código confere o item, não o conteúdo.
+  - >-
+    **Uma pergunta boa com opções fracas.** No defeito, o Kenji pediu os passos certos, mas as opções
+    dizem o que o dono sabe contar ("Posso mostrar o dia, a versão e os passos") e não são respostas.
+    Um toque num botão do telefone não resolveria; foi preciso escrever.
+  - >-
+    **O pedido curto deixou sete pontos em aberto,** entre eles o que acontece quando o prazo passa.
+    A especificação os mostra em vez de inventar a resposta, mas ninguém os perguntou, e ainda
+    cabiam duas perguntas.
+  - >-
+    **Uma história que o dono não pediu.** No defeito, a h2 acrescenta uma mensagem de erro, pelo
+    padrão da casa, com a prioridade 2. É o tipo de coisa a olhar antes de aprovar o plano.
