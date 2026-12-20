@@ -32,11 +32,11 @@ W03, W04 = "config/worlds/office-campsverso-03.yaml", "config/worlds/office-camp
 MINDS = "tiago_escritorio,kenji_escritorio,livia_escritorio"
 
 
-def test_a_primeira_subida_anota_o_mundo_04_e_as_mentes() -> None:
+def test_a_primeira_subida_anota_o_mundo_05_e_as_mentes() -> None:
     state = State(commit="45ddef1")
     remember(state, None, MINDS)
     assert (state.world, state.mind) == (DEFAULT_WORLD, MINDS)
-    assert DEFAULT_WORLD == W04
+    assert DEFAULT_WORLD == "config/worlds/office-campsverso-05.yaml"
 
 
 def test_a_subida_sem_nada_repete_a_ultima() -> None:

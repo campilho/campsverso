@@ -218,7 +218,7 @@ make escritorio     # o escritório vivo, em tempo real, sob o supervisor; entre
 make escritorio-instalar  # o mesmo, como serviço do usuário (launchd no Mac, systemd no Linux): sobe com o login e volta se cair
 make pessoa QUEM=ana PAPEL=player  # uma pessoa que entra no escritório, com a senha pedida no terminal
 make certificado    # a rede de casa: a autoridade local e o certificado do gateway, em privado/certificado
-make travas MUNDO=office-campsverso-04  # as travas do telefone e das mentes por dia, lidas do arquivo
+make travas MUNDO=office-campsverso-05  # as travas do telefone e das mentes por dia, lidas do arquivo
 make run     # o mundo oficial: NATS, kernel, percepção, fazendeiro-script, arquivador, gateway e guarda de orçamento
 make stop    # derruba o NATS
 make ui      # a UI em modo desenvolvimento (Vite), ligada ao gateway do run ou do sandbox

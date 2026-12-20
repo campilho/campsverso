@@ -66,7 +66,7 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="campsverso_supervisor.main")
     parser.add_argument("--repo", type=Path, default=Path.cwd(), help="o repositório de trabalho")
     parser.add_argument("--home", type=Path, help="a pasta do escritório vivo")
-    parser.add_argument("--world", help="o mundo (padrão: o da última subida, ou o 04)")
+    parser.add_argument("--world", help="o mundo (padrão: o da última subida, ou o 05)")
     parser.add_argument(
         "--trocar-mundo", action="store_true", help="sobe um mundo diferente do da última subida"
     )

@@ -1,6 +1,6 @@
 """O `make conferir` (ADR-0102, decisão 9): o que a instalação tem e o que falta, nível por nível.
 
-    uv run python -m campsverso_supervisor.conferir [--nivel 2] [--mundo office-campsverso-04]
+    uv run python -m campsverso_supervisor.conferir [--nivel 2] [--mundo office-campsverso-05]
 
 Os quatro níveis do README: (1) sem chave nenhuma, (2) com um modelo, (3) o computador do dev e
 (4) o escritório vivo. Cada linha diz o que foi conferido e, se falta, o comando do conserto, ou
@@ -34,7 +34,7 @@ type Run = Callable[[Sequence[str], float], tuple[int, str]]
 
 SECONDS = 20.0
 COLIMA_PROFILE = "campsverso"  # o perfil do Colima do computador do dev (ADR-0096)
-WORLD = "office-campsverso-04"
+WORLD = "office-campsverso-05"
 MODEL_KEYS = ("ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY")
 PERSON = "passo seu: "  # o agente para e diz o que a pessoa precisa fazer
 

@@ -1,7 +1,7 @@
 """Raiz de composição da central do telefone (o M29, ADR-0098; o plano, §3).
 
     uv run python -m campsverso_phone.main --env config/env/local.yaml \
-        --world config/worlds/office-campsverso-04.yaml
+        --world config/worlds/office-campsverso-05.yaml
 
 Num mundo sem a seção `phone`, ou sem o token do bot no `.env` (`TELEGRAM_BOT_TOKEN`), o processo só
 espera, como o publicador sem o `codehost`: o escritório segue, e as mãos ficam na tela. A senha do
@@ -64,7 +64,7 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="campsverso_phone.main")
     parser.add_argument("--env", type=Path, default=Path("config/env/local.yaml"))
     parser.add_argument(
-        "--world", type=Path, default=Path("config/worlds/office-campsverso-04.yaml")
+        "--world", type=Path, default=Path("config/worlds/office-campsverso-05.yaml")
     )
     parser.add_argument("--data-dir", type=Path, help="substitui data_dir do ambiente (o sandbox)")
     parser.add_argument("--nats-url", help="substitui nats.url do ambiente")

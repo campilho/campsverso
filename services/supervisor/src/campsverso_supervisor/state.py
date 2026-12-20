@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any, cast
 
 SLOTS = ("a", "b")
-DEFAULT_WORLD = "config/worlds/office-campsverso-04.yaml"  # o mundo do escritório vivo desde 3/dez
+DEFAULT_WORLD = "config/worlds/office-campsverso-05.yaml"  # o mundo do escritório vivo desde 20/dez
 
 
 @dataclass
