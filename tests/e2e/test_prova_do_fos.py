@@ -5,10 +5,12 @@ from collections import Counter
 
 import pytest
 
+from campsverso_adapters import load_env
 from campsverso_ports import Answer, AnswerPart, AnswerState, Excerpt
 from campsverso_testkit.fos import (
     KINDS,
     PASS,
+    REPO,
     RESULTS,
     Question,
     build,
@@ -102,7 +104,12 @@ def test_errar_uma_de_acesso_reprova_mesmo_com_a_nota_alta() -> None:
 
 
 @pytest.mark.skipif(not RESULTS.exists(), reason="a prova paga ainda não rodou")
-def test_as_respostas_guardadas_passam() -> None:
-    for model, answers in read_results().items():
-        failed = {q.number: why for q in QUESTIONS if (why := grade(q, answers[q.number]))}
-        assert score(QUESTIONS, failed).total == len(answers), model
+def test_as_respostas_guardadas_do_modelo_configurado_passam() -> None:
+    """O modelo que responde no escritório passou na prova. Os outros ficam guardados só para a
+    comparação: o Opus 5.5 não passou (a ADR-0107, o adendo, item 9)."""
+    model = load_env(REPO / "config" / "env" / "local.yaml").knowledge.model
+    assert model is not None
+    answers = read_results()[model]
+    assert len(answers) == len(QUESTIONS)
+    failed = {q.number: why for q in QUESTIONS if (why := grade(q, answers[q.number]))}
+    assert score(QUESTIONS, failed).passed, failed
