@@ -39,9 +39,11 @@ recado é `observer`, e nenhuma mente o vê (o princípio 5).
 
 import time
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 from typing import Any, cast
 
 from campsverso_controller_runner import instructions
+from campsverso_controller_runner.knowledge import HouseRules, KnowledgeLine
 from campsverso_controller_runner.manager_desk import ProjectDesk
 from campsverso_controller_runner.runner import Controller
 from campsverso_mind import Mind
@@ -251,6 +253,7 @@ class ManagerMind:
         effort: Effort | None = "low",
         max_tokens: int = 1024,
         desk: ProjectDesk | None = None,
+        knowledge: KnowledgeLine | None = None,
         telemetry: Telemetry | None = None,
     ) -> None:
         if not mind.switchboard:
@@ -266,8 +269,9 @@ class ManagerMind:
         self._system = f"{mind.card.strip()}\n\n{mind.switchboard_session.strip()}"
         # As instruções como o modelo as recebe, para a ficha da tela (o M34, ADR-0105).
         self._desk = desk
-        shown = [("mesa", self._system), *([] if desk is None else [("decisão", desk.system)])]
-        self._events = [instructions.published(avatar_id, shown)]
+        self._rules = None if knowledge is None else HouseRules(knowledge)
+        self._events: list[dict[str, Any]] = []
+        self._publish_instructions()
         self._tools = [dict(t) for t in mind.switchboard]
         self._view: dict[str, Any] | None = None
         self._considered: set[str] = set()  # as mãos que o modelo já olhou: uma vez por mão
@@ -297,6 +301,34 @@ class ManagerMind:
     @property
     def model(self) -> str:
         return self._model
+
+    # ------------------------------------------------------------- as instruções
+
+    def _publish_instructions(self) -> None:
+        desk, rules = self._desk, self._rules
+        parts = (
+            ("mesa", self._system),
+            ("decisao", "" if desk is None else desk.system),
+            ("regras", "" if rules is None else rules.text),
+        )
+        self._events.append(instructions.published(self._avatar, parts))
+
+    def _ruled(self) -> list[dict[str, Any]]:
+        """As instruções com as regras da casa, guardadas no cache do modelo."""
+        text = self._system if self._rules is None else self._rules.add_to(self._system)
+        return [{"type": "text", "text": text, "cache_control": {"type": "ephemeral"}}]
+
+    async def _read_rules(self, view: Mapping[str, Any]) -> None:
+        """As regras da casa (o M36), na manhã do gerente; o andar da decisão as lê também."""
+        raw = cast(Mapping[str, Any], view.get("clock") or {}).get("sim_time")
+        try:
+            today = None if not raw else datetime.fromisoformat(str(raw)).date()
+        except ValueError:
+            return
+        if self._rules is not None and await self._rules.refresh(today, busy=False):
+            if self._desk is not None:
+                self._desk.rules = self._rules.text
+            self._publish_instructions()
 
     # ------------------------------------------------------------- a foto e a guarda
 
@@ -348,6 +380,7 @@ class ManagerMind:
             return calling  # de fora da sala, sem ninguém a chamar, não há o que propor
         if self.off:
             return dict(self._script.decide(_without_call(view, self._avatar)))
+        await self._read_rules(view)
         if not waiting:
             rejected = decision.get("reason") == "action_rejected"
             mine = await self._loop(view)
@@ -389,7 +422,7 @@ class ManagerMind:
         request = ModelRequest(
             model=self._model,
             messages=[{"role": "user", "content": [{"type": "text", "text": "\n\n".join(parts)}]}],
-            system=[{"type": "text", "text": self._system, "cache_control": {"type": "ephemeral"}}],
+            system=self._ruled(),
             tools=self._tools,
             max_tokens=self._max_tokens,
             effort=self._effort,
@@ -497,7 +530,7 @@ class ManagerMind:
         request = ModelRequest(
             model=self._model,
             messages=[{"role": "user", "content": [{"type": "text", "text": "\n\n".join(parts)}]}],
-            system=[{"type": "text", "text": self._system, "cache_control": {"type": "ephemeral"}}],
+            system=self._ruled(),
             tools=self._tools,
             max_tokens=self._max_tokens,
             effort=self._effort,

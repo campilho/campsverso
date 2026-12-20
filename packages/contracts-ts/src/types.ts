@@ -684,7 +684,7 @@ export interface RealtimeAlert {
 export interface KnowledgeItem {
   item_id: string;
   title: string;
-  kind: "document" | "record" | "rule";
+  kind: "document" | "record" | "rule" | "memory";
   status: "proposed" | "held" | "approved" | "rejected" | "archived" | "discarding";
   origin: KnowledgeOrigin;
   summary?: string;
@@ -898,7 +898,7 @@ export interface KnowledgeExcerpt {
   excerpt_id?: number;
   item_id: string;
   title: string;
-  kind: "document" | "record" | "rule";
+  kind: "document" | "record" | "rule" | "memory";
   place: string;
   text: string;
   approved_at?: string;
@@ -6426,7 +6426,7 @@ export interface LiveKnowledgeAskV1 {
         Token,
       ];
   /**
-   * O que se pede. `question` abre uma pergunta e volta logo com o id dela; `answer` diz se a resposta já veio.
+   * O que se pede. `question` abre uma pergunta e volta logo com o id dela; `answer` diz se a resposta já veio; `rules` traz as regras da casa que valem hoje, para as mentes.
    */
   op:
     | "state"
@@ -6446,7 +6446,8 @@ export interface LiveKnowledgeAskV1 {
     | "log"
     | "question"
     | "answer"
-    | "questions";
+    | "questions"
+    | "rules";
   item_id?: string;
   question_id?: string;
   /**

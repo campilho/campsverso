@@ -203,6 +203,8 @@ def run(
                 "--world",
                 str(world),
                 *organization,
+                "--archive-dir",
+                str(out / "archive"),
                 *(("--modelo",) if mind_names(mind) else ()),  # sem a mente, nada de pago
             )
         wanted = mind_names(mind)

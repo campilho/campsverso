@@ -30,7 +30,7 @@ export function sectionsFor(rights: ReadonlySet<string>): SectionView[] {
   return SECTIONS.filter((section) => rights.has(section.right));
 }
 
-export const KIND_LABELS: Readonly<Record<KnowledgeItem["kind"], string>> = { document: "documento", record: "registro", rule: "regra da casa" };
+export const KIND_LABELS: Readonly<Record<KnowledgeItem["kind"], string>> = { document: "documento", record: "registro", rule: "regra da casa", memory: "memória de um dev" };
 
 /** A situação de uma ficha, como a etiqueta a mostra: a palavra e a cor. */
 export function situation(item: KnowledgeItem, today: string): { readonly label: string; readonly tone: "ok" | "wait" | "stop" | "old" } {

@@ -101,6 +101,36 @@ async def test_os_direitos_de_um_dev_sao_fixos_e_o_nome_vem_do_assunto(office: O
     assert (await office.ask("dev.livia", "livia", "search", text="estoque"))["excerpts"]
 
 
+async def test_as_mentes_leem_as_regras_da_casa(office: Office) -> None:
+    rule = {"title": "Padaria", "text": "Não ligue para a padaria antes das 9.", "kind": "rule"}
+    item = (await office.ask("ask", "rosa", "propose", rights=OWNER, **rule))["item"]["item_id"]
+    assert (await office.ask("dev.kenji", "kenji", "rules"))["items"] == []  # falta aprovar
+    await office.ask("ask", "rosa", "approve", rights=OWNER, item_id=item)
+    (found,) = (await office.ask("dev.gerente", "gerente", "rules"))["items"]
+    assert found["summary"] == rule["text"]
+    for hidden in ("reserved", "restricted"):  # ela vai a todos
+        more = {**rule, hidden: True}
+        assert not (await office.ask("ask", "rosa", "propose", rights=OWNER, **more))["ok"]
+        ask = {"item_id": item, hidden: True}
+        assert not (await office.ask("ask", "rosa", "amend", rights=OWNER, **ask))["ok"]
+
+
+async def test_um_dev_nao_enche_a_revisao_nem_repete(office: Office) -> None:
+    async def propose(title: str) -> Mapping[str, Any]:
+        return await office.ask("dev.kenji", "kenji", "propose", title=title, text="Um fato.")
+
+    first = await propose("Ideia 1")
+    assert first["ok"]
+    assert "já propôs" in (await propose("ideia  1"))["error"]
+    assert (await propose("Ideia 2"))["ok"]
+    assert (await propose("Ideia 3"))["ok"]
+    assert "esperam a revisão" in (await propose("Ideia 4"))["error"]
+    item = first["item"]["item_id"]
+    await office.ask("ask", "rosa", "reject", rights=OWNER, item_id=item)
+    assert "já propôs" in (await propose("Ideia 1"))["error"]  # a recusada também conta
+    assert (await propose("Ideia 4"))["ok"]
+
+
 async def test_um_pedido_torto_nao_derruba_o_servico(office: Office) -> None:
     reply = await office.ask("ask", "ana", "apagar_tudo", rights=OWNER)
     assert reply == {

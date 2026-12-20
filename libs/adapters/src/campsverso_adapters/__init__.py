@@ -1,6 +1,6 @@
 """Adaptadores das portas. Único lugar, além dos main.py, com SDKs externos (princípio 3)."""
 
-from campsverso_adapters.archive_jsonl import JsonlArchive, read_world_archive
+from campsverso_adapters.archive_jsonl import ArchivedFacts, JsonlArchive, read_world_archive
 from campsverso_adapters.blobs import DiskBlobStore, MemoryBlobStore
 from campsverso_adapters.bus_memory import InMemoryBus, subject_matches
 from campsverso_adapters.bus_nats import NatsBus, StreamSpec
@@ -47,6 +47,7 @@ from campsverso_adapters.telemetry import JsonTelemetry, MemoryTelemetry
 
 __all__ = [
     "AnthropicModel",
+    "ArchivedFacts",
     "BudgetSettings",
     "ContractValidator",
     "ContractViolationError",

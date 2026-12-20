@@ -61,7 +61,7 @@ export function commandsFor(context: CommandsContext): { readonly mouse: readonl
     keys.push({ keys: ["espaço"], text: "volta a seguir o avatar" });
   }
   if (context.fos === true) {
-    keys.push({ keys: ["O"], text: "abre o FOS 9000" });
+    keys.push({ keys: ["O"], text: "pergunta ao FOS 9000" });
   }
   if (context.pausable) {
     keys.push({ keys: ["P"], text: "pausa e retoma o relógio" });

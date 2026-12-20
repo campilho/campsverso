@@ -211,10 +211,15 @@ function testStep(data: Record<string, unknown>): boolean {
   return data.tool === "rodar_testes" || (data.tool === "Bash" && typeof data.summary === "string" && TESTS.test(data.summary));
 }
 
+/** O dev perguntou ao FOS 9000, da mesa dele (o M36): o nome da ferramenta muda com as mãos. */
+function askedFos(data: Record<string, unknown>): boolean {
+  return typeof data.tool === "string" && data.tool.endsWith("perguntar_ao_fos");
+}
+
 /** A conversa à parte da linha do tempo (o M29, o passo 7b): só os fatos que viram linha, até
  * `limit`. A linha do tempo leva os passos, os andares e o resto, e a pergunta do dev sumia dela
  * com os fatos novos. Os passos da oficina entram só como marcos: o primeiro de uma sessão (o
- * primeiro de um pedido, para cada dev, na ordem dos fatos) e os testes. */
+ * primeiro de um pedido, para cada dev, na ordem dos fatos), os testes e as perguntas ao FOS. */
 export class TalkLog {
   private kept: EnvelopeV1[] = [];
   private readonly ids = new Set<string>();
@@ -276,7 +281,7 @@ export class TalkLog {
         this.firsts.add(event.id);
         return true;
       }
-      return testStep(data);
+      return testStep(data) || askedFos(data);
     }
     if (event.type === FINISHED) {
       if (typeof data.avatar_id === "string") {
@@ -292,7 +297,8 @@ function money(value: unknown): string | undefined {
   return typeof value === "number" ? `US$ ${value.toFixed(2).replace(".", ",")}` : undefined;
 }
 
-/** A linha de um passo que vira marco: o primeiro da sessão e os testes; os outros, nenhuma. */
+/** A linha de um passo que vira marco: o primeiro da sessão, os testes e as perguntas ao FOS; os
+ * outros, nenhuma. */
 function stepLine(state: ObserverState, data: Record<string, unknown>, first: boolean): string | undefined {
   const who = nameOf(state, data.avatar_id) ?? "O dev";
   if (first) {
@@ -301,6 +307,9 @@ function stepLine(state: ObserverState, data: Record<string, unknown>, first: bo
     return `${who} começou a programar o pedido ${ticketNumber(state, data.ticket_id)}: ${hands}${model}`;
   }
   const summary = typeof data.summary === "string" ? data.summary : "";
+  if (askedFos(data)) {
+    return `${who} perguntou ao FOS 9000${data.ok === true ? "" : ", e ele não respondeu"}`;
+  }
   if (data.tool === "rodar_testes") {
     return `${who} rodou os testes: ${summary.split(": ").slice(1).join(": ") || (data.ok === true ? "passaram" : "falharam")}`;
   }

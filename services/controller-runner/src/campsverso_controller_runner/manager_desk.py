@@ -247,6 +247,7 @@ class ProjectDesk:
     ) -> None:
         self._port, self._avatar, self._model = port, avatar_id, model
         self.system = system
+        self.rules = ""  # as regras da casa (o M36), que a mente lê de manhã
         self._tools = [dict(t) for t in tools]
         self._team = dict(team)
         self._deliveries = deliveries
@@ -257,6 +258,10 @@ class ProjectDesk:
         self._act: Act | None = None
         self._proposed = False  # a última proposta da mesa foi o ato, e não andar até o quadro
         self.decided: list[tuple[int, str, str]] = []  # (pedido, assunto, ação), para a prova
+
+    def _ruled(self) -> list[dict[str, Any]]:
+        text = f"{self.system}\n\n{self.rules}" if self.rules else self.system
+        return [{"type": "text", "text": text, "cache_control": {"type": "ephemeral"}}]
 
     # ------------------------------------------------------------- o passo
 
@@ -327,7 +332,7 @@ class ProjectDesk:
                     "content": [{"type": "text", "text": self.brief(view, matter)}],
                 }
             ],
-            system=[{"type": "text", "text": self.system, "cache_control": {"type": "ephemeral"}}],
+            system=self._ruled(),
             tools=self._tools,
             max_tokens=self._max_tokens,
             effort=self._effort,

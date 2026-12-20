@@ -36,6 +36,38 @@ def read_world_archive(folder: Path) -> Iterator[dict[str, Any]]:
             yield json.loads(line)
 
 
+class ArchivedFacts:
+    """Os fatos de um tipo no arquivo de um mundo. Relê só o que mudou: o arquivo tem centenas de
+    megabytes, e o tipo procurado, algumas linhas. Só lê."""
+
+    def __init__(self, root: Path, prefix: str) -> None:
+        self._root, self._needle = root, f'"type":"{prefix}'.encode()
+        self._read: dict[Path, tuple[tuple[int, int], list[dict[str, Any]]]] = {}
+
+    def read(self, world: str) -> list[dict[str, Any]]:
+        found: list[dict[str, Any]] = []
+        for path in sorted((self._root / world).glob("*.jsonl*")):
+            stat = path.stat()
+            stamp = (stat.st_size, stat.st_mtime_ns)
+            have = self._read.get(path)
+            if have is None or have[0] != stamp:
+                have = self._read[path] = (stamp, self._scan(path))
+            found += have[1]
+        return found
+
+    def _scan(self, path: Path) -> list[dict[str, Any]]:
+        data = gzip.decompress(path.read_bytes()) if path.suffix == ".gz" else path.read_bytes()
+        found: list[dict[str, Any]] = []
+        at = data.find(self._needle)
+        while at >= 0:
+            start, end = data.rfind(b"\n", 0, at) + 1, data.find(b"\n", at)
+            if end < 0:
+                break  # a última linha ainda está sendo escrita
+            found.append(json.loads(data[start:end]))
+            at = data.find(self._needle, end)
+        return found
+
+
 class JsonlArchive:
     def __init__(
         self, root: Path, compress_after_days: int, telemetry: Telemetry | None = None

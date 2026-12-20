@@ -32,6 +32,7 @@ from campsverso_ports import (
 
 DEV_RIGHTS = frozenset({"ask", "read", "propose"})
 DISCARD_DAYS = 7
+DEV_WAITING = 3  # quantas propostas de um dev esperam a revisão ao mesmo tempo
 RULES_MAX = 20  # as regras da casa vão em toda chamada dos devs (a decisão do §6 do plano)
 RULES_CHARS = 2_000
 RULE_CHARS = 400  # uma regra só
@@ -59,6 +60,7 @@ NEEDS: Mapping[str, str] = {
     "question": "ask",
     "answer": "ask",
     "questions": "ask",
+    "rules": "read",
 }
 
 
@@ -185,6 +187,20 @@ class Library:
         )
         return {"excerpts": [excerpt_view(e) for e in found.excerpts], "hidden": found.hidden}
 
+    def _rules(self, _: Mapping[str, Any], __: str, ___: frozenset[str]) -> dict[str, Any]:
+        """As regras que valem hoje, para as instruções das mentes."""
+        return {"items": [item_view(rule) for rule in self.port.rules(self.today())]}
+
+    def room_for_dev(self, dev: str, title: str) -> None:
+        """Um dev não enche a Revisão, nem repete o que já propôs, aceito ou não."""
+        mine = [
+            i for i in self.port.items(_ALL, statuses=COUNTED, limit=100_000) if i.origin.by == dev
+        ]
+        if any(same(i.title) == same(title) for i in mine):
+            raise KnowledgeError("você já propôs isto")
+        if sum(i.status in WAITING for i in mine) >= DEV_WAITING:
+            raise KnowledgeError(f"{DEV_WAITING} propostas suas já esperam a revisão")
+
     def _original(self, ask: Mapping[str, Any], who: str, rights: frozenset[str]) -> dict[str, Any]:
         item = self._find(ask, reader_of(who, rights))
         if item.sha256 is None or item.origin.commit is not None or item.filename is None:
@@ -220,6 +236,8 @@ class Library:
             raise RefusedError("só o proprietário reserva um documento")
         if draft.kind == "rule" and len(draft.summary) > RULE_CHARS:
             raise KnowledgeError(f"uma regra da casa tem até {RULE_CHARS} caracteres")
+        if draft.kind == "rule" and (ask.get("reserved") or ask.get("restricted")):
+            raise KnowledgeError("uma regra da casa vai a todos: ela não pode ser reservada")
         if draft.replaces is not None:
             old = self.port.item(draft.replaces, reader_of(draft.origin.by, rights))
             if old is None or old.status != "approved":
@@ -295,6 +313,8 @@ class Library:
         if item.kind == "rule" and summary is not None:
             # Uma regra aprovada que mudasse de texto pularia a aprovação: ela é outra regra.
             raise KnowledgeError("o texto de uma regra não muda: proponha outra no lugar dela")
+        if item.kind == "rule" and (ask.get("reserved") or ask.get("restricted")):
+            raise KnowledgeError("uma regra da casa vai a todos: ela não pode ser reservada")
         return self._after(
             self.port.amend(
                 item.item_id,
@@ -326,6 +346,8 @@ class Library:
         item = self._find(ask, reader_of(who, rights))
         if item.kind == "rule" and "approve_rule" not in rights:
             raise RefusedError("só o proprietário decide uma regra da casa")
+        if item.kind == "memory":
+            raise KnowledgeError("a memória é do dev: ela muda com o que ele aprende")
         return item
 
     @staticmethod
@@ -396,7 +418,10 @@ def item_view(item: Item) -> dict[str, Any]:
             restricted=item.restricted,
             held=[h[:300] for h in item.held[:20]] or None,
             filename=item.filename,
-            original=item.sha256 is not None and origin.by != "repositorio",
+            original=item.sha256 is not None
+            and item.filename is not None
+            and origin.commit is None
+            and origin.by != "repositorio",
             discard_at=item.discard_at,
         ),
     }

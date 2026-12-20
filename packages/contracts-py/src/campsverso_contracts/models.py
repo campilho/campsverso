@@ -610,7 +610,7 @@ class KnowledgeItem(BaseModel):
     )
     item_id: Annotated[str, Field(max_length=20, pattern="^item-[0-9]{4,}$")]
     title: Annotated[str, Field(max_length=200)]
-    kind: Literal["document", "record", "rule"]
+    kind: Literal["document", "record", "rule", "memory"]
     status: Literal["proposed", "held", "approved", "rejected", "archived", "discarding"]
     origin: Annotated[KnowledgeOrigin, Field(title="KnowledgeOrigin")]
     summary: Annotated[str | None, Field(max_length=1200)] = None
@@ -641,7 +641,7 @@ class KnowledgeExcerpt(BaseModel):
     excerpt_id: Annotated[int | None, Field(ge=1)] = None
     item_id: Annotated[str, Field(max_length=20, pattern="^item-[0-9]{4,}$")]
     title: Annotated[str, Field(max_length=200)]
-    kind: Literal["document", "record", "rule"]
+    kind: Literal["document", "record", "rule", "memory"]
     place: Annotated[str, Field(max_length=1000)]
     text: Annotated[str, Field(max_length=4000)]
     approved_at: Annotated[str | None, Field(max_length=40)] = None
@@ -6445,9 +6445,10 @@ class LiveKnowledgeAskV1(BaseModel):
         "question",
         "answer",
         "questions",
+        "rules",
     ]
     """
-    O que se pede. `question` abre uma pergunta e volta logo com o id dela; `answer` diz se a resposta já veio.
+    O que se pede. `question` abre uma pergunta e volta logo com o id dela; `answer` diz se a resposta já veio; `rules` traz as regras da casa que valem hoje, para as mentes.
     """
     item_id: Annotated[str | None, Field(max_length=20, pattern="^item-[0-9]{4,}$")] = None
     question_id: Annotated[

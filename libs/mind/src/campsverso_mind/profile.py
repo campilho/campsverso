@@ -13,7 +13,7 @@ Um campo vazio é o da fazenda: o perfil padrão é a fazenda, byte a byte, e as
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -45,12 +45,34 @@ class MemoryProfile:
     review_closing: str = "Feche o dia com a ferramenta reflect."
     review_days: int = 3
     note_tool: Mapping[str, Any] | None = None
+    # O que vale para todos (o M36, ADR-0107): o campo a mais da revisão, `name`, `schema` e
+    # `instructions`, só no mundo em que há a quem propor (`sharing`).
+    share: Mapping[str, Any] | None = None
+
+    def sharing(self, on: bool) -> MemoryProfile:
+        """O perfil com o campo do que vale para todos na ferramenta da revisão."""
+        if not on or self.share is None or self.review_tool is None:
+            return self
+        schema = cast(Mapping[str, Any], self.review_tool["input_schema"])
+        name = str(self.share["name"])
+        properties = {**cast(Mapping[str, Any], schema["properties"]), name: self.share["schema"]}
+        required = [*cast(Sequence[str], schema["required"]), name]
+        return replace(
+            self,
+            review_instructions=f"{self.review_instructions or ''}\n\n"
+            + str(self.share["instructions"]).strip(),
+            review_tool={
+                **self.review_tool,
+                "input_schema": {**schema, "properties": properties, "required": required},
+            },
+        )
 
 
 def load_profile(path: Path) -> MemoryProfile:
     """O perfil de um `memoria.yaml`: `tick_seconds`, `importance` (`events` e `actions`),
     `lines`, `quiet_actions`, `skipped`, `others_actions`, `places`, `reflected_when`, `empty`,
-    `beliefs_header`, `review` (`instructions`, `tool`, `closing`, `days`) e `note_tool`."""
+    `beliefs_header`, `review` (`instructions`, `tool`, `closing`, `days`, `share`) e
+    `note_tool`."""
     doc = cast(Mapping[str, Any], yaml.safe_load(path.read_text(encoding="utf-8")))
     importance = cast(Mapping[str, Any], doc.get("importance") or {})
     review = cast(Mapping[str, Any], doc.get("review") or {})
@@ -81,4 +103,5 @@ def load_profile(path: Path) -> MemoryProfile:
         review_closing=str(review.get("closing", defaults.review_closing)).strip(),
         review_days=int(review.get("days", defaults.review_days)),
         note_tool=cast(Mapping[str, Any] | None, doc.get("note_tool")),
+        share=cast(Mapping[str, Any] | None, review.get("share")),
     )

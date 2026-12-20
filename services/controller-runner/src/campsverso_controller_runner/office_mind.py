@@ -69,7 +69,7 @@ from campsverso_controller_runner.hands import (
     RaisedHand,
 )
 from campsverso_controller_runner.knowledge import INSTRUCTIONS as FOS_INSTRUCTIONS
-from campsverso_controller_runner.knowledge import KnowledgeLine
+from campsverso_controller_runner.knowledge import HouseRules, KnowledgeLine, shared
 from campsverso_controller_runner.runner import Controller
 from campsverso_controller_runner.workshop import WorkshopSession, clearance_of, project_branch
 from campsverso_mind import Clock, Memory, Mind
@@ -441,6 +441,7 @@ class OfficeMind:
         self._hands_model = hands_model or model
         self._hands_system = f"{self._identity}\n\n{hands_instructions.strip()}"
         self._knowledge = knowledge  # o FOS 9000 (o M36), no mundo que o tem
+        self._rules = None if knowledge is None else HouseRules(knowledge)
         self._model_ok: Callable[[str], bool] = model_ok or _any_model
         self._spent = spent
         self._session_model = model
@@ -485,16 +486,7 @@ class OfficeMind:
         self._fuse_warned = False
         self._events: list[dict[str, Any]] = []  # o que a mente publica além do caderno
         # As instruções como o modelo as recebe, para a ficha da tela (o M34, ADR-0105).
-        self._events.append(
-            instructions.published(
-                avatar_id,
-                (
-                    ("sessao", self._session_system),
-                    ("maos", self._hands_system),
-                    ("conversa", self._chat_system),
-                ),
-            )
-        )
+        self._publish_instructions()
         # O orçamento (ADR-0080, decisão 15): o teto do dia ou do total desliga a mente, e a rotina
         # conduz o dev; o de um pedido para a sessão dele. Sem sinal da guarda, a mente desliga. O
         # freio da guarda (o `/parar` do telefone, o M29) também.
@@ -700,6 +692,7 @@ class OfficeMind:
             return self._no_bare_delivery(proposal, view)
         if not self.held:  # a revisão da manhã chama o modelo: o teto a segura também
             await self._maybe_review()
+            await self._read_rules(view)
         heard = heard_from_manager(view)
         if heard and self._may_reply(_sim_now(view)):
             reply = await self._reply(view, heard)
@@ -1131,9 +1124,27 @@ class OfficeMind:
         return harness, model
 
     def _system(self, harness: str) -> str:
-        """As instruções da sessão; a do FOS 9000 só entra no mundo que o tem."""
+        """As instruções da sessão; a do FOS 9000 e as regras da casa só entram no mundo que o
+        tem."""
         text = self._session_system if harness == API else self._hands_system
-        return text if self._knowledge is None else f"{text}\n\n{FOS_INSTRUCTIONS}"
+        return text if self._knowledge is None else self._ruled(f"{text}\n\n{FOS_INSTRUCTIONS}")
+
+    def _ruled(self, system: str) -> str:
+        return system if self._rules is None else self._rules.add_to(system)
+
+    def _publish_instructions(self) -> None:
+        self._events.append(
+            instructions.published(
+                self._avatar,
+                (
+                    ("sessao", self._session_system),
+                    ("maos", self._hands_system),
+                    ("conversa", self._chat_system),
+                    ("fos", "" if self._knowledge is None else FOS_INSTRUCTIONS),
+                    ("regras", "" if self._rules is None else self._rules.text),
+                ),
+            )
+        )
 
     async def _session(
         self, ticket: Mapping[str, Any], session: int
@@ -1427,6 +1438,14 @@ class OfficeMind:
             else:
                 await self._run_review(clock, days)  # fora do mundo vivo, dentro da decisão
 
+    async def _read_rules(self, view: Mapping[str, Any]) -> None:
+        """As regras da casa (o M36), na manhã e com a mesa livre."""
+        now = _sim_now(view)
+        if self._rules is not None and await self._rules.refresh(
+            None if now is None else now.date(), busy=doing_ticket(view) is not None
+        ):
+            self._publish_instructions()
+
     async def _run_review(self, clock: Clock, days: Sequence[int]) -> None:
         memory = self._memory
         assert memory is not None
@@ -1443,6 +1462,8 @@ class OfficeMind:
         self.reviews += 1
         if self._telemetry is not None:
             self._telemetry.info("mind.reviewed", days=list(days))
+        if self._knowledge is not None and (found := shared(response)) is not None:
+            await self._knowledge.propose(*found)  # espera na Revisão: um humano decide
 
     async def _await_review(self) -> None:
         """A sessão de um pedido começa depois da revisão, para ter o plano do dia."""
@@ -1503,7 +1524,11 @@ class OfficeMind:
             model=self._model,
             messages=[{"role": "user", "content": [{"type": "text", "text": user}]}],
             system=[
-                {"type": "text", "text": self._chat_system, "cache_control": {"type": "ephemeral"}}
+                {
+                    "type": "text",
+                    "text": self._ruled(self._chat_system),
+                    "cache_control": {"type": "ephemeral"},
+                }
             ],
             tools=[agir_tool(actions)] if actions else [],
             max_tokens=1024,

@@ -1,9 +1,9 @@
 """Porta do acervo (o M36, ADR-0107): o que a organização sabe, com a ficha e a origem de tudo.
 
-Um item é um documento, um registro ou uma regra da casa. Ele entra como proposta e só vira acervo
-quando um humano aprova; quem diz se a pessoa pode aprovar é o serviço, e não a porta. O que cada
-um lê é decidido na busca (`Reader`), antes de qualquer modelo: o trecho que a pessoa não pode ver
-nunca sai daqui (o princípio 5).
+Um item é um documento, um registro, uma regra da casa ou a memória de um dev. Os três primeiros
+entram como proposta e só viram acervo quando um humano aprova; quem diz se a pessoa pode aprovar é
+o serviço, e não a porta. O que cada um lê é decidido na busca (`Reader`), antes de qualquer modelo:
+o trecho que a pessoa não pode ver nunca sai daqui (o princípio 5).
 
 A porta não conhece o modelo, o NATS nem o cartucho. O relógio é de quem chama: cada mudança recebe
 a hora (`at`), em texto ISO 8601.
@@ -14,7 +14,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Protocol
 
-type ItemKind = Literal["document", "record", "rule"]
+# `memory` é o que um dev aprendeu, montado dos fatos: não passa pela Revisão, e só o proprietário e
+# o operador a leem.
+type ItemKind = Literal["document", "record", "rule", "memory"]
 # `proposed` espera a revisão; `held`, também, e retido: uma regra achou um dado sensível, e ele não
 # vai a modelo nenhum até alguém liberar. `discarding` espera os 7 dias do descarte.
 type ItemStatus = Literal["proposed", "held", "approved", "rejected", "archived", "discarding"]
@@ -237,6 +239,11 @@ class KnowledgePort(Protocol):
     def sync_repository(self, drafts: Sequence[Draft], who: str, at: str) -> int:
         """Deixa os itens do repositório iguais aos dados, já aprovados (a decisão 4), e arquiva os
         que saíram. Devolve quantos mudaram."""
+        ...
+
+    def sync_memories(self, drafts: Sequence[Draft], at: str) -> int:
+        """Deixa as memórias iguais às dadas, sem guardar a versão antiga: a história delas está no
+        arquivo dos fatos. Devolve quantas mudaram."""
         ...
 
     def note(self, who: str, at: str, action: str, item_id: str | None, detail: str) -> None: ...

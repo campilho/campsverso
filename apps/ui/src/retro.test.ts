@@ -674,6 +674,7 @@ describe("a conversa (§3.5)", () => {
       at("campsverso.workshop.step.v2", { ...who, tool: "Read", summary: "Read: a.py", ok: true }, 16210, "w2"),
       at("campsverso.workshop.step.v2", { ...who, tool: "Edit", summary: "Edit: a.py", ok: true }, 16220, "w3"),
       at("campsverso.workshop.step.v2", { ...who, tool: "Bash", summary: "Bash: python -m pytest -q tests", ok: false }, 16230, "w4"),
+      at("campsverso.workshop.step.v2", { ...who, tool: "mcp__campsverso__perguntar_ao_fos", summary: "FOS 9000: achou", ok: true }, 16240, "w7"),
       at("campsverso.workshop.session_finished.v1", { ...who, done: true, reason: "pronto", turns: 19, steps: 18, cost_usd: 0.5032, duration_ms: 324000 }, 16290, "w5"),
       at("campsverso.workshop.step.v2", { ...who, tool: "Read", summary: "Read: a.py", ok: true }, 16300, "w6"),
     ];
@@ -681,6 +682,7 @@ describe("a conversa (§3.5)", () => {
       "o testador passou", // a linha da tela do robô não diz nada a quem lê
       "Camps começou a programar o pedido 2: Claude Code (Opus 5.5)",
       "Camps rodou os testes: falharam",
+      "Camps perguntou ao FOS 9000",
       "Camps terminou a sessão do pedido 2: pronto, 19 voltas, US$ 0,50, 5,4 min",
       "Camps começou a programar o pedido 2: Claude Code (Opus 5.5)", // a devolução abre outra
     ]);

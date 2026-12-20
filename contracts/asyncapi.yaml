@@ -3773,6 +3773,7 @@ components:
           - document
           - record
           - rule
+          - memory
         status:
           type: string
           enum:
@@ -3877,6 +3878,7 @@ components:
           - document
           - record
           - rule
+          - memory
         place:
           type: string
           maxLength: 1000
@@ -9812,8 +9814,9 @@ components:
           - question
           - answer
           - questions
+          - rules
           description: O que se pede. `question` abre uma pergunta e volta logo com o id dela; `answer`
-            diz se a resposta já veio.
+            diz se a resposta já veio; `rules` traz as regras da casa que valem hoje, para as mentes.
         item_id:
           type: string
           pattern: ^item-[0-9]{4,}$

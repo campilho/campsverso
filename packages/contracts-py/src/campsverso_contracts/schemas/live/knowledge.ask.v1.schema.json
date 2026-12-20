@@ -59,9 +59,10 @@
         "log",
         "question",
         "answer",
-        "questions"
+        "questions",
+        "rules"
       ],
-      "description": "O que se pede. `question` abre uma pergunta e volta logo com o id dela; `answer` diz se a resposta já veio."
+      "description": "O que se pede. `question` abre uma pergunta e volta logo com o id dela; `answer` diz se a resposta já veio; `rules` traz as regras da casa que valem hoje, para as mentes."
     },
     "item_id": {
       "type": "string",

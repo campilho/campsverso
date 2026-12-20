@@ -625,7 +625,7 @@ export class FosDialog {
 
   private paintCard(item: KnowledgeItem, reply: Reply): void {
     const now = situation(item, dayOf(new Date()));
-    const ours = item.origin.commit === undefined && item.origin.by !== "repositorio";
+    const ours = item.origin.commit === undefined && item.origin.by !== "repositorio" && item.kind !== "memory";
     const decides = this.may("approve") && ours && (item.kind !== "rule" || this.may("approve_rule"));
     const row = (name: string, value: string | undefined): HTMLElement[] => (value === undefined || value === "" ? [] : [el("dt", {}, name), el("dd", {}, value)]);
     const origin = item.origin;

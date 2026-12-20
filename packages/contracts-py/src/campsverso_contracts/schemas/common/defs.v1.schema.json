@@ -937,7 +937,8 @@
           "enum": [
             "document",
             "record",
-            "rule"
+            "rule",
+            "memory"
           ]
         },
         "status": {
@@ -1073,7 +1074,8 @@
           "enum": [
             "document",
             "record",
-            "rule"
+            "rule",
+            "memory"
           ]
         },
         "place": {

@@ -90,6 +90,8 @@ def test_a_receita_da_os_comandos_de_hoje_e_marca_a_borda() -> None:
         "--world",
         PARAMS["world"],
         *folder,
+        "--archive-dir",
+        "/vivo/arquivo",  # as memórias dos devs saem dele
         "--modelo",  # com as mentes no ar; a fumaça sobe sem elas, e ele só busca
     ]
     quiet = {s["name"]: s for s in receita.services({**PARAMS, "minds": []})}

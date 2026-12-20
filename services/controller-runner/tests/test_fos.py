@@ -2,6 +2,7 @@
 mentira, os limites da sessão, e a mesma definição em todas as mãos. Os textos são inventados."""
 
 from collections.abc import Mapping
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -11,9 +12,16 @@ from campsverso_adapters import InMemoryBus, MemoryTelemetry
 from campsverso_adapters.contract_validation import message_validator
 from campsverso_adapters.hands_world_tools import ASK, ASK_DESCRIPTION, ASK_SCHEMA
 from campsverso_controller_runner.hands import OfficeHandsWorld
-from campsverso_controller_runner.knowledge import PER_SESSION, KnowledgeLine, subject, told
+from campsverso_controller_runner.knowledge import (
+    PER_SESSION,
+    HouseRules,
+    KnowledgeLine,
+    shared,
+    subject,
+    told,
+)
 from campsverso_office_mind import ask_tool
-from campsverso_ports import ToolResult, Workspace
+from campsverso_ports import ModelResponse, ModelUsage, ToolResult, Workspace
 
 W = "office-campsverso-05"
 CHECK = message_validator("contracts://live/knowledge.ask.v1")
@@ -138,3 +146,62 @@ def test_a_mesma_ferramenta_em_todas_as_maos() -> None:
     assert tool is not None
     assert (tool["name"], tool["description"].strip()) == (ASK, ASK_DESCRIPTION)
     assert tool["input_schema"] == ASK_SCHEMA
+
+
+MONDAY, TUESDAY = date(2026, 12, 21), date(2026, 12, 22)
+
+
+def house(*rules: str) -> dict[str, Any]:
+    return {"ok": True, "items": [{"title": "Regra", "summary": text} for text in rules]}
+
+
+async def test_as_regras_entram_uma_vez_por_dia_e_com_a_mesa_livre() -> None:
+    rig, fos = Rig(), Fos(house("Teste antes."), house("Teste antes.", "Conte o estoque."))
+    await rig.bus.answer(subject(W, "kenji"), fos)
+    rules = HouseRules(rig.line, lambda: rig.now)
+    assert rules.add_to("Trabalhe.") == "Trabalhe."
+    assert await rules.refresh(MONDAY, busy=True)  # ao subir, mesmo com um pedido em andamento
+    assert rules.add_to("Trabalhe.").endswith("\n\n- Teste antes.")
+    assert not await rules.refresh(MONDAY, busy=False)
+    assert not await rules.refresh(TUESDAY, busy=True)  # o pedido não muda de regra no meio
+    assert "estoque" not in rules.text
+    assert await rules.refresh(TUESDAY, busy=False)
+    assert rules.text.endswith("- Teste antes.\n- Conte o estoque.")
+    assert [m["op"] for m in fos.heard] == ["rules", "rules"]
+
+
+async def test_sem_o_fos_valem_as_regras_de_ontem() -> None:
+    rig = Rig()
+    rules = HouseRules(rig.line, lambda: rig.now)
+    assert not await rules.refresh(MONDAY, busy=False)
+    fos = Fos(house("Teste antes."), {"ok": False}, house())
+    await rig.bus.answer(subject(W, "kenji"), fos)
+    assert not await rules.refresh(MONDAY, busy=False)  # espera um minuto para tentar de novo
+    rig.now = 61
+    assert await rules.refresh(MONDAY, busy=False)
+    assert not await rules.refresh(TUESDAY, busy=False)
+    assert "Teste antes." in rules.text
+    rig.now = 130
+    assert await rules.refresh(TUESDAY, busy=False)  # a regra arquivada sai
+    assert rules.text == ""
+
+
+@pytest.mark.parametrize(
+    ("given", "found"),
+    [
+        ({"title": " O  forno ", "text": "Ele demora."}, ("O forno", "Ele demora.")),
+        ({"title": "", "text": ""}, None),
+        ({"title": "O forno", "text": " "}, None),
+        (None, None),
+    ],
+)
+async def test_o_que_vale_para_todos_vai_a_revisao(given: Any, found: Any) -> None:
+    block = {"type": "tool_use", "id": "t", "name": "revisar", "input": {"para_todos": given}}
+    response = ModelResponse([block], "tool_use", ModelUsage(1, 1), "m", 1)
+    assert shared(response) == found
+    if found is not None:
+        rig, fos = Rig(), Fos({"ok": True})
+        assert not await rig.line.propose(*found)  # ele está fora do ar: fica para outro dia
+        await rig.bus.answer(subject(W, "kenji"), fos)
+        assert await rig.line.propose(*found)
+        assert (fos.heard[0]["op"], fos.heard[0]["kind"]) == ("propose", "record")

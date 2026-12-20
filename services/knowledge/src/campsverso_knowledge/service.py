@@ -26,6 +26,7 @@ from campsverso_ports import (
     Draft,
     EventBus,
     IdGenerator,
+    KnowledgeError,
     Subscription,
     Telemetry,
     WallClock,
@@ -38,7 +39,7 @@ ASKED = "campsverso.knowledge.asked.v1"
 QUESTIONS = frozenset({"question", "answer", "questions"})  # as que a mesa das perguntas atende
 PULSE_SECONDS = 5.0
 PURGE_EVERY = 720  # sinais de vida: uma vez por hora
-DEV_OPS = frozenset({"search", "question", "answer", "propose"})
+DEV_OPS = frozenset({"search", "question", "answer", "propose", "rules"})
 
 type Valid = Callable[[Mapping[str, Any]], bool]
 
@@ -72,6 +73,10 @@ class KnowledgeService:
     def sync(self, drafts: Sequence[Draft]) -> int:
         """Os documentos da versão no ar; o que mudou entra, e o que saiu vai para o arquivo."""
         return self._library.port.sync_repository(drafts, "repositorio", self._library.now())
+
+    def remember(self, drafts: Sequence[Draft]) -> int:
+        """As memórias dos devs, como estão no arquivo dos fatos."""
+        return self._library.port.sync_memories(drafts, self._library.now())
 
     async def start(self) -> None:
         self.purge()
@@ -127,6 +132,11 @@ class KnowledgeService:
         if message["op"] not in DEV_OPS:
             return self._reply({"ok": False, "refused": True, "error": "um dev não faz isso"})
         dev = subject.rsplit(".", 1)[-1]
+        if message["op"] == "propose":
+            try:
+                self._library.room_for_dev(dev, str(message.get("title") or ""))
+            except KnowledgeError as error:
+                return self._reply({"ok": False, "error": str(error)})
         return self._reply(self._serve({**message, "who": dev}, DEV_RIGHTS, "dev"))
 
     def _malformed(self, message: Mapping[str, Any]) -> Mapping[str, Any] | None:

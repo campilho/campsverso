@@ -101,6 +101,8 @@ def services(params: Mapping[str, Any]) -> list[dict[str, Any]]:
             "campsverso_knowledge.main",
             *here,
             *fos,
+            "--archive-dir",
+            str(params["archive_dir"]),
             *paid,
             with_world=False,
             edge=True,

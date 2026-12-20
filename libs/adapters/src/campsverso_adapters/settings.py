@@ -289,6 +289,8 @@ class WorldSettings:
     computer: bool = False
     # A organização dona do acervo (o M36, ADR-0107): o nome da pasta dela. None: sem o FOS 9000.
     organization: str | None = None
+    # Os mundos de antes cujas memórias o FOS 9000 lê no arquivo, além das deste.
+    memories_from: tuple[str, ...] = ()
     # As fichas das pessoas do cenário (o M34, ADR-0105), conferidas pelo schema: o nome de cada
     # dev, a mente e as mãos padrão. Um cartucho sem a pasta `fichas/` não tem nenhuma.
     fichas: Mapping[str, DataFichaV1] = field(default_factory=dict[str, DataFichaV1])
@@ -630,6 +632,7 @@ def load_world(path: Path, root: Path | None = None) -> WorldSettings:
     return WorldSettings(
         fichas=fichas,
         organization=None if organization is None else str(organization),
+        memories_from=tuple(str(w) for w in cast(Sequence[Any], doc.get("memories_from") or ())),
         anchor=anchor,
         workshop=bool(doc.get("workshop", False)),
         computer=bool(doc.get("computador", False)),

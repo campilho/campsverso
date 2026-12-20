@@ -34,6 +34,7 @@ from zoneinfo import ZoneInfo
 
 from campsverso_adapters import (
     AnthropicModel,
+    ArchivedFacts,
     DiskBlobStore,
     EnvSettings,
     JsonTelemetry,
@@ -52,11 +53,13 @@ from campsverso_adapters.document_parse import markdown_sections
 from campsverso_knowledge.answer import Asker, Desk
 from campsverso_knowledge.intake import Intake
 from campsverso_knowledge.library import Library, stamp
+from campsverso_knowledge.memories import PREFIX, memory_drafts
 from campsverso_knowledge.repository import repository_drafts
 from campsverso_knowledge.service import ASK, PULSE, REPLY, KnowledgeService, Valid
-from campsverso_ports import EventBus, KnowledgeError, ModelPort, ModelResponse, WallClock
+from campsverso_ports import Draft, EventBus, KnowledgeError, ModelPort, ModelResponse, WallClock
 
 TIMEZONE = ZoneInfo("America/Sao_Paulo")
+MEMORIES_SECONDS = 1800.0  # as memórias mudam uma vez por dia, na revisão da manhã
 CONTROLLER = {"type": "llm", "id": "llm/fos"}  # quem fez a chamada, nos `llm.call.*`
 
 
@@ -69,6 +72,9 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--nats-url", help="substitui nats.url do ambiente")
     parser.add_argument(
         "--organization-dir", type=Path, help="substitui knowledge.dir do ambiente (o sandbox)"
+    )
+    parser.add_argument(
+        "--archive-dir", type=Path, help="o arquivo dos fatos, para as memórias (archive.dir)"
     )
     parser.add_argument(
         "--modelo", dest="model", action="store_true", help="responde às perguntas, chamando a API"
@@ -220,7 +226,24 @@ async def run(args: argparse.Namespace) -> int:
     drafts = repository_drafts(
         Path.cwd(), stamp(clock.now()), markdown_sections, commit_of(os.environ)
     )
+    archive = ArchivedFacts(args.archive_dir or env.archive_dir, PREFIX)
+    worlds = (*world.memories_from, world.worldid)
+    names = {who: str(ficha.name) for who, ficha in world.fichas.items()}
+
+    def read_memories() -> list[Draft]:
+        return memory_drafts((fact for w in worlds for fact in archive.read(w)), names)
+
+    async def remember() -> None:
+        while True:
+            try:
+                changed = service.remember(await asyncio.to_thread(read_memories))
+                telemetry.info("knowledge.memories", changed=changed, worlds=len(worlds))
+            except (OSError, ValueError, LookupError) as error:  # o acervo segue sem elas
+                telemetry.error("knowledge.memories_failed", error=repr(error))
+            await asyncio.sleep(MEMORIES_SECONDS)
+
     beating: asyncio.Task[None] | None = None
+    remembering: asyncio.Task[None] | None = None
     try:
         updated = service.sync(drafts)
         await service.start()
@@ -234,6 +257,7 @@ async def run(args: argparse.Namespace) -> int:
             model=library.model,
         )
         beating = asyncio.create_task(service.beat(stop))
+        remembering = asyncio.create_task(remember())
         while not stop.is_set() and not beating.done():
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(stop.wait(), 1.0)
@@ -242,10 +266,11 @@ async def run(args: argparse.Namespace) -> int:
             return 1
         telemetry.info("knowledge.stopped")
     finally:
-        if beating is not None:
-            beating.cancel()
-            with contextlib.suppress(asyncio.CancelledError, Exception):
-                await beating
+        for task in (beating, remembering):
+            if task is not None:
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError, Exception):
+                    await task
         await service.stop()
         await bus.close()
         if inner is not None:

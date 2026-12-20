@@ -38,6 +38,7 @@ FORMAT = 1
 EXCERPT_CHARS = 1_200  # o tamanho de um trecho: cabe num bloco de fonte, e dez cabem numa pergunta
 WORDS_MAX = 24  # quantas palavras de uma busca contam
 REPOSITORY = "repositorio"  # quem traz os documentos da versão no ar
+MEMORIES = "memorias"  # quem traz as memórias dos devs, montadas dos fatos
 
 # As palavras que casam com tudo e não dizem nada.
 _COMMON = frozenset(
@@ -215,8 +216,7 @@ class SqliteKnowledge:
         gone = [_item(row) for row in rows]
         with self._change():
             for item in gone:
-                self._unindex(item.item_id)
-                self._db.execute("DELETE FROM excerpts WHERE item_id = ?", (item.item_id,))
+                self._drop_text(item.item_id)
                 self._db.execute("DELETE FROM items WHERE item_id = ?", (item.item_id,))
                 # O registro guarda que houve um descarte, e não o que o item dizia.
                 self._db.execute("UPDATE log SET detail = '' WHERE item_id = ?", (item.item_id,))
@@ -317,7 +317,9 @@ class SqliteKnowledge:
         for rank, row in enumerate(rows):
             item = _item(row)
             if not _sees(item, reader):
-                if rank < limit:  # só o que estaria na resposta vira o aviso de "mais um item"
+                # Só o que estaria na resposta vira o aviso de "mais um item"; uma memória, nunca:
+                # ela não é um documento que se peça a alguém.
+                if rank < limit and item.kind != "memory":
                     hidden.add(item.item_id)
             elif len(excerpts) < limit:
                 excerpts.append(_excerpt(row, item))
@@ -385,6 +387,45 @@ class SqliteKnowledge:
             if changed:
                 self._note(who, at, "repository", None, f"{changed} documentos mudaram")
         return changed
+
+    def sync_memories(self, drafts: Sequence[Draft], at: str) -> int:
+        rows = self._db.execute("SELECT * FROM items WHERE proposed_by = ?", (MEMORIES,))
+        have = {str(row["source"]): _item(row) for row in rows}
+        changed = 0
+        with self._change():
+            for draft in drafts:
+                old = have.pop(draft.origin.source, None)
+                if old is not None and old.sha256 == draft.sha256:
+                    continue
+                changed += 1
+                if old is None:
+                    origin = replace(
+                        draft.origin, by=MEMORIES, approved_by=MEMORIES, approved_at=at
+                    )
+                    item_id = self._insert(replace(draft, origin=origin), "approved").item_id
+                else:  # o id fica: uma resposta de ontem ainda abre a ficha
+                    item_id = old.item_id
+                    self._drop_text(item_id)
+                    self._set(
+                        item_id,
+                        title=draft.title,
+                        summary=draft.summary,
+                        sha256=draft.sha256,
+                        size=draft.size,
+                        proposed_at=draft.origin.at,
+                        approved_at=at,
+                    )
+                    self._cut(item_id, draft.sections)
+                self._index(item_id)
+            for gone in have.values():
+                changed += 1
+                self._drop_text(gone.item_id)
+                self._db.execute("DELETE FROM items WHERE item_id = ?", (gone.item_id,))
+        return changed
+
+    def _drop_text(self, item_id: str) -> None:
+        self._unindex(item_id)
+        self._db.execute("DELETE FROM excerpts WHERE item_id = ?", (item_id,))
 
     def _retire(self, item: Item, by: str | None) -> None:
         self._set(item.item_id, status="archived", replaced_by=by)
@@ -509,15 +550,18 @@ class SqliteKnowledge:
                 origin.approved_at,
             ),
         )
+        self._cut(item_id, draft.sections)
+        return self._must(item_id)
+
+    def _cut(self, item_id: str, sections: Sequence[Section]) -> None:
         self._db.executemany(
             "INSERT INTO excerpts (item_id, section, place, text) VALUES (?, ?, ?, ?)",
             [
                 (item_id, number, section.place, text)
-                for number, section in enumerate(draft.sections)
+                for number, section in enumerate(sections)
                 for text in split_excerpts(section.text)
             ],
         )
-        return self._must(item_id)
 
     def _index(self, item_id: str) -> None:
         self._unindex(item_id)
@@ -559,6 +603,8 @@ class SqliteKnowledge:
 
 
 def _sees(item: Item, reader: Reader) -> bool:
+    if item.kind == "memory" and not reader.memories:
+        return False
     if item.reserved and not reader.reserved:
         return False
     if item.status in ("approved", "archived"):

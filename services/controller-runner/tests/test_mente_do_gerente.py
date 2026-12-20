@@ -7,7 +7,8 @@ from typing import Any
 
 import pytest
 
-from campsverso_adapters import MemoryTelemetry
+from campsverso_adapters import InMemoryBus, MemoryTelemetry
+from campsverso_controller_runner.knowledge import KnowledgeLine, subject
 from campsverso_controller_runner.manager_mind import ManagerMind, loops, quoted, stuck_times
 from campsverso_controller_runner.runner import load_controller, load_mind
 from campsverso_ports import (
@@ -112,7 +113,9 @@ def _delivery(*entities: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _mind(port: Scripted) -> tuple[ManagerMind, MemoryTelemetry]:
+def _mind(
+    port: Scripted, knowledge: KnowledgeLine | None = None
+) -> tuple[ManagerMind, MemoryTelemetry]:
     telemetry = MemoryTelemetry()
     mind = ManagerMind(
         load_controller("escritorio", "gerente"),  # o telefonista, a rotina
@@ -121,6 +124,7 @@ def _mind(port: Scripted) -> tuple[ManagerMind, MemoryTelemetry]:
         controller_id="llm/gerente",
         avatar_id="gerente",
         model="claude-sonnet-5-5",
+        knowledge=knowledge,
         telemetry=telemetry,
     )
     return mind, telemetry
@@ -176,6 +180,24 @@ async def test_o_pedido_diz_e_a_mente_responde_pelo_botao_citando() -> None:
     assert "Se ninguém responder: Sigo com um por dia." in asked
     assert f"O que fazer: O robô dos recados. {SAYS}" in asked
     assert mind.answered == 1
+
+
+async def test_as_regras_da_casa_entram_nas_instrucoes_do_gerente() -> None:
+    async def fos(_: str, message: Mapping[str, Any]) -> Mapping[str, Any]:
+        assert message["op"] == "rules"
+        return {"ok": True, "items": [{"summary": "Nada sai sem teste."}]}
+
+    bus = InMemoryBus()
+    await bus.answer(subject("w", "gerente"), fos)
+    port = Scripted(_use("responder_mao", resposta="Um por dia.", pedido=3, trecho=SAYS, opcao=1))
+    mind, _ = _mind(port, knowledge=KnowledgeLine(bus, "w", "gerente"))
+    await mind.decide(_delivery(_hand(opcoes="um por dia\num só"), _ticket(3, SAYS)))
+    (request,) = port.requests
+    system = request.system
+    assert isinstance(system, list)
+    assert str(system[0]["text"]).endswith("- Nada sai sem teste.")
+    shown = [[p["name"] for p in e["data"]["parts"]] for e in mind.drain_events()]
+    assert shown == [["mesa"], ["mesa", "regras"]]
 
 
 async def test_sem_opcoes_a_resposta_leva_o_texto_e_a_citacao() -> None:

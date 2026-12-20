@@ -367,10 +367,10 @@ function fosContext(state: ObserverState): FosContext {
   };
 }
 
-function openFos(): void {
+function openFos(section?: "perguntar"): void {
   const state = store.state;
   if (state !== undefined && hasFos(state)) {
-    fos.open(fosContext(state));
+    fos.open(fosContext(state), section);
   }
 }
 
@@ -472,7 +472,7 @@ const retro = new RetroFrame(view, debug, {
     }
   },
   about: () => { openAbout(); },
-  fos: openFos,
+  fos: () => { openFos(); },
 });
 
 // A gaveta do operador (§3.8): o painel de hoje, com a versão ao lado do caderno e as métricas
@@ -1376,7 +1376,7 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (key === "o" && hasFos(store.state)) {
-    openFos();
+    openFos("perguntar"); // perguntar sem ir até a sala; quem não pergunta abre a seção que vê
     return;
   }
   if (key === "p" && store.state !== undefined && playerClock()) {

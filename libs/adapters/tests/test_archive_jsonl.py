@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from campsverso_adapters import JsonlArchive, MemoryTelemetry
+from campsverso_adapters import ArchivedFacts, JsonlArchive, MemoryTelemetry
 
 
 def _event(event_id: str, simtime: str | None, world: str = "w") -> dict[str, Any]:
@@ -71,3 +71,22 @@ def test_dias_antigos_sao_comprimidos_sem_perder_nada(tmp_path: Path) -> None:
     archive.append(_event("atrasado", "2026-10-10T09:00:00-03:00"))  # novo membro gzip
     archive.close()
     assert _ids(tmp_path / "w" / "2026-10-10.jsonl.gz") == ["e10", "atrasado"]
+
+
+def test_os_fatos_de_um_tipo_saem_do_arquivo_e_so_o_que_mudou_e_relido(tmp_path: Path) -> None:
+    archive = JsonlArchive(tmp_path, compress_after_days=1)
+    for day in (1, 2, 3, 4):
+        noted = {**_event(f"n{day}", f"2026-01-0{day}T08:00:00"), "type": "campsverso.memory.noted"}
+        archive.append(noted)
+        archive.append(_event(f"o{day}", f"2026-01-0{day}T09:00:00"))
+    archive.flush()
+    assert list((tmp_path / "w").glob("*.gz"))  # os dias antigos, comprimidos
+    facts = ArchivedFacts(tmp_path, "campsverso.memory.")
+    assert [e["id"] for e in facts.read("w")] == ["n1", "n2", "n3", "n4"]
+    with (tmp_path / "w" / "2026-01-04.jsonl").open("ab") as torn:
+        torn.write(b'{"id":"n5","type":"campsverso.memory.noted"')  # a linha pela metade espera
+    assert len(facts.read("w")) == 4
+    with (tmp_path / "w" / "2026-01-04.jsonl").open("ab") as torn:
+        torn.write(b"}\n")
+    assert [e["id"] for e in facts.read("w")][-1] == "n5"
+    assert facts.read("outro") == []

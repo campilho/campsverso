@@ -97,6 +97,9 @@ export class FosAsk {
         },
       );
     });
+    if (matchMedia("(hover: hover)").matches) { // no celular, o teclado cobriria as respostas
+      requestAnimationFrame(() => { box.focus(); });
+    }
     box.addEventListener("input", () => { this.draft = box.value; });
     box.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {

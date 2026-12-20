@@ -233,6 +233,12 @@ async def run(args: argparse.Namespace) -> int:
             )
             await nats.close()
             return 2
+        # O FOS 9000 (o M36, ADR-0107): só no mundo que tem uma organização.
+        line = (
+            None
+            if world.organization is None
+            else KnowledgeLine(bus, world.worldid, args.avatar, telemetry)
+        )
         memory: Memory | None = None
         if settings.memory_enabled:  # o caderno (ADR-0060): um arquivo por avatar, fora do snapshot
             memory_path = settings.memory_path or (
@@ -246,7 +252,7 @@ async def run(args: argparse.Namespace) -> int:
                     reflection_effort=settings.reflection_effort,
                     reflection_max_tokens=settings.reflection_max_tokens,
                     # O perfil do mundo (o plano do M24, §2.2): sem ele, o da fazenda.
-                    profile=mind.memory or MemoryProfile(),
+                    profile=(mind.memory or MemoryProfile()).sharing(line is not None),
                 ),
             )
             telemetry.info("mind.memory", path=str(memory_path))
@@ -283,9 +289,7 @@ async def run(args: argparse.Namespace) -> int:
                 and world.budget.on_exceeded == "pause_sessions",
                 limits=hands_limits(settings),
                 # O FOS 9000 (o M36, ADR-0107): o dev pergunta da mesa, no mundo que tem o acervo.
-                knowledge=None
-                if world.organization is None
-                else KnowledgeLine(bus, world.worldid, args.avatar, telemetry),
+                knowledge=line,
             )
         elif mind.switchboard:
             # O gerente de mente (o M29, o passo 8): a rotina é o telefonista dos ajudantes, e o
@@ -300,6 +304,7 @@ async def run(args: argparse.Namespace) -> int:
                 effort=settings.effort,
                 max_tokens=settings.max_tokens,
                 desk=_project_desk(env, world, settings, mind, port, args, telemetry),
+                knowledge=line,
                 telemetry=telemetry,
             )
         else:

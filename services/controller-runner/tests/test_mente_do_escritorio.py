@@ -20,6 +20,7 @@ from campsverso_adapters.workshop_local import LocalWorkshop
 from campsverso_adapters.workshop_review import review
 from campsverso_contracts.models import CognitionInstructionsPublishedV1, LiveMemoriesV1
 from campsverso_controller_runner import instructions, memories
+from campsverso_controller_runner.knowledge import KnowledgeLine, subject
 from campsverso_controller_runner.main import hands_limits
 from campsverso_controller_runner.office_mind import (
     LIMIT_REACHED,
@@ -743,11 +744,12 @@ LESSON = {
 }
 
 
-def _memory() -> Memory:
+def _memory(*, sharing: bool = False) -> Memory:
     """A memória do dev com o perfil do escritório, e o dia 1 com um pedido devolvido."""
     profile = load_mind("tiago_escritorio").memory
     assert profile is not None
-    memory = Memory(SqliteMemory(":memory:"), "tiago", MemorySettings(profile=profile))
+    settings = MemorySettings(profile=profile.sharing(sharing))
+    memory = Memory(SqliteMemory(":memory:"), "tiago", settings)
     memory.port.record(
         Episode(100, 1, "17:00 gerente devolveu o pedido 1: falta o caso vazio", 9, "returned")
     )
@@ -822,6 +824,41 @@ async def test_ao_chegar_o_dev_reve_a_vespera_e_a_sessao_comeca_com_a_memoria(
     # No mesmo dia, nada a rever de novo.
     await mind.decide(_snapshot(day=2, estado="aceito"))
     assert mind.reviews == 1
+
+
+async def test_com_o_fos_as_regras_e_o_que_vale_para_todos(repo: Path, tmp_path: Path) -> None:
+    """O M36 (ADR-0107): as regras da casa entram na sessão, e a revisão da manhã pode propor uma
+    lição, que vai à Revisão."""
+    heard: list[Mapping[str, Any]] = []
+
+    async def fos(_: str, message: Mapping[str, Any]) -> Mapping[str, Any]:
+        heard.append(message)
+        rules = [{"summary": "Nada sai sem teste."}] if message["op"] == "rules" else []
+        return {"ok": True, "items": rules}
+
+    bus = InMemoryBus()
+    await bus.answer(subject("w", "tiago"), fos)
+    memory = _memory(sharing=True)
+    found = {"title": "O caso vazio", "text": "O gerente devolve sem ele."}
+    port = Scripted(
+        [_use("revisar", summary="Um dia.", plan="", beliefs=[LESSON], para_todos=found)],
+        [_use("escrever", path="tools/testador.py", content="OK = 1\n")],
+        [_use("pronto", resumo="Escrevi o testador.")],
+    )
+    line = KnowledgeLine(bus, "w", "tiago")
+    mind, proposed, _ = _mind(port, repo, tmp_path, memory, knowledge=line)
+    await mind.decide(_snapshot(day=2))
+    await _finish(mind, proposed, _snapshot(day=2))
+    review, opening = port.requests[0], port.requests[1]
+    schema = review.tools[0]["input_schema"]
+    assert "para_todos" in schema["required"]
+    assert "`para_todos`" in str(review.system)
+    assert str(opening.system).count("- Nada sai sem teste.") == 1
+    assert "FOS 9000" in str(opening.system)
+    assert {m["op"] for m in heard} == {"rules", "propose"}
+    assert next(m["title"] for m in heard if m["op"] == "propose") == "O caso vazio"
+    shown = [e["data"]["parts"] for e in mind.drain_events() if "instructions" in e["type"]]
+    assert [p["name"] for p in shown[-1]][-2:] == ["fos", "regras"]
 
 
 async def test_a_revisao_que_falha_nao_segura_o_trabalho(repo: Path, tmp_path: Path) -> None:

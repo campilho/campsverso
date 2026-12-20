@@ -71,7 +71,8 @@ test("o FOS 9000 por papel: a Ana propõe e não aprova, a Bia não o vê, e o C
   expect(await post(bia, { op: "items" })).toBe(403);
 
   const camps = await enter(browser, "camps", "/");
-  const his = await open(camps);
+  const his = await open(camps); // a tecla O abre em Perguntar (o adendo da ADR-0107)
+  await his.getByRole("button", { name: /^Revisão/ }).click();
   const card = his.locator(".fos-review", { hasText: "Feira da praça" });
   await expect(card).toContainText("Ana");
   await card.getByRole("button", { name: "Aprovar" }).click();

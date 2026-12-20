@@ -140,3 +140,17 @@ review:
             additionalProperties: false
       required: [summary, plan, beliefs]
       additionalProperties: false
+  # O que vale para todos (o M36, ADR-0107): só no mundo que tem o FOS 9000. O que o dev propõe
+  # espera na Revisão, e um humano decide.
+  share:
+    name: para_todos
+    instructions: |
+      Se uma das lições de hoje serve a qualquer pessoa do escritório, e não só a você, proponha-a em `para_todos`: no máximo uma, com o fato que a sustenta. Ela vai à Revisão, e um humano decide se entra no acervo. Quase sempre não há nada novo: deixe o título e o texto vazios. Não proponha o que já está nas regras da casa ou no repositório, nem um dado pessoal.
+    schema:
+      type: object
+      description: "Uma lição que serve a todos, para a Revisão do acervo; vazia quando não há."
+      properties:
+        title: { type: string, description: 'O nome dela, em poucas palavras; ou "".' }
+        text: { type: string, description: 'A lição e o fato que a sustenta, em até 4 frases; ou "".' }
+      required: [title, text]
+      additionalProperties: false
