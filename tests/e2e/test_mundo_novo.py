@@ -19,6 +19,15 @@ def test_do_mundo_03_para_o_04_a_memoria_anda_sete_dias() -> None:
     assert mundo_novo.shift(old, old) == (0, 0)
 
 
+def test_do_mundo_04_para_o_05_com_a_sala_do_fos() -> None:
+    old = load_world(mundo_novo.WORLDS / "office-campsverso-04.yaml")
+    new = load_world(mundo_novo.WORLDS / "office-campsverso-05.yaml")
+    assert mundo_novo.shift(old, new) == (-3 * WEEK, -21)
+    assert (new.map, new.organization, old.organization) == ("fos", "campsverso", None)
+    assert new.memories_from[-1] == old.worldid  # o FOS lê o que eles aprenderam antes
+    assert new.devs == old.devs
+
+
 def test_a_copia_de_quem_continua_e_so_uma_vez(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
