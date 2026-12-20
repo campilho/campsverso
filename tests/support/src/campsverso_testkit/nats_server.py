@@ -1,4 +1,5 @@
-"""NATS de verdade para testes: o binário de `make tools` com o `nats.conf` do repositório.
+"""NATS de verdade para testes: o binário de `make tools` com o `nats.conf` do repositório e as
+pessoas que os mundos dele têm a mais (`nats_cast`, ADR-0109).
 
 Cada teste sobe o seu servidor numa porta livre, com pasta própria e senhas geradas na hora.
 Sem o binário (ninguém rodou `make tools`), os testes que precisam dele são pulados.
@@ -14,9 +15,12 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+from campsverso_adapters import nats_cast
+
 REPO = Path(__file__).resolve().parents[4]
 NATS_BIN = REPO / ".tools" / "bin" / "nats-server"
 NATS_CONF = REPO / "config" / "nats" / "nats.conf"
+WORLDS = REPO / "config" / "worlds"
 ROLES = (
     "kernel",
     "archiver",
@@ -75,8 +79,11 @@ def nats_server(directory: Path) -> Generator[NatsServer]:
         passwords={role: secrets.token_hex(16) for role in ROLES},
         store_dir=store,
     )
+    directory.mkdir(parents=True, exist_ok=True)
+    conf = directory / "nats.conf"
+    conf.write_text(nats_cast.render(NATS_CONF, WORLDS), encoding="utf-8")
     process = subprocess.Popen(
-        [str(NATS_BIN), "-c", str(NATS_CONF), "-p", str(port), "-sd", str(store)],
+        [str(NATS_BIN), "-c", str(conf), "-p", str(port), "-sd", str(store)],
         env={**os.environ, **server.env()},
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,

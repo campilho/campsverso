@@ -20,7 +20,6 @@ de outras travas, não é (`HomologationUnavailableError`): o supervisor tenta d
 import asyncio
 import base64
 import contextlib
-import hashlib
 import inspect
 import json
 import re
@@ -32,6 +31,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from campsverso_adapters import computer_porteira, homologation_gate
+from campsverso_adapters.computer_image import LOCKS, lock_digest
 
 HOME = "/home/dev"
 PROJECT = f"{HOME}/projeto"
@@ -41,7 +41,6 @@ DEMO_PORT = 8765  # o gateway do mundo de demonstração, só dentro do contêin
 INNER_PORT = 8766  # o repasse de dentro, para a entrada alcançar o gateway
 LABEL = "campsverso.homologacao=1"
 REPORT_MAX = 600
-LOCKS = ("uv.lock", "pnpm-lock.yaml")
 
 # O código chega sem o `.git`, e a oficina do dev-script abre clonando o repositório: o commit é só
 # deste contêiner.
@@ -234,7 +233,8 @@ class DockerHomologation:
 
     async def _check_image(self, head: str) -> None:
         """A imagem tem o navegador e os pacotes das travas do commit: sem isso, a preparação
-        falharia sem internet, e a culpa não seria do ramo."""
+        falharia sem internet, e a culpa não seria do ramo. Um pacote do próprio repositório, como
+        o cartucho que o projeto traz, não pede outra imagem (`lock_digest`)."""
         show = "cat /opt/campsverso/travas.sha256; command -v chrome-headless-shell"
         said = await self._docker(
             "run", "--rm", "--network", "none", "--entrypoint", "sh", self._s.image, "-c", show
@@ -242,7 +242,7 @@ class DockerHomologation:
         if "chrome-headless-shell" not in said:
             raise HomologationUnavailableError("a imagem do computador não tem o navegador")
         for name in LOCKS:
-            wanted = hashlib.sha256(await self._git("show", f"{head}:{name}")).hexdigest()
+            wanted = lock_digest(name, await self._git("show", f"{head}:{name}"))
             if f"{wanted}  {name}" not in said:
                 raise HomologationUnavailableError(f"a imagem do computador é de outro {name}")
 

@@ -47,6 +47,8 @@ CONSTITUTION = (
     "libs/adapters/src/campsverso_adapters/phone_",
     "tools/computador/",
     "tools/dependencias/",
+    # As permissões do NATS das pessoas de um mundo novo (ADR-0109), como o nats.conf.
+    "libs/adapters/src/campsverso_adapters/nats_cast.py",
     # As fichas (o M34, ADR-0105): o dev não muda a própria ficha nem a de outro.
     "cartridges/office_campsverso/fichas/",
     "libs/adapters/src/campsverso_adapters/fichas.py",
@@ -65,6 +67,13 @@ MANIFESTS = (
 # gerado), o mundo novo e a receita do computador com o Dockerfile gerado dela.
 CONTRACTS, WORLDS = "contracts/", "config/worlds/"
 CONTRACT_COMPANIONS = ("contracts/CHANGELOG.md", "contracts/asyncapi.yaml")
+# O que acompanha um pacote novo que o plano declarou (o `pyproject.toml` dele): a trava do uv, que
+# o `uv lock` gera (o ensaio do encaixe do M38, ADR-0109).
+PACKAGE_COMPANIONS = ("uv.lock",)
+# Numa trava, uma linha que sai com a versão ou com o arquivo de um pacote fixado é uma troca, e a
+# troca tem a janela dela (ADR-0094). Com alçada, a trava só ganha linhas.
+LOCKFILES = ("uv.lock", "pnpm-lock.yaml")
+_PINNED = re.compile(r"^\s*(version = |sdist = |\{ url = |resolution: |version: )")
 RECIPE = ("tools/computador/receita.yaml", "tools/computador/Dockerfile")
 # As ADRs aceitas não mudam; uma ADR nova pode entrar.
 ADRS = "docs/decisoes/"
@@ -165,6 +174,14 @@ def cleared(path: str, clearance: Sequence[str]) -> bool:
     )
 
 
+def _new_package(files: Sequence[_File], clearance: Sequence[str]) -> bool:
+    """O patch traz um pacote novo que a alçada declara: é o que deixa entrar a trava do uv."""
+    return any(
+        f.created and f.path.endswith("/pyproject.toml") and cleared(f.path, clearance)
+        for f in files
+    )
+
+
 def _new_contract(files: Sequence[_File], clearance: Sequence[str] | None) -> bool:
     """O patch traz um contrato novo; com a alçada, um que ela declara. É o que deixa entrar o
     changelog e o AsyncAPI, que o acompanham."""
@@ -195,10 +212,15 @@ def review(
     words = [w.strip().lower() for w in forbidden if w.strip()]
     files = _files(diff)
     new_contract = clearance is not None and _new_contract(files, clearance)
+    companions = CONTRACT_COMPANIONS
+    if clearance is not None and _new_package(files, clearance):
+        companions += PACKAGE_COMPANIONS
     for f in files:
+        if f.path in LOCKFILES and any(_PINNED.match(line) for line in f.removed):
+            reasons.append(f"{f.path}: troca ou tira um pacote fixado, e isso tem a janela própria")
         for path in {f.path, f.old_path or f.path}:
             if clearance is not None and _second_class(f, path, new_contract):
-                if path not in CONTRACT_COMPANIONS and not cleared(path, clearance):
+                if path not in companions and not cleared(path, clearance):
                     reasons.append(f"{path}: só com alçada, e o plano não a deu a este pedido")
             elif _first_class(path):
                 reasons.append(f"{path}: a constituição não muda pela oficina")

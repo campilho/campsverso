@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from campsverso_adapters.computer_image import LOCKS, lock_digest
 from campsverso_adapters.homologation_docker import (
     REPORT_MAX,
     DockerHomologation,
@@ -231,3 +232,35 @@ async def test_um_nome_estranho_nao_chega_ao_conteiner(
     with pytest.raises(HomologationUnavailableError, match="não é o nome"):
         await box.homologate("projeto/novo", "a" * 40, **wrong)  # pyright: ignore[reportArgumentType]
     assert box.done == ["tira"]
+
+
+class Locked(DockerHomologation):
+    """Só a conferência da imagem, com as travas do ramo e as da imagem."""
+
+    def __init__(self, settings: HomologationSettings, uv_lock: bytes) -> None:
+        super().__init__(settings)
+        self.uv_lock = uv_lock
+
+    async def check(self) -> None:
+        await self._check_image("a" * 40)
+
+    async def _git(self, *args: str) -> bytes:
+        return (
+            self.uv_lock if args[-1].endswith(":uv.lock") else Path("pnpm-lock.yaml").read_bytes()
+        )
+
+    async def _docker(self, *args: str, stdin: bytes | None = None, timeout: float = 120.0) -> str:
+        found = [f"{lock_digest(name, Path(name).read_bytes())}  {name}" for name in LOCKS]
+        return "\n".join([*found, "/opt/campsverso/tools/bin/chrome-headless-shell"])
+
+
+async def test_um_cartucho_novo_no_ramo_serve_na_imagem_que_ja_existe(tmp_path: Path) -> None:
+    """O ensaio do encaixe (ADR-0109): o pacote é do repositório, e os de fora são os mesmos."""
+    package = '\n[[package]]\nname = "{}"\nversion = "1"\nsource = {{ {} }}\n'
+    lock = Path("uv.lock").read_text(encoding="utf-8")
+    ours = package.format("campsverso-novo", 'editable = "cartridges/novo/sim"')
+    outside = package.format("de-fora", 'registry = "https://pypi.org/simple"')
+    settings = HomologationSettings(image="x", repo=tmp_path, photos=tmp_path)
+    await Locked(settings, (lock + ours).encode()).check()
+    with pytest.raises(HomologationUnavailableError, match=r"de outro uv\.lock"):
+        await Locked(settings, (lock + outside).encode()).check()

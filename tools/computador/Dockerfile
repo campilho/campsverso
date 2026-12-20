@@ -18,7 +18,10 @@
 #   /opt/campsverso/pnpm-cache, e o pnpm os usa só de leitura, sem cópia:
 #   `pnpm install --frozen-lockfile --frozen-store`. O --frozen-store só vale na linha
 #   de comando; o resto vem do ambiente, no fim deste arquivo.
-# Para conferir num clone se as travas são as dos caches: `sha256sum -c /opt/campsverso/travas.sha256`.
+# - um pacote novo do repositório (um cartucho): o `uv lock` fecha a trava com o índice
+#   do cache, sem trocar a versão de nada.
+# O /opt/campsverso/travas.sha256 guarda, de cada trava, o hash dos pacotes que vêm de fora
+# (`computer_image.lock_digest`). Um pacote do repositório não pede outra imagem.
 #
 # A base é o Debian slim, com a glibc que as rodas manylinux pedem, fixado pelo digest
 # do índice (o mesmo FROM serve o arm64 do Mac e o amd64 do CI). O Python não vem da
@@ -220,45 +223,13 @@ COPY uv.lock uv.lock
 COPY package.json package.json
 COPY pnpm-lock.yaml pnpm-lock.yaml
 COPY pnpm-workspace.yaml pnpm-workspace.yaml
-COPY cartridges/farm/mind/pyproject.toml cartridges/farm/mind/pyproject.toml
-COPY cartridges/farm/script/pyproject.toml cartridges/farm/script/pyproject.toml
-COPY cartridges/farm/sim/pyproject.toml cartridges/farm/sim/pyproject.toml
-COPY cartridges/farm_boavista/mind/pyproject.toml cartridges/farm_boavista/mind/pyproject.toml
-COPY cartridges/farm_boavista/sim/pyproject.toml cartridges/farm_boavista/sim/pyproject.toml
-COPY cartridges/farm_camps/mind/pyproject.toml cartridges/farm_camps/mind/pyproject.toml
-COPY cartridges/farm_camps/sim/pyproject.toml cartridges/farm_camps/sim/pyproject.toml
-COPY cartridges/farm_morada_do_sol/mind/pyproject.toml cartridges/farm_morada_do_sol/mind/pyproject.toml
-COPY cartridges/farm_morada_do_sol/sim/pyproject.toml cartridges/farm_morada_do_sol/sim/pyproject.toml
-COPY cartridges/office/mind/pyproject.toml cartridges/office/mind/pyproject.toml
-COPY cartridges/office/script/pyproject.toml cartridges/office/script/pyproject.toml
-COPY cartridges/office/sim/pyproject.toml cartridges/office/sim/pyproject.toml
-COPY cartridges/office_campsverso/mind/pyproject.toml cartridges/office_campsverso/mind/pyproject.toml
-COPY cartridges/office_campsverso/sim/pyproject.toml cartridges/office_campsverso/sim/pyproject.toml
-COPY libs/adapters/pyproject.toml libs/adapters/pyproject.toml
-COPY libs/cartridge-api/pyproject.toml libs/cartridge-api/pyproject.toml
-COPY libs/climate/pyproject.toml libs/climate/pyproject.toml
-COPY libs/economy/pyproject.toml libs/economy/pyproject.toml
-COPY libs/mind/pyproject.toml libs/mind/pyproject.toml
-COPY libs/ports/pyproject.toml libs/ports/pyproject.toml
-COPY libs/world-view/pyproject.toml libs/world-view/pyproject.toml
-COPY packages/contracts-py/pyproject.toml packages/contracts-py/pyproject.toml
-COPY services/archiver/pyproject.toml services/archiver/pyproject.toml
-COPY services/budget/pyproject.toml services/budget/pyproject.toml
-COPY services/codehost/pyproject.toml services/codehost/pyproject.toml
-COPY services/controller-runner/pyproject.toml services/controller-runner/pyproject.toml
-COPY services/gateway/pyproject.toml services/gateway/pyproject.toml
-COPY services/kernel/pyproject.toml services/kernel/pyproject.toml
-COPY services/knowledge/pyproject.toml services/knowledge/pyproject.toml
-COPY services/perception/pyproject.toml services/perception/pyproject.toml
-COPY services/phone/pyproject.toml services/phone/pyproject.toml
-COPY services/supervisor/pyproject.toml services/supervisor/pyproject.toml
-COPY tests/support/pyproject.toml tests/support/pyproject.toml
-COPY tools/contracts/pyproject.toml tools/contracts/pyproject.toml
-COPY apps/ui/package.json apps/ui/package.json
-COPY packages/contracts-ts/package.json packages/contracts-ts/package.json
-COPY tools/contracts-ts/package.json tools/contracts-ts/package.json
+COPY manifestos/ ./
 RUN uv sync --frozen --no-install-workspace && \
     rm -rf .venv
+# O índice dos pacotes no cache: a resolução é forçada, e a trava tem de sair igual.
+RUN cp uv.lock /tmp/uv.lock && \
+    uv lock --upgrade-package campsverso && \
+    cmp uv.lock /tmp/uv.lock
 RUN pnpm fetch --store-dir /opt/campsverso/pnpm-store --config.cache-dir=/opt/campsverso/pnpm-cache
 
 # ---- o computador
@@ -277,9 +248,9 @@ RUN for program in curl wget ssh scp; do \
 # O navegador abre com as bibliotecas da base.
 RUN /opt/campsverso/tools/bin/chrome-headless-shell --version | \
       grep -qF -- '159.0.8154.6'
-# As travas que encheram os caches, no formato do sha256sum.
-RUN printf '%s  %s\n' 60443af19c5403e99d918ed312c24303e615b92dfaa35fe7cc841ab35c02161c uv.lock \
-      e15e08c62af16099560de40aaa117a2001638afa331289cc690916afbe2e1e5b pnpm-lock.yaml > /opt/campsverso/travas.sha256
+# O que as travas que encheram os caches pedem de fora.
+RUN printf '%s  %s\n' b6c927abd3c4850ff4c8e05a99f8ae6d75f524fa88e7f2af5dc2b034e949cb00 uv.lock \
+      efdf38053421beaf4a8f68684d224cc0944b7813b1d18a25d14e69a9e2dfc38c pnpm-lock.yaml > /opt/campsverso/travas.sha256
 # O computador não tem internet: o uv e o pnpm já começam sem rede.
 ENV PATH=/opt/campsverso/bin:/opt/campsverso/tools/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     HOME=/home/dev \
@@ -300,8 +271,8 @@ LABEL org.opencontainers.image.title="campsverso-computador" \
       org.opencontainers.image.base.digest="sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2" \
       campsverso.receita.sha256="140fe0d5d2f63414d8fe2d828df64fe27408c5edd994c68471ec4a7e788879d8" \
       campsverso.downloads.sha256="c9cbcfa5c965fc3972cf0c2664242fcd9cf002287d7a13e8afd8b49b8928ee23" \
-      campsverso.uv-lock.sha256="60443af19c5403e99d918ed312c24303e615b92dfaa35fe7cc841ab35c02161c" \
-      campsverso.pnpm-lock.sha256="e15e08c62af16099560de40aaa117a2001638afa331289cc690916afbe2e1e5b"
+      campsverso.uv-lock.sha256="b6c927abd3c4850ff4c8e05a99f8ae6d75f524fa88e7f2af5dc2b034e949cb00" \
+      campsverso.pnpm-lock.sha256="efdf38053421beaf4a8f68684d224cc0944b7813b1d18a25d14e69a9e2dfc38c"
 USER 1000:1000
 WORKDIR /home/dev
 # Fica ligado até o dev ir embora; o `docker run --init` cuida dos processos órfãos.

@@ -73,6 +73,10 @@ ROOT_FILES = (
     "pnpm-workspace.yaml",
 )
 
+# Os manifestos dos pacotes do workspace vão no contexto dentro desta pasta, com o caminho deles: um
+# pacote novo entra na imagem sem mudar o Dockerfile (ADR-0109).
+MANIFESTS = "manifestos"
+
 _HEX_LENGTH = {"sha256": 64, "sha512": 128}
 # Sem espaços, aspas, `$` nem crase: a URL vai crua para dentro do shell do Dockerfile.
 _URL = re.compile(r"https://[A-Za-z0-9._~/%@+-]+")
@@ -376,6 +380,10 @@ def image_tag(root: Path) -> str:
     return computer_image.image_tag(root)
 
 
+def _lock_digest(root: Path, name: str) -> str:
+    return computer_image.lock_digest(name, (root / name).read_bytes())
+
+
 def _comment(text: str) -> list[str]:
     lines = textwrap.wrap(" ".join(text.split()), 98, break_on_hyphens=False)
     return ["# " + line for line in lines]
@@ -429,7 +437,6 @@ def render(root: Path) -> str:
     sources = load(root)
     recipe, downloads = sources.recipe, sources.downloads
     tools = [name for name in recipe.install if name != "python"]
-    manifests = workspace_manifests(root)
     checks = [
         f"{command} | grep -qF -- '{expected.replace('{version}', downloads.tools[name].version)}';"
         for name, (command, expected) in VERSION_CHECKS.items()
@@ -444,8 +451,8 @@ def render(root: Path) -> str:
         "org.opencontainers.image.base.digest": downloads.base.digest,
         "campsverso.receita.sha256": _sha256(root / RECIPE),
         "campsverso.downloads.sha256": _sha256(root / DOWNLOADS),
-        "campsverso.uv-lock.sha256": _sha256(root / "uv.lock"),
-        "campsverso.pnpm-lock.sha256": _sha256(root / "pnpm-lock.yaml"),
+        "campsverso.uv-lock.sha256": _lock_digest(root, "uv.lock"),
+        "campsverso.pnpm-lock.sha256": _lock_digest(root, "pnpm-lock.yaml"),
     }
     base = f"{downloads.base.image}@{downloads.base.digest}"
     lines = [
@@ -469,7 +476,10 @@ def render(root: Path) -> str:
         f"#   {PNPM_CACHE_SEED}, e o pnpm os usa só de leitura, sem cópia:",
         "#   `pnpm install --frozen-lockfile --frozen-store`. O --frozen-store só vale na linha",
         "#   de comando; o resto vem do ambiente, no fim deste arquivo.",
-        f"# Para conferir num clone se as travas são as dos caches: `sha256sum -c {LOCKS}`.",
+        "# - um pacote novo do repositório (um cartucho): o `uv lock` fecha a trava com o índice",
+        "#   do cache, sem trocar a versão de nada.",
+        f"# O {LOCKS} guarda, de cada trava, o hash dos pacotes que vêm de fora",
+        "# (`computer_image.lock_digest`). Um pacote do repositório não pede outra imagem.",
         "#",
         "# A base é o Debian slim, com a glibc que as rodas manylinux pedem, fixado pelo digest",
         "# do índice (o mesmo FROM serve o arm64 do Mac e o amd64 do CI). O Python não vem da",
@@ -529,8 +539,17 @@ def render(root: Path) -> str:
         "# Os caches: só as travas e os manifestos do workspace, sem o código. O uv instala tudo",
         "# menos os pacotes do próprio workspace, que o `uv sync` do dev constrói sem rede.",
         "WORKDIR /tmp/projeto",
-        *_copy_lines([*ROOT_FILES, *manifests]),
+        *_copy_lines(ROOT_FILES),
+        f"COPY {MANIFESTS}/ ./",
         *_run(["uv sync --frozen --no-install-workspace &&", "rm -rf .venv"]),
+        "# O índice dos pacotes no cache: a resolução é forçada, e a trava tem de sair igual.",
+        *_run(
+            [
+                "cp uv.lock /tmp/uv.lock &&",
+                "uv lock --upgrade-package campsverso &&",
+                "cmp uv.lock /tmp/uv.lock",
+            ]
+        ),
         f"RUN pnpm fetch --store-dir {PNPM_SEED} --config.cache-dir={PNPM_CACHE_SEED}",
         "",
         "# ---- o computador",
@@ -556,11 +575,11 @@ def render(root: Path) -> str:
         ),
         "# O navegador abre com as bibliotecas da base.",
         *_run([f"{TOOLS_BIN}/chrome-headless-shell --version |", f"  grep -qF -- '{chromium}'"]),
-        "# As travas que encheram os caches, no formato do sha256sum.",
+        "# O que as travas que encheram os caches pedem de fora.",
         *_run(
             [
-                f"printf '%s  %s\\n' {_sha256(root / 'uv.lock')} uv.lock",
-                f"  {_sha256(root / 'pnpm-lock.yaml')} pnpm-lock.yaml > {LOCKS}",
+                f"printf '%s  %s\\n' {_lock_digest(root, 'uv.lock')} uv.lock",
+                f"  {_lock_digest(root, 'pnpm-lock.yaml')} pnpm-lock.yaml > {LOCKS}",
             ]
         ),
         "# O computador não tem internet: o uv e o pnpm já começam sem rede.",
@@ -591,7 +610,7 @@ def render(root: Path) -> str:
 
 
 def context_files(root: Path) -> list[str]:
-    """Os arquivos do contexto da construção, na ordem do tar."""
+    """Os arquivos do repositório que vão no contexto da construção."""
     return [*ROOT_FILES, *workspace_manifests(root), *bin_files(root)]
 
 
@@ -602,11 +621,13 @@ def write_context(root: Path, stream: IO[bytes]) -> None:
     if (root / DOCKERFILE).read_text() != text:
         raise ValueError("o Dockerfile gravado não é o que a receita gera: rode o gerador")
     entries: list[tuple[str, bytes, int]] = [(DOCKERFILE.as_posix(), text.encode(), 0o644)]
+    manifests = set(workspace_manifests(root))
     for name in context_files(root):
         path = root / name
         if path.is_symlink() or not path.is_file():
             raise ValueError(f"{name}: o contexto só leva arquivos comuns")
-        entries.append((name, path.read_bytes(), 0o755 if path.stat().st_mode & 0o111 else 0o644))
+        place = f"{MANIFESTS}/{name}" if name in manifests else name
+        entries.append((place, path.read_bytes(), 0o755 if path.stat().st_mode & 0o111 else 0o644))
     directories = sorted(
         {parent.as_posix() for name, _, _ in entries for parent in PurePosixPath(name).parents}
         - {"."}

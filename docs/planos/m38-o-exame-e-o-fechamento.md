@@ -126,7 +126,7 @@ Pelo telefone, o proprietário responde o que o dono de um produto responderia, 
 
 ## 7. A ordem
 
-**Parte 1: as lacunas** (nós)
+**Parte 1: as lacunas** (nós): feita em 20/dez; o que o ensaio do encaixe achou está no adendo da ADR-0109
 1. O mapa e a arte pelo cartucho.
 2. Os campos do pedido.
 3. A homologação no mundo do projeto, com o roteiro de Python do gabarito.

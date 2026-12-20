@@ -269,6 +269,27 @@ def test_a_segunda_classe_passa_so_com_a_alcada_do_plano(patch: str, clearance: 
     assert second_class(patch) != []
 
 
+PACKAGE = "cartridges/horta/sim/pyproject.toml"
+
+
+def test_a_trava_acompanha_o_pacote_novo_e_nao_troca_uma_versao() -> None:
+    """O ensaio do encaixe (ADR-0109): o cartucho que o plano declara traz a trava refeita, e ela
+    só ganha linhas; uma versão fixada tem a janela própria (ADR-0094)."""
+    package = _patch(PACKAGE, NEW)
+    assert review(package + _patch("uv.lock"), [], [PACKAGE]) == []
+    alone = review(_patch("uv.lock"), [], [PACKAGE])
+    assert alone == ["uv.lock: só com alçada, e o plano não a deu a este pedido"]
+    root = review(package + _patch("pyproject.toml"), [], [PACKAGE])
+    assert root == ["pyproject.toml: só com alçada, e o plano não a deu a este pedido"]
+    for lock, line in [
+        ("uv.lock", 'version = "1.0"'),
+        ("uv.lock", '    { url = "https://exemplo.invalid/a.whl", hash = "sha256:0" },'),
+        ("pnpm-lock.yaml", "    resolution: {integrity: sha512-0}"),
+    ]:
+        changed = review(_patch(lock) + f"-{line}\n", [], ["uv.lock", "pnpm-lock.yaml"])
+        assert changed == [f"{lock}: troca ou tira um pacote fixado, e isso tem a janela própria"]
+
+
 @pytest.mark.parametrize(
     "patch",
     [

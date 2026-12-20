@@ -154,7 +154,8 @@ def ask_plan(
             f"com o aceite, o tamanho, a função de quem pega e as dependências, e entregue o "
             f"arquivo {folder}/plano.yaml, no schema contracts/data/plano.v1.schema.json, sem "
             f"mudar código. Um pedido que precise de um contrato novo, um mundo novo, uma "
-            f"dependência ou da receita do computador declara os caminhos em `clearance`. O "
+            f"dependência ou da receita do computador declara os caminhos em `clearance`; um "
+            f"pacote ou um cartucho novo, o `pyproject.toml` dele e o da raiz. O "
             f"requisito está em {folder}/requisito.md, no ramo do projeto.{extra}"
         ),
         "acceptance": (

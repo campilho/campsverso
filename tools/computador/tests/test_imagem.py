@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 import yaml
 
+from campsverso_adapters.computer_image import lock_digest
 from tools.computador import imagem
 from tools.robos.receita import RECIPE, Recipe
 
@@ -179,21 +180,52 @@ def test_the_browser_is_the_one_playwright_looks_for(
     assert f"o downloads.yaml é do Playwright {wanted}" in capsys.readouterr().err
 
 
-def test_check_fails_when_a_lock_changes(clone: Path, capsys: pytest.CaptureFixture[str]) -> None:
+OUTSIDE = """
+[[package]]
+name = "pacote-de-fora"
+version = "1.0"
+source = { registry = "https://pypi.org/simple" }
+"""
+OURS = """
+[[package]]
+name = "campsverso-cartucho-novo"
+version = "0.1.0.dev0"
+source = { editable = "cartridges/novo/sim" }
+"""
+
+
+def _lock(clone: Path, package: str) -> None:
     with (clone / "uv.lock").open("a") as stream:
-        stream.write("\n")
+        stream.write(package)
+
+
+def test_a_package_of_ours_asks_for_no_other_image(clone: Path) -> None:
+    """O ensaio do encaixe (ADR-0109): com o hash da trava inteira, a homologação de um projeto que
+    traz um cartucho esperava uma imagem que só existiria depois da promoção."""
+    tag, dockerfile = imagem.image_tag(clone), imagem.render(clone)
+    _lock(clone, OURS)
+    with (clone / "pnpm-lock.yaml").open() as stream:
+        pnpm = stream.read()
+    importer = "\nimporters:\n\n  apps/nova:\n    dependencies: {}\n"
+    (clone / "pnpm-lock.yaml").write_text(pnpm.replace("\nimporters:\n", importer, 1))
+    assert (imagem.image_tag(clone), imagem.render(clone)) == (tag, dockerfile)
+
+
+def test_check_fails_when_a_lock_changes(clone: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _lock(clone, OUTSIDE)
     assert imagem.main(["--check"], root=clone) == 1
     assert "não é o que a receita gera" in capsys.readouterr().out
     assert imagem.main([], root=clone) == 0
     assert imagem.main(["--check"], root=clone) == 0
 
 
-def test_new_workspace_member_enters_the_dockerfile(clone: Path) -> None:
+def test_new_workspace_member_enters_the_image_and_not_the_dockerfile(clone: Path) -> None:
     member = clone / "libs" / "nova" / "pyproject.toml"
     member.parent.mkdir()
     member.write_text('[project]\nname = "campsverso-nova"\n')
-    assert "COPY libs/nova/pyproject.toml libs/nova/pyproject.toml" in imagem.render(clone)
-    assert "COPY libs/nova" not in imagem.render(ROOT)
+    assert imagem.render(clone) == imagem.render(ROOT)
+    with tarfile.open(fileobj=io.BytesIO(_context(clone))) as tar:
+        assert "manifestos/libs/nova/pyproject.toml" in tar.getnames()
 
 
 def _context(root: Path) -> bytes:
@@ -211,7 +243,9 @@ def test_context_has_only_what_the_dockerfile_copies(clone: Path) -> None:
         dockerfile = tar.extractfile(imagem.DOCKERFILE.as_posix())
         assert dockerfile is not None
         assert dockerfile.read().decode() == imagem.render(clone)
-    assert files == {imagem.DOCKERFILE.as_posix(), *imagem.context_files(clone)}
+    manifests = {f"manifestos/{name}" for name in imagem.workspace_manifests(clone)}
+    plain = {*imagem.ROOT_FILES, *imagem.bin_files(clone)}
+    assert files == {imagem.DOCKERFILE.as_posix(), *plain, *manifests}
     assert ".env" not in files
     assert not any(name.startswith("data/") for name in files)
     assert all(m.mtime == 0 and m.uid == 0 and m.gid == 0 and not m.uname for m in members)
@@ -220,9 +254,7 @@ def test_context_has_only_what_the_dockerfile_copies(clone: Path) -> None:
         for line in imagem.render(clone).splitlines()
         if line.startswith("COPY ") and "--from" not in line
     }
-    assert copied == {*imagem.context_files(clone)} - set(imagem.bin_files(clone)) | {
-        f"{imagem.BIN.as_posix()}/"
-    }
+    assert copied == {*imagem.ROOT_FILES, "manifestos/", f"{imagem.BIN.as_posix()}/"}
 
 
 def test_context_refuses_a_stale_dockerfile(
@@ -247,8 +279,7 @@ def test_tag_is_the_hash_of_the_recipe_the_downloads_and_the_locks(
     before = capsys.readouterr().out.strip()
     assert before.startswith("campsverso-computador:")
     assert len(before.split(":")[1]) == 12
-    with (clone / "uv.lock").open("a") as lock:
-        lock.write("\n")
+    _lock(clone, OUTSIDE)
     assert imagem.main(["--etiqueta"], root=clone) == 0
     after = capsys.readouterr().out.strip()
     assert after != before
@@ -260,10 +291,14 @@ def test_labels_carry_the_hashes_of_the_sources() -> None:
     for label, source in [
         ("campsverso.receita.sha256", RECIPE),
         ("campsverso.downloads.sha256", imagem.DOWNLOADS),
-        ("campsverso.uv-lock.sha256", Path("uv.lock")),
-        ("campsverso.pnpm-lock.sha256", Path("pnpm-lock.yaml")),
     ]:
         digest = hashlib.sha256((ROOT / source).read_bytes()).hexdigest()
+        assert f'{label}="{digest}"' in dockerfile
+    for label, name in [
+        ("campsverso.uv-lock.sha256", "uv.lock"),
+        ("campsverso.pnpm-lock.sha256", "pnpm-lock.yaml"),
+    ]:
+        digest = lock_digest(name, (ROOT / name).read_bytes())
         assert f'{label}="{digest}"' in dockerfile
 
 

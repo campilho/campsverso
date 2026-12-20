@@ -101,7 +101,8 @@ up: tools secrets ## sobe o NATS em segundo plano (log em data/nats/nats-server.
 	  echo "NATS já está no ar (pid $$(cat $(NATS_PID)))"; \
 	else \
 	  set -a; . ./.env; set +a; \
-	  nohup $(NATS_BIN) -c config/nats/nats.conf -sd data/nats/jetstream \
+	  $(PY) python -m campsverso_adapters.nats_cast config/nats/nats.conf config/worlds > data/nats/nats.conf || exit 1; \
+	  nohup $(NATS_BIN) -c data/nats/nats.conf -sd data/nats/jetstream \
 	    -P $(NATS_PID) -l $(NATS_LOG) >/dev/null 2>&1 & \
 	  for _ in $$(seq 50); do grep -q "Server is ready" $(NATS_LOG) 2>/dev/null && break; sleep 0.1; done; \
 	  grep -q "Server is ready" $(NATS_LOG) || { echo "o NATS não subiu; veja $(NATS_LOG)"; exit 1; }; \
