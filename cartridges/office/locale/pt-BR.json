@@ -24,6 +24,11 @@
     "puff": "pufe",
     "light_switch": "interruptor",
     "hand": "mão levantada",
+    "project": "projeto",
+    "plan_item": "item do plano",
+    "meeting": "reunião",
+    "speech": "fala da reunião",
+    "question": "pergunta da abertura",
     "fos_machine": "FOS 9000",
     "fos_tapes": "fitas do acervo",
     "fos_printer": "impressora do FOS 9000",
@@ -66,7 +71,19 @@
     "release_ticket": "Soltando o pedido",
     "pause_ticket": "Pausando o pedido",
     "answer_hand": "Respondendo a mão",
-    "phone_hand": "Ligando para o celular"
+    "phone_hand": "Ligando para o celular",
+    "request_project": "Pedindo um projeto",
+    "answer_question": "Respondendo à abertura",
+    "write_spec": "Escrevendo a especificação",
+    "retry_spec": "Pedindo a especificação de novo",
+    "set_limits": "Pondo os limites",
+    "approve_plan": "Aprovando o plano",
+    "adjust_project": "Pedindo ajustes",
+    "archive_project": "Arquivando o projeto",
+    "join_meeting": "Sentando à mesa de reunião",
+    "say_meeting": "Falando na reunião",
+    "pass_meeting": "Passando a vez",
+    "close_meeting": "Encerrando a reunião"
   },
   "choices": {
     "hands": {

@@ -965,6 +965,1136 @@ body.retro aside.office h2 {
   color: var(--begeEsc);
 }
 
+/* A janela larga do projeto (o M37, ADR-0108): os passos, as colunas, os cartões e as perguntas. */
+.retro-window.retro-project.wide {
+  width: min(1120px, calc(100vw - 16px));
+}
+
+.retro-project h3 {
+  margin: 0 0 8px;
+  font: 700 16px var(--pixel);
+}
+
+.retro-project h4 {
+  margin: 10px 0 4px;
+  font: 700 13px var(--texto);
+}
+
+.retro-project p {
+  margin: 0 0 8px;
+}
+
+.project-steps {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  color: var(--begeEsc);
+  font-weight: 600;
+}
+
+.project-steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+
+.project-steps li:not(:last-child)::after {
+  content: "";
+  flex: 1 1 auto;
+  min-width: 8px;
+  height: 2px;
+  background: var(--begeSomb);
+}
+
+.project-steps li:last-child {
+  flex: 0 0 auto;
+}
+
+.project-steps b {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  box-sizing: border-box;
+  border: 2px solid var(--contorno);
+  border-radius: 50%;
+  background: var(--branco);
+  color: var(--contorno);
+  font: 700 13px/22px var(--texto);
+  text-align: center;
+}
+
+.project-steps .now {
+  color: var(--escuro);
+}
+
+.project-steps .now b {
+  background: var(--amarelo);
+}
+
+.project-steps .done b {
+  background: var(--verdeCl);
+}
+
+.project-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.project-columns.three {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr) minmax(0, 5fr);
+}
+
+.project-main,
+.project-side,
+.project-room {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.project-card {
+  padding: 12px 14px;
+  border: 2px solid var(--contorno);
+  border-radius: 8px;
+  background: var(--branco);
+  overflow-wrap: anywhere;
+}
+
+.project-card > :last-child {
+  margin-bottom: 0;
+}
+
+.project-card.good {
+  box-shadow: inset 5px 0 0 var(--verdeCl);
+}
+
+.project-card.warn,
+.project-card.needs {
+  background: var(--amareloCl);
+}
+
+.project-card ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.project-request {
+  white-space: pre-wrap;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.project-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.project-models {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.project-model {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 2px solid var(--contorno);
+  border-radius: 8px;
+  background: var(--branco);
+  color: var(--escuro);
+  font: 13px var(--texto);
+  text-align: left;
+  cursor: pointer;
+}
+
+.project-model b {
+  font: 700 15px var(--pixel);
+}
+
+.project-model small {
+  color: var(--begeEsc);
+}
+
+.project-model.on,
+.project-person.on,
+.project-option.on {
+  background: var(--amareloCl);
+}
+
+.project-person {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 2px solid var(--contorno);
+  border-radius: 8px;
+  background: var(--branco);
+  cursor: pointer;
+}
+
+.project-person-line {
+  font-size: 13px;
+  color: var(--begeEsc);
+}
+
+.project-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.project-next {
+  margin: 0 0 10px;
+  padding-left: 20px;
+}
+
+.project-next li {
+  margin-bottom: 6px;
+}
+
+.project-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 14px;
+  margin-bottom: 10px;
+}
+
+.project-facts span {
+  color: var(--begeEsc);
+}
+
+.project-card .project-present,
+.project-card .project-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project-present li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+
+.project-present li.speaking {
+  background: var(--amareloCl);
+}
+
+.project-present span:last-child {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--begeEsc);
+}
+
+.project-speech {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--azul);
+  background: var(--cremeCl);
+  font-size: 13px;
+}
+
+.project-speech small {
+  display: block;
+  margin-top: 4px;
+  color: var(--begeEsc);
+}
+
+.project-question {
+  background: var(--cremeCl);
+}
+
+.project-question.first {
+  background: var(--amareloCl);
+}
+
+.project-question textarea {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border: 2px solid var(--contorno);
+  border-radius: 6px;
+  background: var(--branco);
+  font: 14px var(--texto);
+  resize: vertical;
+}
+
+.project-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+  padding: 8px 10px;
+  border: 2px solid var(--contorno);
+  border-radius: 6px;
+  background: var(--branco);
+  cursor: pointer;
+}
+
+.project-question .project-option.on {
+  background: var(--amarelo);
+}
+
+.project-option em {
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--escuro);
+  color: var(--cremeCl);
+  font: 600 11px var(--texto);
+}
+
+.project-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.project-items li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 2fr) minmax(0, 3fr);
+  gap: 8px;
+  padding: 5px 0;
+  font-size: 13px;
+}
+
+.project-items li + li {
+  border-top: 1px solid var(--bege);
+}
+
+.project-items i {
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border: 2px solid var(--begeSomb);
+  border-radius: 50%;
+  font: 700 11px/14px var(--texto);
+  text-align: center;
+}
+
+.project-items .respondida i,
+.project-items .no-pedido i {
+  border-color: var(--contorno);
+  background: var(--verdeCl);
+}
+
+.project-items .espera i {
+  border-color: var(--contorno);
+  background: var(--amarelo);
+}
+
+.project-items span {
+  color: var(--begeEsc);
+}
+
+.project-why {
+  color: var(--begeEsc);
+  font-size: 13px;
+}
+
+.project-why b {
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--escuro);
+  color: var(--cremeCl);
+  font-size: 11px;
+}
+
+.project-spec details {
+  padding: 5px 0;
+  border-top: 1px solid var(--bege);
+}
+
+.project-spec summary b {
+  font-family: var(--mono);
+  color: var(--madMEsc);
+}
+
+.project-numbers {
+  display: flex;
+  gap: 24px;
+}
+
+.project-numbers div,
+.project-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.project-numbers small,
+.project-stat small {
+  color: var(--madMEsc);
+  font: 700 12px var(--texto);
+}
+
+.project-numbers b,
+.project-stat > b {
+  font: 700 22px var(--texto);
+}
+
+.project-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.project-stat p {
+  margin: 0;
+  color: var(--begeEsc);
+  font-size: 13px;
+}
+
+.project-plan {
+  max-height: 56vh;
+  margin: 0;
+  padding: 8px 12px;
+  overflow-y: auto;
+  border: 2px solid var(--contorno);
+  border-radius: 8px;
+  background: var(--branco);
+  list-style: none;
+}
+
+.project-phase {
+  padding: 8px 0 4px;
+  font: 700 13px var(--texto);
+  color: var(--madMEsc);
+}
+
+.project-task {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto auto minmax(0, 120px);
+  align-items: start;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--bege);
+}
+
+.project-task summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.project-task-no,
+.project-task-refs {
+  font: 12px var(--mono);
+  color: var(--begeEsc);
+}
+
+.project-decide,
+.retro-project .project-columns ~ .retro-project-req {
+  margin-top: 12px;
+}
+
+.project-decide textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 80px;
+  padding: 8px;
+  border: 2px solid var(--contorno);
+  border-radius: 4px;
+  background: var(--branco);
+  font: 14px var(--texto);
+}
+
+.project-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+  border-bottom: 2px solid var(--contorno);
+}
+
+.project-tab {
+  padding: 7px 12px;
+  border: 2px solid var(--contorno);
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--bege);
+  color: var(--escuro);
+  font: 700 14px var(--pixel);
+  cursor: pointer;
+}
+
+.project-tab[aria-selected="true"] {
+  background: var(--branco);
+}
+
+.project-tabs .retro-project-state {
+  margin: 0 0 6px auto;
+}
+
+.project-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--escuro);
+  font: 600 13px var(--texto);
+  text-align: left;
+  cursor: pointer;
+}
+
+.project-line > span:nth-last-child(2):not(.retro-face-small),
+.project-line > span:last-child:not(.task-mark) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.project-line:hover {
+  background: var(--cremeCl);
+}
+
+.project-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.project-table th {
+  padding: 4px;
+  border-bottom: 2px solid var(--contorno);
+  font-size: 12px;
+}
+
+.project-table th:first-child {
+  text-align: left;
+}
+
+.project-table td:not(:first-child) {
+  text-align: center;
+}
+
+.project-minutes {
+  margin-bottom: 10px;
+}
+
+.project-minutes summary {
+  cursor: pointer;
+}
+
+/* As peças das tarefas: a marca, a função, o tamanho, os segmentos, o gasto e as travas. */
+.task-mark {
+  flex: none;
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border: 2px solid var(--contorno);
+  border-radius: 50%;
+  background: var(--branco);
+  color: var(--contorno);
+  font: 700 10px/14px var(--texto);
+  text-align: center;
+}
+
+.task-mark.feita {
+  background: var(--escuro);
+  color: var(--branco);
+}
+
+.task-mark.fazendo,
+.task-mark.conferindo,
+.task-mark.dono {
+  background: var(--amarelo);
+}
+
+.task-mark.fazendo {
+  font-size: 7px;
+}
+
+.task-mark.travada {
+  background: var(--vermCl);
+}
+
+.task-mark.pausada {
+  background: var(--bege);
+  font-size: 6px;
+}
+
+.task-mark.livre {
+  border-style: dashed;
+}
+
+.task-mark.espera,
+.task-mark.arquivada {
+  border: 2px dashed var(--begeSomb);
+}
+
+.task-fn + .task-size {
+  margin-left: 4px;
+}
+
+.task-fn,
+.task-size {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 2px solid var(--contorno);
+  border-radius: 4px;
+  background: var(--bege);
+  color: var(--contorno);
+  font: 600 11px var(--texto);
+}
+
+.task-fn.planejar {
+  background: #b48cf0;
+}
+
+.task-fn.programar {
+  background: #9db6dd;
+}
+
+.task-fn.tela {
+  background: var(--verdeCl);
+}
+
+.task-fn.testar {
+  background: var(--amarelo);
+}
+
+.task-size.P {
+  background: var(--verdeCl);
+}
+
+.task-size.M {
+  background: var(--amarelo);
+}
+
+.task-size.G {
+  background: var(--vermCl);
+}
+
+.task-segments {
+  display: flex;
+  gap: 2px;
+}
+
+.task-segments i {
+  flex: 1 1 0;
+  min-width: 3px;
+  height: 7px;
+  box-sizing: border-box;
+  border: 1px solid var(--contorno);
+  border-radius: 2px;
+  background: var(--branco);
+}
+
+.task-segments .feita {
+  background: var(--escuro);
+}
+
+.task-segments .fazendo,
+.task-segments .conferindo,
+.task-segments .dono {
+  background: var(--amarelo);
+}
+
+.task-segments .travada {
+  background: var(--vermCl);
+}
+
+.task-segments .pausada {
+  background: var(--begeSomb);
+}
+
+.task-spend {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border: 2px solid var(--contorno);
+  border-radius: 4px;
+  background: var(--branco);
+}
+
+.task-spend i {
+  display: block;
+  height: 100%;
+  background: var(--telaTexto);
+}
+
+.task-spend i.hot {
+  background: var(--vermCl);
+}
+
+.task-stop-sign {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  border: 2px solid var(--contorno);
+  border-radius: 4px;
+  background: var(--bege);
+  color: var(--contorno);
+  font: 700 13px/18px var(--texto);
+  text-align: center;
+}
+
+.task-stop-sign.passou {
+  background: var(--verdeCl);
+}
+
+.task-stop-sign.barrou {
+  background: var(--vermCl);
+}
+
+.task-stop-sign.adiante {
+  border: 2px dashed var(--begeSomb);
+  background: transparent;
+}
+
+.task-stops {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+  font-size: 12px;
+}
+
+.task-stops li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.task-stops li > span:last-child {
+  color: var(--begeEsc);
+}
+
+.task-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.task-head > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.task-head b {
+  margin-right: 8px;
+  font-size: 17px;
+}
+
+.task-head p {
+  margin: 4px 0 0;
+}
+
+.task-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.task-happened {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task-happened li {
+  display: flex;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.task-happened time {
+  flex: none;
+  font: 13px var(--mono);
+  color: var(--begeEsc);
+}
+
+.retro-face-small.big {
+  width: 34px;
+  height: 34px;
+}
+
+@media (max-width: 899px) {
+  .project-columns,
+  .project-columns.three,
+  .project-pair,
+  .project-models,
+  .project-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Na reunião, a pergunta vem antes de quem está na sala. */
+  .project-columns.three .project-main {
+    order: -1;
+  }
+
+  .project-steps li:not(.now) span,
+  .project-tabs .retro-project-state {
+    display: none;
+  }
+
+  .project-tab {
+    padding: 7px 9px;
+    font-size: 13px;
+  }
+
+  .project-person {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+
+  .project-person-line {
+    grid-column: 1 / -1;
+  }
+
+  .project-plan {
+    max-height: none;
+  }
+
+  .project-task {
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+  }
+
+  .project-task .task-size,
+  .project-task-refs {
+    grid-column: 2 / -1;
+    justify-self: start;
+  }
+
+  .project-table th {
+    font-size: 0;
+  }
+
+  .project-table td {
+    padding: 2px 1px;
+  }
+}
+
+/* O mural no painel da direita: a chave, as três abas e o papel (o M37, ADR-0108). */
+.mural-key {
+  display: flex;
+  gap: 3px;
+  padding: 2px;
+  border: 2px solid var(--contorno);
+  border-radius: 7px;
+}
+
+.mural-key[hidden],
+.mural-tabs[hidden],
+.mural-paper[hidden],
+.retro-top-project[hidden],
+.retro-board .retro-tabs[hidden],
+.retro-board .retro-cork[hidden],
+.retro-board-head h2[hidden],
+.retro-board-summary[hidden] {
+  display: none;
+}
+
+.mural-side {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--escuro);
+  font: 700 14px var(--pixel);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.mural-side[aria-selected="true"] {
+  background: var(--escuro);
+  color: var(--cremeCl);
+}
+
+.mural-side .retro-tab-count {
+  background: var(--bege);
+}
+
+/* Do lado do projeto, quem escreve as tarefas é o plano: o "Escrever pedido" fica nos soltos. */
+.retro-board.mural-projeto .retro-write {
+  display: none;
+}
+
+.mural-tabs .retro-tab[aria-selected="true"] {
+  background: var(--cremeCl);
+}
+
+.mural-projeto .mural-tabs + .mural-paper[hidden] + .retro-tabs {
+  margin-top: -3px;
+  padding: 8px 8px 0;
+  border: 3px solid var(--madMEsc);
+  border-bottom: 0;
+  background: var(--madCl);
+}
+
+.mural-projeto .mural-paper[hidden] + .retro-tabs .retro-tab {
+  height: 32px;
+  padding: 0 7px;
+  font-size: 13px;
+}
+
+.mural-paper {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 10px;
+  overflow-y: auto;
+  border: 3px solid var(--madMEsc);
+  border-radius: 0 0 4px 4px;
+  background: var(--cremeCl);
+  color: var(--escuro);
+  font: 13px var(--texto);
+}
+
+.mural-summary,
+.mural-person {
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 2px solid var(--contorno);
+  border-radius: 8px;
+  background: var(--branco);
+}
+
+.mural-summary header {
+  padding: 0;
+  border: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 15px;
+}
+
+.mural-summary p,
+.mural-person p {
+  margin: 6px 0;
+}
+
+.mural-money,
+.mural-last {
+  color: var(--begeEsc);
+}
+
+.mural-phase h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 2px;
+  color: var(--madMEsc);
+  font: 700 12px var(--texto);
+}
+
+.mural-phase h3::after {
+  content: "";
+  order: 1;
+  flex: 1 1 auto;
+  height: 2px;
+  background: var(--begeSomb);
+}
+
+.mural-phase h3 small {
+  order: 2;
+  font: 12px var(--mono);
+}
+
+.mural-phase ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mural-task {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 3px 6px;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--escuro);
+  font: 600 13px var(--texto);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mural-task:hover {
+  border-color: var(--begeSomb);
+}
+
+.mural-task.fazendo,
+.mural-task.conferindo,
+.mural-task.dono {
+  border-color: var(--contorno);
+  background: var(--amareloCl);
+}
+
+.mural-task.travada,
+.mural-person.stuck {
+  background: #f9d7d3;
+}
+
+.mural-task.travada {
+  border-color: var(--contorno);
+}
+
+.mural-task.feita .mural-title,
+.mural-task.espera .mural-title {
+  color: var(--begeEsc);
+}
+
+.mural-no {
+  font: 12px var(--mono);
+  color: var(--begeEsc);
+}
+
+.mural-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.mural-task small {
+  flex: none;
+  color: var(--begeEsc);
+}
+
+.mural-person header {
+  padding: 0;
+  border: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.mural-person header > div {
+  flex: 1 1 auto;
+}
+
+.mural-person footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--bege);
+  color: var(--begeEsc);
+  font-size: 12px;
+}
+
+.mural-time {
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--pagina);
+  color: var(--telaTexto);
+  font: 700 13px var(--mono);
+}
+
+.mural-stuck {
+  padding: 2px 7px;
+  border: 2px solid var(--contorno);
+  border-radius: 4px;
+  background: var(--vermCl);
+  font-weight: 700;
+}
+
+/* O chip do projeto, na barra de cima. */
+.retro-top-project {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 340px;
+  min-width: 0;
+  height: 36px;
+  margin-left: 6px;
+  padding: 0 10px;
+  border: 2px solid var(--contorno);
+  border-radius: 6px;
+  background: var(--cremeCl);
+  color: var(--escuro);
+  font: 13px var(--texto);
+  cursor: pointer;
+}
+
+.retro-top-project > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1px 8px;
+  min-width: 0;
+}
+
+.retro-top-project b {
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 14px var(--pixel);
+}
+
+.retro-top-project .count {
+  font-weight: 700;
+}
+
+.retro-top-project .money {
+  font: 12px var(--mono);
+  color: var(--begeEsc);
+}
+
+.retro-top-project .task-segments {
+  flex: 1 1 100%;
+}
+
+.retro-top-project .task-segments i {
+  height: 5px;
+}
+
+.retro-top-project.waiting {
+  background: var(--amarelo);
+}
+
+.retro-project-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  background: url("/tela/icone_projeto.png") 0 0 / 32px 32px no-repeat;
+  image-rendering: pixelated;
+}
+
+@media (max-width: 759px) {
+  .retro-top-project {
+    display: none;
+  }
+}
+
 /* ------------------------------------------------------------------ os comandos (o "?") */
 
 /* A janela "Comandos" (briefing-tela-4.md, §3), sobre a tela escurecida, em duas colunas. */
@@ -1768,6 +2898,30 @@ body.retro .retro-board-write .retro-write:disabled .retro-pin {
 .retro-tab[aria-selected="true"] {
   background: var(--madCl);
   color: var(--contorno);
+}
+
+/* Com o painel estreito, o contador vai para baixo do nome, como no celular: o nome fica inteiro. */
+.retro-tabs:not(.mural-tabs) {
+  container: abas / inline-size;
+}
+
+@container abas (max-width: 430px) {
+  .retro-board .retro-tab {
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+    height: 44px;
+    padding: 0 2px;
+    font-size: 13px;
+  }
+
+  .retro-board .retro-tab .retro-tab-count {
+    min-width: 18px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 11px;
+    line-height: 16px;
+  }
 }
 
 /* Com um pedido travado na aba "Fazendo" (o M32), o contador fica vermelho. */

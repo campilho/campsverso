@@ -536,7 +536,15 @@ test("as janelas no padrão da tela: o menu colado ao clique, os comandos e os c
   }
   // O menu do sofá (briefing-tela-4.md, §2): colado ao clique, com o rabicho, um ícone por ação, o
   // foco na primeira linha pronta e o contorno da coisa clicada; ↓ anda, e o Esc fecha.
-  const sofa = await tile(page, 16, 4); // o sofá de dois lugares da sala de TV (ADR-0097)
+  // A câmera segue o gerente ao abrir: o clique espera a sala parar debaixo do mouse.
+  let sofa = { x: 0, y: 0 }; // o sofá de dois lugares da sala de TV (ADR-0097)
+  await expect
+    .poll(async () => {
+      const before = sofa;
+      sofa = await tile(page, 16, 4);
+      return Math.abs(before.x - sofa.x) + Math.abs(before.y - sofa.y);
+    })
+    .toBeLessThan(1);
   await page.mouse.click(sofa.x, sofa.y, { button: "right" });
   const menu = page.getByRole("menu", { name: "Sofá" });
   await expect(menu).toBeVisible();

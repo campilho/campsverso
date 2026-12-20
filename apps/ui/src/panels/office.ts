@@ -129,6 +129,12 @@ export interface TicketView {
   readonly project: string | undefined;
   readonly function: string | undefined;
   readonly depends: readonly number[];
+  /** Do plano (o M37, ADR-0108): a fase e as histórias da especificação que o pedido atende. */
+  readonly phase?: string | undefined;
+  readonly stories?: readonly string[];
+  /** Quantas vezes a entrega já voltou sozinha, e a reunião de rota dela. */
+  readonly returns?: number;
+  readonly route?: string | undefined;
   /** As travas da integração de um pedido de projeto com o PR aberto (o M35). */
   readonly gates?: GatesView | undefined;
 }
@@ -311,6 +317,10 @@ export function ticketsOf(state: ObserverState): TicketView[] {
       project: typeof a.projeto === "string" && a.projeto !== "" ? a.projeto : undefined,
       function: typeof a.funcao === "string" && a.funcao !== "" ? a.funcao : undefined,
       depends: typeof a.depende === "string" ? a.depende.split(/\s+/).filter((n) => n !== "").map(Number) : [],
+      phase: text(a.fase) || undefined,
+      stories: typeof a.historias === "string" ? a.historias.split(/\s+/).filter((h) => h !== "") : [],
+      returns: typeof a.voltas === "number" ? a.voltas : 0,
+      route: text(a.rota) || undefined,
       gates: gatesOf(a),
     });
   }

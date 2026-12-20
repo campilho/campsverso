@@ -2,7 +2,7 @@
 import type { ObserverState } from "@campsverso/contracts";
 import { describe, expect, it } from "vitest";
 
-import { budgetText, projectOf, projectProblem, queueLine, wordsOf, type NewProject } from "./retro/project.ts";
+import { budgetText, limitsProblem, projectOf, projectProblem, queueLine, slugOf, uncovered, wordsOf, type NewProject } from "./retro/project.ts";
 
 type Entities = ObserverState["entities"];
 
@@ -123,10 +123,30 @@ describe("a janela do projeto", () => {
   });
 
   it("confere o formulário como o kernel", () => {
-    const ok: NewProject = { slug: "ficha-na-tela", title: "A tela", requirement: "Assim.", budget_usd: 25, off_hours: false };
+    const ok: NewProject = { slug: "ficha-na-tela", title: "A tela", request: "Assim.", model: "funcionalidade", people: ["tiago"] };
     expect(projectProblem(ok)).toBeUndefined();
     expect(projectProblem({ ...ok, slug: "Com Espaço" })).toMatch(/minúsculas/);
-    expect(projectProblem({ ...ok, requirement: " " })).toBe("Falta o requisito.");
-    expect(projectProblem({ ...ok, budget_usd: 0 })).toMatch(/teto/);
+    expect(projectProblem({ ...ok, request: " " })).toBe("Falta dizer o que você espera.");
+    expect(projectProblem({ ...ok, people: [] })).toMatch(/ao menos um dev/);
+    expect(limitsProblem({ budget_usd: 25, off_hours: false })).toBeUndefined();
+    expect(limitsProblem({ budget_usd: 0, off_hours: false })).toMatch(/teto/);
+    expect(limitsProblem({ budget_usd: Number.NaN, off_hours: false })).toMatch(/teto/);
+  });
+
+  it("tira o nome do ramo do título", () => {
+    expect(slugOf("A tela da ficha, já!")).toBe("a-tela-da-ficha-ja");
+    expect(slugOf("  Órgãos & ações  ")).toBe("orgaos-acoes");
+    expect(slugOf("x".repeat(60))).toHaveLength(40);
+    expect(slugOf("!!!")).toBe("");
+  });
+
+  it("acha a história que nenhuma tarefa atende", () => {
+    const told = structuredClone(PROJECT) as Record<string, { attributes: Record<string, unknown> }>;
+    const stories = [{ id: "h1", title: "Ver", criteria: ["abre"] }, { id: "h2", title: "Voltar", criteria: ["volta"] }];
+    Object.assign(told["projeto-ficha-na-tela"]?.attributes ?? {}, { especificacao: JSON.stringify({ objective: "Ver a ficha.", stories }) });
+    Object.assign(told["plano-001-01"]?.attributes ?? {}, { historias: "h1", fase: "A base" });
+    const project = projectOf(state(told as unknown as Entities));
+    expect(project?.items[0]).toMatchObject({ phase: "A base", stories: ["h1"] });
+    expect(project === undefined ? [] : uncovered(project)).toEqual(["h2"]);
   });
 });

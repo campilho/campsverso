@@ -9,7 +9,8 @@
  * - `escritorio` e `pessoas`: o demo do escritório, o segundo com o login e as pessoas de teste.
  * - `mao`: a mão levantada, num demo só dela, que começa de manhã. O mundo corre a 72×, e no fim da
  *   fila dos testes do escritório uma máquina lenta chegava às 18:00 do mundo, sem os devs.
- * O `escritorio` e o `mao` nascem com o relógio parado, às 08:59, e o teste o solta ao abrir a tela
+ * - `projeto`: a abertura de um projeto, num demo só dela (o M37, ADR-0108), que também começa de manhã.
+ * O `escritorio`, o `mao` e o `projeto` nascem com o relógio parado, às 08:59, e o teste o solta ao abrir a tela
  * (`startClock`): senão o dia corria enquanto o teste esperava a vez, e a entrega caía no almoço.
  * Com `CAMPSVERSO_E2E_SO=escritorio`, sobem só os servidores do escritório (`escritorio` e `mao`): a
  * homologação do M35 roda assim, num contêiner.
@@ -23,6 +24,7 @@ const ARENA = PORT - 2;
 const OFFICE = PORT - 3; // o escritório (ADR-0078)
 const HAND = PORT - 6; // o escritório só da mão levantada
 const GABARITO = PORT - 5; // o gabarito de um projeto, que a homologação traz (ADR-0106)
+const PROJECT = PORT - 7; // o escritório só da abertura de um projeto (ADR-0108)
 const PEOPLE = PORT - 4; // o escritório com o login e as pessoas de teste (o M33, ADR-0104)
 const WORLD = process.env.MUNDO ?? "farm-camps-01"; // MUNDO=farm-boavista-01 abre a fazenda 2 (ADR-0062)
 const only = process.env.CAMPSVERSO_E2E_SO; // um grupo só, com os servidores dele
@@ -63,6 +65,7 @@ const projects = [
   },
   { name: "escritorio", spec: /escritorio\.spec\.ts/, port: OFFICE, command: sandbox("office-campsverso-demo", OFFICE, true) },
   { name: "mao", group: "escritorio", spec: /mao\.spec\.ts/, port: HAND, command: sandbox("office-campsverso-demo", HAND, true) },
+  { name: "projeto", spec: /projeto\.spec\.ts/, port: PROJECT, command: sandbox("office-campsverso-demo", PROJECT, true) },
   { name: "pessoas", spec: /pessoas\.spec\.ts/, port: PEOPLE, command: sandbox("office-campsverso-demo", PEOPLE, false, true) },
   { name: "gabarito", spec: /gabarito\.spec\.ts/, port: GABARITO, command: sandbox("office-campsverso-demo", GABARITO, false, true) },
 ].filter(({ name, group }) => (only === undefined ? name !== "gabarito" : (group ?? name) === only));

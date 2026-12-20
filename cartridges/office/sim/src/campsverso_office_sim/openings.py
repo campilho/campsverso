@@ -54,6 +54,7 @@ from campsverso_office_sim.meetings import (
     after_opening,
     call,
     cancel,
+    items_of,
     limit_reached,
     live,
     questions,
@@ -132,6 +133,8 @@ class RequestProject(OfficeAction):
                     "titulo": title,
                     "requisito": fields["request"],
                     "modelo": fields["model"],
+                    # O que este modelo pergunta: a tela mostra a lista, e quem a diz é o mundo.
+                    "itens": " ".join(items_of(ctx.view, str(fields["model"]))),
                     "estado": OPENING,
                     "teto": budget,
                     "fora_do_expediente": False,

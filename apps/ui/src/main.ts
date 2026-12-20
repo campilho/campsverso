@@ -64,7 +64,10 @@ import { chipsOf, clockView, lightOf, versionLine } from "./retro/model.ts";
 import { systemOf } from "./retro/system.ts";
 import { linesOf, peopleOf, TalkLog } from "./retro/talk.ts";
 import { FosDialog, type FosContext } from "./retro/fos.ts";
-import { ProjectDialog, type ProjectContext } from "./retro/project.ts";
+import { projectChip } from "./retro/mural.ts";
+import { projectOf, type ProjectView } from "./retro/project.ts";
+import { ProjectDialog, type ProjectContext } from "./retro/projectdialog.ts";
+import { TaskDialog } from "./retro/taskdialog.ts";
 import { EVERY_RIGHT, machineLine, onMachine } from "./fos/model.ts";
 import { ghostsOf } from "./retro/tickets.ts";
 import { parseTiledMap, tileAt as terrainAt, type TileGrid } from "./tiled.ts";
@@ -332,16 +335,54 @@ const clipboard = new Clipboard(
   faces,
 );
 
-// O projeto (o M35, ADR-0106): a janela do botão "Projeto". Abrir, aprovar o plano, pedir ajustes e arquivar são
-// passos do gerente no quadro, como escrever um pedido; o gateway os recusa ao jogador.
+// O projeto (o M35, ADR-0106; o M37, ADR-0108): a janela do botão "Projeto". Pedir, pôr os limites,
+// aprovar o plano, pedir ajustes e arquivar são passos do gerente no quadro, como escrever um pedido;
+// responder às perguntas e encerrar a reunião valem de onde ele estiver. O gateway os recusa a quem
+// não é o proprietário.
+const fromAnywhere = (action: string, params: Record<string, unknown>): void => {
+  connection.send(PROPOSE, { avatar_id: avatarId(), action, params });
+  dirty = true;
+};
 const project = new ProjectDialog(document.body, {
-  open: (draft) => { officeStep(`Abrir o projeto "${draft.title}"`, "open_project", { ...draft }); },
+  request: (draft) => { officeStep(`Pedir o projeto "${draft.title}"`, "request_project", { ...draft }); },
+  answer: (answer) => { fromAnywhere("answer_question", { ...answer }); },
+  closeMeeting: () => { fromAnywhere("close_meeting", {}); },
+  retrySpec: (projectId) => { fromAnywhere("retry_spec", { target: projectId }); },
+  setLimits: (projectId, limits) => { officeStep("Pôr os limites do projeto", "set_limits", { target: projectId, ...limits }); },
+  returnPlan: (ticketId, comment) => { officeStep("Devolver o plano", "return_ticket", { target: ticketId, comment }); },
+  task: (ticketId) => { openTask(ticketId); },
   approve: (projectId) => { officeStep("Aprovar o plano", "approve_plan", { target: projectId }); },
   adjust: (projectId, request) => { officeStep("Pedir ajustes no projeto", "adjust_project", { target: projectId, request }); },
   archive: (projectId, comment) => {
     officeStep("Arquivar o projeto", "archive_project", comment === "" ? { target: projectId } : { target: projectId, comment });
   },
-});
+}, faces);
+
+const task = new TaskDialog(
+  document.body,
+  {
+    ticket: (ticketId) => {
+      if (store.state !== undefined) {
+        clipboard.openTicket(ticketId, clipboardContext(store.state));
+      }
+    },
+  },
+  faces,
+);
+
+/** A janela da tarefa, por cima do mural ou da janela do projeto. */
+function openTask(ticketId: string): void {
+  if (store.state !== undefined) {
+    project.close();
+    task.open(ticketId, store.state, store.timeline);
+  }
+}
+
+function openProject(): void {
+  if (store.state !== undefined) {
+    project.open(projectContext(store.state));
+  }
+}
 
 // O FOS 9000 (o M36, ADR-0107): a janela do acervo, aberta pela máquina da sala, pela tecla O e pelo
 // rosto no painel. Não é coisa do mundo: pergunta ao serviço pelas rotas do gateway.
@@ -433,7 +474,7 @@ const board = new RetroBoard((ticketId) => {
   if (store.state !== undefined) {
     clipboard.openTicket(ticketId, clipboardContext(store.state));
   }
-}, faces);
+}, faces, { window: () => { openProject(); }, task: (ticketId) => { openTask(ticketId); } });
 const retro = new RetroFrame(view, debug, {
   assume: () => {
     if (store.state !== undefined) {
@@ -447,11 +488,7 @@ const retro = new RetroFrame(view, debug, {
       clipboard.openNew(clipboardContext(store.state));
     }
   },
-  project: () => {
-    if (store.state !== undefined) {
-      project.open(projectContext(store.state));
-    }
-  },
+  project: () => { openProject(); },
   summon: (devId) => {
     connection.send(PROPOSE, { avatar_id: avatarId(), action: "summon", params: devId === "" ? {} : { target: devId } });
   },
@@ -524,6 +561,9 @@ function fitScreen(): void {
 matchMedia(PHONE).addEventListener("change", () => { requestAnimationFrame(fitScreen); });
 addEventListener("resize", () => { requestAnimationFrame(fitScreen); });
 
+/** O projeto da tela, lido do estado só quando o painel se redesenha, e não a cada quadro. */
+let shownProject: ProjectView | undefined;
+
 function renderRetro(state: ObserverState): void {
   if (run !== null || !isOffice(state)) {
     return;
@@ -575,6 +615,7 @@ function renderRetro(state: ObserverState): void {
     fos: hasFos(state)
       ? { state: state.fos?.alive === true ? state.fos.state : "parado", line: machineLine(state.fos), waiting: state.fos?.waiting ?? 0 }
       : undefined,
+    project: shownProject === undefined ? undefined : projectChip(shownProject),
   });
   if (fakeFos === undefined) {
     map.setService?.("fos", state.fos === undefined ? undefined : { state: state.fos.alive ? state.fos.state : "parado", waiting: state.fos.waiting ?? 0 });
@@ -1458,10 +1499,14 @@ function frame(now: number): void {
         office.render(state, run === null && inControl(state, avatarId(), me()), ticketsUnderway(state), store.timeline);
       }
       if (retro.isMounted) {
-        board.render({ state, tickets: ticketsOf(state), ghosts: ghostsOf(queue.list, state, avatarId()) });
+        shownProject = projectOf(state);
+        board.render({ state, tickets: ticketsOf(state), ghosts: ghostsOf(queue.list, state, avatarId()), project: shownProject, timeline: store.timeline, tick: shownTick });
         clipboard.update(clipboardContext(state));
         if (project.isOpen) {
           project.update(projectContext(state));
+        }
+        if (task.isOpen) {
+          task.update(state, store.timeline);
         }
         devScreen.update(state, shownTick);
         const lines = linesOf(talkLog, state, avatarId(), state.session?.labels ?? []);

@@ -1,31 +1,25 @@
-/** O projeto na tela retrô (o M35, ADR-0106): a janela "Projeto", aberta pelo botão ao lado do
- * "Escrever pedido". Sem projeto andando, o proprietário o abre ali (o nome, o título, o requisito,
- * o teto e se anda fora do expediente). Com o projeto, a janela mostra o estado, o requisito, o plano
- * que espera a aprovação, com o "Aprovar o plano", e os pedidos do projeto; o "Pedir ajustes", que
- * abre mais uma rodada depois de o proprietário testar; e o "Arquivar".
- *
- * Nada aqui decide coisa do mundo: cada botão vira uma proposta do gerente, e o kernel decide. O
- * gateway recusa o projeto ao jogador e ao convidado; a tela só esconde os botões deles. */
+/** O projeto na tela retrô: o que a janela e o mural mostram dele, montado do estado do mundo (o M35,
+ * ADR-0106; o M37, ADR-0108). A janela está em `projectdialog.ts`; aqui, só funções puras. */
 import type { ObserverState } from "@campsverso/contracts";
 
 import { usd } from "../costs.ts";
-import { el } from "../dom.ts";
-import { PR_URL, ticketsOf, type TicketView } from "../panels/office.ts";
-import { retroWindow } from "./about.ts";
-import { stateLabel } from "./tickets.ts";
+import { ticketsOf, type TicketView } from "../panels/office.ts";
+import { forecastOf, meetingsOf, questionsOf, specOf, type ForecastView, type MeetingView, type QuestionView, type SpecView } from "./opening.ts";
 
 export const REQUIREMENT_MAX = 6000;
 export const SLUG_MAX = 40;
 export const ADJUST_MAX = 900;
 export const BUDGET_MAX = 1000;
-/** A tela do ramo do projeto, de pé no supervisor (`homologation_docker.py`). */
-const HOMOLOGATION_URL = "http://127.0.0.1:8767";
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-/** Os estados em que o projeto anda: um por vez no M35 (`project.active_max`). */
-/** O pausado pelo teto continua na janela: o gerente precisa dele para o retomar. */
-const WORKING = new Set(["planejando", "em_andamento", "homologado", "pausado"]);
+/** Os estados em que o projeto está na tela, da abertura ao homologado: um por vez
+ * (`project.active_max`). O pausado pelo teto continua: o gerente precisa dele para o retomar. */
+const WORKING = new Set(["abertura", "perguntas", "especificando", "limites", "planejando", "em_andamento", "homologado", "pausado"]);
 
 const STATE_LABELS: Readonly<Record<string, string>> = {
+  abertura: "Em reunião",
+  perguntas: "Espera você",
+  especificando: "Especificando",
+  limites: "Espera o teto",
   planejando: "Planejando",
   em_andamento: "Em andamento",
   homologado: "Homologado",
@@ -52,6 +46,9 @@ export interface PlanItemView {
   readonly depends: readonly string[];
   /** Os caminhos "só com alçada" da constituição: aprovar o plano dá a permissão. */
   readonly clearance: readonly string[];
+  /** A fase e as histórias da especificação que a tarefa atende (o M37). */
+  readonly phase: string;
+  readonly stories: readonly string[];
 }
 
 export interface HomologationView {
@@ -85,14 +82,41 @@ export interface ProjectView {
   readonly homologation: HomologationView | undefined;
   readonly items: readonly PlanItemView[];
   readonly tickets: readonly TicketView[];
+  /** A abertura (o M37, ADR-0108): o modelo, o que ele pergunta, as reuniões e as perguntas. */
+  readonly model: string | undefined;
+  readonly asks: readonly string[];
+  readonly meetings: readonly MeetingView[];
+  readonly questions: readonly QuestionView[];
+  readonly spec: SpecView | undefined;
+  readonly specBy: string | undefined;
+  /** A especificação não saiu a tempo: o proprietário tenta de novo ou arquiva. */
+  readonly specStopped: boolean;
+  readonly forecast: ForecastView | undefined;
 }
 
+/** O pedido de um projeto, como a tela o manda (`request_project`): o teto só vem nos limites. */
 export interface NewProject {
   readonly slug: string;
   readonly title: string;
-  readonly requirement: string;
+  readonly request: string;
+  readonly model: string;
+  readonly people: readonly string[];
+}
+
+export interface Limits {
   readonly budget_usd: number;
   readonly off_hours: boolean;
+}
+
+/** O nome do ramo tirado do título: "A tela da ficha" vira "a-tela-da-ficha". */
+export function slugOf(title: string): string {
+  return title
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, SLUG_MAX)
+    .replace(/^-+|-+$/g, "");
 }
 
 function text(value: unknown): string {
@@ -147,6 +171,8 @@ export function projectOf(state: ObserverState): ProjectView | undefined {
       function: text(i.funcao),
       depends: wordsOf(i.depende),
       clearance: wordsOf(i.alcada),
+      phase: text(i.fase),
+      stories: wordsOf(i.historias),
     });
   }
   const state_ = text(a.estado);
@@ -169,6 +195,14 @@ export function projectOf(state: ObserverState): ProjectView | undefined {
     homologation: homologationOf(a),
     items: items.sort((x, y) => x.order - y.order),
     tickets: ticketsOf(state).filter((t) => t.project === id),
+    model: text(a.modelo) || undefined,
+    asks: wordsOf(a.itens),
+    meetings: meetingsOf(state, id),
+    questions: questionsOf(state, id),
+    spec: specOf(a.especificacao),
+    specBy: text(a.espec_por) || undefined,
+    specStopped: text(a.espec_parada) !== "",
+    forecast: forecastOf(a.previsao),
   };
 }
 
@@ -186,291 +220,33 @@ export function queueLine(fn: string, depends: readonly string[]): string {
   return parts.join(" · ");
 }
 
-/** O que falta no formulário de abrir, como o kernel recusaria; vazio, pode mandar. */
+/** O que falta no pedido, como o kernel recusaria; vazio, pode mandar. */
 export function projectProblem(draft: NewProject): string | undefined {
-  if (!SLUG.test(draft.slug) || draft.slug.length > SLUG_MAX) {
-    return "O nome vai no ramo: minúsculas, números e hífen, até 40 letras.";
-  }
   if (draft.title.trim() === "") {
     return "Falta o título.";
   }
-  if (draft.requirement.trim() === "") {
-    return "Falta o requisito.";
+  if (!SLUG.test(draft.slug) || draft.slug.length > SLUG_MAX) {
+    return "O nome vai no ramo: minúsculas, números e hífen, até 40 letras.";
   }
-  if (draft.requirement.length > REQUIREMENT_MAX) {
-    return `O requisito passa de ${String(REQUIREMENT_MAX)} letras.`;
+  if (draft.request.trim() === "") {
+    return "Falta dizer o que você espera.";
   }
-  if (!(draft.budget_usd > 0 && draft.budget_usd <= BUDGET_MAX)) {
-    return `O teto é em dólares, de 1 a ${String(BUDGET_MAX)}.`;
+  if (draft.request.length > REQUIREMENT_MAX) {
+    return `O pedido passa de ${String(REQUIREMENT_MAX)} letras.`;
+  }
+  if (draft.people.length === 0) {
+    return "Escolha ao menos um dev para a reunião.";
   }
   return undefined;
 }
 
-export interface ProjectActions {
-  open(project: NewProject): void;
-  approve(projectId: string): void;
-  adjust(projectId: string, request: string): void;
-  archive(projectId: string, comment: string): void;
+/** O que falta nos limites. */
+export function limitsProblem(limits: Limits): string | undefined {
+  return limits.budget_usd > 0 && limits.budget_usd <= BUDGET_MAX ? undefined : `O teto é em dólares, de 1 a ${String(BUDGET_MAX)}.`;
 }
 
-export interface ProjectContext {
-  readonly state: ObserverState;
-  /** O gerente está com quem joga, e a conexão está aberta. */
-  readonly manager: boolean;
-  /** A pessoa pode mexer no projeto: o proprietário e o operador. */
-  readonly owner: boolean;
-}
-
-export class ProjectDialog {
-  readonly element: HTMLDialogElement;
-  private returnTo: HTMLElement | null = null;
-  private readonly actions: ProjectActions;
-  private shown = "";
-  private draft: NewProject = { slug: "", title: "", requirement: "", budget_usd: 25, off_hours: false };
-  /** O pedido de ajustes em rascunho: a janela se refaz a cada mudança do projeto. */
-  private adjustDraft = "";
-
-  constructor(parent: HTMLElement, actions: ProjectActions) {
-    this.actions = actions;
-    this.element = el("dialog", { className: "retro-dialog retro-project-dialog" });
-    this.element.setAttribute("aria-modal", "true");
-    this.element.addEventListener("keydown", (event) => { event.stopPropagation(); });
-    this.element.addEventListener("close", () => {
-      this.shown = "";
-      this.returnTo?.focus();
-    });
-    parent.append(this.element);
-  }
-
-  get isOpen(): boolean {
-    return this.element.open;
-  }
-
-  open(context: ProjectContext): void {
-    this.returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    this.shown = "";
-    this.update(context);
-    this.element.showModal();
-    this.element.querySelector<HTMLElement>(".retro-close")?.focus();
-  }
-
-  /** Refaz a janela quando o projeto muda, sem engolir o que se digita no formulário. */
-  update(context: ProjectContext): void {
-    const project = projectOf(context.state);
-    const key = JSON.stringify([project, context.manager, context.owner]);
-    if (key === this.shown) {
-      return;
-    }
-    this.shown = key;
-    const body = project === undefined ? this.opening(context) : this.showing(project, context);
-    const window = retroWindow("Projeto", () => { this.element.close(); }, ...body);
-    window.classList.add("retro-project");
-    this.element.replaceChildren(window);
-    this.element.setAttribute("aria-labelledby", window.getAttribute("aria-labelledby") ?? "");
-  }
-
-  private opening(context: ProjectContext): HTMLElement[] {
-    if (!(context.owner && context.manager)) {
-      const why = context.owner ? "Assuma o gerente para abrir um projeto." : "Só o proprietário abre um projeto.";
-      return [el("p", {}, "Nenhum projeto em andamento."), el("p", { className: "retro-project-note" }, why)];
-    }
-    const field = (label: string, input: HTMLElement): HTMLElement => el("label", { className: "retro-project-field" }, el("span", {}, label), input);
-    const slug = el("input", { className: "retro-input" });
-    slug.value = this.draft.slug;
-    slug.maxLength = SLUG_MAX;
-    slug.placeholder = "ficha-na-tela";
-    const title = el("input", { className: "retro-input" });
-    title.value = this.draft.title;
-    title.maxLength = 80;
-    const requirement = el("textarea", { className: "retro-input retro-project-requirement" });
-    requirement.value = this.draft.requirement;
-    requirement.maxLength = REQUIREMENT_MAX;
-    requirement.placeholder = "O que se quer, o que fica de fora e como se confere.";
-    const budget = el("input", { className: "retro-input" });
-    budget.type = "number";
-    budget.min = "1";
-    budget.max = String(BUDGET_MAX);
-    budget.value = String(this.draft.budget_usd);
-    const offHours = el("input", {});
-    offHours.type = "checkbox";
-    offHours.checked = this.draft.off_hours;
-    const problem = el("p", { className: "retro-project-problem" });
-    problem.setAttribute("role", "status");
-    const send = el("button", { className: "retro-button primary" }, "Abrir o projeto");
-    send.type = "button";
-    const read = (): NewProject => ({
-      slug: slug.value.trim(),
-      title: title.value.trim(),
-      requirement: requirement.value,
-      budget_usd: Number(budget.value),
-      off_hours: offHours.checked,
-    });
-    const check = (): void => {
-      this.draft = read();
-      problem.textContent = projectProblem(this.draft) ?? "";
-    };
-    for (const input of [slug, title, requirement, budget, offHours]) {
-      input.addEventListener("input", check);
-    }
-    send.addEventListener("click", () => {
-      check();
-      if (projectProblem(this.draft) === undefined) {
-        this.actions.open(this.draft);
-        this.element.close();
-      }
-    });
-    return [
-      el("p", {}, "O escritório toca o requisito do plano ao ramo homologado; você aprova o plano e promove no fim."),
-      field("Nome (vai no ramo projeto/…)", slug),
-      field("Título", title),
-      field("Requisito", requirement),
-      field("Teto (US$)", budget),
-      el("label", { className: "retro-project-check" }, offHours, el("span", {}, "Pode andar fora do expediente")),
-      problem,
-      el("div", { className: "retro-about-buttons" }, send),
-    ];
-  }
-
-  private showing(project: ProjectView, context: ProjectContext): HTMLElement[] {
-    const may = context.owner && context.manager;
-    const head = el(
-      "div",
-      { className: "retro-project-head" },
-      el("div", { className: "retro-project-title" }, project.title),
-      el("span", { className: `retro-project-state ${project.state}` }, project.stateLabel),
-    );
-    const facts = el(
-      "p",
-      { className: "retro-project-note" },
-      `${budgetText(project)} · ${project.offHours ? "anda fora do expediente" : "só no expediente"} · ramo ${project.branch}`,
-    );
-    const requirement = el("details", { className: "retro-project-req" }, el("summary", {}, "O requisito"), el("p", {}, project.requirement));
-    const parts: HTMLElement[] = [head, facts, requirement];
-    if (project.state === "pausado") {
-      parts.push(el("p", { className: "retro-project-note" }, "O projeto parou no teto de gasto. Para seguir, suba o teto dele na tela do operador e solte o pedido estacionado."));
-    }
-    const tested = project.homologation;
-    if (tested?.result === "passou") {
-      parts.push(el("p", { className: "retro-project-note" }, `Homologação: a ponta ${tested.head} passou. A tela dela abre em ${HOMOLOGATION_URL}, só no Mac do escritório.`));
-    } else if (tested?.result === "falhou") {
-      parts.push(el("details", { className: "retro-project-req" }, el("summary", {}, `Homologação: a ponta ${tested.head} falhou`), el("p", {}, tested.report ?? "Sem o motivo.")));
-    } else if (tested !== undefined && project.state !== "pausado") {
-      parts.push(el("p", { className: "retro-project-note" }, `Homologação: a ponta ${tested.head} espera os testes.`));
-    }
-    if (project.adjust !== undefined) {
-      parts.push(el("details", { className: "retro-project-req" }, el("summary", {}, `Os ajustes da rodada ${String(project.round)}`), el("p", {}, project.adjust)));
-    }
-    if (project.pr !== undefined && project.state === "homologado") {
-      const line = `PR #${String(project.pr.number)}`;
-      const where = PR_URL.test(project.pr.url) ? el("a", {}, line) : el("span", {}, line);
-      if (where instanceof HTMLAnchorElement) {
-        where.href = project.pr.url;
-        where.target = "_blank";
-        where.rel = "noopener noreferrer";
-      }
-      parts.push(el("p", { className: "retro-project-note" }, "O projeto está pronto: para promover, mescle o ", where, " no GitHub."));
-    }
-    if (project.state === "planejando") {
-      parts.push(...this.plan(project, may));
-    }
-    if (project.state !== "planejando" || project.round > 1) {
-      parts.push(this.ticketList(project.tickets));
-    }
-    if (may && (project.state === "em_andamento" || project.state === "homologado")) {
-      parts.push(this.adjusting(project));
-    }
-    if (may) {
-      const archive = el("button", { className: "retro-button" }, "Arquivar o projeto");
-      archive.type = "button";
-      archive.addEventListener("click", () => {
-        if (confirm(`Arquivar o projeto ${project.title}? Os pedidos dele que não foram aceitos saem do quadro.`)) {
-          this.actions.archive(project.id, "");
-          this.element.close();
-        }
-      });
-      parts.push(el("div", { className: "retro-about-buttons" }, archive));
-    }
-    return parts;
-  }
-
-  /** O proprietário testou e quer mudar algo: o texto vira o pedido do plano de mais uma rodada. */
-  private adjusting(project: ProjectView): HTMLElement {
-    const request = el("textarea", { className: "retro-input retro-project-adjust" });
-    request.value = this.adjustDraft;
-    request.maxLength = ADJUST_MAX;
-    request.placeholder = "O que você testou, o que está errado e o que espera.";
-    request.setAttribute("aria-label", "O que ajustar");
-    const send = el("button", { className: "retro-button" }, "Pedir ajustes");
-    send.type = "button";
-    const check = (): void => {
-      this.adjustDraft = request.value;
-      send.disabled = request.value.trim() === "";
-    };
-    request.addEventListener("input", check);
-    check();
-    send.addEventListener("click", () => {
-      this.actions.adjust(project.id, request.value.trim());
-      this.adjustDraft = "";
-      this.element.close();
-    });
-    return el(
-      "details",
-      { className: "retro-project-req" },
-      el("summary", {}, "Pedir ajustes"),
-      el("p", { className: "retro-project-note" }, "Abre mais uma rodada: um plano novo, que você aprova, no mesmo ramo e no mesmo teto."),
-      request,
-      el("div", { className: "retro-about-buttons" }, send),
-    );
-  }
-
-  private plan(project: ProjectView, may: boolean): HTMLElement[] {
-    if (project.items.length === 0) {
-      const number = project.planTicket === undefined ? "" : ` (o pedido ${String(project.planTicket)})`;
-      return [el("p", {}, `O plano${number} espera quem planeja.`)];
-    }
-    const list = el(
-      "ol",
-      { className: "retro-project-items" },
-      ...project.items.map((item) =>
-        el(
-          "li",
-          {},
-          el("div", { className: "retro-project-item-title" }, `${item.title} `, el("span", { className: "retro-project-size" }, item.size)),
-          el("div", { className: "retro-project-item-line" }, queueLine(item.function, item.depends)),
-          el("div", { className: "retro-project-item-accept" }, item.acceptance),
-          item.clearance.length > 0 && el("div", { className: "retro-project-item-line" }, `Aprovar dá alçada para mexer em: ${item.clearance.join(", ")}`),
-        ),
-      ),
-    );
-    const parts: HTMLElement[] = [el("h3", {}, `O plano: ${String(project.items.length)} pedidos`)];
-    if (project.summary !== undefined) {
-      parts.push(el("p", {}, project.summary));
-    }
-    parts.push(list);
-    if (may) {
-      const approve = el("button", { className: "retro-button primary" }, "Aprovar o plano");
-      approve.type = "button";
-      approve.addEventListener("click", () => {
-        this.actions.approve(project.id);
-        this.element.close();
-      });
-      parts.push(el("div", { className: "retro-about-buttons" }, approve));
-    }
-    return parts;
-  }
-
-  private ticketList(tickets: readonly TicketView[]): HTMLElement {
-    return el(
-      "ol",
-      { className: "retro-project-items" },
-      ...tickets.map((t) =>
-        el(
-          "li",
-          {},
-          el("div", { className: "retro-project-item-title" }, `${String(t.number)} · ${t.title} `, el("span", { className: "retro-project-size" }, stateLabel(t.state))),
-          el("div", { className: "retro-project-item-line" }, queueLine(t.function ?? "", t.depends.map(String))),
-        ),
-      ),
-    );
-  }
+/** As histórias da especificação que nenhuma tarefa do plano atende. */
+export function uncovered(project: Pick<ProjectView, "spec" | "items">): string[] {
+  const served = new Set(project.items.flatMap((item) => item.stories));
+  return (project.spec?.stories ?? []).filter((story) => !served.has(story.id)).map((story) => story.id);
 }

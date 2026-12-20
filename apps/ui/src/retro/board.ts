@@ -2,21 +2,36 @@
  * cabeçalho, as quatro abas e as fichas na cortiça. Desde a ADR-0092 (briefing-tela-2.md, §7), as
  * fichas são quadradas: o número, o tamanho, o título e, embaixo, só ícones (o rosto do dono, o selo
  * do PR, "devolvido"). A ficha inteira é um botão que abre a ficha aberta, onde fica o resto, com o
- * link do PR. A ficha fantasma é o pedido que o gerente está indo escrever, até o kernel o publicar. */
-import type { ObserverState } from "@campsverso/contracts";
+ * link do PR. A ficha fantasma é o pedido que o gerente está indo escrever, até o kernel o publicar.
+ *
+ * Com um projeto na tela (o M37, ADR-0108), o cabeçalho ganha a chave "Projeto / Pedidos soltos", e o
+ * lado do projeto, as três abas do mural (`mural.ts`). Sem projeto, nada muda. */
+import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 
 import type { ArtManifest } from "../art/manifest.ts";
 import { el } from "../dom.ts";
 import { choicesOf } from "../locale.ts";
 import type { TicketView } from "../panels/office.ts";
+import { castOf, swap } from "./bits.ts";
 import type { FaceCache } from "./faces.ts";
+import { muralKey, peoplePanel, planPanel, type MuralActions, type MuralTab } from "./mural.ts";
+import type { ProjectView } from "./project.ts";
+import { liveTasks } from "./tasks.ts";
 import { boardSummary, nextTab, pinOf, squareOf, tabOf, tabsOf, type Ghost } from "./tickets.ts";
 
 export interface BoardInput {
   readonly state: ObserverState;
   readonly tickets: readonly TicketView[];
   readonly ghosts: readonly Ghost[];
+  /** O projeto que está na tela; sem ele, o quadro de sempre. */
+  readonly project?: ProjectView | undefined;
+  readonly timeline?: readonly EnvelopeV1[];
+  readonly tick?: number;
 }
+
+type Side = "projeto" | "soltos";
+
+const MURAL_TABS: readonly (readonly [MuralTab, string])[] = [["plano", "Plano"], ["pessoas", "Pessoas"], ["quadro", "Quadro"]];
 
 export class RetroBoard {
   readonly element: HTMLElement;
@@ -33,10 +48,28 @@ export class RetroBoard {
   private ghostsShown = 0;
   private art: ArtManifest | undefined;
   private last: BoardInput | undefined;
+  private readonly actions: MuralActions;
+  private readonly heading = el("h2", {}, "Quadro dos pedidos");
+  /** A chave "Projeto / Pedidos soltos" e as três abas do mural. */
+  private readonly keyBox = el("div", { className: "mural-key" });
+  private readonly muralTabs = el("div", { className: "retro-tabs mural-tabs" });
+  private readonly paper = el("div", { className: "mural-paper" });
+  private side: Side = "projeto";
+  private mural: MuralTab = "plano";
+  private shownKey = "";
+  private shownMural = "";
 
-  constructor(open: (ticketId: string) => void, faces: FaceCache) {
+  constructor(open: (ticketId: string) => void, faces: FaceCache, actions: MuralActions) {
     this.open = open;
     this.faces = faces;
+    this.actions = actions;
+    this.keyBox.setAttribute("role", "tablist");
+    this.keyBox.setAttribute("aria-label", "O que o painel mostra");
+    this.muralTabs.setAttribute("role", "tablist");
+    this.muralTabs.setAttribute("aria-label", "O projeto no mural");
+    this.paper.setAttribute("role", "tabpanel");
+    this.paper.id = "retro-mural-panel";
+    this.paper.tabIndex = 0;
     this.tablist.setAttribute("role", "tablist");
     this.tablist.setAttribute("aria-label", "As colunas do quadro");
     this.panel.setAttribute("role", "tabpanel");
@@ -46,7 +79,9 @@ export class RetroBoard {
     this.element = el(
       "section",
       { className: "retro-board" },
-      el("header", { className: "retro-board-head" }, el("h2", {}, "Quadro dos pedidos"), this.summary, this.writeSlot),
+      el("header", { className: "retro-board-head" }, this.heading, this.keyBox, this.summary, this.writeSlot),
+      this.muralTabs,
+      this.paper,
       this.tablist,
       this.panel,
     );
@@ -77,22 +112,125 @@ export class RetroBoard {
     // Uma ficha fantasma nova leva o quadro para "A fazer", onde ela aparece.
     if (input.ghosts.length > this.ghostsShown) {
       this.active = "a_fazer";
+      this.side = "soltos"; // o pedido escrito na prancheta é solto
     }
     this.ghostsShown = input.ghosts.length;
-    const key = JSON.stringify([this.active, input.tickets, input.ghosts, this.faces.version]);
+    const project = input.project;
+    const inProject = project !== undefined && this.side === "projeto";
+    const tickets = project === undefined ? input.tickets : input.tickets.filter((t) => (t.project === project.id) === inProject);
+    this.renderKey(input, project);
+    if (project !== undefined && inProject && this.mural !== "quadro") {
+      this.renderMural(input, project);
+      return;
+    }
+    const key = JSON.stringify([this.active, tickets, inProject ? [] : input.ghosts, this.faces.version]);
     if (key === this.shown) {
       return;
     }
     this.shown = key;
-    this.summary.textContent = boardSummary(input.tickets);
-    this.renderTabs(input.tickets);
-    const mine = input.tickets.filter((ticket) => tabOf(ticket.state) === this.active).reverse(); // a mais nova em cima
-    const ghosts = this.active === "a_fazer" ? input.ghosts.map((ghost) => this.ghost(ghost)) : [];
+    this.summary.textContent = boardSummary(tickets);
+    this.renderTabs(tickets);
+    const mine = tickets.filter((ticket) => tabOf(ticket.state) === this.active).reverse(); // a mais nova em cima
+    const ghosts = this.active === "a_fazer" && !inProject ? input.ghosts.map((ghost) => this.ghost(ghost)) : [];
     const cards = mine.map((ticket) => this.card(ticket));
     this.cards.replaceChildren(...ghosts, ...cards);
     if (ghosts.length === 0 && cards.length === 0) {
       this.cards.append(el("li", { className: "retro-cards-empty" }, "Nenhum pedido aqui."));
     }
+  }
+
+  /** Mostra um lado do painel e uma aba do mural: a chave, o chip do alto e a janela mandam aqui. */
+  show(side: Side, tab?: MuralTab): void {
+    this.side = side;
+    this.mural = tab ?? this.mural;
+    this.shown = "";
+    this.shownMural = "";
+    if (this.last !== undefined) {
+      this.render(this.last);
+    }
+  }
+
+  /** A chave e as abas do mural, e o que delas aparece. */
+  private renderKey(input: BoardInput, project: ProjectView | undefined): void {
+    const inProject = project !== undefined && this.side === "projeto";
+    const paper = inProject && this.mural !== "quadro";
+    const loose = project === undefined ? 0 : liveTasks(input.tickets).filter((t) => t.project !== project.id && t.state !== "aceito").length;
+    const tasks = project === undefined ? 0 : liveTasks(project.tickets).length;
+    const devs = project === undefined ? 0 : castOf(input.state).length;
+    const key = JSON.stringify([project !== undefined, this.side, this.mural, loose, tasks, devs]);
+    if (key === this.shownKey) {
+      return;
+    }
+    this.shownKey = key;
+    this.element.classList.toggle("no-mural", project === undefined);
+    this.element.classList.toggle("mural-projeto", inProject);
+    this.heading.hidden = this.summary.hidden = project !== undefined;
+    this.keyBox.hidden = project === undefined;
+    this.muralTabs.hidden = !inProject;
+    this.paper.hidden = !paper;
+    this.tablist.hidden = this.panel.hidden = paper;
+    const focused = [this.keyBox, this.muralTabs].some((box) => box.contains(document.activeElement)) ? document.activeElement?.id : undefined;
+    const sides: readonly (readonly [Side, string, number | undefined])[] = [["projeto", "Projeto", undefined], ["soltos", "Pedidos soltos", loose]];
+    this.keyBox.replaceChildren(...sides.map(([id, label, count], i) => this.choice(`retro-lado-${id}`, label, count, id === this.side, "mural-side", this.paper.id, (step) => {
+      const to = step === undefined ? i : nextTab(i, step, sides.length);
+      const target = to === undefined ? undefined : sides[to];
+      if (target !== undefined) {
+        this.show(target[0]);
+      }
+      return target === undefined ? undefined : `retro-lado-${target[0]}`;
+    })));
+    const counts: Readonly<Record<MuralTab, number>> = { plano: tasks, pessoas: devs, quadro: tasks };
+    this.muralTabs.replaceChildren(...MURAL_TABS.map(([id, label], i) => this.choice(`retro-mural-${id}`, label, counts[id], id === this.mural, "retro-tab", id === "quadro" ? this.panel.id : this.paper.id, (step) => {
+      const to = step === undefined ? i : nextTab(i, step, MURAL_TABS.length);
+      const target = to === undefined ? undefined : MURAL_TABS[to];
+      if (target !== undefined) {
+        this.show("projeto", target[0]);
+      }
+      return target === undefined ? undefined : `retro-mural-${target[0]}`;
+    })));
+    this.paper.setAttribute("aria-labelledby", `retro-mural-${this.mural}`);
+    if (focused !== undefined) {
+      document.getElementById(focused)?.focus();
+    }
+  }
+
+  /** Uma aba da chave ou do mural: o clique a escolhe, e as setas passam para a vizinha. */
+  private choice(id: string, label: string, count: number | undefined, selected: boolean, className: string, controls: string, go: (key?: string) => string | undefined): HTMLButtonElement {
+    const node = el("button", { className }, el("span", {}, label), count !== undefined && el("span", { className: "retro-tab-count" }, String(count)));
+    node.type = "button";
+    node.id = id;
+    node.setAttribute("role", "tab");
+    node.setAttribute("aria-label", count === undefined ? label : `${label}, ${String(count)}`);
+    node.setAttribute("aria-selected", selected ? "true" : "false");
+    node.setAttribute("aria-controls", controls);
+    node.tabIndex = selected ? 0 : -1;
+    node.addEventListener("click", () => { go(); });
+    node.addEventListener("keydown", (event) => {
+      const target = go(event.key === "Enter" || event.key === " " ? "" : event.key);
+      if (target !== undefined) {
+        event.preventDefault();
+        event.stopPropagation(); // as setas aqui trocam a aba, não andam com o avatar
+        document.getElementById(target)?.focus();
+      }
+    });
+    return node;
+  }
+
+  private renderMural(input: BoardInput, project: ProjectView): void {
+    const [timeline, tick] = [input.timeline ?? [], input.tick ?? input.state.tick];
+    const key = `${String(this.faces.version)}|${muralKey(project, input.state, this.mural, input.tickets, timeline, tick)}`;
+    if (key === this.shownMural) {
+      return;
+    }
+    this.shownMural = key;
+    const scroll = this.paper.scrollTop;
+    swap(
+      this.paper,
+      ...(this.mural === "pessoas"
+        ? peoplePanel(project, input.state, input.tickets, timeline, tick, this.faces, this.actions)
+        : planPanel(project, input.state, this.faces, this.actions)),
+    );
+    this.paper.scrollTop = scroll;
   }
 
   private renderTabs(tickets: readonly TicketView[]): void {

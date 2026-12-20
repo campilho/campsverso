@@ -19,7 +19,9 @@ import { Portrait } from "../panels/portrait.ts";
 import { FosPortrait } from "./fosportrait.ts";
 import { actionIcon } from "./icons.ts";
 import { BIG, ROOM, roomLayout, SHRINK, shrinkSteps, type Shrink } from "./layout.ts";
+import { segmentsBar } from "./bits.ts";
 import type { Chip, ClockView, Light } from "./model.ts";
+import type { ProjectChip } from "./mural.ts";
 import type { Seat } from "../play.ts";
 import { SevenSeg } from "./sevenseg.ts";
 
@@ -85,6 +87,8 @@ export interface FrameInput {
   readonly scrolls: boolean;
   /** A máquina do FOS 9000, num mundo com o acervo: o estado, a frase e o que espera a revisão. */
   readonly fos: { readonly state: string; readonly line: string; readonly waiting: number } | undefined;
+  /** O projeto que está na tela, no chip do alto (o M37, ADR-0108). */
+  readonly project?: ProjectChip | undefined;
 }
 
 const TELA = "/tela";
@@ -147,6 +151,9 @@ export class RetroFrame {
   private readonly panelClockBox: HTMLElement;
   private readonly takeSlot = el("div", { className: "retro-panel-take" });
   private readonly topClock = el("div", { className: "retro-top-clock" });
+  /** O chip do projeto na barra de cima: o título, as tarefas feitas e o gasto. */
+  private readonly projectChip = button("", "retro-top-project", () => { this.actions.project(); });
+  private shownProject = "";
   private writeSlot: HTMLElement | undefined;
   /** O botão de convocar ou dispensar de cada dev (ADR-0093): no chip dele, ou ao lado do "Assumir". */
   private readonly fosFace = new FosPortrait();
@@ -196,6 +203,7 @@ export class RetroFrame {
       iconButton,
       el("span", { className: "retro-name" }, "Campsverso"),
       this.lightDot,
+      this.projectChip,
       this.topClock,
       el("div", { className: "retro-views", title: "A visão do jogador ou a do operador" }, player, operator),
     );
@@ -476,6 +484,7 @@ export class RetroFrame {
       this.footClock.replaceChildren(...input.clockButtons());
     }
     this.renderFos(input.fos);
+    this.renderProject(input.project);
     const summons = this.summonsOf(input);
     this.renderCommands(input, summons);
     this.renderChips(input.chips, summons);
@@ -617,9 +626,35 @@ export class RetroFrame {
     return actionIcon(this.art, name);
   }
 
+  private renderProject(project: ProjectChip | undefined): void {
+    const key = JSON.stringify(project ?? null);
+    if (key === this.shownProject) {
+      return;
+    }
+    this.shownProject = key;
+    this.projectChip.hidden = project === undefined;
+    if (project === undefined) {
+      return;
+    }
+    this.projectChip.classList.toggle("waiting", project.waiting);
+    this.projectChip.setAttribute("aria-label", project.label);
+    this.projectChip.title = project.label;
+    this.projectChip.replaceChildren(
+      el("i", { className: "retro-project-icon" }),
+      el(
+        "span",
+        {},
+        el("b", {}, project.title),
+        el("span", { className: "count" }, project.count),
+        project.money !== "" && el("span", { className: "money" }, project.money),
+        project.segments.length > 0 && segmentsBar(project.segments, project.count),
+      ),
+    );
+  }
+
   private renderCommands(input: FrameInput, summons: readonly Summon[]): void {
     const arrangement = this.arrangement();
-    const key = JSON.stringify([input.mine, input.seat, input.mayAssume, input.mayTake, input.connected, summons.map((s) => [s.id, s.summoned, s.name]), arrangement, input.fos?.waiting]);
+    const key = JSON.stringify([input.mine, input.seat, input.mayAssume, input.mayTake, input.connected, summons.map((s) => [s.id, s.summoned, s.name]), arrangement, input.fos?.waiting, input.project !== undefined]);
     if (key === this.shownCommands) {
       return; // refazer o botão sem mudança engoliria cliques
     }
@@ -633,7 +668,8 @@ export class RetroFrame {
         : button("Assumir o gerente", "retro-take", () => { this.actions.assume(); }, input.connected && input.mayAssume);
     pressed(take, input.mine);
     const write = button("Escrever pedido", "retro-small retro-write", () => { this.actions.write(); }, input.mine && input.connected);
-    const project = button("Projeto", "retro-small retro-project-button", () => { this.actions.project(); }, input.connected);
+    // Com a chave do mural no cabeçalho, "Projeto" já está escrito ao lado: o botão só abre.
+    const project = button(arrangement === "grande" && input.project !== undefined ? "Abrir" : "Projeto", "retro-small retro-project-button", () => { this.actions.project(); }, input.connected);
     const waiting = input.fos?.waiting ?? 0;
     const fos = input.fos === undefined ? [] : [button(waiting === 0 ? "FOS 9000" : `FOS 9000 · ${String(waiting)}`, "retro-small", () => { this.actions.fos(); })];
     this.summonButtons = new Map(summons.map((s) => [s.id, this.summonAction(s, input.connected)]));
