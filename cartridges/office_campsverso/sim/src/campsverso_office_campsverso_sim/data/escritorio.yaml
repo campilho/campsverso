@@ -33,8 +33,15 @@ office:
       "2027-11-20": Dia Nacional de Zumbi e da Consciência Negra
       "2027-12-25": Natal
 
-# Os robôs da bancada (o plano do M24, §4): ferramentas, nunca LLM. Cada linha põe um robô num
-# apoio da bancada (no cubículo ao lado do dev), na ordem, até três. O dev o chama na oficina com
+# O que muda com a variante do mapa, além do mapa (ADR-0107): por cima de `office`.
+map_variants:
+  fos: # o mapa com a sala do FOS 9000: a porta anda quatro casas para a direita
+    door: { x: 13, y: 15 }
+    light_switch: { x: 14, y: 13 }
+
+# Os robôs das bancadas (o plano do M24, §4): ferramentas, nunca LLM. Cada linha põe um robô num
+# apoio, na ordem. A oficina do mapa `fos` tem nove apoios (ADR-0107); a bancada dos mapas de antes,
+# três, e lá só cabem os três primeiros. O dev o chama na oficina com
 # `chamar_robo`: o módulo Python roda no espaço de trabalho dele, sem rede e sem escrever fora dele,
 # com os argumentos que o dev der (`python -m <modulo> <argumentos>`). Uma linha:
 #   - nome: testador                      # minúsculas, sem espaço; o id do robô é robo-<nome>
@@ -53,6 +60,17 @@ robos:
   - nome: telefone
     modulo: tools.robos.telefone
     descricao: Confere a mensagem ao usuário e a grava na caixa de saída.
+  # Daqui para baixo, só na oficina do mapa `fos` (ADR-0107).
+  - nome: dependencias
+    titulo: Dependências  # o nome na tela, quando leva acento
+    modulo: tools.robos.dependencias
+    descricao: Mostra as versões que o repositório fixa e, com uma consulta gravada, as novidades e os avisos.
+  - nome: receita
+    modulo: tools.robos.receita
+    descricao: Confere a receita do computador do dev contra o que o repositório pede.
+  - nome: resumo
+    modulo: tools.robos.resumo
+    descricao: Resume em até 1.000 caracteres o arquivo de um dia do escritório que você indicar.
 
 # O elenco (ADR-0077): o dev é sempre um LLM ou um script; o humano entra como o gerente. Desde
 # 22/nov (ADR-0092), o dev é o Tiago, e o gerente se chama Camps: o id dele continua `gerente`, a

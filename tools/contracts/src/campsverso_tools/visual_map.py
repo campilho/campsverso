@@ -307,6 +307,12 @@ def build_office(
     height, width = len(types), len(types[0])
     gid = {str(t["type"]): int(t["id"]) + 1 for t in tileset["tiles"]}
     ground = [gid[_office_ground(types, x, y)] for y in range(height) for x in range(width)]
+    for area in decor.get("floors", []):
+        # O piso de uma sala (ADR-0107) troca o carpete, e só ele: o tapete continua por cima.
+        for y in range(int(area["y0"]), int(area["y1"]) + 1):
+            for x in range(int(area["x0"]), int(area["x1"]) + 1):
+                if _office_ground(types, x, y) in CARPET:
+                    ground[y * width + x] = gid[str(area["tile"])]
     over = [0] * (width * height)
     for piece in decor.get("pieces", []):
         # Uma peça de dois tiles (`<nome>-t` e `<nome>-b`) ou de um só (o capacho); a da camada

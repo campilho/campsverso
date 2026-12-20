@@ -3380,6 +3380,45 @@ textarea.retro-missing {
   display: none;
 }
 
+/* Uma sala maior que a tela (ADR-0107): os botões da câmera, e o dedo que anda por ela. */
+body.retro .phaser.rola canvas {
+  cursor: grab;
+  touch-action: none;
+}
+
+@media (min-width: 760px) {
+  body.sala-rola .retro-camera {
+    display: flex;
+    padding: 2px;
+    gap: 2px;
+    border: 2px solid var(--contorno);
+    border-radius: 7px;
+    background: var(--bege);
+  }
+
+  body.sala-rola .retro-camera button {
+    min-height: 26px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--escuro);
+    font: 600 12px var(--texto);
+  }
+
+  body.sala-rola .retro-camera button[aria-pressed="true"] {
+    background: var(--escuro);
+    color: var(--cremeCl);
+  }
+
+  body.sala-rola .retro-screen .retro-camera {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    z-index: 7;
+  }
+}
+
 /* ------------------------------------------------------------------ o iPad em pé: 760 a 1179 */
 
 /* ------------------------------------------------------------------ o monitor maior (ADR-0092) */
@@ -3414,7 +3453,7 @@ textarea.retro-missing {
   /* O gabinete abraça a tela, sem as caixas de som: 16 px de borda creme dos lados e 14 em cima. A
      altura é a da tela mais 102 px, a largura, a da tela mais 44. */
   .retro-monitor {
-    width: calc(640px * var(--sala, 1) + 44px);
+    width: calc(var(--tela, 640px) * var(--sala, 1) + 44px);
     height: auto;
     padding: 14px 16px 0;
   }
@@ -3423,7 +3462,7 @@ textarea.retro-missing {
   /* A moldura da tela fica fora da sala: a sala inteira aparece, sem perder 3 px de cada lado. */
   .retro-screen {
     box-sizing: content-box;
-    width: calc(640px * var(--sala, 1));
+    width: calc(var(--tela, 640px) * var(--sala, 1));
     height: calc(512px * var(--sala, 1));
   }
 

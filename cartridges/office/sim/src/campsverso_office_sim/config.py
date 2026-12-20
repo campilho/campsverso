@@ -1,6 +1,6 @@
 """Leitura dos dados do gênero office (data/office.yaml), mesclados pelo cenário (ADR-0031)."""
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import date
 from pathlib import Path
 from typing import Any, cast
@@ -57,6 +57,15 @@ INNER_DOOR, MEETING_TABLE, MEETING_CHAIR, PROJECTION_SCREEN, FLIPCHART, LAMP_TAB
     "flipchart",
     "lamp_table",
 )
+# A sala do FOS 9000 (ADR-0107): a máquina, que a tela anima pelo estado do serviço, e nunca pelo
+# kernel, e o que fica em volta dela. Para o mundo, é tudo mobília.
+FOS_MACHINE, FOS_TAPES, FOS_PRINTER, CARD_CATALOG, BOOKCASE = (
+    "fos_machine",
+    "fos_tapes",
+    "fos_printer",
+    "card_catalog",
+    "bookcase",
+)
 # A luz da sala (ADR-0088): o interruptor na parede, com o atributo visível `acesa`. O cenário diz
 # onde ele fica; o temporizador do prédio acende e apaga em horas marcadas.
 LIGHT_SWITCH = "light_switch"
@@ -76,6 +85,19 @@ def functions_of(view: WorldView, avatar_id: str) -> frozenset[str] | None:
     ficha; `None` quando o mundo não as diz, e então o dev pega qualquer pedido, como antes."""
     given = cast(Mapping[str, Any], view.data(NAMESPACE).get("functions") or {}).get(avatar_id)
     return None if given is None else frozenset(str(f) for f in cast(list[Any], given))
+
+
+BENCH_SLOTS = 3  # os apoios de uma bancada: um por tile da pegada dela
+
+
+def bench_slots(benches: Iterable[tuple[str, Position]]) -> list[Position]:
+    """Os apoios das bancadas, na ordem dos ids delas e da esquerda para a direita: a bancada fica
+    no tile do meio da pegada (ADR-0107: a oficina tem mais de uma)."""
+    return [
+        Position(where.x - 1 + slot, where.y)
+        for _, where in sorted(benches, key=lambda b: b[0])
+        for slot in range(BENCH_SLOTS)
+    ]
 
 
 def words(value: object) -> list[str]:

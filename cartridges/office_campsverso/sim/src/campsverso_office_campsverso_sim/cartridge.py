@@ -2,7 +2,7 @@
 
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
@@ -20,6 +20,7 @@ from campsverso_cartridge_api import (
     WorldBuilder,
 )
 from campsverso_contracts.models import DataFichaV1
+from campsverso_office_sim.config import bench_slots
 from campsverso_office_sim.roles import permissions
 
 DATA = Path(__file__).parent / "data"
@@ -28,7 +29,6 @@ DATA = Path(__file__).parent / "data"
 FICHAS = Path(__file__).resolve().parents[3] / "fichas"
 ROBOT_NAME = re.compile(r"[a-z][a-z0-9_]{0,23}")
 ROBOT_MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*")
-BENCH_SLOTS = 3  # os apoios da bancada: um por tile da pegada dela
 RESERVE_ARGS = 8  # os argumentos do script de reserva (`reserva`), no máximo
 RESERVE_ARG = re.compile(r"[^\s]{1,200}")  # um caminho, sem espaço: a lista vai num atributo só
 
@@ -62,14 +62,22 @@ def permissions_of(ficha: DataFichaV1) -> dict[str, frozenset[str]]:
     return permissions(ficha.role, given)
 
 
-def bench_of(tmj: Mapping[str, Any]) -> Position:
-    """O tile da bancada no mapa: o meio dela, que bloqueia."""
+def slots_of(tmj: Mapping[str, Any]) -> list[Position]:
+    """Os apoios das bancadas do mapa, na ordem (`bench_slots`)."""
     tile = int(tmj["tilewidth"])
-    for layer in cast(list[Mapping[str, Any]], tmj["layers"]):
-        for item in cast(list[Mapping[str, Any]], layer.get("objects") or ()):
-            if item.get("type") == "bench":
-                return Position(int(item["x"]) // tile, int(item["y"]) // tile)
-    raise ValueError("o mapa do escritório não tem bancada")
+    benches = [
+        (str(item["name"]), Position(int(item["x"]) // tile, int(item["y"]) // tile))
+        for layer in cast(list[Mapping[str, Any]], tmj["layers"])
+        for item in cast(list[Mapping[str, Any]], layer.get("objects") or ())
+        if item.get("type") == "bench"
+    ]
+    if not benches:
+        raise ValueError("o mapa do escritório não tem bancada")
+    return bench_slots(benches)
+
+
+def tile_of(raw: Mapping[str, Any]) -> Position:
+    return Position(int(raw["x"]), int(raw["y"]))
 
 
 def reserve_args(name: str, raw: object) -> list[str]:
@@ -88,13 +96,10 @@ def reserve_args(name: str, raw: object) -> list[str]:
     return given
 
 
-def robots(raw: object, bench: Position) -> list[SpawnDef]:
-    """Os robôs do registro, sobre a bancada: um por apoio, na ordem (o plano do M24, §4)."""
+def robots(raw: object, slots: Sequence[Position]) -> list[SpawnDef]:
+    """Os robôs do registro, sobre as bancadas: um por apoio, na ordem (o plano do M24, §4). Num
+    mapa com menos apoios que robôs, os últimos do registro ficam de fora (ADR-0107)."""
     entries = cast(list[Mapping[str, Any]], raw or [])
-    if len(entries) > BENCH_SLOTS:
-        raise ValueError(
-            f"robos: a bancada tem {BENCH_SLOTS} apoios, e o registro tem {len(entries)}"
-        )
     found: list[SpawnDef] = []
     names: set[str] = set()
     for slot, entry in enumerate(entries):
@@ -112,12 +117,14 @@ def robots(raw: object, bench: Position) -> list[SpawnDef]:
         reserve = reserve_args(name, entry.get("reserva"))
         if reserve:
             attributes["reserva"] = " ".join(reserve)
+        if slot >= len(slots):
+            continue  # conferido, e sem apoio neste mapa
         found.append(
             SpawnDef(
                 f"robo-{name}",
                 "robot",
-                position=Position(bench.x - 1 + slot, bench.y),
-                display_name=name.capitalize(),
+                position=slots[slot],
+                display_name=str(entry.get("titulo", name.capitalize())),
                 attributes=attributes,
             )
         )
@@ -172,39 +179,48 @@ class OfficeCampsversoCartridge:
         state = cast(
             dict[str, Any], yaml.safe_load((DATA / "escritorio.yaml").read_text(encoding="utf-8"))
         )
-        # Os robôs vão em cada mapa como objetos, sobre a bancada daquele mapa: a variante da
-        # reforma (ADR-0097) tem a bancada em outro lugar, e o mundo escolhe o mapa depois daqui.
-        # Os spawns saem ordenados por id, então o mundo do mapa de sempre nasce igual.
+        # Os robôs vão em cada mapa como objetos, sobre as bancadas daquele mapa: a reforma
+        # (ADR-0097) e o mapa do FOS 9000 (ADR-0107) as têm em outro lugar, e o mundo escolhe o
+        # mapa depois daqui. Os spawns saem ordenados por id, então o mundo do mapa de sempre nasce
+        # igual. O que muda com o mapa além dele (a porta, o interruptor) vem de `map_variants`.
+        raw = state.get("robos")
         tmj = cast(dict[str, Any], json.loads((DATA / "map.tmj").read_text(encoding="utf-8")))
-        bench = robots(state.get("robos"), bench_of(tmj))
-        world.set_map(with_robots(tmj, bench))
+        slots = slots_of(tmj)
+        world.set_map(with_robots(tmj, robots(raw, slots)))
+        office = cast(Mapping[str, Any], state["office"])
+        changes = cast(Mapping[str, Mapping[str, Any]], state.get("map_variants") or {})
         for variant in sorted((DATA / "maps").glob("*.tmj")):
             other = cast(dict[str, Any], json.loads(variant.read_text(encoding="utf-8")))
+            own = changes.get(variant.stem) or {}
             world.add_map_variant(
-                variant.stem, with_robots(other, robots(state.get("robos"), bench_of(other)))
+                variant.stem,
+                with_robots(other, robots(raw, slots_of(other))),
+                data={"office": own},
+                enters_at=tile_of(own["door"]) if "door" in own else None,
             )
+            slots = max(slots, slots_of(other), key=len)
+        registered = robots(raw, slots)
+        if len(registered) < len(raw or ()):
+            raise ValueError(f"robos: o maior mapa tem {len(slots)} apoios, e o registro, mais")
         # O registro também vai aos dados: o sistema da bancada põe no mundo retomado o robô que o
         # registro ganhou numa versão nova, e tira o que saiu (o briefing do PR #2, 21/nov). O apoio
-        # (`slot`) conta da ponta esquerda da bancada do mundo, em qualquer mapa.
+        # (`slot`) conta da ponta esquerda da primeira bancada do mundo, em qualquer mapa.
         world.merge_data(
             "office",
             {
                 "bench_robots": [
                     {
                         "id": r.entity_id,
-                        "x": r.position.x if r.position else 0,
-                        "y": r.position.y if r.position else 0,
                         "slot": slot,
                         "name": r.display_name or r.entity_id,
                         "attributes": dict(r.attributes),
                     }
-                    for slot, r in enumerate(bench)
+                    for slot, r in enumerate(registered)
                 ]
             },
         )
-        office = cast(Mapping[str, Any], state["office"])
         world.merge_data("office", office)
-        door = Position(int(office["door"]["x"]), int(office["door"]["y"]))
+        door = tile_of(office["door"])
         tellers: list[str] = []
         for member in cast(list[Mapping[str, Any]], state["cast"]):
             controller = cast(Mapping[str, str], member["controller"])

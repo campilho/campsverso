@@ -601,6 +601,13 @@ def _xy(item: Mapping[str, Any]) -> tuple[int, int]:
 
 
 LIGHT_SWITCH = "light_switch"  # o interruptor da sala (ADR-0088)
+DOOR = "door"  # a porta da rua, onde o mapa pode dizer a ronda (ADR-0107)
+
+
+def tile(text: str) -> tuple[int, int]:
+    """Um tile escrito "x,y" num atributo."""
+    x, y = text.split(",")
+    return int(x), int(y)
 
 
 def light_request(text: str) -> bool | None:
@@ -644,14 +651,25 @@ class GuardScript:
         on_round = self._round(view, now, here)
         if on_round is not None:
             return on_round
-        chair = cast(Sequence[int], self.config["chair"])
+        chair = self._beat(view)[1]
         if not at(here, int(chair[0]), int(chair[1])):
             return go_to(int(chair[0]), int(chair[1]), "voltar para a cadeira")
         return wait(int(self.config["wait_seconds"]), "vigiar")
 
+    def _beat(self, view: View) -> tuple[Sequence[Sequence[int]], Sequence[int]]:
+        """Os pontos da ronda e o posto: os que o mapa põe na porta dele (os atributos `ronda` e
+        `posto`, em tiles "x,y"; ADR-0107), ou os da configuração."""
+        for door in entities(view, DOOR):
+            attributes = cast(Mapping[str, Any], door.get("attributes") or {})
+            if attributes.get("ronda") and attributes.get("posto"):
+                points = [tile(p) for p in str(attributes["ronda"]).split()]
+                return points, tile(str(attributes["posto"]))
+        points = [cast(Sequence[int], p) for p in self.config["points"]]
+        return points, cast(Sequence[int], self.config["chair"])
+
     def _round(self, view: View, now: int, here: Mapping[str, int] | None) -> Proposal | None:
         """A ronda: o ponto da vez, olhar a sala nele, ou nada (fora da ronda, ou ela acabou)."""
-        points = [cast(Sequence[int], p) for p in self.config["points"]]
+        points = self._beat(view)[0]
         minute, span = now % 60, int(self.config["round_minutes"])
         hour = (day_of(view), now // 60)
         if minute < span and self.round_of != hour:

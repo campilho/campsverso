@@ -7,6 +7,7 @@ from campsverso_office_script import (
     GuardScript,
     ManagerScript,
     TelephonistScript,
+    scripts,
     staff,
     staff_for_tests,
     staff_with_line,
@@ -731,3 +732,14 @@ def test_no_mapa_sem_sala_de_reunioes_o_telefonista_espera_ao_lado_do_quadro() -
     assert (away["action"], away["params"]) == ("move", {"near": "quadro"})
     near = teller.decide(_telephonist_view((3, 2), meeting=False))
     assert near["action"] == "wait"
+
+
+def test_o_mapa_pode_dizer_a_ronda_e_o_posto_do_vigia_na_porta() -> None:
+    """A planta do FOS 9000 tem a porta em outro lugar (ADR-0107): os pontos vêm com o mapa; sem
+    eles, valem os da configuração."""
+    script = GuardScript(scripts.load_config()["vigia"])
+    door: dict[str, Any] = {"entity_id": "porta", "kind": "door", "attributes": {}}
+    assert script._beat({"entities": [door]})[1] == [11, 14]  # pyright: ignore[reportPrivateUsage]
+    door["attributes"] = {"ronda": "13,12 17,3", "posto": "15,14"}
+    beat = script._beat({"entities": [door]})  # pyright: ignore[reportPrivateUsage]
+    assert beat == ([(13, 12), (17, 3)], (15, 14))

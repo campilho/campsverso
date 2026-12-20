@@ -1,0 +1,264 @@
+{
+  "about": "A decoração do escritório com o FOS 9000 (ADR-0107; docs/design/planta-fos/planta.png): na parede do fundo, uma janela nas colunas 1 a 3, o quadro dos pedidos nas 5 a 8, a janela com São Paulo nas 10 a 14 e o relógio na 15; a parede de baixo na altura do banheiro, com o vão da porta na coluna 13 e a placa do Campsverso ao lado; o capacho no corredor; e os pisos (`floors`), o taco na sala do FOS 9000 e o piso elevado na oficina. Desenhada por cima do mapa visual da variante (make mapa-visual).",
+  "floors": [
+    {
+      "tile": "piso-taco",
+      "x0": 24,
+      "y0": 2,
+      "x1": 30,
+      "y1": 5
+    },
+    {
+      "tile": "piso-elevado",
+      "x0": 16,
+      "y0": 9,
+      "x1": 22,
+      "y1": 11
+    }
+  ],
+  "pieces": [
+    {
+      "tile": "janela-sp-comeco",
+      "x": 1,
+      "y": 0
+    },
+    {
+      "tile": "janela-sp-meio1",
+      "x": 2,
+      "y": 0
+    },
+    {
+      "tile": "janela-sp-fim",
+      "x": 3,
+      "y": 0
+    },
+    {
+      "tile": "quadro-comeco",
+      "x": 5,
+      "y": 0
+    },
+    {
+      "tile": "quadro-meio",
+      "x": 6,
+      "y": 0
+    },
+    {
+      "tile": "quadro-meio",
+      "x": 7,
+      "y": 0
+    },
+    {
+      "tile": "quadro-fim",
+      "x": 8,
+      "y": 0
+    },
+    {
+      "tile": "janela-sp-comeco",
+      "x": 10,
+      "y": 0
+    },
+    {
+      "tile": "janela-sp-meio1",
+      "x": 11,
+      "y": 0
+    },
+    {
+      "tile": "janela-sp-meio2",
+      "x": 12,
+      "y": 0
+    },
+    {
+      "tile": "janela-sp-meio3",
+      "x": 13,
+      "y": 0
+    },
+    {
+      "tile": "janela-sp-fim",
+      "x": 14,
+      "y": 0
+    },
+    {
+      "tile": "relogio-10",
+      "x": 15,
+      "y": 0
+    },
+    {
+      "tile": "alta-esq",
+      "x": 0,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 5,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 6,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 7,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 8,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 9,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 10,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 11,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 12,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta-vao",
+      "x": 13,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 14,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 15,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 16,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 17,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 18,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 19,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 20,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 21,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 22,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 23,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 24,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 25,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 26,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 27,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 28,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 29,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta",
+      "x": 30,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "alta-dir",
+      "x": 31,
+      "y": 12,
+      "layer": "ground"
+    },
+    {
+      "tile": "placa-entrada",
+      "x": 12,
+      "y": 12
+    },
+    {
+      "tile": "capacho",
+      "x": 13,
+      "y": 14
+    }
+  ]
+}

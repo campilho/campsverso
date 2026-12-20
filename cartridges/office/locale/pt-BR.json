@@ -23,7 +23,12 @@
     "sofa": "sofá",
     "puff": "pufe",
     "light_switch": "interruptor",
-    "hand": "mão levantada"
+    "hand": "mão levantada",
+    "fos_machine": "FOS 9000",
+    "fos_tapes": "fitas do acervo",
+    "fos_printer": "impressora do FOS 9000",
+    "card_catalog": "fichário",
+    "bookcase": "estante"
   },
   "attributes": {
     "estado": "estado",

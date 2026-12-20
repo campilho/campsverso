@@ -18,6 +18,7 @@ from campsverso_cartridge_api.definitions import (
     ThresholdDef,
     YearDef,
 )
+from campsverso_cartridge_api.model import Position
 from campsverso_cartridge_api.specs import ActionSpec, CommandSpec, RuleImpl, SystemSpec
 
 
@@ -113,9 +114,18 @@ class WorldBuilder(Protocol):
         """Mapa no formato JSON do Tiled; objetos nomeados viram entidades."""
         ...
 
-    def add_map_variant(self, name: str, tiled: Mapping[str, Any]) -> None:
+    def add_map_variant(
+        self,
+        name: str,
+        tiled: Mapping[str, Any],
+        *,
+        data: Mapping[str, Mapping[str, Any]] | None = None,
+        enters_at: Position | None = None,
+    ) -> None:
         """Outro mapa do mesmo cenário (ADR-0070): o arquivo do mundo escolhe uma variante pelo
-        nome (`map:`) no lugar do mapa de `set_map`, e o id do mapa vira `<cartucho>-<nome>`."""
+        nome (`map:`) no lugar do mapa de `set_map`, e o id do mapa vira `<cartucho>-<nome>`. A
+        variante pode trocar dados (`data`, por namespace, como o `merge_data`) e o tile por onde
+        entram os avatares que têm um (`enters_at`): a porta muda de lugar (ADR-0107)."""
         ...
 
     def spawn(self, entity: SpawnDef, *, override: bool = False) -> None: ...

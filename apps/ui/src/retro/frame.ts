@@ -17,7 +17,7 @@ import { ofName, theName } from "../locale.ts";
 import { summonsOf } from "../panels/office.ts";
 import { Portrait } from "../panels/portrait.ts";
 import { actionIcon } from "./icons.ts";
-import { BIG, roomLayout, SHRINK, shrinkSteps, type Shrink } from "./layout.ts";
+import { BIG, ROOM, roomLayout, SHRINK, shrinkSteps, type Shrink } from "./layout.ts";
 import type { Chip, ClockView, Light } from "./model.ts";
 import type { Seat } from "../play.ts";
 import { SevenSeg } from "./sevenseg.ts";
@@ -41,7 +41,7 @@ export interface FrameActions {
   screen(devId: string): void;
 }
 
-export type Camera = "sala" | "seguir";
+export type Camera = "sala" | "seguir" | "livre";
 type Tab = "quadro" | "conversa" | "pessoas";
 type Arrangement = "grande" | "ipad" | "celular";
 
@@ -78,6 +78,8 @@ export interface FrameInput {
   /** As contagens das abas do celular: os pedidos e as falas. */
   readonly counts: { readonly tickets: number; readonly talk: number };
   readonly camera: Camera;
+  /** A sala é maior que a tela: os botões da câmera aparecem também no computador e no tablet. */
+  readonly scrolls: boolean;
 }
 
 const TELA = "/tela";
@@ -145,7 +147,9 @@ export class RetroFrame {
   private summonButtons = new Map<string, HTMLButtonElement>();
   private last: FrameInput | undefined;
   // As peças do celular (§4): a faixa, as abas, o painel das pessoas e a barra de ação.
-  private readonly cameraButtons: Record<Camera, HTMLButtonElement>;
+  private readonly cameraButtons: Record<"sala" | "seguir", HTMLButtonElement>;
+  private readonly onAir: HTMLElement;
+  private room: number = ROOM.width; // a largura da sala, em pixels de 1x
   private readonly stripClock = new SevenSeg(1);
   private readonly stripDay = el("span", { className: "retro-strip-day" });
   private readonly stripLive = el("span", { className: "retro-strip-live" });
@@ -208,6 +212,7 @@ export class RetroFrame {
       this.panelClock.element,
       el("div", { className: "retro-panel-day" }, this.panelDate, this.panelPeriod),
     );
+    this.onAir = el("span", { className: "retro-onair" }, el("i", { className: "dot" }), "ao vivo");
     const monitor = el(
       "section",
       { className: "retro-monitor" },
@@ -220,7 +225,7 @@ export class RetroFrame {
         this.footClock,
         camera,
         this.helpButton,
-        el("span", { className: "retro-onair" }, el("i", { className: "dot" }), "ao vivo"),
+        this.onAir,
       ),
       this.panel,
     );
@@ -286,12 +291,15 @@ export class RetroFrame {
    * para a barra de ação. No iPad, tudo fica na barra de baixo e no rodapé do gabinete. */
   private arrange(): void {
     const arrangement = this.arrangement();
+    const phone = arrangement === "celular"; // na largura do celular, só cabe o nome curto
+    this.cameraButtons.sala.textContent = phone ? "sala" : "Mapa inteiro";
+    this.cameraButtons.seguir.textContent = phone ? "seguir" : "Seguir o gerente";
     if (arrangement === "grande") {
       this.panel.replaceChildren(this.panelClockBox, this.people, this.helpButton, this.takeSlot);
       this.topClock.append(this.footClock);
+      this.screen.append(this.cameraBox); // numa sala maior que a tela (ADR-0107), no canto dela
     } else {
-      this.cameraBox.before(this.footClock);
-      this.cameraBox.after(this.helpButton);
+      this.onAir.before(this.footClock, this.cameraBox, this.helpButton);
       if (arrangement === "celular") {
         this.peoplePanel.append(this.people);
         this.actionBar.append(this.commands);
@@ -313,10 +321,25 @@ export class RetroFrame {
   private scaleRoom(): void {
     if (!this.mounted || !this.big.matches) {
       document.body.style.removeProperty("--sala");
+      document.body.style.removeProperty("--tela");
       return;
     }
-    const { scale } = roomLayout(window.innerWidth, window.innerHeight);
+    const { scale, view } = roomLayout(window.innerWidth, window.innerHeight, this.room);
     document.body.style.setProperty("--sala", scale.toFixed(4));
+    document.body.style.setProperty("--tela", `${String(view)}px`);
+  }
+
+  /** A sala do mapa de agora, em pixels de 1x: uma mais larga que 20 casas rola (ADR-0107). */
+  setRoom(width: number): void {
+    this.room = width;
+    this.scaleRoom();
+    this.fitChips();
+  }
+
+  /** Quanto da sala a tela mostra, em pixels de 1x, fora do celular. */
+  viewSize(): { width: number; height: number } {
+    const view = this.big.matches ? roomLayout(window.innerWidth, window.innerHeight, this.room).view : Math.min(this.room, ROOM.width);
+    return { width: view, height: ROOM.height };
   }
 
   get isPhone(): boolean {
@@ -431,6 +454,7 @@ export class RetroFrame {
       pressed(node, mode === input.camera);
     }
     this.screen.classList.toggle("seguindo", input.camera === "seguir");
+    document.body.classList.toggle("sala-rola", input.scrolls);
     if (input.counts.tickets !== this.counts.tickets || input.counts.talk !== this.counts.talk) {
       this.counts = { ...input.counts };
       this.renderTabs();
@@ -548,7 +572,9 @@ export class RetroFrame {
 
   private robotFace(id: string): HTMLElement {
     const box = el("div", { className: "retro-face robot" });
-    const sheet = this.art?.sheets?.[id.replace(/-/g, "_")];
+    // A folha do robô na sala: um robô sem desenho próprio usa a de outro (a variante do manifesto).
+    const look = this.art?.kinds?.robot?.variants?.find((v) => v.when.nome === id.replace(/^robo-/, ""))?.look.sheet;
+    const sheet = this.art?.sheets?.[look ?? id.replace(/-/g, "_")];
     if (sheet !== undefined) {
       const image = el("span", { className: "retro-robot" });
       image.style.backgroundImage = `url(${sheet.image})`;

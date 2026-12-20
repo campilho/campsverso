@@ -207,6 +207,40 @@ def test_a_reforma_do_escritorio_tem_o_mapa_visual_e_a_arte_dela() -> None:
     assert (folders["office_campsverso"] / visuals["office_campsverso-reforma"]).is_file()
 
 
+def test_o_mapa_do_fos_9000_tem_o_mapa_visual_os_pisos_e_a_arte_dele() -> None:
+    """O mapa `fos` (ADR-0107): o mapa visual em dia, o taco e o piso elevado só no chão das duas
+    salas, cada tipo com arte, os quadros da máquina na folha e o vidro sobre a divisória alta."""
+    scenario = "office_campsverso"
+    logic = _json(visual_map.logic_map(scenario).parent / "maps" / "fos.tmj")
+    tileset = _json(visual_map.OFFICE_TILESET)
+    decor = _json(visual_map.decor_file(scenario, "fos"))
+    out = visual_map.visual_map(scenario).with_name("map-visual-fos.tmj")
+    assert out.read_text(encoding="utf-8") == render(visual_map.build_office(logic, tileset, decor))
+    types, width = logical_types(logic), int(logic["width"])
+    assert (width, logic["height"]) == (32, 16)
+    names = {t["id"] + 1: t["type"] for t in tileset["tiles"]}
+    floors: dict[str, set[tuple[int, int]]] = {"piso-taco": set(), "piso-elevado": set()}
+    for i, gid in enumerate(_json(out)["layers"][0]["data"]):
+        if names[gid] in floors:
+            floors[names[gid]].add((i % width, i // width))
+            assert types[i // width][i % width] in ("floor", "furniture")
+    assert _corners(list(floors["piso-taco"])) <= {(24, 2), (30, 2), (24, 5), (30, 5)}
+    assert _corners(list(floors["piso-elevado"])) == {(16, 9), (22, 9), (16, 11), (22, 11)}
+    manifests = {layer: _json(folder / "art.json") for layer, folder in OFFICE_ART.items()}
+    kinds = manifests["office"]["kinds"]
+    objects = next(layer for layer in logic["layers"] if layer["type"] == "objectgroup")
+    assert {o["type"] for o in objects["objects"]} <= set(kinds)
+    for kind in ("fos_machine", "fos_printer", "card_catalog"):
+        sheet = manifests["office"]["sheets"][kinds[kind]["sheet"]]
+        w, h = _png_size(OFFICE_ART["office"] / sheet["image"])
+        count = (w // sheet["frame_width"]) * (h // sheet["frame_height"])
+        for look in kinds[kind]["service"]["frames"].values():
+            assert max(look["frames"]) < count, kind
+    ours = manifests["office_campsverso"]["map_art"]["office_campsverso-fos"]
+    for x0, x1, row in ours["tile_props"]["partition_high"]["glass"]["segments"]:
+        assert {types[row][c] for c in range(x0 // 32, x1 // 32 + 1)} >= {"partition_high"}
+
+
 def _corners(tiles: list[tuple[int, int]]) -> set[tuple[int, int]]:
     xs, ys = [x for x, _ in tiles], [y for _, y in tiles]
     return {(x, y) for x in (min(xs), max(xs)) for y in (min(ys), max(ys))}

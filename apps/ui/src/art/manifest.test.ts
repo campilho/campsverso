@@ -26,6 +26,7 @@ import {
   nightLook,
   propCells,
   rooted,
+  sealFrame,
   seatAt,
   seatFacing,
   seatedAnimation,
@@ -74,6 +75,12 @@ const SCENARIO: ArtManifest = {
     },
   },
 };
+
+describe("o selo do FOS 9000", () => {
+  it("um quadro por número, o último para o resto, e nada com zero", () => {
+    expect([0, 1, 9, 10, 37].map((n) => sealFrame(n, 10))).toEqual([undefined, 0, 8, 9, 9]);
+  });
+});
 
 describe("manifesto de arte (ADR-0053)", () => {
   it("as camadas se juntam na ordem, e a de cima cobre a de baixo", () => {

@@ -28,6 +28,7 @@ import {
   loopFrame,
   minuteOfDay,
   plaqueText,
+  sealFrame,
   seasonSheet,
   seasonTint,
   seatAt,
@@ -43,6 +44,7 @@ import {
   type Facing,
   type LightMode,
   type Resolved,
+  type ServiceState,
 } from "../art/manifest.ts";
 import { declutter, type Label, type Placement } from "../declutter.ts";
 import { BubbleKit, HeadView } from "./bubbles.ts";
@@ -56,7 +58,7 @@ import { clockText } from "../simclock.ts";
 import { glyphIndex, glyphRect, textWidth } from "../art/textbox.ts";
 import { tileAt, type TileGrid } from "../tiled.ts";
 import { computerLook, workshopFrame, workshopState } from "../workshop.ts";
-import { tileUnder, type WorldRenderer } from "./renderer.ts";
+import { tileUnder, type CameraMode, type WorldRenderer } from "./renderer.ts";
 
 const TILE = 32;
 const DROPS = 140;
@@ -71,7 +73,7 @@ const SEATED_DROP = 10;
 const FOG_SAVE_MS = 1000; // a lembrança da névoa vai ao navegador no máximo uma vez por segundo
 // Um mapa visual por endereço: as variantes do mapa (ADR-0070) têm cada uma o seu.
 const mapKey = (url: string): string => `visual-map:${url}`;
-// A tela mostra no máximo 32 × 18 tiles; um mapa maior (a Morada do Sol, ADR-0067) rola com a câmera.
+// Sem um tamanho pedido pela página, a tela mostra no máximo 32 × 18 tiles; um mapa maior (a Morada do Sol, ADR-0067) rola com a câmera.
 const VIEW = { width: 32, height: 18 };
 const DRAG = 6; // pixels de arrasto antes de virar arrastar, e não clique
 const FEET = 2; // os pés do LPC ficam um pouco acima da borda do quadro
@@ -126,6 +128,8 @@ class ThingView {
   private readonly label: Phaser.GameObjects.Text;
   private readonly badge: Phaser.GameObjects.Arc;
   private readonly mark: Phaser.GameObjects.Arc;
+  /** O selo do serviço (o FOS 9000): quantas coisas esperam. Só nasce quando a coisa tem um. */
+  private seal: Phaser.GameObjects.Image | undefined;
 
   constructor(scene: Phaser.Scene) {
     this.box = scene.add.rectangle(0, 0, TILE - 6, TILE - 6, 0xffffff).setStrokeStyle(1, 0x000000, 0.45);
@@ -179,10 +183,23 @@ class ThingView {
     }
   }
 
+  /** O selo por cima de tudo, até da noite: é da interface, e não da sala. */
+  showSeal(scene: Phaser.Scene, seal: { readonly sheet: string; readonly at: readonly [number, number] } | undefined, x: number, y: number, waiting: number): void {
+    const frames = seal === undefined || !scene.textures.exists(seal.sheet) ? 0 : scene.textures.get(seal.sheet).frameTotal - 1;
+    const frame = sealFrame(waiting, frames);
+    if (seal === undefined || frames === 0 || frame === undefined) {
+      this.seal?.setVisible(false);
+      return;
+    }
+    this.seal ??= scene.add.image(0, 0, seal.sheet).setOrigin(0, 0).setDepth(60);
+    this.seal.setTexture(seal.sheet, frame).setPosition(x * TILE + seal.at[0], y * TILE + seal.at[1]).setVisible(true);
+  }
+
   destroy(): void {
     for (const object of [this.box, this.image, this.front, this.label, this.badge, this.mark]) {
       object.destroy();
     }
+    this.seal?.destroy();
   }
 }
 
@@ -440,7 +457,16 @@ class WorldScene extends Phaser.Scene {
   readonly balloons = new Balloons();
   /** Quem a câmera segue; parar de seguir é arrastar, voltar é o botão. */
   follow: string | undefined;
-  following = true;
+  /** Seguir: `auto`, quando a pessoa assumiu o avatar (`tracked`); `on`, porque ela pediu; `off`,
+   * porque arrastou. */
+  following: "auto" | "on" | "off" = "auto";
+  tracked = true;
+  /** Os serviços de fora do mundo, pelo nome (o FOS 9000, ADR-0107). */
+  readonly services = new Map<string, ServiceState>();
+
+  get follows(): boolean {
+    return this.following === "on" || (this.following === "auto" && this.tracked);
+  }
   whole = false; // o mapa inteiro na tela, com zoom
 
   constructor() {
@@ -983,7 +1009,8 @@ class WorldScene extends Phaser.Scene {
         who.push(...(this.users.get(`${String(x + dx)},${String(y)}`) ?? []));
       }
       const seconds = time / 1000;
-      const shop = workshopState(kind?.workshop, id, entity.attributes, frame.state, frame.tick, who);
+      const service = kind?.service === undefined ? undefined : this.services.get(kind.service.of);
+      const shop = service?.state ?? workshopState(kind?.workshop, id, entity.attributes, frame.state, frame.tick, who);
       if (shop === undefined) {
         this.looks.delete(id);
       } else {
@@ -992,12 +1019,14 @@ class WorldScene extends Phaser.Scene {
       // Fora do dia, a aparência da noite (o abajur aceso, ADR-0097); a porta abre com quem chega.
       const { look, loop } = nightLook(kind, lookOf(this.art, entity.kind, entity.attributes), night);
       const busy =
+        (service === undefined ? undefined : loopFrame(kind?.service?.frames[service.state], seconds)) ??
         workshopFrame(kind?.workshop, shop, seconds) ??
         inUseFrame(kind?.in_use, users, seconds, this.doing) ??
         workshopFrame(kind?.workshop, computerLook(kind?.workshop, entity.attributes, frame.state), seconds) ??
         loopFrame(loop, seconds) ??
         (look.door === undefined ? undefined : doorFrame(look.door, { x, y }, people));
       view.show(this, look, x, y, busy);
+      view.showSeal(this, kind?.service?.seal, x, y, service?.waiting ?? 0);
     }
     for (const [id, view] of this.things) {
       if (!seen.has(id)) {
@@ -1096,7 +1125,7 @@ class WorldScene extends Phaser.Scene {
     cam.setZoom(1);
     cam.setBounds(0, 0, width, height);
     const at = this.follow === undefined ? undefined : this.seen.get(this.follow);
-    if (this.following && at !== undefined) {
+    if (this.follows && at !== undefined) {
       cam.centerOn(at.x * TILE + TILE / 2, at.y * TILE + TILE / 2);
     }
   }
@@ -1222,7 +1251,6 @@ export class PhaserRenderer implements WorldRenderer {
     this.scene.terrainDirty = true;
     this.grid = { width: grid.width, height: grid.height };
     this.fit();
-    this.buttons();
   }
 
   /** O canvas tem no máximo o tamanho da tela; o resto do mapa a câmera mostra (ADR-0067). Com uma
@@ -1234,6 +1262,7 @@ export class PhaserRenderer implements WorldRenderer {
       this.size = { width: width / TILE, height: height / TILE };
       this.game.scale.resize(width, height);
     }
+    this.buttons();
   }
 
   setView(size: { readonly width: number; readonly height: number } | undefined): void {
@@ -1243,8 +1272,30 @@ export class PhaserRenderer implements WorldRenderer {
 
   setWhole(whole: boolean): void {
     this.scene.whole = whole;
-    this.scene.following = true;
     this.buttons();
+  }
+
+  track(on: boolean): void {
+    if (on && !this.scene.tracked) {
+      this.scene.following = "auto"; // acabou de assumir: a câmera vai a quem ele assumiu
+    }
+    this.scene.tracked = on;
+  }
+
+  cameraMode(): CameraMode {
+    return this.scene.whole ? "sala" : this.scene.follows ? "seguir" : "livre";
+  }
+
+  scrolls(): boolean {
+    return this.big();
+  }
+
+  setService(name: string, state: ServiceState | undefined): void {
+    if (state === undefined) {
+      this.scene.services.delete(name);
+    } else {
+      this.scene.services.set(name, state);
+    }
   }
 
   viewRect(): { x: number; y: number; width: number; height: number } | undefined {
@@ -1261,13 +1312,13 @@ export class PhaserRenderer implements WorldRenderer {
   }
 
   recenter(): void {
-    this.scene.following = true;
+    this.scene.following = "on";
     this.scene.whole = false;
     this.buttons();
   }
 
   private big(): boolean {
-    return this.grid.width > VIEW.width || this.grid.height > VIEW.height;
+    return this.grid.width > this.size.width || this.grid.height > this.size.height;
   }
 
   /** A lembrança da névoa no navegador, por mundo e avatar; guardada também ao sair da página. */
@@ -1292,7 +1343,8 @@ export class PhaserRenderer implements WorldRenderer {
     this.fogButton.hidden = this.fogMode !== "toggle" || this.fogButton.hidden;
     this.fogButton.textContent = this.scene.fogOn ? "Ver tudo" : "Ver como o avatar";
     const big = this.big();
-    this.followButton.hidden = !big || (this.scene.following && !this.scene.whole);
+    this.followButton.hidden = !big || (this.scene.follows && !this.scene.whole);
+    this.element.classList.toggle("rola", big); // o dedo na sala anda por ela, e não pela página
     this.wholeButton.hidden = !big || this.scene.whole;
   }
 
@@ -1339,7 +1391,7 @@ export class PhaserRenderer implements WorldRenderer {
       const cam = this.scene.cameras.main;
       const scale = box.width === 0 ? 1 : canvas.width / box.width;
       this.scene.whole = false;
-      this.scene.following = false;
+      this.scene.following = "off";
       cam.setZoom(1);
       cam.scrollX -= (dx * scale) / cam.zoom;
       cam.scrollY -= (dy * scale) / cam.zoom;

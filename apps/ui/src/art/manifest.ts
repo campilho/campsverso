@@ -118,6 +118,27 @@ export interface WorkshopArt {
   readonly frames: Readonly<Record<string, Loop>>;
 }
 
+/** Os quadros pelo estado de um serviço de fora do mundo (o FOS 9000, ADR-0107), que a tela recebe
+ * ao vivo e o kernel não conhece. Sem notícia do serviço, vale o quadro da coisa. */
+export interface ServiceArt {
+  readonly of: string;
+  readonly frames: Readonly<Record<string, Loop>>;
+  /** O selo com quantas coisas esperam: a folha (um quadro por número, o último é "9+") e o canto
+   * dele, em pixels, a partir do canto de cima do tile da coisa. */
+  readonly seal?: { readonly sheet: string; readonly at: readonly [number, number] };
+}
+
+/** O que a tela sabe de um serviço: o estado, e quantas coisas esperam quem está olhando. */
+export interface ServiceState {
+  readonly state: string;
+  readonly waiting: number;
+}
+
+/** O quadro do selo para `waiting` coisas, numa folha de `frames` quadros; nada com zero. */
+export function sealFrame(waiting: number, frames: number): number | undefined {
+  return waiting <= 0 ? undefined : Math.min(Math.floor(waiting), frames) - 1;
+}
+
 export interface Variant {
   readonly when: Readonly<Record<string, Scalar>>;
   readonly look: Look;
@@ -135,6 +156,8 @@ export interface KindArt extends Look {
   readonly loop?: Loop;
   /** Os quadros pela oficina do dev (`WorkshopArt`), à frente de `in_use` e de `loop`. */
   readonly workshop?: WorkshopArt;
+  /** Os quadros pelo estado de um serviço (`ServiceArt`), à frente dos outros. */
+  readonly service?: ServiceArt;
   /** Quantos tiles a coisa ocupa para a direita, a partir do tile dela: quem está ao lado de
    * qualquer um deles a usa (o bloco do banheiro, de 4 tiles). */
   readonly width?: number;

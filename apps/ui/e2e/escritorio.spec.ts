@@ -42,7 +42,7 @@ test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a
   const trace = (id: string): Promise<unknown> =>
     page.evaluate((who) => (window as unknown as { campsverso: { motionTrace(id: string): unknown } }).campsverso.motionTrace(who), id);
   // O gerente é o telefonista (o M29): com um dev na sala, ele já está lá dentro, na cadeira da
-  // reunião (16, 4), e o humano o assume ali; sem dev, entra pela porta (9, 15). A seta vai para o
+  // reunião (20, 4), e o humano o assume ali; sem dev, entra pela porta (13, 15). A seta vai para o
   // lado com espaço: da porta para cima; da cadeira para baixo, pela porta da sala de reunião.
   let start: { x: number; y: number } | undefined;
   await expect
@@ -56,8 +56,8 @@ test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a
       { timeout: 20_000 },
     )
     .toBe(true);
-  const from = start ?? { x: 9, y: 15 };
-  expect([JSON.stringify({ x: 9, y: 15 }), JSON.stringify({ x: 16, y: 4 })]).toContain(JSON.stringify(from));
+  const from = start ?? { x: 13, y: 15 };
+  expect([JSON.stringify({ x: 13, y: 15 }), JSON.stringify({ x: 20, y: 4 })]).toContain(JSON.stringify(from));
   const down = from.y < 10;
   const arrow = down ? "ArrowDown" : "ArrowUp";
   const sign = down ? 1 : -1; // o sentido em que o y anda
@@ -129,7 +129,7 @@ test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a
       type Hook = { drawn(id: string): { x: number; y: number } | undefined };
       return (window as unknown as { campsverso: Hook }).campsverso.drawn("tiago");
     });
-  await expect.poll(dev, { timeout: 20_000 }).toEqual({ x: 2, y: 5 }); // o cubículo de cima (ADR-0097)
+  await expect.poll(dev, { timeout: 20_000 }).toEqual({ x: 6, y: 5 }); // o cubículo de cima (ADR-0107)
 
   // A fala que interrompe (ADR-0080): o dev para o bloco de trabalho e responde ao gerente.
   const said = (): Promise<string[]> =>
@@ -213,7 +213,7 @@ test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a
   await page.getByRole("button", { name: "1×", exact: true }).click();
   await expect(hud).toContainText(/(^|\D)1×/, { timeout: 10_000 });
   // O gerente aceitou ao lado do quadro, na linha 2: para a direita, a linha é livre até o vaso, na
-  // coluna 10 (a planta da reforma, ADR-0097).
+  // coluna 14 (a planta do FOS 9000, ADR-0107).
   const before = await drawn("gerente");
   expect(before).toBeDefined();
   const right: number[] = [];
@@ -247,13 +247,13 @@ test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a
 
   // A luz da sala (ADR-0088): o menu do interruptor, na parede à direita da porta, acende a luz, e
   // a conversa conta quem acendeu. De dia a sala não muda; à noite, o interruptor manda.
-  const lightSwitch = await tile(page, 10, 13);
+  const lightSwitch = await tile(page, 14, 13);
   await page.mouse.click(lightSwitch.x, lightSwitch.y, { button: "right" });
   await page.getByRole("menu", { name: "Interruptor" }).getByRole("menuitem", { name: /Acender a luz/ }).click();
   await expect(page.locator(".retro-talk").getByRole("log")).toContainText("Camps acendeu a luz da sala", { timeout: 30_000 });
 
   // A pausa do gerente (ADR-0082): o menu da máquina de café, na copa, e o café no HUD dele.
-  const machine = await tile(page, 13, 9);
+  const machine = await tile(page, 25, 9);
   await page.mouse.click(machine.x, machine.y, { button: "right" });
   const menu = page.getByRole("menu");
   await menu.getByRole("menuitem", { name: /Tomar um café/ }).click();
@@ -323,7 +323,7 @@ test("a ficha aberta: a devolução de 1.000 caracteres chega inteira ao quadro 
   // entra e se digita, e os que já estavam não são redesenhados (§4). O pedido que chega perto do
   // meio-dia espera o almoço do dev: uns 70 minutos do mundo, mais de 60 s a 72× (29/nov).
   await expect(board.getByRole("tab", { name: "Fazendo, 1 pedido" })).toBeVisible({ timeout: 120_000 });
-  const monitor = await tile(page, 2, 3);
+  const monitor = await tile(page, 6, 3);
   await page.mouse.move(monitor.x, monitor.y);
   await expect(page.locator(".retro-screen-hover")).toBeVisible();
   const standing = await page.evaluate(() => (window as unknown as { campsverso: { drawn(id: string): unknown } }).campsverso.drawn("gerente"));
@@ -476,9 +476,10 @@ test("sem uso, a tela avisa e solta o gerente, e um toque o segura (o M32, ADR-0
 
 test("o monitor maior: a sala na altura toda, o relógio de 7 segmentos e o pedido no quadro (ADR-0092)", async ({ page }) => {
   // As duas janelas do briefing-tela-2.md, §6, com a escala da sala de cada uma.
-  for (const [width, height, scale] of [
-    [1288, 720, 1.09],
-    [1456, 816, 1.28],
+  // A sala do demo tem 32 colunas (ADR-0107): o zoom é o mesmo, e a tela mostra as que cabem.
+  for (const [width, height, scale, columns] of [
+    [1288, 720, 1.09, 23],
+    [1456, 816, 1.28, 24],
   ] as const) {
     await page.setViewportSize({ width, height });
     await page.goto("/?view=player");
@@ -487,8 +488,8 @@ test("o monitor maior: a sala na altura toda, o relógio de 7 segmentos e o pedi
     await expect(page.locator(".retro-bar")).toBeHidden(); // a barra de baixo foi para o painel do monitor
     // A sala escala pelo CSS; o canvas do Phaser continua em 1x.
     const canvas = page.locator(".retro-screen canvas").first();
-    await expect.poll(async () => Math.round(((await canvas.boundingBox())?.width ?? 0) / 6.4), { timeout: 10_000 }).toBe(Math.round(scale * 100));
-    expect(await canvas.evaluate((c: HTMLCanvasElement) => [c.width, c.height])).toEqual([640, 512]);
+    await expect.poll(async () => Math.round(((await canvas.boundingBox())?.height ?? 0) / 5.12), { timeout: 10_000 }).toBe(Math.round(scale * 100));
+    expect(await canvas.evaluate((c: HTMLCanvasElement) => [c.width, c.height])).toEqual([columns * 32, 512]);
     // Nada passa da janela.
     expect(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])).toEqual([width, height]);
     // O relógio de 7 segmentos diz a hora do mundo para quem não vê o visor; as pessoas, o "?" e o
@@ -510,8 +511,8 @@ test("o monitor maior: a sala na altura toda, o relógio de 7 segmentos e o pedi
       )
       .toBe(0);
     if (width === 1288) {
-      // Na janela menor, com os três robôs, fica o primeiro, com o "+2" e os nomes dos outros.
-      await expect(panel.getByLabel(/^Mais 2 robôs: /)).toBeVisible();
+      // Na janela menor, com os seis robôs, fica o primeiro, com o "+5" e os nomes dos outros.
+      await expect(panel.getByLabel(/^Mais 5 robôs: /)).toBeVisible();
     }
     await expect(panel.getByRole("button", { name: "Os comandos" })).toBeVisible();
     await expect(panel.getByRole("button", { name: /o gerente$/ })).toBeVisible();
@@ -531,7 +532,7 @@ test("as janelas no padrão da tela: o menu colado ao clique, os comandos e os c
   }
   // O menu do sofá (briefing-tela-4.md, §2): colado ao clique, com o rabicho, um ícone por ação, o
   // foco na primeira linha pronta e o contorno da coisa clicada; ↓ anda, e o Esc fecha.
-  const sofa = await tile(page, 12, 4); // o sofá de dois lugares da sala de TV (ADR-0097)
+  const sofa = await tile(page, 16, 4); // o sofá de dois lugares da sala de TV (ADR-0097)
   await page.mouse.click(sofa.x, sofa.y, { button: "right" });
   const menu = page.getByRole("menu", { name: "Sofá" });
   await expect(menu).toBeVisible();
@@ -578,7 +579,7 @@ test("as janelas no padrão da tela: o menu colado ao clique, os comandos e os c
 
   // A fila (o plano das telas, fase 6): com o shift, os passos entram na fila; um clique sem o
   // shift troca a fila, e a tela avisa quantos passos saíram.
-  const spots = [await tile(page, 12, 6), await tile(page, 13, 6), await tile(page, 15, 7)];
+  const spots = [await tile(page, 16, 6), await tile(page, 17, 6), await tile(page, 18, 7)];
   await page.keyboard.down("Shift");
   for (const spot of spots.slice(0, 2)) {
     await page.mouse.click(spot.x, spot.y);
@@ -589,6 +590,46 @@ test("as janelas no padrão da tela: o menu colado ao clique, os comandos e os c
     await page.mouse.click(last.x, last.y);
   }
   await expect(page.locator(".notice")).toContainText(/a fila de \d+ passos? foi trocada/);
+});
+
+test("a sala maior que a tela rola no zoom de sempre: o arrasto, o mapa inteiro e o seguir (ADR-0107)", async ({ page }) => {
+  await page.setViewportSize({ width: 1456, height: 816 });
+  await page.goto("/?fos=consultando,3");
+  const canvas = page.locator(".retro-screen .phaser canvas").first();
+  // O teste de antes pode ter deixado o gerente com esta mesma pessoa.
+  await expect(page.getByRole("button", { name: /^(Assumir|Soltar) o gerente$/ })).toBeEnabled({ timeout: 45_000 });
+  const release = page.getByRole("button", { name: "Soltar o gerente" });
+  if (await release.isVisible()) {
+    await release.click();
+  }
+  await expect(page.getByRole("button", { name: "Assumir o gerente" })).toBeEnabled();
+  await expect.poll(() => canvas.evaluate((c: HTMLCanvasElement) => c.width), { timeout: 10_000 }).toBe(24 * 32);
+  const box = await canvas.boundingBox();
+  if (box === null) {
+    throw new Error("a sala não está na tela");
+  }
+  expect(Math.abs(box.width / (24 * 32) - (816 - 60 - 102) / 512)).toBeLessThan(0.01); // o zoom de 20 colunas
+  // Sem ninguém no gerente, a câmera fica onde a pessoa a deixou: a máquina do FOS 9000, fora da
+  // tela, entra com o arrasto.
+  const where = async (): Promise<number> => (await tile(page, 26, 2)).x;
+  const machine = await where();
+  expect(machine).toBeLessThan(box.x + box.width);
+  const whole = page.getByRole("button", { name: "Mapa inteiro" });
+  const follow = page.getByRole("button", { name: "Seguir o gerente" });
+  await expect(whole).toHaveAttribute("aria-pressed", "false");
+  await expect(follow).toHaveAttribute("aria-pressed", "false");
+  await page.screenshot({ path: `${SHOTS}/escritorio-fos.png` });
+  expect(await where()).toBeCloseTo(machine, 0);
+  await whole.click();
+  await expect(whole).toHaveAttribute("aria-pressed", "true");
+  for (const [x, y] of [[0, 0], [31, 15]] as const) {
+    const corner = await tile(page, x, y, true);
+    expect(corner.x).toBeGreaterThan(box.x);
+    expect(corner.x).toBeLessThan(box.x + box.width);
+  }
+  await follow.click();
+  await expect(follow).toHaveAttribute("aria-pressed", "true");
+  await expect(whole).toHaveAttribute("aria-pressed", "false");
 });
 
 test("no celular, a câmera segue o gerente num recorte da sala, e as abas trocam o painel (§4)", async ({ page }) => {

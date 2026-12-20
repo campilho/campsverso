@@ -19,6 +19,7 @@ from campsverso_cartridge_api import (
     KindDef,
     MetricDef,
     NeedDef,
+    Position,
     RuleImpl,
     SpawnDef,
     SystemSpec,
@@ -37,6 +38,16 @@ KERNEL_ACTIONS = frozenset({"move", "wait", "say"})
 CARTRIDGE_COMMAND = re.compile(r"campsverso\.cmd\.([a-z][a-z0-9_]*)\.[a-z0-9_.]+\.v[0-9]+")
 # O nome de uma variante entra no id do mapa (`farm_morada_do_sol-b`), que o contrato limita.
 MAP_VARIANT = re.compile(r"[a-z0-9_]{1,16}")
+
+
+@dataclass(frozen=True)
+class MapVariant:
+    """Uma variante do mapa (ADR-0070), com o que ela troca além dele (ADR-0107): dados do cartucho
+    e o tile por onde entram os avatares que têm um."""
+
+    tiled: Mapping[str, Any]
+    data: Mapping[str, Mapping[str, Any]] = field(default_factory=dict[str, Mapping[str, Any]])
+    enters_at: Position | None = None
 
 
 @dataclass(frozen=True)
@@ -158,7 +169,7 @@ class DefinitionBuilder:
     commands: dict[str, CommandSpec] = field(default_factory=dict[str, CommandSpec])
     rule_impls: dict[str, RuleImpl] = field(default_factory=dict[str, RuleImpl])
     tiled: Mapping[str, Any] | None = None
-    map_variants: dict[str, Mapping[str, Any]] = field(default_factory=dict[str, Mapping[str, Any]])
+    map_variants: dict[str, MapVariant] = field(default_factory=dict[str, MapVariant])
     spawns: dict[str, SpawnDef] = field(default_factory=dict[str, SpawnDef])
     avatars: dict[str, AvatarDef] = field(default_factory=dict[str, AvatarDef])
     initial_items: list[tuple[str, str, int]] = field(default_factory=list[tuple[str, str, int]])
@@ -265,10 +276,17 @@ class DefinitionBuilder:
     def set_map(self, tiled: Mapping[str, Any]) -> None:
         self.tiled = tiled
 
-    def add_map_variant(self, name: str, tiled: Mapping[str, Any]) -> None:
+    def add_map_variant(
+        self,
+        name: str,
+        tiled: Mapping[str, Any],
+        *,
+        data: Mapping[str, Mapping[str, Any]] | None = None,
+        enters_at: Position | None = None,
+    ) -> None:
         if not MAP_VARIANT.fullmatch(name):
             raise DefinitionError(f"nome de variante do mapa inválido: {name!r}")
-        self.map_variants[name] = tiled
+        self.map_variants[name] = MapVariant(tiled, data or {}, enters_at)
 
     def spawn(self, entity: SpawnDef, *, override: bool = False) -> None:
         _register(self.spawns, entity.entity_id, entity, override=override, what="entidade")
@@ -332,7 +350,17 @@ class DefinitionBuilder:
                 raise DefinitionError(
                     f"o cartucho {map_id!r} não tem a variante de mapa {map_variant!r} ({known})"
                 )
-            tiled, map_id = self.map_variants[map_variant], f"{map_id}-{map_variant}"
+            variant, map_id = self.map_variants[map_variant], f"{map_id}-{map_variant}"
+            tiled = variant.tiled
+            for namespace, changes in variant.data.items():
+                self.merge_data(namespace, changes)
+            if variant.enters_at is not None:
+                self.avatars = {
+                    avatar_id: replace(avatar, enters_at=variant.enters_at)
+                    if avatar.enters_at is not None
+                    else avatar
+                    for avatar_id, avatar in self.avatars.items()
+                }
         if tiled is None:
             raise DefinitionError("nenhuma camada definiu o mapa")
         grid = GridMap.from_tiled(tiled, map_id)

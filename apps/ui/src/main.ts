@@ -56,7 +56,7 @@ import { DevScreen } from "./retro/devscreen.ts";
 import { RetroTalk } from "./retro/conversation.ts";
 import { RaisedHands } from "./retro/raised.ts";
 import { FaceCache } from "./retro/faces.ts";
-import { PHONE, RetroFrame, type Camera } from "./retro/frame.ts";
+import { PHONE, RetroFrame } from "./retro/frame.ts";
 import { SystemMessages } from "./retro/messages.ts";
 import { Minimap } from "./retro/minimap.ts";
 import { chipsOf, clockView, lightOf, versionLine } from "./retro/model.ts";
@@ -67,6 +67,7 @@ import { ghostsOf } from "./retro/tickets.ts";
 import { parseTiledMap, tileAt as terrainAt, type TileGrid } from "./tiled.ts";
 import { devDesks, screenAt } from "./workshop.ts";
 
+const TILE = 32; // um tile do mapa em 1x
 const NOTICE_MS = 6000;
 const PANEL_EVERY_MS = 150;
 const PROPOSE = "campsverso.cmd.action.propose.v1";
@@ -87,6 +88,11 @@ const connection = new Connection(`${scheme}://${location.host}/ws?view=${view}$
 
 const map: WorldRenderer = debug ? new MapCanvas(el("canvas")) : new PhaserRenderer();
 map.follow?.(avatarId());
+// Um estado de mentira para a máquina do FOS 9000, para ver a arte: `?fos=consultando,3` (ADR-0107).
+const fakeFos = query.get("fos")?.split(",");
+if (fakeFos !== undefined) {
+  map.setService?.("fos", { state: fakeFos[0] ?? "", waiting: Number(fakeFos[1] ?? 0) || 0 });
+}
 map.setFog?.(view === "player" ? "always" : "toggle");
 const hud = el("div", { className: "hud" });
 // A faixa do escritório vivo (a parte 5 do M25): a troca de versão, a queda, a versão nova.
@@ -419,8 +425,11 @@ const retro = new RetroFrame(view, debug, {
   },
   help: () => { help.show(); },
   camera: (mode) => {
-    camera = mode;
-    fitScreen();
+    if (mode === "sala") {
+      map.setWhole?.(true);
+    } else {
+      map.recenter?.();
+    }
   },
   screen: (devId) => {
     if (store.state !== undefined) {
@@ -460,8 +469,8 @@ function renderVersion(banner: ReturnType<typeof bannerOf>): void {
 }
 
 // O celular (§4): a câmera segue o gerente em 1x, num recorte de 5:4 do monitor, com o minimapa no
-// canto; "sala" põe a sala inteira, com zoom. No computador e no tablet, a sala cabe inteira.
-let camera: Camera = "seguir";
+// canto; "sala" põe a sala inteira, com zoom. No computador e no tablet, a sala de 20 colunas cabe
+// inteira, e a maior rola no zoom de sempre (ADR-0107).
 const minimap = new Minimap();
 let talkCount = 0;
 
@@ -470,13 +479,10 @@ function fitScreen(): void {
     return;
   }
   map.follow?.(avatarId()); // o gerente; antes do welcome, a tela não sabe quem é de quem joga
-  if (retro.isPhone) {
-    map.setView?.(retro.screenSize());
-    map.setWhole?.(camera === "sala");
-  } else {
-    map.setView?.(undefined);
-    map.setWhole?.(false);
+  if (grid !== undefined) {
+    retro.setRoom(grid.width * TILE);
   }
+  map.setView?.(retro.isPhone ? retro.screenSize() : retro.viewSize());
 }
 
 matchMedia(PHONE).addEventListener("change", () => { requestAnimationFrame(fitScreen); });
@@ -492,6 +498,7 @@ function renderRetro(state: ObserverState): void {
   }
   retro.mount(appRoot, world, [board.element, talk.element], view === "operator" ? drawerOf(aside) : undefined, board.writeSlot);
   const mine = inControl(state, avatarId(), me());
+  map.track?.(mine || retro.isPhone); // no celular, a câmera segue o gerente mesmo sem assumi-lo
   const shown = clockText(state, shownTick);
   const banner = bannerOf({ status: store.status, everOpen: store.everOpen, notice: store.notice, fresh: store.fresh, alerts: store.alerts, now: Date.now() });
   const clockable = playerClock();
@@ -527,7 +534,8 @@ function renderRetro(state: ObserverState): void {
     clockButtons: () => (clockable ? clockButtons(state) : []),
     clockKey: JSON.stringify([clockable, state.clock.paused, state.clock.scale]),
     counts: { tickets: ticketsOf(state).length, talk: talkCount },
-    camera,
+    camera: map.cameraMode?.() ?? "seguir",
+    scrolls: map.scrolls?.() === true,
   });
   if (retro.isPhone) {
     minimap.draw(grid, art?.manifest, state, avatarId(), map.viewRect?.());
@@ -641,6 +649,7 @@ async function loadMap(id: string): Promise<void> {
   if (response.ok) {
     grid = parseTiledMap(await response.json());
     map.setGrid(grid);
+    requestAnimationFrame(fitScreen); // uma sala de outro tamanho muda a tela
   }
 }
 

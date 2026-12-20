@@ -6,6 +6,7 @@
 export const BIG = "(min-width: 1180px)";
 
 export const ROOM = { width: 640, height: 512 } as const;
+const TILE = 32;
 
 /** A barra de cima, o espaço entre as peças e a margem da página. */
 const TOP = 44;
@@ -25,17 +26,24 @@ export interface Layout {
   readonly scale: number;
   /** A largura do monitor, a tela mais as bordas. */
   readonly monitor: number;
+  /** Quantos pixels da sala, em 1x, a tela mostra na largura: a sala inteira, ou as colunas que
+   * couberem de uma sala maior (ADR-0107), que então rola. */
+  readonly view: number;
   /** O que sobra para o quadro e a conversa. */
   readonly right: number;
 }
 
-export function roomLayout(width: number, height: number): Layout {
+/** A escala é sempre a da sala de 20 colunas: uma sala mais larga não encolhe, ocupa a largura que a
+ * coluna da direita deixa, em casas inteiras, e rola no resto. */
+export function roomLayout(width: number, height: number, room: number = ROOM.width): Layout {
   const column = height - TOP - GAP - PAGE;
   const byHeight = (column - MONITOR_HEIGHT) / ROOM.height;
   const byWidth = (width - 2 * PAGE - GAP - RIGHT_MIN - MONITOR_WIDTH) / ROOM.width;
   const scale = Math.max(SMALLEST, Math.min(byHeight, byWidth));
-  const monitor = ROOM.width * scale + MONITOR_WIDTH;
-  return { scale, monitor, right: width - 2 * PAGE - GAP - monitor };
+  const fits = Math.floor((width - 2 * PAGE - GAP - RIGHT_MIN - MONITOR_WIDTH) / scale / TILE) * TILE;
+  const view = Math.max(Math.min(room, ROOM.width), Math.min(room, fits));
+  const monitor = view * scale + MONITOR_WIDTH;
+  return { scale, view, monitor, right: width - 2 * PAGE - GAP - monitor };
 }
 
 /** Os degraus da linha das pessoas no painel do monitor maior, do chip inteiro ao menor: duas linhas

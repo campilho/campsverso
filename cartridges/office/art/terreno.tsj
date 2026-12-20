@@ -5,10 +5,10 @@
   "name": "office-terreno",
   "image": "terreno.png",
   "imagewidth": 256,
-  "imageheight": 416,
+  "imageheight": 448,
   "tilewidth": 32,
   "tileheight": 32,
-  "tilecount": 104,
+  "tilecount": 106,
   "columns": 8,
   "margin": 0,
   "spacing": 0,
@@ -428,6 +428,14 @@
     {
       "id": 103,
       "type": "capacho"
+    },
+    {
+      "id": 104,
+      "type": "piso-taco"
+    },
+    {
+      "id": 105,
+      "type": "piso-elevado"
     }
   ]
 }

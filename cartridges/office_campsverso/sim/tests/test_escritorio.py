@@ -17,6 +17,7 @@ from campsverso_kernel.facts import Fact
 from campsverso_kernel.loader import build_world
 from campsverso_office_campsverso_sim.cartridge import robots
 from campsverso_office_sim import roles
+from campsverso_office_sim.config import bench_slots
 
 SAO_PAULO = timezone(timedelta(hours=-3))
 MONDAY = datetime(2026, 11, 16, tzinfo=SAO_PAULO)
@@ -614,12 +615,15 @@ def test_a_bancada_fica_no_cubiculo_ao_lado_do_dev_com_o_testador() -> None:
     }
 
 
+SLOTS = bench_slots([("bancada", Position(8, 4))])
+
+
 def test_os_robos_do_registro_vao_para_os_apoios_da_bancada() -> None:
     entries = [
         {"nome": "testador", "modulo": "tools.robos.testador", "descricao": "Roda os testes."},
         {"nome": "revisor", "modulo": "tools.robos.revisor", "descricao": "Lê o patch."},
     ]
-    spawned = robots(entries, Position(8, 4))
+    spawned = robots(entries, SLOTS)
     assert [(r.entity_id, r.position) for r in spawned] == [
         ("robo-testador", Position(7, 4)),
         ("robo-revisor", Position(8, 4)),
@@ -634,20 +638,27 @@ def test_os_robos_do_registro_vao_para_os_apoios_da_bancada() -> None:
         [{"nome": "Testador", "modulo": "tools.x"}],  # maiúscula
         [{"nome": "t", "modulo": "tools.x; rm -rf /"}],  # não é um módulo
         [{"nome": "t", "modulo": "a"}, {"nome": "t", "modulo": "b"}],  # repetido
-        [{"nome": f"r{i}", "modulo": "a"} for i in range(4)],  # a bancada tem três apoios
         [{"nome": "t", "modulo": "a", "reserva": "tools/robos/tests"}],  # não é uma lista
         [{"nome": "t", "modulo": "a", "reserva": ["com espaco ruim"]}],  # um caminho com espaço
         [{"nome": "t", "modulo": "a", "reserva": [f"p{i}" for i in range(9)]}],  # até oito
     ):
         with pytest.raises(ValueError, match="robos"):
-            robots(bad, Position(8, 4))
+            robots(bad, SLOTS)
+
+
+def test_o_robo_sem_apoio_no_mapa_fica_de_fora() -> None:
+    """A bancada dos mapas de antes tem três apoios; a oficina do mapa `fos`, nove (ADR-0107)."""
+    entries = [{"nome": f"r{i}", "modulo": "a"} for i in range(5)]
+    assert [r.entity_id for r in robots(entries, SLOTS)] == ["robo-r0", "robo-r1", "robo-r2"]
+    two = bench_slots([("b-2", Position(21, 9)), ("b-1", Position(18, 9))])
+    assert [r.position.x for r in robots(entries, two) if r.position] == [17, 18, 19, 20, 21]
 
 
 def test_a_reserva_do_registro_vai_no_robo_para_o_dev_script() -> None:
     """Os argumentos com que o script de reserva chama o robô: num atributo só, separados por
     espaço (os atributos de uma entidade são escalares)."""
     entry = {"nome": "testador", "modulo": "tools.robos.testador", "reserva": ["a/tests", "b"]}
-    assert robots([entry], Position(8, 4))[0].attributes["reserva"] == "a/tests b"
+    assert robots([entry], SLOTS)[0].attributes["reserva"] == "a/tests b"
     core = _core()
     assert core.world.entity_map["robo-testador"].attributes["reserva"] == "tools/robos/tests"
 

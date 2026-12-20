@@ -40,6 +40,13 @@
     "planta": { "image": "planta.png", "frame_width": 32, "frame_height": 64 },
     "lixeira": { "image": "lixeira.png", "frame_width": 32, "frame_height": 32 },
     "bancada": { "image": "bancada.png", "frame_width": 96, "frame_height": 64 },
+    "bancada_ilha": { "image": "bancada_ilha.png", "frame_width": 96, "frame_height": 64 },
+    "fos_maquina": { "image": "fos_maquina.png", "frame_width": 64, "frame_height": 96 },
+    "fos_impressora": { "image": "fos_impressora.png", "frame_width": 32, "frame_height": 64 },
+    "fos_fitas": { "image": "fos_fitas.png", "frame_width": 32, "frame_height": 64 },
+    "fos_selo": { "image": "fos_selo.png", "frame_width": 28, "frame_height": 24 },
+    "fichario": { "image": "fichario.png", "frame_width": 32, "frame_height": 64 },
+    "estante": { "image": "estante.png", "frame_width": 32, "frame_height": 64 },
     "robo_testador": { "image": "robo_testador.png", "frame_width": 32, "frame_height": 32 },
     "robo_revisor": { "image": "robo_revisor.png", "frame_width": 32, "frame_height": 32 },
     "robo_publicador": { "image": "robo_publicador.png", "frame_width": 32, "frame_height": 32 },
@@ -132,8 +139,31 @@
     "bench": {
       "sheet": "bancada",
       "frame": 0,
-      "workshop": { "of": "any", "frames": { "trabalhando": { "frames": [1] } } }
+      "workshop": { "of": "any", "frames": { "trabalhando": { "frames": [1] } } },
+      "variants": [{ "when": { "modelo": "ilha" }, "look": { "sheet": "bancada_ilha" } }]
     },
+    "fos_machine": {
+      "sheet": "fos_maquina",
+      "frame": 7,
+      "dx": 16,
+      "service": {
+        "of": "fos",
+        "frames": {"ocioso": {"frames": [0, 8, 16, 24], "fps": 1}, "recebendo": {"frames": [1, 9, 17, 25], "fps": 4}, "consultando": {"frames": [2, 10, 18, 26], "fps": 4}, "respondendo": {"frames": [3, 11, 19, 27], "fps": 4}, "esperando": {"frames": [4, 12, 20, 28], "fps": 1}, "rotina": {"frames": [5, 13, 21, 29], "fps": 4}, "lote": {"frames": [6, 14, 22, 30], "fps": 4}, "parado": {"frames": [7, 15, 23, 31], "fps": 1}},
+        "seal": { "sheet": "fos_selo", "at": [66, -58] }
+      }
+    },
+    "fos_printer": {
+      "sheet": "fos_impressora",
+      "frame": 7,
+      "service": { "of": "fos", "frames": {"ocioso": {"frames": [0, 8], "fps": 1}, "recebendo": {"frames": [1, 9], "fps": 4}, "consultando": {"frames": [2, 10], "fps": 4}, "respondendo": {"frames": [3, 11], "fps": 4}, "esperando": {"frames": [4, 12], "fps": 1}, "rotina": {"frames": [5, 13], "fps": 4}, "lote": {"frames": [6, 14], "fps": 4}, "parado": {"frames": [7, 15], "fps": 1}} }
+    },
+    "fos_tapes": { "sheet": "fos_fitas", "frame": 0 },
+    "card_catalog": {
+      "sheet": "fichario",
+      "frame": 0,
+      "service": { "of": "fos", "frames": { "consultando": { "frames": [1] } } }
+    },
+    "bookcase": { "sheet": "estante", "frame": 3 },
     "robot": {
       "sheet": "robo_testador",
       "frame": 0,
@@ -150,7 +180,10 @@
       "variants": [
         { "when": { "nome": "revisor" }, "look": { "sheet": "robo_revisor" } },
         { "when": { "nome": "publicador" }, "look": { "sheet": "robo_publicador" } },
-        { "when": { "nome": "briefing" }, "look": { "sheet": "robo_briefing" } }
+        { "when": { "nome": "briefing" }, "look": { "sheet": "robo_briefing" } },
+        { "when": { "nome": "dependencias" }, "look": { "sheet": "robo_publicador" } },
+        { "when": { "nome": "receita" }, "look": { "sheet": "robo_revisor" } },
+        { "when": { "nome": "resumo" }, "look": { "sheet": "robo_briefing" } }
       ]
     },
     "copa_table": { "sheet": "mesa_copa", "frame": 0, "in_use": { "actions": ["lunch"], "frames": [1] } },

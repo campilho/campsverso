@@ -5,15 +5,30 @@ export const SHOTS = "test-results/telas";
 
 /** O centro de um tile do mapa na tela. A tela diz onde, pela câmera (o mapa maior rola, ADR-0067);
  * sem o ajudante, a conta pelo tamanho do canvas do Phaser (32 px por tile, câmera parada). */
-export async function tile(page: Page, x: number, y: number): Promise<{ x: number; y: number }> {
+export async function tile(page: Page, x: number, y: number, dragged = false): Promise<{ x: number; y: number }> {
   const point = await page.evaluate(
     ([tx, ty]) => (window as unknown as { campsverso?: { tileCenter(x: number, y: number): { x: number; y: number } | undefined } }).campsverso?.tileCenter(tx, ty),
     [x, y] as const,
   );
-  if (point !== undefined) {
-    return point;
-  }
   const canvas = page.locator(".phaser canvas");
+  if (point !== undefined) {
+    // Uma sala maior que a tela (ADR-0107): o tile que ficou de fora vem com o arrasto, como a
+    // pessoa faz; a câmera então para de seguir, e o lugar devolvido vale até ela mexer de novo.
+    const view = await canvas.boundingBox();
+    const inside = (from: number, size: number, at: number): boolean => at > from + 4 && at < from + size - 4;
+    if (dragged || view === null || (inside(view.x, view.width, point.x) && inside(view.y, view.height, point.y))) {
+      return point;
+    }
+    const middle = { x: view.x + view.width / 2, y: view.y + view.height / 2 };
+    const reach = (by: number, size: number): number => Math.max(-size * 0.45, Math.min(size * 0.45, by));
+    const start = { x: middle.x - reach(middle.x - point.x, view.width), y: middle.y - reach(middle.y - point.y, view.height) };
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(middle.x, middle.y, { steps: 6 });
+    await page.mouse.up();
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    return tile(page, x, y, true);
+  }
   const box = await canvas.boundingBox();
   const size = await canvas.evaluate((c: HTMLCanvasElement) => ({ width: c.width, height: c.height }));
   if (box === null) {

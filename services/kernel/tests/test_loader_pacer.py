@@ -8,6 +8,7 @@ from campsverso_cartridge_api import (
     CommandContext,
     ItemDef,
     MetricDef,
+    Position,
     Rejection,
     WorldBuilder,
     WorldOps,
@@ -215,3 +216,34 @@ def test_o_comando_do_cartucho_e_do_dominio_dele_e_esta_nos_contratos() -> None:
     layer = CommandLayer(CartridgeManifest("office", "1.0.0", ("lab",)), office)
     definition = build_world("office", {"lab": LabCartridge(), "office": layer})
     assert list(definition.commands) == [office]
+
+
+@dataclass(frozen=True)
+class VariantLayer:
+    """Uma camada com uma variante do mapa que troca dados e a entrada (ADR-0107)."""
+
+    manifest: CartridgeManifest
+
+    def contribute(self, world: WorldBuilder) -> None:
+        world.merge_data("lab", {"porta": {"x": 1}, "outro": 7})
+        world.add_map_variant(
+            "b", lab_map(), data={"lab": {"porta": {"x": 2}}}, enters_at=Position(2, 2)
+        )
+
+    def rules_file(self) -> Path | None:
+        return None
+
+
+def test_a_variante_do_mapa_troca_so_o_que_ela_diz() -> None:
+    chain = {
+        "lab": LabCartridge(),
+        "top": VariantLayer(CartridgeManifest("top", "1.0.0", ("lab",))),
+    }
+    plain, other = build_world("top", chain), build_world("top", chain, map_variant="b")
+    assert plain.data["lab"]["porta"] == {"x": 1}
+    assert (other.data["lab"]["porta"], other.data["lab"]["outro"]) == ({"x": 2}, 7)
+    assert other.grid.map_id == "top-b"
+    # Só quem entra por uma porta muda de porta; os do laboratório nascem no mundo.
+    assert [a.enters_at for a in other.avatars.values()] == [
+        a.enters_at for a in plain.avatars.values()
+    ]

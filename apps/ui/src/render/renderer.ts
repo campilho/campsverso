@@ -1,10 +1,12 @@
 /** O que a tela espera de quem desenha o mundo: o canvas de depuração ou o Phaser (ADR-0053). */
 import type { ObserverState } from "@campsverso/contracts";
 
-import type { ArtManifest } from "../art/manifest.ts";
+import type { ArtManifest, ServiceState } from "../art/manifest.ts";
 import type { Sight } from "../fog.ts";
 import type { MotionClock } from "../motion.ts";
 import type { TileGrid } from "../tiled.ts";
+
+export type CameraMode = "sala" | "seguir" | "livre";
 
 export interface WorldRenderer {
   /** O elemento que vai na página e recebe os cliques. */
@@ -26,6 +28,15 @@ export interface WorldRenderer {
   setView?(size: { readonly width: number; readonly height: number } | undefined): void;
   /** A sala inteira na vista, com zoom ("sala"), ou a câmera seguindo ("seguir"). */
   setWhole?(whole: boolean): void;
+  /** A pessoa assumiu quem a câmera segue: ela o acompanha. Sem isso, fica onde a pessoa a deixou,
+   * até o botão de seguir (ADR-0107). */
+  track?(on: boolean): void;
+  /** O que a câmera faz agora: a sala inteira, seguindo, ou parada onde a pessoa a deixou. */
+  cameraMode?(): CameraMode;
+  /** A sala é maior que a tela: a câmera rola, e os botões dela servem. */
+  scrolls?(): boolean;
+  /** O estado de um serviço de fora do mundo (o FOS 9000), para a coisa que o mostra. */
+  setService?(name: string, state: ServiceState | undefined): void;
   /** O que a câmera mostra agora, em tiles, para o minimapa. */
   viewRect?(): { readonly x: number; readonly y: number; readonly width: number; readonly height: number } | undefined;
   /** A névoa da visão do jogador (ADR-0068): sempre, ou com o botão do operador. */

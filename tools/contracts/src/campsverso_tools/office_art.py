@@ -35,6 +35,9 @@ from campsverso_tools.png import Img, blank, crop, encode_png, paste, paste_over
 
 REPO = Path(__file__).resolve().parents[4]
 SOURCE = REPO / "docs/design/escritorio-arte/folhas"
+# As salas novas e o FOS 9000 (ADR-0107): as folhas vieram em outras pastas do design.
+ROOMS = REPO / "docs/design/mapas/folhas-novas"
+ORACLE = REPO / "docs/design/oraculo/folhas-novas"
 GENRE = REPO / "cartridges/office/art"
 SCENARIO = REPO / "cartridges/office_campsverso/art"
 SCREEN = REPO / "docs/design/escritorio-arte/tela"
@@ -142,6 +145,20 @@ WALL_PIECES = (
     *((f"janela-sp-noite-{name}", "janela_sp_noite", k) for k, name in enumerate(SP_WINDOW)),
     ("placa-entrada", "placa_entrada", 0),
 )
+# O que a sala do FOS 9000 usa, copiado para o gênero: a pasta, a folha e o nome no cartucho.
+FOS_SHEETS = (
+    (ORACLE, "ora_mainframe", "fos_maquina"),
+    (ORACLE, "ora_impressora", "fos_impressora"),
+    (ORACLE, "ora_fitas", "fos_fitas"),
+    (ORACLE, "ora_selo", "fos_selo"),
+    (ROOMS, "fichario", "fichario"),
+    (ROOMS, "estante", "estante"),
+)
+# Os pisos das salas novas, na folha `piso`: o taco e o elevado.
+FLOORS = (("piso-taco", 1), ("piso-elevado", 4))
+# A ilha da oficina é a bancada sem o painel do fundo, cortada na altura do tampo: quem trabalha
+# atrás dela aparece (ADR-0107).
+ISLAND_TOP, ISLAND_MARGIN = 40, 1
 # A marmita aberta na mesinha da copa, no quadro de 32 x 64 dela (a prévia: 8 px da esquerda, 30
 # do alto).
 LUNCHBOX_AT = (8, 30)
@@ -193,6 +210,9 @@ def tiles() -> list[tuple[str, Img]]:
     # A reforma (ADR-0097) vem no fim, para o mapa visual de sempre não mudar de número.
     named += [(name, frame("parede_alta", k)) for k, name in enumerate(TALL_WALL)]
     named += [("capacho", frame("capacho", 0))]  # no corredor, diante da porta de entrada
+    # Os pisos das salas do mapa `fos` (ADR-0107), no fim pelo mesmo motivo.
+    rooms = read_png(ROOMS / "piso.png")
+    named += [(name, crop(rooms, column * T, 0, T, T)) for name, column in FLOORS]
     return named
 
 
@@ -230,6 +250,18 @@ def copa_table() -> Img:
     paste(sheet, table, 0, 0)
     paste(sheet, table, T, 0)
     paste_over(sheet, box, T + LUNCHBOX_AT[0], LUNCHBOX_AT[1])
+    return sheet
+
+
+def island() -> Img:
+    """A bancada baixa do meio da oficina: os quadros da bancada sem o que passa do tampo, com o
+    contorno em cima."""
+    sheet = read_png(SOURCE / "bancada.png")
+    width = len(sheet[0])
+    for y in range(ISLAND_TOP + 1):
+        for x in range(width):
+            inside = ISLAND_MARGIN <= x % DESK_W < DESK_W - ISLAND_MARGIN
+            sheet[y][x] = VOID if y == ISLAND_TOP and inside else (0, 0, 0, 0)
     return sheet
 
 
@@ -387,6 +419,9 @@ def outputs() -> dict[Path, bytes]:
     }
     for name in (*FURNITURE, *LOOSE, *INTERFACE):
         files[GENRE / f"{name}.png"] = (SOURCE / f"{name}.png").read_bytes()
+    for folder, source, name in FOS_SHEETS:
+        files[GENRE / f"{name}.png"] = (folder / f"{source}.png").read_bytes()
+    files[GENRE / "bancada_ilha.png"] = encode_png(island())
     files[GENRE / "fonte.png"] = encode_png(font_sheet())
     files[GENRE / "icones.png"] = encode_png(icons_sheet())
     text = json.dumps(bubbles(), indent=2, ensure_ascii=False) + "\n"

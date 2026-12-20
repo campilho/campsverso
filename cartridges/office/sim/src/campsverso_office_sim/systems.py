@@ -48,6 +48,7 @@ from campsverso_office_sim.config import (
     NAMESPACE,
     ROBOT,
     at_lunch,
+    bench_slots,
     door,
     in_window,
     lunch_out,
@@ -284,9 +285,9 @@ def bench(ctx: SystemContext, ops: WorldOps) -> None:
         return
     wanted = {str(robot["id"]): robot for robot in declared}
     present = {e.entity_id: e for e in view.entities(ROBOT)}
-    # O apoio conta da bancada do mundo: numa variante do mapa (ADR-0097), ela fica noutro lugar.
-    benches = sorted(view.entities(BENCH), key=lambda e: e.entity_id)
-    where = benches[0].position if benches else None
+    # O apoio conta das bancadas do mundo: numa variante do mapa, elas ficam noutro lugar
+    # (ADR-0097), e pode haver mais de uma (ADR-0107). O robô sem apoio fica de fora.
+    slots = bench_slots((e.entity_id, e.position) for e in view.entities(BENCH) if e.position)
     for robot_id in sorted(present):
         if robot_id not in wanted and not view.targeted(robot_id):
             ops.despawn(robot_id, "registro")
@@ -294,15 +295,18 @@ def bench(ctx: SystemContext, ops: WorldOps) -> None:
         attributes = cast(dict[str, Any], robot.get("attributes") or {})
         found = present.get(robot_id)
         if found is None:
-            slot = robot.get("slot")
-            spot = (
-                Position(where.x - 1 + int(slot), where.y)
-                if where is not None and slot is not None
-                else Position(int(robot["x"]), int(robot["y"]))
-            )
+            slot = int(robot["slot"])
+            if slot >= len(slots):
+                continue
             name = str(robot.get("name") or robot_id)
             ops.spawn(
-                SpawnDef(robot_id, ROBOT, position=spot, display_name=name, attributes=attributes)
+                SpawnDef(
+                    robot_id,
+                    ROBOT,
+                    position=slots[slot],
+                    display_name=name,
+                    attributes=attributes,
+                )
             )
         elif any(found.attributes.get(key) != value for key, value in attributes.items()):
             ops.set_attributes(robot_id, visible=attributes)

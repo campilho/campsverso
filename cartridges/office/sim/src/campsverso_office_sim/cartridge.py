@@ -64,6 +64,12 @@ def _kinds() -> tuple[KindDef, ...]:
         KindDef(config.PROJECTION_SCREEN),  # na parede do fundo, como o quadro
         KindDef(config.FLIPCHART, blocking=True),
         KindDef(config.LAMP_TABLE, blocking=True),
+        # A sala do FOS 9000 (ADR-0107): a máquina e o que fica em volta, só mobília para o mundo.
+        KindDef(config.FOS_MACHINE, blocking=True),
+        KindDef(config.FOS_TAPES, blocking=True),
+        KindDef(config.FOS_PRINTER, blocking=True),
+        KindDef(config.CARD_CATALOG, blocking=True),
+        KindDef(config.BOOKCASE, blocking=True),
         KindDef(config.HAND),  # a mão levantada (o M29): sem lugar no mapa, como uma ficha solta
         KindDef(config.PROJECT),  # o projeto (o M35): no quadro, como o pedido
         KindDef(config.PLAN_ITEM),  # um item do plano à espera da aprovação (o M35)
