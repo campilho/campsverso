@@ -201,7 +201,7 @@ Cada passo é um commit, com o `check-rapido` verde. Os pushes ficam no fim de c
 20. O `make medida` e o `make travas` com os freios novos.
     *Push 5.*
 
-**Parte 6: as provas**
+**Parte 6: as provas** *(em 19/dez, o usuário levou os passos 22 a 24 para o fechamento da v0.5, no M38; o 21 está feito desde 14/dez)*
 21. O supervisor instalado pelo `launchd` no escritório vivo, numa noite.
 22. **A prova do sono,** com o usuário fechando a tampa.
 23. **O pedido grande** no escritório vivo (§12, decisão 11): três sessões ou mais, entregue, e a medida dele.

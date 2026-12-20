@@ -251,7 +251,7 @@ Cada passo é um commit com o `check-rapido` verde; os e2e do escritório no fim
 12. O Chromium na receita e a imagem nova (com o seu ok).
 13. A pilha do ramo no computador próprio, a fumaça, os testes da tela e a foto no telefone.
 
-**Parte 7: o primeiro projeto**
+**Parte 7: o primeiro projeto** *(emenda de 19/dez: as telas novas do projeto vão para o M37, e a proposta é que este primeiro projeto abra o M38, como o ensaio antes do exame)*
 
 14. O requisito e o gabarito.
 15. O projeto no escritório vivo, do plano à promoção (pago, com o seu ok e o teto).

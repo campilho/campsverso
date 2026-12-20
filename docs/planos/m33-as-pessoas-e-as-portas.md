@@ -135,6 +135,8 @@ Cada passo é um commit, com o `check-rapido` verde. Os pushes ficam no fim de c
 
 *Em 15/dez, à noite: o login e a rede de casa ligados no escritório vivo (o `ea7817c`), o Mac e um Galaxy S24 entraram, com a autoridade aceita. Em 16/dez, o usuário deixou o resto da prova para o fim de semana e pediu o acesso mais simples: a autoridade ficou opcional no README, e sem ela o navegador avisa uma vez e segue. A conferir: o WebSocket do Safari do iPhone depois do aviso.*
 
+*Em 19/dez: o usuário faz o iPad e o iPhone no fim de semana, possivelmente no domingo, 20/dez. Um de cada vez basta: o Camps no Mac, o `jogador` no iPad e o convidado no iPhone.*
+
 **O fechamento:** o "Como ficou" na ADR-0104 e neste plano, o diário, o `CLAUDE.md`, o README, o `make sessoes MARCO=M33` e o print do marco.
 
 ## 9. Testes do marco

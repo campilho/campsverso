@@ -91,3 +91,20 @@ O levantamento no código, feito em 7/dez, sustenta as decisões:
 - **A v0.5 gasta mais com modelos que a v0.4.** Cada projeto tem o teto dele, o ok antes e a conta do anterior na mesa.
 - **O `futuro.md`, o `CLAUDE.md` e o README** contam a v0.5 nessa linha.
 - **O M31 começa pelo plano,** antes do código.
+
+## Emenda de 19/dez: as provas no fim, e as telas do projeto no M37
+
+O usuário mudou a ordem, com o M35 pronto na mecânica e o M31, o M32 e o M33 à espera de provas:
+
+1. **A prova do M31** (outra pessoa instala numa máquina limpa) vai para o fechamento da versão. Testa-se a v0.5 inteira, e não um pedaço dela.
+2. **As provas do M32** (o sono, o pedido grande e a semana útil) também vão para o fechamento.
+3. **A prova do M33** (o login no iPad e no iPhone) fica com o usuário, no fim de semana de 20/dez.
+4. **O M36, o FOS 9000, começa agora.**
+5. **As telas novas do projeto entram no M37,** com a reunião e a meta: o desenho já junta as três coisas.
+6. **O M38 faz a entrega grande e testa todo o resto.**
+
+**O que isso custa:** o M38 fica maior, e um defeito do M31 ou do M32 só aparece no fim. Os testes automáticos e o uso diário do escritório vivo cobrem parte disso.
+
+**À espera do usuário, com a nossa recomendação:**
+- **o primeiro projeto** (a tela da ficha, até US$ 25) abre o M38, com as telas do M37. Sem esse ensaio, o exame seria a primeira vez que a mecânica do M35 roda de verdade;
+- **o subprojeto paralelo** (os textos da tela por língua, a decisão 6) sai da v0.5 e volta ao `futuro.md`. Ele contava com o primeiro projeto já feito.

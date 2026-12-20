@@ -2,7 +2,7 @@
 
 *Proposto em 7/dez/2026, à noite, depois do plano macro da v0.5 (ADR-0101). **Aprovado pelo usuário na mesma noite,** com as 13 decisões como recomendadas; as decisões estão na ADR-0102.*
 
-*O M31 está feito (13/dez), com a prova da instalação pendente: o "Como ficou" na §13.*
+*O M31 está feito (13/dez), com a prova da instalação pendente: o "Como ficou" na §13. Em 19/dez, o usuário levou a prova para o fechamento da v0.5, no M38, com a versão inteira.*
 
 **Em uma frase:** o projeto passa a saber o que vem de fora e em que versão, o GitHub passa a vigiar o código e as dependências sem modelo, a constituição do PR do dev passa a cobrir o que a v0.4 deixou de fora, e outra pessoa consegue instalar o Campsverso só com o agente dela.
 
