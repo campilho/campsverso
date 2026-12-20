@@ -365,7 +365,7 @@ async def test_na_mente_a_mao_vem_antes_e_o_teto_do_dia_desliga_a_mesa(tmp_path:
         telemetry=telemetry,
     )
     parts = mind.drain_events()[0]["data"]["parts"]
-    assert [p["name"] for p in parts] == ["mesa", "decisao"]
+    assert [p["name"] for p in parts] == ["mesa", "decisao", "reuniao"]
     hand = {
         "entity_id": "mao-001",
         "kind": "hand",

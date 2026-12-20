@@ -177,6 +177,8 @@ class MeteredModel:
             data["fallback"] = True
         if request.effort is not None:
             data["effort"] = request.effort
+        if request.project_id is not None:
+            data["project_id"] = request.project_id  # a reunião e a especificação (ADR-0108)
         if advised is not None:
             data["advisor"] = advised
         if harness is not None:

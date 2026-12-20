@@ -21,6 +21,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, cast
 
+from campsverso_controller_runner.meeting_voice import route_lines, route_waits
 from campsverso_mind import Mind
 from campsverso_ports import (
     BlobStore,
@@ -125,6 +126,8 @@ def matters(view: Mapping[str, Any]) -> list[Matter]:
         if _attrs(project).get("estado") not in WORKING or str(ticket["entity_id"]) in asked:
             continue
         kind = _kind(ticket, project)
+        if kind == STUCK and route_waits(view, ticket):
+            continue  # a equipe ainda vai opinar (o M37): a decisão vem depois da reunião
         if kind is not None:
             found.append(Matter(kind, ticket, project))
     return sorted(found, key=lambda m: m.number)
@@ -457,6 +460,9 @@ class ProjectDesk:
         parts.append(f"Quem entregou: {member.name if member else maker} (id {maker})")
         if matter.kind == STUCK:
             parts.append(f"O último motivo ({a.get('escalado')}):\n{a.get('comentario')}")
+            said = route_lines(view, matter.ticket)
+            if said:
+                parts.append("O que a equipe disse na reunião de rota:\n" + "\n".join(said))
         parts.append("A equipe:\n" + "\n".join(self._members()))
         others = self._board_lines(view, matter)
         if others:

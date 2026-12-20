@@ -87,6 +87,9 @@ class Mind:
     # projeto e como decidi-lo, com um modelo próprio no mundo. Vazio, a mente não decide projetos.
     decision: tuple[Mapping[str, Any], ...] = ()
     decision_session: str = ""
+    # A reunião e a especificação (o M37, ADR-0108): os itens, as instruções e as ferramentas, uma
+    # por tipo de reunião. Vazio, a fala é a da rotina.
+    meetings: Mapping[str, Any] | None = None
 
     def extend(self, *, card: str | None = None, notes: str | None = None) -> Mind:
         """Uma camada por cima (ADR-0031): o cenário troca o cartão, ou as notas, do gênero."""

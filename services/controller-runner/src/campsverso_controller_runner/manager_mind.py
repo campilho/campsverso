@@ -45,6 +45,7 @@ from typing import Any, cast
 from campsverso_controller_runner import instructions
 from campsverso_controller_runner.knowledge import HouseRules, KnowledgeLine
 from campsverso_controller_runner.manager_desk import ProjectDesk
+from campsverso_controller_runner.meeting_voice import MeetingVoice, my_meeting
 from campsverso_controller_runner.runner import Controller
 from campsverso_mind import Mind
 from campsverso_ports import Effort, ModelCallError, ModelPort, ModelRequest, Telemetry
@@ -271,6 +272,19 @@ class ManagerMind:
         self._desk = desk
         self._rules = None if knowledge is None else HouseRules(knowledge)
         self._events: list[dict[str, Any]] = []
+        self._voice = (  # o fecho do repasse (o M37)
+            None
+            if mind.meetings is None
+            else MeetingVoice(
+                port,
+                mind.meetings,
+                avatar_id=avatar_id,
+                model=model,
+                identity=mind.card,
+                ruled=lambda text: text if self._rules is None else self._rules.add_to(text),
+                telemetry=telemetry,
+            )
+        )
         self._publish_instructions()
         self._tools = [dict(t) for t in mind.switchboard]
         self._view: dict[str, Any] | None = None
@@ -309,6 +323,7 @@ class ManagerMind:
         parts = (
             ("mesa", self._system),
             ("decisao", "" if desk is None else desk.system),
+            ("reuniao", "" if self._voice is None else self._voice.instructions),
             ("regras", "" if rules is None else rules.text),
         )
         self._events.append(instructions.published(self._avatar, parts))
@@ -381,6 +396,9 @@ class ManagerMind:
         if self.off:
             return dict(self._script.decide(_without_call(view, self._avatar)))
         await self._read_rules(view)
+        talk = await self._meet(view, waiting)
+        if talk is not None:
+            return talk
         if not waiting:
             rejected = decision.get("reason") == "action_rejected"
             mine = await self._loop(view)
@@ -405,6 +423,22 @@ class ManagerMind:
             self._answers[hand_id] = (proposal, 1)
             self._pending = hand_id
         return dict(proposal)
+
+    async def _meet(
+        self, view: Mapping[str, Any], waiting: Sequence[Mapping[str, Any]]
+    ) -> dict[str, Any] | None:
+        """A reunião do gerente (o M37): a rotina o leva à mesa e o segura nela; na vez dele, o
+        modelo fecha o repasse. Uma mão aberta vem antes, menos na vez dele."""
+        found = None if self._voice is None else my_meeting(view, self._avatar)
+        if self._voice is None or found is None:
+            return None
+        a = _attrs(found)
+        here = a.get("estado") == "chamada" or self._avatar in str(a.get("presentes")).split()
+        if not here or (waiting and a.get("vez") != self._avatar):
+            return None
+        calm = {**view, "entities": [e for e in _entities(view) if e.get("kind") != HAND]}
+        proposal = dict(self._script.decide(calm))
+        return await self._voice.step(view, proposal, exceeded=self._exceeded) or proposal
 
     async def _consider(self, view: Mapping[str, Any], hand: Mapping[str, Any]) -> dict[str, Any]:
         """O modelo olha a mão uma vez: a resposta com a citação conferida, ou a ligação."""

@@ -12,6 +12,7 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
 - **A especificação,** `campsverso.data.especificacao.v1` (`data/especificacao.v1`): o objetivo, as histórias com os critérios, o que fica de fora e o que ficou em aberto. Sai no `campsverso.office.project.specified.v1`, com a previsão do kernel.
 - O `data.plano.v1` ganha `phase` e `stories` em cada pedido, e o `office.ticket.created.v1`, os mesmos dois, todos opcionais.
 - O `llm.call.completed.v1` ganha `project_id`, opcional: a chamada feita em nome de um projeto, sem um pedido.
+- O `cognition.instructions.published.v1` não muda de formato: a mente publica mais uma parte, `reuniao`, com o que diz ao modelo nas reuniões e na especificação.
 
 ### O FOS 9000 (ADR-0107)
 

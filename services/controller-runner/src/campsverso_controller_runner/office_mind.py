@@ -70,6 +70,7 @@ from campsverso_controller_runner.hands import (
 )
 from campsverso_controller_runner.knowledge import INSTRUCTIONS as FOS_INSTRUCTIONS
 from campsverso_controller_runner.knowledge import HouseRules, KnowledgeLine, shared
+from campsverso_controller_runner.meeting_voice import MeetingVoice
 from campsverso_controller_runner.runner import Controller
 from campsverso_controller_runner.workshop import WorkshopSession, clearance_of, project_branch
 from campsverso_mind import Clock, Memory, Mind
@@ -486,6 +487,21 @@ class OfficeMind:
         self._fuse_warned = False
         self._events: list[dict[str, Any]] = []  # o que a mente publica além do caderno
         # As instruções como o modelo as recebe, para a ficha da tela (o M34, ADR-0105).
+        # A voz da reunião e a especificação (o M37, ADR-0108): uma chamada por vez de falar.
+        self._voice = (
+            None
+            if mind.meetings is None
+            else MeetingVoice(
+                port,
+                mind.meetings,
+                avatar_id=avatar_id,
+                model=model,
+                identity=self._identity,
+                effort=effort,
+                ruled=self._ruled,
+                telemetry=telemetry,
+            )
+        )
         self._publish_instructions()
         # O orçamento (ADR-0080, decisão 15): o teto do dia ou do total desliga a mente, e a rotina
         # conduz o dev; o de um pedido para a sessão dele. Sem sinal da guarda, a mente desliga. O
@@ -689,7 +705,8 @@ class OfficeMind:
                 return _say(STOPPED_LINE if self._stopped else OFF_LINE)
             proposal = dict(self._script.decide(view))
             proposal.pop("workshop", None)
-            return self._no_bare_delivery(proposal, view)
+            spoken = await self._meet(view, proposal, silent=True)
+            return spoken or self._no_bare_delivery(proposal, view)
         if not self.held:  # a revisão da manhã chama o modelo: o teto a segura também
             await self._maybe_review()
             await self._read_rules(view)
@@ -702,6 +719,9 @@ class OfficeMind:
             return self._keep_working(view, delivery)
         proposal = dict(self._script.decide(view))
         proposal.pop("workshop", None)  # a sessão fixa do script é só da reserva sem modelo
+        spoken = await self._meet(view, proposal, silent=self.held)
+        if spoken is not None:
+            return spoken
         ticket = doing_ticket(view)
         if proposal.get("action") != "work" or ticket is None:
             return self._no_bare_delivery(proposal, view)
@@ -748,6 +768,16 @@ class OfficeMind:
             "intent": OPENED_LINE.format(session=following, number=number),
         }
 
+    async def _meet(
+        self, view: Mapping[str, Any], proposal: Mapping[str, Any], *, silent: bool
+    ) -> dict[str, Any] | None:
+        """A vez de falar e a especificação com a voz do modelo (o M37); nada quando a rotina
+        propôs outra coisa. Com um teto estourado, o do projeto incluído, ele passa a vez."""
+        if self._voice is None:
+            return None
+        self._voice.settle(view)
+        return await self._voice.step(view, proposal, silent=silent, exceeded=self._exceeded)
+
     # ------------------------------------------------------------- a sessão como fato (o M32)
 
     def _settled(self, delivery: Mapping[str, Any]) -> None:
@@ -760,6 +790,8 @@ class OfficeMind:
                 continue
             if data.get("action") == "close_session" and self._closing is not None:
                 self._bare_close(data)
+            if self._voice is not None:
+                self._voice.refused(data)
             if data.get("action") == "reflect" and self._reflect_asked is not None:
                 ticket_id = self._reflect_asked[0]
                 detail = str(data.get("detail") or data.get("reason") or "recusada")
@@ -1140,6 +1172,7 @@ class OfficeMind:
                     ("sessao", self._session_system),
                     ("maos", self._hands_system),
                     ("conversa", self._chat_system),
+                    ("reuniao", "" if self._voice is None else self._voice.instructions),
                     ("fos", "" if self._knowledge is None else FOS_INSTRUCTIONS),
                     ("regras", "" if self._rules is None else self._rules.text),
                 ),

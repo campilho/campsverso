@@ -156,6 +156,18 @@ async def test_o_custo_da_oficina_de_cada_pedido() -> None:
     assert metered.ticket_cost("pedido-8") == 0.0
 
 
+async def test_a_chamada_de_um_projeto_diz_o_projeto_e_nao_muda_o_hash() -> None:
+    """A reunião e a especificação (ADR-0108): sem pedido, quem paga é o projeto."""
+    inner_bus = InMemoryBus()
+    metered = _metered(FakeModel(), ValidatingBus(inner_bus))
+    meeting = replace(_request(), purpose="meeting", project_id="projeto-x")
+    await metered.complete(meeting)
+    ((_, envelope),) = inner_bus.published
+    assert envelope["data"]["project_id"] == "projeto-x"
+    assert "ticket_id" not in envelope["data"]
+    assert request_sha256(meeting) == request_sha256(_request())  # as fitas de antes valem
+
+
 async def test_reproduzida_nao_e_cobrada_e_falha_vira_evento(tmp_path: Path) -> None:
     inner_bus = InMemoryBus()
     bus = ValidatingBus(inner_bus)

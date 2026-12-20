@@ -3246,7 +3246,7 @@ export interface AvatarSpokeV1 {
 export interface CognitionInstructionsPublishedV1 {
   avatar_id: EntityId;
   /**
-   * Uma parte por conversa da mente, na ordem dela: no dev, a sessão no nosso harness (`sessao`), a sessão pelas mãos de fora (`maos`) e a conversa na sala (`conversa`); no gerente, a mesa da mão levantada (`mesa`).
+   * Uma parte por conversa da mente, na ordem dela: no dev, a sessão no nosso harness (`sessao`), a sessão pelas mãos de fora (`maos`) a conversa na sala (`conversa`) e a fala nas reuniões, com a especificação (`reuniao`); no gerente, a mesa da mão levantada (`mesa`), o andar da decisão (`decisao`) e as reuniões (`reuniao`).
    *
    * @minItems 1
    * @maxItems 8

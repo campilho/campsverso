@@ -25,6 +25,7 @@ MANAGER_SESSION = DATA / "gerente-sessao.md"  # as instruções da sessão do ge
 # O andar da decisão do gerente (o M35, ADR-0106, decisão 5).
 MANAGER_DECISION = DATA / "gerente-decisao.yaml"
 DECISION_SESSION = DATA / "gerente-decisao-sessao.md"
+MEETINGS = DATA / "reuniao.yaml"  # a reunião e a especificação (o M37, ADR-0108)
 FUNCTIONS = DATA / "funcoes.yaml"  # os papéis na equipe (o M34, ADR-0105, decisão 6)
 
 
@@ -119,6 +120,11 @@ def decision_tools() -> list[dict[str, Any]]:
     return [dict(t) for t in cast(Sequence[Mapping[str, Any]], doc["tools"])]
 
 
+def meetings() -> dict[str, Any]:
+    """A reunião e a especificação (o M37): os itens, as instruções e as ferramentas."""
+    return cast(dict[str, Any], yaml.safe_load(MEETINGS.read_text(encoding="utf-8")))
+
+
 AUTHORITY = (("alone", "Sozinho"), ("phone", "Pelo telefone"), ("never", "Nunca"))
 
 
@@ -146,6 +152,7 @@ def manager(authority: Mapping[str, Any] | None = None) -> Mind:
         decision=tuple(decision_tools()),
         decision_session=DECISION_SESSION.read_text(encoding="utf-8")
         + ("\n" + authority_text(authority) if authority else ""),
+        meetings=meetings(),
     )
 
 
@@ -167,6 +174,7 @@ def mind(functions: Sequence[str] = ()) -> Mind:
         pause_tool=pause_tool(),
         ask_tool=ask_tool(),
         reflect_tool=reflect_tool(),
+        meetings=meetings(),
     )
 
 
@@ -179,6 +187,7 @@ __all__ = [
     "MANAGER_DECISION",
     "MANAGER_DESK",
     "MANAGER_SESSION",
+    "MEETINGS",
     "MEMORY",
     "NOTES",
     "SESSION",
@@ -192,6 +201,7 @@ __all__ = [
     "hand_tool",
     "hands_session_instructions",
     "manager",
+    "meetings",
     "memory_profile",
     "mind",
     "pause_tool",

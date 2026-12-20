@@ -197,7 +197,7 @@ async def test_as_regras_da_casa_entram_nas_instrucoes_do_gerente() -> None:
     assert isinstance(system, list)
     assert str(system[0]["text"]).endswith("- Nada sai sem teste.")
     shown = [[p["name"] for p in e["data"]["parts"]] for e in mind.drain_events()]
-    assert shown == [["mesa"], ["mesa", "regras"]]
+    assert shown == [["mesa", "reuniao"], ["mesa", "reuniao", "regras"]]
 
 
 async def test_sem_opcoes_a_resposta_leva_o_texto_e_a_citacao() -> None:
