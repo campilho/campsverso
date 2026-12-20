@@ -49,6 +49,7 @@ from campsverso_adapters.workshop_local import LocalWorkshop
 from campsverso_adapters.workshop_machine import MachineWorkshop
 from campsverso_adapters.workshop_review import review
 from campsverso_controller_runner import memories
+from campsverso_controller_runner.knowledge import KnowledgeLine
 from campsverso_controller_runner.manager_desk import ProjectDesk, decision_system, team_of
 from campsverso_controller_runner.manager_mind import ManagerMind
 from campsverso_controller_runner.office_mind import OfficeMind
@@ -281,6 +282,10 @@ async def run(args: argparse.Namespace) -> int:
                 hold_on_cap=world.budget is not None
                 and world.budget.on_exceeded == "pause_sessions",
                 limits=hands_limits(settings),
+                # O FOS 9000 (o M36, ADR-0107): o dev pergunta da mesa, no mundo que tem o acervo.
+                knowledge=None
+                if world.organization is None
+                else KnowledgeLine(bus, world.worldid, args.avatar, telemetry),
             )
         elif mind.switchboard:
             # O gerente de mente (o M29, o passo 8): a rotina é o telefonista dos ajudantes, e o

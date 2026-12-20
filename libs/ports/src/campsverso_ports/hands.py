@@ -158,6 +158,15 @@ class HandsWorld(Protocol):
         abre com a nota. Uma por sessão."""
         ...
 
+    @property
+    def knows(self) -> bool:
+        """O mundo tem um FOS 9000, a memória da empresa, a quem o dev pode perguntar (o M36)."""
+        ...
+
+    async def ask_knowledge(self, question: str) -> ToolResult:
+        """Pergunta ao FOS 9000 e espera a resposta, com as fontes; até cinco por sessão."""
+        ...
+
     async def step(self, step: HandsStep) -> None:
         """Mostra um passo na tela e no diário."""
         ...

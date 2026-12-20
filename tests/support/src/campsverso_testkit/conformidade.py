@@ -559,6 +559,13 @@ class ProofWorld:
         # Na prova, a sessão é uma só (o M32): a pausa não vale, e o modelo segue até o fim.
         return ToolResult(False, "na prova a sessão é uma só: termine o pedido", "pausa: não")
 
+    @property
+    def knows(self) -> bool:
+        return False
+
+    async def ask_knowledge(self, question: str) -> ToolResult:
+        return ToolResult(False, "sem o FOS 9000", "sem o FOS 9000")
+
     async def step(self, step: HandsStep) -> None:
         self._result.trail.append(step.summary)
 

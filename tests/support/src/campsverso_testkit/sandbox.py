@@ -198,7 +198,12 @@ def run(
         )
         if remembers:
             processes.spawn(
-                "knowledge", "campsverso_knowledge.main", "--world", str(world), *organization
+                "knowledge",
+                "campsverso_knowledge.main",
+                "--world",
+                str(world),
+                *organization,
+                *(("--modelo",) if mind_names(mind) else ()),  # sem a mente, nada de pago
             )
         wanted = mind_names(mind)
         if wanted:

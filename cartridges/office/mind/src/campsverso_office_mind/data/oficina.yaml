@@ -148,3 +148,17 @@ reflect_tool:
         description: "No perguntar: de duas a quatro respostas curtas, ou []."
       se_ninguem_responder: { type: string, maxLength: 1000, description: "No perguntar: o que você fará se ninguém responder." }
     required: [saida, motivo]
+
+# A pergunta ao FOS 9000 (o plano do M36, §5; ADR-0107): a mesma ferramenta que as mãos de fora
+# recebem pelo MCP (libs/adapters/.../hands_world_tools.py). Só aparece no mundo que tem o acervo.
+ask_tool:
+  name: perguntar_ao_fos
+  description: >-
+    Pergunta ao FOS 9000, a memória da empresa: os documentos, as decisões e as regras da casa, que
+    não estão no repositório. Ele responde com as fontes, ou diz que não encontrou. Até cinco
+    perguntas por sessão, e o custo conta no pedido: pergunte só o que muda o que você vai fazer.
+  input_schema:
+    type: object
+    properties:
+      pergunta: { type: string, maxLength: 2000, description: "A pergunta, curta e completa: ele não vê o seu espaço nem o pedido." }
+    required: [pergunta]

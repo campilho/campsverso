@@ -90,7 +90,10 @@ def test_a_receita_da_os_comandos_de_hoje_e_marca_a_borda() -> None:
         "--world",
         PARAMS["world"],
         *folder,
+        "--modelo",  # com as mentes no ar; a fumaça sobe sem elas, e ele só busca
     ]
+    quiet = {s["name"]: s for s in receita.services({**PARAMS, "minds": []})}
+    assert "--modelo" not in quiet["knowledge"]["argv"]
     assert found["gateway"]["argv"][-2:] == folder
     edge = sorted(name for name, s in found.items() if s["edge"])
     minds = ["mind-gerente_escritorio", "mind-tiago_escritorio"]

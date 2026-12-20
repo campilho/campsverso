@@ -1,9 +1,9 @@
 """As ferramentas do mundo que as mãos de fora oferecem ao modelo (ADR-0089; ADR-0093, decisão 18):
-chamar um robô da bancada, anotar na memória do dev, levantar a mão ao gerente (o M29) e pausar a
-sessão com a nota de passagem (o M32, ADR-0103). A
-definição fica aqui, uma só para todas as mãos. O Claude Code as recebe por um servidor MCP no
-processo, pelo SDK; o Codex (e o Antigravity, no M28), pelo `/mcp` da porta das mãos, o único
-endereço que o cercado deixa alcançar.
+chamar um robô da bancada, anotar na memória do dev, levantar a mão ao gerente (o M29), pausar a
+sessão com a nota de passagem (o M32, ADR-0103) e, no mundo que o tem, perguntar ao FOS 9000 (o
+M36, ADR-0107). A definição fica aqui, uma só para todas as mãos. O Claude Code as recebe por um
+servidor MCP no processo, pelo SDK; o Codex (e o Antigravity, no M28), pelo `/mcp` da porta das
+mãos, o único endereço que o cercado deixa alcançar.
 
 O `/mcp` fala o MCP pelo HTTP (o "streamable HTTP" de 2025-06-18) no mínimo que um cliente pede:
 o `initialize`, o `ping`, o `tools/list` e o `tools/call`, cada resposta num JSON; as notificações
@@ -28,7 +28,8 @@ ROBOT = "chamar_robo"
 NOTE = "anotar"
 HAND = "levantar_mao"
 PAUSE = "pausar"
-NAMES = (ROBOT, NOTE, HAND, PAUSE)
+ASK = "perguntar_ao_fos"
+NAMES = (ROBOT, NOTE, HAND, PAUSE, ASK)
 # O nome do servidor, o mesmo em todas as mãos: o modelo vê `mcp__oficina__chamar_robo`.
 SERVER = "oficina"
 PROTOCOL = "2025-06-18"
@@ -71,6 +72,7 @@ def world_tools(world: HandsWorld) -> list[WorldTool]:
         ),
         WorldTool(HAND, HAND_DESCRIPTION, HAND_SCHEMA),
         WorldTool(PAUSE, PAUSE_DESCRIPTION, PAUSE_SCHEMA),
+        *([WorldTool(ASK, ASK_DESCRIPTION, ASK_SCHEMA)] if world.knows else []),
     ]
 
 
@@ -136,6 +138,26 @@ PAUSE_SCHEMA: Mapping[str, Any] = {
 }
 
 
+# A pergunta ao FOS 9000 (o plano do M36, §5): a mesma definição no nosso harness, pelo
+# `oficina.yaml`.
+ASK_DESCRIPTION = (
+    "Pergunta ao FOS 9000, a memória da empresa: os documentos, as decisões e as regras da casa,"
+    " que não estão no repositório. Ele responde com as fontes, ou diz que não encontrou. Até cinco"
+    " perguntas por sessão, e o custo conta no pedido: pergunte só o que muda o que você vai fazer."
+)
+ASK_SCHEMA: Mapping[str, Any] = {
+    "type": "object",
+    "properties": {
+        "pergunta": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "A pergunta, curta e completa: ele não vê o seu espaço nem o pedido.",
+        },
+    },
+    "required": ["pergunta"],
+}
+
+
 def _texts(given: object) -> list[str]:
     if not isinstance(given, list):
         return []
@@ -166,6 +188,8 @@ async def call_world_tool(world: HandsWorld, name: str, args: Mapping[str, Any])
         if isinstance(note, str):
             return ToolResult(False, f"a sessão não pausou: {note}", f"pausa: {note}")
         return await world.pause(note)
+    if name == ASK and world.knows:
+        return await world.ask_knowledge(str(args.get("pergunta") or ""))
     return ToolResult(False, f"ferramenta desconhecida: {name}", f"{name}: desconhecida")
 
 

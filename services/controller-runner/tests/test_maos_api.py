@@ -72,6 +72,13 @@ class World:
         self.pauses.append(note)
         return ToolResult(True, "sessão pausada", "sessão pausada")
 
+    @property
+    def knows(self) -> bool:
+        return False
+
+    async def ask_knowledge(self, question: str) -> ToolResult:
+        return ToolResult(False, "sem o FOS 9000", "sem o FOS 9000")
+
     async def step(self, step: HandsStep) -> None:
         return None
 

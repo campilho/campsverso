@@ -12,6 +12,9 @@ mundo para o outro e a volta de versão não a desfaz (a decisão 3):
 - `originais/`: os arquivos carregados, pelo hash;
 - `entrada/`: onde o gateway deixa o arquivo que acabou de chegar.
 
+Sem `--modelo`, o serviço não chama modelo nenhum: a busca, a Revisão e o Registro funcionam, e uma
+pergunta é recusada com o motivo. Com ele, precisa de `ANTHROPIC_API_KEY`.
+
 Ao subir, o serviço lê os documentos do repositório em que roda (`repository.py`), que é o da versão
 no ar, e atualiza o que mudou.
 """
@@ -24,30 +27,37 @@ import re
 import signal
 import sqlite3
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from campsverso_adapters import (
+    AnthropicModel,
     DiskBlobStore,
+    EnvSettings,
     JsonTelemetry,
+    MeteredModel,
     NatsBus,
     ProcessDocumentReader,
     SqliteKnowledge,
     SystemWallClock,
+    Uuid7Ids,
+    cost_usd,
     load_env,
     load_world,
 )
 from campsverso_adapters.contract_validation import message_validator
 from campsverso_adapters.document_parse import markdown_sections
+from campsverso_knowledge.answer import Asker, Desk
 from campsverso_knowledge.intake import Intake
 from campsverso_knowledge.library import Library, stamp
 from campsverso_knowledge.repository import repository_drafts
 from campsverso_knowledge.service import ASK, PULSE, REPLY, KnowledgeService, Valid
-from campsverso_ports import KnowledgeError
+from campsverso_ports import EventBus, KnowledgeError, ModelPort, ModelResponse, WallClock
 
 TIMEZONE = ZoneInfo("America/Sao_Paulo")
+CONTROLLER = {"type": "llm", "id": "llm/fos"}  # quem fez a chamada, nos `llm.call.*`
 
 
 def _parse(argv: Sequence[str]) -> argparse.Namespace:
@@ -59,6 +69,9 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--nats-url", help="substitui nats.url do ambiente")
     parser.add_argument(
         "--organization-dir", type=Path, help="substitui knowledge.dir do ambiente (o sandbox)"
+    )
+    parser.add_argument(
+        "--modelo", dest="model", action="store_true", help="responde às perguntas, chamando a API"
     )
     return parser.parse_args(argv)
 
@@ -76,6 +89,47 @@ def validators() -> Valid:
         return check is not None and not check(message)
 
     return valid
+
+
+def metered(
+    inner: ModelPort, env: EnvSettings, bus: EventBus, worldid: str, cartridge: str
+) -> ModelPort:
+    """O modelo do FOS, com o custo de cada chamada no barramento: a guarda do mundo o soma."""
+    return MeteredModel(
+        inner,
+        bus=bus,
+        worldid=worldid,
+        cartridge=cartridge,
+        controller=CONTROLLER,
+        prices=env.models,
+        clock=SystemWallClock(),
+        ids=Uuid7Ids(),
+        service="knowledge",
+    )
+
+
+def cost_of(env: EnvSettings) -> Callable[[ModelResponse, str], float]:
+    def cost(response: ModelResponse, model: str) -> float:
+        if response.replayed:
+            return 0.0
+        paid = response.usage.cost_usd
+        return cost_usd(response.usage, env.models[model]) if paid is None else paid
+
+    return cost
+
+
+def model_of(
+    env: EnvSettings, environ: Mapping[str, str], clock: WallClock
+) -> AnthropicModel | None:
+    """A porta do modelo, quando há um escolhido, com preço, e a chave dele."""
+    settings = env.knowledge
+    names = [name for name in (settings.model, settings.writer) if name]
+    if not names or not environ.get("ANTHROPIC_API_KEY"):
+        return None
+    for name in names:
+        if name not in env.models:
+            raise LookupError(f"modelo sem preço na tabela do ambiente: {name}")
+    return AnthropicModel(clock=clock)
 
 
 def commit_of(environ: Mapping[str, str]) -> str | None:
@@ -110,13 +164,15 @@ async def run(args: argparse.Namespace) -> int:
         telemetry.error("knowledge.unreadable", error=str(error))
         return 2
     clock, blobs = SystemWallClock(), DiskBlobStore(home)
-    changed = _Later()
+    changed, asked = _Later(), _LaterAsync()
+    inner = model_of(env, os.environ, clock) if args.model else None
     library = Library(
         port,
         clock,
         TIMEZONE,
         organization=world.organization,
         cap_usd=env.knowledge.usd_per_month,
+        model=env.knowledge.model or "" if inner is not None else "",
         changed=changed,
     )
     bus = await NatsBus.connect(
@@ -129,10 +185,38 @@ async def run(args: argparse.Namespace) -> int:
     )
     receiving = _Later()
     intake = Intake(library, inbox, blobs, ProcessDocumentReader(), receiving)
-    service = KnowledgeService(
-        world.worldid, bus, library, intake, blobs, clock, telemetry, validators()
+    ids = Uuid7Ids()
+
+    def asker(name: str | None) -> Asker | None:
+        if inner is None or name is None:
+            return None
+        port = metered(inner, env, bus, world.worldid, world.cartridge)
+        return Asker(library, port, name, cost_of(env))
+
+    desk = Desk(
+        library,
+        asker(env.knowledge.model),
+        ids.new_id,
+        telemetry,
+        monotonic=clock.monotonic,
+        writer=asker(env.knowledge.writer),
+        asked=asked,
+        changed=changed,
     )
-    changed.call, receiving.call = service.changed, service.working
+    service = KnowledgeService(
+        world.worldid,
+        bus,
+        library,
+        intake,
+        blobs,
+        desk,
+        clock,
+        ids,
+        telemetry,
+        world.cartridge,
+        validators(),
+    )
+    changed.call, receiving.call, asked.call = service.changed, service.working, service.asked
     drafts = repository_drafts(
         Path.cwd(), stamp(clock.now()), markdown_sections, commit_of(os.environ)
     )
@@ -147,6 +231,7 @@ async def run(args: argparse.Namespace) -> int:
             repository=len(drafts),
             updated=updated,
             waiting=library.waiting(),
+            model=library.model,
         )
         beating = asyncio.create_task(service.beat(stop))
         while not stop.is_set() and not beating.done():
@@ -163,6 +248,8 @@ async def run(args: argparse.Namespace) -> int:
                 await beating
         await service.stop()
         await bus.close()
+        if inner is not None:
+            await inner.aclose()
         port.close()
     return 0
 
@@ -179,6 +266,15 @@ class _Later:
 
     def __call__(self, *args: Any) -> None:
         self.call(*args)
+
+
+class _LaterAsync:
+    def __init__(self) -> None:
+        self.call: Callable[[Mapping[str, Any]], Awaitable[None]] | None = None
+
+    async def __call__(self, data: Mapping[str, Any]) -> None:
+        if self.call is not None:
+            await self.call(data)
 
 
 def main() -> None:

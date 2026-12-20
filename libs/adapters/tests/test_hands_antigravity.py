@@ -132,6 +132,13 @@ class World:
     async def pause(self, note: Handoff) -> ToolResult:
         return ToolResult(False, "sem pausa", "pausa: não")
 
+    @property
+    def knows(self) -> bool:
+        return False
+
+    async def ask_knowledge(self, question: str) -> ToolResult:
+        return ToolResult(False, "sem o FOS 9000", "sem o FOS 9000")
+
     async def step(self, step: HandsStep) -> None:
         self.steps.append(step)
 

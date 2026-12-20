@@ -41,7 +41,7 @@ NATS_ROLES := KERNEL ARCHIVER PERCEPTION CONTROLLER GATEWAY OPERATOR BUDGET MIND
 .DEFAULT_GOAL := help
 .PHONY: help setup contracts check check-rapido lint fmt types test arch contracts-check compat escritorio aplicar mundo-novo \
         up stop run ui ui-build sandbox jogar escritorio-aqui soak replay metrics travas ui-e2e mapa-visual mapa-variantes arte-escritorio sessoes tools secrets fita corrida \
-        arena arena-report arena-humano assistir juiz conformidade maos maos-relatorio revisar revisor-calibrar \
+        arena arena-report arena-humano assistir juiz fos-prova conformidade maos maos-relatorio revisar revisor-calibrar \
         tools-maos ensaio-maos ensaio-homologacao computador-imagem dependencias conferir pessoa certificado
 
 help: ## lista os alvos
@@ -206,6 +206,9 @@ revisor-calibrar: ## a calibração do revisor (ADR-0083, parte 3): os casos de 
 
 gerente-prova: ## a prova da decisão do gerente num projeto (ADR-0106, decisão 5): os oito casos de tests/fixtures/gerente no Fable 5.2, numa fita, com teto de US$ 5 (TETO=); MODELO= escolhe outro; chama a API; o relatório em docs/arena/m35-a-decisao-do-gerente.md
 	uv run --locked --env-file .env python -m campsverso_tools.gerente provar --teto $(or $(TETO),5) $(if $(MODELO),--model $(MODELO),)
+
+fos-prova: ## a prova de perguntas do FOS 9000 (ADR-0107): as quarenta de tests/fixtures/fos no Sonnet 5.5, com teto de US$ 5 (TETO=); MODELO= escolhe outro; chama a API; o relatório em docs/arena/m36-as-perguntas-do-fos.md; BUSCA=1 mede só a busca, sem chave nem custo
+	$(if $(BUSCA),$(PY) python -m campsverso_testkit.fos busca,uv run --locked --env-file .env python -m campsverso_testkit.fos provar --teto $(or $(TETO),5) $(if $(MODELO),--model $(MODELO),))
 
 juiz: ## o juiz das crenças (ADR-0070): make juiz PASTA=data/arena/<rodada> [SO=nome] julga as corridas com memória; make juiz CONTROLES=docs/arena/juiz-gabarito.yaml julga os controles; make juiz CONFERIR=docs/arena/juiz-gabarito.yaml confere, sem chamar a API; JUIZ=openai/gpt-6-astra troca o juiz (ADR-0074)
 	@test -n "$(PASTA)$(CONTROLES)$(CONFERIR)" || { echo "uso: make juiz PASTA=data/arena/<rodada> | CONTROLES=gabarito | CONFERIR=gabarito [JUIZ=modelo]"; exit 1; }

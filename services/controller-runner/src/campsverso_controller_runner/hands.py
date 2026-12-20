@@ -2,7 +2,7 @@
 
 - **`OfficeHandsWorld`** é o que o escritório oferece a qualquer mão, num pedido: os robôs da
   bancada (que animam na tela pelos fatos da oficina), a memória do dev, a mão levantada (o M29), a
-  pausa com a nota de passagem (o M32) e o sinal de parar.
+  pausa com a nota de passagem (o M32), a pergunta ao FOS 9000 (o M36) e o sinal de parar.
 - **`ApiHands`** é o nosso harness atrás da porta das mãos: a `WorkSession` da mente, com as oito
   ferramentas da oficina pela porta de modelo. É o que o M24 e o M25 fizeram, só mudado de lugar: os
   passos, os textos e as chamadas ao modelo são os mesmos, e a fita do escritório continua valendo.
@@ -14,6 +14,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, cast
 
+from campsverso_controller_runner.knowledge import PER_SESSION, QUESTION_MAX, KnowledgeLine
 from campsverso_controller_runner.workshop import WorkshopSession
 from campsverso_mind import Clock, Memory, StepOutcome, WorkSession
 from campsverso_ports import (
@@ -121,9 +122,12 @@ class OfficeHandsWorld:
         *,
         harness: str,
         model: str,
+        knowledge: KnowledgeLine | None = None,
+        ticket_id: str = "",
     ) -> None:
         self._workshop = workshop
         self._space = space
+        self._knowledge, self._ticket_id, self._questions = knowledge, ticket_id, 0
         self._bench = list(robots)
         self._memory = memory
         self._should_stop = should_stop
@@ -173,6 +177,23 @@ class OfficeHandsWorld:
         self.paused = note
         return ToolResult(True, PAUSED, "sessão pausada")
 
+    @property
+    def knows(self) -> bool:
+        return self._knowledge is not None
+
+    async def ask_knowledge(self, question: str) -> ToolResult:
+        if self._knowledge is None:
+            return ToolResult(False, "não há um FOS 9000 neste escritório", "FOS 9000: não há")
+        asked = question.strip()
+        if not asked or len(asked) > QUESTION_MAX:
+            why = "veio vazia" if not asked else f"passa de {QUESTION_MAX} caracteres"
+            return ToolResult(False, f"a pergunta {why}", "FOS 9000: a pergunta não foi")
+        if self._questions >= PER_SESSION:
+            text = f"já foram {PER_SESSION} perguntas nesta sessão: siga com o que você tem"
+            return ToolResult(False, text, "FOS 9000: o limite da sessão")
+        self._questions += 1
+        return await self._knowledge.ask(asked, self._ticket_id, self.should_stop)
+
     async def step(self, step: HandsStep) -> None:
         await self._workshop.shown(self._space, step, harness=self._harness, model=self._model)
 
@@ -197,6 +218,7 @@ class ApiHands:
         note_tool: str | None,
         hand_tool: Mapping[str, Any] | None = None,
         pause_tool: Mapping[str, Any] | None = None,
+        ask_tool: Mapping[str, Any] | None = None,
     ) -> None:
         self._port = port
         self._workshop = workshop
@@ -205,6 +227,7 @@ class ApiHands:
         self._robot_tool = robot_tool
         self._note = note_tool
         self._hand = None if hand_tool is None else str(hand_tool["name"])
+        self._ask_tool = None if ask_tool is None else dict(ask_tool)
         self._pause = None if pause_tool is None else str(pause_tool["name"])
 
     @property
@@ -216,7 +239,8 @@ class ApiHands:
         bench = (
             None if self._robot_tool is None or not robots else robot_tool(self._robot_tool, robots)
         )
-        tools = self._tools + ([] if bench is None else [bench])
+        asking = self._ask_tool if world.knows else None
+        tools = self._tools + [t for t in (asking, bench) if t is not None]
         summary = ""
         tests = ""
         steps = 0
@@ -270,6 +294,15 @@ class ApiHands:
                     return StepOutcome(f"a sessão não pausou: {note}", False)
                 result = await world.pause(note)
                 paused = result.ok
+                return StepOutcome(result.text, result.ok)
+            if asking is not None and tool == asking["name"]:
+                question = str(args.get("pergunta") or "")
+                began = time.monotonic()
+                result = await world.ask_knowledge(question)
+                # As mãos de fora mostram o passo pela conversa delas; aqui, quem mostra somos nós.
+                shown = f"{tool}: {' '.join(question.split())}"[:200]
+                ms = int((time.monotonic() - began) * 1000)
+                await world.step(HandsStep(tool, shown, result.ok, ms))
                 return StepOutcome(result.text, result.ok)
             # O que o modelo escreveu antes da ferramenta (ADR-0093, decisão 12).
             note = session.said

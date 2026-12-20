@@ -115,11 +115,9 @@ class Library:
         try:
             check(op, rights)
             handler = cast(
-                Callable[[Mapping[str, Any], str, frozenset[str]], dict[str, Any]] | None,
-                getattr(self, f"_{op}", None),
+                Callable[[Mapping[str, Any], str, frozenset[str]], dict[str, Any]],
+                getattr(self, f"_{op}"),
             )
-            if handler is None:
-                raise KnowledgeError("o FOS 9000 ainda não responde a perguntas")
             return {"ok": True, **handler(ask, who, rights)}
         except RefusedError as error:
             return {"ok": False, "refused": True, "error": str(error)}
@@ -149,6 +147,7 @@ class Library:
                 "counts": {name: n for name, n in counts.items() if n},
                 "month": self.month(),
                 "spent_usd": round(self.port.spend(self.month(), 0.0), 4),
+                "asked": self.port.asked(self.month()),
                 "cap_usd": self.cap_usd,
                 "rules": len(rules),
                 "rules_chars": sum(len(r.summary) for r in rules),

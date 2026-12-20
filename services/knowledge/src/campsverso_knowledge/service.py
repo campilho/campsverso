@@ -14,8 +14,10 @@ da sala e quantas coisas esperam a revisão. Não fala com o kernel e não muda 
 import asyncio
 import contextlib
 from collections.abc import Callable, Mapping, Sequence
-from typing import Any
+from typing import Any, Literal
 
+from campsverso_contracts import CONTRACT_TYPES, subject
+from campsverso_knowledge.answer import Desk
 from campsverso_knowledge.intake import Intake, original_key
 from campsverso_knowledge.library import DEV_RIGHTS, Library, stamp
 from campsverso_ports import (
@@ -23,6 +25,7 @@ from campsverso_ports import (
     BusUnavailableError,
     Draft,
     EventBus,
+    IdGenerator,
     Subscription,
     Telemetry,
     WallClock,
@@ -31,6 +34,8 @@ from campsverso_ports import (
 ASK = "campsverso.live.knowledge.ask.v1"
 REPLY = "campsverso.live.knowledge.reply.v1"
 PULSE = "campsverso.live.knowledge.v1"
+ASKED = "campsverso.knowledge.asked.v1"
+QUESTIONS = frozenset({"question", "answer", "questions"})  # as que a mesa das perguntas atende
 PULSE_SECONDS = 5.0
 PURGE_EVERY = 720  # sinais de vida: uma vez por hora
 DEV_OPS = frozenset({"search", "question", "answer", "propose"})
@@ -46,12 +51,16 @@ class KnowledgeService:
         library: Library,
         intake: Intake,
         blobs: BlobStore,
+        desk: Desk,
         clock: WallClock,
+        ids: IdGenerator,
         telemetry: Telemetry,
+        cartridge: str,
         valid: Valid = lambda _: True,
     ) -> None:
         self._worldid, self._bus, self._library = worldid, bus, library
-        self._intake, self._blobs = intake, blobs
+        self._intake, self._blobs, self._desk = intake, blobs, desk
+        self._ids, self._cartridge, self._seq = ids, cartridge, 0
         self._clock, self._telemetry, self._valid = clock, telemetry, valid
         self._subscriptions: list[Subscription] = []
         self._receiving = 0
@@ -62,10 +71,11 @@ class KnowledgeService:
 
     def sync(self, drafts: Sequence[Draft]) -> int:
         """Os documentos da versão no ar; o que mudou entra, e o que saiu vai para o arquivo."""
-        return self._library.port.sync_repository(drafts, "main", self._library.now())
+        return self._library.port.sync_repository(drafts, "repositorio", self._library.now())
 
     async def start(self) -> None:
         self.purge()
+        self._desk.recover()
         base = f"campsverso.{self._worldid}.live.knowledge"
         for where, responder in (
             (f"{base}.ask", self._on_person),
@@ -78,6 +88,7 @@ class KnowledgeService:
         for subscription in self._subscriptions:
             await subscription.unsubscribe()
         self._subscriptions.clear()
+        await self._desk.stop()
 
     def purge(self) -> None:
         for sha256 in self._library.purge():
@@ -89,13 +100,26 @@ class KnowledgeService:
         rights = frozenset(str(r) for r in message.get("rights") or ())
         if (bad := self._malformed(message)) is not None:
             return bad
-        return self._reply(self._library.serve(message, rights))
+        return self._reply(self._serve(message, rights, "person"))
+
+    def _serve(
+        self, message: Mapping[str, Any], rights: frozenset[str], by: Literal["person", "dev"]
+    ) -> Mapping[str, Any]:
+        if message["op"] in QUESTIONS:
+            return self._desk.serve(message, rights, by)
+        reply = self._library.serve(message, rights)
+        if reply["ok"] and message["op"] == "release":
+            self._desk.describe(reply["item"]["item_id"])  # só agora um modelo pode lê-lo
+        return reply
 
     async def _on_upload(self, _: str, message: Mapping[str, Any]) -> Mapping[str, Any]:
         rights = frozenset(str(r) for r in message.get("rights") or ())
         if (bad := self._malformed(message)) is not None:
             return bad
-        return self._reply(await self._intake.receive(message, rights))
+        reply = await self._intake.receive(message, rights)
+        if reply["ok"] and not message.get("summary"):
+            self._desk.describe(reply["item"]["item_id"])
+        return self._reply(reply)
 
     async def _on_dev(self, subject: str, message: Mapping[str, Any]) -> Mapping[str, Any]:
         if (bad := self._malformed(message)) is not None:
@@ -103,7 +127,7 @@ class KnowledgeService:
         if message["op"] not in DEV_OPS:
             return self._reply({"ok": False, "refused": True, "error": "um dev não faz isso"})
         dev = subject.rsplit(".", 1)[-1]
-        return self._reply(self._library.serve({**message, "who": dev}, DEV_RIGHTS))
+        return self._reply(self._serve({**message, "who": dev}, DEV_RIGHTS, "dev"))
 
     def _malformed(self, message: Mapping[str, Any]) -> Mapping[str, Any] | None:
         if self._valid(message) and message.get("worldid") == self._worldid:
@@ -123,6 +147,33 @@ class KnowledgeService:
             "error": "o acervo se confundiu: veja o log do serviço",
         }
 
+    # ------------------------------------------------------------- o fato de uma pergunta
+
+    async def asked(self, data: Mapping[str, Any]) -> None:
+        """Conta ao mundo que alguém perguntou, sem dizer o quê: o `make medida` e a tela leem."""
+        info = CONTRACT_TYPES[ASKED]
+        envelope: dict[str, Any] = {
+            "specversion": "1.0",
+            "id": self._ids.new_id(),
+            "source": f"/knowledge/{self._worldid}",
+            "type": ASKED,
+            "time": self._clock.now().isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+            "datacontenttype": "application/json",
+            "dataschema": info.dataschema,
+            "worldid": self._worldid,
+            "cartridge": self._cartridge,
+            "seq": self._seq,
+            "actor": "system/knowledge",
+            "provenance": "real",
+            "visibility": info.visibility,
+            "data": dict(data),
+        }
+        self._seq += 1
+        try:
+            await self._bus.publish(subject(ASKED, self._worldid), envelope)
+        except BusUnavailableError as error:
+            self._telemetry.error("knowledge.fact_failed", error=repr(error))
+
     # ------------------------------------------------------------- o sinal de vida
 
     def working(self, on: bool) -> None:
@@ -135,6 +186,8 @@ class KnowledgeService:
     def state(self) -> str:
         if self._receiving > 0:
             return "recebendo"
+        if (asking := self._desk.state()) is not None:
+            return asking
         return "esperando" if self._library.waiting() else "ocioso"
 
     def pulse(self) -> dict[str, Any]:

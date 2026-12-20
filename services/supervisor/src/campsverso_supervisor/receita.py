@@ -94,7 +94,17 @@ def services(params: Mapping[str, Any]) -> list[dict[str, Any]]:
     if organization is not None:  # o FOS 9000 (o M36, ADR-0107); sem a organização, só espera
         # Sem a pasta dos dados: o acervo não é do mundo.
         here = ("--world", str(params["world"]))
-        add("knowledge", "campsverso_knowledge.main", *here, *fos, with_world=False, edge=True)
+        # Sem as mentes (a fumaça e o `--sem-mente`), ele também não chama modelo: só busca.
+        paid = ("--modelo",) if params.get("minds") else ()
+        add(
+            "knowledge",
+            "campsverso_knowledge.main",
+            *here,
+            *fos,
+            *paid,
+            with_world=False,
+            edge=True,
+        )
     # As mentes dos devs (ADR-0093): uma por processo.
     minds = names(params.get("minds"))
     for name in minds:

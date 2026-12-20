@@ -74,6 +74,8 @@ class Mind:
     # A pausa com a nota de passagem (o plano do M32, §1), no mesmo formato: a mente a oferece na
     # sessão do nosso harness, e as mãos de fora a recebem pelo MCP.
     pause_tool: Mapping[str, Any] | None = None
+    # A pergunta ao FOS 9000 (o M36), só no mundo que o tem.
+    ask_tool: Mapping[str, Any] | None = None
     # A reflexão do pedido travado (o plano do M32, §2): a ferramenta da chamada curta, fora da
     # sessão, com a lista fechada das saídas.
     reflect_tool: Mapping[str, Any] | None = None

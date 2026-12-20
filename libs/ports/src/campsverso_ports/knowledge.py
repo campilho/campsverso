@@ -127,6 +127,35 @@ class LogEntry:
     detail: str = ""
 
 
+type AnswerState = Literal["pending", "answered", "not_found", "failed", "capped"]
+
+
+@dataclass(frozen=True, slots=True)
+class AnswerPart:
+    """Um pedaço da resposta, com as fontes dele: a posição de cada uma em `sources`, desde 1."""
+
+    text: str
+    sources: tuple[int, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class Answer:
+    """Uma pergunta ao FOS 9000 e, quando pronta, a resposta."""
+
+    question_id: str
+    who: str
+    text: str  # a pergunta
+    at: str
+    state: AnswerState
+    parts: tuple[AnswerPart, ...] = ()
+    sources: tuple[Excerpt, ...] = ()
+    hidden: int = 0  # quantos itens casaram e quem perguntou não podia ver
+    conflict: bool = False  # duas fontes discordam
+    usd: float = 0.0
+    model: str = ""
+    why: str = ""
+
+
 class UnreadableDocumentError(Exception):
     """O arquivo não se lê; a mensagem é para a pessoa que o trouxe."""
 
@@ -153,7 +182,7 @@ class KnowledgePort(Protocol):
     def archive(self, item_id: str, who: str, at: str) -> Item: ...
 
     def restore(self, item_id: str, who: str, at: str) -> Item:
-        """Traz de volta o arquivado, ou desiste do descarte."""
+        """Traz de volta o arquivado ou o recusado, ou desiste do descarte."""
         ...
 
     def discard(self, item_id: str, who: str, at: str, when: str) -> Item:
@@ -213,6 +242,24 @@ class KnowledgePort(Protocol):
     def note(self, who: str, at: str, action: str, item_id: str | None, detail: str) -> None: ...
 
     def log(self, *, limit: int = 100, before: int | None = None) -> list[LogEntry]: ...
+
+    def keep_answer(self, answer: Answer) -> None:
+        """Guarda a pergunta, e depois a resposta no lugar dela."""
+        ...
+
+    def answer(self, question_id: str, who: str) -> Answer | None:
+        """Uma pergunta de quem pede; a dos outros não existe para ele."""
+        ...
+
+    def answers(self, who: str, *, limit: int = 30) -> list[Answer]: ...
+
+    def asked(self, month: str) -> int:
+        """Quantas perguntas o mês (AAAA-MM) teve."""
+        ...
+
+    def drop_pending(self, why: str) -> int:
+        """Encerra como falhas as perguntas que ficaram sem resposta."""
+        ...
 
     def spend(self, month: str, usd: float) -> float:
         """Soma `usd` ao mês (AAAA-MM) e devolve o total dele."""

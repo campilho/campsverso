@@ -16,8 +16,10 @@ from campsverso_adapters import (
     InMemoryBus,
     MemoryTelemetry,
     ProcessDocumentReader,
+    SequentialUuid7Ids,
     SqliteKnowledge,
 )
+from campsverso_knowledge.answer import Desk
 from campsverso_knowledge.intake import Intake
 from campsverso_knowledge.library import Library
 from campsverso_knowledge.main import (
@@ -48,8 +50,22 @@ class Office:
         self.inbox = folder / "entrada"
         self.inbox.mkdir()
         intake = Intake(self.library, self.inbox, blobs, ProcessDocumentReader())
+        ids = SequentialUuid7Ids()
+        self.desk = Desk(  # sem modelo: só a busca
+            self.library, None, ids.new_id, self.telemetry, monotonic=self.clock.monotonic
+        )
         self.service = KnowledgeService(
-            W, self.bus, self.library, intake, blobs, self.clock, self.telemetry, validators()
+            W,
+            self.bus,
+            self.library,
+            intake,
+            blobs,
+            self.desk,
+            self.clock,
+            ids,
+            self.telemetry,
+            "office_campsverso",
+            validators(),
         )
 
     async def ask(self, where: str, who: str, op: str, **more: Any) -> Mapping[str, Any]:
@@ -116,6 +132,13 @@ async def test_o_sinal_de_vida_diz_o_que_espera(office: Office) -> None:
     office.service.changed()
     await asyncio.wait_for(beating, 5)
     assert [m["state"] for _, m in office.bus.announced][:2] == ["recebendo", "esperando"]
+
+
+async def test_sem_modelo_a_pergunta_e_recusada_com_o_motivo(office: Office) -> None:
+    reply = await office.ask("ask", "ana", "question", rights=OWNER, text="Que horas abre?")
+    assert not reply["ok"]
+    assert "sem modelo" in reply["error"]
+    assert (await office.ask("ask", "ana", "questions", rights=OWNER))["answers"] == []
 
 
 async def test_parado_ninguem_responde(office: Office) -> None:

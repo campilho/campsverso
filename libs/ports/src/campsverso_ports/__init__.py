@@ -65,6 +65,9 @@ from campsverso_ports.identity import (
 )
 from campsverso_ports.ids import IdGenerator
 from campsverso_ports.knowledge import (
+    Answer,
+    AnswerPart,
+    AnswerState,
     DocumentReader,
     Draft,
     Excerpt,
@@ -177,6 +180,9 @@ __all__ = [
     "RETRYABLE_ERRORS",
     "ROLES",
     "TOOLS",
+    "Answer",
+    "AnswerPart",
+    "AnswerState",
     "BatchHandler",
     "Belief",
     "BeliefChange",

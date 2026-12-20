@@ -7,7 +7,16 @@ from typing import Any
 import httpx2
 
 from campsverso_adapters.hands_gate import HandsGate
-from campsverso_adapters.hands_world_tools import HAND, NOTE, PAUSE, ROBOT, mcp_answer
+from campsverso_adapters.hands_world_tools import (
+    ASK,
+    HAND,
+    NOTE,
+    PAUSE,
+    ROBOT,
+    call_world_tool,
+    mcp_answer,
+    world_tools,
+)
 from campsverso_ports import Handoff, HandsStep, ModelRequest, ModelResponse, Robot, ToolResult
 
 
@@ -47,6 +56,11 @@ class World:
     async def pause(self, note: Handoff) -> ToolResult:
         self.pauses.append(note)
         return ToolResult(True, "pausada", "pausa")
+
+    knows = False
+
+    async def ask_knowledge(self, question: str) -> ToolResult:
+        return ToolResult(True, f"ouvi: {question}", "FOS 9000: achou")
 
     async def step(self, step: HandsStep) -> None:
         return None
@@ -126,3 +140,12 @@ async def test_o_mcp_responde_um_lote_e_recusa_o_que_nao_conhece() -> None:
     bad = await mcp_answer(world, "texto")
     assert isinstance(bad, dict)
     assert bad["error"]["code"] == -32600  # pyright: ignore[reportUnknownMemberType]
+
+
+async def test_perguntar_ao_fos_so_aparece_no_mundo_que_o_tem() -> None:
+    world = World()
+    assert ASK not in [t.name for t in world_tools(world)]
+    assert not (await call_world_tool(world, ASK, {"pergunta": "Oi?"})).ok
+    world.knows = True
+    assert world_tools(world)[-1].name == ASK
+    assert (await call_world_tool(world, ASK, {"pergunta": "Oi?"})).text == "ouvi: Oi?"

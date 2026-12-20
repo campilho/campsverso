@@ -55,6 +55,13 @@ def pause_tool() -> dict[str, Any] | None:
     return None if raw is None else dict(raw)
 
 
+def ask_tool() -> dict[str, Any] | None:
+    """A ferramenta de perguntar ao FOS 9000 (o plano do M36, §5), no nosso harness."""
+    doc = cast(Mapping[str, Any], yaml.safe_load(WORKSHOP.read_text(encoding="utf-8")))
+    raw = cast(Mapping[str, Any] | None, doc.get("ask_tool"))
+    return None if raw is None else dict(raw)
+
+
 def reflect_tool() -> dict[str, Any] | None:
     """A ferramenta da reflexão do pedido travado (o plano do M32, §2)."""
     doc = cast(Mapping[str, Any], yaml.safe_load(WORKSHOP.read_text(encoding="utf-8")))
@@ -158,6 +165,7 @@ def mind(functions: Sequence[str] = ()) -> Mind:
         robot_tool=robot_tool(),
         hand_tool=hand_tool(),
         pause_tool=pause_tool(),
+        ask_tool=ask_tool(),
         reflect_tool=reflect_tool(),
     )
 
@@ -175,6 +183,7 @@ __all__ = [
     "NOTES",
     "SESSION",
     "WORKSHOP",
+    "ask_tool",
     "authority_text",
     "chat_instructions",
     "decision_tools",

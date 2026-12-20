@@ -12,7 +12,7 @@ budget: uv run --locked python -m campsverso_budget.main --env config/env/local.
 # O publicador e o vigia do GitHub (ADR-0083): a entrega do dev vira um PR. Num mundo sem `codehost`, o processo só espera.
 codehost: uv run --locked python -m campsverso_codehost.main --env config/env/local.yaml --world config/worlds/${MUNDO:-farm-camps-01}.yaml
 # O FOS 9000 (o M36, ADR-0107): o acervo da organização. Num mundo sem `organization`, o processo só espera.
-knowledge: uv run --locked python -m campsverso_knowledge.main --env config/env/local.yaml --world config/worlds/${MUNDO:-farm-camps-01}.yaml
+knowledge: uv run --locked python -m campsverso_knowledge.main --modelo --env config/env/local.yaml --world config/worlds/${MUNDO:-farm-camps-01}.yaml
 # A central do telefone (M29; ADR-0098) não sobe aqui: ela só roda sob o supervisor, no escritório vivo, porque
 # duas centrais com o mesmo bot roubariam as respostas uma da outra.
 # A mente (ADR-0059) fica desligada no mundo oficial, que segue com o script; para ver o LLM no Camps, use

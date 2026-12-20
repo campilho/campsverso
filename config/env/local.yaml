@@ -78,6 +78,7 @@ knowledge:  # o acervo da organização, o FOS 9000 (ADR-0107): só num mundo co
   dir: data/organizacao  # uma pasta por organização: o índice, os originais e a entrada
   usd_per_month: 10.00  # o teto próprio do FOS; nele, a busca e a revisão continuam
   model: claude-sonnet-5-5  # quem responde (a decisão 8)
+  writer: claude-haiku-5-5  # quem escreve o resumo da ficha de um documento
 
 gateway:  # o WebSocket da UI (ADR-0050); só local; o login (login: true, people: privado/pessoas.json; o M33, ADR-0104) fica desligado aqui, e o escritório vivo o liga
   host: 127.0.0.1

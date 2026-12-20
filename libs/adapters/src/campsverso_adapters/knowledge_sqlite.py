@@ -14,11 +14,13 @@ import re
 import sqlite3
 from collections.abc import Generator, Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any, cast
 
 from campsverso_ports import (
+    Answer,
+    AnswerPart,
     Draft,
     Excerpt,
     Found,
@@ -69,6 +71,11 @@ CREATE TABLE IF NOT EXISTS log (
   entry_id INTEGER PRIMARY KEY, at TEXT NOT NULL, who TEXT NOT NULL, action TEXT NOT NULL,
   item_id TEXT, detail TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS answers (
+  seq INTEGER PRIMARY KEY, question_id TEXT NOT NULL UNIQUE, who TEXT NOT NULL, at TEXT NOT NULL,
+  state TEXT NOT NULL, body TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS answers_who ON answers (who, seq);
 CREATE TABLE IF NOT EXISTS spending (month TEXT PRIMARY KEY, usd REAL NOT NULL);
 """
 
@@ -180,7 +187,7 @@ class SqliteKnowledge:
         return self._must(item_id)
 
     def restore(self, item_id: str, who: str, at: str) -> Item:
-        item = self._expect(item_id, "archived", "discarding")
+        item = self._expect(item_id, "archived", "rejected", "discarding")
         # O que nunca foi aprovado volta à revisão, e não direto ao acervo.
         status = "proposed" if item.origin.approved_at is None else "approved"
         if status == "proposed" and item.held:
@@ -213,6 +220,10 @@ class SqliteKnowledge:
                 self._db.execute("DELETE FROM items WHERE item_id = ?", (item.item_id,))
                 # O registro guarda que houve um descarte, e não o que o item dizia.
                 self._db.execute("UPDATE log SET detail = '' WHERE item_id = ?", (item.item_id,))
+                # As respostas que o citam trazem o texto dele.
+                self._db.execute(
+                    "DELETE FROM answers WHERE instr(body, ?) > 0", (f'"{item.item_id}"',)
+                )
                 self._note("fos", at, "discarded", item.item_id, "")
         return gone
 
@@ -402,6 +413,47 @@ class SqliteKnowledge:
             for row in rows
         ]
 
+    # ------------------------------------------------------------- as perguntas
+
+    def keep_answer(self, answer: Answer) -> None:
+        with self._change():
+            self._db.execute(
+                "INSERT INTO answers (question_id, who, at, state, body) VALUES (?, ?, ?, ?, ?)"
+                " ON CONFLICT (question_id) DO UPDATE SET state = excluded.state,"
+                " body = excluded.body",
+                (
+                    answer.question_id,
+                    answer.who,
+                    answer.at,
+                    answer.state,
+                    json.dumps(asdict(answer), ensure_ascii=False),
+                ),
+            )
+
+    def answer(self, question_id: str, who: str) -> Answer | None:
+        row = self._db.execute(
+            "SELECT body FROM answers WHERE question_id = ? AND who = ?", (question_id, who)
+        ).fetchone()
+        return None if row is None else _answer(str(row["body"]))
+
+    def answers(self, who: str, *, limit: int = 30) -> list[Answer]:
+        rows = self._db.execute(
+            "SELECT body FROM answers WHERE who = ? ORDER BY seq DESC LIMIT ?", (who, limit)
+        )
+        return [_answer(str(row["body"])) for row in rows]
+
+    def asked(self, month: str) -> int:
+        row = self._db.execute(
+            "SELECT COUNT(*) FROM answers WHERE substr(at, 1, 7) = ?", (month,)
+        ).fetchone()
+        return int(row[0])
+
+    def drop_pending(self, why: str) -> int:
+        rows = self._db.execute("SELECT body FROM answers WHERE state = 'pending'").fetchall()
+        for row in rows:
+            self.keep_answer(replace(_answer(str(row["body"])), state="failed", why=why))
+        return len(rows)
+
     def spend(self, month: str, usd: float) -> float:
         with self._change():
             self._db.execute(
@@ -554,3 +606,10 @@ def _excerpt(row: sqlite3.Row, item: Item) -> Excerpt:
         approved_at=item.origin.approved_at,
         restricted=item.restricted,
     )
+
+
+def _answer(body: str) -> Answer:
+    raw = cast(dict[str, Any], json.loads(body))
+    raw["parts"] = tuple(AnswerPart(p["text"], tuple(p["sources"])) for p in raw["parts"])
+    raw["sources"] = tuple(Excerpt(**s) for s in raw["sources"])
+    return Answer(**raw)

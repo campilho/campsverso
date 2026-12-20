@@ -68,6 +68,8 @@ from campsverso_controller_runner.hands import (
     OfficeHandsWorld,
     RaisedHand,
 )
+from campsverso_controller_runner.knowledge import INSTRUCTIONS as FOS_INSTRUCTIONS
+from campsverso_controller_runner.knowledge import KnowledgeLine
 from campsverso_controller_runner.runner import Controller
 from campsverso_controller_runner.workshop import WorkshopSession, clearance_of, project_branch
 from campsverso_mind import Clock, Memory, Mind
@@ -392,6 +394,7 @@ class OfficeMind:
         model_ok: Callable[[str], bool] | None = None,
         spent: Callable[[str], float] | None = None,
         hold_on_cap: bool = False,
+        knowledge: KnowledgeLine | None = None,
     ) -> None:
         self._script = script
         # O teto do dia e o total (o M32, §5; `budget.on_exceeded: pause_sessions`): as sessões
@@ -428,6 +431,7 @@ class OfficeMind:
                 note_tool=self._note,
                 hand_tool=mind.hand_tool,
                 pause_tool=mind.pause_tool,
+                ask_tool=mind.ask_tool,
             ),
             **dict(hands or {}),
         }
@@ -436,6 +440,7 @@ class OfficeMind:
         # ser o da mente (o Kenji conversa pelo Astra da OpenRouter e programa pelo do Codex).
         self._hands_model = hands_model or model
         self._hands_system = f"{self._identity}\n\n{hands_instructions.strip()}"
+        self._knowledge = knowledge  # o FOS 9000 (o M36), no mundo que o tem
         self._model_ok: Callable[[str], bool] = model_ok or _any_model
         self._spent = spent
         self._session_model = model
@@ -1125,6 +1130,11 @@ class OfficeMind:
             model = self._model
         return harness, model
 
+    def _system(self, harness: str) -> str:
+        """As instruções da sessão; a do FOS 9000 só entra no mundo que o tem."""
+        text = self._session_system if harness == API else self._hands_system
+        return text if self._knowledge is None else f"{text}\n\n{FOS_INSTRUCTIONS}"
+
     async def _session(
         self, ticket: Mapping[str, Any], session: int
     ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
@@ -1160,7 +1170,15 @@ class OfficeMind:
                 return capped or self._must_stop(ticket_id)
 
             world = OfficeHandsWorld(
-                self._workshop, space, robots, self._memory, stop, harness=harness, model=model
+                self._workshop,
+                space,
+                robots,
+                self._memory,
+                stop,
+                harness=harness,
+                model=model,
+                knowledge=self._knowledge,
+                ticket_id=ticket_id,
             )
             opening = await self._opening(ticket, space, robots)
             moved = _moved_line(getattr(getattr(space, "moved", None), "state", None), branch)
@@ -1169,7 +1187,7 @@ class OfficeMind:
             job = HandsJob(
                 ticket_id=ticket_id,
                 opening=opening,
-                system=self._session_system if harness == API else self._hands_system,
+                system=self._system(harness),
                 model=model,
                 avatar_id=self._avatar,
                 effort=self._effort,

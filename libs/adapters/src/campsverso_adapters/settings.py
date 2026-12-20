@@ -123,11 +123,12 @@ class ComputerSettings:
 @dataclass(frozen=True, slots=True)
 class KnowledgeSettings:
     """O acervo da organização (o M36, ADR-0107): a pasta das organizações, o teto por mês do FOS e
-    o modelo que responde."""
+    os modelos: o que responde e o que escreve o resumo das fichas."""
 
     dir: Path = Path("data/organizacao")
     usd_per_month: float = 10.0
     model: str | None = None
+    writer: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -442,6 +443,7 @@ def load_env(path: Path, root: Path | None = None) -> EnvSettings:
             dir=base / str(fos.get("dir") or "data/organizacao"),
             usd_per_month=float(fos.get("usd_per_month", 10.0)),
             model=None if fos.get("model") is None else str(fos["model"]),
+            writer=None if fos.get("writer") is None else str(fos["writer"]),
         ),
         data_dir=base / str(doc["data_dir"]),
         archive_dir=base / str(archive["dir"]),

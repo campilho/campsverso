@@ -39,7 +39,7 @@ from campsverso_adapters.hands_process import (
     relative,
 )
 from campsverso_adapters.hands_process import clean_environment as _clean
-from campsverso_adapters.hands_world_tools import HAND, PAUSE, ROBOT, SERVER
+from campsverso_adapters.hands_world_tools import ASK, HAND, PAUSE, ROBOT, SERVER
 from campsverso_ports import HandsJob, HandsStep, note_of
 
 HARNESS = "codex"
@@ -186,7 +186,7 @@ def steps_of(item: Mapping[str, Any], root: PurePath, ms: int) -> list[HandsStep
                 f"robô {given.get('nome', '')}"
                 if tool == ROBOT
                 else first_line(str(given.get("pergunta") or ""))
-                if tool == HAND
+                if tool in (HAND, ASK)
                 else first_line(str(given.get("proximo") or ""))
                 if tool == PAUSE
                 else ""
