@@ -1,0 +1,358 @@
+{
+ "sobre": "O que entra em docs/design/escritorio-arte/folhas/metadados.json, na chave folhas: as duas folhas novas, os retratos com as duas colunas a mais (a entrada inteira troca a de hoje) e, se a bandeirola for adotada, a placa_mesa.",
+ "folhas": {
+  "rafael": {
+   "arquivo": "rafael.png",
+   "grupo": "personagens",
+   "quadro": [
+    64,
+    64
+   ],
+   "colunas": 8,
+   "linhas": 29,
+   "pegada": [
+    1,
+    1
+   ],
+   "ancora": [
+    32,
+    64
+   ],
+   "camada": "personagem",
+   "animacoes": {
+    "andar": {
+     "linha": 0,
+     "quadros": 8,
+     "direcoes": [
+      "cima",
+      "esquerda",
+      "baixo",
+      "direita"
+     ],
+     "tem": true
+    },
+    "parado": {
+     "linha": 4,
+     "quadros": 2,
+     "direcoes": [
+      "cima",
+      "esquerda",
+      "baixo",
+      "direita"
+     ],
+     "tem": true
+    },
+    "usar": {
+     "linha": 8,
+     "quadros": 6,
+     "direcoes": [
+      "cima",
+      "esquerda",
+      "baixo",
+      "direita"
+     ],
+     "tem": true
+    },
+    "sentado": {
+     "linha": 12,
+     "quadros": 1,
+     "direcoes": [
+      "cima",
+      "esquerda",
+      "baixo",
+      "direita"
+     ],
+     "tem": true
+    },
+    "digitando": {
+     "linha": 16,
+     "quadros": 4,
+     "direcoes": [
+      "cima"
+     ],
+     "tem": true
+    },
+    "beber": {
+     "linha": 17,
+     "quadros": 3,
+     "direcoes": [
+      "cima",
+      "esquerda",
+      "baixo",
+      "direita"
+     ],
+     "tem": true
+    },
+    "comer": {
+     "linha": 21,
+     "quadros": 4,
+     "direcoes": [
+      "esquerda",
+      "direita"
+     ],
+     "tem": true
+    },
+    "carregar": {
+     "linha": 23,
+     "quadros": 8,
+     "direcoes": [
+      "cima",
+      "esquerda",
+      "baixo",
+      "direita"
+     ],
+     "tem": true
+    },
+    "sofa_tv": {
+     "linha": 27,
+     "quadros": 2,
+     "direcoes": [
+      "cima"
+     ],
+     "tem": true
+    },
+    "sofa_jogar": {
+     "linha": 28,
+     "quadros": 4,
+     "direcoes": [
+      "cima"
+     ],
+     "tem": true
+    }
+   },
+   "andar": "per_tile: 8 quadros por tile",
+   "configuracao": {
+    "nome": "Rafael",
+    "descricao": "cabelo preto curto, barba curta, óculos de armação fina, camisa azul-clara de mangas dobradas, relógio, calça marrom e tênis escuro"
+   }
+  },
+  "mei": {
+   "arquivo": "mei.png",
+   "grupo": "personagens",
+   "quadro": [
+    64,
+    64
+   ],
+   "colunas": 8,
+   "linhas": 29,
+   "pegada": [
+    1,
+    1
+   ],
+   "ancora": [
+    32,
+    64
+   ],
+   "camada": "personagem",
+   "animacoes": {
+    "andar": {
+     "linha": 0,
+     "quadros": 8,
+     "direcoes": [
+      "cima",
+      "esquerda",
+      "baixo",
+      "direita"
+     ],
+     "tem": true
+    },
+    "parado": {
+     "linha": 4,
+     "quadros": 2,
+     "direcoes": [
+      "cima",
+      "esquerda",
+      "baixo",
+      "direita"
+     ],
+     "tem": true
+    },
+    "usar": {
+     "linha": 8,
+     "quadros": 6,
+     "direcoes": [
+      "cima",
+      "esquerda",
+      "baixo",
+      "direita"
+     ],
+     "tem": true
+    },
+    "sentado": {
+     "linha": 12,
+     "quadros": 1,
+     "direcoes": [
+      "cima",
+      "esquerda",
+      "baixo",
+      "direita"
+     ],
+     "tem": true
+    },
+    "digitando": {
+     "linha": 16,
+     "quadros": 4,
+     "direcoes": [
+      "cima"
+     ],
+     "tem": true
+    },
+    "beber": {
+     "linha": 17,
+     "quadros": 3,
+     "direcoes": [
+      "cima",
+      "esquerda",
+      "baixo",
+      "direita"
+     ],
+     "tem": true
+    },
+    "comer": {
+     "linha": 21,
+     "quadros": 4,
+     "direcoes": [
+      "esquerda",
+      "direita"
+     ],
+     "tem": true
+    },
+    "carregar": {
+     "linha": 23,
+     "quadros": 8,
+     "direcoes": [
+      "cima",
+      "esquerda",
+      "baixo",
+      "direita"
+     ],
+     "tem": true
+    },
+    "sofa_tv": {
+     "linha": 27,
+     "quadros": 2,
+     "direcoes": [
+      "cima"
+     ],
+     "tem": true
+    },
+    "sofa_jogar": {
+     "linha": 28,
+     "quadros": 4,
+     "direcoes": [
+      "cima"
+     ],
+     "tem": true
+    }
+   },
+   "andar": "per_tile: 8 quadros por tile",
+   "configuracao": {
+    "nome": "Mei",
+    "descricao": "cabelo preto liso na altura do ombro, com franja, jaqueta coral aberta sobre a camiseta branca, fones creme no pescoço, jeans escuro e tênis branco"
+   }
+  },
+  "retratos": {
+   "arquivo": "retratos.png",
+   "grupo": "retratos",
+   "quadro": [
+    40,
+    40
+   ],
+   "colunas": 11,
+   "linhas": [
+    "parado",
+    "piscando"
+   ],
+   "pegada": null,
+   "ancora": [
+    20,
+    40
+   ],
+   "camada": "interface",
+   "quadros": [
+    "gerente_camisa",
+    "gerente_blazer",
+    "camps",
+    "vigia",
+    "tiago",
+    "dandara",
+    "livia",
+    "kenji",
+    "gerente",
+    "rafael",
+    "mei"
+   ],
+   "retratos": {
+    "gerente_camisa": [
+     0,
+     0
+    ],
+    "gerente_blazer": [
+     1,
+     0
+    ],
+    "camps": [
+     2,
+     0
+    ],
+    "vigia": [
+     3,
+     0
+    ],
+    "tiago": [
+     4,
+     0
+    ],
+    "dandara": [
+     5,
+     0
+    ],
+    "livia": [
+     6,
+     0
+    ],
+    "kenji": [
+     7,
+     0
+    ],
+    "gerente": [
+     8,
+     0
+    ],
+    "rafael": [
+     9,
+     0
+    ],
+    "mei": [
+     10,
+     0
+    ]
+   },
+   "nota": "o busto de cada personagem, de frente, para os chips e a conversa da tela: uma coluna por personagem, a linha 0 parada e a 1 piscando; sem fundo (o chip põe a cor)"
+  },
+  "placa_mesa": {
+   "arquivo": "placa_mesa.png",
+   "grupo": "o projeto",
+   "quadro": [
+    16,
+    16
+   ],
+   "colunas": 5,
+   "linhas": 1,
+   "pegada": null,
+   "ancora": [
+    8,
+    16
+   ],
+   "camada": "normal",
+   "quadros": [
+    "tiago",
+    "rafael",
+    "livia",
+    "mei",
+    "livre"
+   ],
+   "nota": "a bandeirola do cubículo, presa na divisória, à esquerda da mesa: a cor de quem senta ali (o Tiago, o Rafael, a Lívia, a Mei) e a cinza, da mesa livre; a tela escolhe o quadro pelo dono da mesa"
+  }
+ }
+}

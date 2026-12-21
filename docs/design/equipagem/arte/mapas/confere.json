@@ -1,0 +1,41 @@
+{
+ "projeto": {
+  "alvos": {
+   "tiago": 18,
+   "mei": 14,
+   "reuniao": 17,
+   "quadro": 21,
+   "fos": 27,
+   "oficina": 15,
+   "copa": 24,
+   "bebedouro": 23,
+   "tv": 12,
+   "mesa_kenji": 12,
+   "livia": 8,
+   "mesa_livre_1": 22,
+   "mesa_livre_2": 16,
+   "mesa_livre_3": 14
+  },
+  "presos": []
+ },
+ "proposta": {
+  "alvos": {
+   "tiago": 16,
+   "mei": 12,
+   "reuniao": 17,
+   "quadro": 19,
+   "fos": 27,
+   "oficina": 15,
+   "copa": 24,
+   "bebedouro": 23,
+   "tv": 12,
+   "rafael": 11,
+   "livia": 7,
+   "mesa_livre": 20,
+   "arquivo": 15,
+   "puff_1": 11,
+   "puff_2": 13
+  },
+  "presos": []
+ }
+}

@@ -384,3 +384,19 @@ O pedido de 19/12, revisto pelo usuário no mesmo dia: como se abre, se planeja,
 - **Para todo cartucho:** o mesmo desenho no Research Studio e no CampsCast; os modelos, as perguntas, as funções e as travas são dados do cartucho.
 - **A arte nova:** 6 folhas e 8 cenas, em [projeto/arte/](projeto/arte/), no motor em [projeto/arte/escritorio-arte-projeto.html](projeto/arte/escritorio-arte-projeto.html). As 111 folhas de antes não mudaram nenhum pixel.
 - **O que pede do mundo:** o modelo e a especificação do projeto, as perguntas mínimas, a lista de passos de um dev, a previsão, o plano do dia e a reunião (o M37). Está no briefing, com oito perguntas em aberto.
+
+## A equipagem: o Rafael, a Mei e o mapa de 32 × 16 (21/12)
+
+A resposta ao pedido de arte do M38 ([briefing-elenco-novo.md](briefing-elenco-novo.md)) e ao pedido do usuário de 21/12: pôr o desenho em linha com o projeto, que passou a ter quatro devs e o mapa `fos`, e melhorar o mapa. É um rascunho de desenho; o documento é [briefing-equipagem.md](briefing-equipagem.md).
+- **A página 20 (12 quadros):** os prints estão em [equipagem/](equipagem/).
+- **O elenco novo:** o Rafael (OpenAI) e a Mei (DeepSeek), cada um com a folha no formato da Lívia e o retrato.
+  - As folhas, a `retratos.png` com onze colunas e o acréscimo dos metadados estão em [equipagem/arte/folhas-novas/](equipagem/arte/folhas-novas/), prontos para ir para a pasta de folhas.
+  - A pasta `escritorio-arte/folhas` não foi tocada.
+- **Do pedido para o desenho:** a Mei usa uma jaqueta coral, e não o moletom verde-oliva, que repetia o do Tiago; o Rafael usa calça marrom, e não cáqui, que é a do gerente.
+- **As quatro cores:** verde (Tiago), azul-claro (Rafael), amarelo (Lívia) e coral (Mei), no tronco, no chip e na bandeirola da mesa.
+- **O mapa do projeto:** a variante `fos`, de 32 × 16, refeita com as mesmas peças nas mesmas casas.
+- **A proposta:** as mesmas salas, paredes e porta, com seis mudanças que se adotam uma a uma.
+  - O corredor central, os quatro devs juntos, a bandeirola de cada mesa, o canto do arquivo, a sala de TV com dois pufes e um vaso na ponta do corredor.
+  - A tabela peça por peça e a conta dos caminhos estão no documento.
+- **A arte:** os mapas em [equipagem/arte/mapas/](equipagem/arte/mapas/) e o motor em [equipagem/arte/escritorio-arte-equipagem.html](equipagem/arte/escritorio-arte-equipagem.html). As 117 folhas de antes não mudaram.
+- **Em aberto:** seis decisões, com a recomendação de cada uma, no fim do documento.
