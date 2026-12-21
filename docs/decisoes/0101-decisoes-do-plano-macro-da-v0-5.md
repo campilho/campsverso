@@ -108,3 +108,11 @@ O usuário mudou a ordem, com o M35 pronto na mecânica e o M31, o M32 e o M33 �
 **À espera do usuário, com a nossa recomendação:**
 - **o primeiro projeto** (a tela da ficha, até US$ 25) abre o M38, com as telas do M37. Sem esse ensaio, o exame seria a primeira vez que a mecânica do M35 roda de verdade;
 - **o subprojeto paralelo** (os textos da tela por língua, a decisão 6) sai da v0.5 e volta ao `futuro.md`. Ele contava com o primeiro projeto já feito.
+
+## Emenda de 21/dez: a equipagem antes do exame
+
+Antes do ensaio, o usuário pediu um estudo dos modelos, do esforço e do lote (`docs/planos/v0.5-os-modelos-e-o-esforco.md`). Com ele, decidiu em 20 e 21/dez:
+
+1. **Entra um marco novo, o M38, a equipagem** (`docs/planos/m38-a-equipagem.md`, ADR-0110): os perfis de cada dev, o desenho antes do plano, o quarto dev e a prova dos perfis.
+2. **O exame e o fechamento passam a ser o M39,** com a parte 1 (as lacunas) já feita. O ensaio da tela da ficha abre o M39.
+3. **A versão não tem pressa:** ela precisa nascer robusta para o exame, que é o escritório construir sozinho um cartucho novo, e medir quanto isso custa.

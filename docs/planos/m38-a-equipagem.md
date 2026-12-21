@@ -1,8 +1,8 @@
 # M38 — A equipagem
 
-**Proposto em 20/dez/2026, à espera da aprovação.** Nasce do estudo `v0.5-os-modelos-e-o-esforco.md` e das três respostas do proprietário no mesmo dia:
+**Proposto em 20/dez/2026 e aprovado pelo usuário em 21/dez,** com as seis decisões como recomendadas (ADR-0110). Nasce do estudo `v0.5-os-modelos-e-o-esforco.md` e das três respostas do proprietário no mesmo dia:
 
-- **A equipagem entra antes do ensaio.** O exame e o fechamento passam a ser o M39 (o plano `m38-o-exame-e-o-fechamento.md` muda de nome; a parte 1 dele já está feita).
+- **A equipagem entra antes do ensaio.** O exame e o fechamento passam a ser o M39 (o plano `m39-o-exame-e-o-fechamento.md` muda de nome; a parte 1 dele já está feita).
 - **O quarto dev é o DeepSeek, com um personagem chinês.** O Kenji sai, e entra outra pessoa no lugar dele, com a OpenAI.
 - **Quem planeja é o GPT-6.3 Astra,** o mais barato dos dois candidatos.
 

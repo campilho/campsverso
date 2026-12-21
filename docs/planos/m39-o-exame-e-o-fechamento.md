@@ -1,10 +1,12 @@
-# M38 — O exame e o fechamento
+# M39 — O exame e o fechamento
+
+*Era o M38 até 21/dez: a equipagem (`m38-a-equipagem.md`, ADR-0110) entrou antes, e o exame passou a ser o M39. A parte 1, as lacunas, foi feita no M38 velho, em 20/dez; o ensaio da tela da ficha e o exame vêm depois da equipagem, e o teto de cada um é revisto com a prova dos perfis.*
 
 **Proposto e aprovado pelo usuário em 20/dez/2026,** com as nove decisões como recomendadas (ADR-0109). Parte do plano macro da v0.5 (§10, ADR-0101) e da emenda de 19/dez.
 
 **Em uma frase:** o escritório faz um ensaio, a tela da ficha, e depois o exame, um cartucho novo inteiro a partir de uma página; nós fechamos as lacunas antes, medimos tudo e publicamos a v0.5.0.
 
-**O M38 está feito quando:**
+**O M39 está feito quando:**
 - a tela da ficha saiu do pedido à promoção pelo escritório;
 - o Camps Research Studio, no marco zero, abre com um `make sandbox` e passa no gabarito, ou a versão diz em que nível parou e por quê;
 - o nível de autonomia está medido, com cada intervenção nossa escrita;
