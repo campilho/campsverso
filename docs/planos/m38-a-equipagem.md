@@ -222,7 +222,7 @@ Os três primeiros vêm da comparação das mãos (`make maos`).
 9. A janela das versões: os modelos novos no catálogo e, se for preciso, os harnesses.
 
 **Parte 4: o elenco** (sem custo; a arte é sua)
-10. O pedido de arte para o Claude Design.
+10. O pedido de arte para o Claude Design. *Escrito em 21/dez: `docs/design/briefing-elenco-novo.md`.*
 11. As duas fichas, o mundo 06 e as folhas guardadas no lugar da arte.
 
 **Parte 5: a prova** (paga, com o seu ok)
