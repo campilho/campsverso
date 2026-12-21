@@ -18,8 +18,10 @@ from campsverso_adapters import (
     RecordingModel,
     SequentialUuid7Ids,
     ValidatingBus,
+    direct_upstreams,
     key_variable,
     model_port,
+    provider_of,
 )
 from campsverso_adapters.model_openrouter import (
     PATIENT_RETRIES,
@@ -618,3 +620,22 @@ def test_cada_modelo_vai_para_quem_o_atende() -> None:
     assert isinstance(model_port("claude-haiku-5-5", routes=ROUTES, clock=clock), AnthropicModel)
     assert key_variable(ASTRA, ROUTES) == "OPENROUTER_API_KEY"
     assert key_variable("claude-haiku-5-5", ROUTES) == "ANTHROPIC_API_KEY"
+
+
+def test_a_deepseek_vai_pela_rota_direta_com_a_chave_dela(monkeypatch: pytest.MonkeyPatch) -> None:
+    """O M38 (ADR-0110): a DeepSeek fala a língua da Anthropic noutro endereço, com a chave dela."""
+    direct = {"deepseek-flash": "deepseek"}
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "chave-deepseek")
+    port = model_port("deepseek-flash", routes=ROUTES, clock=FakeWallClock(), direct=direct)
+    assert isinstance(port, AnthropicModel)
+    assert port.provider == "deepseek"
+    assert key_variable("deepseek-flash", ROUTES, direct) == "DEEPSEEK_API_KEY"
+    assert provider_of("deepseek-flash", ROUTES, direct) == "deepseek"
+    assert provider_of("claude-haiku-5-5", ROUTES, direct) == "anthropic"
+    assert direct_upstreams(direct) == {
+        "deepseek-flash": ("https://api.deepseek.com/anthropic", "chave-deepseek")
+    }
+    monkeypatch.delenv("DEEPSEEK_API_KEY")
+    assert direct_upstreams(direct) == {}  # sem a chave, o modelo fica de fora das mãos
+    with pytest.raises(ValueError, match="provedor direto desconhecido"):
+        provider_of("x", ROUTES, {"x": "outro"})

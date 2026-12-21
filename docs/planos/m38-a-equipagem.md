@@ -112,11 +112,11 @@ Um pedido que voltou sozinho duas vezes (o `auto_returns_max`) hoje espera o ger
 
 **O que é seu:** criar a conta e a chave da DeepSeek (`DEEPSEEK_API_KEY` no `.env`). A decisão 4 diz se é a API dela ou um hospedeiro nos EUA.
 
-**O preço fora do pico.** O medidor ganha preços por faixa de horário: a DeepSeek cobra metade fora do pico, e o nosso expediente inteiro cai fora dele.
+**O preço fora do pico.** O medidor ganha preços por faixa de horário: a DeepSeek cobra metade fora do pico, e o nosso expediente inteiro cai fora dele. *(A documentação de 21/dez: o pico é das 01 às 04 e das 06 às 10 UTC, de segunda a sexta, sem os feriados chineses; o modelo é o `deepseek-flash`, a V4.1 Flash 1214; o endereço é `https://api.deepseek.com/anthropic`, com a chave no `x-api-key`. Fontes: https://api-docs.deepseek.com/quick_start/pricing, https://api-docs.deepseek.com/guides/anthropic_api e a página da integração com o Claude Code.)*
 
 **A reserva:** se o Claude Code não funcionar bem com a DeepSeek (o Claude Code só garante a Anthropic), o reserva é o OpenCode, aberto e multimodelo. Entra como um quarto sistema de mãos, e com isso como uma troca de classe A.
 
-**O cache da OpenRouter:** o medidor passa a gravar o `cache_discount` de cada resposta. Com uma semana de números, decidimos se as mentes do dev da OpenAI e da Lívia vão a uma porta direta. A troca não entra neste marco.
+**O cache da OpenRouter:** o medidor passa a gravar o `cache_discount` de cada resposta. *(21/dez: o campo só vem na consulta `GET /api/v1/generation`, segundo https://openrouter.ai/docs/api-reference/get-a-generation; a resposta traz os tokens do cache e o custo cobrado, em https://openrouter.ai/docs/use-cases/usage-accounting.)* Com uma semana de números, decidimos se as mentes do dev da OpenAI e da Lívia vão a uma porta direta. A troca não entra neste marco.
 
 ## 6. A janela das versões
 
@@ -216,8 +216,8 @@ Os três primeiros vêm da comparação das mãos (`make maos`).
 5. A janela do projeto com os desenhos. *Feito em 21/dez.*
 
 **Parte 3: as portas e o lote** (sem custo, menos a conformidade)
-6. A rota da DeepSeek nas duas portas e o preço por horário.
-7. O `cache_discount` no medidor.
+6. A rota da DeepSeek nas duas portas e o preço por horário. *Feito em 21/dez, sem a chave: falta a conformidade, que chama a API.*
+7. O `cache_discount` no medidor. *Achado em 21/dez: o campo não vem na resposta, só na consulta `GET /generation` de cada chamada (a documentação da OpenRouter de hoje). A resposta já traz os tokens lidos e gravados no cache e o custo cobrado, que o medidor grava: o desconto sai da conta com a tabela, lida do arquivo, sem chamada a mais. A decidir com você.*
 8. O lote da Anthropic, a reflexão da noite e os resumos do FOS.
 9. A janela das versões: os modelos novos no catálogo e, se for preciso, os harnesses.
 

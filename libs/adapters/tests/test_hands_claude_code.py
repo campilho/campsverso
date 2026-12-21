@@ -6,11 +6,14 @@ import os
 import subprocess
 import sys
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 
 import httpx2
 import pytest
+from starlette.applications import Starlette
+from starlette.routing import Mount
 
 from campsverso_adapters.hands_claude_code import (
     ClaudeCodeHands,
@@ -374,3 +377,38 @@ async def test_acima_do_teto_a_sessao_para_e_diz_o_motivo(cli: Path, tmp_path: P
     assert not result.done
     assert result.reason == "parada"  # o mesmo motivo do nosso harness
     assert fake.seen == []  # nenhuma chamada passou da porta
+
+
+async def test_com_a_deepseek_a_porta_vai_ao_endereco_dela_com_a_chave_dela(
+    cli: Path, tmp_path: Path
+) -> None:
+    """O M38 (ADR-0110): o modelo de um provedor direto leva a porta ao endereço dele, com a chave
+    dele, e o Claude Code usa o mesmo modelo em todas as chamadas, inclusive as de fundo."""
+    root = (tmp_path / "espaco").resolve()
+    root.mkdir()
+    fake = FakeModel([text("Pronto, pela DeepSeek.")])
+    other = FakeModel([text("Nunca: este é o endereço da Anthropic.")])
+    app = Starlette(routes=[Mount("/anthropic", app=fake.app()), Mount("/", app=other.app())])
+    meter, world = Meter(), World()
+    hands = ClaudeCodeHands(
+        meter,
+        api_key="chave-de-verdade",
+        home=tmp_path / "maos",
+        upstream="http://modelo-falso",
+        transport=httpx2.ASGITransport(app=app),
+        cli=cli,
+        direct={"deepseek-flash": ("http://deepseek-falso/anthropic", "chave-deepseek")},
+    )
+    job = replace(_job(), model="deepseek-flash")
+    result = await asyncio.wait_for(hands.run(cast(Workspace, Space(root)), job, world), 180)
+
+    assert result.done, result
+    assert other.seen == []
+    assert fake.seen
+    paths = {"/anthropic/v1/messages", "/anthropic/v1/messages/count_tokens"}
+    assert {s["path"] for s in fake.seen} <= paths
+    assert {s["headers"]["x-api-key"] for s in fake.seen} == {"chave-deepseek"}
+    models = {s["body"].get("model") for s in fake.seen if "model" in s["body"]}
+    assert models == {"deepseek-flash"}
+    script = (tmp_path / "maos" / "pedido-7" / ".lancador" / "claude.sh").read_text()
+    assert "ANTHROPIC_DEFAULT_HAIKU_MODEL=deepseek-flash" in script

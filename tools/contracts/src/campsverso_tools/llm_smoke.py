@@ -204,7 +204,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     routed = model in env.routes  # pela OpenRouter (ADR-0074): o raciocínio conta no max_tokens
     result = asyncio.run(
         _run(
-            model_port(model, routes=env.routes, clock=clock),
+            model_port(model, routes=env.routes, clock=clock, direct=env.direct),
             env.models,
             model=model,
             prompt=str(args.prompt),

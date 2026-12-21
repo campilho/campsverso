@@ -20,7 +20,12 @@ from campsverso_adapters.model_anthropic import AnthropicModel
 from campsverso_adapters.model_metered import MeteredModel, ModelPrices, cost_usd
 from campsverso_adapters.model_openrouter import OpenRouterModel
 from campsverso_adapters.model_recording import RecordingMode, RecordingModel
-from campsverso_adapters.model_routes import key_variable, model_port
+from campsverso_adapters.model_routes import (
+    direct_upstreams,
+    key_variable,
+    model_port,
+    provider_of,
+)
 from campsverso_adapters.phone_ledger import MemoryPhoneLedger, SqlitePhoneLedger
 from campsverso_adapters.phone_robot import (
     MemoryDaySummary,
@@ -95,6 +100,7 @@ __all__ = [
     "WorldSettings",
     "YamlFlags",
     "cost_usd",
+    "direct_upstreams",
     "files_after_patch",
     "helper_minds_as_default",
     "key_variable",
@@ -103,6 +109,7 @@ __all__ = [
     "load_world",
     "model_port",
     "moved_copy",
+    "provider_of",
     "read_world_archive",
     "subject_matches",
     "world_with_minds",

@@ -301,9 +301,15 @@ class ClaudeCodeHands:
         warn: Warn | None = None,
         user_home: Path | None = None,
         machine_cli: str = "claude",
+        direct: Mapping[str, tuple[str, str]] | None = None,
     ) -> None:
         self._meter = meter
         self._key = api_key
+        # Os modelos de um provedor direto no formato da Anthropic (a DeepSeek, o M38, ADR-0110):
+        # o endereço e a chave de cada um. A porta repassa a ele, e o Claude Code usa o modelo do
+        # pedido também nas chamadas de fundo, que de outro jeito iriam a um Haiku.
+        self._direct = dict(direct or {})
+        self._pinned: str | None = None
         self._home = home.resolve()  # o cercado e a conversa, de qualquer diretório
         self._cli = cli
         # O Claude Code de dentro do computador do dev (ADR-0096): o da imagem, pelo `PATH` de lá.
@@ -348,6 +354,7 @@ class ClaudeCodeHands:
             "LANG": "C.UTF-8",
             "ANTHROPIC_API_KEY": gate.token,
             "ANTHROPIC_BASE_URL": gate.url,
+            **self._pinned_models(),
             "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
             "DISABLE_AUTOUPDATER": "1",
             "DISABLE_TELEMETRY": "1",
@@ -357,6 +364,19 @@ class ClaudeCodeHands:
             # corta, mas a consulta de DNS passaria (ADR-0090).
             "PYRIGHT_PYTHON_IGNORE_WARNINGS": "1",
         }
+
+    def _pinned_models(self) -> dict[str, str]:
+        """No provedor direto, todo modelo que o Claude Code chamaria é o do pedido (a
+        documentação da DeepSeek de 21/dez: a integração com o Claude Code)."""
+        if self._pinned is None:
+            return {}
+        names = (
+            "ANTHROPIC_DEFAULT_OPUS_MODEL",
+            "ANTHROPIC_DEFAULT_SONNET_MODEL",
+            "ANTHROPIC_DEFAULT_HAIKU_MODEL",
+            "CLAUDE_CODE_SUBAGENT_MODEL",
+        )
+        return dict.fromkeys(names, self._pinned)
 
     def _write_launcher(self, folder: Path, root: Path, gate: HandsGate, cli: Path) -> Path:
         folder.mkdir(parents=True, exist_ok=True)
@@ -413,6 +433,8 @@ class ClaudeCodeHands:
         root = space.root.resolve()
         where: PurePath = root if machine is None else machine.inside
         self.sessions += 1
+        self._pinned = job.model if job.model in self._direct else None
+        upstream, key = self._direct.get(job.model, (self._upstream, self._key))
         folder = self._home / job.ticket_id
         transcript = folder / f"sessao-{self.sessions}-{int(time.time())}.jsonl"
         tape = None if self._reel is None else self._reel.at(root)
@@ -440,12 +462,12 @@ class ClaudeCodeHands:
 
         async with HandsGate(
             self._meter,
-            api_key=self._key,
+            api_key=key,
             harness=HARNESS,
             avatar_id=job.avatar_id,
             ticket_id=job.ticket_id,
             refuse=refuse,
-            upstream=self._upstream,
+            upstream=upstream,
             transport=self._transport,
             tape=tape,
             port=0 if machine is None else machine.computer.gate_port,

@@ -130,6 +130,9 @@ class EnvSettings:
     perception: PerceptionSettings = field(default_factory=PerceptionSettings)
     models: Mapping[str, ModelPrices] = field(default_factory=dict[str, ModelPrices])  # ADR-0058
     routes: Mapping[str, str] = field(default_factory=dict[str, str])  # OpenRouter (ADR-0074)
+    # O provedor direto de cada modelo que fala o formato da Anthropic noutro endereço: a DeepSeek
+    # (o M38, ADR-0110). A tabela dos endereços e das chaves está em `model_routes.py`.
+    direct: Mapping[str, str] = field(default_factory=dict[str, str])
     # O provedor flex de cada modelo na OpenRouter, pela metade do preço (ADR-0074, decisão 28).
     flex_routes: Mapping[str, str] = field(default_factory=dict[str, str])
     workshop: WorkshopSettings | None = None  # a oficina (ADR-0080); None: data/oficina, sem lista
@@ -346,6 +349,20 @@ def load_roles(path: Path) -> dict[Role, Permissions]:
     return roles
 
 
+def _peak_hours(value: object, name: str) -> tuple[tuple[int, int], ...]:
+    """As faixas de pico de um preço (o M38): `"01-04 06-10"`, em horas UTC, cada uma do começo ao
+    fim, sem o fim."""
+    if value is None:
+        return ()
+    found: list[tuple[int, int]] = []
+    for part in str(value).split():
+        start, _, end = part.partition("-")
+        if not (start.isdigit() and end.isdigit() and 0 <= int(start) < int(end) <= 24):
+            raise ValueError(f"{name}: faixa {part!r}; use horas UTC como 01-04")
+        found.append((int(start), int(end)))
+    return tuple(found)
+
+
 def _flag(value: object, name: str) -> bool:
     """Um sim ou não da configuração: só `true` ou `false`, para um "no" do YAML não virar sim."""
     if not isinstance(value, bool):
@@ -479,9 +496,12 @@ def load_env(path: Path, root: Path | None = None) -> EnvSettings:
                 output_per_mtok=float(p["output_per_mtok"]),
                 cache_read_per_mtok=float(p["cache_read_per_mtok"]),
                 cache_write_per_mtok=float(p["cache_write_per_mtok"]),
+                off_peak=float(p.get("off_peak", 1.0)),
+                peak_utc=_peak_hours(p.get("peak_utc"), f"models.{name}.peak_utc"),
             )
             for name, p in models.items()
         },
+        direct={str(name): str(p["direct"]) for name, p in models.items() if p.get("direct")},
         routes={
             str(name): str(p["openrouter"]) for name, p in models.items() if p.get("openrouter")
         },

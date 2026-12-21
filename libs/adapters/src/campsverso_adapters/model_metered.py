@@ -6,11 +6,13 @@ ambiente; um modelo sem preço é recusado antes de gastar. Quando o provedor di
 OpenRouter, ADR-0074), vale o que ele disse. O prompt nunca sai: vai o hash. O conselheiro
 (ADR-0074) é cobrado na tarifa dele, e o `cost_usd` do evento é o total; o campo `advisor` diz
 quanto foi dele. O evento leva também o modelo que a resposta disse ser e, num roteador, quem
-atendeu.
+atendeu. Um provedor que cobra menos fora do horário de pico (a DeepSeek, o M38, ADR-0110) tem as
+horas de pico na tabela, e a conta usa a hora da chamada; quem não sabe a hora paga o preço cheio.
 """
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 from campsverso_contracts import CONTRACT_TYPES, subject
@@ -34,22 +36,37 @@ type SimClock = Callable[[], tuple[int, str]]  # (tick, sim_time) do mundo, para
 
 @dataclass(frozen=True, slots=True)
 class ModelPrices:
-    """Dólares por milhão de tokens: entrada, saída, cache lido e cache gravado."""
+    """Dólares por milhão de tokens: entrada, saída, cache lido e cache gravado, no preço cheio.
+
+    `off_peak` é o fator fora do pico, e `peak_utc`, as faixas de pico em horas UTC, de segunda a
+    sexta (`(1, 4)` é das 01:00 às 03:59); sem faixas, o preço é um só."""
 
     input_per_mtok: float
     output_per_mtok: float
     cache_read_per_mtok: float
     cache_write_per_mtok: float
+    off_peak: float = 1.0
+    peak_utc: tuple[tuple[int, int], ...] = ()
 
 
-def cost_usd(usage: ModelUsage, prices: ModelPrices) -> float:
+def price_factor(prices: ModelPrices, at: datetime | None) -> float:
+    """O fator do preço na hora da chamada: 1 no pico, sem a hora ou sem faixas; o `off_peak` fora
+    do pico. O fim de semana é todo fora do pico (o feriado do provedor não entra: paga cheio)."""
+    if at is None or not prices.peak_utc or prices.off_peak == 1.0:
+        return 1.0
+    utc = at.astimezone(UTC)
+    peak = utc.weekday() < 5 and any(start <= utc.hour < end for start, end in prices.peak_utc)
+    return 1.0 if peak else prices.off_peak
+
+
+def cost_usd(usage: ModelUsage, prices: ModelPrices, at: datetime | None = None) -> float:
     total = (
         usage.input_tokens * prices.input_per_mtok
         + usage.output_tokens * prices.output_per_mtok
         + usage.cache_read_input_tokens * prices.cache_read_per_mtok
         + usage.cache_creation_input_tokens * prices.cache_write_per_mtok
     )
-    return round(total / 1_000_000, 8)
+    return round(total * price_factor(prices, at) / 1_000_000, 8)
 
 
 def _advisors(request: ModelRequest) -> list[str]:
@@ -141,12 +158,12 @@ class MeteredModel:
         cost = (
             round(response.usage.cost_usd, 8)
             if response.usage.cost_usd is not None
-            else cost_usd(response.usage, self._prices[request.model])
+            else cost_usd(response.usage, self._prices[request.model], self._clock.now())
         )
         advised: dict[str, Any] | None = None
         if response.advisor is not None:
             advisor = response.advisor
-            paid = cost_usd(advisor.usage, self._prices[advisor.model])
+            paid = cost_usd(advisor.usage, self._prices[advisor.model], self._clock.now())
             advised = {
                 "model": advisor.model,
                 "calls": advisor.calls,

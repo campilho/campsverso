@@ -36,10 +36,12 @@ from campsverso_adapters import (
     SystemWallClock,
     Uuid7Ids,
     ValidatingBus,
+    direct_upstreams,
     key_variable,
     load_env,
     load_world,
     model_port,
+    provider_of,
     read_world_archive,
 )
 from campsverso_adapters.computer_docker import DockerComputers, DockerSettings
@@ -191,7 +193,8 @@ async def run(args: argparse.Namespace) -> int:
             )
             await nats.close()
             return 2
-        key = key_variable(settings.model, env.routes)  # a Anthropic ou a OpenRouter (ADR-0074)
+        # A Anthropic, a OpenRouter (ADR-0074) ou a DeepSeek (o M38).
+        key = key_variable(settings.model, env.routes, env.direct)
         if settings.cassette_mode != "replay" and not os.environ.get(key):
             telemetry.error("mind.no_api_key", hint=f"{key} no .env (ADR-0058)")
             await nats.close()
@@ -202,7 +205,7 @@ async def run(args: argparse.Namespace) -> int:
         inner: ModelPort | None = (
             None
             if settings.cassette_mode == "replay"
-            else model_port(settings.model, routes=env.routes, clock=clock)
+            else model_port(settings.model, routes=env.routes, clock=clock, direct=env.direct)
         )
         recorder = RecordingModel(
             inner, settings.cassette_path, settings.cassette_mode, clock=clock
@@ -276,7 +279,11 @@ async def run(args: argparse.Namespace) -> int:
                 memory=memory,
                 # As mãos (ADR-0089): o pedido escolhe na prancheta; sem escolha, o padrão do mundo.
                 hands=_outside_hands(
-                    settings, port, (args.data_dir or env.data_dir) / world.worldid, telemetry
+                    settings,
+                    port,
+                    (args.data_dir or env.data_dir) / world.worldid,
+                    telemetry,
+                    env.direct,
                 ),
                 default_harness=settings.hands,
                 hands_model=settings.hands_model,
@@ -285,7 +292,9 @@ async def run(args: argparse.Namespace) -> int:
                 plan_effort=settings.plan_effort,
                 hands_instructions=mind.hands_session,
                 model_ok=lambda model: (
-                    model in env.models and (model in env.routes) == (settings.model in env.routes)
+                    model in env.models
+                    and provider_of(model, env.routes, env.direct)
+                    == provider_of(settings.model, env.routes, env.direct)
                 ),
                 spent=port.ticket_cost,
                 hold_on_cap=world.budget is not None
@@ -383,7 +392,11 @@ async def run(args: argparse.Namespace) -> int:
 
 
 def _outside_hands(
-    settings: MindSettings, meter: MeteredModel, data: Path, telemetry: Telemetry
+    settings: MindSettings,
+    meter: MeteredModel,
+    data: Path,
+    telemetry: Telemetry,
+    direct_models: Mapping[str, str] | None = None,
 ) -> dict[str, Hands]:
     """As mãos de fora (ADR-0089; ADR-0093): o Claude Code, o Codex e o Antigravity, cada um com a
     chave do laboratório dele, que só a porta das mãos vê, e o programa fixado no `.tools/bin`
@@ -399,6 +412,7 @@ def _outside_hands(
     def warn(event: str, fields: Mapping[str, Any]) -> None:
         telemetry.warning(event, **fields)
 
+    direct = direct_upstreams(direct_models or {})
     for harness, variable in OUTSIDE_KEYS.items():
         key = os.environ.get(variable, "")
         if not key and mode != "replay":
@@ -406,6 +420,8 @@ def _outside_hands(
             continue
         suffix = "maos" if harness == "claude_code" else f"maos-{harness}"
         tape = settings.cassette_path.with_name(f"{stem}-{suffix}.jsonl")
+        # O Claude Code leva também os modelos dos provedores diretos (a DeepSeek, o M38).
+        extra: dict[str, Any] = {"direct": direct} if harness == "claude_code" else {}
         built[harness] = outside_hands(
             harness,
             meter,
@@ -415,6 +431,7 @@ def _outside_hands(
             tape=None if mode == "live" else tape,
             tape_mode=None if mode == "live" else mode,
             warn=warn,
+            **extra,
         )
     telemetry.info("mind.hands", available=["api", *built], missing=missing)
     return built

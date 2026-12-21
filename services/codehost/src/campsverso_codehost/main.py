@@ -92,7 +92,9 @@ class ReviewerPorts:
 
     def __call__(self, model: str) -> ModelPort:
         if model not in self._ports:
-            inner = model_port(model, routes=self._env.routes, clock=self._clock)
+            inner = model_port(
+                model, routes=self._env.routes, clock=self._clock, direct=self._env.direct
+            )
             self._inner.append(inner)
             port = RecordingModel(inner, self._tape, "record", clock=self._clock)
             self._ports[model] = port if self._meter is None else self._meter(port)
@@ -122,7 +124,7 @@ def reviewer_for(
     if not models:
         return None
     unpriced = [m for m in models if m not in env.models]
-    keys = sorted({key_variable(m, env.routes) for m in models})
+    keys = sorted({key_variable(m, env.routes, env.direct) for m in models})
     missing = [k for k in keys if not os.environ.get(k)]
     if unpriced or missing:
         telemetry.warning("codehost.reviewer_off", unpriced=unpriced, missing_keys=missing)

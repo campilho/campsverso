@@ -149,14 +149,14 @@ def needs(params: Mapping[str, Any]) -> list[dict[str, Any]]:
     for avatar, mind in sorted(world.minds.items()):
         if mind.mind not in minds or mind.cassette_mode == "replay":
             continue
-        add(key_variable(mind.model, env.routes), "env", f"a mente {mind.mind}")
+        add(key_variable(mind.model, env.routes, env.direct), "env", f"a mente {mind.mind}")
         if avatar in devs:  # as mãos de cada sistema: sem uma chave, o dev usa outro sistema
             for harness, variable in sorted(OUTSIDE_KEYS.items()):
                 add(variable, "env", f"as mãos {harness}", light=True)
     codehost = world.codehost
     if params.get("codehost", True) and codehost is not None and codehost.host == "github":
         for model in codehost.reviewers:
-            add(key_variable(model, env.routes), "env", "o revisor", light=True)
+            add(key_variable(model, env.routes, env.direct), "env", "o revisor", light=True)
         key = _text(params, "key")
         app = key if key is not None else (None if codehost.key is None else str(codehost.key))
         if app is not None:

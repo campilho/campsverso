@@ -46,6 +46,13 @@ models:  # dólares por milhão de tokens, tabela conferida em 28/out/2026 (ADR-
   # O Haiku 5.5 pela OpenRouter, no provedor da Anthropic (M22, ADR-0076, decisão 4): o mesmo modelo
   # pelos dois caminhos, para separar o cano da tradução. Lista de 14/nov/2026, o preço da Anthropic.
   anthropic/claude-haiku-5.5: {input_per_mtok: 0.10, output_per_mtok: 0.50, cache_read_per_mtok: 0.01, cache_write_per_mtok: 0.125, openrouter: anthropic}
+  # A DeepSeek pela API dela, no formato da Anthropic (o M38, ADR-0110, decisão 9): `direct` diz o
+  # provedor (o endereço e a chave, DEEPSEEK_API_KEY, estão em model_routes.py). O `deepseek-flash` é
+  # a V4.1 Flash (a versão 1214). Os preços são os do pico; fora dele, metade (`off_peak`). O pico é
+  # das 01 às 04 e das 06 às 10 UTC, de segunda a sexta; o expediente (12 às 21 UTC) fica fora dele.
+  # O cache gravado não é cobrado à parte (a DeepSeek diz 0): vale o preço da entrada.
+  # Tabela de 21/dez/2026, em https://api-docs.deepseek.com/quick_start/pricing
+  deepseek-flash: {input_per_mtok: 0.30, output_per_mtok: 1.20, cache_read_per_mtok: 0.006, cache_write_per_mtok: 0.30, off_peak: 0.5, peak_utc: "01-04 06-10", direct: deepseek}
 
 perception:  # foto ou delta por tipo de controlador (ADR-0056)
   deltas_for: [llm]  # script e replay recebem sempre a foto

@@ -1,6 +1,7 @@
 """A fita e o decorador da porta de modelo (ADR-0058): gravar, reproduzir, medir e publicar."""
 
 from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -215,6 +216,7 @@ def test_tabela_de_precos_do_ambiente() -> None:
         "anthropic/claude-haiku-5.5",  # o Haiku pela OpenRouter, para medir o cano (ADR-0076)
         "openai/gpt-6.2-astra",  # o revisor de outra família do escritório (ADR-0083)
         "google/gemini-4-neon",
+        "deepseek-flash",  # a DeepSeek pela rota direta (o M38, ADR-0110)
     }
     # A tabela conferida em 28/out (ADR-0074): o cache lido do Sonnet 5.5 é 0,10, não 0,20.
     assert env.models["claude-sonnet-5-5"] == ModelPrices(2.00, 10.00, 0.10, 2.50)
@@ -322,3 +324,18 @@ async def test_as_ferramentas_do_provedor_vao_no_evento_da_chamada_das_maos() ->
     plain, searched = (e["data"] for _, e in inner_bus.published)
     assert "provider_tools" not in plain
     assert searched["provider_tools"] == {"web_search_requests": 2}
+
+
+def test_fora_do_pico_o_preco_cai_pela_metade() -> None:
+    """A DeepSeek (o M38, ADR-0110): o pico é das 01 às 04 e das 06 às 10 UTC, de segunda a sexta.
+    Sem a hora, paga o preço cheio."""
+    flash = ModelPrices(0.30, 1.20, 0.006, 0.30, off_peak=0.5, peak_utc=((1, 4), (6, 10)))
+    usage = ModelUsage(1_000_000, 1_000_000)
+    monday = datetime(2026, 12, 21, tzinfo=UTC)
+    assert cost_usd(usage, flash) == 1.5
+    assert cost_usd(usage, flash, monday.replace(hour=2)) == 1.5  # no pico
+    assert cost_usd(usage, flash, monday.replace(hour=9, minute=59)) == 1.5
+    assert cost_usd(usage, flash, monday.replace(hour=10)) == 0.75  # o pico acabou
+    assert cost_usd(usage, flash, monday.replace(hour=15)) == 0.75  # o expediente
+    assert cost_usd(usage, flash, monday.replace(day=26, hour=2)) == 0.75  # o sábado
+    assert cost_usd(usage, HAIKU, monday.replace(hour=15)) == cost_usd(usage, HAIKU)

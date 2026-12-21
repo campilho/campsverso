@@ -437,3 +437,17 @@ def test_os_perfis_das_maos_vem_da_ficha_e_o_mundo_troca(tmp_path: Path) -> None
     lab.write_text(base + "minds: {rafael: {mind: r, model: m, plan: {effort: muito}}}\n")
     with pytest.raises(ValueError, match=r"plan\.effort"):
         load_world(lab)
+
+
+def test_a_deepseek_tem_o_preco_do_pico_e_a_rota_direta(tmp_path: Path) -> None:
+    """O M38 (ADR-0110): a tabela diz as horas de pico, o fator fora delas e o provedor direto."""
+    env = load_env(REPO / "config" / "env" / "local.yaml", root=REPO)
+    flash = env.models["deepseek-flash"]
+    assert (flash.off_peak, flash.peak_utc) == (0.5, ((1, 4), (6, 10)))
+    assert env.direct == {"deepseek-flash": "deepseek"}
+    assert "deepseek-flash" not in env.routes
+    text = (REPO / "config" / "env" / "local.yaml").read_text(encoding="utf-8")
+    wrong = tmp_path / "errado.yaml"
+    wrong.write_text(text.replace('peak_utc: "01-04 06-10"', 'peak_utc: "10-04"'), "utf-8")
+    with pytest.raises(ValueError, match="faixa '10-04'"):
+        load_env(wrong, root=tmp_path)

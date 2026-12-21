@@ -79,11 +79,16 @@ class AnthropicModel:
         clock: WallClock,
         timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
         max_retries: int = 2,
+        base_url: str | None = None,
+        api_key: str | None = None,
+        provider: str = "anthropic",
     ) -> None:
-        # Sem cliente, o SDK resolve a chave pelo ambiente (ANTHROPIC_API_KEY, do .env).
+        # Sem cliente, o SDK resolve a chave pelo ambiente (ANTHROPIC_API_KEY, do .env). Um
+        # provedor que fala a mesma língua noutro endereço (a DeepSeek, o M38) dá os dois.
         self._client = client or anthropic.AsyncAnthropic(
-            timeout=timeout_seconds, max_retries=max_retries
+            timeout=timeout_seconds, max_retries=max_retries, base_url=base_url, api_key=api_key
         )
+        self.provider = provider
         self._clock = clock
         self._timeout_seconds = timeout_seconds
 

@@ -350,7 +350,10 @@ async def prove(cases: Sequence[Case], ceiling: float) -> float:
     """Os pedidos, um por um, na fita; para antes de passar do teto. Devolve o gasto."""
     env, clock = load_env(ENV), SystemWallClock()
     team, saved, spent = load_team(), _load(), 0.0
-    inner = {m.model: model_port(m.model, routes=env.routes, clock=clock) for m in team.values()}
+    inner = {
+        m.model: model_port(m.model, routes=env.routes, clock=clock, direct=env.direct)
+        for m in team.values()
+    }
     tapes = {m: RecordingModel(port, TAPE, "record", clock=clock) for m, port in inner.items()}
     try:
         for case in cases:
