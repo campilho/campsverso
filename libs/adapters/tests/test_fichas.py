@@ -19,11 +19,13 @@ role: dev
 
 def test_as_fichas_do_escritorio_passam_pelo_schema() -> None:
     fichas = read_fichas(OFFICE)
-    assert sorted(fichas) == ["gerente", "kenji", "livia", "tiago", "vigia"]
+    assert sorted(fichas) == ["gerente", "kenji", "livia", "mei", "rafael", "tiago", "vigia"]
     assert {key: f.role for key, f in fichas.items()} == {
         "gerente": "gerente",
         "kenji": "dev",
         "livia": "dev",
+        "mei": "dev",  # o Rafael e a Mei, do mundo 06 (o M38)
+        "rafael": "dev",
         "tiago": "dev",
         "vigia": "vigia",
     }
@@ -33,7 +35,13 @@ def test_as_fichas_do_escritorio_passam_pelo_schema() -> None:
 
 
 def test_o_nome_de_cada_dev_vem_da_ficha() -> None:
-    assert dev_names(read_fichas(OFFICE)) == {"kenji": "Kenji", "livia": "Lívia", "tiago": "Tiago"}
+    assert dev_names(read_fichas(OFFICE)) == {
+        "kenji": "Kenji",
+        "livia": "Lívia",
+        "mei": "Mei",
+        "rafael": "Rafael",
+        "tiago": "Tiago",
+    }
 
 
 def test_um_campo_com_erro_de_digitacao_nao_sobe(tmp_path: Path) -> None:

@@ -60,7 +60,9 @@ def prepare(env: EnvSettings, world: WorldSettings) -> Prepared:
     """Tudo o que define o mundo, igual no processo e nos testes que comparam com ele."""
     cartridges = discover()
     definition = with_default_controllers(
-        build_world(world.cartridge, cartridges, map_variant=world.map),
+        build_world(
+            world.cartridge, cartridges, map_variant=world.map, parameters=world.parameters
+        ),
         {
             avatar: ControllerRef(cast(ControllerType, kind), cid)
             for avatar, (kind, cid) in world.default_controllers.items()

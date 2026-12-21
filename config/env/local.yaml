@@ -85,7 +85,7 @@ workshop:  # a oficina do dev do escritório (ADR-0080): um clone por pedido, e 
 computador:  # o computador do dev (ADR-0096): um contêiner por dev no motor do Docker (no Mac, na máquina do Colima)
   imagem: campsverso-computador:atual  # a imagem da receita: make computador-imagem
   # A porta das mãos de cada dev no Mac, em 127.0.0.1, para onde a porteira dele repassa.
-  portas: {tiago: 47811, kenji: 47812, livia: 47813}
+  portas: {tiago: 47811, kenji: 47812, livia: 47813, rafael: 47814, mei: 47815}  # o Rafael e a Mei, no mundo 06 (o M38)
   host_da_porta: host.lima.internal  # como a máquina do Colima chega ao 127.0.0.1 do Mac
   memoria: 3g
   nucleos: "4"

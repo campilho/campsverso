@@ -1,0 +1,122 @@
+# Mundo office-campsverso-06: a equipagem, o M38 (ADR-0110). Quatro devs, um por laboratório: o
+# Tiago, o Rafael (no lugar do Kenji), a Lívia e a Mei. O próximo escritório vivo: roda a 1×, no
+# relógio de São Paulo, e ao subir salta até agora, na planta de 32 × 16 do mundo 05. O Tiago e a
+# Lívia trazem a memória do mundo 05:
+# `make mundo-novo DE=office-campsverso-05 PARA=office-campsverso-06 QUEM=tiago,livia`, antes da
+# primeira subida. O Rafael e a Mei chegam sem memória; a do Kenji fica no 05, como a história dele.
+
+worldid: office-campsverso-06
+cartridge: office_campsverso
+script: dev
+player: gerente  # a cadeira do jogador: o humano entra como o gerente (ADR-0077)
+avatar: tiago  # o primeiro dev: o avatar padrão dos comandos que não dizem outro (ADR-0092)
+devs: [tiago, rafael, livia, mei]  # os devs do dev-script, um runner para cada; nenhum humano os assume (ADR-0093)
+seed: 20261221
+map: fos  # a planta com a sala do FOS 9000 (ADR-0107); um mundo criado não troca de mapa
+# A segunda-feira da semana em que o mundo nasce: ao subir, a âncora salta até agora. A memória
+# que vem do 05 anda a diferença entre os dois começos, 7 dias (ADR-0096, adendo, decisão 11).
+start: "2026-12-21T00:00:00-03:00"
+
+# A equipe que o mundo escolhe (o M38, ADR-0110): os devs que nascem nele, as funções de cada um
+# por cima da ficha e a mesa de quem chega. A mesa do Kenji passa ao Rafael, e a Mei fica com a
+# livre de cima, perto dos outros três (a proposta da sessão de arte, docs/design/briefing-equipagem.md).
+parametros:
+  elenco: [tiago, rafael, livia, mei]
+  funcoes:
+    tiago: [programar, testar, tela]
+    rafael: [planejar, programar]
+    livia: [programar, tela]
+    mei: [programar]
+  mesas: {rafael: mesa-3, mei: mesa-7}
+
+# A organização dona do acervo do FOS 9000 (o M36, ADR-0107): a pasta dela mora ao lado dos dados,
+# fora do mundo, e passa para o próximo. As memórias dos devs saem do arquivo destes mundos também.
+organization: campsverso
+memories_from: [office-campsverso-02, office-campsverso-03, office-campsverso-04, office-campsverso-05]
+
+clock:  # estado inicial do relógio; depois, só por comandos
+  mode: continuous
+  scale: 1  # tempo real
+  paused: false
+  anchor: wall  # ao subir, o mundo salta até agora (ADR-0078)
+
+helpers:  # o vigia, que fica sempre que nenhum dev está, e o telefonista
+  script: escritorio  # entry point campsverso.controllers (cartridges/office/script)
+  avatars: [vigia, gerente]  # o vigia e o telefonista, o gerente sem ninguém nele (o M29)
+
+# Tetos de gasto com modelos (ADR-0058, ADR-0080). No escritório, o teto do dia ou do total desliga
+# a mente e a rotina conduz o dev, sem pausar o mundo; o de um pedido faz a mente largá-lo. O total
+# veio do M28 (ADR-0096, decisão 15); o operador os muda com o mundo vivo ("Mudar os tetos").
+budget:
+  usd_per_sim_day: 30.00  # quatro devs, o que um projeto pede (o plano do M38, §9); revistos depois da prova
+  usd_per_ticket: 5.00
+  usd_total: 150.00
+  on_exceeded: pause_sessions  # o teto do dia e o total param as sessões; a conversa segue (o M32)
+
+# A oficina do dev (ADR-0080), agora no computador dele (ADR-0096): o repositório mora no volume do
+# dev, entra por um pacote do git, e o patch sai como texto.
+workshop: true
+computador: true  # pede a seção `computador` do ambiente: a imagem, as portas e os tetos
+
+# O repositório de fora (ADR-0083): a entrega do dev vira um PR, aberto pelo publicador como o
+# GitHub App do dev; o vigia relata o CI, a mesclagem (o aceite) e o fechamento sem mesclar (a
+# devolução). A chave do App fica em privado/, fora do git, e só o openssl a lê.
+codehost:
+  host: github
+  repo: campilho/campsverso
+  app_id: 5854989
+  installation_id: 184174558
+  key: privado/campsverso-dev.2026-11-20.private-key.pem
+  poll_seconds: 60
+  # O revisor é de outra família que a do modelo do dev (28/nov): a entrega da Lívia, pelo Gemini,
+  # vai ao Astra; a do Rafael, pela OpenAI, ao Gemini; a do Tiago e a da Mei, ao Astra.
+  reviewers: [openai/gpt-6.2-astra, google/gemini-4-neon]
+  # O quadro do mundo 06 recomeça no pedido 1, e o prefixo do mundo não deixa os ramos colidirem
+  # com os do mundo 05 (dev/m05/<dev>/pedido-N).
+  branch_prefix: dev/m06/
+  branch_by_dev: true
+  # O nome de cada dev no título do PR e no autor do commit (3/dez) vem da ficha dele (o M34,
+  # ADR-0105): os PRs saem do mesmo App, e o título é o que a lista do GitHub mostra. O mundo
+  # ainda pode pôr outro nome por cima (`names: {tiago: Tiago}`).
+
+# A linha do telefone (o M29, ADR-0098): a central leva ao celular do usuário, pelo Telegram, as mãos
+# que o gerente liga, e traz a resposta. Só liga com o TELEGRAM_BOT_TOKEN no .env e roda só sob o
+# supervisor; sem o token, espera. O `make sandbox TELEFONE=1` copia esta seção, com outro bot (o
+# TELEGRAM_BOT_TOKEN_TESTE). O nome dos devs na mensagem vem da ficha de cada um. Quem liga é o
+# telefonista, o gerente sem ninguém nele (o passo 4); com o humano no gerente, ninguém liga.
+phone:
+  wait_seconds: 25
+  callers: [gerente]
+
+# A foto da percepção leva o que aconteceu desde a entrega anterior (ADR-0080).
+perception:
+  snapshot_events: true
+
+minds:  # as mentes com rotina dos devs: `make escritorio MENTE=tiago_escritorio,rafael_escritorio,livia_escritorio,mei_escritorio`
+  # O modelo, o esforço, a memória e as mãos de cada um vêm da ficha dele (o M34, ADR-0105), em
+  # cartridges/office_campsverso/fichas/; o que está aqui vale por cima dela.
+  tiago:
+    id: llm/tiago
+    mind: tiago_escritorio  # entry point do grupo campsverso.minds (cartridges/office_campsverso/mind)
+    max_tokens: 8192
+    cassette: {path: data/llm/office-campsverso-06-tiago.jsonl, mode: record}
+  rafael:
+    id: llm/rafael
+    mind: rafael_escritorio
+    max_tokens: 8192
+    cassette: {path: data/llm/office-campsverso-06-rafael.jsonl, mode: record}
+  livia:
+    id: llm/livia
+    mind: livia_escritorio
+    max_tokens: 8192
+    cassette: {path: data/llm/office-campsverso-06-livia.jsonl, mode: record}
+  mei:
+    id: llm/mei
+    mind: mei_escritorio
+    max_tokens: 8192
+    cassette: {path: data/llm/office-campsverso-06-mei.jsonl, mode: record}
+  gerente:  # o gerente de mente (o M29, o passo 8): só com `MENTE=…,gerente_escritorio`
+    id: llm/gerente
+    mind: gerente_escritorio  # responde a mão pelo quadro, citando o pedido, e liga para o resto
+    max_tokens: 1024
+    cassette: {path: data/llm/office-campsverso-06-gerente.jsonl, mode: record}

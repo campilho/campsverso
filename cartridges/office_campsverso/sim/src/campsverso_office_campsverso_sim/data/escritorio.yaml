@@ -81,6 +81,10 @@ robos:
 # Desde o M34 (ADR-0105), o elenco tem só o assento: o controlador do começo, quem pode assumir, a
 # porta e o telefonista. A pessoa (o nome, o artigo, o papel, o cartão, a mente, as mãos e o acordo
 # de convocação) está na ficha dela, em `cartridges/office_campsverso/fichas/<id>.yaml`.
+# No M38 (ADR-0110), o mundo escolhe a equipe (`parametros: elenco, funcoes, mesas`): quem está
+# marcado com `extra` só nasce no mundo que o pede, como o Rafael e a Mei, no mundo 06. Sem os
+# parâmetros, o mundo nasce com os de sempre. A lista segue a ordem das fichas (a das listas da tela),
+# e quem é `extra` não muda a ordem em que os de sempre nascem.
 cast:
   - id: tiago
     controller: { type: script, id: script/dev }
@@ -88,6 +92,10 @@ cast:
   - id: kenji
     controller: { type: script, id: script/dev }
     accepts: [llm, script, replay]
+  - id: rafael  # o dev da OpenAI, no lugar do Kenji (o M38)
+    controller: { type: script, id: script/dev }
+    accepts: [llm, script, replay]
+    extra: true
   - id: livia
     controller: { type: script, id: script/dev }
     accepts: [llm, script, replay]
@@ -101,6 +109,10 @@ cast:
     accepts: [human, llm, script, replay]
     enters_at_door: true
     telephonist: true
+  - id: mei  # a dev da DeepSeek (o M38)
+    controller: { type: script, id: script/dev }
+    accepts: [llm, script, replay]
+    extra: true
   - id: vigia
     controller: { type: script, id: script/vigia }
     accepts: [script, replay]

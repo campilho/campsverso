@@ -161,7 +161,10 @@ class Member:
 def team_of(fichas: Mapping[str, Any]) -> dict[str, Member]:
     """A equipe, das fichas do mundo: quem tem o papel de dev, na ordem dos nomes."""
     return {
-        str(avatar): Member(str(f.name), tuple(str(x) for x in f.functions or ()))
+        # A função da ficha é um modelo com `root` (o `str` dele seria "root='planejar'").
+        str(avatar): Member(
+            str(f.name), tuple(str(getattr(x, "root", x)) for x in f.functions or ())
+        )
         for avatar, f in sorted(fichas.items())
         if str(f.role) == "dev"
     }

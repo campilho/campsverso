@@ -41,6 +41,100 @@ def ficha_of(avatar_id: str, folder: Path = FICHAS) -> DataFichaV1:
     return DataFichaV1.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
 
 
+@dataclass(frozen=True)
+class Team:
+    """A equipe que o arquivo do mundo escolhe (o M38, ADR-0110): os devs, as funções de cada um
+    por cima da ficha e a mesa de quem chega. Vazia: a de sempre."""
+
+    devs: tuple[str, ...] | None = None
+    functions: Mapping[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])
+    desks: Mapping[str, str] = field(default_factory=dict[str, str])  # o dev -> o nome da mesa
+
+    @property
+    def chosen(self) -> bool:
+        return self.devs is not None
+
+
+def team_of(parameters: Mapping[str, Any]) -> Team:
+    """Os parâmetros do escritório, conferidos: `elenco` (os devs), `funcoes` e `mesas`."""
+    unknown = sorted(set(parameters) - {"elenco", "funcoes", "mesas"})
+    if unknown:
+        raise ValueError(f"parametros do escritório desconhecidos: {unknown}")
+    if not parameters:
+        return Team()
+    devs = parameters.get("elenco")
+    if not isinstance(devs, list) or not devs:
+        raise ValueError("parametros.elenco é a lista dos devs do mundo")
+    functions = cast(Mapping[str, Any], parameters.get("funcoes") or {})
+    desks = cast(Mapping[str, Any], parameters.get("mesas") or {})
+    for name, given in (("funcoes", functions), ("mesas", desks)):
+        strays = sorted(set(given) - {str(d) for d in cast(list[Any], devs)})
+        if strays:
+            raise ValueError(f"parametros.{name} fala de quem não está no elenco: {strays}")
+    return Team(
+        devs=tuple(str(d) for d in cast(list[Any], devs)),
+        functions={str(k): tuple(str(f) for f in v) for k, v in functions.items()},
+        desks={str(k): str(v) for k, v in desks.items()},
+    )
+
+
+def cast_of(members: Sequence[Mapping[str, Any]], team: Team) -> list[Mapping[str, Any]]:
+    """Quem nasce no mundo: sem a equipe escolhida, os de sempre (sem os `extra`); com ela, os
+    devs do elenco e todos os que não são devs (o gerente e o vigia)."""
+    if not team.chosen:
+        return [m for m in members if not m.get("extra")]
+    devs = team.devs or ()
+    known = {str(m["id"]) for m in members if ficha_of(str(m["id"])).role == "dev"}
+    missing = sorted(set(devs) - known)
+    if missing:
+        raise ValueError(f"parametros.elenco: {missing} não são devs do elenco do cartucho")
+    return [m for m in members if ficha_of(str(m["id"])).role != "dev" or str(m["id"]) in devs]
+
+
+def with_desks(tmj: Mapping[str, Any], team: Team) -> dict[str, Any]:
+    """As mesas de um mapa com os donos da equipe escolhida: a mesa dada a um dev passa a ser
+    dele, e a de quem não está no elenco fica livre. Sem a equipe, o mapa não muda."""
+    if not team.chosen:
+        return dict(tmj)
+    owners = {desk: dev for dev, desk in team.desks.items()}
+    devs = set(team.devs or ())
+    layers: list[dict[str, Any]] = []
+    for layer in cast(list[Mapping[str, Any]], tmj.get("layers") or []):
+        if layer.get("type") != "objectgroup":
+            layers.append(dict(layer))
+            continue
+        objects: list[dict[str, Any]] = []
+        for item in cast(list[Mapping[str, Any]], layer.get("objects") or []):
+            if item.get("type") != "desk":
+                objects.append(dict(item))
+                continue
+            properties = {
+                str(p["name"]): p
+                for p in cast(list[Mapping[str, Any]], item.get("properties") or [])
+            }
+            owner = owners.get(str(item.get("name")))
+            if owner is None:
+                before = properties.get("dono")
+                owner = (
+                    None
+                    if before is None or str(before["value"]) not in devs
+                    else str(before["value"])
+                )
+            ficha = None if owner is None else ficha_of(owner)
+            label = (
+                "Mesa livre"
+                if ficha is None
+                else f"Mesa {'da' if ficha.article == 'a' else 'do'} {ficha.name}"
+            )
+            kept = [p for name, p in properties.items() if name not in ("dono", "display_name")]
+            kept.append({"name": "display_name", "type": "string", "value": label})
+            if owner is not None:
+                kept.append({"name": "dono", "type": "string", "value": owner})
+            objects.append({**item, "properties": sorted(kept, key=lambda p: str(p["name"]))})
+        layers.append({**layer, "objects": objects})
+    return {**tmj, "layers": layers}
+
+
 def limits_of(ficha: DataFichaV1) -> dict[str, dict[str, int]]:
     """Os limites da ficha que o simulador lê, nos nomes do `office.yaml` (o M34, ADR-0105): as
     cotas da mão (`hands`) e os freios do pedido (`sessions`). Os tetos da sessão das mãos são do
@@ -186,7 +280,8 @@ class OfficeCampsversoCartridge:
         raw = state.get("robos")
         tmj = cast(dict[str, Any], json.loads((DATA / "map.tmj").read_text(encoding="utf-8")))
         slots = slots_of(tmj)
-        world.set_map(with_robots(tmj, robots(raw, slots)))
+        team = team_of(world.parameters)
+        world.set_map(with_desks(with_robots(tmj, robots(raw, slots)), team))
         office = cast(Mapping[str, Any], state["office"])
         changes = cast(Mapping[str, Mapping[str, Any]], state.get("map_variants") or {})
         for variant in sorted((DATA / "maps").glob("*.tmj")):
@@ -194,7 +289,7 @@ class OfficeCampsversoCartridge:
             own = changes.get(variant.stem) or {}
             world.add_map_variant(
                 variant.stem,
-                with_robots(other, robots(raw, slots_of(other))),
+                with_desks(with_robots(other, robots(raw, slots_of(other))), team),
                 data={"office": own},
                 enters_at=tile_of(own["door"]) if "door" in own else None,
             )
@@ -222,14 +317,16 @@ class OfficeCampsversoCartridge:
         world.merge_data("office", office)
         door = tile_of(office["door"])
         tellers: list[str] = []
-        for member in cast(list[Mapping[str, Any]], state["cast"]):
+        for member in cast_of(cast(list[Mapping[str, Any]], state["cast"]), team):
             controller = cast(Mapping[str, str], member["controller"])
             avatar_id = str(member["id"])
             ficha = ficha_of(avatar_id)
             if ficha.on_call is not None:  # o acordo de convocação próprio (a parte 5 do M25)
                 agreement = ficha.on_call.model_dump(mode="json", exclude_none=True)
                 world.merge_data("office", {"agreements": {avatar_id: agreement}})
-            functions = [f.root for f in ficha.functions or ()]
+            functions = list(
+                team.functions.get(avatar_id) or [f.root for f in ficha.functions or ()]
+            )
             if functions:  # as funções na equipe (o M35): a fila do pedido de projeto
                 world.merge_data("office", {"functions": {avatar_id: functions}})
             limits = limits_of(ficha)

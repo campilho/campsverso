@@ -256,6 +256,9 @@ class WorldSettings:
     minds: Mapping[str, MindSettings] = field(default_factory=dict[str, MindSettings])  # ADR-0059
     script: str = "farmer"  # o fazendeiro-script deste mundo (entry point campsverso.controllers)
     map: str | None = None  # a variante do mapa do cartucho (ADR-0070); None: o mapa dele
+    # Os parâmetros que o cartucho lê ao montar o mundo (o M38, ADR-0110): no escritório, o elenco,
+    # as funções e as mesas. Vazio: o mundo de sempre.
+    parameters: Mapping[str, Any] = field(default_factory=dict[str, Any])
     helpers: tuple[str, ...] = ()  # os ajudantes do processo `helpers` (ADR-0072)
     helper_script: str = "ajudante"  # o script deles (entry point campsverso.controllers)
     # O relógio ancorado no real (ADR-0078): ao subir, o mundo salta até agora. Só no modo contínuo.
@@ -513,6 +516,26 @@ def load_env(path: Path, root: Path | None = None) -> EnvSettings:
     )
 
 
+def world_fichas(
+    fichas: Mapping[str, DataFichaV1], devs: Sequence[str], functions: Mapping[str, Any]
+) -> dict[str, DataFichaV1]:
+    """As fichas de um mundo (o M38, ADR-0110): as de quem não é dev e as dos devs dele, porque a
+    pasta do cartucho tem também os de outros mundos (o Kenji, o Rafael e a Mei). As funções que o
+    mundo dá (`parametros.funcoes`) valem por cima das da ficha, para o kernel, a mente e o gerente
+    lerem a mesma equipe."""
+    chosen: dict[str, DataFichaV1] = {}
+    for ficha_id, ficha in sorted(fichas.items()):
+        if ficha.role == "dev" and ficha_id not in devs:
+            continue
+        given = functions.get(ficha_id)
+        if given is not None:
+            doc = ficha.model_dump(mode="json", exclude_none=True)
+            listed = [str(f) for f in cast(list[Any], given)]
+            ficha = DataFichaV1.model_validate({**doc, "functions": listed})
+        chosen[ficha_id] = ficha
+    return chosen
+
+
 def with_ficha(raw: Mapping[str, Any], ficha: DataFichaV1 | None) -> dict[str, Any]:
     """A mente de um avatar no mundo, com a ficha por baixo (o M34, ADR-0105, decisão 2): o modelo,
     o esforço, a memória e as mãos vêm da ficha, e o que o mundo diz vale por cima. O sandbox, as
@@ -637,7 +660,15 @@ def load_world(path: Path, root: Path | None = None) -> WorldSettings:
         raise ValueError("clock.anchor: wall pede o modo contínuo (o mundo em tempo real)")
     perception = cast(Mapping[str, Any], doc.get("perception") or {})
     avatar = str(doc.get("avatar") or doc.get("player") or "camps")
-    fichas = read_fichas(fichas_dir(root or Path.cwd(), str(doc["cartridge"])))
+    devs = tuple(str(a) for a in cast(list[Any], doc.get("devs") or [avatar]))
+    parameters: Any = doc.get("parametros") or {}
+    if not isinstance(parameters, Mapping):
+        raise ValueError("parametros é um mapa, que o cartucho do mundo lê (o M38, ADR-0110)")
+    fichas = world_fichas(
+        read_fichas(fichas_dir(root or Path.cwd(), str(doc["cartridge"]))),
+        devs,
+        cast(Mapping[str, Any], cast(Mapping[str, Any], parameters).get("funcoes") or {}),
+    )
     names = dev_names(fichas)  # o nome de cada dev, da ficha; o mundo pode pôr outro por cima
     organization = doc.get("organization")
     if organization is not None and not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", str(organization)):
@@ -652,7 +683,8 @@ def load_world(path: Path, root: Path | None = None) -> WorldSettings:
         snapshot_events=bool(perception.get("snapshot_events", False)),
         player=str(doc.get("player") or "camps"),
         avatar=avatar,
-        devs=tuple(str(a) for a in cast(list[Any], doc.get("devs") or [avatar])),
+        devs=devs,
+        parameters=cast(Mapping[str, Any], parameters),
         helpers=tuple(str(a) for a in cast(list[Any], helpers.get("avatars") or [])),
         helper_script=str(helpers.get("script") or "ajudante"),
         worldid=str(doc["worldid"]),

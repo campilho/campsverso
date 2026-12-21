@@ -227,6 +227,10 @@ async def run(args: argparse.Namespace) -> int:
         if settings.decision_model is not None:
             port.assert_priced(settings.decision_model)
         mind = load_mind(args.mind)
+        ficha = world.fichas.get(args.avatar)
+        if ficha is not None and mind.with_functions is not None:
+            # As funções do mundo (o M38, ADR-0110): as mesmas que o kernel dá ao avatar.
+            mind = mind.with_functions([f.root for f in ficha.functions or ()])
         if mind.switchboard and world.default_controllers.get(args.avatar) != ("llm", settings.id):
             # A mente do gerente não assume: sem ser o padrão, a vez nunca chegaria a ela.
             telemetry.error(

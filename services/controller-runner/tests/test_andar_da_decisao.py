@@ -395,3 +395,21 @@ async def test_na_mente_a_mao_vem_antes_e_o_teto_do_dia_desliga_a_mesa(tmp_path:
     assert second is not None
     assert second["action"] == "accept_ticket"
     assert [r.model for r in port.requests] == ["claude-sonnet-5-5", "claude-fable-5-2"]
+
+
+def test_a_equipe_le_as_funcoes_da_ficha_pelo_nome() -> None:
+    """A função da ficha é um modelo com `root`: a equipe guarda o nome, e não "root='planejar'"
+    (o defeito achado no M38, em 21/dez)."""
+    from campsverso_contracts.models import DataFichaV1
+    from campsverso_controller_runner.manager_desk import team_of
+
+    ficha = DataFichaV1.model_validate(
+        {
+            "type": "campsverso.data.ficha.v1",
+            "id": "ana",
+            "name": "Ana",
+            "role": "dev",
+            "functions": ["planejar", "programar"],
+        }
+    )
+    assert team_of({"ana": ficha})["ana"].functions == ("planejar", "programar")

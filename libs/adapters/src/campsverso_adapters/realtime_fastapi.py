@@ -476,6 +476,9 @@ class FastApiRealtime:
             folder = None if art is None else art.parent / "locale"
             target = None if folder is None else (folder / name).resolve()
             fichas = {} if art is None else read_fichas(art.parent / FICHAS)
+            if self._fichas is not None:
+                # Só as pessoas do mundo (o M38, ADR-0110): a pasta tem também os devs de outros.
+                fichas = {k: f for k, f in fichas.items() if k in self._fichas.people}
             if (
                 target is None
                 or folder is None

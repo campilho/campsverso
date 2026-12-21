@@ -212,7 +212,7 @@ Os três primeiros vêm da comparação das mãos (`make maos`).
 
 **Parte 2: o desenho** (sem custo; a fita da abertura, com o seu ok)
 3. A função `desenhar`, o pedido de desenho e a entrega em texto. *Feito em 21/dez.*
-4. O plano que espera os desenhos e sai do dev da OpenAI. *A espera, feita em 21/dez; quem planeja vem com as fichas, na parte 4.*
+4. O plano que espera os desenhos e sai do dev da OpenAI. *Feito em 21/dez: a espera, e no mundo 06 só o Rafael tem a função de planejar.*
 5. A janela do projeto com os desenhos. *Feito em 21/dez.*
 
 **Parte 3: as portas e o lote** (sem custo, menos a conformidade)
@@ -223,7 +223,7 @@ Os três primeiros vêm da comparação das mãos (`make maos`).
 
 **Parte 4: o elenco** (sem custo; a arte é sua)
 10. O pedido de arte para o Claude Design. *Escrito em 21/dez: `docs/design/briefing-elenco-novo.md`.*
-11. As duas fichas, o mundo 06 e as folhas guardadas no lugar da arte.
+11. As duas fichas, o mundo 06 e as folhas guardadas no lugar da arte. *As fichas e o mundo 06 feitos em 21/dez, com o mundo que escolhe a equipe (a emenda da ADR-0110); a arte chegou no mesmo dia e entra no lugar das folhas guardadas.*
 
 **Parte 5: a prova** (paga, com o seu ok)
 12. A prova dos perfis e o relatório.

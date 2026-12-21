@@ -42,15 +42,18 @@ def make_core(
     start: datetime | None = None,
     defaults: Mapping[str, ControllerRef] | None = None,
     llm_extra: Mapping[str, frozenset[str]] | None = None,
+    parameters: Mapping[str, Any] | None = None,
 ) -> KernelCore:
     """A Fazenda do Camps por padrão; `cartridge="farm_boavista"` monta a Fazenda Boa Vista, e
     `map_variant` escolhe uma variante do mapa do cenário (ADR-0070). `worldid` e `start` vêm do
     arquivo do mundo quando ele não segue o padrão (o escritório de teste, ADR-0078); `defaults`,
     os controladores padrão que o arquivo do mundo escolhe (o gerente de mente, o M29, passo 8).
     `llm_extra` soma ações às permissões do `llm` de um avatar, só no teste: a cena do gerente de
-    mente escreve os pedidos pela rotina dele, e no mundo quem escreve é o humano (o M34)."""
+    mente escreve os pedidos pela rotina dele, e no mundo quem escreve é o humano (o M34).
+    `parameters` são os do arquivo do mundo (o M38): no escritório, o elenco, as funções e as
+    mesas."""
     definition = with_default_controllers(
-        build_world(cartridge, map_variant=map_variant), defaults or {}
+        build_world(cartridge, map_variant=map_variant, parameters=parameters), defaults or {}
     )
     for avatar_id, actions in sorted((llm_extra or {}).items()):
         avatar = definition.avatars[avatar_id]

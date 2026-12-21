@@ -272,7 +272,13 @@ def test_o_computador_do_dev(tmp_path: Path) -> None:
     env = load_env(REPO / "config" / "env" / "local.yaml", REPO)
     assert env.computer is not None
     assert env.computer.image == "campsverso-computador:atual"
-    assert env.computer.gate_ports == {"tiago": 47811, "kenji": 47812, "livia": 47813}
+    assert env.computer.gate_ports == {
+        "tiago": 47811,
+        "kenji": 47812,
+        "livia": 47813,
+        "rafael": 47814,  # o Rafael e a Mei, no mundo 06 (o M38)
+        "mei": 47815,
+    }
     assert env.computer.gate_host == "host.lima.internal"
     assert len(set(env.computer.gate_ports.values())) == len(env.computer.gate_ports)
     assert not load_world(REPO / "config" / "worlds" / "office-campsverso-03.yaml", REPO).computer
@@ -451,3 +457,35 @@ def test_a_deepseek_tem_o_preco_do_pico_e_a_rota_direta(tmp_path: Path) -> None:
     wrong.write_text(text.replace('peak_utc: "01-04 06-10"', 'peak_utc: "10-04"'), "utf-8")
     with pytest.raises(ValueError, match="faixa '10-04'"):
         load_env(wrong, root=tmp_path)
+
+
+def test_o_mundo_escolhe_a_equipe_e_as_funcoes() -> None:
+    """O M38 (ADR-0110): o mundo 06 tem o Rafael e a Mei no lugar do Kenji, e as funções dele valem
+    por cima das fichas. O 05 continua com o Kenji, e as fichas dos devs de outros mundos ficam de
+    fora: os nomes, o "Para quem" e o gerente leem a mesma equipe que o kernel monta."""
+    six = load_world(REPO / "config" / "worlds" / "office-campsverso-06.yaml", root=REPO)
+    devs = {
+        k: [f.root for f in v.functions or ()] for k, v in six.fichas.items() if v.role == "dev"
+    }
+    assert devs == {
+        "tiago": ["programar", "testar", "tela"],
+        "rafael": ["planejar", "programar"],
+        "livia": ["programar", "tela"],
+        "mei": ["programar"],
+    }
+    assert set(six.fichas) - set(devs) == {"gerente", "vigia"}
+    assert six.parameters["mesas"] == {"rafael": "mesa-3", "mei": "mesa-7"}
+    assert six.minds["mei"].model == "deepseek-flash"
+    assert six.minds["rafael"].hands == "codex"
+    five = load_world(REPO / "config" / "worlds" / "office-campsverso-05.yaml", root=REPO)
+    assert {k for k, v in five.fichas.items() if v.role == "dev"} == {"tiago", "kenji", "livia"}
+    assert five.parameters == {}
+    assert [f.root for f in five.fichas["tiago"].functions or ()] == ["planejar", "programar"]
+
+
+def test_os_parametros_do_mundo_sao_um_mapa(tmp_path: Path) -> None:
+    doc = (REPO / "config" / "worlds" / "office-campsverso-06.yaml").read_text("utf-8")
+    bad = tmp_path / "mundo.yaml"
+    bad.write_text(doc.replace("parametros:\n", "parametros: [x]\nantes:\n", 1), "utf-8")
+    with pytest.raises(ValueError, match="parametros é um mapa"):
+        load_world(bad, root=REPO)

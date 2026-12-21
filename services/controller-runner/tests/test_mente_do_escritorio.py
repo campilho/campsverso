@@ -2005,3 +2005,18 @@ async def test_o_teto_do_projeto_para_a_sessao_do_pedido_dele(repo: Path, tmp_pa
     await mind.decide(other)
     await _finish(mind, proposed, other)
     assert proposed[-1]["action"] == "deliver"
+
+
+def test_o_mundo_da_outras_funcoes_e_as_instrucoes_mudam_com_elas() -> None:
+    """O M38 (ADR-0110): no mundo 06, quem planeja é o Rafael, e o Tiago testa e cuida da tela. A
+    mente do dev se refaz com as funções que o mundo dá, as mesmas que o kernel põe no avatar."""
+    tiago = campsverso_office_campsverso_mind.load("tiago")
+    assert tiago.with_functions is not None
+    world = tiago.with_functions(["programar", "testar", "tela"])
+    assert "docs/projetos/<projeto>/plano.yaml" not in world.hands_session
+    assert "**Você também testa.**" in world.hands_session
+    assert world.card == tiago.card
+    rafael = campsverso_office_campsverso_mind.rafael
+    assert "docs/projetos/<projeto>/plano.yaml" in rafael.hands_session
+    assert "Você é o Rafael" in rafael.card
+    assert "Você é a Mei" in campsverso_office_campsverso_mind.mei.card

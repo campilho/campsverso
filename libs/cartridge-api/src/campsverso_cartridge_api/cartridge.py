@@ -32,6 +32,13 @@ class CartridgeManifest:
 class WorldBuilder(Protocol):
     """Implementado pelo kernel. Repetir um nome sem override é erro de carga (ADR-0036)."""
 
+    @property
+    def parameters(self) -> Mapping[str, Any]:
+        """Os parâmetros que o arquivo do mundo dá ao cartucho (`parametros:`; o M38, ADR-0110):
+        o kernel os entrega sem ler. No escritório, o elenco, as funções e as mesas. Vazio no mundo
+        que não os dá: o cartucho monta o de sempre."""
+        ...
+
     def configure_clock(self, clock: ClockDef) -> None: ...
 
     def configure_year(self, year: YearDef) -> None:

@@ -11,6 +11,7 @@ import pytest
 import yaml
 
 from campsverso_adapters.fichas import locale_of_fichas, read_fichas
+from campsverso_adapters.settings import world_fichas
 from campsverso_cartridge_api import Position
 from campsverso_kernel.core import KernelCore, WorldConfig
 from campsverso_kernel.facts import Fact
@@ -289,11 +290,16 @@ def test_o_para_quem_da_tela_e_o_elenco_dos_devs() -> None:
     cast = yaml.safe_load(data.read_text(encoding="utf-8"))["cast"]
     fichas = read_fichas(scenario / "fichas")
     assert [m["id"] for m in cast] == list(fichas)  # o elenco na ordem das fichas
-    locale = locale_of_fichas({}, fichas)
+    # O "para quem" de cada mundo tem só os devs dele (o M38, ADR-0110).
+    five = world_fichas(fichas, ("tiago", "kenji", "livia"), {})
+    locale = locale_of_fichas({}, five)
     assert locale["choices"]["assignee"] == {"tiago": "Tiago", "kenji": "Kenji", "livia": "Lívia"}
     assert list(locale["choices"]["assignee"]) == ["tiago", "kenji", "livia"]
     # O artigo de cada nome (ADR-0096): o da ficha, nas falas do kernel e na tela.
     assert locale["articles"] == {"livia": "a"}
+    six = locale_of_fichas({}, world_fichas(fichas, ("tiago", "rafael", "livia", "mei"), {}))
+    assert list(six["choices"]["assignee"]) == ["tiago", "rafael", "livia", "mei"]
+    assert six["articles"] == {"livia": "a", "mei": "a"}
 
 
 def test_cada_papel_faz_o_que_e_dele_e_perto_do_lugar_certo() -> None:

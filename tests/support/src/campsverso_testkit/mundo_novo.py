@@ -25,7 +25,7 @@ WORLDS = REPO / "config" / "worlds"
 
 
 def _calendar(world: WorldSettings) -> Calendar:
-    definition = build_world(world.cartridge, map_variant=world.map)
+    definition = build_world(world.cartridge, map_variant=world.map, parameters=world.parameters)
     return Calendar.create(world.start, definition.clock, definition.year)
 
 

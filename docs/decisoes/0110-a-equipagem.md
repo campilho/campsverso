@@ -28,3 +28,11 @@ O usuário aprovou o plano em 21/dez, com as seis decisões como recomendadas.
 10. **A reflexão da noite e os resumos do FOS vão no lote** da Anthropic.
 11. **A prova dos perfis** mede as configurações nas nossas tarefas, até US$ 30, e as fichas usam o que ela mostrar.
 12. **O marco custa até US$ 35.**
+
+## Emenda de 21/dez: o mundo escolhe a equipe
+
+O elenco do cartucho valia para todos os mundos, e as funções vinham só da ficha. Pôr o Rafael e a Mei no elenco os traria também ao demo e aos testes (contra a decisão 8), e tirar o "planejar" do Tiago mudaria o mundo 05 vivo. O usuário decidiu em 21/dez que **o mundo escolhe o elenco e as funções**, no caminho do editor de mapas e de personagens que a v0.5 deixou para depois (ADR-0101, decisão 5): o arquivo do mundo passa a ser o lugar que esse editor um dia vai escrever.
+
+13. **O arquivo do mundo dá parâmetros ao cartucho** (`parametros:`). O kernel só os entrega pelo `WorldBuilder.parameters` e não os lê; cada cartucho os lê como quiser. Sem eles, o cartucho monta o mundo de sempre.
+14. **No escritório, os parâmetros são o elenco, as funções e as mesas:** `elenco` diz os devs que nascem no mundo, `funcoes` vale por cima das da ficha, e `mesas` dá a mesa a quem chega (a de quem não está no elenco fica livre). Quem está marcado `extra` no elenco do cartucho (o Rafael e a Mei) só nasce no mundo que o pede.
+15. **A equipe é uma só para todos os processos:** as fichas de um mundo são as de quem não é dev e as dos devs dele, com as funções do mundo. O "Para quem" da tela, os nomes, a mesa de decisão do gerente e as instruções da mente leem a mesma equipe que o kernel monta; a mente se refaz com as funções do mundo (`Mind.with_functions`).

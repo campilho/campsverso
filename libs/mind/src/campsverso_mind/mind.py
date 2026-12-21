@@ -1,8 +1,8 @@
 """O que uma mente sabe, como dado: o cartão de identidade (o cenário), as notas do mundo (o
 gênero) e o catálogo de ferramentas, uma por ação do cartucho (ADR-0059)."""
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal, cast
 
@@ -90,6 +90,10 @@ class Mind:
     # A reunião e a especificação (o M37, ADR-0108): os itens, as instruções e as ferramentas, uma
     # por tipo de reunião. Vazio, a fala é a da rotina.
     meetings: Mapping[str, Any] | None = None
+    # A mesma mente com outras funções na equipe (o M38, ADR-0110): o mundo pode dar a uma pessoa
+    # funções diferentes das da ficha, e as instruções da sessão mudam com elas. None: a mente não
+    # tem funções.
+    with_functions: Callable[[Sequence[str]], Mind] | None = field(default=None, compare=False)
 
     def extend(self, *, card: str | None = None, notes: str | None = None) -> Mind:
         """Uma camada por cima (ADR-0031): o cenário troca o cartão, ou as notas, do gênero."""

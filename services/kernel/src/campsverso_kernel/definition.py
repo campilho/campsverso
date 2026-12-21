@@ -144,6 +144,8 @@ class DefinitionBuilder:
     """Implementa WorldBuilder. Cada camada contribui; `build` valida o conjunto."""
 
     stages: tuple[str, ...] = DEFAULT_STAGES
+    # Os parâmetros do arquivo do mundo (o M38, ADR-0110): o kernel só os entrega ao cartucho.
+    parameters: Mapping[str, Any] = field(default_factory=dict[str, Any])
     clock: ClockDef | None = None
     year: YearDef | None = None
     event_domains: set[str] = field(default_factory=set[str])

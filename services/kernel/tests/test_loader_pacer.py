@@ -247,3 +247,19 @@ def test_a_variante_do_mapa_troca_so_o_que_ela_diz() -> None:
     assert [a.enters_at for a in other.avatars.values()] == [
         a.enters_at for a in plain.avatars.values()
     ]
+
+
+def test_os_parametros_do_mundo_chegam_ao_cartucho_sem_o_kernel_ler() -> None:
+    """O M38 (ADR-0110): o arquivo do mundo dá parâmetros ao cartucho (`parametros:`), e o kernel só
+    os entrega; sem eles, o cartucho vê um mapa vazio."""
+    seen: list[dict[str, object]] = []
+
+    @dataclass(frozen=True)
+    class Reader(LabCartridge):
+        def contribute(self, world: WorldBuilder) -> None:
+            seen.append(dict(world.parameters))
+            super().contribute(world)
+
+    build_world("lab", {"lab": Reader()}, parameters={"elenco": ["ana"]})
+    build_world("lab", {"lab": Reader()})
+    assert seen == [{"elenco": ["ana"]}, {}]

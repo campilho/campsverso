@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 import websockets
 
-from campsverso_adapters.realtime_fastapi import FastApiRealtime, local_origin
+from campsverso_adapters.realtime_fastapi import FastApiRealtime, FichaRoutes, local_origin
 from campsverso_ports import RealtimeConnection
 
 
@@ -346,3 +346,48 @@ async def test_a_pagina_de_um_navegador_nao_manda_o_aviso(server: str) -> None:
     # O supervisor manda JSON, com ou sem o conjunto de caracteres, e sem `Origin`.
     assert await asyncio.to_thread(post, {"Content-Type": "application/json; charset=utf-8"}) == 200
     assert len(NOTICES) == 1
+
+
+async def test_a_lingua_tem_so_as_pessoas_do_mundo(tmp_path: Path) -> None:
+    """O M38 (ADR-0110): a pasta das fichas tem também os devs de outros mundos; com as fichas do
+    mundo, o "para quem" da tela mostra só as dele."""
+    art = tmp_path / "office_y" / "art"
+    art.mkdir(parents=True)
+    (tmp_path / "office_y" / "fichas").mkdir()
+    for who, name in (("ana", "Ana"), ("bia", "Bia")):
+        (tmp_path / "office_y" / "fichas" / f"{who}.yaml").write_text(
+            f"type: campsverso.data.ficha.v1\nid: {who}\nname: {name}\narticle: a\nrole: dev\n",
+            encoding="utf-8",
+        )
+
+    async def no_memories(who: str, limit: int | None) -> Mapping[str, Any] | None:
+        del who, limit
+        return None
+
+    realtime = FastApiRealtime(
+        "127.0.0.1",
+        _free_port(),
+        maps={},
+        art=(("office_y", art),),
+        fichas=FichaRoutes(
+            people={"ana": {"id": "ana"}},
+            sees=lambda person: frozenset(),
+            instructions=lambda who: None,
+            memories=no_memories,
+        ),
+    )
+    task = asyncio.create_task(realtime.serve(_echo))
+    async with asyncio.timeout(10):
+        while not realtime.started:
+            await asyncio.sleep(0.02)
+
+    def get(path: str) -> str:
+        with urllib.request.urlopen(f"http://127.0.0.1:{realtime.port}{path}", timeout=5) as answer:
+            return answer.read().decode()
+
+    try:
+        text = await asyncio.to_thread(get, "/content/locale/office_y/pt-BR.json")
+        assert json.loads(text)["choices"]["assignee"] == {"ana": "Ana"}
+    finally:
+        await realtime.stop()
+        await task
