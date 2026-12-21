@@ -931,6 +931,30 @@ class CmdOfficePhoneNoteV1(BaseModel):
     """
 
 
+class CmdOfficeProjectDesignV1(BaseModel):
+    """
+    O desenho de um dev, lido pelo publicador da entrega do pedido de desenho (o M38, ADR-0110): o texto de `docs/projetos/<projeto>/desenhos/<dev>.md`, que o publicador já pôs no ramo do projeto, sem PR. O kernel confere o tamanho, guarda o texto no pedido, o aceita e publica o office.project.designed.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    ticket_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O pedido de desenho, entregue.
+    """
+    text: Annotated[str, Field(max_length=3000, min_length=1)]
+    """
+    O desenho, como está no arquivo.
+    """
+    commit: Annotated[str | None, Field(pattern="^[0-9a-f]{40}$")] = None
+    """
+    O commit do ramo do projeto com o desenho.
+    """
+
+
 class CmdOfficeProjectHomologateV1(BaseModel):
     """
     A homologação passou na ponta do ramo de um projeto (o M35, ADR-0106). O kernel confere que é a ponta de agora e publica o office.project.homologated; com todos os pedidos do plano aceitos, o projeto fica homologado, e o publicador abre o PR final.
@@ -3359,7 +3383,7 @@ class OfficeLimitReachedV1(BaseModel):
     )
     limit: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
     """
-    Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`, `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida` e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo` (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada) `respostas_dev` (o fusível de respostas do dev), e as do M32 (ADR-0103): `sessoes_por_pedido` e `sessao_sem_mudanca` (os freios da sessão no kernel), `reflexoes_por_pedido` e `outro_jeito_por_pedido` (os freios da reflexão), `teto_do_pedido` (o pedido estacionado no teto de gasto) e `teto_do_projeto` (o pedido estacionado, e o projeto pausado, no teto de gasto do projeto, ADR-0106), e as do M37 (ADR-0108): `reuniao_tempo` e `reunioes_por_dia` (os tetos da reunião) e `especificacao_tempo` (a especificação que não veio).
+    Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`, `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida` e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo` (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada) `respostas_dev` (o fusível de respostas do dev), e as do M32 (ADR-0103): `sessoes_por_pedido` e `sessao_sem_mudanca` (os freios da sessão no kernel), `reflexoes_por_pedido` e `outro_jeito_por_pedido` (os freios da reflexão), `teto_do_pedido` (o pedido estacionado no teto de gasto) e `teto_do_projeto` (o pedido estacionado, e o projeto pausado, no teto de gasto do projeto, ADR-0106), e as do M37 (ADR-0108): `reuniao_tempo` e `reunioes_por_dia` (os tetos da reunião) e `especificacao_tempo` (a especificação que não veio), e a do M38 (ADR-0110): `desenho_tempo` (o plano que seguiu sem os desenhos que não vieram).
     """
     who: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
     """
@@ -3735,6 +3759,44 @@ class OfficeProjectArchivedV1(BaseModel):
     Id legível e estável de uma entidade: camps, plot-e-03, bed.
     """
     comment: Annotated[str | None, Field(max_length=500)] = None
+
+
+class OfficeProjectDesignedV1(BaseModel):
+    """
+    O desenho de um dev chegou (o M38, ADR-0110): antes do plano, cada dev da reunião de abertura leu o repositório e escreveu o que faria na parte que conhece, os arquivos que tocaria, os riscos e o que deixaria de fora. O texto está no ramo do projeto; o pedido de desenho fica aceito, e o FOS o propõe na Revisão.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    project_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    Id legível e estável de uma entidade: camps, plot-e-03, bed.
+    """
+    ticket_id: Annotated[
+        str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")
+    ]
+    """
+    O pedido de desenho.
+    """
+    number: Annotated[int, Field(ge=1)]
+    """
+    O número do pedido.
+    """
+    by: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
+    """
+    O dev que desenhou.
+    """
+    text: Annotated[str, Field(max_length=3000, min_length=1)]
+    """
+    O desenho.
+    """
+    commit: Annotated[str | None, Field(pattern="^[0-9a-f]{40}$")] = None
+    """
+    O commit do ramo do projeto com o desenho.
+    """
 
 
 class OfficeProjectHomologatedV1(BaseModel):

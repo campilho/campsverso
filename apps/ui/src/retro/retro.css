@@ -1210,6 +1210,12 @@ body.retro aside.office h2 {
   font-size: 13px;
 }
 
+/* O desenho de um dev (o M38): o texto guarda as quebras de linha das quatro partes. */
+.project-design-text {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+}
+
 .project-speech small {
   display: block;
   margin-top: 4px;

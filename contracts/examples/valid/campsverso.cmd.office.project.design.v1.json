@@ -1,0 +1,22 @@
+{
+  "specversion": "1.0",
+  "id": "01a12d2b-6c60-7a08-8b20-1a2b3c4d5e21",
+  "source": "/codehost/office-campsverso-05",
+  "type": "campsverso.cmd.office.project.design.v1",
+  "time": "2026-12-17T13:00:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts://commands/office/project.design.v1",
+  "worldid": "office-campsverso-05",
+  "cartridge": "office_campsverso",
+  "tick": 18000,
+  "simtime": "2026-12-17T10:00:00-03:00",
+  "seq": 8,
+  "provenance": "real",
+  "visibility": "observer",
+  "data": {
+    "ticket_id": "pedido-042",
+    "text": "## O que eu faria\nA rota /fichas/<id> no gateway já serve a ficha; a tela ganha uma janela só de leitura.\n\n## Os arquivos\napps/ui/src/retro/fichadialog.ts e o teste dele.\n\n## Os riscos\nO celular: a janela precisa caber em 380 px.\n\n## O que fica de fora\nEditar a ficha pela tela.",
+    "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "actor": "system/codehost"
+}

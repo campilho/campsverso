@@ -139,6 +139,8 @@ export interface TicketView {
   readonly route?: string | undefined;
   /** As travas da integração de um pedido de projeto com o PR aberto (o M35). */
   readonly gates?: GatesView | undefined;
+  /** O desenho que o dev escreveu antes do plano, quando o pedido é um desenho (o M38). */
+  readonly design?: string | undefined;
 }
 
 /** O veredito do revisor e o aceite, presos ao commit de agora; e quem espera o gerente. */
@@ -325,6 +327,7 @@ export function ticketsOf(state: ObserverState): TicketView[] {
       returns: typeof a.voltas === "number" ? a.voltas : 0,
       route: text(a.rota) || undefined,
       gates: gatesOf(a),
+      design: text(a.desenho) || undefined,
     });
   }
   return found.sort((a, b) => a.number - b.number);

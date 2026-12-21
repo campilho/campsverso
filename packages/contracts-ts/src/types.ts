@@ -1516,6 +1516,23 @@ export interface CmdOfficePhoneNoteV1 {
   text: string;
 }
 /**
+ * O desenho de um dev, lido pelo publicador da entrega do pedido de desenho (o M38, ADR-0110): o texto de `docs/projetos/<projeto>/desenhos/<dev>.md`, que o publicador já pôs no ramo do projeto, sem PR. O kernel confere o tamanho, guarda o texto no pedido, o aceita e publica o office.project.designed.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "CmdOfficeProjectDesignV1".
+ */
+export interface CmdOfficeProjectDesignV1 {
+  ticket_id: EntityId;
+  /**
+   * O desenho, como está no arquivo.
+   */
+  text: string;
+  /**
+   * O commit do ramo do projeto com o desenho.
+   */
+  commit?: string;
+}
+/**
  * A homologação passou na ponta do ramo de um projeto (o M35, ADR-0106). O kernel confere que é a ponta de agora e publica o office.project.homologated; com todos os pedidos do plano aceitos, o projeto fica homologado, e o publicador abre o PR final.
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
@@ -4527,6 +4544,29 @@ export interface OfficeProjectArchivedV1 {
   project_id: EntityId;
   by: EntityId;
   comment?: string;
+}
+/**
+ * O desenho de um dev chegou (o M38, ADR-0110): antes do plano, cada dev da reunião de abertura leu o repositório e escreveu o que faria na parte que conhece, os arquivos que tocaria, os riscos e o que deixaria de fora. O texto está no ramo do projeto; o pedido de desenho fica aceito, e o FOS o propõe na Revisão.
+ *
+ * This interface was referenced by `ContractsBundle`'s JSON-Schema
+ * via the `definition` "OfficeProjectDesignedV1".
+ */
+export interface OfficeProjectDesignedV1 {
+  project_id: EntityId;
+  ticket_id: EntityId;
+  /**
+   * O número do pedido.
+   */
+  number: number;
+  by: EntityId;
+  /**
+   * O desenho.
+   */
+  text: string;
+  /**
+   * O commit do ramo do projeto com o desenho.
+   */
+  commit?: string;
 }
 /**
  * A homologação passou na ponta do ramo do projeto (o M35, ADR-0106). Com `complete`, todos os pedidos do plano estão aceitos, e o projeto espera a promoção.

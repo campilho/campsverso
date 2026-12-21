@@ -18,7 +18,7 @@ Um projeto ativo por vez no M35 (`project.active_max`): a homologação é uma s
 
 import json
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -136,10 +136,17 @@ def budget_of(view: WorldView, params: Mapping[str, Any]) -> tuple[float, bool] 
 
 
 def ask_plan(
-    view: WorldView, ops: WorldOps, board_id: str, project_id: str, title: str, by: str
+    view: WorldView,
+    ops: WorldOps,
+    board_id: str,
+    project_id: str,
+    title: str,
+    by: str,
+    depends: Sequence[int] = (),
 ) -> int:
     """O pedido do plano, para quem planeja; devolve o número. Com uma especificação (o M37), o
-    plano parte dela e diz que história cada pedido atende."""
+    plano parte dela e diz que história cada pedido atende; com os desenhos (o M38), ele os espera
+    e os lê."""
     folder = path_of(project_id)
     specified = spec_of(view.entity(project_id)) is not None
     extra = (
@@ -148,6 +155,8 @@ def ask_plan(
         if specified
         else ""
     )
+    if depends:
+        extra += f" Leia antes os desenhos da equipe, em {folder}/desenhos/."
     fields = {
         "title": f"O plano: {title}"[: int(section(view, "ticket")["title_max"])],
         "description": (
@@ -158,7 +167,7 @@ def ask_plan(
             f"dependência ou da receita do computador declara os caminhos em `clearance`; um "
             f"pacote ou um cartucho novo, o `pyproject.toml` dele e o da raiz. O "
             f"requisito está em {folder}/requisito.md, no ramo do projeto.{extra}"
-        ),
+        )[: int(section(view, "ticket")["description_max"])],
         "acceptance": (
             "O plano.yaml passa no schema do plano; cada pedido tem o aceite, a função e as "
             "dependências, e nenhum depende de um pedido que vem depois."
@@ -166,7 +175,9 @@ def ask_plan(
         ),
         "size": str(section(view, "project")["plan_size"]),
     }
-    number = spawn_ticket(ops, board_id, by, fields, project=project_id, function=PLAN_FUNCTION)
+    number = spawn_ticket(
+        ops, board_id, by, fields, project=project_id, function=PLAN_FUNCTION, depends=depends
+    )
     ops.set_attributes(project_id, visible={"pedido_plano": number})
     return number
 

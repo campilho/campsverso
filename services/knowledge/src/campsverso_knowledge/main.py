@@ -54,7 +54,7 @@ from campsverso_knowledge.answer import Asker, Desk
 from campsverso_knowledge.intake import Intake
 from campsverso_knowledge.library import Library, stamp
 from campsverso_knowledge.memories import PREFIX, memory_drafts
-from campsverso_knowledge.minutes import MEETINGS, QUESTIONS, minutes_drafts
+from campsverso_knowledge.minutes import DESIGNS, MEETINGS, QUESTIONS, minutes_drafts
 from campsverso_knowledge.repository import repository_drafts
 from campsverso_knowledge.service import ASK, PULSE, REPLY, KnowledgeService, Valid
 from campsverso_ports import Draft, EventBus, KnowledgeError, ModelPort, ModelResponse, WallClock
@@ -238,7 +238,7 @@ async def run(args: argparse.Namespace) -> int:
     # Só as atas deste mundo: as reuniões começam com ele, e os de antes não tinham nenhuma.
     held_here = [
         ArchivedFacts(args.archive_dir or env.archive_dir, prefix)
-        for prefix in (MEETINGS, QUESTIONS)
+        for prefix in (MEETINGS, QUESTIONS, DESIGNS)
     ]
 
     def read_minutes() -> list[Draft]:

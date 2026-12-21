@@ -16,7 +16,7 @@ from campsverso_adapters.computer_fake import FakeComputer
 from campsverso_adapters.workshop_local import LocalWorkshop
 from campsverso_adapters.workshop_machine import MachineWorkshop
 from campsverso_adapters.workshop_review import review
-from campsverso_controller_runner.workshop import STEP, WorkshopSession
+from campsverso_controller_runner.workshop import SCRIPT, STEP, WorkshopSession
 
 GIT = [
     "git",
@@ -268,3 +268,39 @@ async def test_o_dev_vai_embora_e_o_computador_desliga(repo: Path, tmp_path: Pat
     await session.leave()
     assert await computer.state() == "desligado"
     assert [d["state"] for _, d in events] == ["ligado", "desligado"]
+
+
+DESIGN = "docs/projetos/ficha/desenhos/camps.md"
+
+
+async def _designed(session: WorkshopSession, ticket: str, design: str | None) -> dict[str, Any]:
+    """Uma sessão de desenho que também mexe num arquivo de código, e a entrega só do desenho."""
+    space = await session.begin(ticket, None)
+    await session.step(
+        space, "escrever", {"path": "codigo.py", "content": "x = 1\n"}, harness=SCRIPT
+    )
+    if design is not None:
+        await session.step(space, "escrever", {"path": DESIGN, "content": design}, harness=SCRIPT)
+    deliver: dict[str, Any] = {"action": "deliver", "params": {}, "intent": "entregar o desenho"}
+    return await session.finish(space, deliver, "01DES", None, only=DESIGN)
+
+
+async def test_o_desenho_entrega_so_o_arquivo_dele(repo: Path, tmp_path: Path) -> None:
+    """O M38 (ADR-0110): o desenho não muda código; o resto do que as mãos mexeram fica de fora."""
+    session, blobs, _ = _session(repo, tmp_path, [])
+    proposal = await _designed(session, "pedido-001", "## O que eu faria\nA janela.\n")
+    patch = proposal["params"]["patch"]
+    assert (patch["files"], patch["added"], patch["removed"]) == ([DESIGN], 2, 0)
+    text = blobs.get(patch["ref"]).decode()
+    assert "codigo.py" not in text
+    assert "+A janela." in text
+
+
+async def test_o_desenho_que_falta_ou_e_grande_nao_sai(repo: Path, tmp_path: Path) -> None:
+    session, _, _ = _session(repo, tmp_path, [])
+    missing = await _designed(session, "pedido-001", None)
+    assert missing["action"] == "say"
+    assert DESIGN in missing["params"]["text"]
+    large = await _designed(session, "pedido-002", "x" * 3001 + "\n")
+    assert large["action"] == "say"
+    assert "3001 caracteres" in large["params"]["text"]

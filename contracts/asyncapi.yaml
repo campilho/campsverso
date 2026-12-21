@@ -345,6 +345,17 @@ channels:
     messages:
       CmdOfficePhoneNoteV1:
         $ref: '#/components/messages/CmdOfficePhoneNoteV1'
+  CmdOfficeProjectDesignV1:
+    address: campsverso.{worldid}.cmd.office.project.design.v1
+    title: campsverso.cmd.office.project.design.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      CmdOfficeProjectDesignV1:
+        $ref: '#/components/messages/CmdOfficeProjectDesignV1'
   CmdOfficeProjectHomologateV1:
     address: campsverso.{worldid}.cmd.office.project.homologate.v1
     title: campsverso.cmd.office.project.homologate.v1
@@ -906,6 +917,17 @@ channels:
     messages:
       OfficeProjectArchivedV1:
         $ref: '#/components/messages/OfficeProjectArchivedV1'
+  OfficeProjectDesignedV1:
+    address: campsverso.{worldid}.observer.office.project.designed.v1
+    title: campsverso.office.project.designed.v1
+    servers:
+    - $ref: '#/servers/local'
+    parameters:
+      worldid:
+        $ref: '#/components/parameters/worldid'
+    messages:
+      OfficeProjectDesignedV1:
+        $ref: '#/components/messages/OfficeProjectDesignedV1'
   OfficeProjectHomologatedV1:
     address: campsverso.{worldid}.world.office.project.homologated.v1
     title: campsverso.office.project.homologated.v1
@@ -2157,6 +2179,13 @@ operations:
     messages:
     - $ref: '#/channels/CmdOfficePhoneNoteV1/messages/CmdOfficePhoneNoteV1'
     x-producer: phone
+  sendCmdOfficeProjectDesignV1:
+    action: send
+    channel:
+      $ref: '#/channels/CmdOfficeProjectDesignV1'
+    messages:
+    - $ref: '#/channels/CmdOfficeProjectDesignV1/messages/CmdOfficeProjectDesignV1'
+    x-producer: codehost
   sendCmdOfficeProjectHomologateV1:
     action: send
     channel:
@@ -2520,6 +2549,13 @@ operations:
       $ref: '#/channels/OfficeProjectArchivedV1'
     messages:
     - $ref: '#/channels/OfficeProjectArchivedV1/messages/OfficeProjectArchivedV1'
+    x-producer: kernel
+  sendOfficeProjectDesignedV1:
+    action: send
+    channel:
+      $ref: '#/channels/OfficeProjectDesignedV1'
+    messages:
+    - $ref: '#/channels/OfficeProjectDesignedV1/messages/OfficeProjectDesignedV1'
     x-producer: kernel
   sendOfficeProjectHomologatedV1:
     action: send
@@ -4380,6 +4416,30 @@ components:
           minLength: 1
           maxLength: 1000
           description: O recado, até 1.000 caracteres (o tamanho da resposta a uma mão).
+    CmdOfficeProjectDesignV1:
+      title: CmdOfficeProjectDesignV1
+      description: 'O desenho de um dev, lido pelo publicador da entrega do pedido de desenho (o M38,
+        ADR-0110): o texto de `docs/projetos/<projeto>/desenhos/<dev>.md`, que o publicador já pôs no
+        ramo do projeto, sem PR. O kernel confere o tamanho, guarda o texto no pedido, o aceita e publica
+        o office.project.designed.'
+      type: object
+      additionalProperties: false
+      required:
+      - ticket_id
+      - text
+      properties:
+        ticket_id:
+          $ref: '#/components/schemas/EntityId'
+          description: O pedido de desenho, entregue.
+        text:
+          type: string
+          minLength: 1
+          maxLength: 3000
+          description: O desenho, como está no arquivo.
+        commit:
+          type: string
+          pattern: ^[0-9a-f]{40}$
+          description: O commit do ramo do projeto com o desenho.
     CmdOfficeProjectHomologateV1:
       title: CmdOfficeProjectHomologateV1
       description: A homologação passou na ponta do ramo de um projeto (o M35, ADR-0106). O kernel confere
@@ -6819,7 +6879,8 @@ components:
             (os freios da reflexão), `teto_do_pedido` (o pedido estacionado no teto de gasto) e `teto_do_projeto`
             (o pedido estacionado, e o projeto pausado, no teto de gasto do projeto, ADR-0106), e as do
             M37 (ADR-0108): `reuniao_tempo` e `reunioes_por_dia` (os tetos da reunião) e `especificacao_tempo`
-            (a especificação que não veio).'
+            (a especificação que não veio), e a do M38 (ADR-0110): `desenho_tempo` (o plano que seguiu
+            sem os desenhos que não vieram).'
         who:
           $ref: '#/components/schemas/EntityId'
           description: 'Quem a atingiu: o dev (`tiago`), a linha (`linha`) o usuário pelo telefone (`telefone`)
@@ -7192,6 +7253,42 @@ components:
         comment:
           type: string
           maxLength: 500
+    OfficeProjectDesignedV1:
+      title: OfficeProjectDesignedV1
+      description: 'O desenho de um dev chegou (o M38, ADR-0110): antes do plano, cada dev da reunião
+        de abertura leu o repositório e escreveu o que faria na parte que conhece, os arquivos que tocaria,
+        os riscos e o que deixaria de fora. O texto está no ramo do projeto; o pedido de desenho fica
+        aceito, e o FOS o propõe na Revisão.'
+      type: object
+      additionalProperties: false
+      required:
+      - project_id
+      - ticket_id
+      - number
+      - by
+      - text
+      properties:
+        project_id:
+          $ref: '#/components/schemas/EntityId'
+        ticket_id:
+          $ref: '#/components/schemas/EntityId'
+          description: O pedido de desenho.
+        number:
+          type: integer
+          minimum: 1
+          description: O número do pedido.
+        by:
+          $ref: '#/components/schemas/EntityId'
+          description: O dev que desenhou.
+        text:
+          type: string
+          minLength: 1
+          maxLength: 3000
+          description: O desenho.
+        commit:
+          type: string
+          pattern: ^[0-9a-f]{40}$
+          description: O commit do ramo do projeto com o desenho.
     OfficeProjectHomologatedV1:
       title: OfficeProjectHomologatedV1
       description: A homologação passou na ponta do ramo do projeto (o M35, ADR-0106). Com `complete`,
@@ -12434,6 +12531,17 @@ components:
         $ref: '#/components/schemas/CmdOfficePhoneNoteV1'
       x-visibility: observer
       x-producer: phone
+    CmdOfficeProjectDesignV1:
+      name: campsverso.cmd.office.project.design.v1
+      title: CmdOfficeProjectDesignV1
+      summary: 'O desenho de um dev, lido pelo publicador da entrega do pedido de desenho (o M38, ADR-0110):
+        o texto de `docs/projetos/<projeto>/desenhos/<dev>.md`, que o publicador já pôs no ramo do projeto,
+        sem PR. O kernel confere o tamanho, guarda o texto no pedido, o aceita e publica o office.project.designed.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/CmdOfficeProjectDesignV1'
+      x-visibility: observer
+      x-producer: codehost
     CmdOfficeProjectHomologateV1:
       name: campsverso.cmd.office.project.homologate.v1
       title: CmdOfficeProjectHomologateV1
@@ -12986,6 +13094,18 @@ components:
       payload:
         $ref: '#/components/schemas/OfficeProjectArchivedV1'
       x-visibility: world
+      x-producer: kernel
+    OfficeProjectDesignedV1:
+      name: campsverso.office.project.designed.v1
+      title: OfficeProjectDesignedV1
+      summary: 'O desenho de um dev chegou (o M38, ADR-0110): antes do plano, cada dev da reunião de abertura
+        leu o repositório e escreveu o que faria na parte que conhece, os arquivos que tocaria, os riscos
+        e o que deixaria de fora. O texto está no ramo do projeto; o pedido de desenho fica aceito, e
+        o FOS o propõe na Revisão.'
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/OfficeProjectDesignedV1'
+      x-visibility: observer
       x-producer: kernel
     OfficeProjectHomologatedV1:
       name: campsverso.office.project.homologated.v1

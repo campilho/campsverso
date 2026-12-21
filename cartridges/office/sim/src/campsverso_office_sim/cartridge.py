@@ -20,6 +20,7 @@ from campsverso_office_sim import config
 from campsverso_office_sim.actions import ALL_ACTIONS
 from campsverso_office_sim.calls import CALL_ACTIONS, CALL_SYSTEM
 from campsverso_office_sim.commands import COMMANDS
+from campsverso_office_sim.designs import DESIGN_COMMANDS, DESIGN_SYSTEM
 from campsverso_office_sim.hands import HAND_ACTIONS, HAND_SYSTEM
 from campsverso_office_sim.meetings import MEETING_ACTIONS, MEETING_SYSTEM
 from campsverso_office_sim.openings import OPENING_ACTIONS, OPENING_COMMANDS, OPENING_SYSTEM
@@ -179,6 +180,7 @@ class OfficeCartridge:
             OWNER_SYSTEM,
             MEETING_SYSTEM,
             OPENING_SYSTEM,
+            DESIGN_SYSTEM,  # o desenho antes do plano (o M38)
         ):
             world.add_system(system)
         for command in (
@@ -187,6 +189,7 @@ class OfficeCartridge:
             *PROJECT_COMMANDS,  # o plano do projeto (o M35)
             *OWNER_COMMANDS,  # a resposta que vem do telefone
             *OPENING_COMMANDS,  # a resposta de uma pergunta da abertura (o M37)
+            *DESIGN_COMMANDS,  # o desenho que o publicador leu da entrega (o M38)
         ):  # o que vem de fora: o PR do dev (ADR-0083, ADR-0084)
             world.add_command(command)
         for label in labels(data):

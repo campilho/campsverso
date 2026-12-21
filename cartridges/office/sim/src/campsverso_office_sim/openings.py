@@ -44,6 +44,7 @@ from campsverso_office_sim.actions import (
     text,
 )
 from campsverso_office_sim.config import PROJECT, at_lunch, functions_of, section
+from campsverso_office_sim.designs import ask_designs, designers, waits
 from campsverso_office_sim.hands import SEP
 from campsverso_office_sim.meetings import (
     ASKED,
@@ -138,6 +139,8 @@ class RequestProject(OfficeAction):
                     "estado": OPENING,
                     "teto": budget,
                     "fora_do_expediente": False,
+                    # Quem foi chamado à abertura desenha antes do plano (o M38, ADR-0110).
+                    "pessoas": " ".join(fields["people"]),
                     "ramo": f"projeto/{project_id.removeprefix('projeto-')}",
                     "autor": ctx.avatar_id,
                     "plano": None,
@@ -273,18 +276,28 @@ class QuestionPhoneAnswer:
 # ------------------------------------------------------------------------------ a especificação
 
 
-def forecast(view: WorldView, spec: Mapping[str, Any]) -> dict[str, Any]:
-    """A previsão, por uma tabela fixa: um pedido a cada tantos critérios, mais o do plano. O teto
-    sugerido tem uma folga, em dólares inteiros."""
+def forecast(view: WorldView, spec: Mapping[str, Any], designers: int = 0) -> dict[str, Any]:
+    """A previsão, por uma tabela fixa: um pedido a cada tantos critérios, mais o do plano e, desde
+    o M38, um desenho por dev chamado, todos ao mesmo tempo. O teto sugerido tem uma folga, em
+    dólares inteiros."""
     table = cast(Mapping[str, Any], section(view, "project")["forecast"])
     criteria = sum(len(s["criteria"]) for s in cast(list[Mapping[str, Any]], spec["stories"]))
     count = max(1, math.ceil(criteria / int(table["criteria_per_ticket"])))
-    usd = round(count * float(table["ticket_usd"]) + float(table["plan_usd"]), 2)
+    designs = designers if waits(view) > 0 else 0
+    usd = round(
+        count * float(table["ticket_usd"])
+        + float(table["plan_usd"])
+        + designs * float(table.get("design_usd") or 0),
+        2,
+    )
     top = float(section(view, "project")["budget_max_usd"])
+    minutes = count * int(table["ticket_minutes"]) + int(table["plan_minutes"])
+    if designs:
+        minutes += int(table.get("design_minutes") or 0)
     return {
         "tickets": count,
         "usd": usd,
-        "minutes": count * int(table["ticket_minutes"]) + int(table["plan_minutes"]),
+        "minutes": minutes,
         "suggested_usd": min(float(math.ceil(usd * float(table["margin"]))), top),
     }
 
@@ -390,7 +403,7 @@ class WriteSpec(OfficeAction):
         assert not isinstance(owner, Rejection)
         spec = read_spec(ctx.view, owner, ctx.params.get("specification"))
         assert not isinstance(spec, Rejection)
-        expected = forecast(ctx.view, spec)
+        expected = forecast(ctx.view, spec, len(designers(ctx.view, owner)))
         ops.set_attributes(
             owner.entity_id,
             visible={
@@ -476,7 +489,8 @@ class SetLimits(OfficeAction):
             project_id,
             visible={"estado": PLANNING, "teto": budget[0], "fora_do_expediente": budget[1]},
         )
-        number = ask_plan(ctx.view, ops, board.entity_id, project_id, title, ctx.avatar_id)
+        designs = ask_designs(ctx.view, ops, board.entity_id, owner, ctx.avatar_id)
+        number = ask_plan(ctx.view, ops, board.entity_id, project_id, title, ctx.avatar_id, designs)
         ops.emit(
             "campsverso.office.project.opened.v1",
             {

@@ -1,4 +1,5 @@
 """As atas das reuniões no acervo (o M37, ADR-0108): o que a equipe disse e o que o dono respondeu.
+Desde o M38 (ADR-0110), também os desenhos que cada dev escreve antes do plano.
 
 A ata é montada dos fatos do arquivo, sem modelo, e entra como uma proposta na Revisão: quem decide
 se ela fica é uma pessoa. Só a abertura e a de rota viram ata; o repasse é do dia. A da abertura
@@ -14,6 +15,7 @@ from campsverso_ports import Draft, Origin, Section
 
 # O começo comum dos fatos, o que o `ArchivedFacts` procura: as reuniões e as perguntas delas.
 MEETINGS, QUESTIONS = "campsverso.office.meeting.", "campsverso.office.question."
+DESIGNS = "campsverso.office.project.designed."  # o desenho de um dev (o M38)
 MINUTES = "reunioes"  # quem traz as atas
 KINDS = {"abertura": "Reunião de abertura", "rota": "Reunião de rota"}
 CHOICES = {
@@ -41,10 +43,14 @@ def minutes_drafts(facts: Iterable[Mapping[str, Any]], names: Mapping[str, str])
     meetings: dict[tuple[str, str], _Meeting] = {}
     answers: dict[tuple[str, str], Mapping[str, Any]] = {}
     raised: list[tuple[str, Mapping[str, Any]]] = []
+    designs: list[Draft] = []
     for fact in facts:
         kind, world = str(fact.get("type") or ""), str(fact.get("worldid") or "")
         data = cast(Mapping[str, Any], fact.get("data") or {})
-        if kind == f"{QUESTIONS}raised.v1":
+        if kind == f"{DESIGNS}v1":
+            day = str(fact.get("simtime") or fact.get("time") or "")[:10]
+            designs.append(_design(world, day, data, names))
+        elif kind == f"{QUESTIONS}raised.v1":
             raised.append((world, data))
         elif kind == f"{QUESTIONS}answered.v1":
             answers[world, str(data["question_id"])] = data
@@ -72,7 +78,25 @@ def minutes_drafts(facts: Iterable[Mapping[str, Any]], names: Mapping[str, str])
         and meeting.closed
         and meeting.said
         and all((world, str(q["question_id"])) in answers for q in meeting.asked)
-    ]
+    ] + designs
+
+
+def _design(world: str, day: str, data: Mapping[str, Any], names: Mapping[str, str]) -> Draft:
+    """O desenho de um dev, como ele o escreveu, para quem decide se ele fica no acervo."""
+    who = names.get(str(data["by"]), str(data["by"]).capitalize())
+    project = str(data["project_id"]).removeprefix("projeto-")
+    sections = (Section("o desenho", str(data["text"])),)
+    when = "/".join(reversed(day.split("-")))
+    return Draft(
+        title=f"O desenho de {who} no projeto {project}, {when}",
+        kind="document",
+        origin=Origin(MINUTES, day, f"desenho/{world}/{data['ticket_id']}"),
+        sections=sections,
+        summary=f"O que {who} faria antes do plano: a parte, os arquivos, os riscos e o que sai.",
+        project=project,
+        held=sensitive(sections),
+        size=len(str(data["text"])),
+    )
 
 
 def _draft(

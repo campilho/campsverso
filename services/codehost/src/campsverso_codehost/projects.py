@@ -29,6 +29,8 @@ RETURNED = "campsverso.office.ticket.returned.v2"
 PR_MERGED = "campsverso.office.ticket.pr_merged.v1"
 SESSION_CLOSED = "campsverso.office.session.closed.v1"
 PLAN_FUNCTION = "planejar"
+DESIGN_FUNCTION = "desenhar"  # o desenho antes do plano (o M38, ADR-0110): vai ao ramo sem PR
+DESIGN_MAX = 3000  # os caracteres de um desenho
 
 
 @dataclass

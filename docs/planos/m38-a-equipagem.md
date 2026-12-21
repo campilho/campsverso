@@ -211,9 +211,9 @@ Os três primeiros vêm da comparação das mãos (`make maos`).
 2. A sessão das mãos com o perfil certo, a prancheta e o conserto que sobe.
 
 **Parte 2: o desenho** (sem custo; a fita da abertura, com o seu ok)
-3. A função `desenhar`, o pedido de desenho e a entrega em texto.
-4. O plano que espera os desenhos e sai do dev da OpenAI.
-5. A janela do projeto com os desenhos.
+3. A função `desenhar`, o pedido de desenho e a entrega em texto. *Feito em 21/dez.*
+4. O plano que espera os desenhos e sai do dev da OpenAI. *A espera, feita em 21/dez; quem planeja vem com as fichas, na parte 4.*
+5. A janela do projeto com os desenhos. *Feito em 21/dez.*
 
 **Parte 3: as portas e o lote** (sem custo, menos a conformidade)
 6. A rota da DeepSeek nas duas portas e o preço por horário.

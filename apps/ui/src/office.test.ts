@@ -118,6 +118,16 @@ describe("o quadro dos pedidos", () => {
     expect(line(read({ projeto: "projeto-x", funcao: "planejar" }))).toBe("O plano se aprova na janela do projeto.");
   });
 
+  it("lê o desenho que o dev escreveu antes do plano (o M38)", () => {
+    const entities = {
+      "pedido-003": { kind: "ticket", attributes: { numero: 3, estado: "aceito", funcao: "desenhar", para: "livia", projeto: "projeto-x", desenho: "## O que eu faria\nA janela." } },
+      "pedido-004": { kind: "ticket", attributes: { numero: 4, estado: "a_fazer", funcao: "planejar", projeto: "projeto-x", depende: "3" } },
+    };
+    const [design, plan] = ticketsOf(state({ entities }));
+    expect([design?.function, design?.assignee, design?.design]).toEqual(["desenhar", "livia", "## O que eu faria\nA janela."]);
+    expect([plan?.design, plan?.depends]).toEqual([undefined, [3]]);
+  });
+
   it("lê o pedido travado, a pausa pedida e o próximo passo da nota (o M32)", () => {
     const stuck = state({
       entities: {

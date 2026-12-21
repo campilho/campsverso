@@ -9,6 +9,7 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
 - O `data.ficha.v1` ganha, nas mãos, `effort` e `plan`, opcionais: o esforço do perfil de executar e o perfil de planejar (o modelo e o esforço).
 - O `office.session.opened.v1` e o `closed.v1` ganham `effort` e `profile`, opcionais: o esforço e o perfil da sessão.
 - O `office.ticket.created.v1` e o `returned.v2` ganham `profile`, opcional: o perfil do pedido, da prancheta ou da volta que passa da conta.
+- Novos: o comando `cmd.office.project.design.v1`, do publicador, com o desenho de um dev lido da entrega, e o fato `office.project.designed.v1`, com o texto, que o FOS propõe na Revisão. O `office.limit.reached.v1` ganha o `desenho_tempo` na descrição.
 
 ### O exame (ADR-0109)
 

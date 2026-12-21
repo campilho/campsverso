@@ -988,13 +988,33 @@ export class ProjectDialog {
     );
   }
 
+  /** Os desenhos antes do plano (o M38): o que cada dev faria, ou por que não veio. */
+  private designs(project: ProjectView, state: ObserverState): HTMLElement[] {
+    const designs = project.tickets.filter((t) => t.function === "desenhar");
+    if (designs.length === 0) {
+      return [];
+    }
+    return [
+      el(
+        "details",
+        { className: "project-card project-minutes" },
+        el("summary", {}, el("b", {}, "Os desenhos"), ` · ${String(designs.length)} antes do plano`),
+        ...designs.map((t) => {
+          const who = t.assignee === undefined ? "Um dev" : personName(state, t.assignee);
+          const line = t.design ?? (t.state === "arquivado" ? "Não chegou a tempo: o plano seguiu sem ele." : "Ainda desenhando.");
+          return el("blockquote", { className: "project-speech project-design" }, el("b", {}, who), el("p", { className: "project-design-text" }, line));
+        }),
+      ),
+    ];
+  }
+
   /** As atas: cada reunião com a pauta, quem falou, o que disse e como acabou. */
   private minutes(project: ProjectView, state: ObserverState): HTMLElement[] {
     const meetings = [...project.meetings].reverse();
     if (meetings.length === 0) {
-      return [el("p", {}, "Nenhuma reunião guardada.")];
+      return [...this.designs(project, state), el("p", {}, "Nenhuma reunião guardada.")];
     }
-    return meetings.map((meeting, i) => {
+    return [...this.designs(project, state), ...meetings.map((meeting, i) => {
       const line = meeting.state === "encerrada" ? endingLine(meeting) : meeting.state === "andamento" ? "Está acontecendo agora." : "Foi chamada e espera quem está livre.";
       const node = el(
         "details",
@@ -1006,7 +1026,7 @@ export class ProjectDialog {
       );
       node.open = i === 0;
       return node;
-    });
+    })];
   }
 
   private foot(project: ProjectView): HTMLElement[] {

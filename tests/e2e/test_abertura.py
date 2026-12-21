@@ -1,8 +1,9 @@
 """A abertura de um projeto do começo ao fim, sem modelo (o M37, ADR-0108; o plano, §11).
 
 O proprietário pede o projeto; os três devs vão à mesa e cada um faz uma pergunta; ele responde uma,
-devolve outra e pula a terceira; quem planeja escreve a especificação; ele põe o teto; o plano cobre
-as histórias e os pedidos dele entram no ramo."""
+devolve outra e pula a terceira; quem planeja escreve a especificação; ele põe o teto; cada dev
+desenha a parte dele, e o desenho vai ao ramo (o M38); o plano cobre as histórias e os pedidos dele
+entram no ramo."""
 
 import json
 from pathlib import Path
@@ -94,7 +95,22 @@ async def test_um_projeto_vai_da_reuniao_ao_plano_sem_modelo(tmp_path: Path) -> 
     assert written == spec == opened["specification"]
 
     # O plano cobre a história, e o pedido dele diz qual.
-    assert _facts(pipeline, "ticket.created.v1")[1]["stories"] == ["h1"]
+    created = _facts(pipeline, "ticket.created.v1")
+    assert [c["stories"] for c in created if c.get("stories")] == [["h1"]]
+
+    # Antes do plano, cada dev chamado desenhou a parte dele, e o desenho está no ramo (o M38).
+    assert [(c["function"], c.get("assignee")) for c in created[:4]] == [
+        ("desenhar", "kenji"),
+        ("desenhar", "livia"),
+        ("desenhar", "tiago"),
+        ("planejar", None),
+    ]
+    designed = _facts(pipeline, "project.designed.v1")
+    assert sorted(d["by"] for d in designed) == ["kenji", "livia", "tiago"]
+    for design in designed:
+        written = host.text(BRANCH, f"docs/projetos/diario/desenhos/{design['by']}.md")
+        assert written.strip() == design["text"]
+    assert _facts(pipeline, "limit.reached.v1") == []
     assert pipeline.of_type("world.command.rejected.v1") == []
     assert json.loads(str(pipeline.core.world.entity_map[PROJECT].attributes["especificacao"]))
 

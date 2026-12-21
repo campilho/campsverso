@@ -120,3 +120,23 @@ def test_a_ata_passa_pela_revisao_uma_vez_so() -> None:
     port.discard(item.item_id, "ana", library.now(), library.now())
     assert [i.item_id for i in port.purge(library.now())] == [item.item_id]
     assert port.sync_minutes(drafts, library.now()) == 0  # o descarte não a traz de volta
+
+
+def test_o_desenho_de_cada_dev_vira_um_documento_do_projeto() -> None:
+    """O M38 (ADR-0110): o desenho que um dev escreve antes do plano entra na Revisão, sem esperar
+    reunião nenhuma."""
+    text = "## O que eu faria\nA agenda num calendário.\n\n## Os riscos\nO fuso."
+    designed = fact(
+        "project.designed",
+        project_id="projeto-agenda",
+        ticket_id="pedido-004",
+        number=4,
+        by="livia",
+        text=text,
+    )
+    (draft,) = minutes_drafts([designed], NAMES)
+    assert draft.title == "O desenho de Lívia no projeto agenda, 21/12/2026"
+    assert (draft.kind, draft.project, draft.size) == ("document", "agenda", len(text))
+    assert draft.origin.source == "desenho/office-1/pedido-004"
+    assert draft.sections[0].text == text
+    assert draft.held == ()

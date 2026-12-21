@@ -73,7 +73,12 @@ from campsverso_controller_runner.knowledge import INSTRUCTIONS as FOS_INSTRUCTI
 from campsverso_controller_runner.knowledge import HouseRules, KnowledgeLine, shared
 from campsverso_controller_runner.meeting_voice import MeetingVoice
 from campsverso_controller_runner.runner import Controller
-from campsverso_controller_runner.workshop import WorkshopSession, clearance_of, project_branch
+from campsverso_controller_runner.workshop import (
+    WorkshopSession,
+    clearance_of,
+    design_path,
+    project_branch,
+)
 from campsverso_mind import Clock, Memory, Mind
 from campsverso_ports import (
     BranchUnavailableError,
@@ -1490,7 +1495,8 @@ class OfficeMind:
         )
         deliver: dict[str, Any] = {"action": "deliver", "params": {}, "intent": intent[:500]}
         stamp = f"{space.base[:12]}-{self.sessions}"
-        return await self._workshop.finish(space, deliver, stamp, clearance_of(ticket))
+        only = design_path(ticket, self._avatar)  # o desenho leva só o arquivo dele (o M38)
+        return await self._workshop.finish(space, deliver, stamp, clearance_of(ticket), only)
 
     async def stop(self) -> None:
         """Para a sessão entre um passo e outro, e espera ela acabar; a revisão também."""

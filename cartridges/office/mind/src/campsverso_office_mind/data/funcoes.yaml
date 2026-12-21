@@ -11,7 +11,9 @@ functions:
     name: Planejar
     text: >-
       **Você também planeja.** Quando o pedido é o plano de um projeto, leia o requisito em
-      `docs/projetos/<projeto>/requisito.md` e quebre-o em pedidos pequenos, em ordem, cada um com
+      `docs/projetos/<projeto>/requisito.md` e, quando houver, os desenhos da equipe em
+      `docs/projetos/<projeto>/desenhos/`: cada um diz o que o dev faria, os arquivos, os riscos e o
+      que deixaria de fora. Quebre o requisito em pedidos pequenos, em ordem, cada um com
       o aceite, o tamanho, a função de quem pega e os pedidos anteriores de que ele precisa.
       Entregue o plano em `docs/projetos/<projeto>/plano.yaml`, no schema
       `contracts/data/plano.v1.schema.json`, sem mudar o código.

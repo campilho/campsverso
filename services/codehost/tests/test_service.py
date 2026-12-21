@@ -19,6 +19,7 @@ from campsverso_codehost.service import (
     ARCHIVED,
     CREATED,
     DELIVERED,
+    DESIGN,
     PLAN,
     PR_OPENED,
     PROJECT_OPENED,
@@ -652,6 +653,105 @@ async def test_o_plano_que_falta_ou_nao_se_le_volta_a_quem_planeja() -> None:
         assert (back["ticket_id"], back["why"]) == ("pedido-001", "plano")
         assert problem in back["comment"]
         assert "codehost.plan_refused" in telemetry.events("warning")
+
+
+def _design_service(
+    host: MemoryCodeHost, text: str | None, forbidden: Sequence[str] = ()
+) -> tuple[CodeHostService, InMemoryBus, MemoryTelemetry]:
+    """O publicador com uma entrega de desenho da Lívia que muda também um arquivo de código."""
+
+    async def files(base: str, patch: str) -> Mapping[str, str | None]:
+        found: dict[str, str | None] = {"apps/ui/src/main.ts": "// mexi"}
+        if text is not None:
+            found["docs/projetos/ficha-na-tela/desenhos/livia.md"] = text
+        return found
+
+    bus, telemetry, deliveries = InMemoryBus(), MemoryTelemetry(), MemoryBlobStore()
+    deliveries.put(f"{WORLD}/pedido-001/x.patch", b"diff --git a/docs/a.md b/docs/a.md\n")
+    service = CodeHostService(
+        WORLD,
+        bus,
+        host,
+        deliveries,
+        MemoryBlobStore(),
+        files,
+        lambda _diff, _clearance: [],
+        forbidden,
+        FakeWallClock(),
+        SequentialUuid7Ids(),
+        telemetry,
+        dev_names={"livia": "Lívia"},
+    )
+    return service, bus, telemetry
+
+
+async def _design_delivered(bus: InMemoryBus) -> None:
+    await _open_project(bus, "projeto-ficha-na-tela")
+    created = {
+        "ticket_id": "pedido-001",
+        "number": 1,
+        "title": "O desenho: A ficha na tela",
+        "project": "projeto-ficha-na-tela",
+        "function": "desenhar",
+        "assignee": "livia",
+    }
+    await bus.publish(subject(CREATED, WORLD), _event(CREATED, created, 1))
+    await _redeliver(bus, 2, "livia")
+
+
+async def test_o_desenho_vai_ao_ramo_do_projeto_sem_pr_e_o_texto_ao_quadro() -> None:
+    """O M38 (ADR-0110): o publicador põe só o arquivo do desenho no ramo do projeto, num commit
+    assinado pelo dev, e manda o texto ao kernel. O código que a entrega mudou fica de fora."""
+    host = MemoryCodeHost()
+    service, bus, _ = _design_service(host, "## O que eu faria\nA janela.\n")
+    await service.start()
+    await _design_delivered(bus)
+    (sent,) = [e["data"] for _, e in bus.published if e["type"] == DESIGN]
+    assert (sent["ticket_id"], sent["text"]) == ("pedido-001", "## O que eu faria\nA janela.")
+    commit = host.branches["projeto/ficha-na-tela"][-1]
+    assert sent["commit"] == commit.sha
+    assert commit.files == {
+        "docs/projetos/ficha-na-tela/desenhos/livia.md": "## O que eu faria\nA janela.\n"
+    }
+    assert commit.author is not None
+    assert commit.author.name == "Lívia"
+    assert host.pulls == {}  # o desenho não abre PR
+    assert _reports(bus) == []
+
+
+async def test_o_desenho_que_falta_e_grande_ou_tem_palavra_proibida_volta_ao_dev() -> None:
+    cases = (
+        (None, "não traz o arquivo"),
+        ("x" * 3001, "3001 caracteres"),
+        ("O segredo do projeto.", "lista proibida"),
+    )
+    for text, problem in cases:
+        host = MemoryCodeHost()
+        service, bus, telemetry = _design_service(host, text, forbidden=["segredo"])
+        await service.start()
+        await _design_delivered(bus)
+        assert not [e for _, e in bus.published if e["type"] == DESIGN]
+        (back,) = [e["data"] for _, e in bus.published if e["type"] == SEND_BACK]
+        assert (back["ticket_id"], back["why"]) == ("pedido-001", "desenho")
+        assert problem in back["comment"]
+        assert "segredo" not in back["comment"]
+        assert len(host.branches["projeto/ficha-na-tela"]) == 1  # só o requisito
+        assert "codehost.design_refused" in telemetry.events("warning")
+
+
+async def test_o_desenho_espera_o_ramo_do_projeto_e_sai_numa_volta_seguinte() -> None:
+    host = MemoryCodeHost()
+    service, bus, telemetry = _design_service(host, "O desenho.")
+    await service.start()
+    await _design_delivered(bus)
+    host.branches.pop("projeto/ficha-na-tela")  # o ramo ainda não chegou ao GitHub
+    await _redeliver(bus, 3, "livia")
+    assert not [e for _, e in bus.published if e["type"] == DESIGN][1:]
+    assert "codehost.publish_failed" in telemetry.events("warning")
+    host.branches["projeto/ficha-na-tela"] = []
+    await host.publish_branch("projeto/ficha-na-tela", BASE, {}, "o requisito")
+    assert await service.retry_pending() == 1
+    assert len([e for _, e in bus.published if e["type"] == DESIGN]) == 2
 
 
 async def _deliver_in_project(bus: InMemoryBus, project_id: str) -> None:

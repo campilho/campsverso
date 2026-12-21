@@ -314,12 +314,13 @@ class TestEspecificacao:
         a = _state(core)
         assert a["estado"] == "limites"
         assert [s["id"] for s in json.loads(a["especificacao"])["stories"]] == ["h1", "h2"]
-        # três critérios: dois pedidos de 1,5 e o plano de 1; com a folga, 7
+        # três critérios: dois pedidos de 1,5, o plano de 1 e o desenho do único dev chamado, de
+        # 0,5 (o M38); com a folga, 8
         assert json.loads(a["previsao"]) == {
             "tickets": 2,
-            "usd": 4.0,
-            "minutes": 40,
-            "suggested_usd": 7.0,
+            "usd": 4.5,
+            "minutes": 60,
+            "suggested_usd": 8.0,
         }
 
     def test_so_quem_planeja_a_escreve_e_uma_historia_tem_criterio(self) -> None:
@@ -371,12 +372,13 @@ class TestLimitesEPlano:
         }
 
     def _proposed(self, core: KernelCore, plan: dict[str, Any]) -> list[Fact]:
-        _deliver(core, "pedido-001", "tiago")
+        _designed(core, "pedido-001", "tiago")
+        _deliver(core, "pedido-002", "tiago")
         core.submit(
             {
                 "id": f"cmd-plano-{core.tick}",
                 "type": "campsverso.cmd.office.project.plan.v1",
-                "data": {"ticket_id": "pedido-001", "plan": plan},
+                "data": {"ticket_id": "pedido-002", "plan": plan},
             }
         )
         return _minutes(core, 1)
@@ -388,9 +390,18 @@ class TestLimitesEPlano:
         assert opened["requirement"] == REQUEST["request"]
         assert opened["model"] == "funcionalidade"
         assert len(opened["specification"]["stories"]) == 2
-        [plan] = _only(facts, "ticket.created")
+        # O desenho do único dev chamado nasce antes do plano, e o plano espera por ele (o M38).
+        [design, plan] = _only(facts, "ticket.created")
+        assert (design["function"], design["assignee"], design["profile"]) == (
+            "desenhar",
+            "tiago",
+            "planejar",
+        )
+        assert "docs/projetos/ficha-na-tela/desenhos/tiago.md" in design["description"]
         assert plan["function"] == "planejar"
+        assert plan["depends"] == [design["number"]]
         assert "especificacao.yaml" in plan["description"]
+        assert "desenhos/" in plan["description"]
         assert (_state(core)["estado"], _state(core)["teto"]) == ("planejando", 7)
 
     def test_o_plano_cobre_toda_historia(self) -> None:
@@ -411,7 +422,88 @@ class TestLimitesEPlano:
             ("A tela", ["h1"]),
             ("A tela", ["h1", "h2"]),
         ]
-        assert _state(core, "pedido-003")["historias"] == "h1 h2"
+        assert _state(core, "pedido-004")["historias"] == "h1 h2"
+
+
+DESIGN = (
+    "## O que eu faria\nA janela da ficha.\n\n## Os arquivos\napps/ui.\n\n"
+    "## Os riscos\nO celular.\n\n## O que fica de fora\nEditar."
+)
+
+
+def _design(core: KernelCore, ticket: str, text: str = DESIGN) -> list[Fact]:
+    core.submit(
+        {
+            "id": f"cmd-desenho-{ticket}-{core.tick}",
+            "type": "campsverso.cmd.office.project.design.v1",
+            "data": {"ticket_id": ticket, "text": text, "commit": "c" * 40},
+        }
+    )
+    return _minutes(core, 1)
+
+
+def _designed(core: KernelCore, ticket: str, dev: str) -> list[Fact]:
+    """O dev entrega o desenho, e o publicador o lê da entrega."""
+    _deliver(core, ticket, dev)
+    return _design(core, ticket)
+
+
+class TestDesenho:
+    """O desenho antes do plano (o M38, ADR-0110): cada dev chamado escreve o que faria."""
+
+    def _open(self, people: Sequence[str] = ("tiago",)) -> KernelCore:
+        core, _ = _requested(people=list(people))
+        _join(core, *people)
+        for dev in people:
+            _act(core, dev, "say_meeting", text="O pedido diz tudo.", covered=["objetivo"])
+        written = _act(core, "tiago", "write_spec", target=PROJECT, specification=SPEC)
+        assert _refused(written) is None
+        _act(core, "gerente", "set_limits", target=PROJECT, budget_usd=7, off_hours=False)
+        return core
+
+    def test_o_desenho_de_cada_dev_e_so_dele(self) -> None:
+        core = self._open(("livia", "tiago"))
+        assert [_state(core, t)["para"] for t in ("pedido-001", "pedido-002")] == ["livia", "tiago"]
+        assert _state(core, "pedido-003")["depende"] == "1 2"
+        _act(core, "tiago", "move", near="quadro")
+        assert _refused(_act(core, "tiago", "take_ticket", target="pedido-001")) == "not_allowed"
+        # A Lívia não tem a função desenhar na ficha, e pega o desenho dela assim mesmo.
+        _act(core, "livia", "move", near="quadro")
+        assert _refused(_act(core, "livia", "take_ticket", target="pedido-001")) is None
+
+    def test_o_plano_espera_o_desenho_e_o_desenho_chega_aceito(self) -> None:
+        core = self._open()
+        _act(core, "tiago", "move", near="quadro")
+        assert _refused(_act(core, "tiago", "take_ticket", target="pedido-002")) == "not_ready"
+        facts = _designed(core, "pedido-001", "tiago")
+        [designed] = _only(facts, "project.designed")
+        assert (designed["by"], designed["number"], designed["text"]) == ("tiago", 1, DESIGN)
+        ticket = _state(core, "pedido-001")
+        assert (ticket["estado"], ticket["desenho"]) == ("aceito", DESIGN)
+        _act(core, "tiago", "move", near="quadro")
+        assert _refused(_act(core, "tiago", "take_ticket", target="pedido-002")) is None
+
+    def test_o_desenho_grande_demais_volta_ao_dev(self) -> None:
+        core = self._open()
+        _deliver(core, "pedido-001", "tiago")
+        facts = _design(core, "pedido-001", "x" * 3000 + "y")
+        assert not _only(facts, "project.designed")
+        [back] = [f.data for f in facts if f.type == "campsverso.office.ticket.returned.v2"]
+        assert "3001 caracteres" in str(back["comment"])
+        assert _state(core, "pedido-001")["estado"] == "a_fazer"
+
+    def test_sem_o_desenho_o_plano_segue_numa_hora_de_expediente(self) -> None:
+        core = self._open(("livia", "tiago"))
+        _designed(core, "pedido-002", "tiago")
+        facts = _minutes(core, 61)
+        assert _state(core, "pedido-001")["estado"] == "arquivado"
+        assert [r["limit"] for r in _only(facts, "limit.reached")] == ["desenho_tempo"]
+        plan = _state(core, "pedido-003")
+        assert plan["depende"] == "2"  # o desenho que chegou continua; o que faltou sai
+        assert "da Lívia não chegaram" in str(plan["descricao"])
+        assert _state(core)["desenhos_faltaram"] == "livia"
+        _act(core, "tiago", "move", near="quadro")
+        assert _refused(_act(core, "tiago", "take_ticket", target="pedido-003")) is None
 
 
 class TestRepasseERota:

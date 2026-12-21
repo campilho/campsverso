@@ -54,6 +54,7 @@ DATA = Path(__file__).parent / "data" / "escritorio.yaml"
 
 TODO, DOING, DELIVERED = "a_fazer", "fazendo", "entregue"
 PLAN_FUNCTION = "planejar"  # a função do pedido do plano de um projeto (o M35)
+DESIGN_FUNCTION = "desenhar"  # o desenho antes do plano, de todo dev chamado (o M38)
 PR_OPEN = "aberto"  # o PR do pedido, no GitHub (ADR-0083)
 # As coisas da copa e das pausas (os tipos do gênero office; ADR-0080, ADR-0082).
 COOLER, COFFEE, COPA_TABLE, COPA_CHAIR, RESTROOM = (
@@ -114,7 +115,12 @@ def ready(view: View, item: Mapping[str, Any], me: str) -> bool:
         return False
     mine = entity(view, me)
     functions = None if mine is None else attrs(mine).get("funcoes")
-    if a.get("funcao") is not None and functions and a["funcao"] not in str(functions).split():
+    function = a.get("funcao")
+    if (
+        function not in (None, DESIGN_FUNCTION)
+        and functions
+        and function not in str(functions).split()
+    ):
         return False
     if a.get("projeto") is not None:
         project = entity(view, str(a["projeto"]))
@@ -308,6 +314,23 @@ def plan_step(
     return [{"tool": "escrever", "args": {"path": path, "content": plan}}]
 
 
+def design_step(ticket: Mapping[str, Any], dev: str | None) -> list[dict[str, Any]]:
+    """No pedido de desenho (o M38), o script escreve um desenho curto, com as quatro partes, a
+    partir do título: sem modelo, ele não lê o código."""
+    a = attrs(ticket)
+    if a.get("funcao") != DESIGN_FUNCTION or not dev:
+        return []
+    folder = f"docs/projetos/{str(a['projeto']).removeprefix('projeto-')}"
+    title = str(a.get("titulo") or "").removeprefix("O desenho: ")
+    text = (
+        f"## O que eu faria\n{title}, na parte que me cabe, como o requisito pede.\n\n"
+        f"## Os arquivos\nOs que o requisito em {folder}/requisito.md cita.\n\n"
+        "## Os riscos\nNenhum que eu veja sem ler o código: sou o script de reserva.\n\n"
+        "## O que fica de fora\nO que a especificação deixa de fora.\n"
+    )
+    return [{"tool": "escrever", "args": {"path": f"{folder}/desenhos/{dev}.md", "content": text}}]
+
+
 def _project_of(ticket: Mapping[str, Any], view: View | None) -> Mapping[str, Any] | None:
     project = attrs(ticket).get("projeto")
     return None if view is None or not project else entity(view, str(project))
@@ -355,6 +378,7 @@ def workshop_session(
                 },
             },
             *plan_step(ticket, plan, _project_of(ticket, view)),
+            *design_step(ticket, attrs(ticket).get("dono") or attrs(ticket).get("para")),
             *([] if view is None else bench_calls(view)),
             {"tool": "ver_mudancas", "args": {}},
             {"tool": "pronto", "args": {}},

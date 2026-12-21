@@ -15,8 +15,9 @@ describe("contratos vistos pela UI", () => {
     // o pedido estacionado e solto, a pausa do gerente e o comando do `/pausar`; no M34
     // (ADR-0105), as instruções da mente; no M35 (ADR-0106), os quatro do projeto e o comando do
     // plano, os oito e os quatro da integração no ramo do projeto, o pedido dividido, a rodada de ajustes
-    // e a homologação que falha, com o comando dela.
-    expect(Object.keys(CONTRACT_TYPES)).toHaveLength(164);
+    // e a homologação que falha, com o comando dela; no M38 (ADR-0110), o desenho de um dev, com o
+    // comando do publicador.
+    expect(Object.keys(CONTRACT_TYPES)).toHaveLength(166);
     expect(CONTRACT_TYPES["campsverso.office.ticket.parked.v1"].visibility).toBe("world");
     expect(CONTRACT_TYPES["campsverso.office.session.closed.v1"].visibility).toBe("world");
     expect(CONTRACT_TYPES["campsverso.office.hand.answered.v1"].visibility).toBe("world");

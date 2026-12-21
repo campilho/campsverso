@@ -45,6 +45,8 @@ from typing import Any, cast
 
 from campsverso_codehost.hands import Hand, apply, written
 from campsverso_codehost.projects import (
+    DESIGN_FUNCTION,
+    DESIGN_MAX,
     PLAN_FUNCTION,
     Gates,
     Work,
@@ -99,6 +101,7 @@ REVIEW_TRIES = 3
 CONFLICT_TRIES = 3
 COMMENT_MAX = 1000  # o comentário da devolução, no quadro
 PLAN = "campsverso.cmd.office.project.plan.v1"
+DESIGN = "campsverso.cmd.office.project.design.v1"
 PROJECT_REPORT = "campsverso.cmd.office.project.report.v1"
 REVIEWED = "campsverso.office.ticket.pr_reviewed.v1"
 APPROVED = "campsverso.office.ticket.approved.v1"
@@ -579,6 +582,9 @@ class CodeHostService:
         number = int(data["number"])
         patch = cast(Mapping[str, Any], data["patch"])
         ticket = self.tickets.get(ticket_id, Ticket(number, f"pedido {number}", "", ""))
+        if ticket.project is not None and ticket.function == DESIGN_FUNCTION:
+            await self._design(cause, ticket_id, data, attempts)
+            return
         text = self._deliveries.get(str(patch["ref"])).decode("utf-8")
         by = str(data["by"]) if data.get("by") else None
         name = None if by is None else self._dev_names.get(by) or by.capitalize()
@@ -628,21 +634,7 @@ class CodeHostService:
                 return
             pull = await self._host.open_pull_request(branch, title, body, base=base)
         except CodeHostError as error:
-            tries = attempts + 1
-            if tries >= RETRY_LIMIT:
-                self.refused.append(ticket_id)
-                self._telemetry.error(
-                    "codehost.publish_gave_up", ticket_id=ticket_id, number=number, tries=tries
-                )
-                return
-            self.pending[ticket_id] = {"cause": dict(cause), "data": dict(data), "attempts": tries}
-            self._telemetry.warning(
-                "codehost.publish_failed",
-                ticket_id=ticket_id,
-                number=number,
-                tries=tries,
-                error=str(error),
-            )
+            self._wait(cause, ticket_id, data, attempts, error)
             return
         self._telemetry.info(
             "codehost.opened", ticket_id=ticket_id, number=number, pull_request=pull.number
@@ -651,6 +643,79 @@ class CodeHostService:
         await self._report(ticket_id, pull.number, "opened", opened, cause)
         self._queue_review(ticket_id, pull.number, pull.head, str(patch["ref"]), by)
         await self._plan(ticket_id, ticket, str(patch["ref"]), files, cause)
+
+    def _wait(
+        self,
+        cause: Envelope,
+        ticket_id: str,
+        data: Mapping[str, Any],
+        attempts: int,
+        error: CodeHostError,
+    ) -> None:
+        """A entrega que o GitHub não recebeu espera a próxima volta do vigia, até o limite."""
+        number, tries = int(data["number"]), attempts + 1
+        if tries >= RETRY_LIMIT:
+            self.refused.append(ticket_id)
+            self._telemetry.error(
+                "codehost.publish_gave_up", ticket_id=ticket_id, number=number, tries=tries
+            )
+            return
+        self.pending[ticket_id] = {"cause": dict(cause), "data": dict(data), "attempts": tries}
+        self._telemetry.warning(
+            "codehost.publish_failed",
+            ticket_id=ticket_id,
+            number=number,
+            tries=tries,
+            error=str(error),
+        )
+
+    async def _design(
+        self, cause: Envelope, ticket_id: str, data: Mapping[str, Any], attempts: int
+    ) -> None:
+        """O desenho entregue (o M38, ADR-0110): o publicador lê da entrega o arquivo do desenho do
+        dev, o põe no ramo do projeto num commit, sem PR, como o requisito, e manda o texto ao
+        kernel. O resto do patch fica de fora: o desenho não muda código. Sem o arquivo, grande
+        demais ou com uma palavra da lista proibida (o repositório é público), volta ao dev."""
+        number = int(data["number"])
+        patch = cast(Mapping[str, Any], data["patch"])
+        ticket = self.tickets[ticket_id]
+        project_id = str(ticket.project)
+        by = str(data.get("by") or "dev")
+        name = self._dev_names.get(by) or by.capitalize()
+        path = project_path(project_id, f"desenhos/{by}.md")
+        files = await self._files(
+            str(patch["base"]), self._deliveries.get(str(patch["ref"])).decode("utf-8")
+        )
+        text = (files.get(path) or "").strip()
+        problem: str | None = None
+        if not text:
+            problem = f"a entrega não traz o arquivo {path}"
+        elif len(text) > DESIGN_MAX:
+            problem = f"o desenho tem {len(text)} caracteres; o limite é {DESIGN_MAX}"
+        elif self._has_forbidden(text):
+            problem = "o desenho tem uma palavra da lista proibida"
+        if problem is not None:
+            self._telemetry.warning("codehost.design_refused", ticket_id=ticket_id, problem=problem)
+            await self._send_back(ticket_id, "desenho", f"O desenho não chegou: {problem}.", cause)
+            return
+        branch = project_branch(project_id)
+        try:
+            head = await self._host.branch_head(branch)
+            if head is None:
+                raise CodeHostError(f"o ramo {branch} ainda não existe")
+            commit = await self._host.publish_branch(
+                branch,
+                head,
+                {path: text + "\n"},
+                f"docs: o desenho de {name} no projeto {project_id.removeprefix('projeto-')}\n\n"
+                f"O pedido {number}, lido da entrega e publicado pelo publicador (ADR-0110).",
+                author=CommitAuthor(name, f"{by}@campsverso.invalid"),
+            )
+        except CodeHostError as error:
+            self._wait(cause, ticket_id, data, attempts, error)
+            return
+        await self._command(DESIGN, {"ticket_id": ticket_id, "text": text, "commit": commit}, cause)
+        self._telemetry.info("codehost.design", ticket_id=ticket_id, number=number, commit=commit)
 
     async def _plan(
         self,

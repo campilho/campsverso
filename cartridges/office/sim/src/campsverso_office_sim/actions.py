@@ -84,6 +84,9 @@ SESSION_CLEARED: dict[str, Any] = {
 }
 PR_OPEN = "aberto"
 PLAN_FUNCTION = "planejar"  # a função de quem escreve o plano de um projeto (o M35)
+# O desenho antes do plano (o M38, ADR-0110): todo dev chamado à abertura desenha a parte dele, e
+# a função não está em ficha nenhuma: o pedido de desenho já diz para quem é.
+DESIGN_FUNCTION = "desenhar"
 # As travas da integração de um pedido de projeto (o M35, ADR-0106), presas ao topo do ramo: um
 # commit novo ou uma devolução as desfaz.
 GATES_CLEARED: dict[str, Any] = {
@@ -163,7 +166,12 @@ def blocked(view: WorldView, entity: EntityView, avatar_id: str) -> str | None:
     number = entity.attributes["numero"]
     function = entity.attributes.get("funcao")
     mine = functions_of(view, avatar_id)
-    if function is not None and mine is not None and str(function) not in mine:
+    if (
+        function is not None
+        and function != DESIGN_FUNCTION
+        and mine is not None
+        and str(function) not in mine
+    ):
         return f"o pedido {number} é de quem tem a função {function}"
     project = entity.attributes.get("projeto")
     if project is not None:

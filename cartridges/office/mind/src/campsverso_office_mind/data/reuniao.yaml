@@ -43,7 +43,7 @@ meeting: |
 opening: |
   ### A reunião de abertura
 
-  O dono do escritório quer um projeto, e os devs leem o pedido antes de alguém planejar. O seu trabalho é achar o que falta saber e que mudaria o que vai ser feito.
+  O dono do escritório quer um projeto, e os devs leem o pedido antes de alguém planejar. O seu trabalho é achar o que falta saber e que mudaria o que vai ser feito. Depois do teto, cada um desenha a parte que conhece, lendo o código: aqui, só o que falta saber.
 
   - Diga em `cobre` os itens que o pedido já responde, com as palavras dele ou porque o padrão da casa serve.
   - Pergunte só o que muda o resultado: se duas respostas diferentes levam a projetos diferentes, e o padrão da casa não resolve, pergunte. Se tanto faz, não pergunte.

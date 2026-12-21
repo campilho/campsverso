@@ -38,10 +38,11 @@ def test_catalogo_tem_77_eventos_e_11_comandos(contracts: catalog.Contracts) -> 
     ramo do projeto, da homologação e do PR final, e o pedido dividido e a rodada
     de ajustes, e a homologação que falha, com o comando dela,
     e a pergunta ao FOS 9000 (o M36, ADR-0107), e os nove da abertura de um projeto e da reunião,
-    com o comando da resposta pelo telefone (o M37, ADR-0108)."""
+    com o comando da resposta pelo telefone (o M37, ADR-0108), e o desenho de um dev, com o
+    comando do publicador (o M38, ADR-0110)."""
     kinds = [f.kind for f in contracts.by_type.values()]
-    assert kinds.count("event") == 137
-    assert kinds.count("command") == 27
+    assert kinds.count("event") == 138
+    assert kinds.count("command") == 28
 
 
 def test_exemplo_invalido_em_valid_quebra_o_check(contracts_copy: Path) -> None:

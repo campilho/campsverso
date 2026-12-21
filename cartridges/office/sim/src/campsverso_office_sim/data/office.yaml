@@ -77,6 +77,12 @@ project:
   # só depois dela o pedido espera o gerente. Zero desliga.
   plan_profile_returns: 1
   repair_size: M # o tamanho do pedido de conserto
+  # O desenho (o M38, ADR-0110): depois do teto, cada dev chamado à abertura lê o repositório e
+  # escreve o que faria, antes do plano. O plano espera os desenhos até tantos minutos de
+  # expediente e segue com os que chegaram; zero desliga o desenho.
+  design_wait_minutes: 60
+  design_chars_max: 3000
+  design_size: P
   # A previsão dos limites (o M37, ADR-0108): uma tabela fixa, até haver histórico. Um pedido a cada
   # tantos critérios de aceite, mais o do plano; a folga dá o teto sugerido.
   forecast:
@@ -85,6 +91,8 @@ project:
     ticket_minutes: 15
     plan_usd: 1
     plan_minutes: 10
+    design_usd: 0.5 # um desenho por dev chamado à abertura (o M38), no perfil de planejar
+    design_minutes: 20 # os desenhos correm juntos
     margin: 1.6
 
 # A reunião (o M37, ADR-0108): o kernel chama, dá a vez e encerra. Todo número aqui é um teto, e

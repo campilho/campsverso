@@ -8,6 +8,7 @@ patch, e a tela e o `make aplicar` buscam o patch pela referência.
 """
 
 import json
+import re
 import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any, cast
@@ -17,6 +18,8 @@ from campsverso_ports import (
     BlobStore,
     HandsResult,
     HandsStep,
+    Patch,
+    PatchSummary,
     ToolResult,
     WorkshopError,
     WorkshopPort,
@@ -77,6 +80,41 @@ def project_branch(ticket: Mapping[str, Any]) -> str | None:
     `projeto/x`. None no pedido solto, que sai da versão que roda."""
     project = cast(Mapping[str, Any], ticket.get("attributes") or {}).get("projeto")
     return f"projeto/{str(project).removeprefix('projeto-')}" if project else None
+
+
+DESIGN_FUNCTION = "desenhar"  # o desenho antes do plano (o M38, ADR-0110)
+DESIGN_MAX = 3000  # os caracteres de um desenho
+
+
+def design_path(ticket: Mapping[str, Any], dev: str) -> str | None:
+    """O arquivo do desenho do dev, quando o pedido é um desenho (o M38): só ele sai na entrega."""
+    a = cast(Mapping[str, Any], ticket.get("attributes") or {})
+    project = a.get("projeto")
+    if not project or a.get("funcao") != DESIGN_FUNCTION:
+        return None
+    return f"docs/projetos/{str(project).removeprefix('projeto-')}/desenhos/{dev}.md"
+
+
+def only_file(patch: Patch, path: str) -> tuple[Patch, str] | None:
+    """O patch só com um arquivo, e o texto dele depois da mudança; None quando ele não mudou. O
+    desenho não muda código: o resto do que as mãos mexeram fica de fora."""
+    blocks = re.split(r"(?m)^(?=diff --git )", patch.text)
+    head = f"diff --git a/{path} b/{path}\n"
+    found = next((b for b in blocks if b.startswith(head)), None)
+    if found is None:
+        return None
+    lines = found.splitlines()
+    added = sum(1 for line in lines if line.startswith("+") and not line.startswith("+++"))
+    removed = sum(1 for line in lines if line.startswith("-") and not line.startswith("---"))
+    hunks = "\n".join(
+        lines[next((i for i, x in enumerate(lines) if x.startswith("@@")), len(lines)) :]
+    )
+    text = "\n".join(
+        line[1:]
+        for line in hunks.splitlines()
+        if line[:1] in ("+", " ") and not line.startswith("+++")
+    )
+    return Patch(found, PatchSummary(patch.summary.base, (path,), added, removed)), text
 
 
 def clearance_of(ticket: Mapping[str, Any]) -> list[str] | None:
@@ -281,11 +319,23 @@ class WorkshopSession:
         proposal: Mapping[str, Any],
         stamp: str,
         clearance: Sequence[str] | None = None,
+        only: str | None = None,
     ) -> dict[str, Any]:
         """O patch do espaço, revisado: a proposta de entrega com o resumo, ou a fala com o motivo
-        da recusa. `clearance` é a alçada do pedido de um projeto (`clearance_of`)."""
+        da recusa. `clearance` é a alçada do pedido de um projeto (`clearance_of`); `only`, o único
+        arquivo que sai, no desenho (o M38)."""
         patch = await space.patch()
-        reasons = self._review(patch.text, clearance)
+        reasons: list[str] = []
+        if only is not None:
+            kept = only_file(patch, only)
+            if kept is None:
+                reasons.append(f"o desenho não está em {only}")
+            else:
+                patch, text = kept
+                if len(text.strip()) > DESIGN_MAX:
+                    size = len(text.strip())
+                    reasons.append(f"o desenho tem {size} caracteres, e o limite é {DESIGN_MAX}")
+        reasons = reasons or list(self._review(patch.text, clearance))
         if reasons:
             text = "Não posso entregar este pedido: " + "; ".join(reasons[:3]) + "."
             return {
