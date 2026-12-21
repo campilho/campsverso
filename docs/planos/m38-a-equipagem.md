@@ -219,7 +219,7 @@ Os três primeiros vêm da comparação das mãos (`make maos`).
 6. A rota da DeepSeek nas duas portas e o preço por horário. *Feito em 21/dez, sem a chave: falta a conformidade, que chama a API.*
 7. O `cache_discount` no medidor. *Achado em 21/dez: o campo não vem na resposta, só na consulta `GET /generation` de cada chamada (a documentação da OpenRouter de hoje). A resposta já traz os tokens lidos e gravados no cache e o custo cobrado, que o medidor grava: o desconto sai da conta com a tabela, lida do arquivo, sem chamada a mais. A decidir com você.*
 8. O lote da Anthropic, a reflexão da noite e os resumos do FOS.
-9. A janela das versões: os modelos novos no catálogo e, se for preciso, os harnesses.
+9. A janela das versões: os modelos novos no catálogo e, se for preciso, os harnesses. *Os modelos no catálogo, com os preços de 21/dez (developers.openai.com/api/docs/pricing, aistudio.google.com/docs/pricing). Os harnesses ficam para a conformidade, que chama a API.*
 
 **Parte 4: o elenco** (sem custo; a arte é sua)
 10. O pedido de arte para o Claude Design. *Escrito em 21/dez: `docs/design/briefing-elenco-novo.md`.*

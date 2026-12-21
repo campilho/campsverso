@@ -46,6 +46,15 @@ models:  # dólares por milhão de tokens, tabela conferida em 28/out/2026 (ADR-
   # O Haiku 5.5 pela OpenRouter, no provedor da Anthropic (M22, ADR-0076, decisão 4): o mesmo modelo
   # pelos dois caminhos, para separar o cano da tradução. Lista de 14/nov/2026, o preço da Anthropic.
   anthropic/claude-haiku-5.5: {input_per_mtok: 0.10, output_per_mtok: 0.50, cache_read_per_mtok: 0.01, cache_write_per_mtok: 0.125, openrouter: anthropic}
+  # A equipagem (o M38, ADR-0110): o GPT-6.3 Astra planeja e é a mente do Rafael; o GPT-6.2 Sol e o
+  # Gemini Helium são os perfis de executar à espera da prova. As mãos do Codex e do Antigravity os
+  # chamam pelo nome sem o laboratório, e a porta põe `openai/` e `google/` para achar o preço. Preços
+  # de 21/dez/2026 em developers.openai.com/api/docs/pricing e aistudio.google.com/docs/pricing, até
+  # 272 mil tokens de entrada na OpenAI (acima, o dobro). O cache gravado é o de 30 minutos na
+  # OpenAI; o Helium só tem o cache implícito, e a tabela põe 1,25 × a entrada, por segurança.
+  openai/gpt-6.3-astra: {input_per_mtok: 8.00, output_per_mtok: 40.00, cache_read_per_mtok: 0.40, cache_write_per_mtok: 10.00, openrouter: openai}
+  openai/gpt-6.2-sol: {input_per_mtok: 2.00, output_per_mtok: 10.00, cache_read_per_mtok: 0.10, cache_write_per_mtok: 2.50, openrouter: openai}
+  google/gemini-helium: {input_per_mtok: 1.50, output_per_mtok: 7.50, cache_read_per_mtok: 0.075, cache_write_per_mtok: 1.875, openrouter: google-ai-studio}
   # A DeepSeek pela API dela, no formato da Anthropic (o M38, ADR-0110, decisão 9): `direct` diz o
   # provedor (o endereço e a chave, DEEPSEEK_API_KEY, estão em model_routes.py). O `deepseek-flash` é
   # a V4.1 Flash (a versão 1214). Os preços são os do pico; fora dele, metade (`off_peak`). O pico é

@@ -82,7 +82,7 @@ O Python não tinha nenhum aviso em 7/dez/2026.
 
 ## Os modelos e os serviços (classe D)
 
-As datas de aposentadoria ficam no campo `aposenta` do registro, lidas na página de cada laboratório. Em 7/dez/2026: o Opus 5.5, o Sonnet 5.5, o Haiku 5.5 e o Fable 5.2 não se aposentam antes de set a nov/2027; o GPT-6.2 Astra e o Gemini 4 Neon não têm data anunciada. Os preços ficam em `config/env/local.yaml` e se conferem na lista pública da OpenRouter antes de cada etapa paga.
+As datas de aposentadoria ficam no campo `aposenta` do registro, lidas na página de cada laboratório. Em 7/dez/2026: o Opus 5.5, o Sonnet 5.5, o Haiku 5.5 e o Fable 5.2 não se aposentam antes de set a nov/2027; o GPT-6.2 Astra e o Gemini 4 Neon não têm data anunciada. Em 21/dez/2026, a equipagem (o M38, ADR-0110) pôs no catálogo o GPT-6.3 Astra, o GPT-6.2 Sol, o Gemini Helium e o DeepSeek V4.1 Flash (`deepseek-flash`, pela API da DeepSeek, com o preço pela metade fora do pico); nenhum tem data de aposentadoria anunciada. Os preços ficam em `config/env/local.yaml` e se conferem na lista pública da OpenRouter antes de cada etapa paga.
 
 ## A revisão antes de cada versão
 

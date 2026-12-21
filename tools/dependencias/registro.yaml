@@ -124,10 +124,19 @@ componentes:
      aposenta: "sem data: fora da página de aposentadorias da OpenAI (developers.openai.com/api/docs/deprecations, 7/dez/2026)"}
   - {nome: google/gemini-4-neon, ecossistema: modelo, classe: D, papel: "a mente e as mãos da Lívia e um dos revisores", fixado_em: [config/env/local.yaml, config/worlds],
      aposenta: "sem data de desligamento anunciada (aistudio.google.com/docs/deprecations, 7/dez/2026)"}
+  - {nome: openai/gpt-6.3-astra, ecossistema: modelo, classe: D, papel: "o plano dos projetos e a mente do Rafael (o M38, ADR-0110)", fixado_em: [config/env/local.yaml],
+     aposenta: "sem data: fora da página de preços e das aposentadorias da OpenAI (developers.openai.com/api/docs/pricing, 21/dez/2026)"}
+  - {nome: openai/gpt-6.2-sol, ecossistema: modelo, classe: D, papel: "o perfil de executar do Rafael, à espera da prova (o M38)", fixado_em: [config/env/local.yaml],
+     aposenta: "sem data (a mesma página, 21/dez/2026)"}
+  - {nome: google/gemini-helium, ecossistema: modelo, classe: D, papel: "o perfil de executar da Lívia, à espera da prova (o M38)", fixado_em: [config/env/local.yaml],
+     aposenta: "sem data (aistudio.google.com/docs/pricing, 21/dez/2026)"}
+  - {nome: deepseek-flash, ecossistema: modelo, classe: D, papel: "a mente e as mãos da Mei (o M38, ADR-0110); a V4.1 Flash, versão 1214", fixado_em: [config/env/local.yaml],
+     aposenta: "sem data; os nomes velhos (deepseek-v4-flash) ainda respondem pelo novo (api-docs.deepseek.com/quick_start/pricing, 21/dez/2026)"}
   - {nome: api-anthropic, ecossistema: servico, classe: D, papel: "as mentes e as mãos do Claude Code", fixado_em: []}
   - {nome: openrouter, ecossistema: servico, classe: D, papel: "as mentes do Kenji e da Lívia e o revisor", fixado_em: []}
   - {nome: api-openai, ecossistema: servico, classe: D, papel: "as mãos do Codex", fixado_em: []}
   - {nome: api-gemini, ecossistema: servico, classe: D, papel: "as mãos do Antigravity", fixado_em: []}
+  - {nome: api-deepseek, ecossistema: servico, classe: D, papel: "a mente e as mãos da Mei, no formato da Anthropic (o M38)", fixado_em: []}
   - {nome: github, ecossistema: servico, classe: D, papel: "o repositório, o CI, o App do publicador e os avisos", fixado_em: []}
   - {nome: telegram-bot-api, ecossistema: servico, classe: D, papel: "a linha do telefone (ADR-0098)", fixado_em: []}
 
