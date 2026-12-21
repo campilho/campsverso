@@ -88,10 +88,12 @@ test("um projeto nasce do pedido, passa pela reunião e pelos limites, e o plano
   await expect(dialog).toContainText("espera quem planeja", { timeout: 120_000 });
   await dialog.getByRole("button", { name: "Fechar" }).click();
 
-  // O mural: a chave, as três abas e a tarefa do plano.
+  // O mural: a chave, as três abas, o desenho de cada um dos três e o plano, que espera por eles (o M38).
   await expect(board.getByRole("tab", { name: "Projeto", exact: true })).toHaveAttribute("aria-selected", "true");
-  await expect(board.getByRole("tab", { name: "Plano, 1" })).toBeVisible();
-  await expect(board.locator(".mural-task")).toHaveCount(1);
+  await expect(board.getByRole("tab", { name: "Plano, 4" })).toBeVisible();
+  await expect(board.locator(".mural-task")).toHaveCount(4);
+  await expect(board.getByRole("heading", { name: /^O desenho/ })).toBeVisible();
+  await expect(board.getByRole("button", { name: /^Tarefa 4: O plano: .*espera a #1, #2, #3/ })).toBeVisible();
   await board.getByRole("tab", { name: "Pessoas, 3" }).click();
   await expect(board.locator(".mural-person")).toHaveCount(3);
   await board.getByRole("tab", { name: /^Pedidos soltos/ }).click();

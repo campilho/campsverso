@@ -139,6 +139,16 @@ describe("as tarefas do projeto", () => {
     expect(markOf(view.tickets[4] ?? (view.tickets[0] as never), view.tickets, { state: "pausado" })).toBe("pausada");
   });
 
+  it("os desenhos, antes do plano, ficam numa fase só deles (o M38)", () => {
+    const view = project({
+      [ID]: opened({ estado: "planejando", teto: 12 }),
+      "pedido-001": ticket(1, { funcao: "desenhar", para: "tiago" }),
+      "pedido-002": ticket(2, { estado: "entregue", funcao: "desenhar", para: "livia" }),
+      "pedido-003": ticket(3, { funcao: "planejar", depende: "1 2" }),
+    });
+    expect(phasesOf(view.tickets).map((p) => [p.name, p.tickets.length])).toEqual([["O desenho", 2], ["O plano", 1]]);
+  });
+
   it("a entregue passa pelas travas, e a aceita já entrou no ramo e na homologação", () => {
     const view = project({
       ...RUNNING,

@@ -64,15 +64,18 @@ export interface Phase {
 }
 
 const PLAN_PHASE = "O plano";
+const DESIGN = "desenhar";
+const DESIGN_PHASE = "O desenho";
 const OTHER_PHASE = "As tarefas";
 
-/** As fases, na ordem em que aparecem no plano; a tarefa sem fase (um conserto, um plano antigo) vai
- * para "As tarefas". O arquivado sai da lista e da conta. */
+/** As fases, na ordem em que aparecem no plano; o desenho de cada dev, antes do plano (o M38), fica
+ * em "O desenho", e a tarefa sem fase (um conserto, um plano antigo) vai para "As tarefas". O
+ * arquivado sai da lista e da conta. */
 export function phasesOf(tickets: readonly TicketView[]): Phase[] {
   const names: string[] = [];
   const groups = new Map<string, TicketView[]>();
   for (const ticket of liveTasks(tickets)) {
-    const name = ticket.phase ?? (ticket.function === PLAN ? PLAN_PHASE : OTHER_PHASE);
+    const name = ticket.phase ?? (ticket.function === PLAN ? PLAN_PHASE : ticket.function === DESIGN ? DESIGN_PHASE : OTHER_PHASE);
     const group = groups.get(name);
     if (group === undefined) {
       names.push(name);
