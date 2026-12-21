@@ -154,14 +154,20 @@ function strong(text: string): HTMLElement {
 }
 
 /** Uma escolha da prancheta (ADR-0089): a primeira opção, vazia, é o padrão do dev. */
-function picker(kind: string, chosen: string, labelId: string, onPick: (value: string) => void): HTMLSelectElement | undefined {
+function picker(
+  kind: string,
+  chosen: string,
+  labelId: string,
+  onPick: (value: string) => void,
+  empty = "o padrão do dev",
+): HTMLSelectElement | undefined {
   const options = choicesOf(kind);
   if (options.length === 0) {
     return undefined; // um mundo sem a escolha
   }
   const select = el("select", { className: "retro-hand retro-pick" });
   select.setAttribute("aria-labelledby", labelId);
-  fill(select, [["", "o padrão do dev"], ...options], chosen);
+  fill(select, [["", empty], ...options], chosen);
   select.addEventListener("change", () => { onPick(select.value); });
   return select;
 }
@@ -209,6 +215,11 @@ export function handsLine(harness: string | undefined, model: string | undefined
   return `${who} · ${which}`;
 }
 
+/** O perfil escolhido, pelo nome da tela (o M38, ADR-0110); sem ele, nada: vale o da função. */
+export function profileLine(profile: string | undefined): string | undefined {
+  return profile === undefined ? undefined : `o perfil de ${choiceName("profiles", profile)}`;
+}
+
 export class Clipboard {
   readonly element: HTMLDialogElement;
   private readonly actions: ClipboardActions;
@@ -224,7 +235,7 @@ export class Clipboard {
   private readonly comment = el("textarea", { className: "retro-hand retro-lined retro-missing" });
   private readonly commentCounter = el("span", { className: "retro-counter retro-remaining" });
   /** O sistema da volta escolhido na ficha aberta (ADR-0093, decisão 12). */
-  private swap = { harness: "", model: "" };
+  private swap = { harness: "", model: "", profile: "" };
   private readonly faces: FaceCache | undefined;
 
   constructor(parent: HTMLElement, actions: ClipboardActions, faces?: FaceCache) {
@@ -295,7 +306,7 @@ export class Clipboard {
     }
     this.begin({ kind: "read", ticketId });
     this.comment.value = "";
-    this.swap = { harness: "", model: "" };
+    this.swap = { harness: "", model: "", profile: "" };
     this.countComment();
     this.update(ctx);
     this.element.showModal();
@@ -450,6 +461,7 @@ export class Clipboard {
     put.type = "button";
     let harness = this.draft.harness;
     let model = this.draft.model;
+    let profile = this.draft.profile;
     let assignee = this.draft.assignee;
     let everyone = this.draft.everyone;
     const routeLine = el("p", { className: "retro-paper-route" });
@@ -471,9 +483,11 @@ export class Clipboard {
     if (models !== undefined) {
       model = syncModels(models, harness, model);
     }
+    // O perfil das mãos (o M38, ADR-0110): o de executar ou o de planejar; vazio, o da função.
+    const profiles = picker("profiles", profile, "retro-profile-label", (value) => { profile = value; sync(); }, "o da função");
     const paper = (): HTMLElement | null => this.element.querySelector(".retro-paper");
     const sync = (): void => {
-      this.draft = { title: title.value, description: description.value, acceptance: acceptance.value, size: "M", harness, model, assignee, everyone };
+      this.draft = { title: title.value, description: description.value, acceptance: acceptance.value, size: "M", harness, model, profile, assignee, everyone };
       saveDraft(this.draft);
       const node = paper();
       if (node !== null) {
@@ -517,6 +531,7 @@ export class Clipboard {
         size: "M",
         ...(harness === "" ? {} : { harness }),
         ...(model === "" ? {} : { model }),
+        ...(profile === "" ? {} : { profile }),
         ...(everyone ? { everyone: true } : assignee === "" ? {} : { assignee }),
       });
       this.sent = JSON.stringify(this.draft);
@@ -547,6 +562,9 @@ export class Clipboard {
                 el("div", {}, label("Modelo", "retro-model-label"), models),
               ),
             ]),
+        ...(profiles === undefined
+          ? []
+          : [el("div", { className: "retro-field retro-hands" }, el("div", {}, label("Perfil", "retro-profile-label"), profiles))]),
         el("div", { className: "retro-signature" }, el("span", { className: "retro-hand" }, manager), el("span", {}, "Assinatura")),
       ],
       [this.closeButton(), el("span", { className: "retro-clip-spacer" }), missing, put],
@@ -607,6 +625,10 @@ export class Clipboard {
     const chosen = handsLine(ticket.harness, ticket.model);
     if (chosen !== undefined) {
       paper.push(el("div", { className: "retro-field" }, label("Quem programa"), text(chosen, "retro-rule")));
+    }
+    const shape = profileLine(ticket.profile);
+    if (shape !== undefined) {
+      paper.push(el("div", { className: "retro-field" }, label("Perfil"), text(shape, "retro-rule")));
     }
     // O pedido de um projeto (o M35, ADR-0106): a função de quem pega e os pedidos que ele espera.
     if (ticket.function !== undefined) {
@@ -766,14 +788,26 @@ export class Clipboard {
       }
     });
     model.addEventListener("change", () => { this.swap.model = model.value; });
+    // O perfil da volta (o M38, ADR-0110): o de planejar sobe o dev para o modelo mais forte dele.
+    const profile = picker("profiles", this.swap.profile, "retro-swap-profile-label", (value) => { this.swap.profile = value; }, "o da função");
     const node = el(
       "div",
-      { className: "retro-field retro-hands" },
-      el("div", {}, label("Quem programa a volta", "retro-swap-label"), harness),
-      el("div", {}, label("Modelo", "retro-swap-model-label"), model),
+      { className: "retro-field" },
+      el(
+        "div",
+        { className: "retro-hands" },
+        el("div", {}, label("Quem programa a volta", "retro-swap-label"), harness),
+        el("div", {}, label("Modelo", "retro-swap-model-label"), model),
+      ),
+      ...(profile === undefined ? [] : [el("div", {}, label("Perfil da volta", "retro-swap-profile-label"), profile)]),
     );
-    const system = (): System | undefined =>
-      this.swap.harness === "" ? undefined : { harness: this.swap.harness, ...(this.swap.model === "" ? {} : { model: this.swap.model }) };
+    const system = (): System | undefined => {
+      const picked = {
+        ...(this.swap.harness === "" ? {} : { harness: this.swap.harness, ...(this.swap.model === "" ? {} : { model: this.swap.model }) }),
+        ...(this.swap.profile === "" ? {} : { profile: this.swap.profile }),
+      };
+      return Object.keys(picked).length === 0 ? undefined : picked;
+    };
     return { node, system };
   }
 

@@ -397,3 +397,43 @@ def test_os_tetos_da_sessao_vem_da_ficha_e_o_mundo_troca() -> None:
     assert with_ficha({}, ficha) == {"hands_turns": 50, "hands_usd": 2.5, "hands_minutes": 30}
     assert with_ficha({"hands_turns": 25}, ficha)["hands_turns"] == 25
     assert with_ficha({}, None) == {}
+
+
+def test_os_perfis_das_maos_vem_da_ficha_e_o_mundo_troca(tmp_path: Path) -> None:
+    """O M38 (ADR-0110): o esforço de executar e o perfil de planejar vêm da ficha; o mundo troca
+    por cima, e o mundo que troca o sistema não herda os perfis do sistema da ficha."""
+    ficha = DataFichaV1.model_validate(
+        {
+            "type": "campsverso.data.ficha.v1",
+            "id": "rafael",
+            "name": "Rafael",
+            "role": "dev",
+            "mind": {"model": "openai/gpt-6.3-astra", "effort": "medium"},
+            "hands": {
+                "system": "codex",
+                "model": "gpt-6.2-sol",
+                "effort": "xhigh",
+                "plan": {"model": "gpt-6.3-astra", "effort": "high"},
+            },
+        }
+    )
+    merged = with_ficha({"mind": "rafael_escritorio"}, ficha)
+    assert (merged["hands_effort"], merged["plan"]) == (
+        "xhigh",
+        {"model": "gpt-6.3-astra", "effort": "high"},
+    )
+    assert with_ficha({"plan": {"effort": "max"}}, ficha)["plan"] == {"effort": "max"}
+    assert "plan" not in with_ficha({"hands": "api"}, ficha)
+    base = "worldid: lab-01\ncartridge: lab\nseed: 1\nstart: 2026-11-16T00:00:00-03:00\n"
+    lab = tmp_path / "lab.yaml"
+    lab.write_text(
+        base
+        + "minds: {rafael: {mind: r, model: m, hands_effort: xhigh,"
+        + " plan: {model: p, effort: high}}}\n",
+        encoding="utf-8",
+    )
+    mind = load_world(lab).minds["rafael"]
+    assert (mind.hands_effort, mind.plan_model, mind.plan_effort) == ("xhigh", "p", "high")
+    lab.write_text(base + "minds: {rafael: {mind: r, model: m, plan: {effort: muito}}}\n")
+    with pytest.raises(ValueError, match=r"plan\.effort"):
+        load_world(lab)

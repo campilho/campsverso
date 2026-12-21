@@ -39,6 +39,7 @@ from campsverso_office_sim.actions import (
     DELIVERED,
     HOMOLOGATED,
     PLAN_FUNCTION,
+    PLAN_PROFILE,
     PLANNING,
     PR_OPEN,
     PROJECT_WORKING,
@@ -51,7 +52,7 @@ from campsverso_office_sim.actions import (
     tickets,
 )
 from campsverso_office_sim.config import section
-from campsverso_office_sim.projects import count, project, send_back
+from campsverso_office_sim.projects import count, project, returns_allowed, send_back
 
 REVIEW = "campsverso.cmd.office.pull_request.review.v1"
 SEND_BACK = "campsverso.cmd.office.delivery.send_back.v1"
@@ -195,7 +196,13 @@ class Homologate:
 
 
 def _repair(
-    view: WorldView, found: EntityView, last: EntityView | None, report: str, ops: WorldOps
+    view: WorldView,
+    found: EntityView,
+    last: EntityView | None,
+    report: str,
+    ops: WorldOps,
+    *,
+    planned: bool = False,
 ) -> int:
     """O pedido de conserto, para quem tem a função do que entrou por último."""
     board = found.container_id
@@ -213,6 +220,7 @@ def _repair(
             "passam."
         ),
         "size": str(section(view, "project")["repair_size"]),
+        "profile": PLAN_PROFILE if planned else None,
     }
     return spawn_ticket(
         ops,
@@ -260,8 +268,10 @@ class FailHomologation:
         }
         if last is not None:
             event["last_ticket"] = number
-        if failures <= int(section(ctx.view, "project")["auto_returns_max"]):
-            repair = _repair(ctx.view, found, last, report, ops)
+        most, extra = returns_allowed(ctx.view)
+        if failures <= most + extra:
+            # Passada a conta, o conserto vai no perfil de planejar (o M38, ADR-0110).
+            repair = _repair(ctx.view, found, last, report, ops, planned=failures > most)
             event["repair_ticket"] = repair
             visible["pedidos"] = f"{found.attributes.get('pedidos') or ''} {repair}".strip()
         ops.set_attributes(found.entity_id, visible=visible)

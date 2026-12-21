@@ -1362,9 +1362,24 @@ class DataFichaMindV1(BaseModel):
     """
 
 
+class DataFichaHandsPlanV1(BaseModel):
+    """
+    O perfil de planejar (o M38, ADR-0110): o modelo e o esforço das mãos no desenho, no plano de um projeto e no pedido que voltou sozinho além da conta. O sistema é o mesmo. Sem um dos campos, o do perfil de executar.
+    """
+
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    model: Annotated[str | None, Field(max_length=100, min_length=1)] = None
+    effort: Annotated[str | None, Field(pattern="^[a-z]{1,16}$")] = None
+    """
+    O esforço do modelo (`low`, `medium`, `high`, `xhigh` ou `max`).
+    """
+
+
 class DataFichaHandsV1(BaseModel):
     """
-    As mãos padrão: o sistema que programa os pedidos e o modelo dele (ADR-0093, decisão 18). Sem o modelo, o da mente.
+    As mãos padrão: o sistema que programa os pedidos e o perfil de executar, com o modelo e o esforço (ADR-0093, decisão 18; o M38, ADR-0110). Sem o modelo, o da mente; sem o esforço, o da mente. O perfil de planejar (`plan`) vale no desenho, no plano e no conserto que sobe.
     """
 
     model_config = ConfigDict(
@@ -1375,6 +1390,14 @@ class DataFichaHandsV1(BaseModel):
     O harness (`api`, `claude_code`, `codex` ou `antigravity`).
     """
     model: Annotated[str | None, Field(max_length=100, min_length=1)] = None
+    effort: Annotated[str | None, Field(pattern="^[a-z]{1,16}$")] = None
+    """
+    O esforço das mãos no perfil de executar (`low`, `medium`, `high`, `xhigh` ou `max`). Sem ele, o da mente.
+    """
+    plan: Annotated[DataFichaHandsPlanV1 | None, Field(title="DataFichaHandsPlanV1")] = None
+    """
+    O perfil de planejar (o M38, ADR-0110): o modelo e o esforço das mãos no desenho, no plano de um projeto e no pedido que voltou sozinho além da conta. O sistema é o mesmo. Sem um dos campos, o do perfil de executar.
+    """
 
 
 class DataFichaHourV1(RootModel[str]):
@@ -1597,7 +1620,7 @@ class DataFichaV1(BaseModel):
     """
     hands: Annotated[DataFichaHandsV1 | None, Field(title="DataFichaHandsV1")] = None
     """
-    As mãos padrão: o sistema que programa os pedidos e o modelo dele (ADR-0093, decisão 18). Sem o modelo, o da mente.
+    As mãos padrão: o sistema que programa os pedidos e o perfil de executar, com o modelo e o esforço (ADR-0093, decisão 18; o M38, ADR-0110). Sem o modelo, o da mente; sem o esforço, o da mente. O perfil de planejar (`plan`) vale no desenho, no plano e no conserto que sobe.
     """
     on_call: Annotated[DataFichaOnCallV1 | None, Field(title="DataFichaOnCallV1")] = None
     """
@@ -4283,6 +4306,14 @@ class OfficeSessionClosedV1(BaseModel):
     As mãos da sessão: `api` (o nosso harness), `claude_code`, `codex` ou `antigravity`.
     """
     model: Annotated[str | None, Field(max_length=128, pattern="^[a-z0-9][a-z0-9._:/-]*$")] = None
+    effort: Annotated[str | None, Field(pattern="^[a-z]{1,16}$")] = None
+    """
+    O esforço das mãos na sessão (o M38, ADR-0110). Sem o campo, o padrão do harness.
+    """
+    profile: Literal["executar", "planejar"] | None = None
+    """
+    O perfil da sessão (o M38, ADR-0110): `executar`, o de cada pedido, ou `planejar`, o do desenho, do plano e do pedido que voltou sozinho além da conta.
+    """
     ending: Literal["pronto", "mao", "pausa", "interrupcao", "falha"]
     """
     Como a sessão terminou: `pronto` (a entrega), `mao` (a pergunta ao gerente), `pausa` (a nota de passagem, pela ferramenta `pausar` ou por um teto da sessão), `interrupcao` (o provedor, a rede, a cota, o Mac que dormiu, a troca de versão: o que vem de fora) e `falha` (o resto).
@@ -4358,6 +4389,14 @@ class OfficeSessionOpenedV1(BaseModel):
     As mãos da sessão: `api` (o nosso harness), `claude_code`, `codex` ou `antigravity`.
     """
     model: Annotated[str | None, Field(max_length=128, pattern="^[a-z0-9][a-z0-9._:/-]*$")] = None
+    effort: Annotated[str | None, Field(pattern="^[a-z]{1,16}$")] = None
+    """
+    O esforço das mãos na sessão (o M38, ADR-0110). Sem o campo, o padrão do harness.
+    """
+    profile: Literal["executar", "planejar"] | None = None
+    """
+    O perfil da sessão (o M38, ADR-0110): `executar`, o de cada pedido, ou `planejar`, o do desenho, do plano e do pedido que voltou sozinho além da conta.
+    """
 
 
 class OfficeSessionPauseRequestedV1(BaseModel):
@@ -4604,6 +4643,10 @@ class OfficeTicketCreatedV1(BaseModel):
     model: Annotated[str | None, Field(max_length=128, pattern="^[a-z0-9][a-z0-9._:/-]*$")] = None
     """
     O modelo da sessão do pedido, escolhido na prancheta com o harness, como um par que o kernel confere (ADR-0089; ADR-0093, decisão 18). Sem o campo, o padrão do dev.
+    """
+    profile: Literal["executar", "planejar"] | None = None
+    """
+    O perfil das mãos no pedido, escolhido na prancheta ou dado pelo kernel na volta que passa da conta (o M38, ADR-0110): `executar` ou `planejar`. Sem o campo, o da função: `planejar` no plano e no desenho, `executar` no resto.
     """
     assignee: Annotated[
         str | None,
@@ -5041,6 +5084,10 @@ class OfficeTicketReturnedV2(BaseModel):
     model: Annotated[str | None, Field(max_length=128, pattern="^[a-z0-9][a-z0-9._:/-]*$")] = None
     """
     O modelo da volta, com o harness, como um par que o kernel confere. Sem o campo, o padrão do harness escolhido, ou o mesmo de antes.
+    """
+    profile: Literal["executar", "planejar"] | None = None
+    """
+    O perfil das mãos no pedido, escolhido na prancheta ou dado pelo kernel na volta que passa da conta (o M38, ADR-0110): `executar` ou `planejar`. Sem o campo, o da função: `planejar` no plano e no desenho, `executar` no resto.
     """
     assignee: Annotated[
         str | None,

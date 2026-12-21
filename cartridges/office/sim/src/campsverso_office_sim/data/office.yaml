@@ -73,6 +73,9 @@ project:
   # A homologação que falha segue a mesma conta: abre um pedido de conserto, e depois dela o projeto
   # espera o proprietário.
   auto_returns_max: 2
+  # Passada a conta, mais uma volta no perfil de planejar, o mais forte do dev (o M38, ADR-0110):
+  # só depois dela o pedido espera o gerente. Zero desliga.
+  plan_profile_returns: 1
   repair_size: M # o tamanho do pedido de conserto
   # A previsão dos limites (o M37, ADR-0108): uma tabela fixa, até haver histórico. Um pedido a cada
   # tantos critérios de aceite, mais o do plano; a folga dá o teto sugerido.

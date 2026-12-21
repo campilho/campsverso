@@ -148,3 +148,43 @@ def test_sem_o_arquivo_a_medida_diz_e_sai_com_1(tmp_path: Path) -> None:
     assert main([str(tmp_path / "nao-ha")]) == 1
     assert main([str(tmp_path), "--de", "ontem"]) == 2
     assert main([str(tmp_path)]) == 0
+
+
+def test_as_sessoes_por_perfil_e_os_pedidos_que_subiram() -> None:
+    """O M38 (ADR-0110): as sessões por perfil, mãos, modelo e esforço, com o custo das mãos; e os
+    pedidos que voltaram sozinhos no perfil de planejar."""
+    plan = {"harness": "codex", "model": "gpt-6.3-astra", "effort": "high", "profile": "planejar"}
+    run = {"harness": "codex", "model": "gpt-6.2-sol", "effort": "xhigh", "profile": "executar"}
+    events = [
+        _fact(OFFICE + "session.closed.v1", "09:40", **T, session=1, ending="pronto", **run),
+        _fact(OFFICE + "session.closed.v1", "10:40", **T, session=2, ending="falha", **run),
+        _fact(
+            OFFICE + "ticket.returned.v2",
+            "11:00",
+            **T,
+            by="gerente",
+            comment="Achado grave.",
+            via="revisor",
+            profile="planejar",
+        ),
+        _fact(
+            OFFICE + "session.closed.v1",
+            "12:00",
+            **T,
+            session=3,
+            ending="pronto",
+            cost_usd=1.5,
+            **plan,
+        ),
+    ]
+    measure = collect(events)
+    assert measure.raised == {"pedido-007"}
+    run_key = ("executar", "codex", "gpt-6.2-sol", "xhigh")
+    plan_key = ("planejar", "codex", "gpt-6.3-astra", "high")
+    assert (measure.profiles[run_key].sessions, measure.profiles[run_key].done) == (2, 1)
+    assert measure.profiles[plan_key].cost == 1.5
+    text = render("office-teste", Path("x"), measure)
+    assert "| planejar | codex | gpt-6.3-astra | high | 1 | 1 |" in text
+    assert "no perfil de planejar: 1." in text
+    # Sem nenhuma sessão com perfil (antes do M38), a seção não aparece.
+    assert "Os perfis" not in render("office-teste", Path("x"), collect(EVENTS))

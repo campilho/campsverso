@@ -139,11 +139,25 @@ class Meeting:
 
 
 @dataclass
+class Profile:
+    """As sessões de um perfil das mãos (o M38, ADR-0110): as mãos, o modelo e o esforço."""
+
+    sessions: int = 0
+    done: int = 0
+    cost: float = 0.0
+
+
+@dataclass
 class Measure:
     tickets: dict[str, Ticket] = field(default_factory=dict[str, Ticket])
     days: dict[str, Day] = field(default_factory=dict[str, Day])
     meetings: dict[str, Meeting] = field(default_factory=dict[str, Meeting])
     projects: dict[str, Project] = field(default_factory=dict[str, Project])
+    # Por (perfil, mãos, modelo, esforço); a sessão sem perfil é a de antes do M38.
+    profiles: dict[tuple[str, str, str, str], Profile] = field(
+        default_factory=dict[tuple[str, str, str, str], Profile]
+    )
+    raised: set[str] = field(default_factory=set[str])  # os pedidos que subiram de perfil
 
 
 def _at(envelope: Mapping[str, Any]) -> datetime | None:
@@ -187,6 +201,7 @@ def collect(
                 _ticket(measure, str(ticket_id), None).cost += cost
             continue
         _meeting(measure, asked, kind, data)
+        _profile(measure, kind, data)
         ticket_id = data.get("ticket_id")
         if not isinstance(ticket_id, str) or kind in (MEETING_CALLED, MEETING_CLOSED):
             continue
@@ -383,6 +398,7 @@ def render(world: str, folder: Path, measure: Measure) -> str:
         lines.append("")
     lines += render_projects(measure.projects)
     lines += _meetings(measure)
+    lines += _profiles(measure)
     lines += ["## Por dia", ""]
     days = {d: v for d, v in sorted(measure.days.items()) if not v.empty()}
     if not days:
@@ -404,6 +420,43 @@ def render(world: str, folder: Path, measure: Measure) -> str:
     total = sum(d.cost for d in days.values())
     lines += ["", f"O custo do período: {_usd(total)}.", ""]
     return "\n".join(lines)
+
+
+def _profile(measure: Measure, kind: str, data: Mapping[str, Any]) -> None:
+    """As sessões por perfil e os pedidos que voltaram sozinhos no perfil de planejar."""
+    if kind in RETURNED and data.get("profile") == "planejar" and data.get("via"):
+        measure.raised.add(str(data.get("ticket_id")))
+    if kind != CLOSED:
+        return
+    key = tuple(str(data.get(k) or "—") for k in ("profile", "harness", "model", "effort"))
+    found = measure.profiles.setdefault(cast(tuple[str, str, str, str], key), Profile())
+    found.sessions += 1
+    found.done += data.get("ending") == "pronto"
+    found.cost += float(data.get("cost_usd") or 0)
+
+
+def _profiles(measure: Measure) -> list[str]:
+    """As sessões por perfil das mãos (o M38); nada antes de alguma sessão dizer o perfil."""
+    if not any(key[0] != "—" for key in measure.profiles):
+        return []
+    lines = [
+        "## Os perfis das mãos",
+        "",
+        "| Perfil | Mãos | Modelo | Esforço | Sessões | Prontas | Custo das mãos |",
+        "|---|---|---|---|---:|---:|---:|",
+    ]
+    for (profile, harness, model, effort), p in sorted(measure.profiles.items()):
+        lines.append(
+            f"| {profile} | {harness} | {model} | {effort} | {p.sessions} | {p.done}"
+            f" | {_usd(p.cost)} |"
+        )
+    raised = len(measure.raised)
+    lines += [
+        "",
+        f"Pedidos que voltaram sozinhos no perfil de planejar: {raised}.",
+        "",
+    ]
+    return lines
 
 
 def _meetings(measure: Measure) -> list[str]:

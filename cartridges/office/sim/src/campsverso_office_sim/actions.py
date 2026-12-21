@@ -352,6 +352,14 @@ def choice(params: Mapping[str, Any], key: str, allowed: object) -> str | Reject
     return str(raw)
 
 
+# Os perfis das mãos (o M38, ADR-0110): o de executar, de cada pedido, e o de planejar, do desenho,
+# do plano e da volta que passa da conta. A ficha diz o modelo e o esforço de cada um; o pedido diz
+# só qual vale, e sem ele vale o da função.
+EXECUTE_PROFILE = "executar"
+PLAN_PROFILE = "planejar"
+PROFILES = (EXECUTE_PROFILE, PLAN_PROFILE)
+
+
 def system(
     params: Mapping[str, Any], systems: Mapping[str, Any]
 ) -> tuple[str | None, str | None] | Rejection:
@@ -399,6 +407,10 @@ class WriteTicket(OfficeAction):
         if isinstance(picked, Rejection):
             return picked
         found["harness"], found["model"] = picked
+        profile = choice(ctx.params, "profile", PROFILES)
+        if isinstance(profile, Rejection):
+            return profile
+        found["profile"] = profile
         wanted = catalogue(ctx.params, limits)
         if isinstance(wanted, Rejection):
             return wanted
@@ -501,6 +513,7 @@ def spawn_ticket(
     chosen: dict[str, Any] = {
         "maos": fields.get("harness"),
         "modelo": fields.get("model"),
+        "perfil": fields.get("profile"),
         "para": assignee,
         "grupo": group,
         "projeto": project,
@@ -534,6 +547,7 @@ def spawn_ticket(
     optional: dict[str, Any] = {
         "harness": fields.get("harness"),
         "model": fields.get("model"),
+        "profile": fields.get("profile"),
         "assignee": assignee,
         "group": group,
         "project": project,
@@ -911,7 +925,10 @@ class ReturnTicket(OfficeAction):
             if state != PLANNING:
                 return Rejection("wrong_state", "o plano deste projeto já foi aprovado")
         picked = self._system(ctx)
-        return picked if isinstance(picked, Rejection) else None
+        if isinstance(picked, Rejection):
+            return picked
+        profile = choice(ctx.params, "profile", PROFILES)
+        return profile if isinstance(profile, Rejection) else None
 
     def apply(self, ctx: ActionContext, ops: WorldOps) -> None:
         found, comment, picked = _delivered(ctx), self._comment(ctx), self._system(ctx)
@@ -920,7 +937,18 @@ class ReturnTicket(OfficeAction):
         assert not isinstance(picked, Rejection)
         assignee = self._assignee(ctx, found)
         assert not isinstance(assignee, Rejection)
-        give_back(ctx.view, found, comment, ctx.avatar_id, ops, assignee=assignee, picked=picked)
+        profile = choice(ctx.params, "profile", PROFILES)
+        assert not isinstance(profile, Rejection)
+        give_back(
+            ctx.view,
+            found,
+            comment,
+            ctx.avatar_id,
+            ops,
+            assignee=assignee,
+            picked=picked,
+            profile=profile,
+        )
 
 
 def give_back(
@@ -932,15 +960,18 @@ def give_back(
     *,
     assignee: str | None = None,
     picked: tuple[str | None, str | None] = (None, None),
+    profile: str | None = None,
 ) -> None:
     """Devolve a entrega com o comentário: pelo gerente, no quadro, ou pelo proprietário, na
-    resposta a uma pergunta do gerente (`owner.py`)."""
+    resposta a uma pergunta do gerente (`owner.py`). O perfil da volta é o escolhido, ou nenhum: o
+    da função (o M38)."""
     harness, model = picked
     visible: dict[str, Any] = {
         "estado": TODO,
         "dono": None,
         "trabalho": 0,
         "comentario": comment,
+        "perfil": profile,
         **SESSION_CLEARED,
     }
     returned: dict[str, Any] = {
@@ -958,6 +989,8 @@ def give_back(
     if harness is not None:
         visible.update({"maos": harness, "modelo": model})
         returned.update({"harness": harness, "model": model})
+    if profile is not None:
+        returned["profile"] = profile
     ops.set_attributes(found.entity_id, visible=visible)
     ops.emit("campsverso.office.ticket.returned.v2", returned)
 

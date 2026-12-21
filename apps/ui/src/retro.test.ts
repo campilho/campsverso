@@ -9,7 +9,7 @@ import { parkedLine, summonsOf, type TicketView } from "./panels/office.ts";
 import type { Step } from "./queue.ts";
 import { chipsOf, clockView, lightOf, robotLine, summonShort, versionLine } from "./retro/model.ts";
 import { overHead } from "./progress.ts";
-import { handsLine, modelsFor, paperPullRequest } from "./retro/clipboard.ts";
+import { handsLine, modelsFor, paperPullRequest, profileLine } from "./retro/clipboard.ts";
 import { BADGE_SAID, badgeText, fitCommand, screenView, stepCommand, terminalOf } from "./retro/devscreen.ts";
 import { prsText, systemOf } from "./retro/system.ts";
 import {
@@ -231,6 +231,7 @@ describe("o quadro de cortiça (§3.4)", () => {
     pr: undefined,
     harness: undefined,
     model: undefined,
+    profile: undefined,
     assignee: undefined,
     group: undefined,
     parked: undefined,
@@ -341,6 +342,7 @@ describe("a ficha quadrada e a ficha aberta (briefing-tela-2.md, §7; ADR-0092)"
     pr: undefined,
     harness: undefined,
     model: undefined,
+    profile: undefined,
     assignee: undefined,
     group: undefined,
     parked: undefined,
@@ -415,8 +417,10 @@ describe("a prancheta (§3.6)", () => {
     // O tamanho saiu da tela (ADR-0093, decisão 11): o rascunho de antes, com "G", volta com "M".
     const draft = { title: "A lousa", description: "Na copa", acceptance: "Entro e vejo", size: "G" };
     expect(parseDraft(JSON.stringify(draft))).toEqual({ ...EMPTY_DRAFT, ...draft, size: "M" }); // o rascunho de antes do M26
-    const chosen = { ...draft, size: "M", harness: "claude_code", model: "claude-opus-5-5", assignee: "kenji", everyone: false };
+    const chosen = { ...draft, size: "M", harness: "claude_code", model: "claude-opus-5-5", profile: "", assignee: "kenji", everyone: false };
     expect(parseDraft(JSON.stringify(chosen))).toEqual(chosen);
+    // O perfil das mãos (o M38, ADR-0110): o rascunho guarda o escolhido.
+    expect(parseDraft(JSON.stringify({ ...chosen, profile: "planejar" })).profile).toBe("planejar");
     expect(parseDraft(JSON.stringify({ ...chosen, everyone: "sim" })).everyone).toBe(false);
   });
 
@@ -427,6 +431,9 @@ describe("a prancheta (§3.6)", () => {
     expect(handsLine("claude_code", "claude-opus-5-5")).toBe("Claude Code · Opus 5.5");
     expect(handsLine(undefined, "claude-opus-5-5")).toBe("o padrão do dev · Opus 5.5");
     expect(handsLine("api", "claude-haiku-5-5")).toBe("harness próprio · claude-haiku-5-5"); // sem nome, o id
+    // O perfil (o M38, ADR-0110): sem ele, nada; vale o da função.
+    expect(profileLine(undefined)).toBeUndefined();
+    expect(profileLine("planejar")).toBe("o perfil de planejar");
     setLocale([]);
     expect(choicesOf("hands")).toEqual([]);
   });

@@ -280,6 +280,9 @@ async def run(args: argparse.Namespace) -> int:
                 ),
                 default_harness=settings.hands,
                 hands_model=settings.hands_model,
+                hands_effort=settings.hands_effort,
+                plan_model=settings.plan_model,
+                plan_effort=settings.plan_effort,
                 hands_instructions=mind.hands_session,
                 model_ok=lambda model: (
                     model in env.models and (model in env.routes) == (settings.model in env.routes)

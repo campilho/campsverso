@@ -58,6 +58,7 @@ import re
 import time
 from collections import deque
 from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, cast
 
@@ -271,6 +272,40 @@ def robots_in(view: Mapping[str, Any]) -> list[BenchRobot]:
 
 
 HANDS_LIMITS = HandsLimits()  # os tetos da porta, quando a ficha e o mundo não dizem (o M34)
+
+# Os perfis das mãos (o M38, ADR-0110), com os nomes que o kernel confere no pedido e na sessão.
+EXECUTE_PROFILE = "executar"
+PLAN_PROFILE = "planejar"
+# As funções que pedem o perfil de planejar: o plano de um projeto e o desenho antes dele.
+PLAN_FUNCTIONS = frozenset({"planejar", "desenhar"})
+
+
+def profile_of(attributes: Mapping[str, Any]) -> str:
+    """O perfil do pedido: o que a prancheta ou a volta além da conta deu, ou o da função."""
+    given = attributes.get("perfil")
+    if given in (EXECUTE_PROFILE, PLAN_PROFILE):
+        return str(given)
+    return PLAN_PROFILE if attributes.get("funcao") in PLAN_FUNCTIONS else EXECUTE_PROFILE
+
+
+@dataclass(frozen=True, slots=True)
+class Chosen:
+    """O que a sessão de um pedido usa: as mãos, o modelo, o esforço e o perfil."""
+
+    harness: str
+    model: str
+    effort: Effort | None
+    profile: str
+
+    def params(self) -> dict[str, Any]:
+        """Os campos da sessão no kernel, ao abrir e ao fechar."""
+        found: dict[str, Any] = {"harness": self.harness, "model": self.model}
+        if self.effort is not None:
+            found["effort"] = self.effort
+        found["profile"] = self.profile
+        return found
+
+
 HAND = "hand"
 HAND_ANSWERED, HAND_EXPIRED = "respondida", "vencida"
 HAND_RAISED = "campsverso.office.hand.raised.v1"
@@ -391,6 +426,9 @@ class OfficeMind:
         hands: Mapping[str, Hands] | None = None,
         default_harness: str = API,
         hands_model: str | None = None,
+        hands_effort: Effort | None = None,
+        plan_model: str | None = None,
+        plan_effort: Effort | None = None,
         hands_instructions: str = "",
         model_ok: Callable[[str], bool] | None = None,
         spent: Callable[[str], float] | None = None,
@@ -440,6 +478,12 @@ class OfficeMind:
         # O sistema padrão do dev (ADR-0093, decisão 18): o harness e o modelo dele, que pode não
         # ser o da mente (o Kenji conversa pelo Astra da OpenRouter e programa pelo do Codex).
         self._hands_model = hands_model or model
+        # Os perfis das mãos (o M38, ADR-0110): o de executar, de cada pedido, e o de planejar, do
+        # desenho, do plano e da volta que passou da conta, no mesmo sistema. Sem o esforço das
+        # mãos, o da mente; sem o perfil de planejar, o de executar.
+        self._hands_effort: Effort | None = hands_effort or effort
+        self._plan_model = plan_model or self._hands_model
+        self._plan_effort: Effort | None = plan_effort or self._hands_effort
         self._hands_system = f"{self._identity}\n\n{hands_instructions.strip()}"
         self._knowledge = knowledge  # o FOS 9000 (o M36), no mundo que o tem
         self._rules = None if knowledge is None else HouseRules(knowledge)
@@ -758,13 +802,13 @@ class OfficeMind:
         if over is not None or not self._may_open(ticket, view):
             stuck = self._stuck_line(ticket)
             return stuck if stuck is not None else self._no_bare_delivery(proposal, view)
-        harness, model = self._choose(ticket)
+        chosen = self._choose(ticket)
         number = attributes.get("numero", "?")
         following = int(attributes.get("sessoes") or 0) + 1
         self._open_asked = (ticket_id, following)
         return {
             "action": "open_session",
-            "params": {"target": ticket_id, "harness": harness, "model": model},
+            "params": {"target": ticket_id, **chosen.params()},
             "intent": OPENED_LINE.format(session=following, number=number),
         }
 
@@ -1136,24 +1180,30 @@ class OfficeMind:
         self._closing, self._after_close = close, outcome
         return dict(close)
 
-    def _choose(self, ticket: Mapping[str, Any]) -> tuple[str, str]:
+    def _choose(self, ticket: Mapping[str, Any]) -> Chosen:
         """O sistema do pedido (ADR-0089; ADR-0093, decisão 18): o da prancheta, que o kernel já
         conferiu como par, ou o padrão do dev. Qualquer dev usa qualquer sistema. Mãos que não
         estão ligadas viram o padrão do dev (ou o nosso harness, com o modelo da mente), e um
-        modelo que a porta não atende no nosso harness vira o da mente, com um aviso."""
+        modelo que a porta não atende no nosso harness vira o da mente, com um aviso. O perfil (o
+        M38) diz o modelo padrão e o esforço: o do pedido, ou o da função."""
         a = cast(Mapping[str, Any], ticket.get("attributes") or {})
         ticket_id = str(ticket["entity_id"])
+        profile = profile_of(a)
+        planning = profile == PLAN_PROFILE
+        own_model = self._plan_model if planning else self._hands_model
+        effort = self._plan_effort if planning else self._hands_effort
         harness = str(a.get("maos") or self._default_harness)
-        model = str(a.get("modelo") or self._hands_model)
+        model = str(a.get("modelo") or own_model)
         if harness not in self._hands:
             self._warn("mind.hands_unavailable", ticket=ticket_id, hands=harness)
             fallback = self._default_harness in self._hands and harness != self._default_harness
             harness = self._default_harness if fallback else API
-            model = self._hands_model if fallback else self._model
+            model = own_model if fallback else self._model
+            effort = effort if fallback else self._effort
         if harness == API and model != self._model and not self._model_ok(model):
             self._warn("mind.model_unavailable", ticket=ticket_id, model=model)
             model = self._model
-        return harness, model
+        return Chosen(harness, model, effort, profile)
 
     def _system(self, harness: str) -> str:
         """As instruções da sessão; a do FOS 9000 e as regras da casa só entram no mundo que o
@@ -1188,17 +1238,13 @@ class OfficeMind:
         fechou."""
         ticket_id = str(ticket["entity_id"])
         number = cast(Mapping[str, Any], ticket.get("attributes") or {}).get("numero", "?")
-        harness, model = self._choose(ticket)
+        chosen = self._choose(ticket)
+        harness, model = chosen.harness, chosen.model
         self._session_model = model
         limits = self._limits
         await self._await_review()
         robots = robots_in(self._view or {})
-        close: dict[str, Any] = {
-            "target": ticket_id,
-            "session": session,
-            "harness": harness,
-            "model": model,
-        }
+        close: dict[str, Any] = {"target": ticket_id, "session": session, **chosen.params()}
         started = time.monotonic()
         capped = False
         try:
@@ -1234,7 +1280,7 @@ class OfficeMind:
                 system=self._system(harness),
                 model=model,
                 avatar_id=self._avatar,
-                effort=self._effort,
+                effort=chosen.effort,
                 limits=limits,  # os mesmos tetos para todas as mãos (o M32, §1)
             )
             await self._workshop.computer("trabalhando", running=harness, ticket_id=ticket_id)

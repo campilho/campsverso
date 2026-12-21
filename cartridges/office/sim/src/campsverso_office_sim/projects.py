@@ -38,6 +38,7 @@ from campsverso_office_sim.actions import (
     GATES_CLEARED,
     HOMOLOGATED,
     PLAN_FUNCTION,
+    PLAN_PROFILE,
     PLANNING,
     PR_OPEN,
     PROJECT_ARCHIVED,
@@ -342,11 +343,19 @@ def _settled_plan(view: WorldView, found: EntityView) -> bool:
     return not isinstance(owner, Rejection) and owner.attributes.get("estado") != PLANNING
 
 
+def returns_allowed(view: WorldView) -> tuple[int, int]:
+    """As voltas sozinhas no perfil do pedido e as que vêm depois delas no perfil de planejar (o
+    M38, ADR-0110): só depois de todas o pedido espera o gerente."""
+    numbers = section(view, "project")
+    return int(numbers["auto_returns_max"]), int(numbers.get("plan_profile_returns") or 0)
+
+
 def send_back(view: WorldView, found: EntityView, why: str, comment: str, ops: WorldOps) -> None:
-    """Devolve a entrega ao dev que a fez, sem o gerente; no máximo de voltas, fica com ele."""
+    """Devolve a entrega ao dev que a fez, sem o gerente. Passada a conta, ela volta mais uma vez
+    no perfil de planejar (o M38); depois disso, fica com o gerente."""
     number, returns = count(found, "numero"), count(found, "voltas")
-    most = int(section(view, "project")["auto_returns_max"])
-    if returns >= most or _settled_plan(view, found):
+    most, extra = returns_allowed(view)
+    if returns >= most + extra or _settled_plan(view, found):
         visible: dict[str, Any] = {"escalado": why, "comentario": comment}
         if section(view, "meetings")["automatic"]:  # o kernel chama a reunião de rota (o M37)
             visible["rota"] = "pendente"
@@ -373,18 +382,19 @@ def send_back(view: WorldView, found: EntityView, why: str, comment: str, ops: W
             "trabalho": 0,
             "comentario": comment,
             "voltas": returns + 1,
+            **({"perfil": PLAN_PROFILE} if returns >= most else {}),
         },
     )
-    ops.emit(
-        "campsverso.office.ticket.returned.v2",
-        {
-            "ticket_id": found.entity_id,
-            "number": number,
-            "by": manager(view),
-            "comment": comment,
-            "via": why,
-        },
-    )
+    returned: dict[str, Any] = {
+        "ticket_id": found.entity_id,
+        "number": number,
+        "by": manager(view),
+        "comment": comment,
+        "via": why,
+    }
+    if returns >= most:
+        returned["profile"] = PLAN_PROFILE
+    ops.emit("campsverso.office.ticket.returned.v2", returned)
 
 
 def plan_problem(view: WorldView, found: EntityView, plan: Mapping[str, Any]) -> str | None:

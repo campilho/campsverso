@@ -206,7 +206,7 @@ Os três primeiros vêm da comparação das mãos (`make maos`).
 
 ## 12. A ordem
 
-**Parte 1: os perfis** (sem custo)
+**Parte 1: os perfis** (sem custo) — *feita em 21/dez: o perfil no pedido, na prancheta, na devolução e na sessão; a terceira volta no perfil de planejar; as sessões por perfil no `make medida`.*
 1. O contrato da ficha: o esforço e o perfil de planejar das mãos.
 2. A sessão das mãos com o perfil certo, a prancheta e o conserto que sobe.
 

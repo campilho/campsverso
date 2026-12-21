@@ -420,21 +420,27 @@ def test_a_entrega_do_projeto_entra_com_o_aceite_preso_ao_commit() -> None:
     assert _state(core, PROJECT, "topo") == TIP
 
 
-def test_o_achado_grave_devolve_ao_mesmo_dev_duas_vezes_e_depois_espera_o_gerente() -> None:
+def test_o_achado_grave_devolve_ao_mesmo_dev_tres_vezes_e_depois_espera_o_gerente() -> None:
+    """Duas voltas no perfil do pedido, a terceira no de planejar (o M38, ADR-0110) e o gerente."""
     core = _delivered()
-    for turn, head in enumerate((HEAD, NEW_HEAD), start=1):
-        (returned,) = _only(_review(core, "pedido-002", 1, head), "office.ticket.returned.v2")
+    heads = (HEAD, NEW_HEAD, "e" * 40, TIP)
+    for turn in (1, 2, 3):
+        (returned,) = _only(
+            _review(core, "pedido-002", 1, heads[turn - 1]), "office.ticket.returned.v2"
+        )
         assert (returned["via"], returned["by"]) == ("revisor", "gerente")
         assert "falta o título" in returned["comment"]
+        assert returned.get("profile") == (None, None, "planejar")[turn - 1]
         assert _state(core, "pedido-002") == "a_fazer"
         assert _state(core, "pedido-002", "para") == "kenji"
         assert _state(core, "pedido-002", "voltas") == turn
+        assert _state(core, "pedido-002", "perfil") == (None, None, "planejar")[turn - 1]
         _hand_over(core, "kenji")
-        _pull(core, "pedido-002", 2, (NEW_HEAD, TIP)[turn - 1])
+        _pull(core, "pedido-002", 2, heads[turn])
     facts = _review(core, "pedido-002", 1, TIP)
     assert _only(facts, "office.ticket.returned.v2") == []
     (escalated,) = _only(facts, "office.ticket.escalated")
-    assert (escalated["returns"], escalated["why"]) == (2, "revisor")
+    assert (escalated["returns"], escalated["why"]) == (3, "revisor")
     assert _state(core, "pedido-002") == "entregue"
     # O aceite não passa por cima do achado grave; a devolução do gerente zera a conta e solta o
     # pedido para qualquer dev da função.
@@ -445,6 +451,7 @@ def test_o_achado_grave_devolve_ao_mesmo_dev_duas_vezes_e_depois_espera_o_gerent
     assert _state(core, "pedido-002", "voltas") == 0
     assert _state(core, "pedido-002", "para") is None
     assert _state(core, "pedido-002", "escalado") is None
+    assert _state(core, "pedido-002", "perfil") is None  # o gerente não escolheu: o da função
 
 
 def test_o_conflito_devolve_na_mesma_conta_e_o_pedido_solto_fica_de_fora() -> None:
@@ -565,8 +572,9 @@ def test_a_homologacao_que_falha_abre_o_conserto_ate_o_maximo() -> None:
     )
     assert _state(core, "pedido-005", "funcao") == _state(core, "pedido-002", "funcao")
     assert "falta o botão" in _state(core, "pedido-005", "descricao")
-    # A ponta nova desfaz a marca, e a conta das falhas segue até uma passar.
-    for number, repair in ((3, 6), (4, None)):
+    # A ponta nova desfaz a marca, e a conta das falhas segue até uma passar. Passada a conta, o
+    # conserto vai no perfil de planejar (o M38, ADR-0110).
+    for number, repair in ((3, 6), (4, 7), (5, None)):
         tip = _enter(core, number, "livia" if number == 3 else "kenji")
         assert _state(core, PROJECT, "falhou_topo") is None
         (failed,) = _only(
@@ -574,6 +582,10 @@ def test_a_homologacao_que_falha_abre_o_conserto_ate_o_maximo() -> None:
             "office.project.homologation_failed",
         )
         assert (failed["failures"], failed.get("repair_ticket")) == (number - 1, repair)
+    assert (_state(core, "pedido-006", "perfil"), _state(core, "pedido-007", "perfil")) == (
+        None,
+        "planejar",
+    )
     # Sem conserto automático, o projeto segue andando, à espera do proprietário.
     assert _state(core, PROJECT) == "em_andamento"
     _command(core, "project.homologate", {"project_id": PROJECT, "head": tip})
@@ -715,12 +727,12 @@ def _answer(core: KernelCore, hand: str = "mao-001", **said: Any) -> list[Fact]:
 
 
 def _stuck() -> KernelCore:
-    """O pedido 2 entregue, devolvido duas vezes pelo revisor e escalado na terceira."""
+    """O pedido 2 entregue, devolvido três vezes pelo revisor e escalado na quarta."""
     core = _delivered()
-    heads = [HEAD, "b" * 40, "e" * 40]
+    heads = [HEAD, "b" * 40, "e" * 40, "f" * 40]
     for turn, head in enumerate(heads):
         _review(core, "pedido-002", 1, head)
-        if turn < 2:
+        if turn < 3:
             _hand_over(core, "kenji")
             _pull(core, "pedido-002", 2, heads[turn + 1])
     assert _state(core, "pedido-002", "escalado") == "revisor"

@@ -115,6 +115,8 @@ export interface TicketView {
   /** Quem programa e o modelo, quando o gerente escolheu na prancheta (ADR-0089). */
   readonly harness: string | undefined;
   readonly model: string | undefined;
+  /** O perfil das mãos (o M38, ADR-0110): o da prancheta, ou o da volta além da conta. */
+  readonly profile: string | undefined;
   /** Para quem (ADR-0093, decisão 8): o dev a quem o pedido foi dado. */
   readonly assignee: string | undefined;
   /** O grupo de um "para todos": as fichas do mesmo pedido, uma por dev. */
@@ -309,6 +311,7 @@ export function ticketsOf(state: ObserverState): TicketView[] {
       pr: pullRequestOf(a),
       harness: typeof a.maos === "string" && a.maos !== "" ? a.maos : undefined,
       model: typeof a.modelo === "string" && a.modelo !== "" ? a.modelo : undefined,
+      profile: typeof a.perfil === "string" && a.perfil !== "" ? a.perfil : undefined,
       assignee: typeof a.para === "string" && a.para !== "" ? a.para : undefined,
       group: typeof a.grupo === "string" && a.grupo !== "" ? a.grupo : undefined,
       parked: parkedOf(a),
@@ -335,6 +338,8 @@ export interface NewTicket {
   /** Quem programa e o modelo (ADR-0089); sem eles, o padrão do mundo. */
   readonly harness?: string;
   readonly model?: string;
+  /** O perfil das mãos (o M38, ADR-0110); sem ele, o da função. */
+  readonly profile?: string;
   /** Para quem e para todos (ADR-0093, decisão 8); sem eles, quem estiver livre. */
   readonly assignee?: string;
   readonly everyone?: boolean;
@@ -342,8 +347,10 @@ export interface NewTicket {
 
 /** O sistema da volta, escolhido ao devolver (ADR-0093, decisão 12). */
 export interface System {
-  readonly harness: string;
+  readonly harness?: string;
   readonly model?: string;
+  /** O perfil da volta (o M38, ADR-0110); sem ele, o da função. */
+  readonly profile?: string;
 }
 
 export interface OfficeActions {

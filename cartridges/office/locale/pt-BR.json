@@ -114,6 +114,10 @@
     },
     "models.antigravity": {
       "gemini-4-neon": "Gemini 4 Neon"
+    },
+    "profiles": {
+      "executar": "executar",
+      "planejar": "planejar"
     }
   }
 }

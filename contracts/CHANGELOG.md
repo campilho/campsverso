@@ -4,6 +4,12 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
 
 ## Depois da v0.4.0
 
+### A equipagem (ADR-0110)
+
+- O `data.ficha.v1` ganha, nas mãos, `effort` e `plan`, opcionais: o esforço do perfil de executar e o perfil de planejar (o modelo e o esforço).
+- O `office.session.opened.v1` e o `closed.v1` ganham `effort` e `profile`, opcionais: o esforço e o perfil da sessão.
+- O `office.ticket.created.v1` e o `returned.v2` ganham `profile`, opcional: o perfil do pedido, da prancheta ou da volta que passa da conta.
+
 ### O exame (ADR-0109)
 
 - O `realtime/welcome.v1` ganha `screen`, opcional: a moldura e o painel que o cartucho do mundo pede.

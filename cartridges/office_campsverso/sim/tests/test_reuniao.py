@@ -489,7 +489,7 @@ class TestRepasseERota:
         """O revisor devolve o pedido 2 até o kernel passá-lo ao gerente."""
         core = self._running(map_variant)
         facts: list[Fact] = []
-        for turn in range(3):
+        for turn in range(4):  # duas voltas, a do perfil de planejar (o M38) e o gerente
             _deliver(core, "pedido-002", "kenji")
             core.submit(
                 {

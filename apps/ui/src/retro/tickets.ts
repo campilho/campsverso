@@ -228,13 +228,15 @@ export interface Draft {
   /** Quem programa e o modelo (ADR-0089); vazio é o padrão do dev. */
   readonly harness: string;
   readonly model: string;
+  /** O perfil das mãos (o M38, ADR-0110); vazio é o da função. */
+  readonly profile: string;
   /** Para quem (ADR-0093, decisão 8): um dev; vazio é quem estiver livre. */
   readonly assignee: string;
   /** Para todos: uma ficha para cada dev. */
   readonly everyone: boolean;
 }
 
-export const EMPTY_DRAFT: Draft = { title: "", description: "", acceptance: "", size: "M", harness: "", model: "", assignee: "", everyone: false };
+export const EMPTY_DRAFT: Draft = { title: "", description: "", acceptance: "", size: "M", harness: "", model: "", profile: "", assignee: "", everyone: false };
 
 /** O rascunho guardado, conferido campo a campo: o que vier torto vira o rascunho vazio. */
 export function parseDraft(raw: string | null): Draft {
@@ -251,6 +253,7 @@ export function parseDraft(raw: string | null): Draft {
       size: "M",
       harness: str("harness"),
       model: str("model"),
+      profile: str("profile"),
       assignee: str("assignee"),
       everyone: value.everyone === true,
     };

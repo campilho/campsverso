@@ -1094,6 +1094,67 @@ async def test_maos_que_nao_estao_ligadas_viram_o_sistema_padrao_do_dev(
     assert "mind.hands_unavailable" in set(telemetry.events())
 
 
+async def test_o_perfil_do_pedido_escolhe_o_modelo_e_o_esforco_das_maos(
+    repo: Path, tmp_path: Path
+) -> None:
+    """O M38 (ADR-0110): cada pedido no perfil de executar; o plano, o desenho e a volta além da
+    conta no de planejar, com o modelo e o esforço dele. A escolha da prancheta vale por cima do
+    modelo, e o esforço segue o perfil."""
+    cases: list[tuple[dict[str, Any], tuple[str, str | None]]] = [
+        ({}, ("claude-opus-5-5", "high")),
+        ({"funcao": "planejar"}, ("claude-fable-5-2", "xhigh")),
+        ({"funcao": "desenhar"}, ("claude-fable-5-2", "xhigh")),
+        ({"funcao": "programar", "perfil": "planejar"}, ("claude-fable-5-2", "xhigh")),
+        ({"funcao": "planejar", "perfil": "executar"}, ("claude-opus-5-5", "high")),
+        (
+            {"perfil": "planejar", "maos": "claude_code", "modelo": "claude-sonnet-5-5"},
+            ("claude-sonnet-5-5", "xhigh"),
+        ),
+    ]
+    for turn, (attributes, expected) in enumerate(cases):
+        hands = FakeHands()
+        mind, _, _ = _mind(
+            Scripted(),
+            repo,
+            tmp_path / str(turn),
+            background=False,
+            hands={"claude_code": hands},
+            default_harness="claude_code",
+            hands_model="claude-opus-5-5",
+            hands_effort="high",
+            plan_model="claude-fable-5-2",
+            plan_effort="xhigh",
+        )
+        closing = await mind.decide(_snapshot(**attributes))
+        assert closing is not None
+        assert closing["action"] == "close_session"
+        job = hands.jobs[0]
+        assert (job.model, job.effort) == expected, attributes
+        planned = "planejar" if expected[1] == "xhigh" else "executar"
+        assert (closing["params"]["effort"], closing["params"]["profile"]) == (
+            expected[1],
+            planned,
+        )
+
+
+async def test_sem_os_perfis_vale_o_modelo_das_maos_e_o_esforco_da_mente(
+    repo: Path, tmp_path: Path
+) -> None:
+    """Uma ficha sem os perfis (o M38): o plano usa o modelo e o esforço de sempre."""
+    hands = FakeHands()
+    mind, _, _ = _mind(
+        Scripted(),
+        repo,
+        tmp_path,
+        background=False,
+        hands={"claude_code": hands},
+        default_harness="claude_code",
+        hands_model="claude-opus-5-5",
+    )
+    assert await mind.decide(_snapshot(funcao="planejar")) is not None
+    assert (hands.jobs[0].model, hands.jobs[0].effort) == ("claude-opus-5-5", "medium")
+
+
 async def test_sem_o_padrao_ligado_o_nosso_harness_com_o_modelo_da_mente(
     repo: Path, tmp_path: Path
 ) -> None:

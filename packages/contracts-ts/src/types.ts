@@ -2327,7 +2327,7 @@ export interface DataFichaDecisionV1 {
   effort?: string;
 }
 /**
- * As mãos padrão: o sistema que programa os pedidos e o modelo dele (ADR-0093, decisão 18). Sem o modelo, o da mente.
+ * As mãos padrão: o sistema que programa os pedidos e o perfil de executar, com o modelo e o esforço (ADR-0093, decisão 18; o M38, ADR-0110). Sem o modelo, o da mente; sem o esforço, o da mente. O perfil de planejar (`plan`) vale no desenho, no plano e no conserto que sobe.
  */
 export interface DataFichaHandsV1 {
   /**
@@ -2335,6 +2335,21 @@ export interface DataFichaHandsV1 {
    */
   system: string;
   model?: string;
+  /**
+   * O esforço das mãos no perfil de executar (`low`, `medium`, `high`, `xhigh` ou `max`). Sem ele, o da mente.
+   */
+  effort?: string;
+  plan?: DataFichaHandsPlanV1;
+}
+/**
+ * O perfil de planejar (o M38, ADR-0110): o modelo e o esforço das mãos no desenho, no plano de um projeto e no pedido que voltou sozinho além da conta. O sistema é o mesmo. Sem um dos campos, o do perfil de executar.
+ */
+export interface DataFichaHandsPlanV1 {
+  model?: string;
+  /**
+   * O esforço do modelo (`low`, `medium`, `high`, `xhigh` ou `max`).
+   */
+  effort?: string;
 }
 /**
  * O acordo de convocação próprio (a parte 5 do M25), por cima do padrão do cenário.
@@ -4878,6 +4893,14 @@ export interface OfficeSessionClosedV1 {
   harness?: Token;
   model?: string;
   /**
+   * O esforço das mãos na sessão (o M38, ADR-0110). Sem o campo, o padrão do harness.
+   */
+  effort?: string;
+  /**
+   * O perfil da sessão (o M38, ADR-0110): `executar`, o de cada pedido, ou `planejar`, o do desenho, do plano e do pedido que voltou sozinho além da conta.
+   */
+  profile?: "executar" | "planejar";
+  /**
    * Como a sessão terminou: `pronto` (a entrega), `mao` (a pergunta ao gerente), `pausa` (a nota de passagem, pela ferramenta `pausar` ou por um teto da sessão), `interrupcao` (o provedor, a rede, a cota, o Mac que dormiu, a troca de versão: o que vem de fora) e `falha` (o resto).
    */
   ending: "pronto" | "mao" | "pausa" | "interrupcao" | "falha";
@@ -4955,6 +4978,14 @@ export interface OfficeSessionOpenedV1 {
   session: number;
   harness: Token;
   model?: string;
+  /**
+   * O esforço das mãos na sessão (o M38, ADR-0110). Sem o campo, o padrão do harness.
+   */
+  effort?: string;
+  /**
+   * O perfil da sessão (o M38, ADR-0110): `executar`, o de cada pedido, ou `planejar`, o do desenho, do plano e do pedido que voltou sozinho além da conta.
+   */
+  profile?: "executar" | "planejar";
 }
 /**
  * O gerente pediu a pausa de um pedido em "fazendo" (o M32, ADR-0103; o freio que faltou em 12/dez): a sessão das mãos termina no próximo passo, com a nota mecânica, e o pedido vai para `travado` com a nota guardada. O gerente o solta quando quiser, e a próxima sessão começa pela nota.
@@ -5101,6 +5132,10 @@ export interface OfficeTicketCreatedV1 {
    * O modelo da sessão do pedido, escolhido na prancheta com o harness, como um par que o kernel confere (ADR-0089; ADR-0093, decisão 18). Sem o campo, o padrão do dev.
    */
   model?: string;
+  /**
+   * O perfil das mãos no pedido, escolhido na prancheta ou dado pelo kernel na volta que passa da conta (o M38, ADR-0110): `executar` ou `planejar`. Sem o campo, o da função: `planejar` no plano e no desenho, `executar` no resto.
+   */
+  profile?: "executar" | "planejar";
   assignee?: EntityId;
   group?: EntityId;
   project?: EntityId;
@@ -5603,6 +5638,10 @@ export interface OfficeTicketReturnedV2 {
    * O modelo da volta, com o harness, como um par que o kernel confere. Sem o campo, o padrão do harness escolhido, ou o mesmo de antes.
    */
   model?: string;
+  /**
+   * O perfil das mãos no pedido, escolhido na prancheta ou dado pelo kernel na volta que passa da conta (o M38, ADR-0110): `executar` ou `planejar`. Sem o campo, o da função: `planejar` no plano e no desenho, `executar` no resto.
+   */
+  profile?: "executar" | "planejar";
   assignee?: EntityId;
   via?: Token;
 }

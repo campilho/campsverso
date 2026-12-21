@@ -32,6 +32,7 @@ from campsverso_cartridge_api import (
 )
 from campsverso_office_sim.actions import (
     DOING,
+    PROFILES,
     OfficeAction,
     doing,
     ticket,
@@ -48,6 +49,8 @@ from campsverso_office_sim.stuck import (
     signature,
 )
 
+# Os esforços que a sessão registra (o M38): os da porta de modelo.
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
 OPENED = "campsverso.office.session.opened.v1"
 CLOSED = "campsverso.office.session.closed.v1"
 LIMIT_REACHED = "campsverso.office.limit.reached.v1"
@@ -144,6 +147,9 @@ class OpenSession(OfficeAction):
                 return given
         if _token(ctx.params, "harness", HARNESS_MAX) is None:
             return Rejection("invalid_params", "harness diz as mãos da sessão")
+        shape = _shape(ctx.params)
+        if shape is not None:
+            return shape
         if found.attributes.get("pausa_pedida"):
             return Rejection(PAUSED_REASON, f"o gerente pausou o pedido {number}")
         if found.attributes.get("trava"):
@@ -181,7 +187,23 @@ class OpenSession(OfficeAction):
         }
         if ctx.params.get("model"):
             data["model"] = str(ctx.params["model"])
+        data.update(_profile(ctx.params))
         ops.emit(OPENED, data)
+
+
+def _shape(params: Mapping[str, Any]) -> Rejection | None:
+    """O esforço e o perfil da sessão (o M38, ADR-0110), quando vêm: o mundo só os registra."""
+    effort = params.get("effort")
+    if effort is not None and effort not in EFFORTS:
+        return Rejection("invalid_params", f"effort é um de {list(EFFORTS)}")
+    profile = params.get("profile")
+    if profile is not None and profile not in PROFILES:
+        return Rejection("invalid_params", f"profile é um de {list(PROFILES)}")
+    return None
+
+
+def _profile(params: Mapping[str, Any]) -> dict[str, str]:
+    return {k: str(params[k]) for k in ("effort", "profile") if params.get(k) is not None}
 
 
 def _note(params: Mapping[str, Any]) -> dict[str, Any] | Rejection | None:
@@ -254,7 +276,8 @@ class CloseSession(OfficeAction):
         if reason is not None and (not isinstance(reason, str) or not reason.strip()):
             return Rejection("invalid_params", "reason é um texto curto")
         fields["reason"] = None if reason is None else reason.strip()[:REASON_MAX]
-        return fields
+        shape = _shape(params)
+        return shape if shape is not None else fields
 
     def check(self, ctx: ActionContext) -> Rejection | None:
         found = _mine(ctx)
@@ -339,6 +362,7 @@ class CloseSession(OfficeAction):
             "blocked": brake,
         }
         data.update({k: v for k, v in optional.items() if v is not None})
+        data.update(_profile(ctx.params))
         ops.emit(CLOSED, data)
         same = int(numbers(ctx.view)["same_error_times"])
         signal = detect(ending, changed, same_error=same, times=times)

@@ -4913,8 +4913,10 @@ components:
           additionalProperties: false
           required:
           - system
-          description: 'As mãos padrão: o sistema que programa os pedidos e o modelo dele (ADR-0093, decisão
-            18). Sem o modelo, o da mente.'
+          description: 'As mãos padrão: o sistema que programa os pedidos e o perfil de executar, com
+            o modelo e o esforço (ADR-0093, decisão 18; o M38, ADR-0110). Sem o modelo, o da mente; sem
+            o esforço, o da mente. O perfil de planejar (`plan`) vale no desenho, no plano e no conserto
+            que sobe.'
           properties:
             system:
               type: string
@@ -4924,6 +4926,28 @@ components:
               type: string
               minLength: 1
               maxLength: 100
+            effort:
+              type: string
+              pattern: ^[a-z]{1,16}$
+              description: O esforço das mãos no perfil de executar (`low`, `medium`, `high`, `xhigh`
+                ou `max`). Sem ele, o da mente.
+            plan:
+              title: DataFichaHandsPlanV1
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              description: 'O perfil de planejar (o M38, ADR-0110): o modelo e o esforço das mãos no desenho,
+                no plano de um projeto e no pedido que voltou sozinho além da conta. O sistema é o mesmo.
+                Sem um dos campos, o do perfil de executar.'
+              properties:
+                model:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                effort:
+                  type: string
+                  pattern: ^[a-z]{1,16}$
+                  description: O esforço do modelo (`low`, `medium`, `high`, `xhigh` ou `max`).
         on_call:
           title: DataFichaOnCallV1
           type: object
@@ -7729,6 +7753,16 @@ components:
           type: string
           pattern: ^[a-z0-9][a-z0-9._:/-]*$
           maxLength: 128
+        effort:
+          type: string
+          pattern: ^[a-z]{1,16}$
+          description: O esforço das mãos na sessão (o M38, ADR-0110). Sem o campo, o padrão do harness.
+        profile:
+          enum:
+          - executar
+          - planejar
+          description: 'O perfil da sessão (o M38, ADR-0110): `executar`, o de cada pedido, ou `planejar`,
+            o do desenho, do plano e do pedido que voltou sozinho além da conta.'
         ending:
           enum:
           - pronto
@@ -7835,6 +7869,16 @@ components:
           type: string
           pattern: ^[a-z0-9][a-z0-9._:/-]*$
           maxLength: 128
+        effort:
+          type: string
+          pattern: ^[a-z]{1,16}$
+          description: O esforço das mãos na sessão (o M38, ADR-0110). Sem o campo, o padrão do harness.
+        profile:
+          enum:
+          - executar
+          - planejar
+          description: 'O perfil da sessão (o M38, ADR-0110): `executar`, o de cada pedido, ou `planejar`,
+            o do desenho, do plano e do pedido que voltou sozinho além da conta.'
     OfficeSessionPauseRequestedV1:
       title: OfficeSessionPauseRequestedV1
       description: 'O gerente pediu a pausa de um pedido em "fazendo" (o M32, ADR-0103; o freio que faltou
@@ -8074,6 +8118,13 @@ components:
           maxLength: 128
           description: O modelo da sessão do pedido, escolhido na prancheta com o harness, como um par
             que o kernel confere (ADR-0089; ADR-0093, decisão 18). Sem o campo, o padrão do dev.
+        profile:
+          enum:
+          - executar
+          - planejar
+          description: 'O perfil das mãos no pedido, escolhido na prancheta ou dado pelo kernel na volta
+            que passa da conta (o M38, ADR-0110): `executar` ou `planejar`. Sem o campo, o da função:
+            `planejar` no plano e no desenho, `executar` no resto.'
         assignee:
           $ref: '#/components/schemas/EntityId'
           description: 'Para quem (ADR-0093, decisão 8): o dev a quem o pedido é dado. Um dev só pega
@@ -8534,6 +8585,13 @@ components:
           maxLength: 128
           description: O modelo da volta, com o harness, como um par que o kernel confere. Sem o campo,
             o padrão do harness escolhido, ou o mesmo de antes.
+        profile:
+          enum:
+          - executar
+          - planejar
+          description: 'O perfil das mãos no pedido, escolhido na prancheta ou dado pelo kernel na volta
+            que passa da conta (o M38, ADR-0110): `executar` ou `planejar`. Sem o campo, o da função:
+            `planejar` no plano e no desenho, `executar` no resto.'
         assignee:
           $ref: '#/components/schemas/EntityId'
           description: Para quem volta o pedido de um projeto, escolhido pelo gerente (o M35, ADR-0106).

@@ -105,7 +105,7 @@
       "required": [
         "system"
       ],
-      "description": "As mãos padrão: o sistema que programa os pedidos e o modelo dele (ADR-0093, decisão 18). Sem o modelo, o da mente.",
+      "description": "As mãos padrão: o sistema que programa os pedidos e o perfil de executar, com o modelo e o esforço (ADR-0093, decisão 18; o M38, ADR-0110). Sem o modelo, o da mente; sem o esforço, o da mente. O perfil de planejar (`plan`) vale no desenho, no plano e no conserto que sobe.",
       "properties": {
         "system": {
           "type": "string",
@@ -116,6 +116,30 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 100
+        },
+        "effort": {
+          "type": "string",
+          "pattern": "^[a-z]{1,16}$",
+          "description": "O esforço das mãos no perfil de executar (`low`, `medium`, `high`, `xhigh` ou `max`). Sem ele, o da mente."
+        },
+        "plan": {
+          "title": "DataFichaHandsPlanV1",
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "description": "O perfil de planejar (o M38, ADR-0110): o modelo e o esforço das mãos no desenho, no plano de um projeto e no pedido que voltou sozinho além da conta. O sistema é o mesmo. Sem um dos campos, o do perfil de executar.",
+          "properties": {
+            "model": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "effort": {
+              "type": "string",
+              "pattern": "^[a-z]{1,16}$",
+              "description": "O esforço do modelo (`low`, `medium`, `high`, `xhigh` ou `max`)."
+            }
+          }
         }
       }
     },

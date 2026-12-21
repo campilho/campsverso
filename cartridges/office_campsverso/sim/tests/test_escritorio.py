@@ -251,9 +251,17 @@ def test_a_prancheta_escolhe_quem_programa_e_o_modelo() -> None:
         {"model": "claude-opus-5-5"},  # o modelo vem com o harness
         {"harness": "claude_code", "model": "gpt-qualquer"},
         {"harness": 3},
+        {"profile": "pensar"},  # o perfil é um dos dois da ficha (o M38)
     ):
         refused = _act(core, "gerente", "write_ticket", {"title": "x", **wrong}, HUMAN["id"])
         assert _only(refused, "action.rejected")[0]["reason"] == "invalid_params"
+    # O perfil das mãos (o M38, ADR-0110): o de planejar, escolhido na prancheta.
+    up = {"title": "x", "profile": "planejar"}
+    planned = _act(core, "gerente", "write_ticket", up, HUMAN["id"])
+    (created,) = _only(planned, "office.ticket.created")
+    assert created["profile"] == "planejar"
+    assert core.world.entity_map[created["ticket_id"]].attributes["perfil"] == "planejar"
+    assert "profile" not in _only(empty, "office.ticket.created")[0]
 
 
 def test_a_tela_mostra_as_escolhas_que_o_cartucho_oferece() -> None:
@@ -485,6 +493,22 @@ def test_a_devolucao_pode_trocar_quem_programa_a_volta() -> None:
     assert (returned["harness"], returned["model"]) == ("codex", "gpt-6.2-astra")
     attributes = core.world.entity_map["pedido-001"].attributes
     assert (attributes["maos"], attributes["modelo"]) == ("codex", "gpt-6.2-astra")
+    assert attributes.get("perfil") is None
+    # A volta no perfil de planejar (o M38, ADR-0110); um perfil que a ficha não tem, não.
+    _act(core, "tiago", "move", {"near": "quadro"}, DEV)
+    _act(core, "tiago", "take_ticket", {}, DEV)
+    _act(core, "tiago", "move", {"target": {"x": 4, "y": 5}}, DEV)
+    _act(core, "tiago", "work", {}, DEV)
+    _act(core, "tiago", "deliver", {}, DEV)
+    odd = {"target": "pedido-001", "comment": "De novo.", "profile": "pensar"}
+    refused = _act(core, "gerente", "return_ticket", odd, HUMAN["id"])
+    assert _only(refused, "action.rejected")[0]["reason"] == "invalid_params"
+    up = {"target": "pedido-001", "comment": "Pense antes.", "profile": "planejar"}
+    (returned,) = _only(
+        _act(core, "gerente", "return_ticket", up, HUMAN["id"]), "office.ticket.returned.v2"
+    )
+    assert returned["profile"] == "planejar"
+    assert core.world.entity_map["pedido-001"].attributes["perfil"] == "planejar"
 
 
 def test_o_pedido_para_um_dev_e_o_para_todos() -> None:

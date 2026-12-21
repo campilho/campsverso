@@ -45,6 +45,18 @@
       "pattern": "^[a-z0-9][a-z0-9._:/-]*$",
       "maxLength": 128
     },
+    "effort": {
+      "type": "string",
+      "pattern": "^[a-z]{1,16}$",
+      "description": "O esforço das mãos na sessão (o M38, ADR-0110). Sem o campo, o padrão do harness."
+    },
+    "profile": {
+      "enum": [
+        "executar",
+        "planejar"
+      ],
+      "description": "O perfil da sessão (o M38, ADR-0110): `executar`, o de cada pedido, ou `planejar`, o do desenho, do plano e do pedido que voltou sozinho além da conta."
+    },
     "ending": {
       "enum": [
         "pronto",

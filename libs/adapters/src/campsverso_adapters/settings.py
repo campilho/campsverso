@@ -212,6 +212,12 @@ class MindSettings:
     # (`model`) e o sistema são independentes; sem `hands_model`, o sistema usa o modelo da mente.
     hands: str = "api"
     hands_model: str | None = None
+    # Os perfis das mãos (o M38, ADR-0110): o esforço do perfil de executar e o perfil de planejar
+    # (o desenho, o plano e o pedido que voltou além da conta), no mesmo sistema. Sem eles, o
+    # modelo e o esforço de antes.
+    hands_effort: Effort | None = None
+    plan_model: str | None = None
+    plan_effort: Effort | None = None
     # O teto de voltas de uma sessão das mãos (o M32, ADR-0103, decisão 11): None é o padrão da
     # porta (80); a prova do pedido grande o baixa para 25, para o pedido atravessar sessões.
     hands_turns: int | None = None
@@ -518,6 +524,10 @@ def with_ficha(raw: Mapping[str, Any], ficha: DataFichaV1 | None) -> dict[str, A
         merged["hands"] = ficha.hands.system
         if ficha.hands.model is not None:
             merged.setdefault("hands_model", ficha.hands.model)
+        if ficha.hands.effort is not None:
+            merged.setdefault("hands_effort", ficha.hands.effort)
+        if ficha.hands.plan is not None and "plan" not in raw:
+            merged["plan"] = ficha.hands.plan.model_dump(exclude_none=True)
     return merged
 
 
@@ -554,6 +564,13 @@ def _mind(avatar: str, raw: Mapping[str, Any], base: Path) -> MindSettings:
         isinstance(minutes, bool) or not isinstance(minutes, int) or minutes < 1
     ):
         raise ValueError(f"minds.{avatar}.hands_minutes inválido: {minutes!r} (minutos inteiros)")
+    hands_effort = cast(Effort | None, raw.get("hands_effort"))
+    if hands_effort is not None and hands_effort not in EFFORTS:
+        raise ValueError(f"minds.{avatar}.hands_effort inválido: {hands_effort!r} (use {EFFORTS})")
+    plan = cast(Mapping[str, Any], raw.get("plan") or {})
+    plan_effort = cast(Effort | None, plan.get("effort"))
+    if plan_effort is not None and plan_effort not in EFFORTS:
+        raise ValueError(f"minds.{avatar}.plan.effort inválido: {plan_effort!r} (use {EFFORTS})")
     return MindSettings(
         id=str(raw.get("id") or f"llm/{avatar}"),
         mind=str(raw["mind"]),
@@ -569,6 +586,9 @@ def _mind(avatar: str, raw: Mapping[str, Any], base: Path) -> MindSettings:
         reflection_max_tokens=int(reflection.get("max_tokens", 16384)),
         hands=hands,
         hands_model=cast(str | None, raw.get("hands_model")),
+        hands_effort=hands_effort,
+        plan_model=cast(str | None, plan.get("model")),
+        plan_effort=plan_effort,
         hands_turns=turns,
         hands_usd=None if usd is None else float(usd),
         hands_minutes=minutes,

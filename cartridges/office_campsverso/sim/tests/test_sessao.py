@@ -132,6 +132,21 @@ def test_uma_sessao_por_vez_e_so_no_pedido_em_andamento() -> None:
     assert _rejected(_close(core, "pausa"))["reason"] == "no_session"
     assert _rejected(_open(core, target="pedido-009"))["reason"] == "invalid_params"
     assert _rejected(_open(core, harness=""))["reason"] == "invalid_params"
+    assert _rejected(_open(core, effort="muito"))["reason"] == "invalid_params"
+    assert _rejected(_open(core, profile="pensar"))["reason"] == "invalid_params"
+
+
+def test_a_sessao_registra_o_esforco_e_o_perfil() -> None:
+    """O M38 (ADR-0110): o esforço e o perfil das mãos vão no fato de abrir e no de fechar."""
+    core = _doing()
+    (opened,) = _only(_open(core, effort="xhigh", profile="planejar"), "office.session.opened")
+    assert (opened["effort"], opened["profile"]) == ("xhigh", "planejar")
+    facts = _close(core, "pausa", diff_sha256=_sha("a"), effort="xhigh", profile="planejar")
+    (closed,) = _only(facts, "office.session.closed")
+    assert (closed["effort"], closed["profile"]) == ("xhigh", "planejar")
+    (plain,) = _only(_open(core), "office.session.opened")
+    assert "effort" not in plain
+    assert "profile" not in plain
 
 
 def test_a_sessao_sem_mudanca_impede_a_proxima() -> None:
