@@ -291,9 +291,13 @@ def test_os_manifestos_do_escritorio_apontam_para_quadros_que_existem() -> None:
     objects = next(layer for layer in logic["layers"] if layer["type"] == "objectgroup")
     assert {o["type"] for o in objects["objects"]} <= set(manifests["office"]["kinds"])
     cast = scenario["avatars"]
-    assert set(cast) == {"tiago", "kenji", "livia", "gerente", "vigia"}
+    # O Rafael e a Mei, do mundo 06 (o M38): o rosto de cada um numa coluna dos retratos.
+    assert set(cast) == {"tiago", "kenji", "livia", "rafael", "mei", "gerente", "vigia"}
     for name, avatar in cast.items():
         columns, rows = sheets[avatar["sheet"]]
+        face = avatar.get("face")
+        if face is not None:
+            assert face["column"] < sheets[face["sheet"]][0], name
         for animation in avatar["animations"].values():
             directions = 1 if animation.get("single") else len(animation.get("facings", "1234"))
             assert animation["row"] + directions - 1 < rows, name

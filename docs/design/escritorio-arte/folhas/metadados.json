@@ -3137,6 +3137,256 @@
         "descricao": "cabelo liso preto com franja, suéter de gola alta creme, crachá azul, calça marrom e sapato preto"
       }
     },
+    "rafael": {
+      "arquivo": "rafael.png",
+      "grupo": "personagens",
+      "quadro": [
+        64,
+        64
+      ],
+      "colunas": 8,
+      "linhas": 29,
+      "pegada": [
+        1,
+        1
+      ],
+      "ancora": [
+        32,
+        64
+      ],
+      "camada": "personagem",
+      "animacoes": {
+        "andar": {
+          "linha": 0,
+          "quadros": 8,
+          "direcoes": [
+            "cima",
+            "esquerda",
+            "baixo",
+            "direita"
+          ],
+          "tem": true
+        },
+        "parado": {
+          "linha": 4,
+          "quadros": 2,
+          "direcoes": [
+            "cima",
+            "esquerda",
+            "baixo",
+            "direita"
+          ],
+          "tem": true
+        },
+        "usar": {
+          "linha": 8,
+          "quadros": 6,
+          "direcoes": [
+            "cima",
+            "esquerda",
+            "baixo",
+            "direita"
+          ],
+          "tem": true
+        },
+        "sentado": {
+          "linha": 12,
+          "quadros": 1,
+          "direcoes": [
+            "cima",
+            "esquerda",
+            "baixo",
+            "direita"
+          ],
+          "tem": true
+        },
+        "digitando": {
+          "linha": 16,
+          "quadros": 4,
+          "direcoes": [
+            "cima"
+          ],
+          "tem": true
+        },
+        "beber": {
+          "linha": 17,
+          "quadros": 3,
+          "direcoes": [
+            "cima",
+            "esquerda",
+            "baixo",
+            "direita"
+          ],
+          "tem": true
+        },
+        "comer": {
+          "linha": 21,
+          "quadros": 4,
+          "direcoes": [
+            "esquerda",
+            "direita"
+          ],
+          "tem": true
+        },
+        "carregar": {
+          "linha": 23,
+          "quadros": 8,
+          "direcoes": [
+            "cima",
+            "esquerda",
+            "baixo",
+            "direita"
+          ],
+          "tem": true
+        },
+        "sofa_tv": {
+          "linha": 27,
+          "quadros": 2,
+          "direcoes": [
+            "cima"
+          ],
+          "tem": true
+        },
+        "sofa_jogar": {
+          "linha": 28,
+          "quadros": 4,
+          "direcoes": [
+            "cima"
+          ],
+          "tem": true
+        }
+      },
+      "andar": "per_tile: 8 quadros por tile",
+      "configuracao": {
+        "nome": "Rafael",
+        "descricao": "cabelo preto curto, barba curta, óculos de armação fina, camisa azul-clara de mangas dobradas, relógio, calça marrom e tênis escuro"
+      }
+    },
+    "mei": {
+      "arquivo": "mei.png",
+      "grupo": "personagens",
+      "quadro": [
+        64,
+        64
+      ],
+      "colunas": 8,
+      "linhas": 29,
+      "pegada": [
+        1,
+        1
+      ],
+      "ancora": [
+        32,
+        64
+      ],
+      "camada": "personagem",
+      "animacoes": {
+        "andar": {
+          "linha": 0,
+          "quadros": 8,
+          "direcoes": [
+            "cima",
+            "esquerda",
+            "baixo",
+            "direita"
+          ],
+          "tem": true
+        },
+        "parado": {
+          "linha": 4,
+          "quadros": 2,
+          "direcoes": [
+            "cima",
+            "esquerda",
+            "baixo",
+            "direita"
+          ],
+          "tem": true
+        },
+        "usar": {
+          "linha": 8,
+          "quadros": 6,
+          "direcoes": [
+            "cima",
+            "esquerda",
+            "baixo",
+            "direita"
+          ],
+          "tem": true
+        },
+        "sentado": {
+          "linha": 12,
+          "quadros": 1,
+          "direcoes": [
+            "cima",
+            "esquerda",
+            "baixo",
+            "direita"
+          ],
+          "tem": true
+        },
+        "digitando": {
+          "linha": 16,
+          "quadros": 4,
+          "direcoes": [
+            "cima"
+          ],
+          "tem": true
+        },
+        "beber": {
+          "linha": 17,
+          "quadros": 3,
+          "direcoes": [
+            "cima",
+            "esquerda",
+            "baixo",
+            "direita"
+          ],
+          "tem": true
+        },
+        "comer": {
+          "linha": 21,
+          "quadros": 4,
+          "direcoes": [
+            "esquerda",
+            "direita"
+          ],
+          "tem": true
+        },
+        "carregar": {
+          "linha": 23,
+          "quadros": 8,
+          "direcoes": [
+            "cima",
+            "esquerda",
+            "baixo",
+            "direita"
+          ],
+          "tem": true
+        },
+        "sofa_tv": {
+          "linha": 27,
+          "quadros": 2,
+          "direcoes": [
+            "cima"
+          ],
+          "tem": true
+        },
+        "sofa_jogar": {
+          "linha": 28,
+          "quadros": 4,
+          "direcoes": [
+            "cima"
+          ],
+          "tem": true
+        }
+      },
+      "andar": "per_tile: 8 quadros por tile",
+      "configuracao": {
+        "nome": "Mei",
+        "descricao": "cabelo preto liso na altura do ombro, com franja, jaqueta coral aberta sobre a camiseta branca, fones creme no pescoço, jeans escuro e tênis branco"
+      }
+    },
     "retratos": {
       "arquivo": "retratos.png",
       "grupo": "retratos",
@@ -3144,7 +3394,7 @@
         40,
         40
       ],
-      "colunas": 9,
+      "colunas": 11,
       "linhas": [
         "parado",
         "piscando"
@@ -3164,7 +3414,9 @@
         "dandara",
         "livia",
         "kenji",
-        "gerente"
+        "gerente",
+        "rafael",
+        "mei"
       ],
       "retratos": {
         "gerente_camisa": [
@@ -3201,6 +3453,14 @@
         ],
         "gerente": [
           8,
+          0
+        ],
+        "rafael": [
+          9,
+          0
+        ],
+        "mei": [
+          10,
           0
         ]
       },
