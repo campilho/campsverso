@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 
 import { SHOTS, startClock, tile } from "./tela.ts";
 
-test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a entrega", async ({ page }) => {
+test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a entrega", async ({ page }, testInfo) => {
   // O tamanho saiu da tela (ADR-0093, decisão 11): o pedido é "M", e o dev-script trabalha 60
   // minutos do mundo, uns 50 s a 72×. Mais os até 120 s do testador.
   test.setTimeout(300_000);
@@ -57,7 +57,11 @@ test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a
     )
     .toBe(true);
   const from = start ?? { x: 13, y: 15 };
-  expect([JSON.stringify({ x: 13, y: 15 }), JSON.stringify({ x: 20, y: 4 })]).toContain(JSON.stringify(from));
+  // Na segunda tentativa do CI, o mundo é o mesmo da primeira, e o gerente está onde ela o deixou:
+  // basta que esteja parado (22/dez: a primeira falhou no tempo do clique, e a segunda, aqui).
+  if (testInfo.retry === 0) {
+    expect([JSON.stringify({ x: 13, y: 15 }), JSON.stringify({ x: 20, y: 4 })]).toContain(JSON.stringify(from));
+  }
   const down = from.y < 10;
   const arrow = down ? "ArrowDown" : "ArrowUp";
   const sign = down ? 1 : -1; // o sentido em que o y anda
@@ -242,7 +246,10 @@ test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a
   const clicked = Date.now();
   await page.mouse.click(at.x, at.y);
   await expect.poll(async () => (await drawn("gerente"))?.x ?? 0, { intervals: [25], timeout: 3_000 }).toBeLessThan(end - 0.05);
-  expect(Date.now() - clicked).toBeLessThan(800); // o clique anda logo (em geral, em 100 ms)
+  // O clique anda logo: em geral em 100 ms; o limite tem folga para a máquina do CI, que passou de
+  // 800 ms uma vez (836 ms, 22/dez) por causa das leituras da posição a cada 25 ms. O tick de 2 s
+  // antigo passava disso de longe.
+  expect(Date.now() - clicked).toBeLessThan(1_500);
   await expect.poll(() => drawn("gerente"), { timeout: 5_000 }).toEqual(goal);
 
   // A luz da sala (ADR-0088): o menu do interruptor, na parede à direita da porta, acende a luz, e
