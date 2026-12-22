@@ -208,6 +208,8 @@ def test_tabela_de_precos_do_ambiente() -> None:
         "claude-haiku-5-5",
         "claude-sonnet-5-5",
         "claude-opus-5-5",
+        "claude-opus-5-6",  # os 5.6 de 21/dez, no catálogo para a prova dos perfis (o M38)
+        "claude-sonnet-5-6",
         "claude-opus-4-8",  # o conselheiro (ADR-0074)
         "claude-fable-5-1",
         "claude-fable-5-2",  # o Fable atual, na prova de conformidade do escritório (ADR-0080)

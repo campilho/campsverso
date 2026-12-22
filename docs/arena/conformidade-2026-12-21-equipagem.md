@@ -25,3 +25,25 @@ O total foi de US$ 0,44. A prova rodou às 21h de São Paulo, fora do horário d
 - **O Claude Code estima o custo como se fosse a Anthropic:** cerca de US$ 0,05 por pedido, contra US$ 0,001 medidos pela nossa tabela. O aviso `hands.cost_mismatch` aparece, e o custo que vale é o nosso.
 - **O Codex 0.174 não conhece o GPT-6.3 Astra:** ele avisa que não tem os dados do modelo e usa os padrões. Os dois pedidos passaram assim mesmo. Um Codex mais novo, que conheça o modelo, entra numa troca de classe A, na janela das versões (ADR-0094). Não é desta noite.
 - **A Lívia não muda no mundo 06:** a ficha dela continua com o Gemini 4 Neon, já provado em 12/dez. O Helium só entra se a prova dos perfis o escolher, e então vem a conformidade dele.
+
+## A segunda rodada: as mãos novas e os modelos 5.6 (21/dez, mais tarde)
+
+Depois da emenda de 21/dez da ADR-0094 (as mãos sem a espera de 7 dias), entraram o Codex 0.179.0 e o `claude-agent-sdk` 0.2.201, com o CLI 2.1.354, numa imagem nova do computador (`campsverso-computador:5ad5355b3576`). No mesmo dia saíram o Opus 5.6 e o Sonnet 5.6, que entraram no catálogo com os preços do 5.5. O usuário deu o ok com o teto de US$ 2, e a prova rodou com `IMAGEM=` sem mexer na `:atual` do escritório vivo.
+
+| Mãos | Modelo | Onde | Passou | Respostas | Sem ação | Recusas | Formato | Escrever | Consertar | Custo | Tempo |
+|---|---|---|---|---:|---:|---:|---:|---|---|---:|---:|
+| Codex 0.179.0 | GPT-6.2 Sol | computador | sim | 18 | 0 | 0 | 0 | sim | sim | US$ 0,118 | 38 s |
+| Codex 0.179.0 | GPT-6.3 Astra | computador | sim | 11 | 0 | 0 | 0 | sim | sim | US$ 0,261 | 23 s |
+| Claude Code (CLI 2.1.354) | Opus 5.6 | computador | sim | 6 | 0 | 0 | 0 | sim | sim | US$ 0,037 | 11 s |
+| Claude Code (CLI 2.1.354) | DeepSeek V4.1 Flash | computador | sim | 7 | 0 | 0 | 0 | sim | sim | US$ 0,003 | 12 s |
+| o nosso harness | Opus 5.6 | no Mac | sim | 17 | 0 | 0 | 0 | sim | sim | US$ 0,079 | 27 s |
+| o nosso harness | Sonnet 5.6 | no Mac | sim | 14 | 0 | 0 | 0 | sim | sim | US$ 0,035 | 16 s |
+
+O total foi de US$ 0,53; a noite inteira, com a primeira rodada, US$ 0,97.
+
+**O que se vê:**
+- **O Codex 0.179 conhece o Astra 6.3:** o aviso dos dados do modelo sumiu.
+- **O Opus 5.6 no Claude Code** fez os dois pedidos em 6 respostas, como o Opus 5.5 em 12/dez.
+- **A nossa mente com os modelos 5.6 funciona:** a janela da conversa só acrescenta turnos e recomeça do zero, e a conferência nova do histórico (os blocos de raciocínio presos à conversa) não recusou nada.
+- **Os modelos 5.6 entram só no catálogo.** As fichas seguem com o 5.5 até a prova dos perfis, que decide.
+

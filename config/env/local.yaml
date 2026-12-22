@@ -24,6 +24,10 @@ models:  # dólares por milhão de tokens, tabela conferida em 28/out/2026 (ADR-
   # O cache lido do Sonnet 5.5 é 0,10 (0,05 da entrada); a tabela de 18/out dizia 0,20, e o M14 contou esse cache em dobro.
   claude-sonnet-5-5: {input_per_mtok: 2.00, output_per_mtok: 10.00, cache_read_per_mtok: 0.10, cache_write_per_mtok: 2.50}
   claude-opus-5-5: {input_per_mtok: 4.00, output_per_mtok: 20.00, cache_read_per_mtok: 0.20, cache_write_per_mtok: 5.00}
+  # O Opus 5.6 e o Sonnet 5.6, lançados em 21/dez/2026, com os preços do 5.5 (as páginas de cada modelo,
+  # lidas no mesmo dia: platform.claude.com/docs/en/models/opus-5-6/overview e sonnet-5-6/overview).
+  claude-opus-5-6: {input_per_mtok: 4.00, output_per_mtok: 20.00, cache_read_per_mtok: 0.20, cache_write_per_mtok: 5.00}
+  claude-sonnet-5-6: {input_per_mtok: 2.00, output_per_mtok: 10.00, cache_read_per_mtok: 0.10, cache_write_per_mtok: 2.50}
   # O conselheiro do Haiku (ADR-0074, decisão 9), pela tabela de 28/out/2026.
   claude-opus-4-8: {input_per_mtok: 5.00, output_per_mtok: 25.00, cache_read_per_mtok: 0.50, cache_write_per_mtok: 6.25}
   # O Fable 5.1 (ADR-0074, decisão 18), pela API da Anthropic.

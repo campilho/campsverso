@@ -116,6 +116,10 @@ componentes:
      aposenta: "não antes de 22/set/2027 (platform.claude.com/docs/en/about-claude/model-deprecations, lido em 7/dez/2026)"}
   - {nome: claude-sonnet-5-5, ecossistema: modelo, classe: D, papel: "a mente do gerente", fixado_em: [config/env/local.yaml, config/worlds],
      aposenta: "não antes de 28/set/2027 (a mesma página, 7/dez/2026)"}
+  - {nome: claude-opus-5-6, ecossistema: modelo, classe: D, papel: "candidato à mente e às mãos do Tiago (a prova dos perfis do M38)", fixado_em: [config/env/local.yaml],
+     aposenta: "não antes de 21/dez/2027 (platform.claude.com/docs/en/models/opus-5-6/overview, lido em 21/dez/2026)"}
+  - {nome: claude-sonnet-5-6, ecossistema: modelo, classe: D, papel: "candidato à mente do gerente (a prova dos perfis do M38)", fixado_em: [config/env/local.yaml],
+     aposenta: "não antes de 21/dez/2027 (platform.claude.com/docs/en/models/sonnet-5-6/overview, lido em 21/dez/2026)"}
   - {nome: claude-haiku-5-5, ecossistema: modelo, classe: D, papel: "a arena e as fitas baratas", fixado_em: [config/env/local.yaml],
      aposenta: "não antes de 7/out/2027 (a mesma página, 7/dez/2026)"}
   - {nome: claude-fable-5-2, ecossistema: modelo, classe: D, papel: "as decisões do gerente, a partir do M35 (ADR-0101, decisão 10)", fixado_em: [config/env/local.yaml],
