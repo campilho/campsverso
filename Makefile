@@ -41,7 +41,7 @@ NATS_ROLES := KERNEL ARCHIVER PERCEPTION CONTROLLER GATEWAY OPERATOR BUDGET MIND
 .DEFAULT_GOAL := help
 .PHONY: help setup contracts check check-rapido lint fmt types test arch contracts-check compat escritorio aplicar mundo-novo \
         up stop run ui ui-build sandbox jogar escritorio-aqui soak replay metrics travas ui-e2e mapa-visual mapa-variantes arte-escritorio sessoes tools secrets fita corrida \
-        arena arena-report arena-humano assistir juiz fos-prova conformidade maos maos-relatorio revisar revisor-calibrar \
+        arena arena-report arena-humano assistir juiz fos-prova conformidade perfis-prova maos maos-relatorio revisar revisor-calibrar \
         tools-maos ensaio-maos ensaio-homologacao computador-imagem dependencias conferir pessoa certificado
 
 help: ## lista os alvos
@@ -161,6 +161,9 @@ ensaio-maos: ## o ensaio das mãos (ADR-0095, decisão 6): o Claude Code e o Cod
 
 ensaio-homologacao: ## a homologação do M35 (ADR-0106) na ponta de um ramo deste repositório, no contêiner de verdade, sem modelo e sem o GitHub: a preparação, os testes da tela, o mundo de demonstração e a foto, em data/homologacao; a tela fica em http://127.0.0.1:8768 até o Ctrl+C; RAMO=projeto/ficha escolhe (padrão: o commit de agora); FINAL=1 roda também o gabarito do projeto (data/gabaritos/<projeto>); DEMO= e TESTES= são o mundo e os testes do plano do projeto (ADR-0109); SAIR=1 não espera; usa a imagem do make computador-imagem, ou a de IMAGEM=
 	uv run --locked python -m campsverso_testkit.homologacao $(if $(RAMO),--ramo $(RAMO),) $(if $(IMAGEM),--imagem $(IMAGEM),) $(if $(FINAL),--final,) $(if $(SAIR),--sair,) $(if $(DEMO),--mundo $(DEMO),) $(if $(TESTES),--testes $(TESTES),)
+
+perfis-prova: ## a prova dos perfis (o M38, ADR-0110): quatro pedidos do repositório (um robô, a tela, um conserto e um texto) para cada configuração das mãos (o harness, o modelo e o esforço), no computador do dev, com os testes, um teste escondido e o revisor de outra família; chama a API; teto de US$ 30 (TETO=); SO=1,3 escolhe as configurações; PEDIDOS=robo,tela escolhe os pedidos; SECO=1 é o ensaio, sem modelo e sem custo; RELATORIO=1 só escreve docs/arena/m38-os-perfis.md da pasta (PASTA=data/perfis/<data>); a sessão já feita não roda de novo
+	uv run --locked --env-file .env python -m campsverso_testkit.perfis $(if $(SO),--so $(SO),) $(if $(PEDIDOS),--pedidos $(PEDIDOS),) $(if $(PASTA),--out $(PASTA),) $(if $(TETO),--teto $(TETO),) $(if $(IMAGEM),--imagem $(IMAGEM),) $(if $(SECO),--seco,) $(if $(RELATORIO),--relatorio,)
 
 conformidade: ## a prova de conformidade do escritório (ADR-0077, decisão 11): dois pedidos curtos num repositório de exemplo, para cada modelo; chama a API. MODELOS=claude-sonnet-5-5,claude-opus-5-5 escolhe; MAOS=claude_code faz a prova pelo Claude Code (ADR-0089), com o Opus 5.5; MAOS=codex pelo Codex, com o GPT-6.2 Astra e a OPENAI_API_KEY; MAOS=antigravity pelo Antigravity, com o Gemini 4 Neon e a GEMINI_API_KEY (ADR-0093); COMPUTADOR=1 com as mãos de fora no computador do dev, no Docker (ADR-0096)
 	uv run --locked --env-file .env python -m campsverso_testkit.conformidade $(if $(MODELOS),--modelos $(MODELOS),) $(if $(MAOS),--maos $(MAOS),) $(if $(COMPUTADOR),--computador,) $(if $(IMAGEM),--imagem $(IMAGEM),)
