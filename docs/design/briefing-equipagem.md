@@ -161,6 +161,14 @@ Em passos, da porta, sem atravessar móvel nem divisória. É a mesma conta da p
 5. **A sala de reuniões cabe os quatro?** Cabe, justo: quatro cadeiras e o gerente de pé. Se incomodar, ela ganha uma coluna da sala do FOS 9000.
 6. **Duas Meis.** Trocar o nome da atendente quando o Research Studio sair do rascunho.
 
+**As respostas do usuário (21 e 22/dez):**
+1. A jaqueta coral, que entrou com a arte em 21/dez.
+2. Como a recomendação: o Rafael na mesa que era do Kenji (`mesa-3`) e a Mei na livre de cima (`mesa-7`), no `parametros.mesas` do mundo 06.
+3. **Seis mesas**, como o escritório vivo já roda. As cinco agradaram, e voltam se a proposta virar planta.
+4. **Depois.** O mundo 06 fica na `fos`; a proposta, inteira ou em partes, entra numa variante nova num mundo futuro, depois do exame.
+5. **Os quatro apertados**, com o gerente de pé.
+6. **Trocar o nome no Research Studio.** O usuário não vê problema em reaproveitar pessoas: a ideia dos clones e das versões de uma pessoa foi para o `docs/planos/futuro.md`.
+
 ## Os quadros
 
 | O print | O quadro |
