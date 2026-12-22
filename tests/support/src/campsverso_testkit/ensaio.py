@@ -157,8 +157,8 @@ GATE_PORT = 47819  # a porta das mãos do ensaio no Mac, fora das dos devs do es
 PREFIX = "campsverso-ensaio"
 
 
-def computer_settings() -> DockerSettings:
-    return DockerSettings(image=IMAGE, prefix=PREFIX, gate_ports={"ensaio": GATE_PORT})
+def computer_settings(image: str = IMAGE) -> DockerSettings:
+    return DockerSettings(image=image, prefix=PREFIX, gate_ports={"ensaio": GATE_PORT})
 
 
 async def machine_workspace(folder: Path, computer: DockerComputer) -> MachineWorkspace:
@@ -426,9 +426,11 @@ def report(outcomes: Sequence[Mapping[str, Any]]) -> str:
     return "\n".join(lines)
 
 
-async def run(harnesses: Sequence[str], out: Path, *, inside: bool = False) -> int:
+async def run(
+    harnesses: Sequence[str], out: Path, *, inside: bool = False, image: str = IMAGE
+) -> int:
     outcomes: list[dict[str, Any]] = []
-    computer = DockerComputer(computer_settings(), "ensaio", "ensaio") if inside else None
+    computer = DockerComputer(computer_settings(image), "ensaio", "ensaio") if inside else None
     if computer is not None:
         await computer.start()
     try:
@@ -457,6 +459,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--computador", action="store_true", help="no computador do dev (ADR-0096), no Docker"
     )
+    parser.add_argument("--imagem", default=IMAGE, help=f"a imagem do computador; padrão: {IMAGE}")
     args = parser.parse_args(argv)
     if sys.platform != "darwin" and not args.computador:
         print("o ensaio roda no cercado do macOS (sandbox-exec), ou com --computador")
@@ -472,7 +475,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     out = (args.out or REPO / "data" / "maos" / f"ensaio-{stamp}").resolve()
-    return asyncio.run(run(chosen, out, inside=bool(args.computador)))
+    return asyncio.run(run(chosen, out, inside=bool(args.computador), image=str(args.imagem)))
 
 
 if __name__ == "__main__":

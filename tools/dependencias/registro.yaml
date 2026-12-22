@@ -27,7 +27,7 @@ componentes:
   - nome: claude-code
     ecossistema: binario
     classe: A
-    papel: o CLI que vem dentro do claude-agent-sdk; o SDK escolhido é o maior cujo CLI não passa do canal estável (ADR-0094, decisão 18)
+    papel: o CLI que vem dentro do claude-agent-sdk; o SDK escolhido é o maior cujo CLI não passa do canal estável (ADR-0094, decisão 18), ou o que o usuário aprovar acima dele (decisão 32)
     fixado_em: [tools/computador/receita.yaml]
     consulta: {npm: "@anthropic-ai/claude-code", canal: stable}
   - nome: codex

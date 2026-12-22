@@ -37,9 +37,9 @@ Um `—` em publicado quer dizer que a consulta não sabe ler o publicado dele (
 ## As regras da troca
 
 - **Nunca de passagem.** Uma troca é um trabalho próprio, num commit próprio, com a prova da classe dela. Nunca dentro de outra tarefa, e nunca com um `uv lock --upgrade` sem dizer o pacote.
-- **A idade mínima de 7 dias.** O uv e o pnpm já a aplicam sozinhos (`exclude-newer = "7 days"` e `minimumReleaseAge: 10080`). Nos programas da receita, a regra é conferida à mão, e a tabela do `make dependencias` diz se a versão nova já tem 7 dias.
+- **A idade mínima de 7 dias.** O uv e o pnpm já a aplicam sozinhos (`exclude-newer = "7 days"` e `minimumReleaseAge: 10080`). Nos programas da receita, a regra é conferida à mão, e a tabela do `make dependencias` diz se a versão nova já tem 7 dias. **As mãos não esperam** (a emenda de 21/dez, ADR-0094, decisão 32): o Claude Code, o Codex e o Antigravity trocam pela aprovação do usuário, com a versão estável mais nova e a prova da classe A inteira; no uv, a exceção vai só para o pacote aprovado (`exclude-newer-package`).
 - **A janela mensal,** para a versão que durar mais de um mês, nunca no meio do trabalho de outro marco. Uma correção de segurança que nos atinge entra fora da janela.
-- **O canal estável do fornecedor, quando existir.** No Claude Code, o SDK escolhido é o maior cujo CLI não passa do canal `stable` do npm, que fica cerca de uma semana atrás do último e pula as versões com regressão grave.
+- **O canal estável do fornecedor, quando existir.** No Claude Code, o SDK escolhido é o maior cujo CLI não passa do canal `stable` do npm, que fica cerca de uma semana atrás do último e pula as versões com regressão grave. O usuário pode pedir uma versão acima dele, como o CLI 2.1.354 de 21/dez, o primeiro com o Opus 5.6 e o Sonnet 5.6.
 - **Cada execução grava as versões que usou** (o SDK, o CLI, o Codex e o modelo), para o diagnóstico.
 - **Uma dependência nova** entra no registro no mesmo commit que a traz, com a classe e o papel.
 

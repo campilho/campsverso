@@ -118,13 +118,13 @@ RUN set -eu; \
     ln -s "$d/nats-server" /opt/campsverso/tools/bin/; \
     rm -f "$f"
 
-# claude-code 2.1.332. O hash: a roda do claude-agent-sdk para Linux, com a URL e o sha256 do
+# claude-code 2.1.354. O hash: a roda do claude-agent-sdk para Linux, com a URL e o sha256 do
 # uv.lock; o programa vem de claude_agent_sdk/_bundled/claude, o CLI que o SDK traz (a receita o
 # fixa assim).
 RUN set -eu; \
     case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
-      arm64) url=https://files.pythonhosted.org/packages/94/d4/860af1e681d1521941072f37c44d1d0547ecd8629c586ec4db36f60f4ab2/claude_agent_sdk-0.2.189-py3-none-manylinux_2_17_aarch64.whl; hash=7e89e56f968a2f2b09e1a86cb66a937f004fc33948faad66425df847b07c5769; check=sha256sum ;; \
-      amd64) url=https://files.pythonhosted.org/packages/34/80/6c8478d1947276686aafac14ad86baa0cfc12b361c11fba4d03f2d046976/claude_agent_sdk-0.2.189-py3-none-manylinux_2_17_x86_64.whl; hash=b26a6a30a4e2cb025a6f5c95e1ce4469b38fcc51015c392f627bea7c948d67ad; check=sha256sum ;; \
+      arm64) url=https://files.pythonhosted.org/packages/87/be/dd3e3cd8c4373ec3ffbc98afeace16bca9a8ca9bb308c9adecf05a7e1dca/claude_agent_sdk-0.2.201-py3-none-manylinux_2_17_aarch64.whl; hash=cc565049ec23edb4ed5320fb82f456310ff02242b4b380b50ae0191d59249a32; check=sha256sum ;; \
+      amd64) url=https://files.pythonhosted.org/packages/45/b2/fbc8098bb298fcb5aba1151fd7fa989a7cf1de2c1af81ae9e1e39fac6d4c/claude_agent_sdk-0.2.201-py3-none-manylinux_2_17_x86_64.whl; hash=38567255395cc1dff92cb2e82a2f804a892e650ba34984e47b4861159c100239; check=sha256sum ;; \
       *) echo "claude-code: sem download para esta arquitetura" >&2; exit 1 ;; \
     esac; \
     f=/tmp/claude-agent-sdk.whl; d=/opt/campsverso/tools/claude-code; \
@@ -133,17 +133,17 @@ RUN set -eu; \
     mkdir -p "$d"; \
     unzip -q -j "$f" claude_agent_sdk/_bundled/claude claude_agent_sdk/_bundled/claude.version -d "$d"; \
     read -r version _ < "$d/claude.version"; \
-    test "$version" = 2.1.332; \
+    test "$version" = 2.1.354; \
     chmod 0755 "$d/claude"; \
     ln -s "$d/claude" /opt/campsverso/tools/bin/; \
     rm -f "$f"
 
-# codex 0.174.0. O hash: o digest de cada arquivo na release do GitHub da OpenAI; o pacote completo
+# codex 0.179.0. O hash: o digest de cada arquivo na release do GitHub da OpenAI; o pacote completo
 # (o codex-package), com o modo código, como o make tools-maos.
 RUN set -eu; \
     case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
-      arm64) url=https://github.com/openai/codex/releases/download/rust-v0.174.0/codex-package-aarch64-unknown-linux-musl.tar.gz; hash=9f1bb312a958178ac3e08a1cadb39a9f1a7eaa8db49de69108e53c4500a5e90a; check=sha256sum ;; \
-      amd64) url=https://github.com/openai/codex/releases/download/rust-v0.174.0/codex-package-x86_64-unknown-linux-musl.tar.gz; hash=c354d08714521549f1b7f68de00c1eceab1672ef621f421e803ba056a7a51013; check=sha256sum ;; \
+      arm64) url=https://github.com/openai/codex/releases/download/rust-v0.179.0/codex-package-aarch64-unknown-linux-musl.tar.gz; hash=2e03124a73bd05e332fca1d82beccdcdc05890ec3629fba919aa4044bec7d179; check=sha256sum ;; \
+      amd64) url=https://github.com/openai/codex/releases/download/rust-v0.179.0/codex-package-x86_64-unknown-linux-musl.tar.gz; hash=415bdd1152999b6d54c36986fb8f0b6fcf0ed6dfd1fdeab6f3137273cf1eb3cf; check=sha256sum ;; \
       *) echo "codex: sem download para esta arquitetura" >&2; exit 1 ;; \
     esac; \
     f=/tmp/codex.tar.gz; d=/opt/campsverso/tools/codex; \
@@ -249,7 +249,7 @@ RUN for program in curl wget ssh scp; do \
 RUN /opt/campsverso/tools/bin/chrome-headless-shell --version | \
       grep -qF -- '159.0.8154.6'
 # O que as travas que encheram os caches pedem de fora.
-RUN printf '%s  %s\n' b6c927abd3c4850ff4c8e05a99f8ae6d75f524fa88e7f2af5dc2b034e949cb00 uv.lock \
+RUN printf '%s  %s\n' c9e833f64f3e17b01a24f071771f937afa38657574d65fe4b1e5ec1f14960fe2 uv.lock \
       efdf38053421beaf4a8f68684d224cc0944b7813b1d18a25d14e69a9e2dfc38c pnpm-lock.yaml > /opt/campsverso/travas.sha256
 # O computador não tem internet: o uv e o pnpm já começam sem rede.
 ENV PATH=/opt/campsverso/bin:/opt/campsverso/tools/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
@@ -269,9 +269,9 @@ LABEL org.opencontainers.image.title="campsverso-computador" \
       org.opencontainers.image.description="O computador do dev do Campsverso (ADR-0096)" \
       org.opencontainers.image.base.name="docker.io/library/debian:trixie-20261104-slim" \
       org.opencontainers.image.base.digest="sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2" \
-      campsverso.receita.sha256="140fe0d5d2f63414d8fe2d828df64fe27408c5edd994c68471ec4a7e788879d8" \
-      campsverso.downloads.sha256="c9cbcfa5c965fc3972cf0c2664242fcd9cf002287d7a13e8afd8b49b8928ee23" \
-      campsverso.uv-lock.sha256="b6c927abd3c4850ff4c8e05a99f8ae6d75f524fa88e7f2af5dc2b034e949cb00" \
+      campsverso.receita.sha256="cc201a96d63d63ff416faade48996371415724b4591b93462020f32d619b0de1" \
+      campsverso.downloads.sha256="94d43ac5d373e6e18160668a0eeddb4c54e59fa4c1aef3c920ec898096da14a6" \
+      campsverso.uv-lock.sha256="c9e833f64f3e17b01a24f071771f937afa38657574d65fe4b1e5ec1f14960fe2" \
       campsverso.pnpm-lock.sha256="efdf38053421beaf4a8f68684d224cc0944b7813b1d18a25d14e69a9e2dfc38c"
 USER 1000:1000
 WORKDIR /home/dev

@@ -817,21 +817,26 @@ def outside_hands(
     return hands_of
 
 
-def prova_computer() -> DockerComputer:
+def prova_computer(image: str = COMPUTER_IMAGE) -> DockerComputer:
     """O computador da prova: um só para a prova inteira, removido no fim."""
     settings = DockerSettings(
-        image=COMPUTER_IMAGE, prefix=COMPUTER_PREFIX, gate_ports={COMPUTER_AVATAR: COMPUTER_PORT}
+        image=image, prefix=COMPUTER_PREFIX, gate_ports={COMPUTER_AVATAR: COMPUTER_PORT}
     )
     return DockerComputer(settings, WORLD, COMPUTER_AVATAR)
 
 
 async def run(
-    models: Sequence[str], out: Path, harness: str = "api", *, inside: bool = False
+    models: Sequence[str],
+    out: Path,
+    harness: str = "api",
+    *,
+    inside: bool = False,
+    image: str = COMPUTER_IMAGE,
 ) -> int:
     if inside and harness == "api":
         print("o computador é das mãos de fora: use --maos claude_code, codex ou antigravity")
         return 2
-    computer = prova_computer() if inside else None
+    computer = prova_computer(image) if inside else None
     if computer is not None:
         await computer.start()
         # A casa do computador é um volume que fica de uma prova para a outra (a memória do dev):
@@ -908,13 +913,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--computador", action="store_true", help="no computador do dev, no Docker (ADR-0096)"
     )
+    parser.add_argument(
+        "--imagem", default=COMPUTER_IMAGE, help=f"a imagem do computador; padrão: {COMPUTER_IMAGE}"
+    )
     args = parser.parse_args(argv)
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     out = args.out or REPO / "data" / "conformidade" / stamp
     harness = str(args.maos)
     given = str(args.modelos or ",".join(MODELS if harness == "api" else (HANDS_MODELS[harness],)))
     models = [m.strip() for m in given.split(",") if m.strip()]
-    return asyncio.run(run(models, out, harness, inside=bool(args.computador)))
+    return asyncio.run(
+        run(models, out, harness, inside=bool(args.computador), image=str(args.imagem))
+    )
 
 
 if __name__ == "__main__":

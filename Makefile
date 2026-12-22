@@ -25,9 +25,9 @@ NATS_BIN := .tools/bin/nats-server
 # atualiza sozinho ao rodar; no cercado das mãos, sem rede nem escrita fora do espaço, não consegue.
 # O Codex vem no pacote completo do release (o codex-package): o modo código, que é como ele roda
 # comandos, precisa do codex-code-mode-host ao lado do codex (o ensaio de 23/nov).
-CODEX_VERSION := 0.174.0
-CODEX_SHA256_darwin-arm64 := 60613f4f92d319ffc3065b8c07bb1339069eaec7b8e29050c69aed1f59224ef5
-CODEX_SHA256_linux-amd64 := c354d08714521549f1b7f68de00c1eceab1672ef621f421e803ba056a7a51013
+CODEX_VERSION := 0.179.0
+CODEX_SHA256_darwin-arm64 := f5ddaf7d46079c0129c96a7f338aaa45720dc01ff0c27354c211e7beeecc9333
+CODEX_SHA256_linux-amd64 := 415bdd1152999b6d54c36986fb8f0b6fcf0ed6dfd1fdeab6f3137273cf1eb3cf
 CODEX_DIR := .tools/codex-pacote-v$(CODEX_VERSION)
 AGY_VERSION := 1.5.14
 AGY_BUILD := 1.5.14-5302690847260672
@@ -157,13 +157,13 @@ maos-relatorio: ## a tabela da comparação das mãos em docs/arena/m26-as-maos.
 	uv run --locked python -m campsverso_testkit.maos --relatorio $(if $(PASTA),--out $(PASTA),) $(if $(DESTINO),--destino $(DESTINO),)
 
 ensaio-maos: ## o ensaio das mãos (ADR-0095, decisão 6): o Claude Code e o Codex de verdade, no cercado, diante de um modelo falso local; confere que sobem, rodam comandos e chamam os robôs, e que a alfândega da porta deixa passar o pedido de cada um; sem custo e sem a API; a cada troca de versão de um harness e antes de cada prova paga; SO=codex escolhe; PASTA= escolhe a pasta (padrão: data/maos/ensaio-<data-hora>); COMPUTADOR=1 roda no computador do dev, no Docker (ADR-0096); SO=antigravity, só com COMPUTADOR=1, ensaia o agy diante de um Gemini falso
-	uv run --locked python -m campsverso_testkit.ensaio $(if $(SO),--so $(SO),) $(if $(PASTA),--out $(PASTA),) $(if $(COMPUTADOR),--computador,)
+	uv run --locked python -m campsverso_testkit.ensaio $(if $(SO),--so $(SO),) $(if $(PASTA),--out $(PASTA),) $(if $(COMPUTADOR),--computador,) $(if $(IMAGEM),--imagem $(IMAGEM),)
 
 ensaio-homologacao: ## a homologação do M35 (ADR-0106) na ponta de um ramo deste repositório, no contêiner de verdade, sem modelo e sem o GitHub: a preparação, os testes da tela, o mundo de demonstração e a foto, em data/homologacao; a tela fica em http://127.0.0.1:8768 até o Ctrl+C; RAMO=projeto/ficha escolhe (padrão: o commit de agora); FINAL=1 roda também o gabarito do projeto (data/gabaritos/<projeto>); DEMO= e TESTES= são o mundo e os testes do plano do projeto (ADR-0109); SAIR=1 não espera; usa a imagem do make computador-imagem, ou a de IMAGEM=
 	uv run --locked python -m campsverso_testkit.homologacao $(if $(RAMO),--ramo $(RAMO),) $(if $(IMAGEM),--imagem $(IMAGEM),) $(if $(FINAL),--final,) $(if $(SAIR),--sair,) $(if $(DEMO),--mundo $(DEMO),) $(if $(TESTES),--testes $(TESTES),)
 
 conformidade: ## a prova de conformidade do escritório (ADR-0077, decisão 11): dois pedidos curtos num repositório de exemplo, para cada modelo; chama a API. MODELOS=claude-sonnet-5-5,claude-opus-5-5 escolhe; MAOS=claude_code faz a prova pelo Claude Code (ADR-0089), com o Opus 5.5; MAOS=codex pelo Codex, com o GPT-6.2 Astra e a OPENAI_API_KEY; MAOS=antigravity pelo Antigravity, com o Gemini 4 Neon e a GEMINI_API_KEY (ADR-0093); COMPUTADOR=1 com as mãos de fora no computador do dev, no Docker (ADR-0096)
-	uv run --locked --env-file .env python -m campsverso_testkit.conformidade $(if $(MODELOS),--modelos $(MODELOS),) $(if $(MAOS),--maos $(MAOS),) $(if $(COMPUTADOR),--computador,)
+	uv run --locked --env-file .env python -m campsverso_testkit.conformidade $(if $(MODELOS),--modelos $(MODELOS),) $(if $(MAOS),--maos $(MAOS),) $(if $(COMPUTADOR),--computador,) $(if $(IMAGEM),--imagem $(IMAGEM),)
 
 DIAS ?= 1
 

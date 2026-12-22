@@ -67,6 +67,9 @@ package = false
 required-version = "==0.13.13"
 # A idade mínima de 7 dias para o que o uv resolve (ADR-0094, decisão 17).
 exclude-newer = "7 days"
+# As mãos não esperam os 7 dias, pela aprovação do usuário (ADR-0094, decisão 32): o SDK do Claude
+# Code vai até a data da versão aprovada, o 0.2.201 de 21/dez, com o CLI 2.1.354.
+exclude-newer-package = { claude-agent-sdk = "2026-12-22T00:00:00Z" }
 
 [tool.uv.workspace]
 members = [

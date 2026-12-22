@@ -1,6 +1,6 @@
 # ADR-0094 — A organização, o Oráculo e as trocas controladas de componentes (decisões de 27 e 28/nov)
 
-**Status:** aceita, com as emendas de 28/nov (as decisões 15 a 19) e de 5/dez (as decisões 20 a 31) · **Data:** 2026-11-28 · **Marco:** v0.4, fora dos marcos (nenhum código muda com esta ADR)
+**Status:** aceita, com as emendas de 28/nov (as decisões 15 a 19), de 5/dez (as decisões 20 a 31) e de 21/dez (as decisões 32 e 33) · **Data:** 2026-11-28 · **Marco:** v0.4, fora dos marcos (nenhum código muda com esta ADR)
 **Altera:** ADR-0077, a regra 3 das regras do escritório (todo LLM é um avatar humano); ADR-0060, decisão 2 (a memória por avatar e por mundo), na direção
 **Complementa:** ADR-0031 e ADR-0053 (as camadas do cartucho e da arte); ADR-0070 (o oráculo da fazenda); ADR-0083 (o supervisor); ADR-0089 e ADR-0093 (as mãos e as versões fixadas)
 
@@ -177,6 +177,18 @@ Por fim, o usuário perguntou se os modelos de fronteira já não trazem as boas
     - o exemplo do usuário: a linguagem principal dos projetos do estúdio de desenvolvimento (o "Dev Studio", nas palavras dele) é o Python, como um desenvolvedor humano tem uma ou duas linguagens que conhece e prefere;
     - a linguagem principal é uma preferência (decisão 22): uma organização ou um projeto pode escolher outra, com o motivo escrito. Neste repositório já é assim, com o Python no backend e o TypeScript na tela;
     - o `CLAUDE.md` deste repositório dá o tom: ele não explica o que é um teste, e diz "escreva o teste junto com o código".
+
+### A emenda de 21/dez: as mãos sem a espera de 7 dias
+
+O Codex 0.174 não conhecia o GPT-6.3 Astra, que entrou na lista dele na versão 0.178, de 15/dez. O Claude Code só passou a conhecer o Opus 5.6 e o Sonnet 5.6, lançados em 21/dez, no CLI 2.1.354, publicado no mesmo dia. Com a regra dos 7 dias, as mãos ficariam uma semana atrás de cada modelo novo. O usuário decidiu:
+
+32. **As mãos não esperam os 7 dias** (muda as decisões 12, 17 e 18 só para elas): o Claude Code (o CLI, pelo `claude-agent-sdk`), o Codex e o Antigravity CLI.
+    - A troca de uma delas depende só da aprovação do usuário, com a versão dita.
+    - Entra a versão estável mais nova, nunca uma de teste (alfa, beta ou `next`).
+    - No Claude Code, a versão pode passar do canal estável (decisão 18), quando o usuário a pede.
+    - No uv, a exceção vai pacote a pacote (`exclude-newer-package`), com a data da versão aprovada. O resto do projeto segue com os 7 dias.
+    - A prova da classe A continua inteira: o `make check`, o ensaio das mãos, a imagem nova do computador e a conformidade paga.
+33. **A primeira troca por esta regra,** em 21/dez: o Codex 0.179.0 (17/dez) e o `claude-agent-sdk` 0.2.201 (21/dez), com o CLI 2.1.354. O Antigravity não muda.
 
 ## Consequências
 

@@ -53,27 +53,27 @@ baixar:
       url: https://github.com/nats-io/nats-server/releases/download/v2.14.10/nats-server-v2.14.10-linux-amd64.tar.gz
       sha256: 464f118a8aecf293e405514c1ab2c197a5d9209e58e36a5d05ad9577e5ee9b99
   claude-code:
-    versao: '2.1.332'
+    versao: '2.1.354'
     origem: >-
       a roda do claude-agent-sdk para Linux, com a URL e o sha256 do uv.lock; o programa vem de
       claude_agent_sdk/_bundled/claude, o CLI que o SDK traz (a receita o fixa assim)
     linux-arm64:
-      url: https://files.pythonhosted.org/packages/94/d4/860af1e681d1521941072f37c44d1d0547ecd8629c586ec4db36f60f4ab2/claude_agent_sdk-0.2.189-py3-none-manylinux_2_17_aarch64.whl
-      sha256: 7e89e56f968a2f2b09e1a86cb66a937f004fc33948faad66425df847b07c5769
+      url: https://files.pythonhosted.org/packages/87/be/dd3e3cd8c4373ec3ffbc98afeace16bca9a8ca9bb308c9adecf05a7e1dca/claude_agent_sdk-0.2.201-py3-none-manylinux_2_17_aarch64.whl
+      sha256: cc565049ec23edb4ed5320fb82f456310ff02242b4b380b50ae0191d59249a32
     linux-amd64:
-      url: https://files.pythonhosted.org/packages/34/80/6c8478d1947276686aafac14ad86baa0cfc12b361c11fba4d03f2d046976/claude_agent_sdk-0.2.189-py3-none-manylinux_2_17_x86_64.whl
-      sha256: b26a6a30a4e2cb025a6f5c95e1ce4469b38fcc51015c392f627bea7c948d67ad
+      url: https://files.pythonhosted.org/packages/45/b2/fbc8098bb298fcb5aba1151fd7fa989a7cf1de2c1af81ae9e1e39fac6d4c/claude_agent_sdk-0.2.201-py3-none-manylinux_2_17_x86_64.whl
+      sha256: 38567255395cc1dff92cb2e82a2f804a892e650ba34984e47b4861159c100239
   codex:
-    versao: '0.174.0'
+    versao: '0.179.0'
     origem: >-
       o digest de cada arquivo na release do GitHub da OpenAI; o pacote completo (o codex-package), com
       o modo código, como o make tools-maos
     linux-arm64:
-      url: https://github.com/openai/codex/releases/download/rust-v0.174.0/codex-package-aarch64-unknown-linux-musl.tar.gz
-      sha256: 9f1bb312a958178ac3e08a1cadb39a9f1a7eaa8db49de69108e53c4500a5e90a
+      url: https://github.com/openai/codex/releases/download/rust-v0.179.0/codex-package-aarch64-unknown-linux-musl.tar.gz
+      sha256: 2e03124a73bd05e332fca1d82beccdcdc05890ec3629fba919aa4044bec7d179
     linux-amd64:
-      url: https://github.com/openai/codex/releases/download/rust-v0.174.0/codex-package-x86_64-unknown-linux-musl.tar.gz
-      sha256: c354d08714521549f1b7f68de00c1eceab1672ef621f421e803ba056a7a51013
+      url: https://github.com/openai/codex/releases/download/rust-v0.179.0/codex-package-x86_64-unknown-linux-musl.tar.gz
+      sha256: 415bdd1152999b6d54c36986fb8f0b6fcf0ed6dfd1fdeab6f3137273cf1eb3cf
   agy:
     versao: '1.5.14'
     origem: >-
