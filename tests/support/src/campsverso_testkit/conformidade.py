@@ -58,7 +58,7 @@ from campsverso_adapters import ModelPrices, RecordingModel, SystemWallClock, co
 from campsverso_adapters.computer_docker import DockerComputer, DockerSettings
 from campsverso_adapters.hands_outside import OUTSIDE_KEYS, pinned_program
 from campsverso_adapters.hands_outside import outside_hands as build_outside_hands
-from campsverso_adapters.model_routes import model_port
+from campsverso_adapters.model_routes import direct_upstreams, model_port
 from campsverso_adapters.workshop_local import LocalWorkshop, sync_env
 from campsverso_adapters.workshop_machine import MachineWorkshop, MachineWorkspace
 from campsverso_adapters.workshop_review import review
@@ -789,9 +789,17 @@ def pinned(program: str, tools: Path = REPO / ".tools" / "bin") -> list[str] | N
     return pinned_program(program, tools)
 
 
-def outside_hands(harness: str, key: str, out: Path, tape: Path) -> Callable[[CallMeter], Hands]:
+def outside_hands(
+    harness: str,
+    key: str,
+    out: Path,
+    tape: Path,
+    direct: Mapping[str, tuple[str, str]] | None = None,
+) -> Callable[[CallMeter], Hands]:
     """As mãos de fora de uma prova, que gravam a fita da porta e medem pelo medidor dela. O Codex
-    e o Antigravity vêm do `.tools/bin`, com a versão fixa, quando estão lá."""
+    e o Antigravity vêm do `.tools/bin`, com a versão fixa, quando estão lá. O Claude Code leva os
+    modelos dos provedores diretos (a DeepSeek, o M38), como no escritório."""
+    extra: dict[str, Any] = {"direct": dict(direct or {})} if harness == "claude_code" else {}
 
     def hands_of(meter: CallMeter) -> Hands:
         return build_outside_hands(
@@ -803,6 +811,7 @@ def outside_hands(harness: str, key: str, out: Path, tape: Path) -> Callable[[Ca
             tape=tape,
             tape_mode="record",
             warn=_warn,
+            **extra,
         )
 
     return hands_of
@@ -850,7 +859,7 @@ async def _run(models: Sequence[str], out: Path, harness: str, inside: Inside | 
             return 2
         print(f"{model} ({harness}): os dois pedidos...", flush=True)
         if harness == "api":
-            api = model_port(model, routes=env.routes, clock=clock)
+            api = model_port(model, routes=env.routes, clock=clock, direct=env.direct)
             tape = RecordingModel(api, out / f"{slug(model)}.jsonl", "record", clock=clock)
             try:
                 verdict = await prove(model, tape, prices, out)
@@ -861,11 +870,15 @@ async def _run(models: Sequence[str], out: Path, harness: str, inside: Inside | 
             # pela OpenRouter (ADR-0093, decisão 2).
             name = HANDS_KEYS[harness]
             key = os.environ.get(name, "")
+            direct = direct_upstreams(env.direct)
+            if model in env.direct and model not in direct:
+                print(f"{model} ({harness}): falta a chave do provedor direto no .env")
+                return 2
             if not key or (harness == "claude_code" and model in env.routes):
                 print(f"{model} ({harness}): falta a chave {name} no .env, ou o modelo não é dele")
                 return 2
             tape_path = out / f"{label(model, harness)}.jsonl"
-            hands_of = outside_hands(harness, key, out, tape_path)
+            hands_of = outside_hands(harness, key, out, tape_path, direct)
             verdict = await prove_hands(model, hands_of, env.models, out, inside=inside)
         verdicts.append(verdict)
         t = verdict.tally

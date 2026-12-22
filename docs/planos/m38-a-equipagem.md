@@ -216,10 +216,10 @@ Os três primeiros vêm da comparação das mãos (`make maos`).
 5. A janela do projeto com os desenhos. *Feito em 21/dez.*
 
 **Parte 3: as portas e o lote** (sem custo, menos a conformidade)
-6. A rota da DeepSeek nas duas portas e o preço por horário. *Feito em 21/dez, sem a chave: falta a conformidade, que chama a API.*
+6. A rota da DeepSeek nas duas portas e o preço por horário. *Feito em 21/dez; a conformidade passou à noite, com a chave nova, por US$ 0,006 (`docs/arena/conformidade-2026-12-21-equipagem.md`).*
 7. O `cache_discount` no medidor. *Achado em 21/dez: o campo não vem na resposta, só na consulta `GET /generation` de cada chamada (a documentação da OpenRouter de hoje). A resposta já traz os tokens lidos e gravados no cache e o custo cobrado, que o medidor grava: o desconto sai da conta com a tabela, lida do arquivo, sem chamada a mais. A decidir com você.*
 8. O lote da Anthropic, a reflexão da noite e os resumos do FOS.
-9. A janela das versões: os modelos novos no catálogo e, se for preciso, os harnesses. *Os modelos no catálogo, com os preços de 21/dez (developers.openai.com/api/docs/pricing, aistudio.google.com/docs/pricing). Os harnesses ficam para a conformidade, que chama a API.*
+9. A janela das versões: os modelos novos no catálogo e, se for preciso, os harnesses. *Os modelos no catálogo, com os preços de 21/dez (developers.openai.com/api/docs/pricing, aistudio.google.com/docs/pricing). A conformidade de 21/dez passou com os harnesses de sempre: o Codex 0.174 com o Sol e o Astra 6.3, o Claude Code com a DeepSeek e as duas mentes novas, por US$ 0,44 no total. O Codex não conhece o Astra 6.3 e usa os dados padrão; um Codex mais novo fica para a janela.*
 
 **Parte 4: o elenco** (sem custo; a arte é sua)
 10. O pedido de arte para o Claude Design. *Escrito em 21/dez: `docs/design/briefing-elenco-novo.md`.*
