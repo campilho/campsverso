@@ -45,3 +45,35 @@ Até aqui, as mãos falavam direto com o laboratório (ADR-0093, decisão 2), ma
 17. **O `cache_discount` da OpenRouter sai do marco** (era o item 7 do plano): com as mentes e o revisor direto, o cache é o que o laboratório cobra, e a OpenRouter fica sem uso no mundo 06.
 18. **O lote da noite fica para depois** (era a decisão 10): no mundo 06 só a mente do Tiago passa pela Anthropic, e o lote pouparia uns US$ 1,50 por mês. Está no `futuro.md`, com a conta.
 
+
+## Como ficou (23/dez, o fechamento)
+
+- **O "pronto quando" do plano:**
+  - **os perfis:** a ficha tem `hands` (executar), com o sistema, o modelo e o esforço, e dentro dele `plan` (planejar), com o modelo e o esforço. A sessão das mãos leva o perfil do pedido, e não o esforço da mente. A prancheta e a devolução mostram o perfil, e o `make medida` separa as sessões por perfil;
+  - **o desenho antes do plano:** a função `desenhar` lê o repositório no perfil de planejar e entrega um texto de até 3.000 caracteres. O plano espera os desenhos por até uma hora de expediente, e o mural os põe numa fase só deles, "O desenho";
+  - **o conserto que sobe:** a terceira volta de um pedido vai no perfil de planejar;
+  - **a Mei:** passou na conformidade de 21/dez e fez as quatro tarefas da prova pelo Claude Code com a DeepSeek, por US$ 0,14 a configuração;
+  - **o lote:** adiado (a decisão 18);
+  - **a prova:** está em `docs/arena/m38-os-perfis.md`. Das 14 configurações, 12 fizeram as quatro tarefas depois das três correções da prova, e o esforço maior não fez nenhuma tarefa que o menor não fez. As fichas do Tiago (Opus 5.6 medium) e da Lívia (Neon high) mudaram, e as do Rafael e da Mei ficaram;
+  - **o mundo 06:** está no escritório vivo desde 22/dez. O push de 23/dez trouxe a rota direta (`direto:` no arquivo do mundo, lido pelo `for_world`) e as fichas novas. O vivo trocou às 00:59, com 14 segundos fora do ar, e as mentes subiram sem aviso de chave.
+- **A rota direta** (decisões 16 e 17):
+  - A OpenAI vai pela Responses API, com `store: false` e o raciocínio cifrado guardado num bloco próprio, que volta como veio.
+  - O Google vai pelo `generateContent`, com as partes guardadas inteiras, para a assinatura do pensamento voltar na mesma parte.
+  - O que o Gemini manda como resposta quebrada vira um erro que se tenta de novo.
+  - As mãos do Claude Code só recebem os provedores diretos na língua da Anthropic.
+  - A conformidade curta passou nos dois, por US$ 0,20: todas as respostas vieram do laboratório, com o cache lido.
+- **Os três erros da prova** estão no relatório:
+  - o conserto num caminho protegido pela constituição, que rodou de novo no robô `resumo`;
+  - um caso injusto no teste escondido;
+  - cinco graves falsos do revisor no texto.
+  
+  A tabela gerada fica como a prova a deu, e a corrigida vem logo abaixo dela.
+- **O teto do Google:** o projeto do AI Studio tem um teto de gasto por mês, e ao bater nele o Antigravity recebe o 429. O usuário subiu o teto. Quem cuida dele é o proprietário, como os saldos.
+- **Fica para depois** (`futuro.md`):
+  - o Helium ou o Hydrogen para a Lívia, já que o Antigravity fixado não tem o Helium;
+  - uma linha nas instruções do revisor para conferir os números na fonte, com uma calibração nova;
+  - o lote da noite.
+- **Os números:**
+  - 22 commits, 206 arquivos, 14.767 linhas a mais e 623 a menos;
+  - no `make check` do push, 2.240 testes em Python e 321 na tela, mais os 27 da tela no navegador, no Linux;
+  - a API custou US$ 14,20, para o teto de US$ 35.

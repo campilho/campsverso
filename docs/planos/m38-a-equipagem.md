@@ -1,5 +1,7 @@
 # M38 — A equipagem
 
+*O M38 está feito (23/dez), menos o lote da noite, que o usuário adiou em 22/dez: o "Como ficou" na §15.*
+
 **Proposto em 20/dez/2026 e aprovado pelo usuário em 21/dez,** com as seis decisões como recomendadas (ADR-0110). Nasce do estudo `v0.5-os-modelos-e-o-esforco.md` e das três respostas do proprietário no mesmo dia:
 
 - **A equipagem entra antes do ensaio.** O exame e o fechamento passam a ser o M39 (o plano `m39-o-exame-e-o-fechamento.md` muda de nome; a parte 1 dele já está feita).
@@ -230,7 +232,7 @@ Os três primeiros vêm da comparação das mãos (`make maos`).
 13. As fichas ajustadas pela prova. *Feitas em 23/dez: o Tiago executa com o Opus 5.6 medium, e a Lívia com o Neon high (o Helium não existe no Antigravity fixado); o Rafael e a Mei ficam como estavam.*
 
 **Parte 6: o fechamento**
-14. O `make check`, os testes da tela, o push com o seu ok e o mundo 06 no escritório vivo.
+14. O `make check`, os testes da tela, o push com o seu ok e o mundo 06 no escritório vivo. *Feito em 22 e 23/dez: o mundo 06 subiu no escritório vivo em 22/dez, e o push de 23/dez, com o `make check` e os 27 testes da tela no Linux, trocou o vivo às 00:59.*
 
 **Depois do marco:** o ensaio da tela da ficha (agora no começo do M39), e então o exame.
 
@@ -264,3 +266,34 @@ Os três primeiros vêm da comparação das mãos (`make maos`).
    - *Recomendo.*
 6. **O exame e o fechamento passam a ser o M39,** e a ADR-0101 ganha uma emenda.
    - *Recomendo.*
+
+## 15. Como ficou (23/dez, o fechamento)
+
+**O M38 está feito, menos o lote da noite.** O "pronto quando" do começo:
+- **a ficha diz o perfil de planejar e o de executar** de cada dev, e a sessão das mãos usa o esforço do perfil, e não o da mente (a parte 1);
+- **num projeto, os devs desenham antes do plano,** e o plano espera os desenhos; no mundo 06, só o Rafael tem a função de planejar (a parte 2);
+- **o pedido devolvido duas vezes volta no perfil de planejar** (a parte 1);
+- **a Mei programa com a DeepSeek pelo Claude Code,** no computador dela: a conformidade de 21/dez e as oito sessões da DeepSeek na prova;
+- **o lote da noite não entrou:** o usuário o adiou em 22/dez, porque pouparia uns US$ 1,50 por mês (o item 8 e o `futuro.md`);
+- **a prova dos perfis** está em `docs/arena/m38-os-perfis.md`, e as fichas usam o que ela mostrou: o Tiago executa com o Opus 5.6 medium, e a Lívia com o Neon high;
+- **o mundo 06 roda no escritório vivo com os quatro devs** desde 22/dez. Desde 23/dez, as mentes do Rafael e da Lívia e o revisor vão direto à OpenAI e ao Google.
+
+**O que mudou no caminho:**
+- a emenda de 21/dez da ADR-0110: o mundo escolhe o elenco, as funções e as mesas;
+- a emenda de 22/dez: a OpenAI e o Google direto na porta de modelo, no lugar do `cache_discount`, e o lote para depois;
+- a emenda de 21/dez da ADR-0094: as mãos trocam com o ok do usuário, sem a espera de 7 dias. Por ela entraram o Codex 0.179, o Claude Code 2.1.354 e os modelos 5.6.
+
+**Os tetos ficam:** a sessão mais cara da prova custou US$ 0,55 por pedido (o Neon xhigh, que não é o perfil de ninguém). Assim, o teto de US$ 5 por pedido, o de US$ 30 por dia e o de US$ 150 no total do mundo 06 sobram. O teto do exame é revisto com a conta do ensaio, como diz o plano do M39.
+
+**O que a prova deixou para depois** (`futuro.md`):
+- o Helium ou o Hydrogen para a Lívia;
+- o revisor que confere o número na fonte.
+
+**O custo:** US$ 14,20 de API, para o teto de US$ 35:
+- a prova: US$ 11,48, mais US$ 1,49 de sessões descartadas;
+- as quatro conformidades: US$ 1,18 (a DeepSeek, a equipagem, a troca das mãos e a rota direta);
+- a fita da manhã do escritório: US$ 0,05.
+
+O Claude Code ficou 231 minutos ativo, em 47 turnos (`make sessoes`).
+
+O resto está no "Como ficou" da ADR-0110.

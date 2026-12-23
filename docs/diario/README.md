@@ -60,6 +60,7 @@ O registro de cada sessão de trabalho: o que foi feito, o que deu errado, as de
 | [20/dez/2026](2026-12-20.md) | o M36, as partes 1 a 5, de madrugada e sem gasto de API (ADR-0107): a planta de 32 × 16 com a sala do FOS 9000, o acervo, a janela, as respostas com fontes, a pergunta do dev, as regras da casa, o "vale para todos" e as memórias; o mundo 05 escrito; o sandbox que subia com o GitHub ligado sem ninguém pedir; de manhã, a prova do FOS e o mundo 05 no escritório vivo; à tarde, o M37, as partes 1 a 5 (ADR-0108): a reunião com a vez e os tetos, a abertura com perguntas, as telas do projeto e a voz dos devs |
 | [21/dez/2026](2026-12-21.md) | o M38, as partes 1 a 4 (ADR-0110): os perfis de planejar e executar, o desenho antes do plano, a DeepSeek nas duas portas, o Rafael e a Mei, o mundo 06 no escritório vivo; à noite, as mãos sem a espera de 7 dias (a emenda da ADR-0094): o Codex 0.179, o Claude Code 2.1.354 e o Opus 5.6 e o Sonnet 5.6 no catálogo, com a conformidade |
 | [22/dez/2026](2026-12-22.md) | a troca das mãos no ar, o teste do clique com folga para o CI e o lote da noite adiado, com a conta |
+| [23/dez/2026](2026-12-23.md) | o fechamento do M38, a equipagem: o push com a rota direta e as fichas da prova dos perfis, o escritório vivo trocado às 00:59, e os turnos do `make sessoes` separados do M35 ao M39 |
 
 ## A v0.1 em números
 
