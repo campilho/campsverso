@@ -7,7 +7,7 @@ role: dev
 order: 2
 # Os papéis na equipe (o M34, ADR-0105, decisão 6): no mundo 06, é ele quem planeja (o M38).
 functions: [planejar, programar]
-mind: {model: openai/gpt-6.3-astra, effort: medium, memory: true}  # pela OpenRouter
+mind: {model: openai/gpt-6.3-astra, effort: medium, memory: true}  # pela OpenRouter, ou direto no mundo que pede (o `direto:`, ADR-0110)
 # O Codex, pela chave da OpenAI: o GPT-6.2 Sol em cada pedido e o GPT-6.3 Astra no desenho, no
 # plano e no conserto que sobe (a hipótese que a prova dos perfis confirma ou troca, §8 do plano).
 hands:

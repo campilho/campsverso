@@ -92,6 +92,13 @@ phone:
 perception:
   snapshot_events: true
 
+# As mentes e o revisor da OpenAI e do Google direto no laboratório, com os créditos de lá, e não
+# pela OpenRouter (a emenda de 22/dez da ADR-0110, decisão 16; a conformidade direta passou em 23/dez).
+direto:
+  openai/gpt-6.3-astra: openai  # a mente do Rafael
+  openai/gpt-6.2-astra: openai  # o revisor
+  google/gemini-4-neon: google  # a mente da Lívia e o revisor de reserva
+
 minds:  # as mentes com rotina dos devs: `make escritorio MENTE=tiago_escritorio,rafael_escritorio,livia_escritorio,mei_escritorio`
   # O modelo, o esforço, a memória e as mãos de cada um vêm da ficha dele (o M34, ADR-0105), em
   # cartridges/office_campsverso/fichas/; o que está aqui vale por cima dela.

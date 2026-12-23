@@ -8,7 +8,7 @@ role: dev
 order: 3
 # Os papéis na equipe (o M34, ADR-0105, decisão 6); o Tiago também planeja os projetos (o M35, ADR-0106).
 functions: [programar]
-mind: {model: google/gemini-4-neon, effort: medium, memory: true}  # pela OpenRouter (decisão 11)
+mind: {model: google/gemini-4-neon, effort: medium, memory: true}  # pela OpenRouter (decisão 11), ou direto no mundo que pede (ADR-0110)
 # O Antigravity com o Gemini 4 Neon, pela chave do Google; sem a chave, o nosso harness.
 hands: {system: antigravity, model: gemini-4-neon}
 on_call: {on_manager_enter: false}  # como o Kenji: fora do expediente, só pelo botão do chip
