@@ -25,6 +25,7 @@ from campsverso_adapters import (
     GitHubCodeHost,
     JsonTelemetry,
     SystemWallClock,
+    for_world,
     load_env,
     load_world,
 )
@@ -82,6 +83,7 @@ def hands_of(saved: Mapping[str, Any], ticket_id: str) -> Mapping[str, Hand]:
 async def run(args: argparse.Namespace) -> int:
     telemetry = JsonTelemetry("revisar")
     env, world = load_env(args.env), load_world(args.world)
+    env = for_world(env, world)
     settings = world.codehost
     if settings is None or env.workshop is None or not settings.reviewers:
         print("o mundo não tem `codehost.reviewers`", file=sys.stderr)

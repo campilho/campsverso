@@ -47,7 +47,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any, cast
@@ -832,6 +832,7 @@ async def run(
     *,
     inside: bool = False,
     image: str = COMPUTER_IMAGE,
+    direct: bool = False,
 ) -> int:
     if inside and harness == "api":
         print("o computador é das mãos de fora: use --maos claude_code, codex ou antigravity")
@@ -846,15 +847,31 @@ async def run(
             raise RuntimeError(f"a oficina da prova não esvaziou: {fresh.output.strip()[-300:]}")
     try:
         there = None if computer is None else await inside_of(computer, out / "computador")
-        return await _run(models, out, harness, there)
+        return await _run(models, out, harness, there, go_direct=direct)
     finally:
         if computer is not None:
             await computer.remove()
 
 
-async def _run(models: Sequence[str], out: Path, harness: str, inside: Inside | None) -> int:
+def direct_of(models: Sequence[str]) -> dict[str, str]:
+    """Os modelos da OpenAI e do Google direto no laboratório, e não pela OpenRouter (a emenda
+    de 22/dez da ADR-0110, decisão 16): o provedor vem do prefixo do nome."""
+    labs = {"openai/": "openai", "google/": "google"}
+    return {m: lab for m in models for prefix, lab in labs.items() if m.startswith(prefix)}
+
+
+async def _run(
+    models: Sequence[str],
+    out: Path,
+    harness: str,
+    inside: Inside | None,
+    *,
+    go_direct: bool = False,
+) -> int:
     out.mkdir(parents=True, exist_ok=True)
     env = load_env(ENV)
+    if go_direct:
+        env = replace(env, direct={**env.direct, **direct_of(models)})
     clock = SystemWallClock()
     verdicts: list[Verdict] = []
     for model in models:
@@ -914,6 +931,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--computador", action="store_true", help="no computador do dev, no Docker (ADR-0096)"
     )
     parser.add_argument(
+        "--direto",
+        action="store_true",
+        help="a mente da OpenAI e do Google direto no laboratório (ADR-0110, decisão 16)",
+    )
+    parser.add_argument(
         "--imagem", default=COMPUTER_IMAGE, help=f"a imagem do computador; padrão: {COMPUTER_IMAGE}"
     )
     args = parser.parse_args(argv)
@@ -923,7 +945,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     given = str(args.modelos or ",".join(MODELS if harness == "api" else (HANDS_MODELS[harness],)))
     models = [m.strip() for m in given.split(",") if m.strip()]
     return asyncio.run(
-        run(models, out, harness, inside=bool(args.computador), image=str(args.imagem))
+        run(
+            models,
+            out,
+            harness,
+            inside=bool(args.computador),
+            image=str(args.imagem),
+            direct=bool(args.direto),
+        )
     )
 
 

@@ -17,6 +17,7 @@ from campsverso_adapters.ids import SequentialUuid7Ids, Uuid7Ids
 from campsverso_adapters.knowledge_sqlite import SqliteKnowledge
 from campsverso_adapters.memory_sqlite import SqliteMemory, moved_copy
 from campsverso_adapters.model_anthropic import AnthropicModel
+from campsverso_adapters.model_direct import GeminiModel, OpenAIModel
 from campsverso_adapters.model_metered import MeteredModel, ModelPrices, cost_usd
 from campsverso_adapters.model_openrouter import OpenRouterModel
 from campsverso_adapters.model_recording import RecordingMode, RecordingModel
@@ -41,6 +42,7 @@ from campsverso_adapters.settings import (
     GatewaySettings,
     MindSettings,
     WorldSettings,
+    for_world,
     helper_minds_as_default,
     load_env,
     load_roles,
@@ -61,6 +63,7 @@ __all__ = [
     "FakeWallClock",
     "FileIdentity",
     "GatewaySettings",
+    "GeminiModel",
     "GitHubApp",
     "GitHubCodeHost",
     "IdentityFileError",
@@ -79,6 +82,7 @@ __all__ = [
     "MindSettings",
     "ModelPrices",
     "NatsBus",
+    "OpenAIModel",
     "OpenRouterModel",
     "Problem",
     "ProcessDocumentReader",
@@ -102,6 +106,7 @@ __all__ = [
     "cost_usd",
     "direct_upstreams",
     "files_after_patch",
+    "for_world",
     "helper_minds_as_default",
     "key_variable",
     "load_env",

@@ -125,10 +125,10 @@ def needs(params: Mapping[str, Any]) -> list[dict[str, Any]]:
     from campsverso_adapters.computer_image import image_tag
     from campsverso_adapters.hands_outside import OUTSIDE_KEYS
     from campsverso_adapters.model_routes import key_variable
-    from campsverso_adapters.settings import load_env, load_world
+    from campsverso_adapters.settings import for_world, load_env, load_world
 
-    env = load_env(Path(_text(params, "env", ENV) or ENV))
     world = load_world(Path(str(params["world"])))
+    env = for_world(load_env(Path(_text(params, "env", ENV) or ENV)), world)
     found: dict[str, dict[str, Any]] = {}
 
     def add(name: str, kind: str, why: str, *, light: bool = False, **extra: Any) -> None:

@@ -5,7 +5,7 @@ Só as raízes de composição (main.py) e os testes leem estes arquivos; os ser
 
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -291,6 +291,18 @@ class WorldSettings:
     # As fichas das pessoas do cenário (o M34, ADR-0105), conferidas pelo schema: o nome de cada
     # dev, a mente e as mãos padrão. Um cartucho sem a pasta `fichas/` não tem nenhuma.
     fichas: Mapping[str, DataFichaV1] = field(default_factory=dict[str, DataFichaV1])
+    # Os modelos que este mundo chama direto no laboratório, e não pela OpenRouter (a emenda de
+    # 22/dez da ADR-0110, decisão 16): o modelo -> o provedor direto (`openai`, `google`). Vale por
+    # cima do `direct` do ambiente; os provedores estão em `model_routes.py`.
+    direct: Mapping[str, str] = field(default_factory=dict[str, str])
+
+
+def for_world(env: EnvSettings, world: WorldSettings) -> EnvSettings:
+    """O ambiente com os modelos diretos do mundo por cima dos do ambiente: quem lê as rotas
+    (a mente, o revisor, a receita do supervisor) usa este, e não o ambiente puro."""
+    if not world.direct:
+        return env
+    return replace(env, direct={**env.direct, **world.direct})
 
 
 def _read(path: Path) -> Mapping[str, Any]:
@@ -673,7 +685,11 @@ def load_world(path: Path, root: Path | None = None) -> WorldSettings:
     organization = doc.get("organization")
     if organization is not None and not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", str(organization)):
         raise ValueError(f"organization inválida: {organization!r} (letras minúsculas e hífens)")
+    direct: Any = doc.get("direto") or {}
+    if not isinstance(direct, Mapping):
+        raise ValueError("direto é um mapa: o modelo -> o provedor direto (ADR-0110, decisão 16)")
     return WorldSettings(
+        direct={str(k): str(v) for k, v in cast(Mapping[str, Any], direct).items()},
         fichas=fichas,
         organization=None if organization is None else str(organization),
         memories_from=tuple(str(w) for w in cast(Sequence[Any], doc.get("memories_from") or ())),

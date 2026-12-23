@@ -36,3 +36,12 @@ O elenco do cartucho valia para todos os mundos, e as funções vinham só da fi
 13. **O arquivo do mundo dá parâmetros ao cartucho** (`parametros:`). O kernel só os entrega pelo `WorldBuilder.parameters` e não os lê; cada cartucho os lê como quiser. Sem eles, o cartucho monta o mundo de sempre.
 14. **No escritório, os parâmetros são o elenco, as funções e as mesas:** `elenco` diz os devs que nascem no mundo, `funcoes` vale por cima das da ficha, e `mesas` dá a mesa a quem chega (a de quem não está no elenco fica livre). Quem está marcado `extra` no elenco do cartucho (o Rafael e a Mei) só nasce no mundo que o pede.
 15. **A equipe é uma só para todos os processos:** as fichas de um mundo são as de quem não é dev e as dos devs dele, com as funções do mundo. O "Para quem" da tela, os nomes, a mesa de decisão do gerente e as instruções da mente leem a mesma equipe que o kernel monta; a mente se refaz com as funções do mundo (`Mind.with_functions`).
+
+## Emenda de 22/dez: a OpenAI e o Google direto na porta de modelo, e o lote para depois
+
+Até aqui, as mãos falavam direto com o laboratório (ADR-0093, decisão 2), mas a porta de modelo só ia direto à Anthropic e à DeepSeek, que fala no formato da Anthropic; as mentes do dev da OpenAI e da Lívia e o revisor de outra família iam pela OpenRouter (ADR-0093, decisão 3). O usuário já tem créditos na OpenAI e no Google, e decidiu em 22/dez que a porta de modelo também vai direto a eles.
+
+16. **A porta de modelo fala com a OpenAI e com o Google direto,** cada um na língua dele, com a chave que as mãos já usam (`OPENAI_API_KEY`, `GEMINI_API_KEY`). O provedor direto ganha a língua (a da Anthropic, a da OpenAI ou a do Gemini), e o mundo escolhe, por modelo, quem vai direto. No mundo 06, as mentes do Rafael e da Lívia e o revisor passam a ir direto; a OpenRouter continua nos mundos e nas arenas de antes. Pede a conformidade curta das mentes e do revisor, em centavos.
+17. **O `cache_discount` da OpenRouter sai do marco** (era o item 7 do plano): com as mentes e o revisor direto, o cache é o que o laboratório cobra, e a OpenRouter fica sem uso no mundo 06.
+18. **O lote da noite fica para depois** (era a decisão 10): no mundo 06 só a mente do Tiago passa pela Anthropic, e o lote pouparia uns US$ 1,50 por mês. Está no `futuro.md`, com a conta.
+

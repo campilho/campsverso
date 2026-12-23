@@ -29,9 +29,11 @@ from typing import Any
 
 from campsverso_adapters import (
     AnthropicModel,
+    GeminiModel,
     InMemoryBus,
     MeteredModel,
     ModelPrices,
+    OpenAIModel,
     OpenRouterModel,
     RecordingModel,
     SystemWallClock,
@@ -220,7 +222,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 async def _run(
-    port: AnthropicModel | OpenRouterModel, prices: Mapping[str, ModelPrices], **options: Any
+    port: AnthropicModel | OpenRouterModel | OpenAIModel | GeminiModel,
+    prices: Mapping[str, ModelPrices],
+    **options: Any,
 ) -> dict[str, Any]:
     """A fumaça e o fechamento do cliente HTTP no mesmo laço."""
     try:

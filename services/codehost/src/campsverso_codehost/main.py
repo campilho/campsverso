@@ -42,6 +42,7 @@ from campsverso_adapters import (
     SystemWallClock,
     Uuid7Ids,
     files_after_patch,
+    for_world,
     key_variable,
     load_env,
     load_world,
@@ -137,6 +138,7 @@ def reviewer_for(
 async def run(args: argparse.Namespace) -> int:
     telemetry = JsonTelemetry("codehost")
     env, world = load_env(args.env), load_world(args.world)
+    env = for_world(env, world)  # os modelos que o mundo chama direto (ADR-0110, decisão 16)
     stop = asyncio.Event()
     for signum in (signal.SIGINT, signal.SIGTERM):
         asyncio.get_running_loop().add_signal_handler(signum, stop.set)

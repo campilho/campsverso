@@ -37,6 +37,7 @@ from campsverso_adapters import (
     Uuid7Ids,
     ValidatingBus,
     direct_upstreams,
+    for_world,
     key_variable,
     load_env,
     load_world,
@@ -131,6 +132,7 @@ async def _until_stopped(
 async def run(args: argparse.Namespace) -> int:
     telemetry = JsonTelemetry("controller-runner")
     env, world = load_env(args.env), load_world(args.world)
+    env = for_world(env, world)  # os modelos que o mundo chama direto (ADR-0110, decisão 16)
     # Os avatares do processo: o dado; a mente, o dela na seção `minds` (ADR-0093); o script, os
     # devs do mundo, um runner para cada; sem nada disso, o avatar do mundo (ADR-0092).
     chosen = args.avatar
