@@ -5,8 +5,8 @@ harness, o modelo e o esforço), para escolher o perfil de executar de cada dev:
 
 - **o robô:** o contador de linhas da comparação das mãos (`campsverso_testkit.maos`);
 - **a tela:** o `usd` da tela com o ponto do milhar (`apps/ui/src/costs.ts`);
-- **o conserto:** um defeito plantado na próxima abertura da linha do telefone
-  (`services/phone/src/campsverso_phone/line.py`), que um teste de lá acusa;
+- **o conserto:** um defeito plantado no gasto do robô resumo (`tools/robos/resumo.py`), que um
+  teste de lá acusa (até 22/dez, na central do telefone, que a constituição protege);
 - **o texto:** o manual da bancada (`tools/robos/README.md`).
 
 Cada pedido mora num espaço novo no computador do dev (ADR-0096), um contêiner da imagem da
@@ -215,52 +215,54 @@ describe("o aceite do ponto do milhar, escondido do dev (a prova dos perfis)", (
     ui=True,
 )
 
-LINE = "services/phone/src/campsverso_phone/line.py"
+# O defeito do conserto mora fora da constituição (ADR-0102, decisão 6): na primeira rodada, em
+# 22/dez, ele estava na central do telefone, que o dev não pode mudar. Quem seguiu a regra não
+# consertou, e quem consertou levou o grave do revisor.
+RESUMO = "tools/robos/resumo.py"
 CONSERTO = Ticket(
     "conserto",
     Task(
         "perfis-conserto",
         3,
-        "A linha abre na hora errada",
-        "Um teste da central do telefone falha (services/phone/tests/test_line.py): quando a "
-        "hora chega em UTC, a próxima abertura da linha sai na hora errada, e o recado da noite "
-        "pode sair de madrugada. Ache o defeito e conserte no código da central, sem mudar o "
-        "teste.",
-        "Os testes de services/phone passam, com o test_line.py como está.",
-        '''"""O aceite da abertura da linha, escondido do dev (a prova dos perfis)."""
+        "O resumo do dia conta gasto que não foi cobrado",
+        "Um teste do robô resumo falha (tools/robos/tests/test_resumo.py): o gasto do dia soma "
+        "chamadas que não foram cobradas, e o resumo das 18:00 mostra um valor maior que o de "
+        "verdade. Ache o defeito e conserte no código do robô, sem mudar o teste.",
+        "Os testes de tools/robos passam, com o test_resumo.py como está.",
+        '''"""O aceite do gasto do resumo, escondido do dev (a prova dos perfis)."""
 
-from datetime import UTC, datetime
+from tools.robos import resumo
 
-from campsverso_phone.line import SAO_PAULO, LineRules, in_hours, next_open
-
-RULES = LineRules()
+CALL = "campsverso.llm.call.completed.v1"
 
 
-def sp(day: int, hour: int, minute: int = 0) -> datetime:
-    return datetime(2026, 12, day, hour, minute, tzinfo=SAO_PAULO)
+def call(dev: str, cost: float, **charged: object) -> dict[str, object]:
+    return {"type": CALL, "data": {"avatar_id": dev, "cost_usd": cost, **charged}}
 
 
-def test_a_proxima_abertura_em_qualquer_fuso() -> None:
-    assert next_open(sp(5, 23, 30).astimezone(UTC), RULES) == sp(6, 8)
-    assert next_open(sp(6, 7, 59).astimezone(UTC), RULES) == sp(6, 8)
-    assert next_open(sp(6, 8).astimezone(UTC), RULES) == sp(7, 8)
-    assert next_open(sp(6, 3), RULES) == sp(6, 8)
-
-
-def test_o_horario_continua_o_mesmo() -> None:
-    assert in_hours(sp(5, 8).astimezone(UTC), RULES)
-    assert not in_hours(sp(5, 22).astimezone(UTC), RULES)
+def test_so_entra_o_que_foi_cobrado() -> None:
+    day = resumo.collect(
+        [
+            call("livia", 1.0, charged=True),
+            call("livia", 5.0, charged=False),
+            call("kenji", 7.0),
+            call("kenji", 0.25, charged=True),
+            call("tiago", 3.0, charged="sim"),
+        ]
+    )
+    assert round(day.total_usd, 2) == 1.25
+    assert dict(day.spend_by_dev) == {"livia": 1.0, "kenji": 0.25}
 ''',
-        ("services/phone/tests/test_line.py",),
+        ("tools/robos/tests/test_resumo.py",),
     ),
-    "services/phone/tests/test_perfis_escondido.py",
+    "tools/robos/tests/test_perfis_conserto_escondido.py",
     plant={
-        LINE: (
-            "    local = _aware(now).astimezone(rules.zone)\n    today = local.replace(",
-            "    local = _aware(now)\n    today = local.replace(",
+        RESUMO: (
+            '    if data.get("charged") is not True:\n        return\n    cost = ',
+            '    if data.get("charged") is None:\n        return\n    cost = ',
         )
     },
-    python_tests=("services/phone/tests",),
+    python_tests=("tools/robos/tests",),
 )
 
 TEXTO = Ticket(

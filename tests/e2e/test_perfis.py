@@ -12,12 +12,12 @@ REPO = Path(__file__).resolve().parents[2]
 
 
 def test_o_defeito_entra_uma_vez_no_codigo_de_hoje() -> None:
-    text = (REPO / perfis.LINE).read_text(encoding="utf-8")
-    bad = perfis.planted(text, perfis.CONSERTO.plant[perfis.LINE])
+    text = (REPO / perfis.RESUMO).read_text(encoding="utf-8")
+    bad = perfis.planted(text, perfis.CONSERTO.plant[perfis.RESUMO])
     assert bad != text
-    assert "    local = _aware(now)\n    today = local.replace(" in bad
+    assert 'if data.get("charged") is None:' in bad
     with pytest.raises(ValueError, match="uma vez só"):
-        perfis.planted(bad, perfis.CONSERTO.plant[perfis.LINE])
+        perfis.planted(bad, perfis.CONSERTO.plant[perfis.RESUMO])
 
 
 def test_as_configuracoes_e_os_pedidos() -> None:
@@ -25,7 +25,7 @@ def test_as_configuracoes_e_os_pedidos() -> None:
     assert [c.number for c in perfis.CONFIGS] == list(range(1, len(perfis.CONFIGS) + 1))
     assert {c.harness for c in perfis.CONFIGS} == {"claude_code", "codex", "antigravity"}
     assert list(perfis.TICKETS) == ["robo", "tela", "conserto", "texto"]
-    assert perfis.CONSERTO.task.untouched == ("services/phone/tests/test_line.py",)
+    assert perfis.CONSERTO.task.untouched == ("tools/robos/tests/test_resumo.py",)
     assert perfis.TELA.hidden_path.startswith("apps/ui/src/")
 
 
