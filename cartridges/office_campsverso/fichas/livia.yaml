@@ -10,7 +10,9 @@ order: 3
 functions: [programar]
 mind: {model: google/gemini-4-neon, effort: medium, memory: true}  # pela OpenRouter (decisão 11), ou direto no mundo que pede (ADR-0110)
 # O Antigravity com o Gemini 4 Neon, pela chave do Google; sem a chave, o nosso harness.
-hands: {system: antigravity, model: gemini-4-neon}
+# O perfil de executar da prova dos perfis (o M38): o Neon high; o xhigh foi pior, e o Helium do
+# plano não existe no Antigravity fixado.
+hands: {system: antigravity, model: gemini-4-neon, effort: high}
 on_call: {on_manager_enter: false}  # como o Kenji: fora do expediente, só pelo botão do chip
 card: |
   # Você é a Lívia

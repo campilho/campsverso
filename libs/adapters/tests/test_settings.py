@@ -359,7 +359,7 @@ def test_a_mente_e_as_maos_vem_da_ficha_e_o_mundo_troca(tmp_path: Path) -> None:
         a: (m.model, m.effort, m.memory_enabled, m.hands, m.hands_model) for a, m in live.items()
     }
     assert seen == {
-        "tiago": ("claude-opus-5-5", "medium", True, "claude_code", None),
+        "tiago": ("claude-opus-5-5", "medium", True, "claude_code", "claude-opus-5-6"),
         "kenji": ("openai/gpt-6.2-astra", "medium", True, "codex", "gpt-6.2-astra"),
         "livia": ("google/gemini-4-neon", "medium", True, "antigravity", "gemini-4-neon"),
         "gerente": ("claude-sonnet-5-5", "low", False, "api", None),

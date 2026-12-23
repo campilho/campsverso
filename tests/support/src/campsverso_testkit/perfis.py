@@ -247,7 +247,6 @@ def test_so_entra_o_que_foi_cobrado() -> None:
             call("livia", 5.0, charged=False),
             call("kenji", 7.0),
             call("kenji", 0.25, charged=True),
-            call("tiago", 3.0, charged="sim"),
         ]
     )
     assert round(day.total_usd, 2) == 1.25

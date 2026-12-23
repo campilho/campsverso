@@ -35,4 +35,4 @@ def test_o_modelo_do_dev_vem_da_ficha_ou_do_padrao_do_mundo() -> None:
 
 def test_o_padrao_de_cada_dev_e_o_modelo_das_maos_ou_o_da_mente() -> None:
     world = load_world(ROOT / "config/worlds/office-campsverso-03.yaml")
-    assert dev_models(world.minds) == {"tiago": "claude-opus-5-5", "kenji": "gpt-6.2-astra"}
+    assert dev_models(world.minds) == {"tiago": "claude-opus-5-6", "kenji": "gpt-6.2-astra"}

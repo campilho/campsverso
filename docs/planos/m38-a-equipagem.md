@@ -226,8 +226,8 @@ Os três primeiros vêm da comparação das mãos (`make maos`).
 11. As duas fichas, o mundo 06 e as folhas guardadas no lugar da arte. *As fichas e o mundo 06 feitos em 21/dez, com o mundo que escolhe a equipe (a emenda da ADR-0110); a arte chegou no mesmo dia e entra no lugar das folhas guardadas.*
 
 **Parte 5: a prova** (paga, com o seu ok)
-12. A prova dos perfis e o relatório.
-13. As fichas ajustadas pela prova.
+12. A prova dos perfis e o relatório. *Feita em 22 e 23/dez: 56 sessões, US$ 11,48 (mais US$ 1,49 descartados); o relatório em `docs/arena/m38-os-perfis.md`. A primeira rodada do conserto estava num caminho protegido e rodou de novo; o revisor deu cinco graves falsos no texto.*
+13. As fichas ajustadas pela prova. *Feitas em 23/dez: o Tiago executa com o Opus 5.6 medium, e a Lívia com o Neon high (o Helium não existe no Antigravity fixado); o Rafael e a Mei ficam como estavam.*
 
 **Parte 6: o fechamento**
 14. O `make check`, os testes da tela, o push com o seu ok e o mundo 06 no escritório vivo.
