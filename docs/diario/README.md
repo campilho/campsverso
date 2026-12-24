@@ -61,6 +61,7 @@ O registro de cada sessão de trabalho: o que foi feito, o que deu errado, as de
 | [21/dez/2026](2026-12-21.md) | o M38, as partes 1 a 4 (ADR-0110): os perfis de planejar e executar, o desenho antes do plano, a DeepSeek nas duas portas, o Rafael e a Mei, o mundo 06 no escritório vivo; à noite, as mãos sem a espera de 7 dias (a emenda da ADR-0094): o Codex 0.179, o Claude Code 2.1.354 e o Opus 5.6 e o Sonnet 5.6 no catálogo, com a conformidade |
 | [22/dez/2026](2026-12-22.md) | a troca das mãos no ar, o teste do clique com folga para o CI e o lote da noite adiado, com a conta |
 | [23/dez/2026](2026-12-23.md) | o fechamento do M38, a equipagem: o push com a rota direta e as fichas da prova dos perfis, o escritório vivo trocado às 00:59, e os turnos do `make sessoes` separados do M35 ao M39 |
+| [24/dez/2026](2026-12-24.md) | a abertura do ensaio, a tela da ficha: a reunião sem perguntas, a especificação, os quatro desenhos e o plano em 18 minutos, e o gerente que leva o plano ao telefone (o caminho do N3); o plano espera até 4/jan |
 
 ## A v0.1 em números
 
