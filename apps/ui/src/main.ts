@@ -481,10 +481,11 @@ const board = new RetroBoard((ticketId) => {
 /** Os painéis que um cartucho pode pedir ao lado do mapa, pelo nome no `cartucho.yaml` (ADR-0109). */
 const sidePanels: Readonly<Record<string, HTMLElement>> = { board: board.element };
 const ficha = new FichaDialog(document.body, (id) => { retro.focusPortrait(id); });
-/** Quem entrou nesta tela: trocar de login ou de papel troca a sessão. */
+/** A sessão desta tela: cada welcome abre uma conexão nova, então o contador distingue duas
+ * sessões seguidas da mesma pessoa, e o login e o papel dizem quem está nela. */
 function sessionKey(): string {
   const person = store.welcome?.person;
-  return person === undefined ? "" : JSON.stringify([person.login, person.role]);
+  return JSON.stringify([store.welcomes, person?.login ?? null, person?.role ?? null]);
 }
 const retro = new RetroFrame(view, debug, {
   assume: () => {

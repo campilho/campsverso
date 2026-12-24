@@ -23,7 +23,7 @@ export class FichaDialog {
   private active: ShownTab = "ficha";
   /** O número da consulta de agora: a resposta de um número velho não pinta o painel. */
   private generation = 0;
-  /** Quem entrou nesta sessão e com que papel: a troca fecha a janela e descarta a consulta. */
+  /** A sessão desta tela (cada welcome abre uma nova): a troca fecha a janela e descarta a consulta. */
   private session = "";
 
   constructor(parent: HTMLElement, returnFocus: (id: string) => void) {

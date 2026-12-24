@@ -340,7 +340,7 @@ test("uma resposta atrasada de outra pessoa não pinta a ficha aberta", async ({
   const waiting = new Promise<void>((resolve) => { release = resolve; });
   let asked = false;
   const liviaTalk: CognitionInstructionsPublishedV1 = {
-    avatar_id: "gerente",
+    avatar_id: "livia",
     parts: [{ name: "decisao", text: "A fala da Lívia." }],
     sha256: "b".repeat(64),
   };
@@ -352,14 +352,38 @@ test("uma resposta atrasada de outra pessoa não pinta a ficha aberta", async ({
       await route.fulfill({ json: tiagoInstructions() });
       return;
     }
-    if (path.endsWith("/instrucoes")) {
+    if (path === "/fichas/livia/instrucoes") {
       await route.fulfill({ json: liviaTalk });
       return;
     }
-    const id = path.split("/")[2] ?? "gerente";
-    await route.fulfill({ json: { type: "campsverso.data.ficha.v1", id, name: id === "tiago" ? "Tiago" : "Lívia", role: "dev" } satisfies DataFichaV1 });
+    if (path === "/fichas/tiago" || path === "/fichas/livia") {
+      const id = path.split("/")[2] ?? "";
+      await route.fulfill({ json: { type: "campsverso.data.ficha.v1", id, name: id === "tiago" ? "Tiago" : "Lívia", role: "dev" } satisfies DataFichaV1 });
+      return;
+    }
+    await route.fulfill({ status: 404, json: { detail: "não" } });
   });
   await signIn(page, "camps", "/?view=operator");
+  // A prova de que a resposta atrasada foi recebida e lida pelo painel: o `json()` do Tiago marca a
+  // página, e a espera de baixo só segue depois que o código do painel leu o corpo inteiro.
+  await page.evaluate(() => {
+    const w = window as unknown as { __tiagoConsumed?: boolean; fetch: typeof fetch };
+    w.__tiagoConsumed = false;
+    const original = w.fetch.bind(window);
+    w.fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      const response = await original(input, init);
+      if (url.endsWith("/fichas/tiago/instrucoes")) {
+        const read = response.json.bind(response);
+        response.json = async () => {
+          const body: unknown = await read();
+          w.__tiagoConsumed = true;
+          return body;
+        };
+      }
+      return response;
+    };
+  });
   const tiago = await openSheet(page, "do Tiago");
   await tiago.getByRole("tab", { name: "As instruções" }).click();
   await expect.poll(() => asked).toBe(true);
@@ -373,7 +397,8 @@ test("uma resposta atrasada de outra pessoa não pinta a ficha aberta", async ({
   const panel = livia.getByRole("tabpanel", { name: "As instruções" });
   await expect(panel.getByText("A fala da Lívia.", { exact: true })).toBeVisible();
   release?.();
-  await page.waitForTimeout(200);
+  await page.waitForFunction(() => (window as unknown as { __tiagoConsumed?: boolean }).__tiagoConsumed === true);
+  await page.evaluate(() => new Promise<void>((resolve) => { setTimeout(resolve, 0); }));
   await expect(panel.getByText("A fala da Lívia.", { exact: true })).toBeVisible();
   await expect(panel.getByText("Primeira linha", { exact: false })).toHaveCount(0);
 });
