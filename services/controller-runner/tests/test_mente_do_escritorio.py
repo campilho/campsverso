@@ -416,6 +416,15 @@ async def test_com_pedido_em_andamento_nao_ha_pausa_e_so_quem_foi_convocado_vai_
     free = _snapshot(estado="a_fazer", extra=[me])["view"]
     assert set(actions_now(free, working=False)) == {"cafe", "tv", "videogame"}
     assert actions_now(free, working=True) == {}
+    summoned = {**me, "attributes": {"papel": "dev", "convocado_por": "gerente"}}
+    called = _snapshot(extra=[summoned])["view"]  # convocado para o pedido em fazendo (24/dez)
+    assert actions_now(called, working=False) == {}
+    assert set(actions_now(_snapshot(estado="a_fazer", extra=[summoned])["view"], False)) == {
+        "cafe",
+        "ir_para_casa",
+        "tv",
+        "videogame",
+    }
 
 
 async def test_quem_fala_com_o_dev_recebe_a_resposta_do_modelo(repo: Path, tmp_path: Path) -> None:
@@ -1014,6 +1023,38 @@ async def test_o_computador_fora_do_ar_nao_vira_falha_e_o_dev_tenta_de_novo(
     assert deliver["action"] == "deliver"
     assert mind.sessions == 3
     assert mind.failed == set()
+
+
+async def test_passado_o_tamanho_do_pedido_a_sessao_interrompida_volta(
+    repo: Path, tmp_path: Path
+) -> None:
+    """24/dez, no ensaio da tela da ficha: o pedido P (15 minutos simulados) passou do tamanho
+    durante sessões interrompidas pelo provedor, e a rotina passou a propor a entrega. A mente não
+    entrega sem patch, mas também não abria sessão nova: o dev ficou pensando para sempre. Agora a
+    entrega da rotina conta como trabalho enquanto o pedido está na oficina: dentro da espera, ele
+    pensa; depois dela, abre a sessão."""
+    hands = DownHands(failures=1)
+    mind, _, _ = _mind(Scripted(), repo, tmp_path, background=False, hands={"claude_code": hands})
+    close = await mind.decide(_minute(0))
+    assert close is not None
+    assert close["params"]["ending"] == "interrupcao"
+    closed = _closing(_minute(0), close)
+    await mind.decide(closed)  # a fala da primeira interrupção
+    mind._script = _Delivering()  # pyright: ignore[reportPrivateUsage, reportAttributeAccessIssue]
+    waiting = await mind.decide(closed)
+    assert waiting == {
+        "action": "wait",
+        "params": {"seconds": 60},
+        "intent": "pensando no pedido 1: a entrega só sai da oficina",
+    }
+    opened = await mind.decide(_later_minute(closed, 1))
+    assert opened is not None
+    assert opened["action"] == "open_session"
+    deliver = await _through(mind, _opened(_minute(1), 2, interrupcoes=1))
+    assert deliver is not None
+    assert deliver["action"] == "deliver"
+    assert deliver["params"]["patch"] is not None
+    assert mind.sessions == 2
 
 
 def _later_minute(delivery: Mapping[str, Any], minutes: int) -> dict[str, Any]:

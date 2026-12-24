@@ -26,3 +26,35 @@
     novo; o veredito do conserto do pedido 6 foi recusado (stale_head), e o pedido ficaria sem
     revisor e sem aceite
   mexeu_no_trabalho: false
+- projeto: ficha-na-tela
+  quando: 2026-12-24 16:28
+  o_que: >-
+    o proprietário assumiu o gerente e devolveu o pedido 8 ao Rafael com o erro do lint, num
+    texto que nós escrevemos a partir do log do CI
+  por_que: >-
+    o CI do PR #20 ficou vermelho às 14:38 e nada devolve um pedido de projeto com o CI vermelho
+    (a ADR-0106, adendo de 19/dez, 3), e o gerente só decide com o CI verde: o pedido ficaria
+    parado
+  mexeu_no_trabalho: true
+- projeto: ficha-na-tela
+  quando: 2026-12-24 18:02
+  o_que: >-
+    o proprietário tirou o teto de gasto mensal do projeto do Google (pré-pago, o saldo é o limite),
+    assumiu o gerente, acendeu a luz pelo vigia e convocou a Lívia para o pedido 10 fora do
+    expediente; às 18:11, mandou "@Lívia pode iniciar o trabalho do card #10", ela disse
+    "Combinado." e foi para casa
+  por_que: >-
+    as mãos da Lívia (o Antigravity, direto no Google) pararam às 17:38 com o 429 do teto mensal, e
+    o pedido 10 ficou parado; o proprietário quis terminar o projeto na noite de 24/dez
+  mexeu_no_trabalho: false
+- projeto: ficha-na-tela
+  quando: 2026-12-24 18:30
+  o_que: >-
+    o conserto da mente do dev: passado o tamanho simulado do pedido (o P de 15 minutos), a entrega
+    que a rotina propõe conta como trabalho enquanto a entrega não sai da oficina, e a sessão
+    interrompida volta; e o "ir para casa" da conversa só vale sem pedido em andamento. Push e troca
+    de versão na noite de 24/dez
+  por_que: >-
+    depois de três sessões interrompidas, o pedido 10 passou dos 15 minutos simulados e nenhuma
+    sessão nova abria; e a Lívia, convocada para ele, foi para casa ao ouvir "pode iniciar"
+  mexeu_no_trabalho: false

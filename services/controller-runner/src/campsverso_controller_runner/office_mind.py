@@ -227,15 +227,17 @@ AGREED = "Combinado."
 
 def actions_now(view: Mapping[str, Any], working: bool) -> dict[str, str]:
     """As ações da conversa que cabem agora, do nome que o modelo vê à ação do kernel: ir para casa,
-    só convocado e sem sessão; uma pausa, sem pedido em andamento; a luz, para o lado contrário ao
-    dela."""
+    só convocado, sem sessão e sem pedido em andamento; uma pausa, sem pedido em andamento; a luz,
+    para o lado contrário ao dela. (24/dez: a Lívia, convocada para o pedido 10 entre duas sessões,
+    ouviu "pode iniciar o trabalho do card #10", disse "Combinado." e foi para casa.)"""
     mine = _me(view)
     myself = next((e for e in _entities(view) if e.get("entity_id") == mine), None)
     attrs = cast(Mapping[str, Any], (myself or {}).get("attributes") or {})
     found: dict[str, str] = {}
-    if attrs.get("convocado_por") is not None and not working:
+    free = doing_ticket(view) is None and not working
+    if attrs.get("convocado_por") is not None and free:
         found["ir_para_casa"] = "go_home"
-    if doing_ticket(view) is None and not working:
+    if free:
         found.update({"cafe": "coffee", "tv": "tv", "videogame": "videogame"})
     switch = next((e for e in _entities(view) if e.get("kind") == "light_switch"), None)
     if switch is not None:
@@ -772,7 +774,10 @@ class OfficeMind:
         if spoken is not None:
             return spoken
         ticket = doing_ticket(view)
-        if proposal.get("action") != "work" or ticket is None:
+        # Passado o tamanho simulado do pedido, a rotina propõe a entrega; com a mente, o pedido
+        # segue na oficina enquanto a entrega não sai dela (24/dez: o pedido P de 15 minutos parou
+        # depois de três sessões interrompidas, e nenhuma sessão nova abria).
+        if proposal.get("action") not in ("work", "deliver") or ticket is None:
             return self._no_bare_delivery(proposal, view)
         ticket_id = str(ticket["entity_id"])
         if self._park_asked is not None and self._park_asked != ticket_id:
