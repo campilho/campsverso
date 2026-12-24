@@ -7,4 +7,12 @@
 #   o_que: consertamos o publicador no main e reiniciamos o escritório
 #   por_que: o App não tinha a permissão de mesclar no ramo
 #   mexeu_no_trabalho: false   # true se mexeu no código, no ramo ou num pedido do projeto (o N1)
-[]
+- projeto: ficha-na-tela
+  quando: 2026-12-24 11:40
+  o_que: >-
+    o proprietário pareou o telefone do mundo 06, e consertamos a central no main para mandar,
+    ao parear e ao subir, a pergunta que o gerente ligou sem telefone pareado
+  por_que: >-
+    o pareamento é de cada mundo e o 06 nunca foi pareado; a pergunta do plano (a mão 1, às
+    10:59) se perdeu na central, e o gerente liga uma vez por mão
+  mexeu_no_trabalho: false

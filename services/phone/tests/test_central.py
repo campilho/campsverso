@@ -207,6 +207,65 @@ async def test_sem_telefone_pareado_a_mao_fica_so_na_tela() -> None:
     assert "phone.unpaired" in office.telemetry.events()
 
 
+def _plan_hand(estado: str = "aberta") -> dict[str, Any]:
+    """A pergunta do plano como a projeção do mundo a guarda (o ensaio do M39, 24/dez)."""
+    return {
+        "kind": "hand",
+        "attributes": {
+            "numero": 1,
+            "dev": "gerente",
+            "pedido": "pedido-005",
+            "pedido_numero": 5,
+            "pergunta": "O plano tem 5 pedidos em fila.",
+            "opcoes": "Aprovar o plano\nVejo na tela",
+            "se_ninguem_responder": None,
+            "estado": estado,
+            "ligada": "gerente",
+            "assunto": "plano",
+        },
+    }
+
+
+async def test_a_mao_ligada_antes_do_pareamento_sai_ao_parear() -> None:
+    """O mundo novo nasce sem telefone pareado, e o gerente liga uma vez por mão: a ligação de
+    antes do pareamento sai quando o telefone é pareado, e a mão respondida na tela, não."""
+    office = Office(paired=False)
+    office.central.world.entities["mao-001"] = _plan_hand()
+    office.central.world.entities["mao-002"] = _plan_hand("respondida")
+    await office.central.on_hand(_phoned("mao-001", avatar_id="gerente", ticket_number=5))
+    assert office.ledger.queued() == []
+    office.pairing.offer("AJ9YAJ9Y", office.clock.now())
+    office.telegram.says(USER, "/start AJ9YAJ9Y")
+    await office.central.listen(0)
+    assert await office.central.pump() == 2
+    first, hand = office.telegram.sent
+    assert first.text.startswith("Telefone ligado")
+    assert hand.text == "Camps pergunta no pedido 5:\nO plano tem 5 pedidos em fila."
+    assert [b["callback_data"] for row in hand.buttons for b in row] == ["mao-001:1", "mao-001:2"]
+    await office.central.ring_missed()  # de novo: o livro já tem a mão
+    assert await office.central.pump() == 0
+
+
+async def test_a_subida_ja_pareada_manda_a_mao_perdida_uma_vez() -> None:
+    """O telefone pareado depois da ligação, numa central sem o conserto: a subida seguinte manda
+    a mão; a que o robô barrar não volta a cada subida."""
+    office = Office(refuse=("fila",))
+    office.central.world.entities["mao-001"] = _plan_hand()
+    await office.central.start()
+    assert "phone.missed" in office.telemetry.events()
+    assert office.ledger.queued() == []  # o robô barrou
+    await office.central.stop()
+    checked = len(office.check.checked)
+    await office.central.start()
+    assert len(office.check.checked) == checked  # a marca: o robô não confere de novo
+    await office.central.stop()
+    clean = Office()
+    clean.central.world.entities["mao-001"] = _plan_hand()
+    await clean.central.start()
+    assert await clean.central.pump() == 1
+    await clean.central.stop()
+
+
 async def test_o_robo_recusa_e_a_mensagem_nao_sai() -> None:
     office = Office(refuse=("arquivo",))
     await office.central.on_hand(_phoned())

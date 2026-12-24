@@ -366,6 +366,7 @@ class PhoneCentral:
         )
         await self._world_consumer.caught_up()
         self._caught_up = True
+        await self.ring_missed()
         self._rejections = await self._bus.consume(
             subject(REJECTED, w), f"phone-{w}-rejected", self._on_rejected
         )
@@ -433,6 +434,32 @@ class PhoneCentral:
         fallback = data.get("fallback")
         text = hand_text(self._name(dev), number, str(data["question"]), fallback and str(fallback))
         await self._ring(hand, dev, number, text, options, chat)
+
+    async def ring_missed(self) -> None:
+        """As mãos que o gerente ligou sem telefone pareado (o ensaio do M39, 24/dez): o pareamento
+        é de cada mundo, e a ligação de antes dele se perdia, porque o gerente liga uma vez por
+        mão e a pergunta dele não vence. Ao parear, e a cada subida já pareada, a central procura
+        na projeção do mundo as mãos abertas e ligadas que o livro não tem, e as manda, uma vez
+        por mão (a marca `reenvio:<mão>`, para a que o robô barrar não voltar a cada subida)."""
+        chat = self._ledger.paired()
+        if chat is None:
+            return
+        for hand, entity in sorted(self.world.entities.items()):
+            a = cast(Mapping[str, Any], entity.get("attributes") or {})
+            if entity.get("kind") != "hand" or a.get("estado") != "aberta":
+                continue
+            if str(a.get("ligada") or "") not in self._callers:
+                continue
+            mark = f"reenvio:{hand}"
+            if self._ledger.row(hand) is not None or self._ledger.mark(mark) is not None:
+                continue
+            self._ledger.set_mark(mark, self._clock.now())
+            dev, number = str(a["dev"]), int(a["pedido_numero"])
+            options = [o for o in str(a.get("opcoes") or "").split("\n") if o]
+            plan = a.get("se_ninguem_responder")
+            text = hand_text(self._name(dev), number, str(a["pergunta"]), plan and str(plan))
+            self._telemetry.info("phone.missed", hand_id=hand)
+            await self._ring(hand, dev, number, text, options, chat)
 
     async def _asks(self, data: Mapping[str, Any]) -> None:
         """A pergunta da abertura: o gerente conduz a reunião, e a pergunta é do proprietário desde
@@ -1043,6 +1070,7 @@ class PhoneCentral:
                 self._ledger.pair(update.chat_id)
                 text = "Telefone ligado ao escritório. As mãos levantadas chegam aqui."
                 self._enqueue(f"pareou:{update.update_id}", "reply", text, now)
+                await self.ring_missed()
             if claim in ("paired", "burned", "expired"):  # a tela troca o código pelo que houve
                 await self.announce()
             return
