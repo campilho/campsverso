@@ -37,25 +37,33 @@ async function dismissHelp(page: Page): Promise<void> {
 
 test("um assento, uma pessoa por vez: a Ana assume, a Bia assiste e o Camps toma", async ({ browser }) => {
   test.setTimeout(180_000);
-  const ana = await enter(browser, "ana", "/?assumir=1");
-  await expect(ana.locator(".hud")).toContainText("human/ana", { timeout: 45_000 });
-  await dismissHelp(ana);
-  await expect(ana.getByRole("button", { name: "Soltar o gerente" })).toBeEnabled();
+  const opened: Page[] = [];
+  try {
+    const ana = await enter(browser, "ana", "/?assumir=1");
+    opened.push(ana);
+    await expect(ana.locator(".hud")).toContainText("human/ana", { timeout: 45_000 });
+    await dismissHelp(ana);
+    await expect(ana.getByRole("button", { name: "Soltar o gerente" })).toBeEnabled();
 
-  const bia = await enter(browser, "bia", "/");
-  await expect(bia.getByRole("button", { name: "O gerente está com Ana" })).toBeDisabled({ timeout: 30_000 });
-  await expect(bia.getByRole("button", { name: "Escrever pedido" })).toBeDisabled();
+    const bia = await enter(browser, "bia", "/");
+    opened.push(bia);
+    await expect(bia.getByRole("button", { name: "O gerente está com Ana" })).toBeDisabled({ timeout: 30_000 });
+    await expect(bia.getByRole("button", { name: "Escrever pedido" })).toBeDisabled();
 
-  const camps = await enter(browser, "camps", "/");
-  // O aviso da Ana fica seis segundos na tela: a espera por ele começa junto com o clique. Numa
-  // máquina lenta, olhar depois de conferir a tela do Camps já era tarde.
-  await Promise.all([
-    expect(ana.getByText("Camps tomou o gerente.")).toBeVisible({ timeout: 60_000 }),
-    camps.getByRole("button", { name: "Tomar o gerente" }).click({ timeout: 30_000 }),
-  ]);
-  await expect(camps.locator(".hud")).toContainText("human/camps", { timeout: 30_000 });
-  await expect(ana.getByRole("button", { name: "O gerente está com Camps" })).toBeDisabled();
-  await expect(bia.getByRole("button", { name: "O gerente está com Camps" })).toBeDisabled();
+    const camps = await enter(browser, "camps", "/");
+    opened.push(camps);
+    // O aviso da Ana fica seis segundos na tela: a espera por ele começa junto com o clique. Numa
+    // máquina lenta, olhar depois de conferir a tela do Camps já era tarde.
+    await Promise.all([
+      expect(ana.getByText("Camps tomou o gerente.")).toBeVisible({ timeout: 60_000 }),
+      camps.getByRole("button", { name: "Tomar o gerente" }).click({ timeout: 30_000 }),
+    ]);
+    await expect(camps.locator(".hud")).toContainText("human/camps", { timeout: 30_000 });
+    await expect(ana.getByRole("button", { name: "O gerente está com Camps" })).toBeDisabled();
+    await expect(bia.getByRole("button", { name: "O gerente está com Camps" })).toBeDisabled();
+  } finally {
+    await Promise.all(opened.map((page) => page.context().close()));
+  }
 });
 
 test("o FOS 9000 por papel: a Ana propõe e não aprova, a Bia não o vê, e o Camps aprova (o M36)", async ({ browser }) => {
@@ -66,26 +74,39 @@ test("o FOS 9000 por papel: a Ana propõe e não aprova, a Bia não o vê, e o C
     await page.keyboard.press("o");
     return page.getByRole("dialog", { name: "FOS 9000" });
   };
-  const ana = await enter(browser, "ana", "/");
-  const hers = await open(ana);
-  await expect(hers.getByRole("button", { name: /^Revisão/ })).toHaveCount(0);
   const post = (page: Page, body: Record<string, unknown>): Promise<number> =>
     page.evaluate(async (b) => (await fetch("/acervo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) })).status, body);
-  expect(await post(ana, { op: "propose", title: "Feira da praça", text: "A feira é aos sábados." })).toBe(200);
-  expect(await post(ana, { op: "log" })).toBe(403); // a guarda é do servidor, e não da tela
+
+  const ana = await enter(browser, "ana", "/");
+  try {
+    const hers = await open(ana);
+    await expect(hers.getByRole("button", { name: /^Revisão/ })).toHaveCount(0);
+    expect(await post(ana, { op: "propose", title: "Feira da praça", text: "A feira é aos sábados." })).toBe(200);
+    expect(await post(ana, { op: "log" })).toBe(403); // a guarda é do servidor, e não da tela
+  } finally {
+    await ana.context().close();
+  }
 
   const bia = await enter(browser, "bia", "/");
-  await expect(bia.locator(".retro-board")).toContainText("Quadro dos pedidos", { timeout: 45_000 });
-  await expect(bia.getByRole("button", { name: /^FOS 9000/ })).toHaveCount(0);
-  expect(await post(bia, { op: "items" })).toBe(403);
+  try {
+    await expect(bia.locator(".retro-board")).toContainText("Quadro dos pedidos", { timeout: 45_000 });
+    await expect(bia.getByRole("button", { name: /^FOS 9000/ })).toHaveCount(0);
+    expect(await post(bia, { op: "items" })).toBe(403);
+  } finally {
+    await bia.context().close();
+  }
 
   const camps = await enter(browser, "camps", "/");
-  const his = await open(camps); // a tecla O abre em Perguntar (o adendo da ADR-0107)
-  await his.getByRole("button", { name: /^Revisão/ }).click();
-  const card = his.locator(".fos-review", { hasText: "Feira da praça" });
-  await expect(card).toContainText("Ana");
-  await card.getByRole("button", { name: "Aprovar" }).click();
-  await expect(card).toHaveCount(0);
+  try {
+    const his = await open(camps); // a tecla O abre em Perguntar (o adendo da ADR-0107)
+    await his.getByRole("button", { name: /^Revisão/ }).click();
+    const card = his.locator(".fos-review", { hasText: "Feira da praça" });
+    await expect(card).toContainText("Ana");
+    await card.getByRole("button", { name: "Aprovar" }).click();
+    await expect(card).toHaveCount(0);
+  } finally {
+    await camps.context().close();
+  }
 });
 
 test("os retratos abrem a ficha e recebem o foco de volta mesmo quando a lista é refeita", async ({ page }) => {
@@ -133,11 +154,57 @@ test("os retratos abrem a ficha e recebem o foco de volta mesmo quando a lista �
   await expect(page.getByRole("dialog", { name: "Tela do Tiago" })).toBeVisible();
 });
 
-test("no celular, a ficha repete a leitura após uma falha e contém as setas", async ({ page }) => {
+async function expectFitsMobile(page: Page, dialog: ReturnType<Page["getByRole"]>): Promise<void> {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  expect(await page.evaluate(() => (window as unknown as { __xss?: unknown }).__xss)).toBeUndefined();
+  await expect(dialog.locator("b, em, strong, img, script, a")).toHaveCount(0);
+  const close = dialog.getByRole("button", { name: "Fechar" });
+  await expect(close).toBeInViewport();
+  const controls = [...(await dialog.getByRole("button").all()), ...(await dialog.getByRole("tab").all())];
+  for (const control of controls) {
+    await expect(control).toBeVisible();
+    const box = await control.boundingBox();
+    expect(box).not.toBeNull();
+    if (box !== null) {
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+    }
+    expect(await control.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+  }
+  const boxes = [dialog, dialog.locator(".retro-window"), dialog.locator(".retro-window-body"), dialog.locator(".ficha-panel")];
+  for (const box of boxes) {
+    expect(await box.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+  }
+}
+
+test("no celular, a ficha repete a leitura após uma falha, contém as setas e cabe a 390 px nas três abas", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const requests: string[] = [];
   const moves: RealtimeCommandV1[] = [];
-  const card = `<b>Cartão do gerente</b>\n${"palavra".repeat(100)}`;
+  const card = `<b>Cartão do gerente</b> <img src="x" alt="nao">\n${"palavra".repeat(100)}`;
+  const alone = `<em>decidir</em>_${"alcada".repeat(40)}`;
+  const longName = `<strong>conversa</strong>_${"titulo".repeat(15)}`;
+  const longInstruction = `<em>Instrução literal</em> <script>window.__xss=1</script>\n${"instrucao".repeat(80)}`;
+  const longBelief = `<b>Crença</b>_${"crenca".repeat(50)}`;
+  const longNote = `<em>Anotação</em>\n${"anotacao".repeat(50)}`;
+  const longEpisode = `<strong>Episódio</strong> <img src="x">\n${"episodio".repeat(50)}`;
+  const longSummary = `<a href="#">Resumo</a>_${"resumo".repeat(50)}`;
+  const longPlan = `<b>Plano</b>\n${"plano".repeat(50)}`;
+  const mobileInstructions: CognitionInstructionsPublishedV1 = {
+    avatar_id: "gerente",
+    parts: [{ name: longName, text: longInstruction }],
+    sha256: "c".repeat(64),
+  };
+  const mobileMemories: LiveMemoriesV1 = {
+    type: "campsverso.live.memories.v1",
+    worldid: "office-campsverso-demo",
+    avatar_id: "gerente",
+    day: 6,
+    beliefs: [{ belief_id: "b1", statement: longBelief, confidence: 0.85, first_day: 1, last_day: 6 }],
+    notes: [{ tick: 10, text: longNote }],
+    episodes: [{ tick: 11, text: longEpisode, importance: 2, kind: "action" }],
+    reflection: { day: 5, summary: longSummary, plan: longPlan },
+  };
   page.on("websocket", (socket) => {
     if (new URL(socket.url()).pathname === "/ws") {
       socket.on("framesent", ({ payload }) => {
@@ -150,11 +217,25 @@ test("no celular, a ficha repete a leitura após uma falha e contém as setas", 
   });
   await page.route("**/fichas/**", async (route) => {
     const request = route.request();
-    requests.push(`${request.method()} ${new URL(request.url()).pathname}`);
-    if (requests.length === 1) {
+    const path = new URL(request.url()).pathname;
+    requests.push(`${request.method()} ${path}`);
+    if (path.endsWith("/instrucoes")) {
+      await route.fulfill({ json: mobileInstructions });
+    } else if (path.endsWith("/memorias")) {
+      await route.fulfill({ json: mobileMemories });
+    } else if (requests.length === 1) {
       await route.fulfill({ status: 503 });
     } else {
-      await route.fulfill({ json: { type: "campsverso.data.ficha.v1", id: "gerente", name: "Camps", role: "gerente", card } satisfies DataFichaV1 });
+      await route.fulfill({
+        json: {
+          type: "campsverso.data.ficha.v1",
+          id: "gerente",
+          name: "Camps",
+          role: "gerente",
+          card,
+          authority: { alone: [alone], phone: [], never: [] },
+        } satisfies DataFichaV1,
+      });
     }
   });
 
@@ -162,20 +243,65 @@ test("no celular, a ficha repete a leitura após uma falha e contém as setas", 
   await expect(page.locator(".hud")).toContainText("human/camps", { timeout: 45_000 });
   await dismissHelp(page);
   await page.getByRole("tab", { name: /^Pessoas/ }).click();
-  await page.getByRole("button", { name: "Ver a ficha do Camps" }).click();
+  const campsButton = page.getByRole("button", { name: "Ver a ficha do Camps" });
+  await campsButton.click();
   const dialog = page.getByRole("dialog", { name: "Ficha do Camps" });
   await expect(dialog.getByRole("alert")).toHaveText("A ficha não carregou.");
+  const retry = dialog.getByRole("button", { name: "Tentar de novo" });
+  await expect(retry).toBeInViewport();
+  await expectFitsMobile(page, dialog);
   await page.keyboard.press("ArrowUp", { delay: 300 });
   await page.keyboard.press("ArrowRight", { delay: 300 });
-  await dialog.getByRole("button", { name: "Tentar de novo" }).click();
-  const value = dialog.getByText("<b>Cartão do gerente</b>", { exact: false });
-  await expect(value).toBeVisible();
-  expect(await value.textContent()).toBe(card);
-  await expect(dialog.locator("b")).toHaveCount(0);
-  expect(await value.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  await expect(dialog.getByRole("button", { name: "Fechar" })).toBeInViewport();
-  expect(requests).toEqual(["GET /fichas/gerente", "GET /fichas/gerente"]);
+  await retry.click();
+
+  const sheetPanel = dialog.getByRole("tabpanel", { name: "A ficha" });
+  const cardValue = sheetPanel.getByText("<b>Cartão do gerente</b>", { exact: false });
+  await expect(cardValue).toBeVisible();
+  expect(await cardValue.textContent()).toBe(card);
+  const aloneValue = sheetPanel.getByText("<em>decidir</em>", { exact: false });
+  expect(await aloneValue.textContent()).toBe(alone);
+  expect(await cardValue.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await aloneValue.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+  await expectFitsMobile(page, dialog);
+
+  const sheetTab = dialog.getByRole("tab", { name: "A ficha" });
+  await sheetTab.focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  const instructionsPanel = dialog.getByRole("tabpanel", { name: "As instruções" });
+  const heading = instructionsPanel.getByRole("heading", { name: longName, exact: true });
+  await expect(heading).toBeVisible();
+  const instructionText = instructionsPanel.locator(".ficha-instruction-text");
+  expect(await instructionText.textContent()).toBe(longInstruction);
+  await expect(instructionText).toHaveCSS("white-space", "pre-wrap");
+  expect(await heading.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await instructionText.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+  await expectFitsMobile(page, dialog);
+
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  const memoriesPanel = dialog.getByRole("tabpanel", { name: "As memórias" });
+  await expect(memoriesPanel.getByText("Dia 6", { exact: true })).toBeVisible();
+  await expect(memoriesPanel.getByText(longBelief, { exact: false })).toBeVisible();
+  await expect(memoriesPanel.getByText("85%", { exact: true })).toBeVisible();
+  await expect(memoriesPanel.getByText(longNote, { exact: true })).toBeVisible();
+  await expect(memoriesPanel.getByText(longEpisode, { exact: true })).toBeVisible();
+  await expect(memoriesPanel.getByText(longSummary, { exact: true })).toBeVisible();
+  await expect(memoriesPanel.getByText(longPlan, { exact: true })).toBeVisible();
+  for (const item of await memoriesPanel.locator(".ficha-memory-text").all()) {
+    expect(await item.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+  }
+  await expectFitsMobile(page, dialog);
+
+  await dialog.getByRole("button", { name: "Fechar" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(campsButton).toBeFocused();
+  expect(requests).toEqual([
+    "GET /fichas/gerente",
+    "GET /fichas/gerente",
+    "GET /fichas/gerente/instrucoes",
+    "GET /fichas/gerente/memorias",
+  ]);
   expect(moves).toEqual([]);
 });
 
@@ -206,9 +332,11 @@ function tiagoInstructions(): CognitionInstructionsPublishedV1 {
 }
 
 async function openSheet(page: Page, who: string): Promise<ReturnType<Page["getByRole"]>> {
-  await dismissHelp(page);
   const people = page.getByRole("list", { name: "Quem está no escritório" });
-  await people.getByRole("button", { name: `Ver a ficha ${who}` }).click({ timeout: 45_000 });
+  const button = people.getByRole("button", { name: `Ver a ficha ${who}` });
+  await expect(button).toBeVisible({ timeout: 45_000 });
+  await dismissHelp(page);
+  await button.click();
   return page.getByRole("dialog", { name: `Ficha ${who}` });
 }
 
@@ -284,8 +412,8 @@ test("as abas seguem a ARIA, o foco não consulta e as instruções vêm por con
   await expect.poll(() => calls.filter((call) => call === "GET /fichas/tiago/instrucoes").length).toBe(2);
 });
 
-test("as instruções mostram o 404, a falha com nova tentativa e o 403", async ({ page }) => {
-  type Mode = "404" | "403" | "503" | "abort" | "ok";
+test("as instruções mostram o 404, o vazio, a falha com nova tentativa e o 403", async ({ page }) => {
+  type Mode = "404" | "empty" | "403" | "503" | "abort" | "ok";
   let mode: Mode = "404";
   const calls: string[] = [];
   const one: CognitionInstructionsPublishedV1 = {
@@ -304,6 +432,8 @@ test("as instruções mostram o 404, a falha com nova tentativa e o 403", async 
       await route.abort("failed");
     } else if (mode === "404") {
       await route.fulfill({ status: 404, json: { detail: "não" } });
+    } else if (mode === "empty") {
+      await route.fulfill({ json: { avatar_id: "tiago", parts: [], sha256: "0".repeat(64) } });
     } else if (mode === "403") {
       await route.fulfill({ status: 403, json: { detail: "não" } });
     } else if (mode === "503") {
@@ -319,6 +449,13 @@ test("as instruções mostram o 404, a falha com nova tentativa e o 403", async 
 
   await instructions.click();
   const panel = dialog.getByRole("tabpanel", { name: "As instruções" });
+  await expect(panel.getByText("A mente ainda não publicou as instruções.", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Tentar de novo" })).toHaveCount(0);
+
+  await sheet.click();
+  await expect(sheet).toHaveAttribute("aria-selected", "true");
+  mode = "empty";
+  await instructions.click();
   await expect(panel.getByText("A mente ainda não publicou as instruções.", { exact: true })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Tentar de novo" })).toHaveCount(0);
 
@@ -399,8 +536,8 @@ test("as memórias só são consultadas ao ativar a terceira aba, enquanto o mun
   ]);
 });
 
-test("após 503 ou falha de rede, tentar de novo pede as memórias da mesma pessoa", async ({ page }) => {
-  let mode: "503" | "abort" | "ok" = "503";
+test("após 503 ou falha de rede, tentar de novo pede as memórias da mesma pessoa, e o 403 avisa sem repetir", async ({ page }) => {
+  let mode: "503" | "abort" | "ok" | "403" = "503";
   const calls: string[] = [];
   const note = "<b>Nova anotação</b>\n  para amanhã.";
   await page.route(/\/fichas\//, async (route) => {
@@ -412,14 +549,18 @@ test("após 503 ou falha de rede, tentar de novo pede as memórias da mesma pess
       await route.fulfill({ status: 503 });
     } else if (mode === "abort") {
       await route.abort("failed");
+    } else if (mode === "403") {
+      await route.fulfill({ status: 403, json: { detail: "não" } });
     } else {
       await route.fulfill({ json: { ...TIAGO_MEMORIES, day: 5, notes: [{ tick: 12, text: note }] } satisfies LiveMemoriesV1 });
     }
   });
   await signIn(page, "camps", "/?view=operator");
   const dialog = await openSheet(page, "do Tiago");
+  const sheet = dialog.getByRole("tab", { name: "A ficha" });
+  const memories = dialog.getByRole("tab", { name: "As memórias" });
   await expect(dialog.getByRole("tabpanel", { name: "A ficha" }).getByText("Tiago", { exact: true })).toBeVisible();
-  await dialog.getByRole("tab", { name: "As memórias" }).click();
+  await memories.click();
   const panel = dialog.getByRole("tabpanel", { name: "As memórias" });
   const retry = panel.getByRole("button", { name: "Tentar de novo" });
   await expect(panel.getByRole("alert")).toHaveText("A mente não respondeu.");
@@ -441,27 +582,58 @@ test("após 503 ou falha de rede, tentar de novo pede as memórias da mesma pess
   expect(calls).toEqual([
     "GET /fichas/tiago", "GET /fichas/tiago/memorias", "GET /fichas/tiago/memorias", "GET /fichas/tiago/memorias",
   ]);
+
+  await sheet.click();
+  await expect(sheet).toHaveAttribute("aria-selected", "true");
+  mode = "403";
+  await memories.click();
+  await expect(panel.getByRole("alert")).toHaveText("Sem permissão para ver as memórias.");
+  await expect(retry).toHaveCount(0);
 });
 
 test("uma resposta atrasada de outra pessoa não pinta a ficha aberta", async ({ page }) => {
-  let release: (() => void) | undefined;
-  const waiting = new Promise<void>((resolve) => { release = resolve; });
-  let asked = false;
+  let releaseInstructions: (() => void) | undefined;
+  const waitingInstructions = new Promise<void>((resolve) => { releaseInstructions = resolve; });
+  let askedInstructions = false;
+  let releaseMemories: (() => void) | undefined;
+  const waitingMemories = new Promise<void>((resolve) => { releaseMemories = resolve; });
+  let askedMemories = false;
   const liviaTalk: CognitionInstructionsPublishedV1 = {
     avatar_id: "livia",
     parts: [{ name: "decisao", text: "A fala da Lívia." }],
     sha256: "b".repeat(64),
   };
+  const tiagoDelayedMemories: LiveMemoriesV1 = {
+    ...TIAGO_MEMORIES,
+    day: 9,
+    notes: [{ tick: 15, text: "Anotação atrasada do Tiago." }],
+  };
+  const liviaMemories: LiveMemoriesV1 = {
+    ...TIAGO_MEMORIES,
+    avatar_id: "livia",
+    day: 7,
+    notes: [{ tick: 18, text: "Anotação da Lívia." }],
+  };
   await page.route(/\/fichas\//, async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/fichas/tiago/instrucoes") {
-      asked = true;
-      await waiting;
+      askedInstructions = true;
+      await waitingInstructions;
       await route.fulfill({ json: tiagoInstructions() });
       return;
     }
     if (path === "/fichas/livia/instrucoes") {
       await route.fulfill({ json: liviaTalk });
+      return;
+    }
+    if (path === "/fichas/tiago/memorias") {
+      askedMemories = true;
+      await waitingMemories;
+      await route.fulfill({ json: tiagoDelayedMemories });
+      return;
+    }
+    if (path === "/fichas/livia/memorias") {
+      await route.fulfill({ json: liviaMemories });
       return;
     }
     if (path === "/fichas/tiago" || path === "/fichas/livia") {
@@ -475,17 +647,26 @@ test("uma resposta atrasada de outra pessoa não pinta a ficha aberta", async ({
   // A prova de que a resposta atrasada foi recebida e lida pelo painel: o `json()` do Tiago marca a
   // página, e a espera de baixo só segue depois que o código do painel leu o corpo inteiro.
   await page.evaluate(() => {
-    const w = window as unknown as { __tiagoConsumed?: boolean; fetch: typeof fetch };
-    w.__tiagoConsumed = false;
+    const w = window as unknown as {
+      __tiagoInstructionsConsumed?: boolean;
+      __tiagoMemoriesConsumed?: boolean;
+      fetch: typeof fetch;
+    };
+    w.__tiagoInstructionsConsumed = false;
+    w.__tiagoMemoriesConsumed = false;
     const original = w.fetch.bind(window);
     w.fetch = async (input, init) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       const response = await original(input, init);
-      if (url.endsWith("/fichas/tiago/instrucoes")) {
+      if (url.endsWith("/fichas/tiago/instrucoes") || url.endsWith("/fichas/tiago/memorias")) {
         const read = response.json.bind(response);
         response.json = async () => {
           const body: unknown = await read();
-          w.__tiagoConsumed = true;
+          if (url.endsWith("/fichas/tiago/instrucoes")) {
+            w.__tiagoInstructionsConsumed = true;
+          } else {
+            w.__tiagoMemoriesConsumed = true;
+          }
           return body;
         };
       }
@@ -494,7 +675,7 @@ test("uma resposta atrasada de outra pessoa não pinta a ficha aberta", async ({
   });
   const tiago = await openSheet(page, "do Tiago");
   await tiago.getByRole("tab", { name: "As instruções" }).click();
-  await expect.poll(() => asked).toBe(true);
+  await expect.poll(() => askedInstructions).toBe(true);
   await tiago.getByRole("button", { name: "Fechar" }).click();
   await expect(tiago).toBeHidden();
 
@@ -504,11 +685,31 @@ test("uma resposta atrasada de outra pessoa não pinta a ficha aberta", async ({
   await livia.getByRole("tab", { name: "As instruções" }).click();
   const panel = livia.getByRole("tabpanel", { name: "As instruções" });
   await expect(panel.getByText("A fala da Lívia.", { exact: true })).toBeVisible();
-  release?.();
-  await page.waitForFunction(() => (window as unknown as { __tiagoConsumed?: boolean }).__tiagoConsumed === true);
+  releaseInstructions?.();
+  await page.waitForFunction(() => (window as unknown as { __tiagoInstructionsConsumed?: boolean }).__tiagoInstructionsConsumed === true);
   await page.evaluate(() => new Promise<void>((resolve) => { setTimeout(resolve, 0); }));
   await expect(panel.getByText("A fala da Lívia.", { exact: true })).toBeVisible();
   await expect(panel.getByText("Primeira linha", { exact: false })).toHaveCount(0);
+  await livia.getByRole("button", { name: "Fechar" }).click();
+  await expect(livia).toBeHidden();
+
+  await people.getByRole("button", { name: "Ver a ficha do Tiago" }).click();
+  await tiago.getByRole("tab", { name: "As memórias" }).click();
+  await expect.poll(() => askedMemories).toBe(true);
+  await tiago.getByRole("button", { name: "Fechar" }).click();
+  await expect(tiago).toBeHidden();
+
+  await people.getByRole("button", { name: "Ver a ficha da Lívia" }).click();
+  await livia.getByRole("tab", { name: "As memórias" }).click();
+  const memoriesPanel = livia.getByRole("tabpanel", { name: "As memórias" });
+  await expect(memoriesPanel.getByText("Dia 7", { exact: true })).toBeVisible();
+  await expect(memoriesPanel.getByText("Anotação da Lívia.", { exact: true })).toBeVisible();
+  releaseMemories?.();
+  await page.waitForFunction(() => (window as unknown as { __tiagoMemoriesConsumed?: boolean }).__tiagoMemoriesConsumed === true);
+  await page.evaluate(() => new Promise<void>((resolve) => { setTimeout(resolve, 0); }));
+  await expect(memoriesPanel.getByText("Dia 7", { exact: true })).toBeVisible();
+  await expect(memoriesPanel.getByText("Anotação da Lívia.", { exact: true })).toBeVisible();
+  await expect(memoriesPanel.getByText("Anotação atrasada do Tiago.", { exact: false })).toHaveCount(0);
 });
 
 test("fechar e reabrir no mesmo turno não deixa o evento close antigo apagar a ficha nova", async ({ page }) => {
@@ -531,34 +732,132 @@ test("fechar e reabrir no mesmo turno não deixa o evento close antigo apagar a 
   await expect(dialog.getByRole("tabpanel", { name: "A ficha" }).getByText("Lívia", { exact: true })).toBeVisible();
 });
 
-test("o convidado não vê as instruções e o jogador vê, sem consultá-las antes de ativar", async ({ browser }) => {
-  test.setTimeout(120_000);
-  const tiago: DataFichaV1 = TIAGO;
+test("Bia, Ana e Camps veem uma, duas e três abas, com cartão e alçada do gerente e sem rotas proibidas", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const managerInstructions: CognitionInstructionsPublishedV1 = {
+    avatar_id: "gerente",
+    parts: [{ name: "sessao", text: "Instruções da mesa do gerente." }],
+    sha256: "d".repeat(64),
+  };
+  const managerMemories: LiveMemoriesV1 = {
+    type: "campsverso.live.memories.v1",
+    worldid: "office-campsverso-demo",
+    avatar_id: "gerente",
+    day: 4,
+    beliefs: [
+      { belief_id: "b1", statement: "Confirmar o quadro antes de responder.", confidence: 0.75, first_day: 1, last_day: 4 },
+      { belief_id: "b2", statement: "Responder sem olhar o plano.", confidence: 0.1, first_day: 1, last_day: 2, retracted: true },
+    ],
+    notes: [{ tick: 8, text: "Lembrar de revisar o pedido 10." }],
+    episodes: [{ tick: 9, text: "Conversei com a Lívia na mesa.", importance: 2, kind: "action" }],
+    reflection: { day: 3, summary: "Dia produtivo.", plan: "Conferir os testes amanhã." },
+  };
+
+  // Bia (convidada): 1 aba, sem cartão nem alçada, e sem pedidos a /instrucoes ou /memorias.
   const biaCalls: string[] = [];
   const bia = await enter(browser, "bia", "/");
-  await bia.route(/\/fichas\//, async (route) => {
-    const path = new URL(route.request().url()).pathname;
-    biaCalls.push(path);
-    await route.fulfill({ json: path === "/fichas/gerente" ? CAMPS : tiago });
-  });
-  const biaDialog = await openSheet(bia, "do Camps");
-  await expect(biaDialog.getByRole("tab")).toHaveCount(1);
-  await expect(biaDialog.getByRole("tab", { name: "A ficha" })).toHaveAttribute("aria-selected", "true");
-  await expect(biaDialog.getByRole("tab", { name: "As instruções" })).toHaveCount(0);
-  const biaPanel = biaDialog.getByRole("tabpanel", { name: "A ficha" });
-  await expect(biaPanel.getByText("Camps", { exact: true })).toBeVisible();
-  expect(biaCalls).toEqual(["/fichas/gerente"]);
+  try {
+    await bia.route(/\/fichas\//, async (route) => {
+      const { pathname } = new URL(route.request().url());
+      biaCalls.push(`${route.request().method()} ${pathname}`);
+      await route.continue();
+    });
+    const biaDialog = await openSheet(bia, "do Camps");
+    await expect(biaDialog.getByRole("tab")).toHaveText(["A ficha"]);
+    await expect(biaDialog.getByRole("tab", { name: "A ficha" })).toHaveAttribute("aria-selected", "true");
+    await expect(biaDialog.getByRole("tab", { name: "As instruções" })).toHaveCount(0);
+    await expect(biaDialog.getByRole("tab", { name: "As memórias" })).toHaveCount(0);
+    const biaPanel = biaDialog.getByRole("tabpanel", { name: "A ficha" });
+    await expect(biaPanel.getByText("Camps", { exact: true })).toBeVisible();
+    await expect(biaPanel.getByText("gerente", { exact: true })).toBeVisible();
+    await expect(biaPanel.getByText("Cartão", { exact: true })).toHaveCount(0);
+    await expect(biaPanel.getByText("Alçada: decide sozinho", { exact: true })).toHaveCount(0);
+    await expect(biaPanel.getByText("Alçada: pergunta ao proprietário", { exact: true })).toHaveCount(0);
+    await expect(biaPanel.getByText("Alçada: nunca faz", { exact: true })).toHaveCount(0);
+    await expect(biaPanel.getByText("Você é o Camps", { exact: false })).toHaveCount(0);
+    expect(biaCalls).toEqual(["GET /fichas/gerente"]);
+  } finally {
+    await bia.context().close();
+  }
 
+  // Ana (jogadora): 2 abas, vê cartão e alçada reais do gerente, só consulta /instrucoes ao ativar e nunca /memorias.
   const anaCalls: string[] = [];
-  const ana = await enter(browser, "ana", "/?assumir=1");
-  await ana.route(/\/fichas\//, async (route) => {
-    const path = new URL(route.request().url()).pathname;
-    anaCalls.push(path);
-    await route.fulfill({ json: path.endsWith("/instrucoes") ? tiagoInstructions() : tiago });
-  });
-  const anaDialog = await openSheet(ana, "do Tiago");
-  await expect(anaDialog.getByRole("tab", { name: "A ficha" })).toBeVisible();
-  await expect(anaDialog.getByRole("tab", { name: "As instruções" })).toBeVisible();
-  await expect(anaDialog.getByRole("tab", { name: "As memórias" })).toHaveCount(0);
-  await expect.poll(() => anaCalls).toEqual(["/fichas/tiago"]);
+  const ana = await enter(browser, "ana", "/");
+  try {
+    await ana.route(/\/fichas\//, async (route) => {
+      const { pathname } = new URL(route.request().url());
+      anaCalls.push(`${route.request().method()} ${pathname}`);
+      if (pathname === "/fichas/gerente/instrucoes") {
+        await route.fulfill({ json: managerInstructions });
+        return;
+      }
+      await route.continue();
+    });
+    const anaDialog = await openSheet(ana, "do Camps");
+    await expect(anaDialog.getByRole("tab")).toHaveText(["A ficha", "As instruções"]);
+    await expect(anaDialog.getByRole("tab", { name: "As memórias" })).toHaveCount(0);
+    const anaSheet = anaDialog.getByRole("tabpanel", { name: "A ficha" });
+    await expect(anaSheet.getByText("Cartão", { exact: true })).toBeVisible();
+    await expect(anaSheet.getByText("Você é o Camps, o gerente do escritório", { exact: false })).toBeVisible();
+    await expect(anaSheet.getByText("Alçada: decide sozinho", { exact: true })).toBeVisible();
+    await expect(anaSheet.getByText("pausar um dev em laço", { exact: false })).toBeVisible();
+    await expect(anaSheet.getByText("Alçada: pergunta ao proprietário", { exact: true })).toBeVisible();
+    await expect(anaSheet.getByText("subir um teto de gasto", { exact: false })).toBeVisible();
+    await expect(anaSheet.getByText("Alçada: nunca faz", { exact: true })).toBeVisible();
+    await expect(anaSheet.getByText("mesclar no main", { exact: false })).toBeVisible();
+    expect(anaCalls).toEqual(["GET /fichas/gerente"]);
+
+    await anaDialog.getByRole("tab", { name: "As instruções" }).click();
+    await expect(anaDialog.getByRole("tabpanel", { name: "As instruções" }).getByText("Instruções da mesa do gerente.", { exact: true })).toBeVisible();
+    expect(anaCalls).toEqual(["GET /fichas/gerente", "GET /fichas/gerente/instrucoes"]);
+  } finally {
+    await ana.context().close();
+  }
+
+  // Camps (proprietário): 3 abas, vê cartão, alçada, instruções e memórias completas.
+  const campsCalls: string[] = [];
+  const camps = await enter(browser, "camps", "/");
+  try {
+    await camps.route(/\/fichas\//, async (route) => {
+      const { pathname } = new URL(route.request().url());
+      campsCalls.push(`${route.request().method()} ${pathname}`);
+      if (pathname === "/fichas/gerente/instrucoes") {
+        await route.fulfill({ json: managerInstructions });
+        return;
+      }
+      if (pathname === "/fichas/gerente/memorias") {
+        await route.fulfill({ json: managerMemories });
+        return;
+      }
+      await route.continue();
+    });
+    const campsDialog = await openSheet(camps, "do Camps");
+    await expect(campsDialog.getByRole("tab")).toHaveText(["A ficha", "As instruções", "As memórias"]);
+    const campsSheet = campsDialog.getByRole("tabpanel", { name: "A ficha" });
+    await expect(campsSheet.getByText("Cartão", { exact: true })).toBeVisible();
+    await expect(campsSheet.getByText("Você é o Camps, o gerente do escritório", { exact: false })).toBeVisible();
+    await expect(campsSheet.getByText("Alçada: decide sozinho", { exact: true })).toBeVisible();
+    await expect(campsSheet.getByText("Alçada: pergunta ao proprietário", { exact: true })).toBeVisible();
+    await expect(campsSheet.getByText("Alçada: nunca faz", { exact: true })).toBeVisible();
+    expect(campsCalls).toEqual(["GET /fichas/gerente"]);
+
+    await campsDialog.getByRole("tab", { name: "As instruções" }).click();
+    await expect(campsDialog.getByRole("tabpanel", { name: "As instruções" }).getByText("Instruções da mesa do gerente.", { exact: true })).toBeVisible();
+    expect(campsCalls).toEqual(["GET /fichas/gerente", "GET /fichas/gerente/instrucoes"]);
+
+    await campsDialog.getByRole("tab", { name: "As memórias" }).click();
+    const campsMemories = campsDialog.getByRole("tabpanel", { name: "As memórias" });
+    await expect(campsMemories.getByText("Dia 4", { exact: true })).toBeVisible();
+    await expect(campsMemories.getByText("Confirmar o quadro antes de responder.", { exact: false })).toBeVisible();
+    await expect(campsMemories.getByText("75%", { exact: true })).toBeVisible();
+    await expect(campsMemories.getByText("Responder sem olhar o plano.", { exact: false })).toBeVisible();
+    await expect(campsMemories.getByText("10% · retirada", { exact: true })).toBeVisible();
+    await expect(campsMemories.getByText("Lembrar de revisar o pedido 10.", { exact: true })).toBeVisible();
+    await expect(campsMemories.getByText("Conversei com a Lívia na mesa.", { exact: true })).toBeVisible();
+    await expect(campsMemories.getByText("Dia produtivo.", { exact: true })).toBeVisible();
+    await expect(campsMemories.getByText("Conferir os testes amanhã.", { exact: true })).toBeVisible();
+    expect(campsCalls).toEqual(["GET /fichas/gerente", "GET /fichas/gerente/instrucoes", "GET /fichas/gerente/memorias"]);
+  } finally {
+    await camps.context().close();
+  }
 });

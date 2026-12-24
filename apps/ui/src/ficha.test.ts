@@ -52,7 +52,48 @@ describe("quem vê o quê na ficha (o M34, ADR-0105)", () => {
     const client = new FichaClient(role, get);
     const asked = await Promise.allSettled([client.ficha("tiago"), client.instructions("tiago"), client.memories("tiago")]);
     expect(asked.map((one) => one.status)).toEqual([0, 1, 2].map((i) => (i < count ? "fulfilled" : "rejected")));
+    for (const denied of asked.slice(count)) {
+      expect(denied.status).toBe("rejected");
+      const reason: unknown = denied.status === "rejected" ? denied.reason : undefined;
+      expect(reason).toBeInstanceOf(FichaError);
+      expect((reason as FichaError).status).toBe(403);
+    }
     expect(calls).toEqual(ROUTES.slice(0, count)); // a proibida nem sai
+  });
+
+  it("o operador consulta todas as partes e propaga vazios e erros da mente", async () => {
+    const emptyInstructions = { avatar_id: "tiago", parts: [], sha256: "0".repeat(64) };
+    const emptyMemories: LiveMemoriesV1 = {
+      type: "campsverso.live.memories.v1",
+      worldid: "office-teste",
+      avatar_id: "tiago",
+      day: 4,
+      beliefs: [],
+      notes: [],
+      episodes: [],
+    };
+    const calls: string[] = [];
+    const client = new FichaClient("operator", (url, init) => {
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      if (url.endsWith("/instrucoes")) {
+        return Promise.resolve(Response.json(emptyInstructions));
+      }
+      if (url.endsWith("/memorias")) {
+        return Promise.resolve(Response.json(emptyMemories));
+      }
+      return Promise.resolve(Response.json(FULL));
+    });
+    expect(await client.ficha("tiago")).toEqual(FULL);
+    expect(await client.instructions("tiago")).toEqual(emptyInstructions);
+    expect(await client.memories("tiago")).toEqual(emptyMemories);
+    expect(calls).toEqual(["GET /fichas/tiago", "GET /fichas/tiago/instrucoes", "GET /fichas/tiago/memorias"]);
+
+    const missing = new FichaClient("operator", recorder(() => Response.json({ detail: "não" }, { status: 404 })).get);
+    expect(await failure(missing.instructions("tiago"))).toBe(404);
+    const denied = new FichaClient("operator", recorder(() => Response.json({ detail: "não" }, { status: 403 })).get);
+    expect(await failure(denied.memories("tiago"))).toBe(403);
+    const unavailable = new FichaClient("operator", recorder(() => new Response(null, { status: 503 })).get);
+    expect(await failure(unavailable.memories("tiago"))).toBe(503);
   });
 });
 
@@ -134,6 +175,7 @@ describe("as linhas da ficha", () => {
     }
     expect(inner("guest")).toEqual([]);
     expect(fichaRows(FULL, "guest")).toHaveLength(fichaRows(FULL, "owner").length - INNER.length);
+    expect(fichaRows(FULL, "operator")).toEqual(fichaRows(FULL, "owner"));
   });
 });
 
@@ -184,5 +226,16 @@ describe("as seções das memórias", () => {
       { label: "Episódios", entries: [{ text: "Cheguei à sala.\nAbri a oficina." }] },
       { label: "Última reflexão", entries: [{ text: "O dia foi calmo." }, { text: "Amanhã\n  ler o quadro." }] },
     ]);
+  });
+
+  it("omite resumo ou plano vazios na última reflexão", () => {
+    expect(memorySections({ ...empty, reflection: { day: 3, summary: "", plan: "" } }).at(-1)).toEqual({
+      label: "Última reflexão",
+      entries: [],
+    });
+    expect(memorySections({ ...empty, reflection: { day: 3, summary: "Dia curto." } }).at(-1)).toEqual({
+      label: "Última reflexão",
+      entries: [{ text: "Dia curto." }],
+    });
   });
 });
