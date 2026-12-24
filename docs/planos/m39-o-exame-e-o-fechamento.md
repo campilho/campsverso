@@ -49,7 +49,7 @@ O que **não** fazemos por eles: o mapa, o elenco, o catálogo, a regra dos par�
 
 ## 3. O ensaio: a tela da ficha
 
-O texto está em [m35-requisito-da-ficha.md](m35-requisito-da-ficha.md), e o gabarito já existe. O projeto começa pela abertura de verdade, que também fecha o M37. O passo a passo, com o que a equipagem mudou e o calendário depois do Natal, está em [m39-o-ensaio-da-tela-da-ficha.md](m39-o-ensaio-da-tela-da-ficha.md) (proposto em 23/dez).
+O texto está em [m35-requisito-da-ficha.md](m35-requisito-da-ficha.md), e o gabarito já existe. O projeto começa pela abertura de verdade, que também fecha o M37. O passo a passo, com o que a equipagem mudou e o calendário depois do Natal, está em [m39-o-ensaio-da-tela-da-ficha.md](m39-o-ensaio-da-tela-da-ficha.md) (aprovado em 23/dez).
 
 - **O teto:** US$ 25.
 - **O que ele prova pela primeira vez:** a abertura, o plano, a permissão do App para mesclar no ramo, a homologação ao lado de três devs trabalhando e o PR final.
@@ -157,7 +157,7 @@ A parte 2 não depende da 1: a tela da ficha não é um cartucho. As duas podem 
 
 - **O escritório só trabalha em dia útil,** das 9h às 18h. O Natal e o 1º de janeiro são feriados nele.
 - **A chave da API** precisa estar renovada até 27/dez, ou os devs param no dia 31.
-- **O usuário viaja de 28 a 31/dez.** A proposta é o ensaio de 21 a 24/dez e o exame a partir de 4/jan. Na viagem, o Mac teria de ficar ligado em casa, e um conserto da plataforma não teria quem conferisse.
+- **O usuário viaja de 28 a 31/dez.** A proposta era o ensaio de 21 a 24/dez e o exame a partir de 4/jan; desde 23/dez, a abertura do ensaio é em 24/dez, os pedidos dele andam a partir de 4/jan e o exame abre em 11/jan (o adendo de 23/dez da ADR-0109). Na viagem, o Mac teria de ficar ligado em casa, e um conserto da plataforma não teria quem conferisse.
 
 ## 9. Riscos
 

@@ -1,6 +1,6 @@
 # M39, parte 2 — O ensaio: a tela da ficha
 
-**Proposto em 23/dez/2026, à espera do ok do usuário.** É a parte 2 do [plano do M39](m39-o-exame-e-o-fechamento.md) (§3 e os passos 7 a 9 da §7), com o que a equipagem do M38 mudou. O requisito é o rascunho de [m35-requisito-da-ficha.md](m35-requisito-da-ficha.md).
+**Proposto e aprovado pelo usuário em 23/dez/2026,** com as cinco decisões como recomendadas (o adendo de 23/dez da ADR-0109). É a parte 2 do [plano do M39](m39-o-exame-e-o-fechamento.md) (§3 e os passos 7 a 9 da §7), com o que a equipagem do M38 mudou. O requisito é o rascunho de [m35-requisito-da-ficha.md](m35-requisito-da-ficha.md).
 
 **Em uma frase:** o escritório vivo faz o primeiro projeto de verdade, a tela da ficha, da abertura à promoção; nós olhamos cada passo de perto, consertamos o que tropeçar antes do exame e escrevemos a conta.
 
@@ -26,6 +26,8 @@ Com isso fecham também a abertura de verdade do M37 e o primeiro projeto do M35
 - **São quatro devs, e não três,** cada um com o seu contêiner, na máquina de 8 GB que também sobe a homologação.
 
 ## 2. Antes de abrir, sem custo
+
+*A nossa parte foi feita em 23/dez, à noite. O gabarito, com a conferência das mãos inteiras, rodou na ponta do `main` (`b69fe8d8`) e falhou só onde devia: o botão "Ver a ficha do Tiago" ainda não existe. A preparação e os testes da tela do escritório passaram antes dele, e a volta inteira levou 485 s com o escritório vivo ligado. A imagem `:atual` é a `5ad5355b3576`, com o Chromium. O mundo 06 tinha gastado US$ 0,21, sem nenhum pedido. O requisito já tem as três correções.*
 
 **Nós:**
 1. **O gabarito no código de hoje.** Roda o `make ensaio-homologacao FINAL=1 SAIR=1` na ponta do `main`, fora de uma troca de versão. Ele tem de falhar só porque a janela da ficha ainda não existe. Se falhar por outra coisa (o elenco novo, uma ficha que mudou), o conserto é nosso, antes de abrir.

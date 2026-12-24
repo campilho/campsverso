@@ -37,3 +37,13 @@ O usuário aprovou o plano em 20/dez, com as nove recomendações.
 11. **A trava acompanha o pacote novo que o plano declarou,** como o changelog acompanha o contrato novo. E nenhuma alçada deixa trocar ou tirar um pacote fixado: isso tem a janela própria (ADR-0094).
 12. **O pedido do plano diz o que um cartucho novo declara** em `clearance`: o `pyproject.toml` dele e o da raiz.
 13. **As pessoas de um mundo novo entram nas permissões do NATS pelo arquivo do mundo.** O `nats.conf` diz, pelo nome, de quem cada processo pode ler, e o `config/` é da constituição: o controlador de uma pessoa nova caía ao subir. O servidor dos sandboxes, da homologação e do `make up` acrescenta, ao subir, as pessoas que os mundos têm a mais, com as linhas de um vizinho no mesmo papel (`nats_cast.py`, que entrou na constituição). *O que ficou de fora:* um curinga para todos, que deixaria um processo ler o que é de outro; e o escritório vivo, que continua com os nomes escritos no `nats.conf`, porque trocar o mundo dele é um passo nosso.
+
+## Adendo de 23/dez: o ensaio da tela da ficha
+
+O usuário aprovou o plano do ensaio (`docs/planos/m39-o-ensaio-da-tela-da-ficha.md`), com as cinco decisões como recomendadas:
+
+1. **A abertura em 24/dez, até o plano.** O plano espera a aprovação durante a viagem (28 a 31/dez), sem gastar. Os pedidos andam a partir de 4/jan, e **o exame abre em 11/jan,** e não em 4/jan (muda a decisão 7).
+2. **O requisito ganha três correções:** a aba "A ficha" mostra as mãos com o sistema, o modelo, o esforço e o perfil de planejar; o projeto anda só no expediente; o teto é US$ 25, com a abertura dentro. O gabarito acompanha.
+3. **O gerente leva o plano ao telefone do proprietário,** o caminho do N3, e nós lemos o plano ao mesmo tempo.
+4. **Os consertos da plataforma vão ao `main` durante o ensaio,** cada push com o ok do usuário, e cada um é escrito em `docs/arena/intervencoes.yaml`.
+5. **Um relatório só,** em `docs/arena/m39-o-ensaio.md`, que fecha também o primeiro projeto do M35 e a abertura de verdade do M37.

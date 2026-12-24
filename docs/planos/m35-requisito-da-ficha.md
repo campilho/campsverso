@@ -1,6 +1,6 @@
 # O primeiro projeto do escritório: o requisito da tela da ficha
 
-**Estado:** rascunho de 19/dez/2026, para o proprietário corrigir. Nada foi aberto no quadro. O texto entre as linhas é o que vai na janela "Projeto" (o limite é 6.000 letras).
+**Estado:** rascunho de 19/dez/2026, corrigido em 23/dez com as três mudanças que o proprietário aprovou (o plano do ensaio, §8, decisão 2). Nada foi aberto no quadro. O texto entre as linhas é o que vai na janela "Projeto" (o limite é 6.000 letras).
 
 - **Nome:** `ficha-na-tela` · **Título:** A ficha de cada pessoa, na tela · **Teto:** US$ 25, com o ok do proprietário.
 
@@ -14,7 +14,7 @@ Cada pessoa do escritório tem uma ficha: quem é, o modelo, as mãos, o que pod
 
 1. **Abrir pelo retrato.** Na lista "Quem está no escritório", o retrato de cada pessoa é um botão, "Ver a ficha do Tiago", que abre a janela "Ficha do Tiago" (para a Lívia, "da Lívia"). Robô não tem ficha, e o retrato dele não é botão.
 2. **Três abas,** nesta ordem, com a primeira aberta:
-   - **"A ficha":** o nome, o papel, as funções, o modelo da mente, o sistema das mãos (e o modelo delas, se houver), o plantão, as permissões, os limites e, para quem pode ver, o cartão e a alçada. O que a ficha não tem não aparece.
+   - **"A ficha":** o nome, o papel, as funções, o modelo da mente, as mãos (o sistema, o modelo e o esforço, e o perfil de planejar, se houver), o plantão, as permissões, os limites e, para quem pode ver, o cartão e a alçada. O que a ficha não tem não aparece.
    - **"As instruções":** o texto que a mente mandou ao modelo, uma seção por conversa, com o nome dela.
    - **"As memórias":** o dia de agora, em quatro seções: "Crenças" (com a confiança em porcentagem, e a palavra "retirada" na que foi retirada), "Anotações", "Episódios" e "Última reflexão".
 3. **Cada papel vê o que pode.** O convidado vê só "A ficha"; o jogador, também "As instruções"; o proprietário e o operador, as três. A aba que a pessoa não pode ver não aparece, e a tela não pede o dado dela ao servidor.
@@ -52,7 +52,7 @@ O servidor já entrega tudo, com a guarda dos papéis: `GET /fichas/{id}`, `/fic
 
 ---
 
-## O que falta decidir
+## O que foi decidido (23/dez)
 
-1. **O proprietário corrige o texto.** Os nomes entre aspas são os que o gabarito procura: mudar um deles pede mudar o gabarito junto.
-2. **O teto de US$ 25** e se o projeto pode andar fora do expediente.
+1. **O texto, com a aba "A ficha" mostrando as mãos inteiras.** Os nomes entre aspas são os que o gabarito procura: mudar um deles pede mudar o gabarito junto.
+2. **O teto é US$ 25,** com a abertura dentro, e o projeto anda só no expediente, das 9h às 18h dos dias úteis.
