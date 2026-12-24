@@ -13,7 +13,7 @@ import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 
 import type { ArtManifest } from "../art/manifest.ts";
 import { el } from "../dom.ts";
-import { ofName, theName } from "../locale.ts";
+import { articleOf, ofName, theName } from "../locale.ts";
 import { summonsOf } from "../panels/office.ts";
 import { Portrait } from "../panels/portrait.ts";
 import { FosPortrait } from "./fosportrait.ts";
@@ -42,6 +42,7 @@ export interface FrameActions {
   camera(mode: Camera): void;
   /** A tela do dev: a sessão dele na oficina (ADR-0089). */
   screen(devId: string): void;
+  ficha(id: string, name: string): void;
   /** A janela do FOS 9000 (o M36, ADR-0107). */
   fos(): void;
 }
@@ -518,14 +519,21 @@ export class RetroFrame {
     return this.arrangement() === "grande" && summon !== undefined && summon.id !== "";
   }
 
+  /** A lista pode ter sido refeita enquanto a ficha estava aberta. */
+  focusPortrait(id: string): void {
+    this.people.querySelector<HTMLButtonElement>(`button[data-person-id="${CSS.escape(id)}"]`)?.focus();
+  }
+
   private renderChips(chips: readonly Chip[], summons: readonly Summon[]): void {
     const hosts = new Set(summons.filter((s) => this.summonInChip(s)).map((s) => s.id));
-    const key = JSON.stringify([chips, [...hosts], this.shownCommands]);
+    const key = JSON.stringify([chips, chips.map((chip) => articleOf(chip.id)), [...hosts], this.shownCommands]);
     if (key === this.shownChips) {
       return;
     }
     this.shownChips = key;
     const robots = chips.filter((chip) => chip.robot);
+    const active = document.activeElement;
+    const focused = active instanceof HTMLButtonElement ? active.dataset.personId : undefined;
     this.people.replaceChildren(
       ...chips.map((chip) => {
         const item = this.chip(chip, hosts.has(chip.id) ? this.summonButtons.get(chip.id) : undefined);
@@ -536,6 +544,9 @@ export class RetroFrame {
       }),
     );
     this.fitChips();
+    if (focused !== undefined) {
+      this.focusPortrait(focused);
+    }
     this.renderTabs(); // "Pessoas · n"
   }
 
@@ -599,13 +610,25 @@ export class RetroFrame {
     }
     let picture = this.portraits.get(chip.id);
     if (picture === undefined) {
-      picture = new Portrait(FACE_PX);
+      picture = new Portrait(FACE_PX, "span");
       this.portraits.set(chip.id, picture);
       if (this.art !== undefined) {
         picture.setArt(this.art, chip.id);
       }
     }
-    return el("div", { className: "retro-face" }, picture.element);
+    const label = `Ver a ficha ${ofName(chip.id, chip.name)}`;
+    const open = el("button", { className: "retro-face", title: label }, picture.element);
+    open.type = "button";
+    open.dataset.personId = chip.id;
+    open.setAttribute("aria-label", label);
+    open.setAttribute("aria-haspopup", "dialog");
+    open.addEventListener("click", () => { this.actions.ficha(chip.id, chip.name); });
+    open.addEventListener("keydown", (event) => {
+      if (event.key === " ") {
+        event.stopPropagation(); // o Espaço ativa o retrato em vez de recentrar a sala
+      }
+    });
+    return open;
   }
 
   private robotFace(id: string): HTMLElement {

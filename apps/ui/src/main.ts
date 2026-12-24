@@ -55,6 +55,7 @@ import { AboutDialog } from "./retro/about.ts";
 import { RetroBoard } from "./retro/board.ts";
 import { Clipboard, type ClipboardContext } from "./retro/clipboard.ts";
 import { DevScreen } from "./retro/devscreen.ts";
+import { FichaDialog } from "./retro/fichadialog.ts";
 import { RetroTalk } from "./retro/conversation.ts";
 import { RaisedHands } from "./retro/raised.ts";
 import { FaceCache } from "./retro/faces.ts";
@@ -479,6 +480,7 @@ const board = new RetroBoard((ticketId) => {
 }, faces, { window: () => { openProject(); }, task: (ticketId) => { openTask(ticketId); } });
 /** Os painéis que um cartucho pode pedir ao lado do mapa, pelo nome no `cartucho.yaml` (ADR-0109). */
 const sidePanels: Readonly<Record<string, HTMLElement>> = { board: board.element };
+const ficha = new FichaDialog(document.body, (id) => { retro.focusPortrait(id); });
 const retro = new RetroFrame(view, debug, {
   assume: () => {
     if (store.state !== undefined) {
@@ -512,6 +514,7 @@ const retro = new RetroFrame(view, debug, {
       devScreen.open(devId, store.state, shownTick);
     }
   },
+  ficha: (id, name) => { ficha.open(id, name, store.welcome?.person?.role); },
   about: () => { openAbout(); },
   fos: () => { openFos(); },
 });
