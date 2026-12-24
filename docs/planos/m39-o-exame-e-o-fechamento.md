@@ -49,7 +49,7 @@ O que **não** fazemos por eles: o mapa, o elenco, o catálogo, a regra dos par�
 
 ## 3. O ensaio: a tela da ficha
 
-O texto está em [m35-requisito-da-ficha.md](m35-requisito-da-ficha.md), e o gabarito já existe. O projeto começa pela abertura de verdade, que também fecha o M37.
+O texto está em [m35-requisito-da-ficha.md](m35-requisito-da-ficha.md), e o gabarito já existe. O projeto começa pela abertura de verdade, que também fecha o M37. O passo a passo, com o que a equipagem mudou e o calendário depois do Natal, está em [m39-o-ensaio-da-tela-da-ficha.md](m39-o-ensaio-da-tela-da-ficha.md) (proposto em 23/dez).
 
 - **O teto:** US$ 25.
 - **O que ele prova pela primeira vez:** a abertura, o plano, a permissão do App para mesclar no ramo, a homologação ao lado de três devs trabalhando e o PR final.
