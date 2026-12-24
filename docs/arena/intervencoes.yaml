@@ -16,3 +16,13 @@
     o pareamento é de cada mundo e o 06 nunca foi pareado; a pergunta do plano (a mão 1, às
     10:59) se perdeu na central, e o gerente liga uma vez por mão
   mexeu_no_trabalho: false
+- projeto: ficha-na-tela
+  quando: 2026-12-24 13:05
+  o_que: >-
+    consertamos o publicador no main para refazer a revisão que o kernel recusou por um topo
+    trocado, e subimos o escritório com a versão nova
+  por_que: >-
+    às 12:57 uma leitura atrasada do GitHub relatou o topo velho do PR #18 meio segundo depois do
+    novo; o veredito do conserto do pedido 6 foi recusado (stale_head), e o pedido ficaria sem
+    revisor e sem aceite
+  mexeu_no_trabalho: false

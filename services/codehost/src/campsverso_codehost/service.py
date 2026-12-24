@@ -333,6 +333,7 @@ class CodeHostService:
 
     async def start(self) -> None:
         w = self._worldid
+        self.requeue_lost_reviews()
         # As mãos primeiro: elas vêm antes da entrega, e o corpo do PR as leva. Um consumidor
         # próprio, porque um novo começa do início do stream, e o dos pedidos publicaria de novo
         # as entregas antigas.
@@ -560,6 +561,7 @@ class CodeHostService:
             known = self.open[ticket_id]
             if data.get("head") and str(data["head"]) != known.head:
                 known.head, known.gates = str(data["head"]), Gates()
+                self.requeue_lost_reviews()
             known.ci = str(data.get("ci") or known.ci)
         elif kind == REVIEWED and ticket_id in self.open:
             gates = self.open[ticket_id].gates
@@ -781,6 +783,30 @@ class CodeHostService:
             return
         self._drop_reviews(pull_request)
         self.reviews.append({"ticket_id": ticket_id, **item})
+
+    def requeue_lost_reviews(self) -> int:
+        """O veredito que o kernel recusou por um topo trocado (o ensaio do M39, 24/dez): uma
+        leitura atrasada do GitHub relatou o topo velho meio segundo depois do novo, e o veredito
+        do topo novo chegou ao kernel com o velho no quadro. Num pedido de projeto, o PR cujo topo
+        é o da última entrega, sem veredito desse topo e sem revisão na fila, volta à fila; a fita
+        do revisor responde de graça o pedido já pago. Na subida e a cada topo novo relatado."""
+        if self._reviewer is None:
+            return 0
+        queued = {int(r["pull_request"]) for r in (*self.reviews, *self.unreviewed)}
+        again = 0
+        for ticket_id, known in sorted(self.open.items()):
+            item = self.published.get(ticket_id)
+            if item is None or known.pull_request in queued or str(item["head"]) != known.head:
+                continue
+            ticket = self.tickets.get(ticket_id)
+            if ticket is None or ticket.project is None or known.gates.reviewed == known.head:
+                continue
+            self.reviews.append({"ticket_id": ticket_id, **item})
+            self._telemetry.info("codehost.review_again", pull_request=known.pull_request)
+            again += 1
+        if again:
+            self._save()
+        return again
 
     def _drop_reviews(self, pull_request: int) -> None:
         self.reviews = [r for r in self.reviews if r["pull_request"] != pull_request]

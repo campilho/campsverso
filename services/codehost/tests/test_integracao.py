@@ -338,3 +338,36 @@ def test_o_tempo_do_projeto() -> None:
     assert days_between("2026-12-18T09:00:00-03:00", "2026-12-18T14:00:00-03:00") == "5 h"
     assert days_between("2026-12-18T09:00:00-03:00", "2026-12-21T09:00:00-03:00") == "3 dias"
     assert days_between(None, "2026-12-21T09:00:00-03:00") is None
+
+
+async def test_o_veredito_recusado_pelo_topo_trocado_volta_a_fila() -> None:
+    """O ensaio do M39 (24/dez): uma leitura atrasada do GitHub relatou o topo velho meio segundo
+    depois do novo, e o kernel recusou o veredito do topo novo. Quando o topo da última entrega
+    volta ao quadro, ou na subida seguinte, a revisão volta à fila, uma vez, e o veredito que o
+    kernel aceitou não a traz de novo."""
+    office = Office()
+    head = await office.delivered()
+    assert await office.service.review_pending() == 1  # o veredito sai, e o kernel o recusa
+    updated = "campsverso.office.ticket.pr_updated.v1"
+    await office.fact(updated, {**office.pr(), "head": "c" * 40})  # o topo velho, atrasado
+    assert office.service.reviews == []
+    await office.fact(updated, {**office.pr(), "head": head})  # o vigia corrige o topo
+    assert [r["head"] for r in office.service.reviews] == [head]
+    assert "codehost.review_again" in office.telemetry.events()
+    assert office.service.requeue_lost_reviews() == 0  # já está na fila
+    again = Office(state=office.state)
+    assert again.service.requeue_lost_reviews() == 0  # a fila foi guardada
+    assert await office.service.review_pending() == 1
+    await office.reviewed(head)
+    after = Office(state=office.state)
+    await after.service.start()
+    assert after.service.reviews == []
+
+
+async def test_a_subida_refaz_a_revisao_que_nao_chegou_ao_quadro() -> None:
+    office = Office()
+    head = await office.delivered()
+    assert await office.service.review_pending() == 1
+    again = Office(state=office.state)
+    await again.service.start()
+    assert [r["head"] for r in again.service.reviews] == [head]
