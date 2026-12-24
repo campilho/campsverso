@@ -180,6 +180,7 @@ test("no celular, a ficha repete a leitura após uma falha e contém as setas", 
 });
 
 const TIAGO: DataFichaV1 = { type: "campsverso.data.ficha.v1", id: "tiago", name: "Tiago", role: "dev" };
+const CAMPS: DataFichaV1 = { type: "campsverso.data.ficha.v1", id: "gerente", name: "Camps", role: "gerente" };
 
 const TIAGO_TALK = "Primeira linha\nSegunda linha <b>literal</b>";
 const TIAGO_HANDS = "Outra conversa\ncom duas linhas";
@@ -268,7 +269,7 @@ test("as abas seguem a ARIA, o foco não consulta e as instruções vêm por con
   await instructions.click();
   await expect(instructions).toHaveAttribute("aria-selected", "true");
   await expect(dialog.getByRole("tabpanel", { name: "As instruções" })).toBeVisible();
-  expect(calls.filter((call) => call === "GET /fichas/tiago/instrucoes")).toHaveLength(2);
+  await expect.poll(() => calls.filter((call) => call === "GET /fichas/tiago/instrucoes").length).toBe(2);
 });
 
 test("as instruções mostram o 404, a falha com nova tentativa e o 403", async ({ page }) => {
@@ -377,6 +378,26 @@ test("uma resposta atrasada de outra pessoa não pinta a ficha aberta", async ({
   await expect(panel.getByText("Primeira linha", { exact: false })).toHaveCount(0);
 });
 
+test("fechar e reabrir no mesmo turno não deixa o evento close antigo apagar a ficha nova", async ({ page }) => {
+  const livia: DataFichaV1 = { type: "campsverso.data.ficha.v1", id: "livia", name: "Lívia", role: "dev" };
+  await page.route(/\/fichas\//, async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    await route.fulfill({ json: path === "/fichas/tiago" ? TIAGO : path === "/fichas/gerente" ? CAMPS : livia });
+  });
+  await signIn(page, "camps", "/?view=operator");
+  await openSheet(page, "do Tiago");
+  await page.evaluate(() => {
+    const dialog = document.querySelector<HTMLDialogElement>("dialog.ficha-dialog");
+    const next = document.querySelector<HTMLButtonElement>('button[aria-label="Ver a ficha da Lívia"]');
+    dialog?.close();
+    next?.click();
+  });
+  const dialog = page.getByRole("dialog", { name: "Ficha da Lívia" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("tab", { name: "A ficha" })).toHaveAttribute("aria-selected", "true");
+  await expect(dialog.getByRole("tabpanel", { name: "A ficha" }).getByText("Lívia", { exact: true })).toBeVisible();
+});
+
 test("o convidado não vê as instruções e o jogador vê, sem consultá-las antes de ativar", async ({ browser }) => {
   test.setTimeout(120_000);
   const tiago: DataFichaV1 = TIAGO;
@@ -385,12 +406,14 @@ test("o convidado não vê as instruções e o jogador vê, sem consultá-las an
   await bia.route(/\/fichas\//, async (route) => {
     const path = new URL(route.request().url()).pathname;
     biaCalls.push(path);
-    await route.fulfill({ json: tiago });
+    await route.fulfill({ json: path === "/fichas/gerente" ? CAMPS : tiago });
   });
   const biaDialog = await openSheet(bia, "do Camps");
   await expect(biaDialog.getByRole("tab")).toHaveCount(1);
   await expect(biaDialog.getByRole("tab", { name: "A ficha" })).toHaveAttribute("aria-selected", "true");
   await expect(biaDialog.getByRole("tab", { name: "As instruções" })).toHaveCount(0);
+  const biaPanel = biaDialog.getByRole("tabpanel", { name: "A ficha" });
+  await expect(biaPanel.getByText("Camps", { exact: true })).toBeVisible();
   expect(biaCalls).toEqual(["/fichas/gerente"]);
 
   const anaCalls: string[] = [];
@@ -403,5 +426,5 @@ test("o convidado não vê as instruções e o jogador vê, sem consultá-las an
   const anaDialog = await openSheet(ana, "do Tiago");
   await expect(anaDialog.getByRole("tab", { name: "A ficha" })).toBeVisible();
   await expect(anaDialog.getByRole("tab", { name: "As instruções" })).toBeVisible();
-  expect(anaCalls).toEqual(["/fichas/tiago"]);
+  await expect.poll(() => anaCalls).toEqual(["/fichas/tiago"]);
 });

@@ -23,16 +23,21 @@ export class FichaDialog {
   private active: ShownTab = "ficha";
   /** O número da consulta de agora: a resposta de um número velho não pinta o painel. */
   private generation = 0;
+  /** Quem entrou nesta sessão e com que papel: a troca fecha a janela e descarta a consulta. */
+  private session = "";
 
   constructor(parent: HTMLElement, returnFocus: (id: string) => void) {
     this.element.setAttribute("aria-modal", "true");
     this.element.addEventListener("keydown", (event) => { event.stopPropagation(); });
     this.element.addEventListener("close", () => {
+      if (this.element.open) {
+        return; // fechou e reabriu antes de o evento chegar: a janela nova continua de pé
+      }
       this.generation += 1;
       this.panel = undefined;
       this.tabs = [];
       this.tabIds = [];
-      if (!this.element.open && this.personId !== undefined) {
+      if (this.personId !== undefined) {
         returnFocus(this.personId);
         this.personId = undefined;
       }
@@ -40,13 +45,14 @@ export class FichaDialog {
     parent.append(this.element);
   }
 
-  open(id: string, name: string, role: ViewerRole | undefined): void {
+  open(id: string, name: string, role: ViewerRole | undefined, session: string): void {
     const sheet = allowedTab(role, "ficha");
     if (sheet === undefined) {
       return;
     }
     this.personId = id;
     this.role = role;
+    this.session = session;
     this.client = new FichaClient(role);
     this.active = "ficha";
     this.tabs = [];
@@ -82,6 +88,18 @@ export class FichaDialog {
     this.element.setAttribute("aria-labelledby", window.getAttribute("aria-labelledby") ?? "");
     this.element.showModal();
     void this.load(this.active);
+  }
+
+  /** A sessão mudou (outro login ou papel): a resposta pendente não é mais dela. */
+  sessionChanged(session: string): void {
+    if (session === this.session) {
+      return;
+    }
+    this.session = session;
+    this.generation += 1;
+    if (this.element.open) {
+      this.element.close();
+    }
   }
 
   /** As setas, Home e End só movem o foco; Enter e Espaço ativam a aba em foco. */
