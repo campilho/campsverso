@@ -63,13 +63,13 @@ export class Portrait {
   private cell: FaceCell | undefined;
   private blinkTimer: number | undefined;
 
-  constructor(size = SIZE) {
+  constructor(size = SIZE, tag: "div" | "span" = "div") {
     this.size = size;
     this.canvas = el("canvas", { className: "portrait-image" });
     this.canvas.width = size;
     this.canvas.height = size;
     this.badge = el("span", { className: "portrait-badge" });
-    this.element = el("div", { className: "portrait" }, this.canvas, this.badge);
+    this.element = el(tag, { className: "portrait" }, this.canvas, this.badge);
     this.element.hidden = true;
   }
 
