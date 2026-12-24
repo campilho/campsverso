@@ -1,5 +1,5 @@
-/** As linhas da aba "A ficha", sem DOM: só o que a ficha traz, em português (o M34, ADR-0105). */
-import type { DataFichaV1 } from "@campsverso/contracts";
+/** A apresentação da ficha e das memórias, sem DOM (o M34, ADR-0105). */
+import type { DataFichaV1, LiveMemoriesV1 } from "@campsverso/contracts";
 
 import { choiceName, localName } from "../locale.ts";
 import { allowedTab, type ViewerRole } from "./access.ts";
@@ -102,4 +102,33 @@ export function fichaRows(ficha: DataFichaV1, role: ViewerRole | undefined): Fic
 /** Uma frase por linha: as da alçada têm vírgulas. */
 function linesText(lines: readonly string[] | undefined): string | undefined {
   return lines === undefined ? undefined : lines.length === 0 ? "nada" : lines.join("\n");
+}
+
+interface MemoryEntry {
+  readonly text: string;
+  readonly detail?: string;
+}
+
+interface MemorySection {
+  readonly label: string;
+  readonly entries: readonly MemoryEntry[];
+}
+
+/** Os textos da mente, na ordem em que vieram dentro de cada seção. */
+export function memorySections({ beliefs, notes, episodes, reflection }: LiveMemoriesV1): MemorySection[] {
+  const reflectionEntries = [reflection?.summary, reflection?.plan].flatMap((text) =>
+    text === undefined || text === "" ? [] : [{ text }],
+  );
+  return [
+    {
+      label: "Crenças",
+      entries: beliefs.map(({ statement, confidence, retracted }) => ({
+        text: statement,
+        detail: `${String(Math.round(confidence * 100))}%${retracted === true ? " · retirada" : ""}`,
+      })),
+    },
+    { label: "Anotações", entries: notes.map(({ text }) => ({ text })) },
+    { label: "Episódios", entries: episodes.map(({ text }) => ({ text })) },
+    { label: "Última reflexão", entries: reflectionEntries },
+  ];
 }

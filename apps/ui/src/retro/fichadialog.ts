@@ -1,16 +1,19 @@
 /** A ficha de cada pessoa, aberta pelo retrato na lista do escritório (o M34, ADR-0105). */
-import type { CognitionInstructionsPublishedV1, DataFichaV1 } from "@campsverso/contracts";
+import type { CognitionInstructionsPublishedV1, DataFichaV1, LiveMemoriesV1 } from "@campsverso/contracts";
 
 import { el } from "../dom.ts";
 import { allowedTab, tabsFor, type TabId, type ViewerRole } from "../ficha/access.ts";
 import { FichaClient, FichaError } from "../ficha/api.ts";
-import { fichaRows } from "../ficha/model.ts";
+import { fichaRows, memorySections } from "../ficha/model.ts";
 import { ofName } from "../locale.ts";
 import { retroWindow } from "./about.ts";
 import { nextTab } from "./tickets.ts";
 
-/** As abas que a janela já mostra: as instruções entraram no pedido 8; as memórias, depois. */
-type ShownTab = Extract<TabId, "ficha" | "instrucoes">;
+const LOADING: Readonly<Record<TabId, string>> = {
+  ficha: "Carregando a ficha…",
+  instrucoes: "Carregando as instruções…",
+  memorias: "Carregando as memórias…",
+};
 
 export class FichaDialog {
   private readonly element = el("dialog", { className: "retro-dialog ficha-dialog" });
@@ -19,8 +22,8 @@ export class FichaDialog {
   private client: FichaClient | undefined;
   private panel: HTMLElement | undefined;
   private tabs: HTMLButtonElement[] = [];
-  private tabIds: ShownTab[] = [];
-  private active: ShownTab = "ficha";
+  private tabIds: TabId[] = [];
+  private active: TabId = "ficha";
   /** O número da consulta de agora: a resposta de um número velho não pinta o painel. */
   private generation = 0;
   /** A sessão desta tela (cada welcome abre uma nova): a troca fecha a janela e descarta a consulta. */
@@ -57,7 +60,7 @@ export class FichaDialog {
     this.active = "ficha";
     this.tabs = [];
     this.tabIds = [];
-    const views = tabsFor(role).filter((view) => view.id === "ficha" || view.id === "instrucoes");
+    const views = tabsFor(role);
 
     const panel = el("section", { className: "ficha-panel" });
     panel.id = "ficha-panel";
@@ -73,10 +76,10 @@ export class FichaDialog {
       tab.autofocus = index === 0;
       tab.setAttribute("role", "tab");
       tab.setAttribute("aria-controls", panel.id);
-      tab.addEventListener("click", () => { this.activate(view.id as ShownTab); });
-      tab.addEventListener("keydown", (event) => { this.onKey(event, index, view.id as ShownTab); });
+      tab.addEventListener("click", () => { this.activate(view.id); });
+      tab.addEventListener("keydown", (event) => { this.onKey(event, index, view.id); });
       this.tabs.push(tab);
-      this.tabIds.push(view.id as ShownTab);
+      this.tabIds.push(view.id);
       tablist.append(tab);
     });
     panel.setAttribute("aria-labelledby", `ficha-tab-${this.active}`);
@@ -103,7 +106,7 @@ export class FichaDialog {
   }
 
   /** As setas, Home e End só movem o foco; Enter e Espaço ativam a aba em foco. */
-  private onKey(event: KeyboardEvent, index: number, id: ShownTab): void {
+  private onKey(event: KeyboardEvent, index: number, id: TabId): void {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       event.stopPropagation();
@@ -119,7 +122,7 @@ export class FichaDialog {
     this.tabs[to]?.focus();
   }
 
-  private activate(id: ShownTab): void {
+  private activate(id: TabId): void {
     if (id === this.active) {
       return;
     }
@@ -137,12 +140,12 @@ export class FichaDialog {
     this.panel?.setAttribute("aria-labelledby", `ficha-tab-${this.active}`);
   }
 
-  private ours(token: number, tab: ShownTab): boolean {
+  private ours(token: number, tab: TabId): boolean {
     return token === this.generation && this.element.open && this.panel !== undefined &&
       this.panel.isConnected && this.active === tab;
   }
 
-  private async load(tab: ShownTab): Promise<void> {
+  private async load(tab: TabId): Promise<void> {
     const panel = this.panel;
     const client = this.client;
     const id = this.personId;
@@ -150,7 +153,7 @@ export class FichaDialog {
       return;
     }
     const token = ++this.generation;
-    const loading = el("p", {}, tab === "ficha" ? "Carregando a ficha…" : "Carregando as instruções…");
+    const loading = el("p", {}, LOADING[tab]);
     loading.setAttribute("role", "status");
     panel.replaceChildren(loading);
     try {
@@ -159,10 +162,15 @@ export class FichaDialog {
         if (this.ours(token, tab)) {
           panel.replaceChildren(this.rows(ficha, this.role));
         }
-      } else {
+      } else if (tab === "instrucoes") {
         const published = await client.instructions(id);
         if (this.ours(token, tab)) {
           panel.replaceChildren(...this.instructions(published));
+        }
+      } else {
+        const memories = await client.memories(id);
+        if (this.ours(token, tab)) {
+          panel.replaceChildren(...this.memories(memories));
         }
       }
     } catch (error) {
@@ -192,8 +200,21 @@ export class FichaDialog {
     ));
   }
 
-  private failure(error: unknown, tab: ShownTab, panel: HTMLElement): HTMLElement[] {
-    const message = el("p", {}, tab === "ficha" ? "A ficha não carregou." : this.instructionsError(error));
+  private memories(memories: LiveMemoriesV1): HTMLElement[] {
+    const sections = memorySections(memories).map(({ label, entries }) => {
+      const contents = entries.length === 0 ? [el("p", {}, "Nada por aqui.")] : entries.map(({ text, detail }) => el(
+        "p",
+        { className: "ficha-memory-text" },
+        text,
+        detail === undefined ? undefined : el("small", { className: "ficha-memory-detail" }, detail),
+      ));
+      return el("section", { className: "ficha-memory" }, el("h3", {}, label), ...contents);
+    });
+    return [el("p", {}, `Dia ${String(memories.day)}`), ...sections];
+  }
+
+  private failure(error: unknown, tab: TabId, panel: HTMLElement): HTMLElement[] {
+    const message = el("p", {}, this.errorText(error, tab));
     message.setAttribute("role", "alert");
     if (tab === "ficha" || !(error instanceof FichaError) || error.status === undefined || error.status >= 500) {
       const retry = el("button", { className: "retro-button" }, "Tentar de novo");
@@ -207,15 +228,16 @@ export class FichaDialog {
     return [message];
   }
 
-  private instructionsError(error: unknown): string {
-    if (!(error instanceof FichaError) || error.status === undefined) {
-      return "A mente não respondeu.";
+  private errorText(error: unknown, tab: TabId): string {
+    if (tab === "ficha") {
+      return "A ficha não carregou.";
     }
-    if (error.status === 404) {
+    const status = error instanceof FichaError ? error.status : undefined;
+    if (status === 404 && tab === "instrucoes") {
       return "A mente ainda não publicou as instruções.";
     }
-    if (error.status === 403) {
-      return "Sem permissão para ver as instruções.";
+    if (status === 403) {
+      return tab === "instrucoes" ? "Sem permissão para ver as instruções." : "Sem permissão para ver as memórias.";
     }
     return "A mente não respondeu.";
   }

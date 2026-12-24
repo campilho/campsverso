@@ -868,21 +868,32 @@ body.retro aside.office h2 {
   white-space: pre-wrap;
 }
 
-.ficha-instruction + .ficha-instruction {
+.ficha-instruction + .ficha-instruction,
+.ficha-memory + .ficha-memory {
   margin-top: 16px;
   padding-top: 12px;
   border-top: 2px solid var(--contorno);
 }
 
-.ficha-instruction-name {
+.ficha-instruction-name,
+.ficha-memory h3 {
   margin: 0 0 6px;
   font: 700 16px var(--pixel);
 }
 
-.ficha-instruction-text {
+.ficha-instruction-text,
+.ficha-memory-text {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.ficha-memory-text + .ficha-memory-text {
+  margin-top: 8px;
+}
+
+.ficha-memory-detail {
+  display: block;
 }
 
 .retro-about {
