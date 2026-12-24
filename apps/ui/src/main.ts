@@ -481,6 +481,12 @@ const board = new RetroBoard((ticketId) => {
 /** Os painéis que um cartucho pode pedir ao lado do mapa, pelo nome no `cartucho.yaml` (ADR-0109). */
 const sidePanels: Readonly<Record<string, HTMLElement>> = { board: board.element };
 const ficha = new FichaDialog(document.body, (id) => { retro.focusPortrait(id); });
+/** A sessão desta tela: cada welcome abre uma conexão nova, então o contador distingue duas
+ * sessões seguidas da mesma pessoa, e o login e o papel dizem quem está nela. */
+function sessionKey(): string {
+  const person = store.welcome?.person;
+  return JSON.stringify([store.welcomes, person?.login ?? null, person?.role ?? null]);
+}
 const retro = new RetroFrame(view, debug, {
   assume: () => {
     if (store.state !== undefined) {
@@ -514,7 +520,7 @@ const retro = new RetroFrame(view, debug, {
       devScreen.open(devId, store.state, shownTick);
     }
   },
-  ficha: (id, name) => { ficha.open(id, name, store.welcome?.person?.role); },
+  ficha: (id, name) => { ficha.open(id, name, store.welcome?.person?.role, sessionKey()); },
   about: () => { openAbout(); },
   fos: () => { openFos(); },
 });
@@ -788,7 +794,10 @@ store.onChange(() => {
 // A conversa à parte da linha do tempo (o M29, o passo 7b): a pergunta do dev não some com os
 // passos e os andares que chegam depois dela.
 const talkLog = new TalkLog();
-store.onWelcome((events) => talkLog.reset(events));
+store.onWelcome((events) => {
+  talkLog.reset(events);
+  ficha.sessionChanged(sessionKey());
+});
 
 store.onEvents((events) => {
   talkLog.add(events);
