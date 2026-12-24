@@ -824,6 +824,7 @@ body.retro aside.office h2 {
   display: flex;
   flex-direction: column;
   width: 100%;
+  box-sizing: border-box;
   max-height: calc(100dvh - 32px);
 }
 
@@ -836,6 +837,7 @@ body.retro aside.office h2 {
 }
 
 .ficha-dialog .retro-window-body {
+  min-width: 0;
   padding: clamp(12px, 4vw, 20px);
   overflow-y: auto;
 }
@@ -846,12 +848,16 @@ body.retro aside.office h2 {
 
 .ficha-dialog .retro-tab {
   flex: none;
+  max-width: 100%;
+  padding: 4px 10px;
+  box-sizing: border-box;
 }
 
 .ficha-panel {
   padding: 12px;
   border: 2px solid var(--contorno);
   background: var(--cremeCl);
+  box-sizing: border-box;
   overflow-wrap: anywhere;
 }
 
