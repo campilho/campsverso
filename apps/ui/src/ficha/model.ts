@@ -44,10 +44,6 @@ function valueText(value: Value): string {
   return value.length === 0 ? "nenhuma" : value.join(", ");
 }
 
-function modelText(id: string | undefined): string | undefined {
-  return id === undefined ? undefined : choiceName("models", id);
-}
-
 function effortText(effort: string | undefined): string | undefined {
   return effort === undefined ? undefined : (EFFORTS[effort] ?? effort);
 }
@@ -70,11 +66,11 @@ export function fichaRows(ficha: DataFichaV1, role: ViewerRole | undefined): Fic
     ["name", "Nome", ficha.name],
     ["role", "Papel", localName(ficha.role)],
     ["functions", "Funções", ficha.functions],
-    ["mind.model", "Modelo da mente", modelText(ficha.mind?.model)],
+    ["mind.model", "Modelo da mente", ficha.mind?.model],
     ["hands.system", "Sistema das mãos", hands === undefined ? undefined : choiceName("hands", hands.system)],
-    ["hands.model", "Modelo para executar", modelText(hands?.model)],
+    ["hands.model", "Modelo para executar", hands?.model],
     ["hands.effort", "Esforço para executar", effortText(hands?.effort)],
-    ["hands.plan.model", "Modelo para planejar", modelText(hands?.plan?.model)],
+    ["hands.plan.model", "Modelo para planejar", hands?.plan?.model],
     ["hands.plan.effort", "Esforço para planejar", effortText(hands?.plan?.effort)],
     ["on_call.enabled", "Plantão: atende à convocação", onCall?.enabled],
     ["on_call.on_manager_enter", "Plantão: vem quando o gerente entra", onCall?.on_manager_enter],

@@ -134,7 +134,7 @@ describe("as linhas da ficha", () => {
       ["functions", "Funções", "planejar, programar"],
       ["mind.model", "Modelo da mente", "openai/gpt-6.3-astra"],
       ["hands.system", "Sistema das mãos", "Codex"],
-      ["hands.model", "Modelo para executar", "GPT-6.2 Astra"],
+      ["hands.model", "Modelo para executar", "gpt-6.2-astra"],
       ["hands.effort", "Esforço para executar", "muito alto"],
       ["hands.plan.model", "Modelo para planejar", "gpt-6.3-astra"],
       ["hands.plan.effort", "Esforço para planejar", "alto"],
@@ -158,6 +158,28 @@ describe("as linhas da ficha", () => {
       ["authority.phone", "Alçada: pergunta ao proprietário", "subir um teto"],
       ["authority.never", "Alçada: nunca faz", "nada"],
     ]);
+  });
+
+  it("preserva o identificador exato dos modelos mesmo quando o locale traz um apelido de prancheta", () => {
+    setLocale([{
+      choices: {
+        hands: { claude_code: "Claude Code" },
+        models: { "claude-opus-5-5": "Opus 5.5", "gpt-6.2-astra": "GPT-6.2 Astra" },
+      },
+    }]);
+    const tiago: DataFichaV1 = {
+      ...MINIMAL,
+      id: "tiago",
+      name: "Tiago",
+      role: "dev",
+      mind: { model: "claude-opus-5-5", effort: "medium", memory: true },
+      hands: { system: "claude_code", model: "claude-opus-5-6", effort: "medium", plan: { model: "gpt-6.2-astra" } },
+    };
+    const values = Object.fromEntries(fichaRows(tiago, "guest").map((row) => [row.id, row.value]));
+    expect(values["mind.model"]).toBe("claude-opus-5-5");
+    expect(values["hands.system"]).toBe("Claude Code");
+    expect(values["hands.model"]).toBe("claude-opus-5-6");
+    expect(values["hands.plan.model"]).toBe("gpt-6.2-astra");
   });
 
   it("a mínima só tem o nome e o papel, e o que falta dentro de um grupo não aparece", () => {
