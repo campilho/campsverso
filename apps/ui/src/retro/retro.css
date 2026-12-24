@@ -864,6 +864,10 @@ body.retro aside.office h2 {
   white-space: pre-wrap;
 }
 
+.ficha-instructions-text {
+  white-space: pre-wrap;
+}
+
 .retro-about {
   display: flex;
   gap: 20px;

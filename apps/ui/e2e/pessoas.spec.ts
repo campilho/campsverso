@@ -3,7 +3,7 @@
  * o gerente; a Bia, convidada, só vê com quem ele está; o Camps, proprietário, o toma, e a Ana fica
  * sabendo. Cada pessoa num contexto próprio do navegador: um cookie de sessão cada. */
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import type { DataFichaV1, RealtimeCommandV1 } from "@campsverso/contracts";
+import type { CognitionInstructionsPublishedV1, DataFichaV1, RealtimeCommandV1 } from "@campsverso/contracts";
 
 // As senhas de teste do sandbox descartável (as mesmas de TEST_PEOPLE, no testkit).
 const PEOPLE = {
@@ -33,6 +33,10 @@ async function dismissHelp(page: Page): Promise<void> {
   if (await understood.isVisible()) {
     await understood.click();
   }
+}
+
+function instructions(id: string, parts: CognitionInstructionsPublishedV1["parts"]): CognitionInstructionsPublishedV1 {
+  return { avatar_id: id, parts, sha256: "0".repeat(64) };
 }
 
 test("um assento, uma pessoa por vez: a Ana assume, a Bia assiste e o Camps toma", async ({ browser }) => {
@@ -106,6 +110,7 @@ test("os retratos abrem a ficha e recebem o foco de volta mesmo quando a lista �
   await page.keyboard.press("Space");
   const his = page.getByRole("dialog", { name: "Ficha do Tiago" });
   await expect(his.getByRole("tab", { name: "A ficha", selected: true })).toBeVisible();
+  await expect(his.getByRole("tab", { name: "As instruções", selected: false })).toBeVisible();
   const hisSheet = his.getByRole("tabpanel", { name: "A ficha" });
   await expect(hisSheet.getByText("Tiago", { exact: true })).toBeVisible();
   await expect(hisSheet.getByText("planejar, programar", { exact: true })).toBeVisible();
@@ -177,4 +182,195 @@ test("no celular, a ficha repete a leitura após uma falha e contém as setas", 
   await expect(dialog.getByRole("button", { name: "Fechar" })).toBeInViewport();
   expect(requests).toEqual(["GET /fichas/gerente", "GET /fichas/gerente"]);
   expect(moves).toEqual([]);
+});
+
+test("a convidada só encontra a aba da ficha", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith("/fichas/")) {
+      requests.push(path);
+    }
+  });
+  await signIn(page, "bia", "/");
+  await dismissHelp(page);
+  await page.getByRole("button", { name: "Ver a ficha do Camps" }).click({ timeout: 45_000 });
+  const dialog = page.getByRole("dialog", { name: "Ficha do Camps" });
+  await expect(dialog.getByRole("tab")).toHaveText(["A ficha"]);
+  await expect(dialog.getByRole("tabpanel", { name: "A ficha" }).getByText("Camps", { exact: true })).toBeVisible();
+  expect(requests).toEqual(["/fichas/gerente"]);
+});
+
+test("as setas movem o foco e só a ativação consulta as instruções", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const requests: string[] = [];
+  const parts = [
+    { name: "reuniao", text: `  Linha de abertura\n\n<b>Leia em voz alta</b>\n${"palavra".repeat(100)}\n` },
+    { name: "mesa", text: "A segunda conversa.\n  Com recuo e duas linhas.\n" },
+  ] satisfies CognitionInstructionsPublishedV1["parts"];
+  await page.route("**/fichas/gerente/instrucoes", async (route) => {
+    requests.push(route.request().method());
+    await route.fulfill({ json: instructions("gerente", parts) });
+  });
+
+  await signIn(page, "ana", "/");
+  await dismissHelp(page);
+  await page.getByRole("tab", { name: /^Pessoas/ }).click({ timeout: 45_000 });
+  await page.getByRole("button", { name: "Ver a ficha do Camps" }).click();
+  const dialog = page.getByRole("dialog", { name: "Ficha do Camps" });
+  const tabs = dialog.getByRole("tablist", { name: "Seções da ficha" });
+  await expect(tabs.getByRole("tab")).toHaveText(["A ficha", "As instruções"]);
+  const sheet = tabs.getByRole("tab", { name: "A ficha" });
+  const reading = tabs.getByRole("tab", { name: "As instruções" });
+  const sheetPanel = dialog.getByRole("tabpanel", { name: "A ficha" });
+  const instructionsPanel = dialog.getByRole("tabpanel", { name: "As instruções" });
+  await expect(sheet).toBeFocused();
+  for (const [key, target] of [["ArrowLeft", reading], ["ArrowRight", sheet], ["End", reading], ["Home", sheet], ["ArrowRight", reading]] as const) {
+    await page.keyboard.press(key);
+    await expect(target).toBeFocused();
+    await expect(sheet).toHaveAttribute("aria-selected", "true");
+  }
+  await expect(reading).toHaveAttribute("tabindex", "0");
+  await expect(sheet).toHaveAttribute("tabindex", "-1");
+  await expect(instructionsPanel).toBeHidden();
+  await page.keyboard.press("Tab");
+  await expect(sheetPanel).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(sheet).toBeFocused();
+  expect(requests).toEqual([]);
+
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await expect(reading).toHaveAttribute("aria-selected", "true");
+  await expect(sheetPanel).toBeHidden();
+  await expect(instructionsPanel).toBeVisible();
+  expect(await reading.getAttribute("aria-controls")).toBe(await instructionsPanel.getAttribute("id"));
+  expect(await instructionsPanel.getAttribute("aria-labelledby")).toBe(await reading.getAttribute("id"));
+  const sections = instructionsPanel.locator("section");
+  await expect(sections).toHaveCount(2);
+  await expect(sections.getByRole("heading")).toHaveText(parts.map(({ name }) => name));
+  const text = sections.locator("p");
+  expect(await text.allTextContents()).toEqual(parts.map((part) => part.text));
+  await expect(text.first()).toHaveCSS("white-space", "pre-wrap");
+  await expect(instructionsPanel.locator("b")).toHaveCount(0);
+  expect(await text.first().evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+  expect(requests).toEqual(["GET"]);
+
+  await page.keyboard.press("Home");
+  await expect(sheet).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(sheet).toHaveAttribute("aria-selected", "true");
+  await expect(sheetPanel).toBeVisible();
+  await expect(instructionsPanel).toBeHidden();
+  expect(requests).toEqual(["GET"]);
+});
+
+test("as instruções distinguem 404 e 403 e repetem só a consulta que falhou", async ({ page }) => {
+  const sheetPath = "/fichas/gerente";
+  const instructionsPath = `${sheetPath}/instrucoes`;
+  const requests: string[] = [];
+  const responses = [404, 403, 503, "rede", 200];
+  await page.route("**/fichas/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    requests.push(path);
+    if (path !== instructionsPath) {
+      await route.fallback();
+      return;
+    }
+    const status = responses.shift();
+    if (status === "rede") {
+      await route.abort();
+    } else if (status === 200) {
+      await route.fulfill({ json: instructions("gerente", [{ name: "mesa", text: "As instruções de agora." }]) });
+    } else {
+      await route.fulfill({ status: typeof status === "number" ? status : 500 });
+    }
+  });
+
+  await signIn(page, "camps", "/");
+  await dismissHelp(page);
+  await page.getByRole("button", { name: "Ver a ficha do Camps" }).click({ timeout: 45_000 });
+  const dialog = page.getByRole("dialog", { name: "Ficha do Camps" });
+  const sheet = dialog.getByRole("tab", { name: "A ficha" });
+  const reading = dialog.getByRole("tab", { name: "As instruções" });
+  const panel = dialog.getByRole("tabpanel", { name: "As instruções" });
+  const retry = panel.getByRole("button", { name: "Tentar de novo" });
+  await reading.click();
+  await expect(panel.getByRole("status")).toHaveText("A mente ainda não publicou as instruções.");
+  await expect(retry).toHaveCount(0);
+  await sheet.click();
+  await reading.click();
+  await expect(panel.getByRole("alert")).toContainText("não tem permissão");
+  await expect(retry).toHaveCount(0);
+  await sheet.click();
+  await reading.click();
+  await expect(panel.getByRole("alert")).toHaveText("A mente não respondeu.");
+  expect(requests).toEqual([sheetPath, instructionsPath, sheetPath, instructionsPath, sheetPath, instructionsPath]);
+  await retry.click();
+  await expect(panel.getByRole("alert")).toHaveText("A mente não respondeu.");
+  await retry.click();
+  await expect(panel.getByText("As instruções de agora.")).toBeVisible();
+  expect(requests.slice(6)).toEqual([instructionsPath, instructionsPath]);
+});
+
+test("respostas atrasadas não reaparecem ao voltar à aba ou mudar de sessão", async ({ page }) => {
+  const newSession = Promise.withResolvers<() => void>();
+  await page.routeWebSocket(/\/ws\?/, (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((message) => {
+      ws.send(message);
+      const { type } = JSON.parse(String(message)) as { type: string };
+      if (type === "campsverso.realtime.welcome.v1") {
+        newSession.resolve(() => { ws.send(message); });
+      }
+    });
+  });
+  const oldTab = Promise.withResolvers<void>();
+  const oldSession = Promise.withResolvers<void>();
+  let requests = 0;
+  await page.route("**/fichas/gerente/instrucoes", async (route) => {
+    requests += 1;
+    const pending = requests === 1 ? oldTab : requests === 3 ? oldSession : undefined;
+    if (pending !== undefined) {
+      await pending.promise;
+    }
+    const text = pending === undefined ? "Instruções atuais." : "Instruções atrasadas.";
+    await route.fulfill({ json: instructions("gerente", [{ name: "mesa", text }]) });
+  });
+  await page.route("**/fichas/tiago/instrucoes", (route) => route.fulfill({
+    json: instructions("tiago", [{ name: "sessao", text: "Instruções do Tiago." }]),
+  }));
+  const deliver = async (release: () => void): Promise<void> => {
+    const response = page.waitForResponse("**/fichas/gerente/instrucoes");
+    release();
+    await (await response).finished();
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  };
+
+  await signIn(page, "camps", "/?view=operator");
+  await dismissHelp(page);
+  await page.getByRole("button", { name: "Ver a ficha do Camps" }).click({ timeout: 45_000 });
+  const dialog = page.getByRole("dialog", { name: "Ficha do Camps" });
+  const sheet = dialog.getByRole("tab", { name: "A ficha" });
+  const reading = dialog.getByRole("tab", { name: "As instruções" });
+  await reading.click();
+  await expect.poll(() => requests).toBe(1);
+  await sheet.click();
+  await reading.click();
+  await expect(dialog.getByText("Instruções atuais.")).toBeVisible();
+  await deliver(oldTab.resolve);
+  await expect(dialog.getByText("Instruções atuais.")).toBeVisible();
+
+  await sheet.click();
+  await reading.click();
+  await expect.poll(() => requests).toBe(3);
+  (await newSession.promise)();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: "Ver a ficha do Tiago" }).click();
+  const other = page.getByRole("dialog", { name: "Ficha do Tiago" });
+  await other.getByRole("tab", { name: "As instruções" }).click();
+  await expect(other.getByText("Instruções do Tiago.")).toBeVisible();
+  await deliver(oldSession.resolve);
+  await expect(other.getByText("Instruções do Tiago.")).toBeVisible();
+  await expect(page.getByText("Instruções atrasadas.")).toHaveCount(0);
 });
