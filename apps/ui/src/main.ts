@@ -481,7 +481,6 @@ const board = new RetroBoard((ticketId) => {
 /** Os painéis que um cartucho pode pedir ao lado do mapa, pelo nome no `cartucho.yaml` (ADR-0109). */
 const sidePanels: Readonly<Record<string, HTMLElement>> = { board: board.element };
 const ficha = new FichaDialog(document.body, (id) => { retro.focusPortrait(id); });
-store.onWelcome(() => { ficha.close(); }); // O papel de quem consulta vem de cada sessão.
 const retro = new RetroFrame(view, debug, {
   assume: () => {
     if (store.state !== undefined) {

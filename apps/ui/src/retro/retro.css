@@ -840,6 +840,10 @@ body.retro aside.office h2 {
   overflow-y: auto;
 }
 
+.ficha-dialog .retro-tabs {
+  flex-wrap: wrap;
+}
+
 .ficha-dialog .retro-tab {
   flex: none;
 }
@@ -864,8 +868,21 @@ body.retro aside.office h2 {
   white-space: pre-wrap;
 }
 
-.ficha-instructions-text {
+.ficha-instruction + .ficha-instruction {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 2px solid var(--contorno);
+}
+
+.ficha-instruction-name {
+  margin: 0 0 6px;
+  font: 700 16px var(--pixel);
+}
+
+.ficha-instruction-text {
+  margin: 0;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .retro-about {
