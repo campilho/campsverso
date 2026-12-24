@@ -63,6 +63,15 @@ describe("as consultas da ficha", () => {
     expect(calls).toEqual(["GET /fichas/a%2Fb%3Fc"]);
   });
 
+  it.each([".", ".."])("o id %j sairia de /fichas, e nenhuma consulta sai", async (id) => {
+    const { calls, get } = recorder();
+    const client = new FichaClient("owner", get);
+    expect(await failure(client.ficha(id))).toBe(400);
+    expect(await failure(client.instructions(id))).toBe(400);
+    expect(await failure(client.memories(id))).toBe(400);
+    expect(calls).toEqual([]);
+  });
+
   it("a falha diz o status, e a rede e o corpo ilegível não têm nenhum", async () => {
     const refused = (status: number) => new FichaClient("owner", recorder(() => Response.json({ detail: "não" }, { status })).get);
     expect(await failure(refused(404).instructions("vigia"))).toBe(404);

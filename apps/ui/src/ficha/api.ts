@@ -6,8 +6,8 @@ import { allowedTab, type TabId, type ViewerRole } from "./access.ts";
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
-/** A consulta não deu certo. O `status` é o da resposta, 403 para a que o papel não deixa sair, ou
- * nenhum quando a rede falhou ou o corpo não se lê: nas instruções, o 404 é "ainda não publicou". */
+/** A consulta não deu certo. O `status` é o da resposta, 403 para a que o papel não deixa sair,
+ * 400 para o id que sairia de `/fichas`, ou nenhum quando a rede falhou ou o corpo não se lê: nas instruções, o 404 é "ainda não publicou". */
 export class FichaError extends Error {
   readonly status: number | undefined;
 
@@ -43,6 +43,10 @@ export class FichaClient {
     const tab = allowedTab(this.role, part);
     if (tab === undefined) {
       throw new FichaError(403);
+    }
+    // O navegador resolve "." e ".." no caminho, mesmo como %2E: o GET iria para fora de /fichas.
+    if (id === "." || id === "..") {
+      throw new FichaError(400);
     }
     let response: Response;
     try {
