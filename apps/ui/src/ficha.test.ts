@@ -1,9 +1,9 @@
-import type { DataFichaV1 } from "@campsverso/contracts";
+import type { DataFichaV1, LiveMemoriesV1 } from "@campsverso/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { tabsFor, type ViewerRole } from "./ficha/access.ts";
 import { FichaClient, FichaError } from "./ficha/api.ts";
-import { fichaRows } from "./ficha/model.ts";
+import { fichaRows, memorySections } from "./ficha/model.ts";
 import { setLocale } from "./locale.ts";
 
 const MINIMAL: DataFichaV1 = { type: "campsverso.data.ficha.v1", id: "vigia", name: "Vigia", role: "vigia" };
@@ -134,5 +134,55 @@ describe("as linhas da ficha", () => {
     }
     expect(inner("guest")).toEqual([]);
     expect(fichaRows(FULL, "guest")).toHaveLength(fichaRows(FULL, "owner").length - INNER.length);
+  });
+});
+
+describe("as seções das memórias", () => {
+  const empty: LiveMemoriesV1 = {
+    type: "campsverso.live.memories.v1",
+    worldid: "office-teste",
+    avatar_id: "tiago",
+    day: 4,
+    beliefs: [],
+    notes: [],
+    episodes: [],
+  };
+
+  it("mantém as quatro seções quando o dia não tem memórias", () => {
+    expect(memorySections(empty)).toEqual([
+      { label: "Crenças", entries: [] },
+      { label: "Anotações", entries: [] },
+      { label: "Episódios", entries: [] },
+      { label: "Última reflexão", entries: [] },
+    ]);
+  });
+
+  it("preserva os textos e formata a confiança e a marca de retirada", () => {
+    const belief = { first_day: 1, last_day: 4 };
+    const notes = "<b>Lembrar</b>\n  de perguntar.";
+    const memories: LiveMemoriesV1 = {
+      ...empty,
+      beliefs: [
+        { ...belief, belief_id: "1", statement: "Trabalhar com calma.\nConferir de novo.", confidence: 0.75 },
+        { ...belief, belief_id: "2", statement: "Manter a rotina.", confidence: 1, retracted: false },
+        { ...belief, belief_id: "3", statement: "Deixar para depois.", confidence: 0, retracted: true },
+      ],
+      notes: [{ tick: 7, text: notes }, { tick: 8, text: "Mais uma anotação." }],
+      episodes: [{ tick: 6, text: "Cheguei à sala.\nAbri a oficina.", importance: 2, kind: "action" }],
+      reflection: { day: 3, summary: "O dia foi calmo.", plan: "Amanhã\n  ler o quadro." },
+    };
+    expect(memorySections(memories)).toEqual([
+      {
+        label: "Crenças",
+        entries: [
+          { text: "Trabalhar com calma.\nConferir de novo.", detail: "75%" },
+          { text: "Manter a rotina.", detail: "100%" },
+          { text: "Deixar para depois.", detail: "0% · retirada" },
+        ],
+      },
+      { label: "Anotações", entries: [{ text: notes }, { text: "Mais uma anotação." }] },
+      { label: "Episódios", entries: [{ text: "Cheguei à sala.\nAbri a oficina." }] },
+      { label: "Última reflexão", entries: [{ text: "O dia foi calmo." }, { text: "Amanhã\n  ler o quadro." }] },
+    ]);
   });
 });
