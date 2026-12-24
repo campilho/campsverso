@@ -1,0 +1,124 @@
+type: campsverso.data.plano.v1
+project: projeto-ficha-na-tela
+summary: >-
+  Em apps/ui, abrir a ficha pelo retrato e acrescentar as instruções e as memórias
+  conforme o papel de quem consulta. A janela só lê os dados do servidor, sem
+  edição ou persistência. Cada pedido inclui testes e o último confere o percurso
+  completo no navegador, inclusive a 390 px.
+homologation:
+  world: office-campsverso-demo
+  tests: pessoas
+
+tickets:
+  - id: consultas-e-papeis
+    phase: A ficha pelo retrato
+    stories: [h1, h2]
+    title: Preparar as consultas permitidas e as linhas da ficha
+    size: M
+    function: programar
+    depends: []
+    description: >-
+      Em apps/ui/src/ficha, criar o cliente com fetch injetável como em fos/api.ts
+      e usar os tipos de @campsverso/contracts. Encaminhar /fichas no proxy do Vite.
+      Usar welcome.person.role para definir, numa só lista, quais abas aparecem e
+      quais consultas podem sair. Sem login no escritório local, vale o acesso do
+      proprietário. Preparar as linhas de nome, papel, funções, modelo da mente,
+      mãos (sistema, modelo, esforço e perfil de planejar em hands.plan), plantão,
+      permissões e limites. Incluir cartão e alçada só quando autorizados e presentes.
+    acceptance: >-
+      No Vitest, o convidado recebe só “A ficha”, o jogador também “As instruções”
+      e o proprietário e o operador ainda “As memórias”, nessa ordem. O fetch
+      registra apenas GETs permitidos em /fichas/{id} e seus sufixos /instrucoes
+      e /memorias. Fichas completas e mínimas preservam zero e falso, distinguem
+      execução de planejamento e omitem campos ausentes. Cartão e alçada,
+      quando presentes, aparecem para todos menos o convidado.
+
+  - id: abrir-pelo-retrato
+    phase: A ficha pelo retrato
+    stories: [h1, h2, h5]
+    title: Abrir e fechar a ficha pelo retrato de cada pessoa
+    size: M
+    function: programar
+    depends: [consultas-e-papeis]
+    description: >-
+      Em apps/ui/src/retro/frame.ts, usar ofName nos botões de “Quem está no
+      escritório”, mantendo independente o monitor do dev. Ligar a ação em main.ts
+      a um dialog com retroWindow, como no FOS. Abrir em “A ficha”, consultar a
+      pessoa pelo id e mostrar as linhas como texto literal. Conter as setas na
+      janela. Ao fechar, localizar o retrato atual pelo id, pois renderChips refaz
+      a lista. Ajustar a moldura e os textos longos para 390 px. Cobrir a abertura
+      e a falha de leitura em apps/ui/e2e/pessoas.spec.ts.
+    acceptance: >-
+      “Ver a ficha do Tiago” e “Ver a ficha da Lívia” abrem “Ficha do Tiago” e
+      “Ficha da Lívia” com “A ficha” selecionada e os dados da pessoa. Gerente
+      e vigia também têm botão, robôs não. Uma falha explica que a ficha não
+      carregou e “Tentar de novo” repete o GET da mesma pessoa. As setas não
+      movem o gerente. “Fechar” e Esc devolvem o foco ao retrato mesmo após
+      a lista mudar.
+
+  - id: instrucoes-por-conversa
+    phase: As abas da mente
+    stories: [h2, h3, h5]
+    title: Navegar pelas abas e ler as instruções de cada conversa
+    size: M
+    function: programar
+    depends: [abrir-pelo-retrato]
+    description: >-
+      Na janela de apps/ui, acrescentar “As instruções” aos papéis permitidos.
+      Ligar tablist, tab e tabpanel com aria-controls, aria-labelledby,
+      aria-selected e tabIndex. Setas, Home e End movem o foco. Clique, Enter
+      ou Espaço ativam a aba e só então consultam a rota. Descartar respostas
+      antigas ao mudar de aba, pessoa ou sessão, ou fechar. Para cada item de
+      parts, mostrar name e text na ordem recebida, preservando quebras de linha
+      com textContent e pre-wrap. Testar a navegação e as respostas no Playwright.
+    acceptance: >-
+      O leitor de tela identifica a aba ativa e seu painel. Focar sem ativar
+      não consulta /instrucoes. Duas conversas geram duas seções com nome e
+      texto integral. O 404 mostra “A mente ainda não publicou as instruções.”
+      Falha de rede ou 5xx mostra “A mente não respondeu.” e “Tentar de novo”
+      refaz só a consulta da pessoa selecionada e exibe o novo resultado.
+      O 403 indica falta de permissão.
+
+  - id: memorias-do-dia
+    phase: As abas da mente
+    stories: [h2, h4]
+    title: Consultar as memórias do dia ao ativar a terceira aba
+    size: M
+    function: programar
+    depends: [instrucoes-por-conversa]
+    description: >-
+      Reutilizar a navegação e o tratamento de respostas da janela em apps/ui
+      para “As memórias”. Consultar /fichas/{id}/memorias sem dia, apenas na
+      ativação ou nova tentativa. Exibir o dia retornado e os textos literais de
+      beliefs, notes, episodes e reflection. Não oferecer outro dia nem consultar
+      a memória das mãos. Testar a formatação no Vitest e contar as consultas
+      no Playwright, inclusive durante atualizações do mundo.
+    acceptance: >-
+      Nenhum GET de memórias antes de abrir a aba ou por atualização do mundo.
+      Aparecem “Crenças”, “Anotações”, “Episódios” e “Última reflexão”, nessa
+      ordem, com “Nada por aqui.” em cada seção vazia. Uma crença com confiança
+      0,75 mostra 75% e só recebe a marca “retirada” se retracted for verdadeiro.
+      Em 503 ou falha de rede aparece “A mente não respondeu.” e “Tentar de novo”
+      repete a consulta da mesma pessoa e mostra o novo resultado.
+
+  - id: conferir-no-navegador
+    phase: Homologação
+    stories: [h1, h2, h3, h4, h5]
+    title: Conferir acessos, foco e leitura no celular
+    size: P
+    function: programar
+    depends: [memorias-do-dia]
+    description: >-
+      Completar apps/ui/e2e/pessoas.spec.ts com os logins da Bia, da Ana e do
+      Camps. Conferir as abas e requisições por papel, incluindo cartão e alçada
+      do gerente. Usar page.route para simular a mente no demo, inclusive uma
+      resposta do Tiago que chega depois de abrir a ficha da Lívia. Exercitar
+      teclado, foco após atualização da lista e controles a 390 px nas três abas
+      com linhas longas e marcação HTML. Manter o operador coberto no Vitest.
+    acceptance: >-
+      Passam os testes existentes e novos de apps/ui no Vitest e no Playwright,
+      incluindo conteúdo, vazios e erros. Bia, Ana e Camps veem uma, duas e três
+      abas, respectivamente, sem pedidos às rotas proibidas. A resposta do Tiago
+      não aparece na ficha da Lívia. A 390 px, todos os controles e textos ficam
+      acessíveis sem rolagem horizontal e a marcação aparece como texto nas três
+      abas, sem criar elementos HTML.
