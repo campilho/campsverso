@@ -63,7 +63,7 @@ describe("as consultas da ficha", () => {
     expect(calls).toEqual(["GET /fichas/a%2Fb%3Fc"]);
   });
 
-  it.each([".", ".."])("o id %j sairia de /fichas, e nenhuma consulta sai", async (id) => {
+  it.each(["", ".", ".."])("o id %j não dá em /fichas/{id}, e nenhuma consulta sai", async (id) => {
     const { calls, get } = recorder();
     const client = new FichaClient("owner", get);
     expect(await failure(client.ficha(id))).toBe(400);
