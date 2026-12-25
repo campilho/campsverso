@@ -43,7 +43,7 @@ A tela da ficha funcionou, mas custou caro para o tamanho dela: umas 630 linhas 
 
 ## 2. O novo exame: os ajustes da ficha
 
-**O quê:** a sua lista de ajustes na tela da ficha, escrita numa página, como a primeira. *Falta a lista.*
+**O quê:** a sua lista de ajustes na tela da ficha, escrita numa página, como a primeira. *A lista chegou em 25/dez, e a página é o [m39-requisito-dos-ajustes-da-ficha.md](m39-requisito-dos-ajustes-da-ficha.md) (ADR-0115).*
 
 **Como:** um projeto novo, com a abertura, o plano, os pedidos, a homologação e o PR final. A rodada de ajustes (`adjust_project`) não serve: o kernel só a aceita num projeto em andamento ou homologado, e o da ficha já foi promovido. O caminho inteiro também é o que dá para comparar.
 
@@ -106,7 +106,7 @@ A troca das funções é no arquivo do mundo 06 e vale na próxima subida, sem m
 - **O pedido grande do M32** seria provado no Research Studio. Proponho aceitar o pedido 10 da ficha: ele atravessou quatro sessões, cada uma com a nota da anterior, e foi entregue.
 - **A semana útil do M32** passa a ser a de 4 a 8/jan, com o exame dentro dela.
 - **O uso do FOS 9000 por um dev** (o M36) continua dependendo de alguém perguntar. Se ninguém perguntar no exame, fazemos um pedido solto só para isso.
-- **A tela 6** (a barra, o quadro, a conversa e o celular) fica conosco, depois do exame e antes da tag. Ela mexe no lugar que abre a ficha, e os dois trabalhos juntos conflitariam.
+- **A tela 6** (a barra, o quadro, a conversa e o celular) fica conosco, depois do exame e antes da tag. Ela mexe no lugar que abre a ficha, e os dois trabalhos juntos conflitariam. *Emenda de 25/dez (ADR-0115): ela começa já, no ramo `tela-6`, e só entra no `main` depois do exame.*
 - **A janela das versões** passa para depois do exame. Com os mesmos modelos e as mesmas ferramentas da ficha, a comparação é limpa. Uma correção de segurança continua entrando.
 - **As outras provas** (os aparelhos, o sono do Mac, a instalação por outra pessoa) não mudam.
 
