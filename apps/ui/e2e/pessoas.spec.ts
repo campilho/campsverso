@@ -131,7 +131,9 @@ test("os retratos abrem a ficha e recebem o foco de volta mesmo quando a lista �
   await expect(hisSheet.getByText("Tiago", { exact: true })).toBeVisible();
   await expect(hisSheet.getByText("planejar, programar", { exact: true })).toBeVisible();
   await expect(hisSheet.getByText("claude-opus-5-5", { exact: true })).toBeVisible();
+  await expect(hisSheet.getByText("claude_code", { exact: true })).toBeVisible();
   await expect(hisSheet.getByText("claude-opus-5-6", { exact: true })).toBeVisible();
+  await expect(hisSheet.getByText("médio", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 1150, height: 900 }); // os retratos passam para a barra de baixo
   await expect.poll(() => oldTiago.evaluate((node) => node.isConnected)).toBe(false);
   await his.getByRole("button", { name: "Fechar" }).click();
@@ -146,6 +148,9 @@ test("os retratos abrem a ficha e recebem o foco de volta mesmo quando a lista �
   const herSheet = hers.getByRole("tabpanel", { name: "A ficha" });
   await expect(herSheet.getByText("Lívia", { exact: true })).toBeVisible();
   await expect(herSheet.getByText("programar", { exact: true })).toBeVisible();
+  await expect(herSheet.getByText("antigravity", { exact: true })).toBeVisible();
+  await expect(herSheet.getByText("gemini-4-neon", { exact: true })).toBeVisible();
+  await expect(herSheet.getByText("alto", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 1300, height: 900 });
   await expect.poll(() => oldLivia.evaluate((node) => node.isConnected)).toBe(false);
   await page.keyboard.press("Escape");
@@ -307,7 +312,18 @@ test("no celular, a ficha repete a leitura após uma falha, contém as setas e c
   expect(moves).toEqual([]);
 });
 
-const TIAGO: DataFichaV1 = { type: "campsverso.data.ficha.v1", id: "tiago", name: "Tiago", role: "dev" };
+const TIAGO: DataFichaV1 = {
+  type: "campsverso.data.ficha.v1",
+  id: "tiago",
+  name: "Tiago",
+  role: "dev",
+  hands: {
+    system: "claude_code",
+    model: "claude-opus-5-6",
+    effort: "medium",
+    plan: { model: "claude-opus-5-5", effort: "high" },
+  },
+};
 const CAMPS: DataFichaV1 = { type: "campsverso.data.ficha.v1", id: "gerente", name: "Camps", role: "gerente" };
 const TIAGO_MEMORIES: LiveMemoriesV1 = {
   type: "campsverso.live.memories.v1",
@@ -361,6 +377,11 @@ test("as abas seguem a ARIA, o foco não consulta e as instruções vêm por con
   await expect(sheet).toBeFocused();
   const panel = dialog.getByRole("tabpanel", { name: "A ficha" });
   await expect(panel).toBeVisible();
+  await expect(panel.getByText("claude_code", { exact: true })).toBeVisible();
+  await expect(panel.getByText("claude-opus-5-6", { exact: true })).toBeVisible();
+  await expect(panel.getByText("médio", { exact: true })).toBeVisible();
+  await expect(panel.getByText("claude-opus-5-5", { exact: true })).toBeVisible();
+  await expect(panel.getByText("alto", { exact: true })).toBeVisible();
   expect(await sheet.getAttribute("aria-controls")).toBe(await panel.getAttribute("id"));
   expect(await panel.getAttribute("aria-labelledby")).toBe(await sheet.getAttribute("id"));
   await expect.poll(() => calls).toEqual(["GET /fichas/tiago"]);

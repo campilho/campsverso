@@ -1,7 +1,7 @@
 /** A apresentação da ficha e das memórias, sem DOM (o M34, ADR-0105). */
 import type { DataFichaV1, LiveMemoriesV1 } from "@campsverso/contracts";
 
-import { choiceName, localName } from "../locale.ts";
+import { localName } from "../locale.ts";
 import { allowedTab, type ViewerRole } from "./access.ts";
 
 export interface FichaRow {
@@ -67,7 +67,7 @@ export function fichaRows(ficha: DataFichaV1, role: ViewerRole | undefined): Fic
     ["role", "Papel", localName(ficha.role)],
     ["functions", "Funções", ficha.functions],
     ["mind.model", "Modelo da mente", ficha.mind?.model],
-    ["hands.system", "Sistema das mãos", hands === undefined ? undefined : choiceName("hands", hands.system)],
+    ["hands.system", "Sistema das mãos", hands?.system],
     ["hands.model", "Modelo para executar", hands?.model],
     ["hands.effort", "Esforço para executar", effortText(hands?.effort)],
     ["hands.plan.model", "Modelo para planejar", hands?.plan?.model],
