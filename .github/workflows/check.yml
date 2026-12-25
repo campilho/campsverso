@@ -1,6 +1,9 @@
 # Roda o mesmo `make check` da máquina local num Linux limpo, a cada push e pull request (ADR-0035).
-# Dois jobs em paralelo desde 19/nov: o `make check` passou de 20 minutos no CI e o teste da tela, que
-# vinha depois dele no mesmo job, era cortado pelo limite de tempo.
+# Desde 25/dez em fatias, ao mesmo tempo (ADR-0111): o pytest em quatro máquinas e a tela em uma por
+# grupo, porque o pytest sozinho levava 19 dos 20 minutos do `make check`. Os dois nomes que a regra
+# do `main` exige, "make check" e "make ui-e2e", são os jobs que juntam as fatias.
+# E o push no `main` não testa de novo a árvore que o PR acabou de testar: o PR deixa a marca dela, e o
+# push que acha a marca pula as fatias.
 name: check
 
 on:
@@ -16,10 +19,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: make check
+  # A árvore (o conteúdo exato do commit) que um PR deste repositório já passou inteira. A marca é o
+  # artefato `arvore-<hash>`, que só o job `marca` deixa, com tudo verde. A mesma árvore traz o mesmo
+  # workflow, então pular não testa menos do que o PR testou. PR de fork não vale.
+  arvore:
+    name: a árvore já testada
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      ja_testada: ${{ steps.marca.outputs.ja_testada }}
+    steps:
+      - id: marca
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          REPO_ID: ${{ github.repository_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" != push ]; then echo "ja_testada=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # Sem resposta do GitHub, testa tudo: a dúvida nunca pula.
+          tree=$(gh api "repos/$REPO/git/commits/$SHA" --jq .tree.sha) || { echo "ja_testada=false" >> "$GITHUB_OUTPUT"; exit 0; }
+          found=$(gh api "repos/$REPO/actions/artifacts?name=arvore-$tree&per_page=20" \
+            --jq "[.artifacts[] | select(.expired == false and .workflow_run.head_repository_id == $REPO_ID)] | length" || echo 0)
+          if [ "${found:-0}" -gt 0 ]; then
+            echo "A árvore $tree já passou num PR: as fatias pulam."
+            echo "ja_testada=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ja_testada=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # O make check sem o pytest: o lint, os tipos, a arquitetura, os contratos e o vitest, em ~1 minuto.
+  resto:
+    name: "make check: o lint, os tipos e os contratos"
+    needs: arvore
+    if: needs.arvore.outputs.ja_testada != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         # Explícito: só assim o GitHub liga o pipefail, e um make que falha dentro de "| tee" falha o
@@ -41,17 +80,80 @@ jobs:
       - name: Dependências
         run: make setup
 
-      - name: make check
+      - name: make lint types arch contracts-check compat test-ts
         env:
           # push: compara com o topo anterior da branch; pull request: com a branch de destino.
           COMPAT_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
-        # O log completo só aparece para quem está logado no GitHub. Se falhar, os testes que falharam
-        # e o fim da saída viram uma anotação de erro, visível na página do commit e pela API pública.
+        # O log completo só aparece para quem está logado no GitHub. Se falhar, o fim da saída vira uma
+        # anotação de erro, visível na página do commit e pela API pública.
         run: |
-          make check 2>&1 | tee make-check.log || {
-            { grep -E "^(FAILED|ERROR) " make-check.log | cut -c1-300; tail -n 60 make-check.log; } | python3 -c 'import sys; t = sys.stdin.read().replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"); print("::error title=make check falhou::" + t)'
+          make lint types arch contracts-check compat test-ts 2>&1 | tee resto.log || {
+            tail -n 60 resto.log | python3 -c 'import sys; t = sys.stdin.read().replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"); print("::error title=make check falhou::" + t)'
             exit 1
           }
+
+  # O pytest em quatro fatias (campsverso_testkit.fatia): cada teste cai numa fatia só.
+  pytest:
+    name: "make check: o pytest ${{ matrix.fatia }}/4"
+    needs: arvore
+    if: needs.arvore.outputs.ja_testada != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        fatia: [1, 2, 3, 4]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Dependências
+        run: make setup
+
+      - name: make test-py
+        env:
+          PYTEST_FATIA: ${{ matrix.fatia }}/4
+          PYTEST_ADDOPTS: -p campsverso_testkit.fatia
+        run: |
+          make test-py 2>&1 | tee pytest.log || {
+            { grep -E "^(FAILED|ERROR) " pytest.log | cut -c1-300; tail -n 60 pytest.log; } | python3 -c 'import sys; t = sys.stdin.read().replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"); print("::error title=make check falhou::" + t)'
+            exit 1
+          }
+
+  # O nome que a regra do main exige: verde só com todas as partes verdes, ou puladas porque a árvore
+  # já passou num PR.
+  check:
+    name: make check
+    needs: [arvore, resto, pytest]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: As partes
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          JA: ${{ needs.arvore.outputs.ja_testada }}
+        run: |
+          python3 - <<'PARTES'
+          import json, os, sys
+          needs = json.loads(os.environ["NEEDS"])
+          ok = {"success", "skipped"} if os.environ.get("JA") == "true" else {"success"}
+          bad = {job: need["result"] for job, need in needs.items()
+                 if need["result"] not in ({"success"} if job == "arvore" else ok)}
+          for job, need in needs.items():
+              print(f"{job}: {need['result']}")
+          sys.exit(f"partes que não passaram: {bad}" if bad else 0)
+          PARTES
 
   # Os PRs do dev (ADR-0083): o ramo dev/pedido-N, aberto pelo publicador do escritório. O diff do PR
   # passa pela revisão da oficina na versão do main, e não na do PR nem na da base dele: o dev não muda
@@ -80,10 +182,18 @@ jobs:
           git show "origin/main:libs/adapters/src/campsverso_adapters/workshop_review.py" > "$RUNNER_TEMP/regra.py"
           git diff "$BASE...HEAD" | uv run --no-project python "$RUNNER_TEMP/regra.py"
 
-  ui-e2e:
-    name: make ui-e2e
+  # A tela num navegador de verdade (ADR-0053), um grupo por máquina: cada grupo sobe só os servidores
+  # dele (CAMPSVERSO_E2E_SO, no playwright.config.ts). O `mao` vai com o `escritorio`.
+  ui:
+    name: "make ui-e2e: ${{ matrix.grupo }}"
+    needs: arvore
+    if: needs.arvore.outputs.ja_testada != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        grupo: [fazenda, morada, arena, escritorio, projeto, pessoas]
     defaults:
       run:
         shell: bash
@@ -99,12 +209,14 @@ jobs:
       - name: Dependências
         run: make setup
 
-      # Fumaça da tela num navegador de verdade (ADR-0053): o Chromium do Playwright e as bibliotecas
-      # que ele pede no Linux. Na máquina local, o teste usa o Chrome já instalado.
+      # O Chromium do Playwright e as bibliotecas que ele pede no Linux. Na máquina local, o teste usa o
+      # Chrome já instalado.
       - name: Navegador do Playwright
         run: pnpm --filter @campsverso/ui exec playwright install --with-deps chromium
 
       - name: make ui-e2e
+        env:
+          CAMPSVERSO_E2E_SO: ${{ matrix.grupo }}
         # Como no make check: se falhar, o fim da saída vira uma anotação pública.
         run: |
           make ui-e2e 2>&1 | tee ui-e2e.log || {
@@ -116,8 +228,57 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: telas-ui-e2e
+          name: telas-ui-e2e-${{ matrix.grupo }}
           path: |
             apps/ui/test-results/
             apps/ui/playwright-report/
           if-no-files-found: ignore
+
+  ui-e2e:
+    name: make ui-e2e
+    needs: [arvore, ui]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Os grupos
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          JA: ${{ needs.arvore.outputs.ja_testada }}
+        run: |
+          python3 - <<'GRUPOS'
+          import json, os, sys
+          needs = json.loads(os.environ["NEEDS"])
+          ok = {"success", "skipped"} if os.environ.get("JA") == "true" else {"success"}
+          bad = {job: need["result"] for job, need in needs.items()
+                 if need["result"] not in ({"success"} if job == "arvore" else ok)}
+          for job, need in needs.items():
+              print(f"{job}: {need['result']}")
+          sys.exit(f"partes que não passaram: {bad}" if bad else 0)
+          GRUPOS
+
+  # A marca da árvore que passou inteira num PR: o push no main com a mesma árvore pula as fatias. No
+  # PR, o commit testado é o da mesclagem com o main (refs/pull/N/merge), que tem a árvore que o merge
+  # commit vai ter, se o main não andar antes.
+  marca:
+    name: a marca da árvore testada
+    needs: [check, ui-e2e]
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - id: arvore
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          tree=$(gh api "repos/$REPO/git/commits/$SHA" --jq .tree.sha)
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          printf 'commit %s\nárvore %s\nrodada %s\n' "$SHA" "$tree" "$GITHUB_RUN_ID" > marca.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: arvore-${{ steps.arvore.outputs.tree }}
+          path: marca.txt
+          retention-days: 7
