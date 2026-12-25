@@ -87,14 +87,14 @@ A Lívia custou mais da metade do projeto. Ela fez a parte mais difícil (confer
 | 1 | **O telefone do mundo 06 não estava pareado,** e a central perdeu a ligação do gerente sobre o plano | o plano esperou 36 min e foi aprovado na tela (o N2, não o N3) | feito: a central manda a pergunta ao parear e ao subir (`5d9deb04`) |
 | 2 | **Uma leitura atrasada do GitHub** trouxe o topo velho do PR #18, e o kernel recusou o veredito (`stale_head`) | o pedido 6 ficaria sem revisor e sem aceite | feito: o publicador refaz a revisão (`62ea6dd9`) |
 | 3 | **O CI vermelho não devolve o pedido,** e o gerente só decide com o CI verde | o pedido 8 parou 2 h com um erro de lint de 2 linhas | feito em 25/dez (ADR-0112): volta sozinho a quem fez; o pytest e a tela rodam de novo uma vez antes |
-| 4 | **A devolução pela mão solta o pedido para qualquer dev** | a Mei refez o pedido 8 do zero e perdeu uma linha do Rafael | depois: decidir se a devolução volta a quem fez |
+| 4 | **A devolução pela mão solta o pedido para qualquer dev** | a Mei refez o pedido 8 do zero e perdeu uma linha do Rafael | feito em 25/dez (ADR-0113): a devolução volta a quem fez |
 | 5 | **O nome do patch colide entre devs** (`<base>-<n.º da entrega do dev>`) | a entrega da Mei gravou por cima da do Rafael | feito em 25/dez (ADR-0112): o nome leva o dev e a sessão |
 | 6 | **O pedido P de 15 minutos simulados acabou** antes de a entrega sair da oficina, e nenhuma sessão nova abria | o pedido 10 parou | feito (`cecfef27`) |
 | 7 | **"Pode iniciar o trabalho" mandou a Lívia para casa:** a conversa oferecia `ir_para_casa` com pedido em andamento | o pedido 10 parou de novo | feito (`cecfef27`) |
 | 8 | **O 429 do teto mensal e o 402 do crédito do Google** foram lidos como `rate_limit` e como erro de chave | ninguém avisou o proprietário; as sessões tentaram de novo à toa | feito em 25/dez (ADR-0112): o pedido fica estacionado, e nasce uma mão ao proprietário por laboratório |
 | 9 | **O gabarito pedia os ids** (`claude_code`, `medium`), e a tela mostra os nomes; o requisito não diz o formato | duas homologações falharam, e os consertos 11 e 12 trocaram a tela em português pelos ids para passar | feito no gabarito (fora do git); a lição vai para o exame: cada item do gabarito confere o que o texto diz, nunca o formato que ele não diz |
 | 10 | **O supervisor não homologa de novo uma ponta que falhou,** nem depois de o gabarito mudar | foi preciso uma entrega nova (o pedido 12) para sair o PR final | feito em 25/dez (ADR-0112): julga de novo quando o gabarito muda ou com o `make homologar` |
-| 11 | **A convocação pela tela acaba quando o gerente sai** | o Tiago e a Lívia foram embora ao soltar o gerente | depois (no `futuro.md`) |
+| 11 | **A convocação pela tela acaba quando o gerente sai** | o Tiago e a Lívia foram embora ao soltar o gerente | feito em 25/dez (ADR-0113): cada dev termina o pedido antes de ir |
 
 **A tela.** O proprietário listou o que viu, e está no [briefing-tela-5.md](../design/briefing-tela-5.md):
 - oito consertos sem desenho (feitos em 25/dez, ADR-0112), como o "Aprovar" na janela do plano, o CI no cartão do pedido, a data de verdade na barra e o defeito do "Aumentar";

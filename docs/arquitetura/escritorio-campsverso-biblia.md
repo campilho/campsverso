@@ -80,7 +80,7 @@ A cadeira do jogador é o gerente (`player: gerente`): a tela do jogador o assum
 **Os três devs** (ADR-0093, ADR-0096): o Kenji, na mesa de baixo, e a Lívia, na mesa ao lado da dele. Um mundo retomado não ganha avatares, então cada um nasce com um mundo novo. O artigo do nome vem do elenco (`article: a`, para a Lívia) e do arquivo da língua: "o pedido 3 é da Lívia", "a Lívia convocada".
 
 **A convocação** (ADR-0086): fora do expediente, entre 08:00 e 23:00, o gerente convoca o dev, só de entrar no escritório (uma vez por visita) ou pelo botão "Convocar" do painel.
-- O dev chega pela porta 2 minutos depois e fica até ser dispensado, até ninguém mais estar no gerente (o telefonista não conta, ADR-0098), até 6 horas, até as 23:00 ou até o expediente começar, que o assume.
+- O dev chega pela porta 2 minutos depois e fica até ser dispensado, até ninguém mais estar no gerente (o telefonista não conta, ADR-0098; quem está fazendo um pedido o termina antes de ir, ADR-0113), até 6 horas, até as 23:00 ou até o expediente começar, que o assume.
 - O vigia sai enquanto ele está.
 - Os números ficam em `office.schedule.on_call`, e cada dev do elenco pode ter o próprio acordo.
 
@@ -130,6 +130,7 @@ Um requisito de uma página que vira vários pedidos. É uma entidade `project` 
 
 - **O pedido de um projeto** tem a mais o `projeto`, a `funcao` de quem o pega, o `depende` (os números que precisam estar aceitos antes) e a `alcada` (os caminhos da segunda classe da constituição que o plano deu).
 - **A entrega entra no ramo `projeto/<nome>` sozinha, com quatro travas:** o CI verde, a constituição, o revisor sem achado grave e o aceite no quadro. O achado grave e o conflito devolvem a entrega ao mesmo dev, até duas vezes; depois, ela espera o gerente.
+- **A devolução do gerente** volta a quem fez; só vai a outro dev se o gerente o escolher, ou se quem fez não pode pegar, por falta de crédito ou da função (ADR-0113).
 - **Quem decide o aceite:** a mente do gerente, com um modelo mais forte só para isso (o Fable 5.2), lê o aceite, o diff e o revisor, e aceita, devolve, dá a outro dev ou divide o pedido travado. Ela leva ao telefone o plano pronto e o que é escolha do proprietário, e uma falha dela vira pergunta, nunca um aceite. O proprietário pode decidir antes, no quadro.
 - **A homologação:** a cada ponta nova do ramo, o supervisor a sobe num contêiner só dela, sem internet e sem chaves, roda os testes da tela (e, com todos os pedidos dentro, o gabarito do projeto, que os devs não veem) e deixa o mundo de demonstração de pé em `http://127.0.0.1:8767`, só no Mac do escritório. O resultado aparece na janela "Projeto" e no telefone: com a foto da tela, em silêncio, quando passa; com o passo, quando falha.
 - **O conserto:** a ponta que falha abre sozinha um pedido de conserto no projeto, até duas vezes seguidas (`auto_returns_max`); depois, espera o proprietário. Uma ponta que passa zera a conta.
