@@ -443,14 +443,14 @@ def test_o_achado_grave_devolve_ao_mesmo_dev_tres_vezes_e_depois_espera_o_gerent
     (escalated,) = _only(facts, "office.ticket.escalated")
     assert (escalated["returns"], escalated["why"]) == (3, "revisor")
     assert _state(core, "pedido-002") == "entregue"
-    # O aceite não passa por cima do achado grave; a devolução do gerente zera a conta e solta o
-    # pedido para qualquer dev da função.
+    # O aceite não passa por cima do achado grave; a devolução do gerente zera a conta, e o
+    # pedido volta a quem fez (ADR-0113).
     refused = _manager(core, "accept_ticket", {"target": "pedido-002"})
     assert _refusal(refused) == "grave_finding"
     _manager(core, "return_ticket", {"target": "pedido-002", "comment": "Divida em dois."})
     assert _state(core, "pedido-002") == "a_fazer"
     assert _state(core, "pedido-002", "voltas") == 0
-    assert _state(core, "pedido-002", "para") is None
+    assert _state(core, "pedido-002", "para") == "kenji"
     assert _state(core, "pedido-002", "escalado") is None
     assert _state(core, "pedido-002", "perfil") is None  # o gerente não escolheu: o da função
 
@@ -918,6 +918,43 @@ def test_o_travado_vai_a_outro_dev_pela_mente() -> None:
     )
     assert _only(_take(core, "kenji"), "action.rejected")[0]["reason"] == "no_ticket"
     assert _only(_take(core, "livia"), "office.ticket.taken")[0]["number"] == 2
+
+
+def test_a_devolucao_volta_a_quem_fez() -> None:
+    """ADR-0113: no ensaio, a devolução soltou o pedido, e outro dev o refez do zero."""
+    core = _delivered()
+    back = {"target": "pedido-002", "comment": "Falta o título."}
+    _manager(core, "return_ticket", back)
+    assert (_state(core, "pedido-002"), _state(core, "pedido-002", "para")) == ("a_fazer", "kenji")
+    assert _refusal(_take(core, "livia", "pedido-002")) == "not_allowed"
+    assert _only(_take(core, "kenji"), "office.ticket.taken")[0]["number"] == 2
+
+
+def test_o_pedido_solto_tambem_volta_a_quem_fez() -> None:
+    core = _planned()
+    _loose(core, "Solto")
+    _take(core, "livia", "pedido-005")
+    _act(core, "livia", "move", {"near": _desk(core, "livia")}, DEV)
+    _act(core, "livia", "deliver", {"patch": PATCH}, DEV)
+    _manager(core, "return_ticket", {"target": "pedido-005", "comment": "Falta o título."})
+    assert _state(core, "pedido-005", "para") == "livia"
+
+
+def test_a_devolucao_vai_a_outro_se_quem_fez_ficou_sem_credito() -> None:
+    core = _delivered()
+    _loose(core, "Solto")
+    _take(core, "kenji", "pedido-005")
+    _manager(core, "return_ticket", {"target": "pedido-002", "comment": "Falta o título."})
+    assert _state(core, "pedido-002", "para") == "kenji"
+    _dry(core, "kenji")  # a conta seca com o pedido já devolvido: outro da função pode pegar
+    assert _state(core, "pedido-002", "para") is None
+
+    core = _delivered()
+    _loose(core, "Solto")
+    _take(core, "kenji", "pedido-005")
+    _dry(core, "kenji")
+    _manager(core, "return_ticket", {"target": "pedido-002", "comment": "Falta o título."})
+    assert _state(core, "pedido-002", "para") is None  # já estava seca
 
 
 def test_o_travado_se_divide_em_fila_e_quem_dependia_espera_o_ultimo() -> None:

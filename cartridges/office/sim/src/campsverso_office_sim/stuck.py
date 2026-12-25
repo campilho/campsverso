@@ -41,6 +41,7 @@ from campsverso_cartridge_api import (
     WorldView,
 )
 from campsverso_office_sim.actions import (
+    BACK_TO,
     DOING,
     HAND_CANCELLED,
     HAND_OPEN_STATE,
@@ -51,6 +52,7 @@ from campsverso_office_sim.actions import (
     TODO,
     OfficeAction,
     _at_board,  # pyright: ignore[reportPrivateUsage]
+    able,
     devs,
     doing,
     manager,
@@ -59,6 +61,7 @@ from campsverso_office_sim.actions import (
     text,
     the,
     ticket,
+    tickets,
 )
 from campsverso_office_sim.config import own, section
 from campsverso_office_sim.limits import LIMIT_REACHED, limited
@@ -543,6 +546,16 @@ def _parkable(ctx: ActionContext) -> tuple[EntityView, str, str] | Rejection:
     return mine, str(limit), reason
 
 
+def free_returned(view: WorldView, ops: WorldOps, dev: str) -> None:
+    """A conta do dev secou: os pedidos que voltaram a ele sem ninguém escolher ficam para quem
+    puder, se há alguém (ADR-0113). O que o gerente deu a ele de propósito continua dele."""
+    for found in tickets(view):
+        if found.attributes.get("estado") != TODO or found.hidden.get(BACK_TO) != dev:
+            continue
+        if any(able(view, found, other) for other in devs(view) if other != dev):
+            ops.set_attributes(found.entity_id, visible={"para": None}, hidden={BACK_TO: None})
+
+
 @dataclass(frozen=True)
 class ParkTicket(OfficeAction):
     """O dev estaciona o pedido que bateu num freio de fora do kernel: o teto de gasto (o M32, §5)
@@ -568,6 +581,7 @@ class ParkTicket(OfficeAction):
             ops.set_attributes(
                 ctx.avatar_id, visible={NO_CREDIT: account, NO_CREDIT_DAY: ctx.view.day}
             )
+            free_returned(ctx.view, ops, ctx.avatar_id)
         ops.emit(
             LIMIT_REACHED,
             {

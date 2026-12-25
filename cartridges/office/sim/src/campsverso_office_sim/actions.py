@@ -65,6 +65,8 @@ PARKED = "travado"
 # usa, que não pega outro pedido até alguém pôr crédito ou o dia virar.
 NO_CREDIT = "sem_credito"
 NO_CREDIT_DAY = "sem_credito_dia"
+# No pedido devolvido (oculto): quem o fez, e para quem ele voltou sem ninguém escolher (ADR-0113).
+BACK_TO = "volta_a"
 ACCOUNTS = {
     "anthropic": "da Anthropic",
     "openai": "da OpenAI",
@@ -896,9 +898,9 @@ def _name(title: str) -> str:
 @dataclass(frozen=True)
 class ReturnTicket(OfficeAction):
     """O gerente devolve um pedido entregue, com o comentário do que falta: ele volta para "a
-    fazer", sem dono, e o trabalho recomeça. Se quiser, troca quem programa a volta (ADR-0093,
-    decisão 12): o harness e o modelo, como um par que o kernel confere. O "para quem" fica; num
-    projeto (o M35), a volta é de quem for da função, ou do dev que o gerente escolher."""
+    fazer", e o trabalho recomeça. Se quiser, troca quem programa a volta (ADR-0093,
+    decisão 12): o harness e o modelo, como um par que o kernel confere. A volta é de quem fez
+    (ADR-0113), ou, num projeto (o M35), do dev que o gerente escolher."""
 
     name: str = "return_ticket"
 
@@ -981,6 +983,17 @@ class ReturnTicket(OfficeAction):
         )
 
 
+def able(view: WorldView, found: EntityView, dev: str) -> bool:
+    """O dev pode fazer este pedido: tem a função dele e crédito na conta. O desenho não é função de
+    ficha nenhuma: é de quem o fez."""
+    if view.entity(dev).attributes.get(NO_CREDIT) is not None:
+        return False
+    function, mine = found.attributes.get("funcao"), functions_of(view, dev)
+    if function == DESIGN_FUNCTION and dev == found.attributes.get("dono"):
+        return True
+    return function is None or mine is None or str(function) in mine
+
+
 def give_back(
     view: WorldView,
     found: EntityView,
@@ -993,12 +1006,16 @@ def give_back(
     profile: str | None = None,
 ) -> None:
     """Devolve a entrega com o comentário: pelo gerente, no quadro, ou pelo proprietário, na
-    resposta a uma pergunta do gerente (`owner.py`). O perfil da volta é o escolhido, ou nenhum: o
-    da função (o M38)."""
+    resposta a uma pergunta do gerente (`owner.py`). Sem um dev escolhido, volta a quem fez, que
+    conhece o trabalho (ADR-0113); se essa pessoa não pode pegá-lo, fica para quem puder. O perfil
+    da volta é o escolhido, ou nenhum: o da função (o M38)."""
     harness, model = picked
+    maker = found.attributes.get("dono")
+    back = maker if maker is not None and able(view, found, str(maker)) else None
     visible: dict[str, Any] = {
         "estado": TODO,
         "dono": None,
+        "para": assignee or back,
         "trabalho": 0,
         "comentario": comment,
         "perfil": profile,
@@ -1011,9 +1028,8 @@ def give_back(
         "comment": comment,
     }
     if found.attributes.get("projeto") is not None:
-        # O gerente olhou: as travas e a conta das voltas sozinhas recomeçam. Sem um dev
-        # escolhido, outro da função pode pegar (o M35).
-        visible.update({**GATES_CLEARED, "voltas": 0, "para": assignee})
+        # O gerente olhou: as travas e a conta das voltas sozinhas recomeçam.
+        visible.update({**GATES_CLEARED, "voltas": 0})
         if assignee is not None:
             returned["assignee"] = assignee
     if harness is not None:
@@ -1021,7 +1037,8 @@ def give_back(
         returned.update({"harness": harness, "model": model})
     if profile is not None:
         returned["profile"] = profile
-    ops.set_attributes(found.entity_id, visible=visible)
+    hidden = {BACK_TO: None if assignee is not None else back}
+    ops.set_attributes(found.entity_id, visible=visible, hidden=hidden)
     ops.emit("campsverso.office.ticket.returned.v2", returned)
 
 

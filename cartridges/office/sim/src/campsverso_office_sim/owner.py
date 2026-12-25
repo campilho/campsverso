@@ -49,6 +49,7 @@ from campsverso_office_sim.actions import (
     SIZES,
     AcceptTicket,
     OfficeAction,
+    able,
     account_name,
     archive,
     at_board,
@@ -61,7 +62,7 @@ from campsverso_office_sim.actions import (
     ticket,
     tickets,
 )
-from campsverso_office_sim.config import HAND, functions_of, section, words
+from campsverso_office_sim.config import HAND, section, words
 from campsverso_office_sim.hands import (
     PHONED,
     RAISED,
@@ -212,15 +213,8 @@ def raise_question(
 def other_dev(view: WorldView, found: EntityView) -> str | None:
     """O primeiro dev da função do pedido que não é quem o fez, com crédito na conta, ou
     ninguém."""
-    function = found.attributes.get("funcao")
     for dev in devs(view):
-        mine = functions_of(view, dev)
-        dry = view.entity(dev).attributes.get(NO_CREDIT) is not None
-        if (
-            dev != found.attributes.get("dono")
-            and not dry
-            and (function is None or mine is None or str(function) in mine)
-        ):
+        if dev != found.attributes.get("dono") and able(view, found, dev):
             return dev
     return None
 

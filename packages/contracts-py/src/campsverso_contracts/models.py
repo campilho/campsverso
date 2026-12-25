@@ -5160,7 +5160,7 @@ class OfficeTicketReturnedV2(BaseModel):
         Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId"),
     ] = None
     """
-    Para quem volta o pedido de um projeto, escolhido pelo gerente (o M35, ADR-0106). Sem o campo, quem for da função o pega.
+    Para quem volta o pedido de um projeto, escolhido pelo gerente (o M35, ADR-0106). Sem o campo, volta a quem fez, ou a quem for da função se essa pessoa não puder pegá-lo (ADR-0113).
     """
     via: Annotated[str | None, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")] = (
         None
