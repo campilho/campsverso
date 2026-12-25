@@ -1,8 +1,9 @@
 """A manhã do escritório com o dev pensando com o modelo, reproduzida da fita (o plano do M24, §8).
 
-A fita foi gravada de novo em 21/dez com `make fita CARTUCHO=office_campsverso`, com o Sonnet 5.5
-(12 chamadas, US$ 0,049), no M38 (ADR-0110): o que vai ao modelo mudou com a equipagem, e a fita de
-17/dez deixou de bater. A de 17/dez, na parte 1 do M35 (ADR-0106), com a função de planejar do
+A fita foi gravada de novo em 25/dez com `make fita CARTUCHO=office_campsverso`, com o Sonnet 5.5
+(13 chamadas, US$ 0,054), no M39 (ADR-0115): o texto do escritório deixou de dizer que a bancada tem
+três apoios. A de 21/dez, do M38 (ADR-0110), com a equipagem, tinha 12 (US$ 0,049). A de
+17/dez, na parte 1 do M35 (ADR-0106), com a função de planejar do
 Tiago nas instruções da sessão dele, tinha 14 chamadas (US$ 0,036). A de 7/dez tinha 13
 chamadas. A de 5/dez, no
 passo 1 do M29 (ADR-0098), com a ferramenta `levantar_mao` e o parágrafo "Quando a decisão não é
@@ -26,7 +27,7 @@ TAPE = FIXTURES / "escritorio-manha.jsonl"
 
 async def test_a_manha_do_escritorio_com_o_modelo_reproduz_da_fita() -> None:
     summary = await run_office(RecordingModel(None, TAPE, "replay"))
-    assert (summary["calls"], summary["replayed"], summary["charged"]) == (12, 12, 0)
+    assert (summary["calls"], summary["replayed"], summary["charged"]) == (13, 13, 0)
     assert summary["failed"] == 0  # nenhum pedido fora da fita
     assert summary["replies"] == 1  # o bom-dia do gerente
     assert summary["sessions"] == 2
@@ -34,13 +35,11 @@ async def test_a_manha_do_escritorio_com_o_modelo_reproduz_da_fita() -> None:
     assert summary["delivered"] == ["pedido-001", "pedido-002"]
     assert summary["patches"] == 2
     # A busca virou um robô irmão do testador, com o teste rodado; o resumo do diário, lido. Com o
-    # briefing apontando os arquivos, o dev olhou menos pastas (eram 4 `ver_arquivos`; na de 3/dez,
-    # 2; na de 5/dez, 3; na de 7/dez, com a constituição maior nas notas, 2; na de 17/dez, 3; na
-    # de 21/dez, 2). Na de 21/dez, o Tiago escreveu dois arquivos e não editou nenhum; na de 17/dez,
-    # escreveu dois e editou um, como na de 29/nov (na de 23/nov e na de 7/dez, escreveu os três).
+    # briefing apontando os arquivos, o dev olha poucas pastas (de 2 a 4 `ver_arquivos`, conforme a
+    # gravação) e escreve dois ou três arquivos. Na de 25/dez, escreveu três e não editou nenhum.
     assert summary["steps"] == {
         "buscar": 1,
-        "escrever": 2,
+        "escrever": 3,
         "ler": 3,
         "pronto": 2,
         "rodar_testes": 1,

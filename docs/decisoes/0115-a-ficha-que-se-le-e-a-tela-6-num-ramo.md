@@ -35,5 +35,5 @@ O que os fatos do mundo 06 mostraram em 25/dez:
 
 - O MD bonito não protege contra uma instrução maliciosa: ela age no modelo, e não na tela. Esse risco já existe, porque o dev escreve lições a partir do que lê. O que o segura hoje é a oficina sem rede, a constituição, o revisor e o humano no `main`.
 - O ramo `tela-6` mexe em `retro.css` e em `frame.ts`. Se o exame também mexer, a junção é nossa.
-- **A correção dos dois textos espera no ramo `textos-velhos`.** Ela pede duas fitas: a da manhã do escritório, já gravada de novo (US$ 0,054), e a da prova da abertura (uns US$ 0,45), que espera o ok do usuário. Só entra no `main` com as duas.
+- **A correção dos dois textos entrou no `main` em 25/dez, com as duas fitas gravadas de novo:** a da manhã do escritório (US$ 0,054) e a da prova da abertura (US$ 0,46, com o ok do usuário), que passou.
 - O cartão do gerente também cita o Kenji. Ele está em outras fitas, pagas à parte, e ficou como está.
