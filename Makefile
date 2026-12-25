@@ -39,7 +39,7 @@ NATS_LOG := data/nats/nats-server.log
 NATS_ROLES := KERNEL ARCHIVER PERCEPTION CONTROLLER GATEWAY OPERATOR BUDGET MIND HELPERS CODEHOST PHONE KNOWLEDGE
 
 .DEFAULT_GOAL := help
-.PHONY: help setup contracts check check-rapido lint fmt types test arch contracts-check compat escritorio aplicar mundo-novo \
+.PHONY: help setup contracts check check-rapido lint fmt types test test-py test-ts arch contracts-check compat escritorio aplicar mundo-novo \
         up stop run ui ui-build sandbox jogar escritorio-aqui soak replay metrics travas ui-e2e mapa-visual mapa-variantes arte-escritorio sessoes tools secrets fita corrida \
         arena arena-report arena-humano assistir juiz fos-prova conformidade perfis-prova maos maos-relatorio revisar revisor-calibrar \
         tools-maos ensaio-maos ensaio-homologacao computador-imagem dependencias conferir pessoa certificado
@@ -78,8 +78,12 @@ types: ## pyright (estrito) e tsc
 	$(PY) pyright
 	$(PNPM) -s typecheck
 
-test: ## pytest (em paralelo) e vitest
-	$(PYTEST)
+test: test-py test-ts ## pytest (em paralelo) e vitest
+
+test-py: ## o pytest, em paralelo; no CI, PYTEST_ARGS="-p campsverso_testkit.fatia --fatia 2/4" roda uma fatia (ADR-0111)
+	$(PYTEST) $(PYTEST_ARGS)
+
+test-ts: ## o vitest
 	$(PNPM) -s test
 
 arch: ## teste de arquitetura: import-linter e dependency-cruiser
