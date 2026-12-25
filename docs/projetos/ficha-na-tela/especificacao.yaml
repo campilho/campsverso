@@ -1,0 +1,59 @@
+# A especificação, da reunião de abertura e das respostas do proprietário (ADR-0108).
+type: campsverso.data.especificacao.v1
+project: projeto-ficha-na-tela
+objective: "Quem usa o escritório pode abrir pelo retrato a ficha de cada pessoa sem procurar o arquivo. Conforme o papel de quem consulta, também pode conferir o texto que a mente enviou ao modelo e o que a pessoa lembra no dia atual."
+stories:
+  - id: h1
+    title: "Abrir pelo retrato e consultar a ficha de qualquer pessoa do escritório"
+    priority: 1
+    criteria:
+      - "QUANDO aparece a lista “Quem está no escritório”, DEVE haver um botão no retrato de cada pessoa, inclusive do gerente, com nome como “Ver a ficha do Tiago” ou “Ver a ficha da Lívia”."
+      - "QUANDO um robô aparece na lista, DEVE aparecer sem botão no retrato e sem acesso a ficha."
+      - "QUANDO se ativa o retrato de uma pessoa, DEVE abrir a janela correspondente, como “Ficha do Tiago” ou “Ficha da Lívia”, com “A ficha” selecionada."
+      - "QUANDO se lê “A ficha”, DEVE aparecer o que houver de nome, papel, funções, modelo da mente, plantão, permissões e limites, sem campos ausentes."
+      - "QUANDO a ficha traz dados das mãos, DEVE mostrar os dados presentes de sistema, modelo, esforço e perfil de planejar."
+      - "QUANDO há cartão ou alçada na ficha, DEVE mostrar cada dado somente a quem tem permissão para vê-lo."
+      - "QUANDO não se consegue carregar a ficha, DEVE aparecer uma mensagem que explique a falha e como tentar novamente."
+  - id: h2
+    title: "Consultar apenas as abas permitidas pelo login atual"
+    priority: 1
+    criteria:
+      - "QUANDO um convidado abre a janela, DEVE ver apenas “A ficha”."
+      - "QUANDO um jogador abre a janela, DEVE ver “A ficha” e “As instruções”, nessa ordem."
+      - "QUANDO um proprietário ou operador abre a janela, DEVE ver “A ficha”, “As instruções” e “As memórias”, nessa ordem."
+      - "QUANDO o papel não permite uma aba, DEVE ser possível usar a janela sem que a aba apareça nem que a tela solicite seus dados ao servidor."
+      - "QUANDO se consulta qualquer aba, DEVE ser possível apenas ler os dados, sem alterar a ficha, a mente ou as memórias e sem guardar novos dados."
+      - "QUANDO qualquer conteúdo recebido contém marcação HTML, DEVE ser exibido como texto literal, sem interpretar a marcação."
+  - id: h3
+    title: "Conferir as instruções efetivamente enviadas ao modelo em cada conversa"
+    priority: 1
+    criteria:
+      - "QUANDO se abre “As instruções” e há instruções publicadas, DEVE aparecer uma seção por conversa, com seu nome e o texto que a mente enviou ao modelo."
+      - "QUANDO não há instruções publicadas, DEVE aparecer “A mente ainda não publicou as instruções.”"
+      - "QUANDO a mente não responde à consulta de instruções, DEVE aparecer “A mente não respondeu.” com o botão “Tentar de novo”."
+      - "QUANDO se ativa “Tentar de novo”, DEVE ser repetida a consulta de instruções da pessoa selecionada e mostrado o novo resultado."
+  - id: h4
+    title: "Ler as memórias da pessoa no dia atual"
+    priority: 1
+    criteria:
+      - "QUANDO se abre “As memórias”, DEVE ser solicitada a memória do dia atual da pessoa selecionada, sem consultas antes de abrir a aba nem por atualizações do mundo."
+      - "QUANDO chegam as memórias, DEVE aparecer o conteúdo nas seções “Crenças”, “Anotações”, “Episódios” e “Última reflexão”, nessa ordem."
+      - "QUANDO se lê uma crença, DEVE aparecer a confiança em porcentagem e, se a crença foi retirada, a palavra “retirada”."
+      - "QUANDO uma seção está vazia, DEVE aparecer nela “Nada por aqui.”"
+      - "QUANDO a mente não responde à consulta de memórias, DEVE aparecer “A mente não respondeu.” com o botão “Tentar de novo”."
+      - "QUANDO se ativa “Tentar de novo”, DEVE ser repetida a consulta de memórias da pessoa selecionada e mostrado o novo resultado."
+  - id: h5
+    title: "Usar e fechar a janela pelo teclado, com leitor de tela ou no celular"
+    priority: 1
+    criteria:
+      - "QUANDO a janela abre, DEVE apresentar a mesma moldura das demais janelas da tela e o botão “Fechar”."
+      - "QUANDO se usa o teclado ou leitor de tela, DEVE ser possível navegar e selecionar as abas conforme o padrão ARIA de abas, identificar a aba ativa e acessar o painel associado."
+      - "QUANDO se usam as setas com a janela aberta, DEVE permanecer imóvel o gerente em relação a esses comandos."
+      - "QUANDO se ativa “Fechar” ou se pressiona Esc, DEVE fechar a janela e devolver o foco ao retrato que a abriu."
+      - "QUANDO a tela tem 390 px de largura, DEVE ser possível ler todas as abas permitidas e usar os controles sem rolagem horizontal."
+      - "QUANDO se executam os testes de apps/ui, DEVE passar tanto a suíte existente quanto os novos testes da janela, incluindo acesso por papel, navegação, conteúdo e estados vazios e de erro."
+out_of_scope:
+  - "Editar a ficha, as instruções ou as memórias."
+  - "Escolher outro dia das memórias."
+  - "Consultar a memória própria de cada sistema de mãos."
+  - "Alterar o servidor, os contratos ou as permissões dos papéis. O trabalho se limita a apps/ui."

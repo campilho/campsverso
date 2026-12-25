@@ -1,6 +1,7 @@
 import { defineConfig } from "vitest/config";
 
-// O gateway (make run ou make sandbox) atende o WebSocket e o mapa do cartucho (ADR-0050).
+// O gateway (make run ou make sandbox) atende o WebSocket, o mapa do cartucho (ADR-0050) e as
+// fichas das pessoas (ADR-0105).
 const gateway = `http://127.0.0.1:${process.env.CAMPSVERSO_GATEWAY_PORT ?? "8765"}`;
 
 export default defineConfig({
@@ -15,6 +16,7 @@ export default defineConfig({
     proxy: {
       "/ws": { target: gateway, ws: true },
       "/content": { target: gateway },
+      "/fichas": { target: gateway },
     },
   },
 });
