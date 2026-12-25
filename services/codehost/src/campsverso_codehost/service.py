@@ -43,6 +43,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from typing import Any, cast
 
+from campsverso_codehost import ci
 from campsverso_codehost.hands import Hand, apply, written
 from campsverso_codehost.projects import (
     DESIGN_FUNCTION,
@@ -89,6 +90,7 @@ PR_UPDATED = "campsverso.office.ticket.pr_updated.v1"
 PR_MERGED = "campsverso.office.ticket.pr_merged.v1"
 PR_CLOSED = "campsverso.office.ticket.pr_closed.v1"
 RETURNED = "campsverso.office.ticket.returned.v2"
+ESCALATED = "campsverso.office.ticket.escalated.v1"
 ARCHIVED = "campsverso.office.ticket.archived.v1"
 RETRY_LIMIT = 60  # com a volta do vigia de 60 s, uma hora de tentativas
 REPORT = "campsverso.cmd.office.pull_request.report.v1"
@@ -151,6 +153,9 @@ class OpenPullRequest:
     head: str
     ci: str | None = "pending"
     gates: Gates = field(default_factory=Gates)  # num pedido de projeto: o revisor e o aceite
+    back: bool = False  # já voltou ao dev, ou espera o gerente: até a próxima entrega, nada a dizer
+    ci_told: str | None = None  # o topo cujo CI vermelho já devolveu a entrega
+    rerun: ci.Rerun | None = None  # a segunda tentativa do CI
 
 
 @dataclass(frozen=True)
@@ -190,7 +195,12 @@ def _ticket(saved: Mapping[str, Any]) -> Ticket:
 
 def _open(saved: Mapping[str, Any]) -> OpenPullRequest:
     gates = cast(Mapping[str, Any], saved.get("gates") or {})
-    fields: dict[str, Any] = {**saved, "gates": Gates(**gates)}
+    rerun = cast(Mapping[str, Any] | None, saved.get("rerun"))
+    fields: dict[str, Any] = {
+        **saved,
+        "gates": Gates(**gates),
+        "rerun": None if rerun is None else ci.Rerun(**rerun),
+    }
     return OpenPullRequest(**fields)
 
 
@@ -548,8 +558,11 @@ class CodeHostService:
             self.plans.pop(ticket_id, None)  # o plano refeito vai de novo ao quadro
             if ticket_id in self.open:
                 self.open[ticket_id].gates = Gates()
+                self.open[ticket_id].back = True
             if data.get("model") and ticket_id in self.tickets:
                 self.tickets[ticket_id] = replace(self.tickets[ticket_id], model=str(data["model"]))
+        elif kind == ESCALATED and ticket_id in self.open:
+            self.open[ticket_id].back = True
         elif kind == PR_OPENED:
             self.open[ticket_id] = OpenPullRequest(
                 int(data["pull_request"]),
@@ -576,6 +589,8 @@ class CodeHostService:
             )
         elif kind == DELIVERED and data.get("patch"):
             self.pending.pop(ticket_id, None)  # a entrega nova toma o lugar da que esperava
+            if ticket_id in self.open:
+                self.open[ticket_id].back = False
             await self._publish(envelope, ticket_id, data)
 
     async def _publish(
@@ -1095,6 +1110,58 @@ class CodeHostService:
         )
         await self._report(ticket_id, number, "merged", {"merge_commit": commit})
         self._save()
+        return 1
+
+    # ------------------------------------------------------------------ o CI vermelho
+
+    async def settle_ci(self) -> int:
+        """A entrega de projeto com o CI vermelho (ADR-0112): roda de novo, uma vez, o que pode ter
+        caído sem defeito, e devolve o resto a quem fez, com o fim do erro. Devolve quantas
+        voltaram. O estado sai do GitHub na hora: o do quadro pode ser o do topo de antes."""
+        returned = 0
+        for ticket_id, known in sorted(self.open.items()):
+            if known.ci != "failure" or known.back or known.ci_told == known.head:
+                continue
+            if self._ticket(ticket_id).project is None or ticket_id in self.pending:
+                continue
+            try:
+                returned += await self._settle_ci(ticket_id, known)
+            except CodeHostError as error:  # a próxima volta tenta de novo
+                self._telemetry.warning(
+                    "codehost.ci_unread", pull_request=known.pull_request, error=str(error)
+                )
+            self._save()
+        return returned
+
+    async def _settle_ci(self, ticket_id: str, known: OpenPullRequest) -> int:
+        number, head = known.pull_request, known.head
+        now = await self._host.pull_request(number)
+        if now.state != "open" or now.head != head or now.ci != "failure":
+            return 0  # mudou desde a última volta: o vigia relata
+        failures = await self._host.failed_checks(head)
+        if not failures or known.head != head or known.back:
+            return 0  # uma entrega nova, ou a devolução do gerente, chegou no meio
+        names = [f.name for f in failures]
+        again = known.rerun is not None and known.rerun.head == head
+        if known.rerun is not None and again:
+            known.rerun.rounds += 1
+            if known.rerun.waiting(failures):
+                return 0
+        elif ci.worth_rerun(failures):
+            try:
+                await self._host.rerun_ci(head)
+            except CodeHostError as error:  # sem a permissão no App, a entrega volta direto
+                self._telemetry.warning("codehost.rerun_refused", pr=number, error=str(error))
+            else:
+                known.rerun = ci.Rerun(head, sorted(f.id for f in failures))
+                self._telemetry.info("codehost.ci_again", pull_request=number, failed=names)
+                return 0
+        text = ci.comment(failures, COMMENT_MAX, again=again)
+        if self._has_forbidden(text):
+            text = ci.comment([replace(f, text="") for f in failures], COMMENT_MAX, again=again)
+        known.ci_told = head
+        self._telemetry.warning("codehost.ci_failed", pull_request=number, failed=names)
+        await self._send_back(ticket_id, ci.WHY, text)
         return 1
 
     async def _compare(self, ticket_id: str, known: OpenPullRequest, now: PullRequest) -> int:

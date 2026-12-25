@@ -1380,7 +1380,7 @@
         },
         "why": {
           "$ref": "#/$defs/Token",
-          "description": "Por que volta: `conflito`, `constituicao` ou `plano`."
+          "description": "Por que volta: `conflito`, `constituicao`, `plano`, `desenho` ou `ci` (o CI do PR falhou)."
         },
         "comment": {
           "type": "string",
@@ -6204,7 +6204,7 @@
         },
         "why": {
           "$ref": "#/$defs/Token",
-          "description": "O problema de agora: `revisor`, `conflito`, `constituicao` ou `plano`."
+          "description": "O problema de agora: `revisor`, `conflito`, `constituicao`, `plano`, `desenho` ou `ci` (o CI do PR falhou)."
         },
         "comment": {
           "type": "string",
@@ -6578,7 +6578,7 @@
         },
         "via": {
           "$ref": "#/$defs/Token",
-          "description": "Por onde a entrega de um projeto voltou sozinha ao dev (o M35, ADR-0106): `revisor` (um achado grave), `conflito`, `constituicao` ou `plano`. Sem o campo, o gerente a devolveu."
+          "description": "Por onde a entrega de um projeto voltou sozinha ao dev (o M35, ADR-0106): `revisor` (um achado grave), `conflito`, `constituicao`, `plano`, `desenho` ou `ci` (o CI do PR falhou). Sem o campo, o gerente a devolveu."
         }
       }
     },

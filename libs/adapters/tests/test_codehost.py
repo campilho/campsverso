@@ -13,7 +13,7 @@ import pytest
 from campsverso_adapters.codehost_github import GitHubApp, GitHubCodeHost
 from campsverso_adapters.codehost_memory import MemoryCodeHost
 from campsverso_adapters.git_patch import files_after_patch
-from campsverso_ports import CodeHostError, CommitAuthor, MergeConflictError
+from campsverso_ports import CodeHostError, CommitAuthor, FailedCheck, MergeConflictError
 
 BASE = "a" * 40
 
@@ -79,6 +79,7 @@ class FakeApi:
         self.branch_exists = branch_exists
         self.open_pulls = [{"number": 12}] if open_pulls else []
         self.authorization: list[str] = []
+        self.runs: list[dict[str, Any]] = []
         self.compare = "ahead"  # como o topo do ramo está em relação à base
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
@@ -122,6 +123,19 @@ class FakeApi:
                     ]
                 },
             ),
+            ("GET", f"{repo}/commits/{'9' * 40}/check-runs"): (200, {"check_runs": self.runs}),
+            ("GET", f"{repo}/check-runs/7/annotations"): (
+                200,
+                [
+                    {
+                        "annotation_level": "failure",
+                        "message": "Process completed with exit code 1.",
+                    },
+                    {"annotation_level": "warning", "message": "um aviso"},
+                    {"annotation_level": "failure", "message": "a.ts: 328:40 error"},
+                ],
+            ),
+            ("GET", f"{repo}/check-runs/8/annotations"): (200, []),
             ("POST", f"{repo}/issues/12/comments"): (201, {}),
             ("PATCH", f"{repo}/pulls/12"): (200, {"state": "closed"}),
             ("GET", f"{repo}/compare/{BASE}...{'p' * 40}"): (200, {"status": self.compare}),
@@ -131,6 +145,8 @@ class FakeApi:
                 200,
                 {"object": {"sha": "p" * 40}},
             )
+        if request.method == "POST" and "/actions/runs/" in path:
+            return httpx2.Response(201)  # o GitHub responde sem corpo
         status, answer = routes.get((request.method, path), (404, {"message": "Not Found"}))
         return httpx2.Response(status, json=answer)
 
@@ -241,6 +257,39 @@ async def test_o_pr_o_estado_e_o_ci(tmp_path: Path) -> None:
     assert await host.commit_ci("c" * 40) == "failure"
     with pytest.raises(CodeHostError, match="404"):
         await host.commit_ci("d" * 40)
+
+
+def _job(number: int, name: str, conclusion: str, run: int) -> dict[str, Any]:
+    url = f"https://github.com/campilho/campsverso/actions/runs/{run}/job/{number}"
+    return {
+        "id": number,
+        "name": name,
+        "status": "completed",
+        "conclusion": conclusion,
+        "details_url": url,
+    }
+
+
+async def test_o_erro_do_ci_vem_das_anotacoes_e_so_o_que_falhou_roda_de_novo(
+    tmp_path: Path,
+) -> None:
+    api = FakeApi()
+    host = _host(api, _key(tmp_path))
+    api.runs = [
+        _job(8, "make ui-e2e", "cancelled", 51),
+        _job(7, "make check", "failure", 50),
+        _job(6, "a constituição do PR do dev", "success", 50),
+    ]
+    assert await host.failed_checks("9" * 40) == (
+        FailedCheck(7, "make check", "failure", "a.ts: 328:40 error"),
+        FailedCheck(8, "make ui-e2e", "cancelled"),
+    )
+    await host.rerun_ci("9" * 40)
+    posted = [p.rsplit("/actions/runs/", 1)[1] for _, p, _ in api.calls if "/actions/" in p]
+    assert posted == ["50/rerun-failed-jobs", "51/rerun"]
+    api.runs = []
+    with pytest.raises(CodeHostError, match="nenhuma execução"):
+        await host.rerun_ci("9" * 40)
 
 
 async def test_o_ramo_com_pr_aberto_devolve_o_mesmo(tmp_path: Path) -> None:

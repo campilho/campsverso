@@ -18,6 +18,7 @@ from campsverso_adapters import (
     MemoryTelemetry,
     SequentialUuid7Ids,
 )
+from campsverso_codehost import ci
 from campsverso_codehost.projects import Gates, days_between
 from campsverso_codehost.reviewer import Review, ReviewInput
 from campsverso_codehost.service import (
@@ -25,6 +26,7 @@ from campsverso_codehost.service import (
     CONFLICT_TRIES,
     CREATED,
     DELIVERED,
+    ESCALATED,
     PR_MERGED,
     PR_OPENED,
     PROJECT_ADJUSTED,
@@ -40,7 +42,7 @@ from campsverso_codehost.service import (
     CodeHostService,
 )
 from campsverso_contracts import subject
-from campsverso_ports import MAIN, CodeHostError, mergeable
+from campsverso_ports import MAIN, CiState, CodeHostError, FailedCheck, mergeable
 
 WORLD, PROJECT, TICKET = "office-teste", "projeto-x", "pedido-001"
 BRANCH = "projeto/x"
@@ -126,9 +128,12 @@ class Office:
 
     async def green(self) -> None:
         await self.host.pull_request(1)  # o GitHub vê o commit novo, e o CI começa de novo
-        self.host.set_ci(1, "success")
+        await self.ci("success")
+
+    async def ci(self, state: CiState) -> None:
+        self.host.set_ci(1, state)
         await self.service.watch()
-        await self.fact("campsverso.office.ticket.pr_updated.v1", {**self.pr(), "ci": "success"})
+        await self.fact("campsverso.office.ticket.pr_updated.v1", {**self.pr(), "ci": state})
 
     def pr(self) -> dict[str, Any]:
         return {"ticket_id": TICKET, "number": 1, "pull_request": 1}
@@ -227,6 +232,130 @@ async def test_o_conflito_que_persiste_devolve_a_entrega() -> None:
     sent = office.sent(SEND_BACK)
     assert [(s["ticket_id"], s["why"]) for s in sent] == [(TICKET, "conflito")]
     assert BRANCH in sent[0]["comment"]
+
+
+LINT = FailedCheck(
+    1,
+    "make check: o lint, os tipos e os contratos",
+    "failure",
+    "pessoas.spec.ts\n  328:40  error  void is only valid as a return type\n\n"
+    "[ELIFECYCLE] Command failed with exit code 1.\nmake: *** [Makefile:71: lint] Error 1",
+)
+SLICE = FailedCheck(2, "make check: o pytest 2/4", "failure", "FAILED tests/test_a.py::test_b")
+GATHER = FailedCheck(3, "make check", "failure")
+
+
+async def test_o_lint_vermelho_devolve_a_entrega_uma_vez_com_o_fim_do_erro() -> None:
+    """O PR #20 do ensaio: o CI parou no lint, e ninguém agiu."""
+    office = Office()
+    await office.delivered()
+    office.host.failures = (GATHER, LINT, SLICE)
+    assert await office.service.settle_ci() == 0  # verde: nada a fazer
+    await office.ci("failure")
+    assert await office.service.settle_ci() == 1
+    assert await office.service.settle_ci() == 0  # antes do fato, não devolve de novo
+    (back,) = office.sent(SEND_BACK)
+    assert (back["ticket_id"], back["why"]) == (TICKET, "ci")
+    assert "328:40  error  void is only valid" in back["comment"]
+    assert "Makefile:71" not in back["comment"]
+    assert "“make check”" not in back["comment"]  # o job que só junta as partes
+    assert office.host.reruns == []
+    assert await Office(state=office.state).service.settle_ci() == 0  # nem depois de uma queda
+
+
+async def test_o_pytest_vermelho_roda_de_novo_uma_vez_antes_de_voltar() -> None:
+    office = Office()
+    head = await office.delivered()
+    office.host.failures = (GATHER, SLICE)
+    await office.ci("failure")
+    for _ in range(3):  # a execução nova ainda não apareceu no GitHub
+        assert await office.service.settle_ci() == 0
+    assert office.host.reruns == [head]
+    await office.ci("pending")
+    assert await office.service.settle_ci() == 0
+    office.host.failures = (FailedCheck(9, SLICE.name, "failure", SLICE.text),)
+    await office.ci("failure")
+    assert await office.service.settle_ci() == 1
+    assert office.host.reruns == [head]
+    assert "duas vezes" in office.sent(SEND_BACK)[0]["comment"]
+
+
+async def test_o_pytest_que_passa_na_segunda_nao_volta() -> None:
+    office = Office()
+    await office.delivered()
+    office.host.failures = (SLICE,)
+    await office.ci("failure")
+    await office.service.settle_ci()
+    await office.ci("success")
+    assert await office.service.settle_ci() == 0
+    assert office.sent(SEND_BACK) == []
+
+
+async def test_sem_a_permissao_de_rodar_de_novo_a_entrega_volta_direto() -> None:
+    office = Office()
+    await office.delivered()
+    office.host.failures, office.host.may_rerun = (SLICE,), False
+    await office.ci("failure")
+    assert await office.service.settle_ci() == 1
+    assert "duas vezes" not in office.sent(SEND_BACK)[0]["comment"]
+
+
+@pytest.mark.parametrize("what", ["pedido solto", "devolvido", "com o gerente", "outro commit"])
+async def test_o_ci_vermelho_que_nao_volta(what: str) -> None:
+    office = Office()
+    await office.delivered(project=None if what == "pedido solto" else PROJECT)
+    office.host.failures = (LINT,)
+    await office.ci("failure")
+    if what == "devolvido":
+        await office.fact(RETURNED, {"ticket_id": TICKET, "number": 1, "comment": "Falta."})
+    if what == "com o gerente":
+        await office.fact(ESCALATED, {"ticket_id": TICKET, "number": 1, "why": "revisor"})
+    if what == "outro commit":
+        await office.deliver(2)  # o CI do quadro era o do topo de antes
+    assert await office.service.settle_ci() == 0
+    assert office.sent(SEND_BACK) == []
+
+
+async def test_a_entrega_refeita_que_falha_volta_outra_vez() -> None:
+    office = Office()
+    await office.delivered()
+    office.host.failures = (LINT,)
+    await office.ci("failure")
+    await office.service.settle_ci()
+    await office.fact(RETURNED, {"ticket_id": TICKET, "number": 1, "comment": "x", "via": "ci"})
+    assert await office.service.settle_ci() == 0
+    await office.deliver(2)
+    head = office.service.open[TICKET].head
+    updated = {**office.pr(), "head": head, "ci": "pending"}
+    await office.fact("campsverso.office.ticket.pr_updated.v1", updated)
+    await office.host.pull_request(1)
+    await office.ci("failure")
+    assert await office.service.settle_ci() == 1
+    assert len(office.sent(SEND_BACK)) == 2
+
+
+async def test_o_erro_com_uma_palavra_proibida_nao_sai() -> None:
+    office = Office(forbidden=["segredo"])
+    await office.delivered()
+    office.host.failures = (FailedCheck(1, "make check: x", "failure", "o segredo apareceu"),)
+    await office.ci("failure")
+    await office.service.settle_ci()
+    comment = office.sent(SEND_BACK)[0]["comment"]
+    assert "segredo" not in comment
+    assert "make check: x" in comment
+
+
+def test_o_comentario_do_ci_cabe_no_quadro_e_guarda_o_fim() -> None:
+    long = "\n".join(f"\x1b[31mlinha {n}\x1b[0m " + "x" * 80 for n in range(400))
+    many = [FailedCheck(n, f"make ui-e2e: grupo {n}", "failure", long) for n in range(6)]
+    text = ci.comment(many, 1000, again=False)
+    assert len(text) <= 1000
+    assert "linha 399" in text
+    assert "\x1b" not in text
+    assert "e mais 2" in text
+    assert ci.worth_rerun([FailedCheck(1, "make check: o lint", "timed_out")])
+    assert not ci.worth_rerun([LINT, SLICE])
+    assert ci.worth_rerun([GATHER, SLICE])
 
 
 async def _homologated(office: Office) -> None:

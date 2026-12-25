@@ -32,7 +32,7 @@
     },
     "why": {
       "$ref": "contracts://common/defs.v1#/$defs/token",
-      "description": "O problema de agora: `revisor`, `conflito`, `constituicao` ou `plano`."
+      "description": "O problema de agora: `revisor`, `conflito`, `constituicao`, `plano`, `desenho` ou `ci` (o CI do PR falhou)."
     },
     "comment": {
       "type": "string",

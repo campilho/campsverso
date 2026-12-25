@@ -56,7 +56,7 @@
     },
     "via": {
       "$ref": "contracts://common/defs.v1#/$defs/token",
-      "description": "Por onde a entrega de um projeto voltou sozinha ao dev (o M35, ADR-0106): `revisor` (um achado grave), `conflito`, `constituicao` ou `plano`. Sem o campo, o gerente a devolveu."
+      "description": "Por onde a entrega de um projeto voltou sozinha ao dev (o M35, ADR-0106): `revisor` (um achado grave), `conflito`, `constituicao`, `plano`, `desenho` ou `ci` (o CI do PR falhou). Sem o campo, o gerente a devolveu."
     }
   }
 }

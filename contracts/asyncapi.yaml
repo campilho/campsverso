@@ -4344,7 +4344,8 @@ components:
           description: 'O pedido: a entidade no quadro.'
         why:
           $ref: '#/components/schemas/Token'
-          description: 'Por que volta: `conflito`, `constituicao` ou `plano`.'
+          description: 'Por que volta: `conflito`, `constituicao`, `plano`, `desenho` ou `ci` (o CI do
+            PR falhou).'
         comment:
           type: string
           minLength: 1
@@ -8377,7 +8378,8 @@ components:
           description: Quantas vezes a entrega já voltou sozinha.
         why:
           $ref: '#/components/schemas/Token'
-          description: 'O problema de agora: `revisor`, `conflito`, `constituicao` ou `plano`.'
+          description: 'O problema de agora: `revisor`, `conflito`, `constituicao`, `plano`, `desenho`
+            ou `ci` (o CI do PR falhou).'
         comment:
           type: string
           minLength: 1
@@ -8696,7 +8698,8 @@ components:
         via:
           $ref: '#/components/schemas/Token'
           description: 'Por onde a entrega de um projeto voltou sozinha ao dev (o M35, ADR-0106): `revisor`
-            (um achado grave), `conflito`, `constituicao` ou `plano`. Sem o campo, o gerente a devolveu.'
+            (um achado grave), `conflito`, `constituicao`, `plano`, `desenho` ou `ci` (o CI do PR falhou).
+            Sem o campo, o gerente a devolveu.'
     OfficeTicketSplitV1:
       title: OfficeTicketSplitV1
       description: 'O gerente dividiu um pedido de projeto que já tinha voltado sozinho o máximo de vezes

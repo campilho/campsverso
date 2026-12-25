@@ -123,11 +123,13 @@ jobs:
       - name: make test-py
         env:
           FATIA: ${{ matrix.fatia }}/4
+        # O `|| true`: sem nenhum teste vermelho, o grep sai com 1, o -e encerra o grupo antes do tail,
+        # e a anotação sai vazia (o PR #20 do ensaio, em que só o lint falhou; ADR-0112).
         # A fatia pela linha de comando, e não pelo ambiente: um pytest que um teste roda por dentro
         # não a herda.
         run: |
           make test-py PYTEST_ARGS="-p campsverso_testkit.fatia --fatia $FATIA" 2>&1 | tee pytest.log || {
-            { grep -E "^(FAILED|ERROR) " pytest.log | cut -c1-300; tail -n 60 pytest.log; } | python3 -c 'import sys; t = sys.stdin.read().replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"); print("::error title=make check falhou::" + t)'
+            { grep -E "^(FAILED|ERROR) " pytest.log | cut -c1-300 || true; tail -n 60 pytest.log; } | python3 -c 'import sys; t = sys.stdin.read().replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"); print("::error title=make check falhou::" + t)'
             exit 1
           }
 

@@ -861,7 +861,7 @@ class CmdOfficeDeliverySendBackV1(BaseModel):
     """
     why: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
     """
-    Por que volta: `conflito`, `constituicao` ou `plano`.
+    Por que volta: `conflito`, `constituicao`, `plano`, `desenho` ou `ci` (o CI do PR falhou).
     """
     comment: Annotated[str, Field(max_length=1000, min_length=1)]
     """
@@ -4849,7 +4849,7 @@ class OfficeTicketEscalatedV1(BaseModel):
     """
     why: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
     """
-    O problema de agora: `revisor`, `conflito`, `constituicao` ou `plano`.
+    O problema de agora: `revisor`, `conflito`, `constituicao`, `plano`, `desenho` ou `ci` (o CI do PR falhou).
     """
     comment: Annotated[str, Field(max_length=1000, min_length=1)]
     """
@@ -5162,7 +5162,7 @@ class OfficeTicketReturnedV2(BaseModel):
         None
     )
     """
-    Por onde a entrega de um projeto voltou sozinha ao dev (o M35, ADR-0106): `revisor` (um achado grave), `conflito`, `constituicao` ou `plano`. Sem o campo, o gerente a devolveu.
+    Por onde a entrega de um projeto voltou sozinha ao dev (o M35, ADR-0106): `revisor` (um achado grave), `conflito`, `constituicao`, `plano`, `desenho` ou `ci` (o CI do PR falhou). Sem o campo, o gerente a devolveu.
     """
 
 

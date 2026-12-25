@@ -11,12 +11,14 @@ O ramo principal nunca é tocado: este código recusa escrever nele, e a regra "
 repositório pede um PR aprovado e o CI verde, sem passagem para o App.
 
 **O CI:** os check-runs do topo do ramo. Algum rodando é `pending`; todos acabados, um que não
-passou é `failure`; o resto, `success`.
+passou é `failure`; o resto, `success`. O erro de cada verificação vem das anotações dela, que o
+`check.yml` escreve com o fim da saída (ADR-0112), e a execução é a do endereço do job.
 """
 
 import asyncio
 import base64
 import json
+import re
 import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -29,6 +31,7 @@ from campsverso_ports import (
     CiState,
     CodeHostError,
     CommitAuthor,
+    FailedCheck,
     MergeConflictError,
     PullRequest,
     PullRequestState,
@@ -38,6 +41,8 @@ from campsverso_ports import (
 API = "https://api.github.com"
 VERSION = "2022-11-28"
 RENEW_SECONDS = 300  # renova o token cinco minutos antes de vencer
+RUN = re.compile(r"/actions/runs/(\d+)")  # a execução, no endereço de um job
+EXIT_CODE = "Process completed with exit code"  # a anotação que o GitHub põe em todo job vermelho
 FAILED = frozenset({"failure", "cancelled", "timed_out", "action_required", "startup_failure"})
 
 
@@ -139,8 +144,10 @@ class GitHubCodeHost:
         *,
         missing: bool = False,
         conflict: bool = False,
+        answer: bool = True,
     ) -> Any:
-        """Uma chamada ao repositório; com `missing`, um 404 devolve None. A rede que cai e a
+        """Uma chamada ao repositório; com `missing`, um 404 devolve None, e sem `answer` o corpo
+        da resposta não interessa. A rede que cai e a
         resposta que não é JSON (um 502 do GitHub com o corpo vazio derrubou o publicador do
         sandbox em 21/nov) viram `CodeHostError`, que quem chama já trata."""
         token = await self._app.token()
@@ -169,7 +176,7 @@ class GitHubCodeHost:
             raise (MergeConflictError if refused else CodeHostError)(
                 f"{method} {path}: {response.status_code} {message[:200]}"
             )
-        return _json(response, f"{method} {path}")
+        return _json(response, f"{method} {path}") if answer else None
 
     async def publish_branch(
         self,
@@ -249,14 +256,14 @@ class GitHubCodeHost:
         state: PullRequestState = (
             "merged" if pull.get("merged_at") else "open" if pull["state"] == "open" else "closed"
         )
-        runs = await self._call("GET", f"/commits/{head}/check-runs")
+        runs = await self._check_runs(head)
         return PullRequest(
             number,
             str(pull["html_url"]),
             str(pull["head"]["ref"]),
             head,
             state,
-            _ci(cast(list[Mapping[str, Any]], runs.get("check_runs") or [])),
+            _ci(runs),
             str(cast(Mapping[str, Any], pull.get("base") or {}).get("ref") or self._main),
             str(pull["merge_commit_sha"])
             if state == "merged" and pull.get("merge_commit_sha")
@@ -289,8 +296,44 @@ class GitHubCodeHost:
         return str(merged["sha"])
 
     async def commit_ci(self, sha: str) -> CiState | None:
-        runs = await self._call("GET", f"/commits/{sha}/check-runs")
-        return _ci(cast(list[Mapping[str, Any]], runs.get("check_runs") or []))
+        return _ci(await self._check_runs(sha))
+
+    async def _check_runs(self, sha: str) -> list[Mapping[str, Any]]:
+        found = await self._call("GET", f"/commits/{sha}/check-runs?per_page=100")
+        return cast(list[Mapping[str, Any]], found.get("check_runs") or [])
+
+    async def failed_checks(self, sha: str) -> tuple[FailedCheck, ...]:
+        found: list[FailedCheck] = []
+        for run in await self._check_runs(sha):
+            if run.get("conclusion") not in FAILED:
+                continue
+            notes = cast(
+                list[Mapping[str, Any]],
+                await self._call("GET", f"/check-runs/{run['id']}/annotations?per_page=50"),
+            )
+            texts = [
+                str(note.get("message") or "")
+                for note in notes
+                if note.get("annotation_level") == "failure"
+            ]
+            text = "\n".join(t for t in texts if t and not t.startswith(EXIT_CODE))
+            name, conclusion = str(run.get("name") or ""), str(run["conclusion"])
+            found.append(FailedCheck(int(run["id"]), name, conclusion, text))
+        return tuple(sorted(found, key=lambda check: (check.name, check.id)))
+
+    async def rerun_ci(self, sha: str) -> None:
+        """Cada execução com algo que não passou: só os jobs que falharam ou, se nenhum falhou de
+        verdade (uma execução cancelada), ela inteira."""
+        broken: dict[str, set[str]] = {}
+        for run in await self._check_runs(sha):
+            where = RUN.search(str(run.get("details_url") or ""))
+            if where is not None and run.get("conclusion") in FAILED:
+                broken.setdefault(where.group(1), set()).add(str(run["conclusion"]))
+        if not broken:
+            raise CodeHostError(f"nenhuma execução do CI de {sha[:8]} para rodar de novo")
+        for number, conclusions in sorted(broken.items()):
+            what = "rerun-failed-jobs" if "failure" in conclusions else "rerun"
+            await self._call("POST", f"/actions/runs/{number}/{what}", answer=False)
 
 
 def _json(response: httpx2.Response, what: str) -> Any:

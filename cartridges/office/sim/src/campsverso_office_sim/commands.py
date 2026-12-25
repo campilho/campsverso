@@ -125,12 +125,15 @@ class PullRequestReport:
             "number": _number(found),
             "pull_request": pr,
         }
+        ci = str(data["ci"]) if data.get("ci") else None
         if data.get("head"):
+            if ci is None and data["head"] != found.attributes.get("pr_topo"):
+                ci = "pending"  # o CI que o quadro mostra era o do topo de antes (ADR-0112)
             changes["pr_topo"] = event["head"] = str(data["head"])
             if found.attributes.get("projeto") is not None:  # o veredito e o aceite eram do velho
                 changes.update(GATES_CLEARED)
-        if data.get("ci"):
-            changes["pr_ci"] = event["ci"] = str(data["ci"])
+        if ci is not None:
+            changes["pr_ci"] = event["ci"] = ci
         if not changes:
             return Rejection("nothing_changed", f"o relato do PR #{pr} não traz o topo nem o CI")
         ops.set_attributes(found.entity_id, visible=changes)

@@ -59,6 +59,16 @@ class PullRequest:
     merge_commit: str | None = None  # o commit da mesclagem, num PR mesclado
 
 
+@dataclass(frozen=True, slots=True)
+class FailedCheck:
+    """Uma verificação do CI que não passou, com o fim do erro que ela deixou (ADR-0112)."""
+
+    id: int
+    name: str
+    conclusion: str  # `failure`, `cancelled`, `timed_out`…, como o repositório de fora diz
+    text: str = ""
+
+
 class CodeHostPort(Protocol):
     async def publish_branch(
         self,
@@ -115,4 +125,13 @@ class CodeHostPort(Protocol):
     async def commit_ci(self, sha: str) -> CiState | None:
         """O CI de um commit qualquer, como o de um topo de PR: o supervisor só troca o escritório
         vivo para um commit verde (a parte 5 do M25). None: nenhuma verificação ainda."""
+        ...
+
+    async def failed_checks(self, sha: str) -> tuple[FailedCheck, ...]:
+        """As verificações de um commit que não passaram, com o erro de cada uma (ADR-0112)."""
+        ...
+
+    async def rerun_ci(self, sha: str) -> None:
+        """Roda de novo o que não passou no CI de um commit. Levanta `CodeHostError` quando o
+        repositório de fora não deixa: no GitHub, o App precisa da permissão "Actions: write"."""
         ...

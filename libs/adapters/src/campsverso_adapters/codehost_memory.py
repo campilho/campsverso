@@ -15,6 +15,7 @@ from campsverso_ports import (
     CiState,
     CodeHostError,
     CommitAuthor,
+    FailedCheck,
     MergeConflictError,
     PullRequest,
     mergeable,
@@ -42,6 +43,9 @@ class MemoryCodeHost:
     comments: dict[int, list[str]] = field(default_factory=dict[int, list[str]])
     commit_cis: dict[str, CiState] = field(default_factory=dict[str, CiState])
     conflicts: set[int] = field(default_factory=set[int])  # os PRs que conflitam com a base
+    failures: tuple[FailedCheck, ...] = ()  # o que o CI vermelho diz, de qualquer commit
+    reruns: list[str] = field(default_factory=list[str])  # os commits rodados de novo
+    may_rerun: bool = True  # False: o App sem a permissão "Actions: write"
     main: str = "0" * 40  # a ponta do ramo principal, que ninguém aqui muda
 
     async def publish_branch(
@@ -129,6 +133,14 @@ class MemoryCodeHost:
 
     async def commit_ci(self, sha: str) -> CiState | None:
         return self.commit_cis.get(sha)
+
+    async def failed_checks(self, sha: str) -> tuple[FailedCheck, ...]:
+        return self.failures
+
+    async def rerun_ci(self, sha: str) -> None:
+        if not self.may_rerun:
+            raise CodeHostError("403 Resource not accessible by integration")
+        self.reruns.append(sha)
 
     # ------------------------------------------------------------- o que os testes fazem à mão
 
