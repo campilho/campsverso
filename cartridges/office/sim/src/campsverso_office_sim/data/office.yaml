@@ -81,6 +81,8 @@ project:
   # escreve o que faria, antes do plano. O plano espera os desenhos até tantos minutos de
   # expediente e segue com os que chegaram; zero desliga o desenho.
   design_wait_minutes: 60
+  # O projeto pequeno vai direto ao plano (ADR-0114): os desenhos só com o teto daqui para cima.
+  design_budget_min_usd: 15
   design_chars_max: 3000
   design_size: P
   # A previsão dos limites (o M37, ADR-0108): uma tabela fixa, até haver histórico. Um pedido a cada

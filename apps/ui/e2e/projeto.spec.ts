@@ -83,7 +83,7 @@ test("um projeto nasce do pedido, passa pela reunião e pelos limites, e o plano
   await expect(dialog).toContainText("A especificação");
   expect(Number(await budget.inputValue())).toBeGreaterThan(0);
   await page.screenshot({ path: `${SHOTS}/projeto-4-limites.png` });
-  await budget.fill("12");
+  await budget.fill("15");
   await dialog.getByRole("button", { name: "Planejar" }).click();
   // O passo que não pede nada: os desenhos que chegaram e um "Fechar" (a ADR-0112).
   await expect(dialog.locator(".project-waiting")).toContainText(/Desenhos: \d de 3/, { timeout: 120_000 });

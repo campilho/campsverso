@@ -6,12 +6,14 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from campsverso_kernel.core import KernelCore, WorldConfig
 from campsverso_kernel.facts import Fact
 from campsverso_kernel.loader import build_world
+from campsverso_office_sim.openings import forecast
 
 SAO_PAULO = timezone(timedelta(hours=-3))
 MONDAY = datetime(2026, 11, 16, tzinfo=SAO_PAULO)
@@ -314,14 +316,29 @@ class TestEspecificacao:
         a = _state(core)
         assert a["estado"] == "limites"
         assert [s["id"] for s in json.loads(a["especificacao"])["stories"]] == ["h1", "h2"]
-        # três critérios: dois pedidos de 1,5, o plano de 1 e o desenho do único dev chamado, de
-        # 0,5 (o M38); com a folga, 8
+        # três critérios: dois pedidos de 1,5 e o plano de 1; com a folga, 7. É um projeto pequeno,
+        # e a conta não tem os desenhos (ADR-0114)
         assert json.loads(a["previsao"]) == {
             "tickets": 2,
-            "usd": 4.5,
-            "minutes": 60,
-            "suggested_usd": 8.0,
+            "usd": 4.0,
+            "minutes": 40,
+            "suggested_usd": 7.0,
         }
+
+    @pytest.mark.parametrize(
+        ("criteria", "expected"),
+        [
+            # 5 pedidos: 8,5 sem os desenhos, e a sugestão de 14 fica abaixo dos 15
+            (10, {"tickets": 5, "usd": 8.5, "minutes": 85, "suggested_usd": 14.0}),
+            # 6 pedidos: 10 sem os desenhos já sugeririam 16; os dois desenhos entram na conta
+            (11, {"tickets": 6, "usd": 11.0, "minutes": 120, "suggested_usd": 18.0}),
+        ],
+    )
+    def test_a_previsao_so_conta_os_desenhos_de_um_projeto_grande(
+        self, criteria: int, expected: dict[str, Any]
+    ) -> None:
+        spec = {"stories": [{"criteria": ["Pronto."] * criteria}]}
+        assert forecast(_core(None).world, spec, designers=2) == expected
 
     def test_so_quem_planeja_a_escreve_e_uma_historia_tem_criterio(self) -> None:
         core, _ = _requested(people=["tiago"])
@@ -350,7 +367,7 @@ class TestEspecificacao:
 class TestLimitesEPlano:
     def _open(self) -> tuple[KernelCore, list[Fact]]:
         core = _specified()
-        facts = _act(core, "gerente", "set_limits", target=PROJECT, budget_usd=7, off_hours=False)
+        facts = _act(core, "gerente", "set_limits", target=PROJECT, budget_usd=15, off_hours=False)
         return core, facts
 
     def _plan(self, *stories: list[str]) -> dict[str, Any]:
@@ -386,7 +403,7 @@ class TestLimitesEPlano:
     def test_o_teto_abre_o_projeto_como_no_m35(self) -> None:
         core, facts = self._open()
         [opened] = _only(facts, "project.opened")
-        assert opened["budget_usd"] == 7
+        assert opened["budget_usd"] == 15
         assert opened["requirement"] == REQUEST["request"]
         assert opened["model"] == "funcionalidade"
         assert len(opened["specification"]["stories"]) == 2
@@ -402,7 +419,19 @@ class TestLimitesEPlano:
         assert plan["depends"] == [design["number"]]
         assert "especificacao.yaml" in plan["description"]
         assert "desenhos/" in plan["description"]
-        assert (_state(core)["estado"], _state(core)["teto"]) == ("planejando", 7)
+        assert (_state(core)["estado"], _state(core)["teto"]) == ("planejando", 15)
+
+    def test_o_projeto_pequeno_vai_direto_ao_plano(self) -> None:
+        core = _specified()
+        facts = _act(core, "gerente", "set_limits", target=PROJECT, budget_usd=14.99)
+        [plan] = _only(facts, "ticket.created")
+        assert plan["function"] == "planejar"
+        assert not plan.get("depends")
+        assert "desenhos/" not in plan["description"]
+        assert "especificacao.yaml" in plan["description"]
+        # O plano está livre no quadro: ninguém espera por um desenho que não vem.
+        _act(core, "tiago", "move", near="quadro")
+        assert _refused(_act(core, "tiago", "take_ticket", target="pedido-001")) is None
 
     def test_o_plano_cobre_toda_historia(self) -> None:
         core, _ = self._open()
@@ -458,7 +487,7 @@ class TestDesenho:
             _act(core, dev, "say_meeting", text="O pedido diz tudo.", covered=["objetivo"])
         written = _act(core, "tiago", "write_spec", target=PROJECT, specification=SPEC)
         assert _refused(written) is None
-        _act(core, "gerente", "set_limits", target=PROJECT, budget_usd=7, off_hours=False)
+        _act(core, "gerente", "set_limits", target=PROJECT, budget_usd=15, off_hours=False)
         return core
 
     def test_o_desenho_de_cada_dev_e_so_dele(self) -> None:

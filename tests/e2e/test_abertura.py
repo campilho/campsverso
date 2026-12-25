@@ -53,7 +53,7 @@ async def test_um_projeto_vai_da_reuniao_ao_plano_sem_modelo(tmp_path: Path) -> 
         "tickets": [],
         "project": REQUEST,
         "answers": ANSWERS,
-        "limits": {"budget_usd": 5, "off_hours": False},
+        "limits": {"budget_usd": 15, "off_hours": False},
     }
     pipeline = Pipeline(
         cartridge="office_campsverso",
@@ -90,7 +90,7 @@ async def test_um_projeto_vai_da_reuniao_ao_plano_sem_modelo(tmp_path: Path) -> 
 
     # O teto abre o projeto de verdade, e o ramo nasce com o requisito e a especificação.
     (opened,) = _facts(pipeline, "project.opened.v1")
-    assert (opened["budget_usd"], opened["model"]) == (5, "funcionalidade")
+    assert (opened["budget_usd"], opened["model"]) == (15, "funcionalidade")
     written = parse_plan(host.text(BRANCH, "docs/projetos/diario/especificacao.yaml"))
     assert written == spec == opened["specification"]
 

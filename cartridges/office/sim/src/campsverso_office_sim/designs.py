@@ -60,6 +60,13 @@ def waits(view: WorldView) -> int:
     return int(section(view, PROJECT).get("design_wait_minutes") or 0)
 
 
+def worth_designs(view: WorldView, budget_usd: float) -> bool:
+    """O projeto pede os desenhos (ADR-0114)? Num pequeno, eles custam mais do que ajudam: abaixo
+    do teto de `design_budget_min_usd`, o plano sai direto da especificação."""
+    least = float(section(view, PROJECT).get("design_budget_min_usd") or 0)
+    return waits(view) > 0 and budget_usd >= least
+
+
 def chars_max(view: WorldView) -> int:
     return int(section(view, PROJECT).get("design_chars_max") or 3000)
 
@@ -80,11 +87,11 @@ def designers(view: WorldView, owner: EntityView) -> list[str]:
 
 
 def ask_designs(
-    view: WorldView, ops: WorldOps, board_id: str, owner: EntityView, by: str
+    view: WorldView, ops: WorldOps, board_id: str, owner: EntityView, by: str, budget_usd: float
 ) -> list[int]:
-    """Um pedido de desenho para cada dev da reunião; devolve os números. Sem o desenho ligado, ou
-    sem ninguém a quem pedir, nenhum: o plano sai como no M35."""
-    if waits(view) <= 0:
+    """Um pedido de desenho para cada dev da reunião; devolve os números. Sem o desenho ligado, num
+    projeto pequeno ou sem ninguém a quem pedir, nenhum: o plano sai como no M35."""
+    if not worth_designs(view, budget_usd):
         return []
     project_id, title = owner.entity_id, str(owner.attributes["titulo"])
     folder, most = path_of(project_id), chars_max(view)
