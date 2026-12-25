@@ -470,8 +470,8 @@ def test_o_mundo_escolhe_a_equipe_e_as_funcoes() -> None:
     assert devs == {
         "tiago": ["programar", "testar", "tela"],
         "rafael": ["planejar", "programar"],
-        "livia": ["programar", "tela"],
-        "mei": ["programar"],
+        "livia": ["programar"],
+        "mei": ["programar", "tela"],
     }
     assert set(six.fichas) - set(devs) == {"gerente", "vigia"}
     assert six.parameters["mesas"] == {"rafael": "mesa-3", "mei": "mesa-7"}

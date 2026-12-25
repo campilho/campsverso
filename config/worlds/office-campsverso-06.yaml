@@ -25,8 +25,8 @@ parametros:
   funcoes:
     tiago: [programar, testar, tela]
     rafael: [planejar, programar]
-    livia: [programar, tela]
-    mei: [programar]
+    livia: [programar]
+    mei: [programar, tela]  # a tela era da Lívia, que a faz bem, mais cara e mais devagar (ADR-0114)
   mesas: {rafael: mesa-3, mei: mesa-7}
 
 # A organização dona do acervo do FOS 9000 (o M36, ADR-0107): a pasta dela mora ao lado dos dados,
