@@ -157,6 +157,46 @@ def test_arquivar_o_projeto_nao_conta_cada_pedido_arquivado() -> None:
     assert (project.interventions, project.state) == ([], "arquivado")
 
 
+def test_o_desenho_que_o_kernel_aceita_nao_e_uma_intervencao() -> None:
+    drawing = _office("ticket.created.v1", "09:05", **_ticket(3), project=NAME, function="desenhar")
+    events = [
+        *_start("telefone"),
+        _seat(True, "09:01"),
+        drawing,
+        _office("ticket.delivered.v1", "09:20", **_ticket(3)),
+        _office("ticket.accepted.v1", "09:20", **_ticket(3), by="gerente"),
+    ]
+    assert _only(events).interventions == []
+    # Devolver o desenho à mão continua contando.
+    returned = _office("ticket.returned.v2", "09:30", **_ticket(3), by="gerente", comment="x")
+    assert [i.what for i in _only([*events, returned]).interventions] == ["devolveu o pedido 3"]
+
+
+def test_um_topo_velho_que_volta_nao_e_um_commit() -> None:
+    events = [
+        *_start("telefone"),
+        *_delivered()[:3],
+        _office("ticket.returned.v2", "10:20", **_ticket(2), by="gerente", via="revisor"),
+        _office("ticket.delivered.v1", "10:40", **_ticket(2)),
+        _office("ticket.pr_updated.v1", "10:41", **_ticket(2), head=C),
+        _office("ticket.pr_updated.v1", "10:42", **_ticket(2), head=B),
+        _office("ticket.pr_updated.v1", "10:43", **_ticket(2), head=C),
+    ]
+    assert _only(events).interventions == []
+
+
+def test_o_topo_velho_relatado_antes_do_novo_nao_gasta_a_entrega() -> None:
+    events = [
+        *_start("telefone"),
+        *_delivered()[:3],
+        _office("ticket.returned.v2", "10:20", **_ticket(2), by="gerente", via="revisor"),
+        _office("ticket.delivered.v1", "10:40", **_ticket(2)),
+        _office("ticket.pr_updated.v1", "10:41", **_ticket(2), head=B),
+        _office("ticket.pr_updated.v1", "10:42", **_ticket(2), head=C),
+    ]
+    assert _only(events).interventions == []
+
+
 WRITTEN = """
 - projeto: ficha
   quando: 2026-12-21 10:30

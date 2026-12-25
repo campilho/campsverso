@@ -33,6 +33,7 @@ LEFT = "campsverso.avatar.released.v1"
 LIMITS = "campsverso.ops.budget.limits_changed.v1"
 LLM = "campsverso.llm.call.completed.v1"
 PLAN_FUNCTION = "planejar"
+DESIGN_FUNCTION = "desenhar"  # o kernel aceita o desenho sozinho, em nome do gerente (o M38)
 # O que o gerente faz num pedido e, com o humano no assento dele, é uma intervenção.
 BY_HAND = {
     "ticket.approved.v1": "aceitou",
@@ -84,10 +85,11 @@ class _Delivery:
     project: str
     number: int
     plan: bool
+    design: bool = False
     pulled: bool = False  # teve PR: o aceite é o `ticket.approved`
     approved: bool = False
     fresh: bool = False  # entregou, e o commit da entrega ainda não apareceu no ramo
-    head: str | None = None
+    heads: set[str] = field(default_factory=set[str])  # os topos já vistos no ramo
 
 
 class Projects:
@@ -130,7 +132,9 @@ class Projects:
             self._project(project, fact, envelope, data)
         elif fact == "ticket.created.v1":
             plan = data.get("function") == PLAN_FUNCTION
-            self._tickets[str(data["ticket_id"])] = _Delivery(name, int(data["number"]), plan)
+            design = data.get("function") == DESIGN_FUNCTION
+            number = int(data["number"])
+            self._tickets[str(data["ticket_id"])] = _Delivery(name, number, plan, design)
             project.tickets += not plan
         elif ticket is not None:
             self._ticket(project, ticket, fact, envelope, data)
@@ -186,11 +190,13 @@ class Projects:
         elif fact in ("ticket.pr_opened.v1", "ticket.pr_updated.v1"):
             ticket.pulled = True
             head = data.get("head")
-            if isinstance(head, str) and head != ticket.head:
+            # O vigia às vezes relata de novo um topo velho: só um topo novo é um commit.
+            if isinstance(head, str) and head not in ticket.heads:
+                ticket.heads.add(head)
                 if not ticket.fresh:
                     what = f"um commit no ramo d{about}, sem uma entrega do dev"
                     self._note(project, envelope, what, lowers=True)
-                ticket.head, ticket.fresh, ticket.approved = head, False, False
+                ticket.fresh, ticket.approved = False, False
         elif fact == "ticket.pr_merged.v1":
             if not ticket.approved and not ticket.plan:
                 what = f"mesclou à mão o PR d{about}"
@@ -212,6 +218,8 @@ class Projects:
                 ticket.approved = True
             # O plano é do proprietário (o N2); com PR, o aceite já foi o `ticket.approved`.
             if ticket.plan or (fact == "ticket.accepted.v1" and ticket.pulled):
+                return
+            if ticket.design and BY_HAND[fact] == "aceitou":
                 return
             if ours:
                 self._note(project, envelope, f"{BY_HAND[fact]} {about}", lowers=True)
