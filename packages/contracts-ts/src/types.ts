@@ -4590,7 +4590,7 @@ export interface OfficeProjectHomologatedV1 {
   complete: boolean;
 }
 /**
- * A homologação falhou na ponta do ramo do projeto (o M35, ADR-0106): o ramo não está homologado até a próxima ponta passar. Com `repair_ticket`, nasceu um pedido de conserto; sem ele, o conserto automático já chegou ao máximo, e o projeto espera o proprietário.
+ * A homologação falhou na ponta do ramo do projeto (o M35, ADR-0106): o ramo não está homologado até a próxima ponta passar. Com `repair_ticket`, há um pedido de conserto no quadro, que nasceu agora ou, quando a mesma ponta foi julgada de novo, já estava lá (ADR-0112); sem ele, o conserto automático já chegou ao máximo, e o projeto espera o proprietário.
  *
  * This interface was referenced by `ContractsBundle`'s JSON-Schema
  * via the `definition` "OfficeProjectHomologationFailedV1".

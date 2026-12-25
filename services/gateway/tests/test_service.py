@@ -1087,6 +1087,14 @@ async def test_a_homologacao_do_supervisor_vira_o_comando_ao_kernel(rig: Rig) ->
     assert rig.gateway.health()["project"]["complete"] is False
     rig.gateway.projection.entities["pedido-002"]["attributes"]["estado"] = "arquivado"
     assert rig.gateway.health()["project"]["complete"] is True
+    # O conserto da própria ponta não conta (ADR-0112); o de uma ponta velha conta.
+    repair: dict[str, Any] = {"projeto": project, "estado": "a_fazer", "conserta_topo": head}
+    entities = rig.gateway.projection.entities
+    entities["pedido-003"] = {"kind": "ticket", "attributes": repair}
+    assert rig.gateway.health()["project"]["complete"] is True
+    repair["conserta_topo"] = "b" * 40
+    assert rig.gateway.health()["project"]["complete"] is False
+    del entities["pedido-003"]
     sent: list[Mapping[str, Any]] = []
 
     async def heard(_: str, envelope: Envelope) -> None:

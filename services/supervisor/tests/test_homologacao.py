@@ -3,6 +3,7 @@ a ponta nova, o resultado ao kernel, a falha em volta, a ponta que anda no meio 
 projeto."""
 
 import asyncio
+import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -31,6 +32,10 @@ class Box:
     removed: int = 0
     up: bool = False
     gate: asyncio.Event = field(default_factory=asyncio.Event)
+    stamp: str = ""
+
+    def gabarito(self, branch: str) -> str:
+        return self.stamp
 
     async def judge(self, branch: str, head: str, final: bool, scene: Scene) -> Verdict:
         self.judged.append(head)
@@ -90,7 +95,20 @@ class Rig:
     def __init__(self, home: Path) -> None:
         self.box, self.office, self.now = Box(), Office(_project()), 0.0
         self.journal = Journal(home / "supervisor.jsonl", lambda: datetime.now(UTC))
-        self.loop = Homologator(self.box, self.journal, lambda: self.now)
+        self.loop = Homologator(self.box, self.journal, lambda: self.now, folder=home / "fotos")
+        self.home = home / "fotos"
+
+    def ask(self, at: int = 1) -> Path:
+        """O que o `make homologar` faz."""
+        self.home.mkdir(exist_ok=True)
+        asked = self.home / "pedido"
+        asked.touch()
+        os.utime(asked, (at, at))
+        return asked
+
+    async def turns(self, times: int = 3) -> None:
+        for _ in range(times):
+            await self.turn()
 
     async def turn(self) -> None:
         await self.loop.turn(self.office)
@@ -257,3 +275,71 @@ async def test_o_mundo_do_plano_vai_ao_computador_ao_julgar_e_ao_reabrir(rig: Ri
     await rig.turn()
     await rig.turn()
     assert (rig.box.reopened, rig.box.scenes) == ([A], [wanted, wanted])
+
+
+def _final(**given: Any) -> dict[str, Any]:
+    return _project() | {"complete": True} | given
+
+
+async def test_o_gabarito_que_mudou_julga_de_novo_a_ponta_que_falhou(rig: Rig) -> None:
+    """O defeito 10 do ensaio (a ADR-0112), também depois de o supervisor reiniciar."""
+    rig.box.gate.set()
+    rig.office.about, rig.box.stamp = _final(), "um"
+    rig.box.verdicts[A] = Verdict(step="o gabarito do projeto", report="falta a aba")
+    await rig.turns()
+    rig.now += RETRY_SECONDS + 1
+    await rig.turns()
+    assert rig.box.judged == [A]  # o mesmo gabarito não julga outra vez
+    rig.loop = Homologator(rig.box, rig.journal, lambda: rig.now, folder=rig.home)
+    rig.box.stamp = "dois"
+    del rig.box.verdicts[A]
+    await rig.turns()
+    assert (rig.box.judged, rig.office.results[-1]["passed"]) == ([A, A], True)
+    (passed,) = [e for e in rig.journal.entries() if e["step"] == "homologou"]
+    assert passed["again"] is True
+
+
+async def test_o_pedido_do_make_homologar_julga_uma_vez_e_sai(rig: Rig) -> None:
+    rig.box.gate.set()
+    rig.box.verdicts[A] = Verdict(step="os testes da tela", report="x")
+    await rig.turns()
+    asked = rig.ask()
+    await rig.turns()  # sem esperar os quinze minutos
+    assert (rig.box.judged, len(rig.office.results)) == ([A, A], 2)
+    assert not asked.exists()
+    rig.now += RETRY_SECONDS + 1
+    await rig.turns()
+    assert rig.box.judged == [A, A]
+
+
+async def test_o_pedido_feito_no_meio_do_julgamento_fica_para_depois(rig: Rig) -> None:
+    await rig.turn()
+    asked = rig.ask()
+    rig.box.gate.set()
+    await rig.turn()
+    await rig.turn()
+    assert asked.exists() or rig.box.judged == [A, A]
+    await rig.turns()
+    assert (rig.box.judged, asked.exists()) == ([A, A], False)
+
+
+async def test_o_pedido_que_falha_em_volta_espera_a_vez(rig: Rig) -> None:
+    rig.box.gate.set()
+    rig.box.verdicts[A] = RuntimeError("o Docker parado")
+    asked = rig.ask()
+    await rig.turns(6)
+    assert (rig.box.judged, asked.exists()) == ([A], True)
+    rig.now += RETRY_SECONDS + 1
+    del rig.box.verdicts[A]
+    await rig.turns()
+    assert (rig.box.judged, asked.exists()) == ([A, A], False)
+
+
+async def test_pedir_de_novo_a_ponta_homologada_nao_repete_o_resultado_ao_kernel(rig: Rig) -> None:
+    rig.box.gate.set()
+    rig.box.up = True
+    rig.office.about = _final(homologated=A, state="homologado")
+    rig.ask()
+    await rig.turns()
+    assert (rig.box.judged, rig.office.results) == ([A], [])
+    assert rig.steps() == ["homologando", "homologou"]

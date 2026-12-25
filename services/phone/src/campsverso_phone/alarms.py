@@ -190,18 +190,20 @@ def _cause(reason: Any) -> str:
 
 def _homologation(entry: Mapping[str, Any], *, passed: bool) -> Alarm:
     title, head = str(entry.get("title") or entry.get("project")), _short(entry.get("head"))
+    # A ponta julgada de novo (ADR-0112) avisa outra vez, uma por julgamento.
+    once = f"{head}:{entry.get('at')}" if entry.get("again") else head
     if not passed:
         text = (
             f"O projeto {title} não passou na homologação ({head}): falhou em "
             f"{entry.get('failed_step') or 'um passo'}. O conserto, ou o motivo, está no quadro."
         )
-        return Alarm(f"homologacao:falhou:{head}", text)
+        return Alarm(f"homologacao:falhou:{once}", text)
     photo = entry.get("photo")
     text = (
         f"O projeto {title} passou na homologação ({head}). Para testar, abra "
         f"{entry.get('url')} no Mac do escritório."
     )
-    return Alarm(f"homologacao:passou:{head}", text, photo if isinstance(photo, str) else None)
+    return Alarm(f"homologacao:passou:{once}", text, photo if isinstance(photo, str) else None)
 
 
 def supervisor_alarm(entry: Mapping[str, Any]) -> Alarm | None:

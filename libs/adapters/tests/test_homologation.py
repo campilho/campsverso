@@ -176,6 +176,18 @@ async def test_o_gabarito_so_entra_na_ponta_final_e_depois_dos_outros_testes(
     assert isinstance(await other.homologate("projeto/outro", "a" * 40, final=True), Passed)
 
 
+def test_a_marca_do_gabarito_muda_com_o_conteudo(tmp_path: Path) -> None:
+    settings = HomologationSettings(image="x", repo=tmp_path, photos=tmp_path, gabaritos=tmp_path)
+    box = DockerHomologation(settings)
+    assert box.gabarito_stamp("projeto/ficha") == ""
+    (tmp_path / "ficha").mkdir()
+    (tmp_path / "ficha" / "gabarito.py").write_text("um")
+    first = box.gabarito_stamp("projeto/ficha")
+    assert first == box.gabarito_stamp("projeto/ficha") != ""
+    (tmp_path / "ficha" / "gabarito.py").write_text("dois")
+    assert box.gabarito_stamp("projeto/ficha") != first
+
+
 DEMO = "office-campsverso-demo"
 NOVO = "office-novo-demo"
 NOVO_FILES = (f"config/worlds/{NOVO}.yaml", "apps/ui/e2e/novo.spec.ts")

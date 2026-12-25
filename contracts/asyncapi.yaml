@@ -7322,8 +7322,9 @@ components:
     OfficeProjectHomologationFailedV1:
       title: OfficeProjectHomologationFailedV1
       description: 'A homologação falhou na ponta do ramo do projeto (o M35, ADR-0106): o ramo não está
-        homologado até a próxima ponta passar. Com `repair_ticket`, nasceu um pedido de conserto; sem
-        ele, o conserto automático já chegou ao máximo, e o projeto espera o proprietário.'
+        homologado até a próxima ponta passar. Com `repair_ticket`, há um pedido de conserto no quadro,
+        que nasceu agora ou, quando a mesma ponta foi julgada de novo, já estava lá (ADR-0112); sem ele,
+        o conserto automático já chegou ao máximo, e o projeto espera o proprietário.'
       type: object
       additionalProperties: false
       required:
@@ -13132,7 +13133,8 @@ components:
       name: campsverso.office.project.homologation_failed.v1
       title: OfficeProjectHomologationFailedV1
       summary: 'A homologação falhou na ponta do ramo do projeto (o M35, ADR-0106): o ramo não está homologado
-        até a próxima ponta passar. Com `repair_ticket`, nasceu um pedido de conserto; sem ele, o conserto
+        até a próxima ponta passar. Com `repair_ticket`, há um pedido de conserto no quadro, que nasceu
+        agora ou, quando a mesma ponta foi julgada de novo, já estava lá (ADR-0112); sem ele, o conserto
         automático já chegou ao máximo, e o projeto espera o proprietário.'
       contentType: application/json
       payload:

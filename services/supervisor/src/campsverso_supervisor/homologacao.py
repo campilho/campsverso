@@ -14,18 +14,26 @@ O escritório vivo segue o `origin/main`; a homologação segue a ponta de `proj
 Uma ponta nova no meio cancela o julgamento da velha. O que falha em volta (o Docker parado, a
 imagem de outras travas) não é do ramo: vira um aviso, e a homologação tenta de novo depois. Sem
 projeto aberto, o contêiner sai.
+
+**A ponta que falhou é julgada de novo** (o defeito 10 do ensaio do M39, ADR-0112) em dois casos: o
+gabarito do projeto mudou desde a falha, ou alguém pediu, com o `make homologar`, que deixa um
+arquivo ao lado das fotos. Sem isso, uma ponta que falhou por um gabarito errado esperava um commit
+que ninguém tinha por que fazer.
 """
 
 import asyncio
 import contextlib
+import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Protocol
 
 from campsverso_supervisor.state import Journal
 
 RETRY_SECONDS = 900.0
 ALERT = "falta:homologacao"
+ASKED, FAILED = "pedido", "falhou.json"  # na pasta da homologação
 JUDGED = ("em_andamento", "homologado")  # planejando, o ramo não mudou; pausado, o projeto espera
 
 
@@ -60,6 +68,10 @@ class Box(Protocol):
 
     async def answering(self) -> bool: ...
 
+    def gabarito(self, branch: str) -> str:
+        """A marca do gabarito do projeto como está agora; vazia, sem gabarito."""
+        ...
+
     async def remove(self) -> None: ...
 
 
@@ -84,6 +96,8 @@ class _Work:
     final: bool
     reopening: bool
     scene: Scene
+    gabarito: str = ""  # a marca do gabarito na hora de julgar
+    again: bool = False  # a ponta já tinha sido julgada
 
 
 class Homologator:
@@ -94,6 +108,7 @@ class Homologator:
         monotonic: Callable[[], float],
         *,
         retry_seconds: float = RETRY_SECONDS,
+        folder: Path | None = None,
     ) -> None:
         self._box, self._journal, self._monotonic = box, journal, monotonic
         self._retry = retry_seconds
@@ -103,6 +118,8 @@ class Homologator:
         self._after: dict[str, float] = {}  # ponta → quando pode ser olhada de novo
         self._down: str | None = None  # o motivo já avisado
         self._cleared = False  # sem projeto aberto, o contêiner já saiu
+        self._folder = folder  # onde ficam o pedido do `make homologar` e a marca da última falha
+        self._asked_at: int | None = None  # o pedido que já começou
 
     @property
     def busy(self) -> bool:
@@ -123,7 +140,7 @@ class Homologator:
             elif self._task.done():
                 await self._collect(office)
         if self._unsent is not None:
-            await self._send(office)
+            await self._send(office, project)
         if self._task is not None:
             return
         if project is None:
@@ -136,21 +153,31 @@ class Homologator:
         head, branch = project.get("head"), project.get("branch")
         if not isinstance(head, str) or not isinstance(branch, str):
             return  # nada entrou no ramo ainda
-        if self._after.get(head, 0.0) > self._monotonic():
+        asked = self._asked()
+        # Um pedido novo não espera a volta de uma falha em volta; o mesmo, depois dela, espera.
+        fresh = asked is not None and asked != self._asked_at
+        if not fresh and self._after.get(head, 0.0) > self._monotonic():
             return
         final = project.get("complete") is True
+        stamp = self._box.gabarito(branch) if final else ""
+        failed = project.get("failed") == head
+        changed = failed and self._other(head, stamp)
         # A ponta que passou antes de o último pedido ser arquivado passa de novo, como a final.
-        reopening = project.get("homologated") == head and not (
-            final and project.get("state") == "em_andamento"
+        reopening = (
+            asked is None
+            and project.get("homologated") == head
+            and not (final and project.get("state") == "em_andamento")
         )
         if reopening:
             if await self._box.answering():
                 return
-        elif project.get("state") not in JUDGED or project.get("failed") == head:
+        elif project.get("state") not in JUDGED or (failed and not (asked or changed)):
             return
+        self._asked_at = asked
+        again = failed or asked is not None
         title = str(project.get("title") or project["id"])
         scene = Scene(project.get("world"), project.get("tests"))
-        work = _Work(str(project["id"]), title, branch, head, final, reopening, scene)
+        work = _Work(str(project["id"]), title, branch, head, final, reopening, scene, stamp, again)
         self._after = {head: self._monotonic() + self._retry}
         self._journal.write(
             "reabrindo_homologacao" if reopening else "homologando",
@@ -185,6 +212,38 @@ class Homologator:
             await office.alert(ALERT, None)
         if verdict is not None:
             self._unsent = (work, verdict)
+            self._judged(work, verdict)
+
+    def _asked(self) -> int | None:
+        """O pedido do `make homologar`, pela hora do arquivo; None quando não há."""
+        if self._folder is None:
+            return None
+        try:
+            return (self._folder / ASKED).stat().st_mtime_ns
+        except OSError:
+            return None
+
+    def _other(self, head: str, stamp: str) -> bool:
+        """Se o gabarito mudou desde que esta ponta falhou com ele."""
+        if self._folder is None or not stamp:
+            return False
+        try:
+            failed: Any = json.loads((self._folder / FAILED).read_text(encoding="utf-8"))
+            return failed["head"] == head and failed["gabarito"] != stamp
+        except OSError, ValueError, KeyError, TypeError:
+            return False
+
+    def _judged(self, work: _Work, verdict: Verdict) -> None:
+        """O pedido foi atendido, e a falha guarda com qual gabarito foi. Um pedido feito no meio
+        do julgamento é outro, e fica."""
+        if self._folder is None:
+            return
+        if self._asked() == self._asked_at:
+            (self._folder / ASKED).unlink(missing_ok=True)
+        if verdict.step is not None:
+            self._folder.mkdir(parents=True, exist_ok=True)
+            said = json.dumps({"head": work.head, "gabarito": work.gabarito})
+            (self._folder / FAILED).write_text(said, encoding="utf-8")
 
     async def _unavailable(self, office: Office, why: str) -> None:
         self._journal.write("sem_homologacao", error=why[:300])
@@ -198,7 +257,7 @@ class Homologator:
         self._journal.write("faltou", what="homologacao", text=text)
         await office.alert(ALERT, text)
 
-    async def _send(self, office: Office) -> None:
+    async def _send(self, office: Office, project: Mapping[str, Any] | None) -> None:
         assert self._unsent is not None
         work, verdict = self._unsent
         result: dict[str, Any] = {"project_id": work.project, "head": work.head}
@@ -207,10 +266,18 @@ class Homologator:
         else:
             said = f"Falhou em: {verdict.step}.\n{verdict.report}".strip()
             result |= {"passed": False, "report": said[:600]}
-        if not await office.homologation(result):
+        # O kernel recusa a ponta que já está homologada: sem isto, o resultado iria a cada volta.
+        known = (
+            verdict.step is None
+            and project is not None
+            and (project.get("homologated"), project.get("state")) == (work.head, "homologado")
+        )
+        if not known and not await office.homologation(result):
             return  # o gateway não atendeu: a próxima volta manda de novo
         self._unsent = None
-        about = {"project": work.project, "title": work.title, "head": work.head}
+        about: dict[str, Any] = {"project": work.project, "title": work.title, "head": work.head}
+        if work.again:
+            about["again"] = True
         if verdict.step is None:
             self._journal.write("homologou", **about, url=self._box.url, photo=verdict.photo)
         else:

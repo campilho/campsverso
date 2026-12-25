@@ -20,6 +20,7 @@ de outras travas, não é (`HomologationUnavailableError`): o supervisor tenta d
 import asyncio
 import base64
 import contextlib
+import hashlib
 import inspect
 import json
 import re
@@ -117,6 +118,9 @@ _ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 class HomologationUnavailableError(Exception):
     """O computador da homologação não pôde julgar a ponta: o motivo não é do ramo."""
+
+
+SCREEN_GABARITO, SCRIPT_GABARITO = "gabarito.spec.ts", "gabarito.py"
 
 
 @dataclass(frozen=True, slots=True)
@@ -354,6 +358,21 @@ class DockerHomologation:
         path = self._s.gabaritos / branch.removeprefix("projeto/") / name
         return path if path.is_file() else None
 
+    def gabarito_stamp(self, branch: str) -> str:
+        """A marca dos gabaritos do projeto como estão agora, para saber se mudaram; vazia, sem
+        nenhum."""
+        found = [
+            (name, path.read_bytes())
+            for name in (SCREEN_GABARITO, SCRIPT_GABARITO)
+            if (path := self._gabarito(branch, name)) is not None
+        ]
+        if not found:
+            return ""
+        digest = hashlib.sha256()
+        for name, content in found:
+            digest.update(f"{name}\0{len(content)}\0".encode() + content)
+        return digest.hexdigest()
+
     async def _has(self, head: str, path: str) -> bool:
         return bool((await self._git("ls-tree", "--name-only", head, "--", path)).strip())
 
@@ -412,8 +431,8 @@ class DockerHomologation:
             if not ok:
                 return Failed(step, readable(out))
         for name, target, script in (
-            ("gabarito.spec.ts", f"{PROJECT}/apps/ui/e2e/gabarito.spec.ts", gabarito_screen(shown)),
-            ("gabarito.py", f"{HOME}/gabarito.py", gabarito_script(shown)),
+            (SCREEN_GABARITO, f"{PROJECT}/apps/ui/e2e/gabarito.spec.ts", gabarito_screen(shown)),
+            (SCRIPT_GABARITO, f"{HOME}/gabarito.py", gabarito_script(shown)),
         ):
             gabarito = self._gabarito(branch, name) if final else None
             if gabarito is None:

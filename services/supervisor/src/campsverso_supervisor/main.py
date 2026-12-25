@@ -179,6 +179,9 @@ class DockerBox:
     async def answering(self) -> bool:
         return await self._docker.answering()
 
+    def gabarito(self, branch: str) -> str:
+        return self._docker.gabarito_stamp(branch)
+
     async def remove(self) -> None:
         await self._docker.remove()
 
@@ -198,7 +201,9 @@ def homologator(
         gabaritos=repo / "data/gabaritos",
         docker=tuple(computer.docker),
     )
-    return Homologator(DockerBox(DockerHomologation(settings)), journal, time.monotonic)
+    return Homologator(
+        DockerBox(DockerHomologation(settings)), journal, time.monotonic, folder=settings.photos
+    )
 
 
 def compose(args: argparse.Namespace, ci: CiCheck | None = None) -> Supervisor:

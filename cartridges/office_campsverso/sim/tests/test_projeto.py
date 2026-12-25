@@ -560,7 +560,6 @@ def test_a_homologacao_que_falha_abre_o_conserto_ate_o_maximo() -> None:
         _command(core, "homologation.fail", fail), "office.project.homologation_failed"
     )
     assert (failed["failures"], failed["last_ticket"], failed["repair_ticket"]) == (1, 2, 5)
-    assert _refusal(_command(core, "homologation.fail", fail)) == "already_failed"
     assert (_state(core, PROJECT, "falhou_topo"), _state(core, PROJECT, "homologado_topo")) == (
         tip,
         None,
@@ -590,6 +589,54 @@ def test_a_homologacao_que_falha_abre_o_conserto_ate_o_maximo() -> None:
     assert _state(core, PROJECT) == "em_andamento"
     _command(core, "project.homologate", {"project_id": PROJECT, "head": tip})
     assert (_state(core, PROJECT, "falhas"), _state(core, PROJECT, "falhou_texto")) == (None, None)
+
+
+def _all_in() -> tuple[KernelCore, str]:
+    core = _planned()
+    for number, dev in ((2, "kenji"), (3, "livia"), (4, "kenji")):
+        tip = _enter(core, number, dev)
+    return core, tip
+
+
+def test_a_ponta_que_passa_depois_de_falhar_tira_o_conserto_do_quadro() -> None:
+    """O defeito 10 do ensaio (a ADR-0112): o gabarito estava errado, e nada tinha a consertar."""
+    core, tip = _all_in()
+    fail = {"project_id": PROJECT, "head": tip, "report": "O gabarito: falta a aba."}
+    _command(core, "homologation.fail", fail)
+    assert _state(core, "pedido-005", "conserta_topo") == tip
+    facts = _command(core, "project.homologate", {"project_id": PROJECT, "head": tip})
+    (passed,) = _only(facts, "office.project.homologated")
+    assert passed["complete"] is True
+    (archived,) = _only(facts, "office.ticket.archived")
+    assert (archived["number"], _state(core, "pedido-005")) == (5, "arquivado")
+    assert _state(core, PROJECT) == "homologado"
+    assert _state(core, PROJECT, "falhas") is None
+
+
+def test_o_conserto_de_outra_ponta_fica_no_quadro() -> None:
+    core = _planned()
+    old = _enter(core, 2, "kenji")
+    _command(core, "homologation.fail", {"project_id": PROJECT, "head": old, "report": "x"})
+    tip = _enter(core, 3, "livia")
+    _command(core, "project.homologate", {"project_id": PROJECT, "head": tip})
+    assert _state(core, "pedido-005") == "a_fazer"
+
+
+def test_a_mesma_ponta_que_falha_de_novo_troca_o_motivo_e_nao_conta_outra() -> None:
+    core, tip = _all_in()
+    fail = {"project_id": PROJECT, "head": tip, "report": "O primeiro motivo."}
+    _command(core, "homologation.fail", fail)
+    facts = _command(core, "homologation.fail", fail | {"report": "O motivo certo."})
+    (failed,) = _only(facts, "office.project.homologation_failed")
+    assert (failed["failures"], failed["repair_ticket"]) == (1, 5)
+    assert "O motivo certo." in str(_state(core, "pedido-005", "descricao"))
+    assert "pedido-006" not in core.world.entity_map
+    # Arquivado à mão, o conserto nasce outra vez se a ponta falhar de verdade.
+    _manager(core, "archive_ticket", {"target": "pedido-005", "comment": "Era o gabarito."})
+    (failed,) = _only(
+        _command(core, "homologation.fail", fail), "office.project.homologation_failed"
+    )
+    assert (failed["failures"], failed["repair_ticket"]) == (1, 6)
 
 
 def test_os_ajustes_abrem_mais_uma_rodada_no_mesmo_projeto() -> None:

@@ -16,6 +16,8 @@ mescla é o publicador, e só em `projeto/*`.
   devolução dele no quadro zera a conta.
 - **A homologação** (`project.homologate`): passou na ponta do ramo. Com todos os pedidos aceitos, o
   projeto fica homologado, e o publicador abre o PR final.
+  A ponta que falhou pode ser julgada de novo (o gabarito estava errado, a ADR-0112); se passar, o
+  pedido de conserto dela sai do quadro sozinho.
 - **A homologação que falha** (`homologation.fail`): o ramo fica marcado, e nasce um pedido de
   conserto, com o que falhou, na mesma conta das voltas (`project.auto_returns_max`): a entrega que
   entrou por último já está no ramo, e não há como devolvê-la. Passou da conta, o projeto espera o
@@ -175,11 +177,10 @@ class Homologate:
             return Rejection("stale_head", "a ponta do ramo do projeto já é outra")
         if state == HOMOLOGATED and found.attributes.get("homologado_topo") == head:
             return Rejection("already_homologated", "esta ponta já foi homologada")
-        complete = state != PLANNING and all(
-            t.attributes.get("estado") in (ACCEPTED, ARCHIVED)
-            for t in tickets(ctx.view)
-            if t.attributes.get("projeto") == found.entity_id
-        )
+        mine = [t for t in tickets(ctx.view) if t.attributes.get("projeto") == found.entity_id]
+        pending = [t for t in mine if t.attributes.get("estado") not in (ACCEPTED, ARCHIVED)]
+        repairs = [t for t in pending if t.attributes.get("conserta_topo") == head]
+        complete = state != PLANNING and len(pending) == len(repairs)
         visible: dict[str, Any] = {
             "homologado_topo": head,
             "falhas": None,
@@ -192,7 +193,18 @@ class Homologate:
             "campsverso.office.project.homologated.v1",
             {"project_id": found.entity_id, "head": head, "complete": complete},
         )
+        for repair in repairs:
+            why = "A mesma ponta passou na homologação: não há o que consertar."
+            archive(ctx.view, repair, why, manager(ctx.view), ops)
         return None
+
+
+def _what_broke(found: EntityView, last: EntityView | None, report: str) -> str:
+    after = "" if last is None else f" depois do pedido {count(last, 'numero')}"
+    return (
+        f"O ramo {found.attributes['ramo']} não passou na homologação{after}: a pilha sobe com "
+        f"o mundo de demonstração, e os testes da tela rodam contra ela.\n\n{report}"
+    )
 
 
 def _repair(
@@ -211,10 +223,7 @@ def _repair(
     function = None if last is None else last.attributes.get("funcao")
     fields = {
         "title": f"Conserto: a homologação falhou{after}",
-        "description": (
-            f"O ramo {found.attributes['ramo']} não passou na homologação{after}: a pilha sobe com "
-            f"o mundo de demonstração, e os testes da tela rodam contra ela.\n\n{report}"
-        ),
+        "description": _what_broke(found, last, report),
         "acceptance": (
             "A causa está consertada, com um teste que a pega, e os testes da tela do escritório "
             "passam."
@@ -229,12 +238,15 @@ def _repair(
         fields,
         project=found.entity_id,
         function="programar" if function in (None, PLAN_FUNCTION) else str(function),
+        repairs=str(found.attributes["topo"]),
     )
 
 
 @dataclass(frozen=True)
 class FailHomologation:
-    """`cmd.office.homologation.fail.v1`: a ponta do ramo falhou na homologação."""
+    """`cmd.office.homologation.fail.v1`: a ponta do ramo falhou na homologação. A mesma ponta,
+    julgada de novo (ADR-0112), troca o motivo e não conta outra falha: o conserto que está no
+    quadro fica com o texto novo, e só nasce outro se ele já saiu de lá."""
 
     type: str = HOMOLOGATION_FAIL
 
@@ -247,9 +259,8 @@ class FailHomologation:
             return Rejection("wrong_state", f"o projeto está {state}")
         if found.attributes.get("topo") != head:
             return Rejection("stale_head", "a ponta do ramo do projeto já é outra")
-        if found.attributes.get("falhou_topo") == head:
-            return Rejection("already_failed", "esta ponta já falhou")
-        report, failures = str(ctx.data["report"]), count(found, "falhas") + 1
+        again = found.attributes.get("falhou_topo") == head
+        report, failures = str(ctx.data["report"]), count(found, "falhas") + (0 if again else 1)
         mine = [t for t in tickets(ctx.view) if t.attributes.get("projeto") == found.entity_id]
         number = count(found, "ultimo_pedido")
         last = next((t for t in mine if count(t, "numero") == number), None)
@@ -269,11 +280,22 @@ class FailHomologation:
         if last is not None:
             event["last_ticket"] = number
         most, extra = returns_allowed(ctx.view)
-        if failures <= most + extra:
+        waiting = [
+            t
+            for t in mine
+            if t.attributes.get("conserta_topo") == head
+            and t.attributes.get("estado") not in (ACCEPTED, ARCHIVED)
+        ]
+        if waiting:
+            for repair in waiting:
+                text = {"descricao": _what_broke(found, last, report)}
+                ops.set_attributes(repair.entity_id, visible=text)
+            event["repair_ticket"] = count(waiting[-1], "numero")
+        elif failures <= most + extra:
             # Passada a conta, o conserto vai no perfil de planejar (o M38, ADR-0110).
-            repair = _repair(ctx.view, found, last, report, ops, planned=failures > most)
-            event["repair_ticket"] = repair
-            visible["pedidos"] = f"{found.attributes.get('pedidos') or ''} {repair}".strip()
+            born = _repair(ctx.view, found, last, report, ops, planned=failures > most)
+            event["repair_ticket"] = born
+            visible["pedidos"] = f"{found.attributes.get('pedidos') or ''} {born}".strip()
         ops.set_attributes(found.entity_id, visible=visible)
         ops.emit("campsverso.office.project.homologation_failed.v1", event)
         return None

@@ -516,6 +516,7 @@ def spawn_ticket(
     clearance: Sequence[str] = (),
     phase: str | None = None,
     stories: Sequence[str] = (),
+    repairs: str | None = None,
 ) -> int:
     """Uma ficha no quadro e o fato dela; devolve o número. Escrita pelo gerente (`WriteTicket`)
     ou nascida do plano aprovado de um projeto (o M35, `projects.py`), com o projeto, a função de
@@ -552,6 +553,7 @@ def spawn_ticket(
         "historias": " ".join(stories) or None,
         "produto": fields.get("product"),
         "parametros": fields.get("parameters"),
+        "conserta_topo": repairs,  # a ponta que falhou na homologação (a ADR-0112)
     }
     attributes.update({k: v for k, v in chosen.items() if v is not None})
     ops.spawn(

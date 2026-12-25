@@ -586,19 +586,20 @@ class GatewayService:
 
     def _complete(self, project_id: str) -> bool:
         """Todos os pedidos do projeto aceitos ou arquivados: a homologação da ponta vale como a
-        final, com o gabarito. Quem decide é o kernel, pela mesma conta."""
+        final, com o gabarito. O conserto da própria ponta não conta: se ela passar de novo, ele
+        sai do quadro (a ADR-0112). Quem decide é o kernel, pela mesma conta."""
         entities = self.projection.entities
-        if (
-            cast(Mapping[str, Any], entities[project_id]["attributes"]).get("estado")
-            == "planejando"
-        ):
+        owner = cast(Mapping[str, Any], entities[project_id]["attributes"])
+        if owner.get("estado") == "planejando":
             return False
+        head = owner.get("topo")
         states = [
             about.get("estado")
             for entity in entities.values()
             if entity.get("kind") == "ticket"
             and (about := cast(Mapping[str, Any], entity.get("attributes") or {})).get("projeto")
             == project_id
+            and (head is None or about.get("conserta_topo") != head)
         ]
         return bool(states) and all(state in ("aceito", "arquivado") for state in states)
 

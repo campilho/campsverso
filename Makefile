@@ -42,7 +42,7 @@ NATS_ROLES := KERNEL ARCHIVER PERCEPTION CONTROLLER GATEWAY OPERATOR BUDGET MIND
 .PHONY: help setup contracts check check-rapido lint fmt types test test-py test-ts arch contracts-check compat escritorio aplicar mundo-novo \
         up stop run ui ui-build sandbox jogar escritorio-aqui soak replay metrics travas ui-e2e mapa-visual mapa-variantes arte-escritorio sessoes tools secrets fita corrida \
         arena arena-report arena-humano assistir juiz fos-prova conformidade perfis-prova maos maos-relatorio revisar revisor-calibrar \
-        tools-maos ensaio-maos ensaio-homologacao computador-imagem dependencias conferir pessoa certificado
+        tools-maos ensaio-maos homologar ensaio-homologacao computador-imagem dependencias conferir pessoa certificado
 
 help: ## lista os alvos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-16s %s\n", $$1, $$2}'
@@ -162,6 +162,12 @@ maos-relatorio: ## a tabela da comparação das mãos em docs/arena/m26-as-maos.
 
 ensaio-maos: ## o ensaio das mãos (ADR-0095, decisão 6): o Claude Code e o Codex de verdade, no cercado, diante de um modelo falso local; confere que sobem, rodam comandos e chamam os robôs, e que a alfândega da porta deixa passar o pedido de cada um; sem custo e sem a API; a cada troca de versão de um harness e antes de cada prova paga; SO=codex escolhe; PASTA= escolhe a pasta (padrão: data/maos/ensaio-<data-hora>); COMPUTADOR=1 roda no computador do dev, no Docker (ADR-0096); SO=antigravity, só com COMPUTADOR=1, ensaia o agy diante de um Gemini falso
 	uv run --locked python -m campsverso_testkit.ensaio $(if $(SO),--so $(SO),) $(if $(PASTA),--out $(PASTA),) $(if $(COMPUTADOR),--computador,) $(if $(IMAGEM),--imagem $(IMAGEM),)
+
+homologar: ## julga de novo a ponta do ramo do projeto aberto no escritório vivo, mesmo que ela já tenha falhado (ADR-0112): deixa um pedido que o supervisor pega na próxima volta; se passar, o pedido de conserto dela sai do quadro sozinho; um gabarito que mudou é julgado de novo sem isto; CASA= escolhe a pasta do escritório vivo (padrão: ../campsverso-vivo)
+	@test -d "$(or $(CASA),../campsverso-vivo)" || { echo "não há escritório vivo em $(or $(CASA),../campsverso-vivo)"; exit 1; }
+	@mkdir -p "$(or $(CASA),../campsverso-vivo)/homologacao"
+	@touch "$(or $(CASA),../campsverso-vivo)/homologacao/pedido"
+	@echo "Pedido feito: o supervisor homologa a ponta na próxima volta. O resultado vai ao diário dele, à tela e ao telefone."
 
 ensaio-homologacao: ## a homologação do M35 (ADR-0106) na ponta de um ramo deste repositório, no contêiner de verdade, sem modelo e sem o GitHub: a preparação, os testes da tela, o mundo de demonstração e a foto, em data/homologacao; a tela fica em http://127.0.0.1:8768 até o Ctrl+C; RAMO=projeto/ficha escolhe (padrão: o commit de agora); FINAL=1 roda também o gabarito do projeto (data/gabaritos/<projeto>); DEMO= e TESTES= são o mundo e os testes do plano do projeto (ADR-0109); SAIR=1 não espera; usa a imagem do make computador-imagem, ou a de IMAGEM=
 	uv run --locked python -m campsverso_testkit.homologacao $(if $(RAMO),--ramo $(RAMO),) $(if $(IMAGEM),--imagem $(IMAGEM),) $(if $(FINAL),--final,) $(if $(SAIR),--sair,) $(if $(DEMO),--mundo $(DEMO),) $(if $(TESTES),--testes $(TESTES),)
