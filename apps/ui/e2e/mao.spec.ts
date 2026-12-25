@@ -30,13 +30,14 @@ test("a mão levantada: a mãozinha sobre o dev, a fila na conversa e a resposta
   await expect(card).toBeVisible({ timeout: 180_000 });
   await expect(card.locator(".retro-raised-question")).toHaveText("um arquivo por dia ou um só?");
   await expect(card.locator(".retro-raised-fallback")).toHaveText("Se ninguém responder: Sigo por: um por dia.");
-  const log = page.locator(".retro-talk").getByRole("log");
+  // Pela classe: com a mão aberta, as falas ficam escondidas, e o papel não acha o que está escondido.
+  const log = page.locator(".retro-talk-log");
   // A pergunta é uma fala do Kenji, com a marca da mão e o pedido (o passo 7b).
   const asked = log.locator(".retro-say.hand");
   await expect(asked.locator(".retro-bubble")).toHaveText("um arquivo por dia ou um só?");
   await expect(asked.locator(".retro-say-meta")).toContainText("Kenji · ✋ pedido 1");
   // Com a mão aberta, a conversa aumenta sozinha. Numa janela baixa (o print de 6/dez), o cartão
-  // fica dentro do painel e rola por dentro, e as falas e o campo de falar continuam à vista.
+  // fica dentro do painel, no lugar das falas (a ADR-0112), e o campo de falar continua à vista.
   const talk = page.locator(".retro-talk");
   await expect(talk).toHaveClass(/\bbig\b/);
   await page.setViewportSize({ width: 1280, height: 640 }); // a sala e a coluna lado a lado (a partir de 1180 px)
@@ -48,10 +49,10 @@ test("a mão levantada: a mãozinha sobre o dev, a fila na conversa e a resposta
   await expect.poll(() => inside(".retro-talk-raised")).toBe(true);
   await expect.poll(() => inside(".retro-talk-write")).toBe(true);
   // O cartão inteiro à vista, sem rolar: a pergunta e os botões da resposta. Para isso o quadro
-  // mostra só o cabeçalho, e as falas cedem primeiro (o cartão ficava com 46 px no primeiro conserto).
+  // mostra só o cabeçalho, e as falas saem (o cartão ficava com 46 px no primeiro conserto).
   await expect(page.locator(".retro-cork")).toBeHidden();
   await expect.poll(() => inside(".retro-raised-options", ".retro-raised")).toBe(true);
-  expect((await log.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(60);
+  await expect(log).toBeHidden();
   await page.screenshot({ path: `${SHOTS}/escritorio-mao-janela-baixa.png` });
   await page.setViewportSize({ width: 1300, height: 900 });
   await expect(page.locator(".retro-cork")).toBeVisible(); // na janela alta, a fileira de fichas fica
