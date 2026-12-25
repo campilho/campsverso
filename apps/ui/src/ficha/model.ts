@@ -1,7 +1,6 @@
 /** A apresentação da ficha e das memórias, sem DOM (o M34, ADR-0105). */
 import type { DataFichaV1, LiveMemoriesV1 } from "@campsverso/contracts";
 
-import { choiceName, localName } from "../locale.ts";
 import { allowedTab, type ViewerRole } from "./access.ts";
 
 export interface FichaRow {
@@ -13,23 +12,6 @@ export interface FichaRow {
 }
 
 type Value = string | number | boolean | readonly string[];
-
-const EFFORTS: Readonly<Record<string, string>> = { low: "baixo", medium: "médio", high: "alto", xhigh: "muito alto", max: "máximo" };
-
-/** As ações que as permissões somam às do papel; sem o nome aqui, o da língua. */
-const ACTIONS: Readonly<Record<string, string>> = {
-  papel: "as ações do papel",
-  todos: "as ações de qualquer papel",
-  answer_hand: "responder a mão levantada",
-  phone_hand: "ligar para o celular",
-  pause_ticket: "pausar um pedido",
-  summon: "convocar um dev",
-  accept_ticket: "aceitar um pedido",
-  return_ticket: "devolver um pedido",
-  split_ticket: "dividir um pedido",
-  release_ticket: "soltar um pedido",
-  ask_owner: "perguntar ao proprietário",
-};
 
 function valueText(value: Value): string {
   if (typeof value === "string") {
@@ -44,42 +26,36 @@ function valueText(value: Value): string {
   return value.length === 0 ? "nenhuma" : value.join(", ");
 }
 
-function effortText(effort: string | undefined): string | undefined {
-  return effort === undefined ? undefined : (EFFORTS[effort] ?? effort);
-}
-
-function actionsText(actions: readonly string[] | undefined): string[] | undefined {
-  return actions?.map((action) => ACTIONS[action] ?? localName(action));
-}
-
 function dollars(value: number | undefined): string | undefined {
   return value === undefined ? undefined : `US$ ${value.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
 }
 
 /** As linhas da ficha, na ordem da janela. O campo ausente não vira linha; o zero, o "não" e a
- * lista vazia viram. O cartão e a alçada seguem a guarda do gateway: só para quem vê as instruções. */
+ * lista vazia viram. Os identificadores do contrato (papel, sistema, modelos, esforços e
+ * permissões) saem literais, sem apelidos da prancheta. O cartão e a alçada seguem a guarda do
+ * gateway: só para quem vê as instruções. */
 export function fichaRows(ficha: DataFichaV1, role: ViewerRole | undefined): FichaRow[] {
   const { hands, on_call: onCall, permissions, limits } = ficha;
   const inner = allowedTab(role, "instrucoes") !== undefined;
   const authority = inner ? ficha.authority : undefined;
   const fields: readonly (readonly [id: string, label: string, value: Value | undefined])[] = [
     ["name", "Nome", ficha.name],
-    ["role", "Papel", localName(ficha.role)],
+    ["role", "Papel", ficha.role],
     ["functions", "Funções", ficha.functions],
     ["mind.model", "Modelo da mente", ficha.mind?.model],
-    ["hands.system", "Sistema das mãos", hands === undefined ? undefined : choiceName("hands", hands.system)],
+    ["hands.system", "Sistema das mãos", hands?.system],
     ["hands.model", "Modelo para executar", hands?.model],
-    ["hands.effort", "Esforço para executar", effortText(hands?.effort)],
+    ["hands.effort", "Esforço para executar", hands?.effort],
     ["hands.plan.model", "Modelo para planejar", hands?.plan?.model],
-    ["hands.plan.effort", "Esforço para planejar", effortText(hands?.plan?.effort)],
+    ["hands.plan.effort", "Esforço para planejar", hands?.plan?.effort],
     ["on_call.enabled", "Plantão: atende à convocação", onCall?.enabled],
     ["on_call.on_manager_enter", "Plantão: vem quando o gerente entra", onCall?.on_manager_enter],
     ["on_call.window", "Plantão: horário", onCall?.window?.join(" às ")],
     ["on_call.arrive_minutes", "Plantão: minutos até chegar", onCall?.arrive_minutes],
     ["on_call.max_hours", "Plantão: máximo de horas", onCall?.max_hours],
-    ["permissions.human", "Permissões de quem entra pela tela", actionsText(permissions?.human)],
-    ["permissions.llm", "Permissões da mente", actionsText(permissions?.llm)],
-    ["permissions.script", "Permissões do script", actionsText(permissions?.script)],
+    ["permissions.human", "Permissões de quem entra pela tela", permissions?.human],
+    ["permissions.llm", "Permissões da mente", permissions?.llm],
+    ["permissions.script", "Permissões do script", permissions?.script],
     ["limits.session.turns", "Limite de voltas por sessão", limits?.session?.turns],
     ["limits.session.usd", "Limite de custo por sessão", dollars(limits?.session?.usd)],
     ["limits.session.minutes", "Limite de minutos por sessão", limits?.session?.minutes],

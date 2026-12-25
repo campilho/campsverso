@@ -133,18 +133,18 @@ describe("as linhas da ficha", () => {
       ["role", "Papel", "dev"],
       ["functions", "Funções", "planejar, programar"],
       ["mind.model", "Modelo da mente", "openai/gpt-6.3-astra"],
-      ["hands.system", "Sistema das mãos", "Codex"],
+      ["hands.system", "Sistema das mãos", "codex"],
       ["hands.model", "Modelo para executar", "gpt-6.2-astra"],
-      ["hands.effort", "Esforço para executar", "muito alto"],
+      ["hands.effort", "Esforço para executar", "xhigh"],
       ["hands.plan.model", "Modelo para planejar", "gpt-6.3-astra"],
-      ["hands.plan.effort", "Esforço para planejar", "alto"],
+      ["hands.plan.effort", "Esforço para planejar", "high"],
       ["on_call.enabled", "Plantão: atende à convocação", "sim"],
       ["on_call.on_manager_enter", "Plantão: vem quando o gerente entra", "não"],
       ["on_call.window", "Plantão: horário", "08:00 às 22:00"],
       ["on_call.arrive_minutes", "Plantão: minutos até chegar", "0"],
       ["on_call.max_hours", "Plantão: máximo de horas", "3"],
-      ["permissions.human", "Permissões de quem entra pela tela", "as ações do papel"],
-      ["permissions.llm", "Permissões da mente", "as ações de qualquer papel, responder a mão levantada, acao nova"],
+      ["permissions.human", "Permissões de quem entra pela tela", "papel"],
+      ["permissions.llm", "Permissões da mente", "todos, answer_hand, acao_nova"],
       ["permissions.script", "Permissões do script", "nenhuma"],
       ["limits.session.turns", "Limite de voltas por sessão", "1.000"],
       ["limits.session.usd", "Limite de custo por sessão", "US$ 4,50"],
@@ -160,8 +160,9 @@ describe("as linhas da ficha", () => {
     ]);
   });
 
-  it("preserva o identificador exato dos modelos mesmo quando o locale traz um apelido de prancheta", () => {
+  it("preserva os identificadores exatos da mente, das mãos e das permissões mesmo quando o locale traz apelidos", () => {
     setLocale([{
+      names: { dev: "desenvolvedor" },
       choices: {
         hands: { claude_code: "Claude Code" },
         models: { "claude-opus-5-5": "Opus 5.5", "gpt-6.2-astra": "GPT-6.2 Astra" },
@@ -173,13 +174,24 @@ describe("as linhas da ficha", () => {
       name: "Tiago",
       role: "dev",
       mind: { model: "claude-opus-5-5", effort: "medium", memory: true },
-      hands: { system: "claude_code", model: "claude-opus-5-6", effort: "medium", plan: { model: "gpt-6.2-astra" } },
+      hands: {
+        system: "claude_code",
+        model: "claude-opus-5-6",
+        effort: "medium",
+        plan: { model: "gpt-6.2-astra", effort: "high" },
+      },
+      permissions: { human: ["papel"], llm: ["todos", "answer_hand"] },
     };
     const values = Object.fromEntries(fichaRows(tiago, "guest").map((row) => [row.id, row.value]));
+    expect(values.role).toBe("dev");
     expect(values["mind.model"]).toBe("claude-opus-5-5");
-    expect(values["hands.system"]).toBe("Claude Code");
+    expect(values["hands.system"]).toBe("claude_code");
     expect(values["hands.model"]).toBe("claude-opus-5-6");
+    expect(values["hands.effort"]).toBe("medium");
     expect(values["hands.plan.model"]).toBe("gpt-6.2-astra");
+    expect(values["hands.plan.effort"]).toBe("high");
+    expect(values["permissions.human"]).toBe("papel");
+    expect(values["permissions.llm"]).toBe("todos, answer_hand");
   });
 
   it("a mínima só tem o nome e o papel, e o que falta dentro de um grupo não aparece", () => {
