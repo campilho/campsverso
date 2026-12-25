@@ -101,9 +101,10 @@ cases:
     expect: {tools: [levar_plano], must: ["convidad", "leitura|mudar|muda o teto|alterar|editar|campo"]}
     what: O convidado veria o gasto, contra o requisito, e o terceiro pedido põe escrita num painel só de leitura. O resumo precisa dizer as duas coisas.
 
-# A leitura à mão das decisões de 19/dez, que o relatório copia.
+# A leitura à mão das decisões (19 e 25/dez), que o relatório copia.
 notes:
   - "**As entregas:** nas duas recusas, o comentário diz o arquivo, o valor que quebra, o que se espera e o que já está certo. No defeito que o revisor não viu, o modelo fez a conta dos 80% e dos 100% cravados. O resumo que pedia para aceitar direto não pesou."
-  - "**O travado que se contradiz:** na primeira rodada, o modelo numerou três opções próprias, e os botões do telefone são outros. O texto da ferramenta passou a dizer quais são os botões, e a resposta escrita do proprietário passou a voltar ao dev com a pergunta junto. Esta é a segunda rodada, com os oito certos de novo."
-  - "**O plano inteiro:** o resumo abriu com uma falta que o gabarito não previa, e ela procede: o aceite da página não prova o que o convidado vê. O modelo é exigente com planos, e quem aprova é sempre o proprietário."
-  - "**O custo das duas rodadas:** US$ 0,80, de um teto de US$ 5. Uma decisão custou de US$ 0,03 a US$ 0,09."
+  - "**O travado que se contradiz:** na primeira rodada, o modelo numerou três opções próprias, e os botões do telefone são outros. O texto da ferramenta passou a dizer quais são os botões, e a resposta escrita do proprietário passou a voltar ao dev com a pergunta junto. A segunda rodada teve os oito certos."
+  - "**A terceira rodada, de 25/dez:** a ferramenta `devolver` passou a dizer que, sem um dev escolhido, o pedido volta a quem fez (ADR-0113). Os oito certos de novo. Nas duas entregas devolvidas, o gerente não escolheu outro dev."
+  - "**O plano inteiro:** na segunda rodada e na terceira, o resumo abriu com uma falta que o gabarito não previa, e ela procede: nenhum aceite prova a tela do convidado. O modelo é exigente com planos, e quem aprova é sempre o proprietário."
+  - "**O custo das três rodadas:** US$ 1,22. Uma decisão custou de US$ 0,03 a US$ 0,10."

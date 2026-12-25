@@ -20,7 +20,7 @@ tools:
       type: object
       properties:
         comentario: { type: string, maxLength: 900, description: "O que falta ou está errado, com o arquivo e o comportamento esperado: é só isto que o dev lê." }
-        dev: { type: string, description: "O id do dev que deve pegar, da lista da equipe. Sem o campo, qualquer um da função." }
+        dev: { type: string, description: "O id do dev que deve pegar, da lista da equipe. Sem o campo, volta a quem fez, que conhece o trabalho; se essa pessoa não puder pegar, a qualquer um da função." }
       required: [comentario]
   - name: dividir
     description: >-

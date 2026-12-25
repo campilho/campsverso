@@ -23,4 +23,4 @@ O [ensaio](../arena/m39-o-ensaio.md) deixou dois defeitos sem regra. A devoluç�
 
 - Soltar o gerente não perde mais o trabalho em andamento, e as perguntas dos devs vão ao telefone enquanto eles terminam.
 - Um pedido devolvido espera quem o fez, mesmo com outro dev livre: fica mais lento às vezes, e o trabalho não recomeça do zero.
-- A descrição da ferramenta `devolver`, na mente do gerente, ainda diz que sem o dev o pedido é de qualquer um da função. Corrigi-la muda a fita da prova da decisão, e gravar de novo chama a API (uns US$ 0,40).
+- A ferramenta `devolver`, na mente do gerente, diz a regra nova. A [prova da decisão](../arena/m35-a-decisao-do-gerente.md) foi gravada de novo em 25/dez: oito de oito, por US$ 0,42.

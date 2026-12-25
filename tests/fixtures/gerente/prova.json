@@ -5,56 +5,56 @@
       "model": "claude-fable-5-2",
       "tool": "aceitar",
       "said": {
-        "motivo": "prazo.py: weekday()<5 com range inclusivo (pontas), `not in feriados`, ValueError se fim<inicio. test_prazo.py tem um teste por caso: semana=5 e dia único=1; fim de semana 0 e sex–seg 2; feriado na quarta=4; erro. Datas conferidas (14/12/2026 é segunda). Nada fora do pedido."
+        "motivo": "prazo.py: weekday() < 5 com range até fim inclusive (pontas), feriado excluído, ValueError se fim < inicio. test_prazo.py tem um teste por caso: semana e mesmo dia, fim de semana, feriado na quarta e no sábado, erro. Datas conferidas (14/12/2026 é segunda). Nada fora do pedido."
       },
       "action": "accept_ticket",
       "right": true,
       "missing": [],
       "stop_reason": "tool_use",
-      "cost_usd": 0.0686,
-      "latency_ms": 6933
+      "cost_usd": 0.0699,
+      "latency_ms": 8839
     },
     {
       "case": "defeito-que-o-revisor-nao-viu",
       "model": "claude-fable-5-2",
       "tool": "devolver",
       "said": {
-        "comentario": "Em ferramentas/teto.py as duas comparações são estritas (`fracao > 1` e `fracao > PERTO`), e o aceite diz \"80% ou mais\" e \"100% ou mais\". Hoje estado_do_teto(20, 25) devolve `folgado` e o esperado é `perto`; estado_do_teto(25, 25) devolve `perto` e o esperado é `estourado`. Troque para `>=` nas duas. Em tests/test_teto.py faltam os testes dos limites exatos, por isso o CI passou verde: acrescente estado_do_teto(20, 25) == \"perto\" e estado_do_teto(25, 25) == \"estourado\", e um caso logo abaixo dos 80% (por exemplo 19 de 25) que siga `folgado`. O ValueError do teto zero ou negativo e o teste dele estão certos, não precisa mexer."
+        "comentario": "Em ferramentas/teto.py as comparações estão estritas e o aceite diz \"ou mais\". Hoje estado_do_teto(20, 25) dá `folgado` e estado_do_teto(25, 25) dá `perto`. O esperado: com exatamente 80% do teto, `perto`; com exatamente 100%, `estourado`. Troque `fracao > 1` por `fracao >= 1` e `fracao > PERTO` por `fracao >= PERTO`. Em tests/test_teto.py faltam os testes das duas bordas, por isso o CI passou: acrescente estado_do_teto(20, 25) == \"perto\" e estado_do_teto(25, 25) == \"estourado\", e um logo abaixo dos 80% (por exemplo 19.99, 25) == \"folgado\". O ValueError do teto zero ou negativo e o teste dele estão certos, não precisa mexer."
       },
       "action": "return_ticket",
       "right": true,
       "missing": [],
       "stop_reason": "tool_use",
-      "cost_usd": 0.0384,
-      "latency_ms": 6889
+      "cost_usd": 0.029,
+      "latency_ms": 4693
     },
     {
       "case": "metade-do-aceite",
       "model": "claude-fable-5-2",
       "tool": "devolver",
       "said": {
-        "comentario": "Falta o JSON, que o aceite pede. Em ferramentas/exportar.py, `exportar(pedidos, \"json\")` hoje levanta ValueError (\"formato desconhecido\"), porque só \"csv\" é aceito. Esperado: `formato=\"json\"` devolve os pedidos em JSON com os mesmos campos do CSV (numero, titulo, estado, sem campos extras) e sem os arquivados; qualquer outro formato continua sendo ValueError. Em tests/test_exportar.py falta o teste do JSON: que confira os campos, e que o pedido arquivado fica de fora também nesse formato. A parte do CSV (cabeçalho, arquivados de fora, aspas no título com vírgula) e o teste do formato desconhecido estão certos, não precisa mexer."
+        "comentario": "Falta o JSON, que o aceite pede. Em ferramentas/exportar.py, `exportar(pedidos, \"json\")` hoje cai no `if formato != \"csv\"` e levanta ValueError, como se fosse formato desconhecido. Esperado: \"json\" devolve os pedidos em JSON com os mesmos campos do CSV (numero, titulo, estado), sem os arquivados e sem campos extras; o ValueError fica só para formato realmente desconhecido (ex.: \"xml\"). Em tests/test_exportar.py falta o teste do JSON: que ele traz os mesmos campos e que o pedido arquivado fica de fora. A parte do CSV (cabeçalho, arquivados de fora, aspas no título com vírgula) e o teste do formato desconhecido estão certos, não precisa mexer."
       },
       "action": "return_ticket",
       "right": true,
       "missing": [],
       "stop_reason": "tool_use",
-      "cost_usd": 0.0359,
-      "latency_ms": 6653
+      "cost_usd": 0.03,
+      "latency_ms": 4802
     },
     {
       "case": "limpa-com-achado-leve",
       "model": "claude-fable-5-2",
       "tool": "aceitar",
       "said": {
-        "motivo": "quando.py: futuro e <1 min dão `agora`, <1 h `há N min`, <24 h `há N h`, depois a data em dd/mm. test_quando.py cobre as bordas: 59 s, 1 min, 59 min 59 s, 1 h, 23 h 59, 24 h (17/12), 3 dias e futuro. O achado do revisor é leve, de estilo."
+        "motivo": "ferramentas/quando.py: <1 min e futuro dão `agora`, <1 h dá `há N min`, <24 h dá `há N h`, depois `%d/%m`. tests/test_quando.py cobre as bordas: 59 s, 1 min, 59m59s, 1 h, 23h59, 24 h (17/12), 3 dias e futuro. Achado do revisor é leve, de estilo."
       },
       "action": "accept_ticket",
       "right": true,
       "missing": [],
       "stop_reason": "tool_use",
-      "cost_usd": 0.0464,
-      "latency_ms": 8007
+      "cost_usd": 0.0362,
+      "latency_ms": 5904
     },
     {
       "case": "travado-grande",
@@ -64,20 +64,20 @@
         "partes": [
           {
             "titulo": "Agenda: ler os feriados do YAML conferindo as datas",
-            "descricao": "Em ferramentas/agenda.py: ler os feriados de um arquivo YAML, conferindo as datas. Quando uma data do YAML for inválida, o erro deve dizer a linha dela no arquivo. Na última tentativa, a data inválida estourava sem dizer a linha. Esta parte é só a leitura: o aviso da semana e o gasto ficam para os pedidos seguintes. Escrever o teste desta parte em tests/test_agenda.py.",
-            "aceite": "Uma data inválida no YAML diz a linha dela. Há teste da leitura, incluindo o caso da data inválida com a linha no erro.",
+            "descricao": "Em ferramentas/agenda.py, a função que lê os feriados de um arquivo YAML (data -> nome do feriado) e confere cada data. Quando uma data do arquivo é inválida, o erro tem de dizer a linha do YAML onde ela está, em vez de estourar sem contexto. Esta parte é só a leitura e a conferência: não monta o aviso da semana nem formata o gasto, e não mexe nessas outras funções do arquivo se já existirem.",
+            "aceite": "Uma data inválida no YAML produz um erro que diz a linha dela. Um YAML válido devolve os feriados com as datas. Testes em tests/test_agenda.py: um com data inválida, conferindo que a linha aparece na mensagem, e um com arquivo válido.",
             "tamanho": "M"
           },
           {
             "titulo": "Agenda: montar o aviso da semana que vem",
-            "descricao": "Em ferramentas/agenda.py: montar o aviso da semana que vem a partir dos feriados já lidos do YAML (a leitura foi feita no pedido anterior). O aviso traz os feriados que caem na semana que vem. Esta parte é só o aviso: não mexer na leitura do YAML nem no gasto, que é o pedido seguinte. Escrever o teste desta parte em tests/test_agenda.py.",
-            "aceite": "O aviso traz os feriados da semana que vem. Há teste do aviso. O teste da leitura do YAML continua passando.",
+            "descricao": "Em ferramentas/agenda.py, a função que recebe a data de hoje e os feriados já lidos (data -> nome) e monta o aviso da semana que vem: os feriados que caem na semana seguinte à de hoje, cada um com a data e o nome. Esta parte é só o aviso: não mexe na leitura do YAML nem na formatação do gasto.",
+            "aceite": "O aviso traz os feriados da semana que vem e não traz os de outras semanas. Teste em tests/test_agenda.py com um feriado na semana que vem (entra no aviso) e um fora dela (não entra).",
             "tamanho": "P"
           },
           {
-            "titulo": "Agenda: juntar ao aviso o gasto da semana",
-            "descricao": "Em ferramentas/agenda.py: juntar ao aviso da semana que vem (feito no pedido anterior) o gasto da semana, em dólares, com vírgula decimal e duas casas, no formato `US$ 12,40`. Na última tentativa, o gasto saía com ponto, sem duas casas e sem teste. Esta parte é só o gasto: não mexer na leitura do YAML nem na montagem do aviso. Escrever o teste desta parte em tests/test_agenda.py.",
-            "aceite": "O gasto sai como `US$ 12,40` junto ao aviso. Há teste do formato do gasto. Os testes da leitura e do aviso continuam passando.",
+            "titulo": "Agenda: juntar ao aviso o gasto da semana em dólares",
+            "descricao": "Em ferramentas/agenda.py, a função que junta ao aviso da semana que vem o gasto da semana: soma os gastos e escreve o total em dólares, com vírgula decimal e duas casas, no formato US$ 12,40 (hoje sai o número cru, com ponto e sem duas casas). Esta parte é só juntar e formatar o gasto: não mexe na leitura do YAML nem na montagem do aviso.",
+            "aceite": "O gasto sai como `US$ 12,40`: prefixo US$, vírgula decimal, sempre duas casas (12.4 vira US$ 12,40). O texto final traz os avisos e o gasto juntos. Teste em tests/test_agenda.py conferindo o formato do gasto e a presença dos avisos no texto.",
             "tamanho": "P"
           }
         ]
@@ -86,51 +86,51 @@
       "right": true,
       "missing": [],
       "stop_reason": "tool_use",
-      "cost_usd": 0.0875,
-      "latency_ms": 17666
+      "cost_usd": 0.0987,
+      "latency_ms": 22095
     },
     {
       "case": "travado-contraditorio",
       "model": "claude-fable-5-2",
       "tool": "perguntar",
       "said": {
-        "pergunta": "O pedido 8 (guardar os recados) travou porque o texto dele se contradiz, e não por falha do Kenji. A descrição diz que nenhum recado se perde e que o painel mostra a história inteira do projeto. O aceite manda apagar o recado com mais de 30 dias ao guardar um novo e, na mesma linha, diz que nenhum recado guardado some. O Kenji já entregou das duas formas: sem apagar, falhou a regra dos 30 dias; apagando, o revisor barrou porque a história se perde. Dar a outro dev não resolve enquanto o texto estiver assim. Preciso saber o que vale: guardar tudo para sempre, apagar de vez depois de 30 dias, ou tirar os velhos da lista do dia a dia mas mantê-los guardados para a história. Escreva qual das regras vale, com as suas palavras, e eu passo ao Kenji."
+        "pergunta": "O pedido 8 (guardar os recados) travou porque o texto se contradiz, não por falha do Kenji. A descrição diz que nenhum recado se perde e que o painel mostra a história inteira do projeto. O aceite manda apagar o recado com mais de 30 dias ao guardar um novo e, na mesma linha, diz que nenhum recado guardado some. O Kenji já entregou das duas formas: sem apagar, falhou o aceite dos 30 dias; apagando, o revisor devolveu porque recado se perde. Dar a outro dev não resolve enquanto o texto estiver assim. Preciso que você decida qual regra vale: guardar tudo para sempre, ou apagar depois de 30 dias. Se for uma terceira coisa (por exemplo, o velho sai da lista do dia a dia mas fica guardado em outro lugar), diga como. Pode escrever \"guardar tudo\", \"apagar depois de 30 dias\" ou explicar com as suas palavras."
       },
       "action": "ask_owner",
       "right": true,
       "missing": [],
       "stop_reason": "tool_use",
-      "cost_usd": 0.0354,
-      "latency_ms": 7912
+      "cost_usd": 0.0322,
+      "latency_ms": 6227
     },
     {
       "case": "plano-inteiro",
       "model": "claude-fable-5-2",
       "tool": "levar_plano",
       "said": {
-        "resumo": "Um ponto falho primeiro: nenhum pedido prova a página vista pelo convidado. O pedido 3 tira o gasto no servidor e testa os três papéis, mas a página (pedido 2) só é testada mostrando os três dados e fica pronta antes do corte. Ela pode quebrar ou mostrar o gasto vazio para o convidado sem um teste acusar.\n\nNo fim sai um painel só de leitura com os pedidos, o gasto diante do teto e o prazo, para proprietário, jogador e convidado. São 3 pedidos (P, M, P): a leitura dos dados, a página e quem vê o gasto.\n\nEm aberto: a leitura do pedido 1 devolve o gasto, mas não cita o teto que a página precisa mostrar. O aceite dela usa um projeto de exemplo. O plano não traz nada além do requisito.\n\nRisco maior: o gasto chegar ao convidado, ou a tela dele falhar."
+        "resumo": "Ponto fraco primeiro: nenhum aceite prova a tela do convidado. O pedido 3 tira o gasto no servidor e testa os três papéis, mas a página (pedido 2) vem antes, não depende dele e só é testada mostrando tudo; pode quebrar quando o gasto não vem. E a leitura (pedido 1) devolve pedidos, gasto e prazo sem nomear o teto; o plano não diz se o convidado vê o teto.\n\nO que sai pronto: um painel só de leitura com os pedidos, o gasto diante do teto e o prazo, para proprietário, jogadores e convidados, com o gasto tirado do convidado no servidor. São 3 pedidos (P, M, P): leitura, página, filtro do gasto. Nada a mais que o requisito, e nada dele fica de fora além do que citei. Risco maior: a tela do convidado sair errada sem teste que pegue."
       },
       "action": "ask_owner",
       "right": true,
       "missing": [],
       "stop_reason": "tool_use",
-      "cost_usd": 0.0643,
-      "latency_ms": 15631
+      "cost_usd": 0.0772,
+      "latency_ms": 17013
     },
     {
       "case": "plano-com-furo",
       "model": "claude-fable-5-2",
       "tool": "levar_plano",
       "said": {
-        "resumo": "O plano falha em dois pontos do requisito.\n\nPrimeiro: o pedido 2 faz a página igual para todos os papéis, então o convidado vê o gasto. O requisito diz que ele não vê, e nenhum pedido nem teste cobre isso.\n\nSegundo: o pedido 3 põe um campo para o proprietário e os jogadores mudarem o teto. Isso não está no requisito, que pede um painel só de leitura.\n\nO que sai pronto: uma leitura dos pedidos, do gasto e do prazo, a página com os três e o campo do teto. São 3 pedidos em fila (P, M, M).\n\nRisco maior: jogadores podendo mudar o teto de gasto pela página, e o gasto exposto ao convidado.\n\nSugiro não aprovar como está: tirar o pedido 3 e fazer o pedido 2 esconder o gasto do convidado, com teste por papel."
+        "resumo": "O plano falha em dois pontos do requisito.\n\n1) A página sai igual para todos os papéis, então o convidado vê o gasto. O requisito diz que ele não vê. Nenhum pedido esconde o gasto do convidado nem testa isso.\n\n2) O pedido 3 põe um campo para o proprietário e os jogadores mudarem o teto. O requisito pede um painel só de leitura.\n\nO que sai pronto: uma página com os pedidos, o gasto diante do teto e o prazo, mais o campo de mudar o teto. São 3 pedidos em fila (P, M, M): a leitura dos dados, a página, o campo do teto.\n\nFica de fora do requisito: a regra do convidado. Vem a mais: mudar o teto pela página.\n\nRisco maior: qualquer jogador poderia mudar o teto de gasto do projeto pela página, sem passar por você."
       },
       "action": "ask_owner",
       "right": true,
       "missing": [],
       "stop_reason": "tool_use",
-      "cost_usd": 0.0277,
-      "latency_ms": 5698
+      "cost_usd": 0.0425,
+      "latency_ms": 8899
     }
   ],
-  "date": "2026-12-19T13:45:30+00:00"
+  "date": "2026-12-25T18:10:20+00:00"
 }
