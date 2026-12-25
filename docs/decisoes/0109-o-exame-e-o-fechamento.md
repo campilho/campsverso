@@ -47,3 +47,12 @@ O usuário aprovou o plano do ensaio (`docs/planos/m39-o-ensaio-da-tela-da-ficha
 3. **O gerente leva o plano ao telefone do proprietário,** o caminho do N3, e nós lemos o plano ao mesmo tempo.
 4. **Os consertos da plataforma vão ao `main` durante o ensaio,** cada push com o ok do usuário, e cada um é escrito em `docs/arena/intervencoes.yaml`.
 5. **Um relatório só,** em `docs/arena/m39-o-ensaio.md`, que fecha também o primeiro projeto do M35 e a abertura de verdade do M37.
+
+## Adendo de 25/dez: o pedido do exame
+
+O usuário aprovou a página do pedido (`docs/planos/m39-requisito-do-research-studio.md`), com as quatro decisões como recomendadas:
+
+1. **As pessoas do estúdio têm nomes próprios:** a Íris na recepção (era a Mei, no desenho e no plano), e o Caio, a Helena, o Otto e a Dandara como analistas. *Por quê:* quatro das cinco do desenho tinham o nome de um dev nosso, e o pedido, o PR e o acervo do FOS 9000 misturariam as duas.
+2. **Cada produto pede de dois a três parâmetros,** todos valores simples, como o contrato do pedido aceita.
+3. **A entrega é um texto de exemplo numa janela da tela,** sem baixar arquivo.
+4. **O teto continua em US$ 80** (a revisão da decisão 5), depois dos US$ 20,62 do ensaio.

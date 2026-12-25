@@ -1,8 +1,8 @@
 # O exame da v0.5: o requisito do Camps Research Studio
 
-**Estado:** rascunho de 25/dez/2026, para o proprietário corrigir. Nada foi aberto no quadro. O texto entre as linhas é o que vai na janela "Projeto" (o limite é 6.000 letras).
+**Estado:** aprovado pelo proprietário em 25/dez/2026. Nada foi aberto no quadro. O texto entre as linhas é o que vai na janela "Projeto" (o limite é 6.000 letras).
 
-- **Nome:** `research-studio` · **Título:** O Camps Research Studio · **Teto:** US$ 80, com o ok do proprietário.
+- **Nome:** `research-studio` · **Título:** O Camps Research Studio · **Teto:** US$ 80. Abrir o projeto ainda pede o ok do proprietário.
 - **Quando:** a partir de 11/jan (o adendo de 23/dez da ADR-0109).
 
 ---
@@ -62,11 +62,11 @@ O desenho é a variação A de `docs/design/briefing-research-studio.md`: os qua
 
 ---
 
-## O que você decide
+## O que foi decidido (25/dez)
 
-1. **Os nomes das pessoas.** No desenho, os analistas são Kenji, Lívia, Tiago e Dandara, e a atendente é a Mei. Quatro deles são nomes dos nossos devs, e um dev leria "o Tiago analisa" num pedido que o Tiago programa. *Recomendo* Íris, Caio, Helena e Otto, e a Dandara fica. O [pedido da tela 6](../design/pedido-tela-6.md) já pede ao Claude Design três ideias para a atendente: se você escolher outro nome, troco aqui e no gabarito.
-2. **Os parâmetros de cada produto.** São bem menos que os do desenho: de dois a três campos. *Recomendo:* o exame mede se o catálogo funciona, e não o tamanho do formulário. O contrato só aceita valores simples, sem listas; por isso as empresas vão numa linha, separadas por vírgula.
-3. **A entrega numa janela da tela,** e não um arquivo baixado. *Recomendo:* é o que dá para conferir sem abrir outro programa. O arquivo de verdade vem com a pesquisa de verdade.
-4. **O teto de US$ 80,** que a ADR-0109 mandou rever depois do ensaio. *Recomendo manter.*
+1. **Os nomes das pessoas:** a Íris na recepção; o Caio, a Helena, o Otto e a Dandara como analistas. No desenho, quatro das cinco tinham o nome de um dev nosso, e um dev leria "o Tiago analisa" num pedido que o Tiago programa.
+2. **Os parâmetros são os da tabela,** de dois a três por produto, menos que os do desenho. O exame mede se o catálogo funciona, e não o tamanho do formulário. O contrato só aceita valores simples, sem listas; por isso as empresas vão numa linha, separadas por vírgula.
+3. **A entrega abre numa janela da tela,** sem baixar arquivo. O arquivo de verdade vem com a pesquisa de verdade.
+4. **O teto é US$ 80.** O ensaio custou US$ 20,62 em 12 pedidos; o exame deve ter de 15 a 20, maiores.
 
 Os nomes entre aspas, os ids e os nomes dos dois mundos são os que o gabarito procura: mudar um deles pede mudar o gabarito junto.

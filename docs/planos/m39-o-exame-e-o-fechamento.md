@@ -67,7 +67,7 @@ Depois dele, **a janela das versões:** os modelos, os três sistemas das mãos 
 | **O gênero:** estende o `office` ou nasce um `studio`? | o cartucho `office_research` estende o `office` | o expediente, o pedido, os scripts e a tela já servem. Um gênero novo se tira de dois casos, e o segundo, o CampsCast, ainda não existe |
 | **O pedido:** os campos no pedido do escritório ou uma entidade nova? | o pedido de hoje com `product` e `parameters` | pegar, fazer, entregar e aceitar já funcionam. Uma entidade nova refaria isso tudo |
 | **O catálogo:** quantos dos oito produtos? | quatro, um por família: Mercado por CNAE, Comparação de concorrentes, Pesquisa de preços e Panorama de setor | as quatro vitrines do mapa ficam cheias. O quinto produto, só em dados, é a prova do gabarito |
-| **O que não está no catálogo?** | a Mei recusa e diz o que existe | encaixar num parecido ou aceitar texto livre pede um modelo, e o marco zero não tem nenhum |
+| **O que não está no catálogo?** | a Íris recusa e diz o que existe | encaixar num parecido ou aceitar texto livre pede um modelo, e o marco zero não tem nenhum |
 | **A entrega:** o arquivo ou a reunião? | só o arquivo de exemplo, marcado como exemplo, que a tela abre | a reunião de entrega é da variação B |
 | **O cliente:** o papel do gerente ou um novo? | o avatar `cliente`, na cadeira do jogador | os papéis do login não mudam, e a tela já sabe assumir uma cadeira |
 | **A versão do cartucho:** de onde vem? | do manifesto do cartucho, `0.1.0` | o kernel já a publica no começo da sessão |
@@ -76,13 +76,13 @@ Depois dele, **a janela das versões:** os modelos, os três sistemas das mãos 
 
 Uma página em texto livre, até 6.000 letras, na janela de sempre. Leva as sete respostas, o que fica de fora (a web, o PDF de verdade, qualquer modelo dentro do estúdio) e como o proprietário vai conferir. Aponta o briefing, a planta `ra` (30 × 20) e as folhas de arte prontas. Não diz como fazer.
 
-O rascunho saiu em 25/dez, depois do ensaio: [m39-requisito-do-research-studio.md](m39-requisito-do-research-studio.md). O proprietário corrige, e o gabarito acompanha.
+O rascunho saiu em 25/dez, depois do ensaio: [m39-requisito-do-research-studio.md](m39-requisito-do-research-studio.md). O proprietário o aprovou no mesmo dia, com os nomes novos das pessoas (o adendo de 25/dez da ADR-0109), e o gabarito está escrito.
 
 ### O gabarito
 
 Escrito por nós antes de o projeto abrir, em `data/gabaritos/`, fora do git e do alcance dos devs. Confere pela tela e pelo arquivo do mundo:
 
-- o mundo abre, com a sala, a placa da versão, a Mei, os quatro analistas e os três robôs;
+- o mundo abre, com a sala, a placa da versão, a Íris, os quatro analistas e os três robôs;
 - o catálogo mostra os quatro produtos, e cada formulário pede o que o produto declara;
 - o parâmetro errado é recusado pelo kernel, com o motivo;
 - um quinto produto, só em dados, aparece com o formulário dele;
