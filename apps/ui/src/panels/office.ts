@@ -10,7 +10,7 @@
 import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 
 import { button, el } from "../dom.ts";
-import { articleOf, choicesOf, theName } from "../locale.ts";
+import { articleOf, castName, choicesOf, theName } from "../locale.ts";
 import { clockText, tickSeconds } from "../simclock.ts";
 import { DeliveryDialog } from "./delivery.ts";
 
@@ -28,7 +28,7 @@ const SUMMONED = "campsverso.office.staff.summoned.v1";
 const DISMISSED = "campsverso.office.staff.dismissed.v1";
 
 function title(id: string): string {
-  return id === "" ? "o dev" : id.charAt(0).toUpperCase() + id.slice(1);
+  return id === "" ? "o dev" : castName(id);
 }
 
 /** Os devs, com a convocação de cada um. A tela do jogador não traz quem está fora da sala: a

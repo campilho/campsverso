@@ -4,6 +4,7 @@
  * kernel. */
 import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 
+import { castName } from "../locale.ts";
 import { ciLine, ciMinutes, ciShort, COLUMNS, pullRequestLine, type PullRequestView, type TicketView } from "../panels/office.ts";
 import type { Step } from "../queue.ts";
 import { clockText, dayText } from "../simclock.ts";
@@ -104,7 +105,7 @@ export function nextNumber(tickets: readonly TicketView[]): number {
 }
 
 function nameOf(state: ObserverState, id: string): string {
-  return state.entities[id]?.display_name ?? id.charAt(0).toUpperCase() + id.slice(1);
+  return state.entities[id]?.display_name ?? castName(id);
 }
 
 /** A linha de quem, na ficha: "com Camps" quando um dev a pegou; senão, de quem a escreveu. */

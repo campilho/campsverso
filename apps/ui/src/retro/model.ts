@@ -8,7 +8,7 @@ import { summonLine, summonsOf, type SummonView } from "../panels/office.ts";
 import { actionLabel } from "../progress.ts";
 import { dayText, tickSeconds } from "../simclock.ts";
 import type { Status } from "../store.ts";
-import { articleOf, choiceName } from "../locale.ts";
+import { articleOf, castName, choiceName } from "../locale.ts";
 import { RESULT_SECONDS, handsNow, sessionOf } from "../workshop.ts";
 
 /** A luz da barra de cima: verde, âmbar ou vermelha, sempre com o rótulo (nunca só a cor). */
@@ -197,7 +197,7 @@ export function chipsOf(state: ObserverState, me: string, tick: number, timeline
       line = id === me && tag === "você" ? "no escritório" : "parado";
       title = line;
     }
-    const name = entity?.display_name ?? summons.get(id)?.name ?? (id.charAt(0).toUpperCase() + id.slice(1));
+    const name = entity?.display_name ?? summons.get(id)?.name ?? castName(id);
     const chip: Chip = { id, name, tag, icon, line, title, away, robot: false, ...(role(id) === "dev" ? { dev: true as const } : {}) };
     chips.push(sessionOf(state, id) === undefined ? chip : { ...chip, screen: true });
   }

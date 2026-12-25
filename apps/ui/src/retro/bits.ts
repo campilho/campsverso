@@ -4,13 +4,13 @@
 import type { ObserverState } from "@campsverso/contracts";
 
 import { el } from "../dom.ts";
-import { choicesOf } from "../locale.ts";
+import { castName, choicesOf } from "../locale.ts";
 import type { FaceCache } from "./faces.ts";
 import { MARKS, type Mark } from "./tasks.ts";
 
 /** O nome de quem está no mundo ou no elenco; sem nenhum, o id com a primeira letra maiúscula. */
 export function personName(state: ObserverState, id: string): string {
-  return state.entities[id]?.display_name ?? choicesOf("assignee").find(([dev]) => dev === id)?.[1] ?? id.charAt(0).toUpperCase() + id.slice(1);
+  return state.entities[id]?.display_name ?? castName(id);
 }
 
 /** Os devs do elenco, na ordem do mundo: os da sala e os que o locale conhece. */

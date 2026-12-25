@@ -5,7 +5,7 @@
  * não decide nada: o botão vira um `answer_hand`, e o kernel confere a opção e o texto. */
 import type { ObserverState } from "@campsverso/contracts";
 
-import { choicesOf, theName } from "./locale.ts";
+import { castName, theName } from "./locale.ts";
 
 export const HAND = "hand";
 export const OPEN = "aberta";
@@ -46,8 +46,7 @@ export function devName(state: ObserverState, id: string): string {
   if (shown !== undefined) {
     return shown;
   }
-  const listed = choicesOf("assignee").find(([key]) => key === id)?.[1];
-  return listed ?? (id === "" ? "o dev" : id.charAt(0).toUpperCase() + id.slice(1));
+  return id === "" ? "o dev" : castName(id);
 }
 
 /** As mãos abertas, da mais antiga para a mais nova. */

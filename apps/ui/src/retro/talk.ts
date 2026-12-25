@@ -3,7 +3,7 @@
  * sugestões. A menção só escolhe o `to` do `say`; quem decide se a fala vale é o kernel. */
 import type { EnvelopeV1, EventLabel, ObserverState } from "@campsverso/contracts";
 
-import { articleOf, choiceName, ofName, theName } from "../locale.ts";
+import { articleOf, castName, choiceName, ofName, theName } from "../locale.ts";
 import { NOTED, phoneName } from "../notes.ts";
 import { ticketsOf } from "../panels/office.ts";
 import { clockText } from "../simclock.ts";
@@ -79,7 +79,7 @@ export function peopleOf(state: ObserverState, me: string): Person[] {
       const type = state.controllers[id]?.type;
       return {
         id,
-        name: e?.display_name ?? id.charAt(0).toUpperCase() + id.slice(1),
+        name: e?.display_name ?? castName(id),
         role: typeof papel === "string" ? papel : "",
         controller: type === "llm" ? "LLM" : type === "human" ? "humano" : "script",
       };
@@ -191,7 +191,7 @@ function nameOf(state: ObserverState, id: unknown): string | undefined {
   if (typeof id !== "string") {
     return undefined;
   }
-  return state.entities[id]?.display_name ?? id.charAt(0).toUpperCase() + id.slice(1);
+  return state.entities[id]?.display_name ?? castName(id);
 }
 
 /** O robô pelo nome em minúsculas: "o testador". */

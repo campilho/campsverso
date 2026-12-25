@@ -14,7 +14,7 @@ import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 
 import type { ArtManifest } from "../art/manifest.ts";
 import { el } from "../dom.ts";
-import { choiceName, choicesOf } from "../locale.ts";
+import { castName, choiceName, choicesOf } from "../locale.ts";
 import { queueLine } from "./project.ts";
 import { ACCEPTANCE_MAX, COMMENT_MAX, DESCRIPTION_MAX, PR_URL, TITLE_MAX, acceptable, ciLine, ciMinutes, gatesLine, parkedLine, ticketsOf, type NewTicket, type PullRequestView, type System, type TicketView } from "../panels/office.ts";
 import { sealOf } from "./board.ts";
@@ -102,7 +102,7 @@ function saveDraft(draft: Draft): void {
 }
 
 function nameOf(state: ObserverState, id: string | undefined, fallback: string): string {
-  return id === undefined ? fallback : (state.entities[id]?.display_name ?? id.charAt(0).toUpperCase() + id.slice(1));
+  return id === undefined ? fallback : (state.entities[id]?.display_name ?? castName(id));
 }
 
 /** Os devs do elenco, do locale do cenário (`choices.assignee`; ADR-0093): fora da sala, a visão do
