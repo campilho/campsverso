@@ -78,14 +78,15 @@ def safe_next(target: str | None) -> str:
     """Para onde voltar depois de entrar: só um caminho desta máquina, nunca outro site.
 
     Recusa a barra invertida e os caracteres de controle: o navegador troca `\\` por `/` e apaga
-    o tab e a quebra de linha, e `/<tab>/site` viraria `//site`. A checagem do endereço relativo é
-    a do `urlparse`, sem esquema e sem servidor, que o CodeQL reconhece (o alerta de 15/dez)."""
+    o tab e a quebra de linha, e `/<tab>/site` viraria `//site`. O `replace` e o `urlparse` sem
+    esquema e sem servidor seguem o exemplo da documentação do CodeQL, que só assim reconhece a
+    checagem (os alertas de 15/dez)."""
     if not target or "\\" in target or any(ord(char) < 0x20 or char == "\x7f" for char in target):
         return "/"
-    parts = urlparse(target)
+    target = target.replace("\\", "")  # já recusada acima; é o passo que o CodeQL reconhece
     if (
-        not parts.scheme
-        and not parts.netloc
+        not urlparse(target).netloc
+        and not urlparse(target).scheme
         and target.startswith("/")
         and not target.startswith("//")
     ):

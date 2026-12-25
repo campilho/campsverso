@@ -12,8 +12,14 @@ estão nas ADRs, e o jeito de trabalhar, no `CLAUDE.md` e na memória do Claude 
   no nível N1, com 11 defeitos da plataforma; quatro foram consertados no `main` em 24 e 25/dez.
 - **O CI em fatias (ADR-0111):** um PR leva uns 8 min e meio, contra 20 antes. Um push no `main`
   com a árvore que já passou num PR fica verde em uns 20 s.
-- **O CodeQL:** os 4 alertas de 15/dez (o `next` da entrada e a regra da senha) foram consertados
-  em 25/dez; eles fecham quando o CodeQL rodar no `main`. Confira na aba Security do GitHub.
+- **O CodeQL:** os 4 alertas de 15/dez (o `next` da entrada e a regra da senha) não são
+  brechas, mas o CodeQL só os fecha quando o código segue o padrão dele. A primeira tentativa
+  (no push de 25/dez) não bastou: ele não viu a checagem e achou secreta a constante com
+  "PASSWORD" no nome. A segunda (o commit `fix: o CodeQL...`, local, sem push) segue o exemplo
+  da documentação dele: o `replace` da barra invertida e o `urlparse(...).netloc` e `.scheme`
+  na mesma condição, e a regra da senha num texto sem "password" no nome. Confira na aba
+  Security depois do próximo push; se não fecharem, dispense-os como falso positivo, com o ok
+  do usuário.
 - **O escritório vivo:** o mundo `office-campsverso-06`, sob o supervisor do `launchd`, com o
   Tiago, o Rafael, a Lívia e a Mei.
 

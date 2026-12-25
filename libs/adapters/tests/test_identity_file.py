@@ -201,3 +201,11 @@ def test_o_arquivo_estragado_e_recusado(tmp_path: Path) -> None:
 
     with pytest.raises(IdentityFileError, match="papel errado"):
         FileIdentity(path, cost=SMALL).person("camps")
+
+
+def test_a_regra_da_senha_traz_o_minimo_de_hoje() -> None:
+    """O texto fixo da regra (o alerta do CodeQL) acompanha o `PASSWORD_MIN`."""
+    from campsverso_adapters.identity_file import RULE_TEXT
+    from campsverso_ports import PASSWORD_MIN
+
+    assert f"{PASSWORD_MIN} caracteres" in RULE_TEXT

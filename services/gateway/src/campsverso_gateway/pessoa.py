@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import cast
 
 from campsverso_adapters import FileIdentity, IdentityFileError
-from campsverso_adapters.identity_file import PASSWORD_RULE, valid_password
+from campsverso_adapters.identity_file import RULE_TEXT, valid_password
 from campsverso_ports import ROLES, Person, Role
 
 PEOPLE = Path("privado/pessoas.json")
@@ -39,7 +39,7 @@ def ask_password(ask: Ask) -> str:
     for _ in range(3):
         password = ask("senha: ")
         if valid_password(password) is not None:
-            print(PASSWORD_RULE, file=sys.stderr)  # um texto fixo: nada que saiu da senha
+            print(RULE_TEXT, file=sys.stderr)  # um texto fixo: nada que saiu da senha
             continue
         if ask("a mesma senha de novo: ") != password:
             print("as duas não conferem", file=sys.stderr)
