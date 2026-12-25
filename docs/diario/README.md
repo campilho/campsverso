@@ -62,7 +62,7 @@ O registro de cada sessão de trabalho: o que foi feito, o que deu errado, as de
 | [22/dez/2026](2026-12-22.md) | a troca das mãos no ar, o teste do clique com folga para o CI e o lote da noite adiado, com a conta |
 | [23/dez/2026](2026-12-23.md) | o fechamento do M38, a equipagem: o push com a rota direta e as fichas da prova dos perfis, o escritório vivo trocado às 00:59, e os turnos do `make sessoes` separados do M35 ao M39 |
 | [24/dez/2026](2026-12-24.md) | a abertura do ensaio, a tela da ficha: a reunião sem perguntas, a especificação, os quatro desenhos e o plano em 18 minutos, e o gerente que leva o plano ao telefone (o caminho do N3); o plano espera até 4/jan |
-| [25/dez/2026](2026-12-25.md) | o fim do ensaio e os consertos antes do exame (ADR-0112): o CI vermelho volta sozinho, a conta sem crédito pergunta ao proprietário, a ponta julgada de novo, a medida sem falsos positivos e os oito itens da tela; de manhã, o CI em fatias (ADR-0111) |
+| [25/dez/2026](2026-12-25.md) | o fim do ensaio e os consertos antes do exame (ADR-0112): o CI vermelho volta sozinho, a conta sem crédito pergunta ao proprietário, a ponta julgada de novo, a medida sem falsos positivos e os oito itens da tela; de manhã, o CI em fatias (ADR-0111); à noite, a nova meta da v0.5 (ADR-0114): os ajustes da ficha como exame, em 4/jan, e o Research Studio na v0.6 |
 
 ## A v0.1 em números
 

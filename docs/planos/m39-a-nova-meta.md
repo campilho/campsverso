@@ -28,6 +28,8 @@ A tela da ficha funcionou, mas custou caro para o tamanho dela: umas 630 linhas 
 | O almoço do Tiago, com o pedido devolvido na mão | 44 min | 6% |
 | A abertura, as decisões do gerente e as trocas | 41 min | 6% |
 
+*Pela tabela do `make medida`, feita depois:* a IA (1h58) e a homologação (31 min) dão o mesmo. O CI dá 3h05, porque o do PR final tem coluna própria. O total "com dev na sala" é de 13h03, porque a Lívia ficou até as 23h com o pedido parado pelo crédito, e a conta acima parava às 20:29. A comparação com o exame usa a tabela, dos dois lados.
+
 **As 4h05 paradas,** uma a uma:
 
 | A causa | Tempo | Hoje |
@@ -125,7 +127,7 @@ A troca das funções é no arquivo do mundo 06 e vale na próxima subida, sem m
 | O quê | Teto |
 |---|---:|
 | O exame | US$ 10 |
-| Gravar de novo a fita da manhã do escritório, se o texto das funções mudar | US$ 0,10 |
+| Gravar de novo a fita da manhã do escritório: *não foi preciso* (a regra ficou no aceite do pedido do plano) | US$ 0 |
 | A janela das versões, depois do exame | US$ 5 |
 
 São uns US$ 15, no lugar dos US$ 85 que faltavam no plano de hoje. Cada passo pago continua pedindo o seu ok na hora.
