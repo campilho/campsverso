@@ -76,7 +76,7 @@ Depois dele, **a janela das versões:** os modelos, os três sistemas das mãos 
 
 Uma página em texto livre, até 6.000 letras, na janela de sempre. Leva as sete respostas, o que fica de fora (a web, o PDF de verdade, qualquer modelo dentro do estúdio) e como o proprietário vai conferir. Aponta o briefing, a planta `ra` (30 × 20) e as folhas de arte prontas. Não diz como fazer.
 
-O rascunho sai depois do ensaio, com o que ele ensinar, e o proprietário corrige.
+O rascunho saiu em 25/dez, depois do ensaio: [m39-requisito-do-research-studio.md](m39-requisito-do-research-studio.md). O proprietário corrige, e o gabarito acompanha.
 
 ### O gabarito
 
