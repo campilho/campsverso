@@ -27,7 +27,8 @@ estão nas ADRs, e o jeito de trabalhar, no `CLAUDE.md` e na memória do Claude 
 
 1. **O usuário confere a ficha no escritório vivo, por papel** (camps, jogador e ana, em
    `http://127.0.0.1:8765`). É o último critério do ensaio; o resultado vai no relatório (§7).
-2. **Os consertos do ensaio antes do exame** (relatório, §5 e §8):
+2. **Os consertos do ensaio antes do exame: feitos em 25/dez, à tarde** (ADR-0112; o 10 só vale no vivo
+   depois de o supervisor reiniciar). Eram (relatório, §5 e §8):
    - o 3: o CI vermelho num PR de dev não devolve o pedido;
    - o 5: a colisão do nome do patch;
    - o 8: o 402 e o 429 de crédito de um laboratório viram uma mão ao proprietário, e não um
@@ -37,7 +38,7 @@ estão nas ADRs, e o jeito de trabalhar, no `CLAUDE.md` e na memória do Claude 
    Depois, os falsos positivos do `make medida` (o aceite do desenho com o humano no assento e
    os "commits sem entrega" da leitura velha).
 3. **A tela, parte A de `docs/design/briefing-tela-5.md`** (código, sem desenho): os oito
-   ajustes. A parte B espera a rodada do Claude Design.
+   ajustes, feitos em 25/dez, à tarde (ADR-0112). A parte B espera a rodada do Claude Design.
 4. **A janela das versões** (ADR-0094; plano do M39, passo 9): os modelos e as três mãos, com a
    prova da classe de cada troca. Nada muda durante o exame.
 5. **O exame** (M39, parte 3): o Camps Research Studio a partir de uma página, com teto de

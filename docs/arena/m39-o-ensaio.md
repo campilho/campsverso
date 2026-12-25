@@ -50,12 +50,12 @@ O calendário saiu do plano: a abertura foi em 24/dez, e o proprietário aprovou
 | Pedido | O quê | Dev | Sessões | Devoluções | Custo | Tempo |
 |---:|---|---|---:|---:|---:|---|
 | 1–4 | os desenhos | Lívia, Mei, Rafael, Tiago | 5 | 0 | US$ 2,86 | 2 a 6 min cada |
-| 5 | o plano | Rafael | 1 | 0 | US$ 1,43 | 39 min, com a mão |
+| 5 | o plano | Rafael | 1 | 0 | US$ 1,43 | feito em 25/dez (ADR-0112): o nome leva o dev e a sessão |
 | 6 | as consultas e os papéis | Tiago | 3 | 2 | US$ 1,51 | 2 h 20 |
 | 7 | abrir pelo retrato | Rafael | 1 | 0 | US$ 1,35 | 24 min |
-| 8 | as instruções por conversa | Rafael, depois Mei | 4 | 3 | US$ 1,49 | 2 h 40 |
+| 8 | as instruções por conversa | Rafael, depois Mei | 4 | 3 | US$ 1,49 | feito em 25/dez (ADR-0112): o pedido fica estacionado, e nasce uma mão ao proprietário por laboratório |
 | 9 | as memórias do dia | Rafael | 1 | 0 | US$ 0,85 | 23 min |
-| 10 | conferir no navegador | Lívia | 4 | 0 | US$ 4,52 | 2 h 04 |
+| 10 | conferir no navegador | Lívia | 4 | 0 | US$ 4,52 | feito em 25/dez (ADR-0112): julga de novo quando o gabarito muda ou com o `make homologar` |
 | 11 | conserto da homologação | Lívia | 2 | 0 | US$ 2,14 | 33 min |
 | 12 | conserto da homologação | Lívia | 4 | 1 | US$ 4,31 | 13 h 40, com a noite estacionado |
 
@@ -86,7 +86,7 @@ A Lívia custou mais da metade do projeto. Ela fez a parte mais difícil (confer
 |---:|---|---|---|
 | 1 | **O telefone do mundo 06 não estava pareado,** e a central perdeu a ligação do gerente sobre o plano | o plano esperou 36 min e foi aprovado na tela (o N2, não o N3) | feito: a central manda a pergunta ao parear e ao subir (`5d9deb04`) |
 | 2 | **Uma leitura atrasada do GitHub** trouxe o topo velho do PR #18, e o kernel recusou o veredito (`stale_head`) | o pedido 6 ficaria sem revisor e sem aceite | feito: o publicador refaz a revisão (`62ea6dd9`) |
-| 3 | **O CI vermelho não devolve o pedido,** e o gerente só decide com o CI verde | o pedido 8 parou 2 h com um erro de lint de 2 linhas | depois: rodar de novo o job vermelho uma vez e, se falhar de novo, devolver com as linhas do erro |
+| 3 | **O CI vermelho não devolve o pedido,** e o gerente só decide com o CI verde | o pedido 8 parou 2 h com um erro de lint de 2 linhas | feito em 25/dez (ADR-0112): volta sozinho a quem fez; o pytest e a tela rodam de novo uma vez antes |
 | 4 | **A devolução pela mão solta o pedido para qualquer dev** | a Mei refez o pedido 8 do zero e perdeu uma linha do Rafael | depois: decidir se a devolução volta a quem fez |
 | 5 | **O nome do patch colide entre devs** (`<base>-<n.º da entrega do dev>`) | a entrega da Mei gravou por cima da do Rafael | depois: o nome com o dev ou com o número global |
 | 6 | **O pedido P de 15 minutos simulados acabou** antes de a entrega sair da oficina, e nenhuma sessão nova abria | o pedido 10 parou | feito (`cecfef27`) |
@@ -97,14 +97,14 @@ A Lívia custou mais da metade do projeto. Ela fez a parte mais difícil (confer
 | 11 | **A convocação pela tela acaba quando o gerente sai** | o Tiago e a Lívia foram embora ao soltar o gerente | depois (no `futuro.md`) |
 
 **A tela.** O proprietário listou o que viu, e está no [briefing-tela-5.md](../design/briefing-tela-5.md):
-- oito consertos sem desenho, como o "Aprovar" na janela do plano, o CI no cartão do pedido, a data de verdade na barra e o defeito do "Aumentar";
+- oito consertos sem desenho (feitos em 25/dez, ADR-0112), como o "Aprovar" na janela do plano, o CI no cartão do pedido, a data de verdade na barra e o defeito do "Aumentar";
 - três itens para o Claude Design: os chips da barra, o quadro sem duas fileiras de abas e a conversa num painel que desliza.
 
-**A medida.** O `make medida` contou três intervenções a mais:
-- os aceites dos quatro desenhos, às 10:50, porque o proprietário estava no assento do gerente;
-- dois "commits no ramo do pedido 6 sem entrega", às 12:57, que são a leitura atrasada do defeito 2.
+**A medida.** O `make medida` contou seis intervenções a mais:
+- quatro: os aceites dos desenhos, às 10:50, porque o proprietário estava no assento do gerente;
+- duas: os "commits no ramo do pedido 6 sem entrega", às 12:57, que são a leitura atrasada do defeito 2.
 
-Nenhum dos três foi trabalho nosso. A medida deve separar o aceite automático do clique do humano e ignorar um topo que volta.
+Nenhuma das seis foi trabalho nosso. Desde 25/dez (ADR-0112), a medida não as conta: o ensaio caiu de 15 para 9 intervenções e continua no N1.
 
 ## 6. As ajudas nossas e o nível
 
