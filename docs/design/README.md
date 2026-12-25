@@ -403,4 +403,4 @@ A resposta ao pedido de arte do M38 ([briefing-elenco-novo.md](briefing-elenco-n
 
 ## O que o ensaio mostrou (25/12)
 
-O quinto pedido da tela: [briefing-tela-5.md](briefing-tela-5.md). Oito consertos sem desenho, que ficam no código, e três itens para o Claude Design: os chips da barra de baixo, o quadro sem duas fileiras de abas e a conversa num painel que desliza, com uma caixa de texto acima da cabeça do gerente.
+O quinto pedido da tela: [briefing-tela-5.md](briefing-tela-5.md). Oito consertos sem desenho, que ficam no código, e três itens para o Claude Design: os chips da barra de baixo, o quadro sem duas fileiras de abas e a conversa num painel que desliza, com uma caixa de texto acima da cabeça do gerente. O pedido para a sessão de desenho, com o celular e quatro peças pequenas, está em [pedido-tela-6.md](pedido-tela-6.md).
