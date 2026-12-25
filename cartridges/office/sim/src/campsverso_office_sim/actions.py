@@ -61,6 +61,17 @@ TODO, DOING, DELIVERED, ACCEPTED = "a_fazer", "fazendo", "entregue", "aceito"
 ARCHIVED = "arquivado"
 # O pedido estacionado (o M32, ADR-0103, decisão 4): fora do trabalho do dev, à espera do gerente.
 PARKED = "travado"
+# A conta do laboratório sem crédito (a ADR-0112). No pedido estacionado por ela, e no dev que a
+# usa, que não pega outro pedido até alguém pôr crédito ou o dia virar.
+NO_CREDIT = "sem_credito"
+NO_CREDIT_DAY = "sem_credito_dia"
+ACCOUNTS = {
+    "anthropic": "da Anthropic",
+    "openai": "da OpenAI",
+    "google": "do Google",
+    "deepseek": "da DeepSeek",
+    "openrouter": "da OpenRouter",
+}
 # Os estados do projeto (o M35, ADR-0106), no atributo `estado` dele. Os pedidos de um projeto
 # pausado ou arquivado não saem do quadro para ninguém.
 PLANNING, RUNNING, HOMOLOGATED = "planejando", "em_andamento", "homologado"
@@ -159,11 +170,20 @@ def open_to(entity: EntityView, avatar_id: str) -> bool:
     return entity.attributes.get("para") in (None, avatar_id)
 
 
+def account_name(account: object) -> str:
+    """A conta de um laboratório, com a preposição: "do Google"."""
+    return ACCOUNTS.get(str(account), f"de {account}")
+
+
 def blocked(view: WorldView, entity: EntityView, avatar_id: str) -> str | None:
     """Por que o dev não pode pegar este pedido "a fazer" (o M35, ADR-0106), ou `None`: o pedido
     de outra função, o que espera outros pedidos serem aceitos, e o de um projeto parado. O pedido
-    solto, sem projeto nem função, fica como antes."""
+    solto, sem projeto nem função, fica como antes. O dev com a conta sem crédito não pega nenhum
+    (a ADR-0112): cada sessão falharia, e ele estacionaria o quadro inteiro."""
     number = entity.attributes["numero"]
+    dry = view.entity(avatar_id).attributes.get(NO_CREDIT)
+    if dry is not None:
+        return f"a conta {account_name(dry)} está sem crédito"
     function = entity.attributes.get("funcao")
     mine = functions_of(view, avatar_id)
     if (

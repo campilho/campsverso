@@ -71,6 +71,10 @@
     },
     "retryable": {
       "type": "boolean"
+    },
+    "credit": {
+      "type": "boolean",
+      "description": "Verdadeiro quando a conta do laboratório ficou sem crédito ou bateu num teto de gasto dela (ADR-0112): repetir não adianta, e alguém tem de pôr crédito. Sem o campo, a falha é outra."
     }
   }
 }

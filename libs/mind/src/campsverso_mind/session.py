@@ -103,6 +103,8 @@ class WorkSession:
                 response = await self._port.complete(self._request())
             except ModelCallError as error:
                 failures += 1
+                if error.credit:  # a conta sem crédito: repetir não adianta (a ADR-0112)
+                    return SessionResult(False, step + 1, "falhas do modelo", "credit")
                 if failures >= self._max_failures:
                     outage = error.kind if error.retryable else None
                     return SessionResult(False, step + 1, "falhas do modelo", outage)

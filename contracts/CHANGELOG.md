@@ -7,6 +7,8 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
 ### Os consertos antes do exame (ADR-0112)
 
 - O `why` do `cmd.office.delivery.send_back.v1` e do `office.ticket.escalated.v1`, e o `via` do `office.ticket.returned.v2`, ganham `ci` na descrição: o CI do PR falhou. O formato não muda. O `office.ticket.pr_updated.v1` com um topo novo passa a trazer `ci: pending`.
+- O `llm.call.failed.v1` ganha `credit`, opcional: a conta do laboratório ficou sem crédito, ou bateu num teto de gasto dela. O `error` continua um dos de sempre.
+- O `about` do `office.hand.raised.v1` e do `hand.phoned.v1` ganha `credito` na descrição, e o `limit` do `office.limit.reached.v1`, `sem_credito`. O formato não muda.
 
 ### A equipagem (ADR-0110)
 

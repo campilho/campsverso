@@ -114,6 +114,8 @@ def ready(view: View, item: Mapping[str, Any], me: str) -> bool:
     if a.get("para") not in (None, me):
         return False
     mine = entity(view, me)
+    if mine is not None and attrs(mine).get("sem_credito"):  # a conta seca (a ADR-0112)
+        return False
     functions = None if mine is None else attrs(mine).get("funcoes")
     function = a.get("funcao")
     if (

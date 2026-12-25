@@ -15,6 +15,9 @@ telefone, sem modelo nenhum. Os alarmes passam a qualquer hora, fora da cota do 
 - **A homologação do ramo de um projeto** (o M35), do mesmo diário: a ponta que passou, com a foto
   da tela, que chega em silêncio; e a que falhou, com o passo. O que o passo disse fica no pedido de
   conserto, e não vai ao telefone.
+- **A conta do laboratório sem crédito** (a ADR-0112), do `llm.call.failed.v1`: a do gerente, a do
+  revisor, a do FOS 9000 e a da conversa de um dev, uma vez por dia e por laboratório. A da oficina
+  não vem por aqui: o pedido estaciona, e a pergunta chega como uma mão, com as opções.
 - **O fusível da linha** é da central (`line.py`), que manda o alarme dele ao abrir.
 
 Cada alarme tem uma chave que diz o que ele avisa (`teto:dia:12:20.0`), e a mesma chave avisa uma
@@ -54,6 +57,41 @@ def project_name(project_id: str) -> str:
 
 
 RAISE = "Para subir o teto, use a tela do operador; o /parar desliga as mentes."
+
+
+ACCOUNTS = {
+    "anthropic": "da Anthropic",
+    "openai": "da OpenAI",
+    "google": "do Google",
+    "deepseek": "da DeepSeek",
+    "openrouter": "da OpenRouter",
+}
+# Quem ficou sem o modelo, pelo que a chamada fazia.
+WORK = {
+    "review": "O revisor não lê as entregas",
+    "manager_decision": "O gerente não decide os assuntos do projeto",
+    "switchboard": "O gerente não cuida das mãos nem dos laços",
+    "knowledge": "O FOS 9000 não responde",
+    "meeting": "Um dev não fala na reunião",
+    "specification": "A especificação do projeto não sai",
+    "conversation": "Um dev não responde ao gerente",
+}
+TICKET_WORK = ("workshop", "stuck")  # o pedido estaciona, e o kernel pergunta por uma mão
+
+
+def credit_alarm(failed: Mapping[str, Any], day: str) -> Alarm | None:
+    """A chamada que falhou porque a conta do laboratório ficou sem crédito."""
+    purpose = str(failed.get("purpose"))
+    if not failed.get("credit") or purpose in TICKET_WORK:
+        return None
+    provider = str(failed["provider"])
+    work = WORK.get(purpose, "Uma mente do escritório parou")
+    return Alarm(
+        f"credito:{provider}:{day}",
+        f"A conta {ACCOUNTS.get(provider, f'de {provider}')} ficou sem crédito, ou bateu no teto de"
+        f" gasto dela. {work} até haver crédito. Ponha crédito, ou suba o teto, no painel do"
+        " laboratório.",
+    )
 
 
 def budget_alarms(pulse: Mapping[str, Any], *, hold: bool = False) -> list[Alarm]:

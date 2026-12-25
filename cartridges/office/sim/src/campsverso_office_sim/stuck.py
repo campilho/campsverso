@@ -26,6 +26,7 @@
   pausa de novo, antes de chamar um modelo.
 """
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, cast
@@ -43,6 +44,8 @@ from campsverso_office_sim.actions import (
     DOING,
     HAND_CANCELLED,
     HAND_OPEN_STATE,
+    NO_CREDIT,
+    NO_CREDIT_DAY,
     PARKED,
     PROJECT_PAUSED,
     TODO,
@@ -343,11 +346,63 @@ def _parked(ctx: ActionContext) -> EntityView | Rejection:
 
 
 def _by_cap(ctx: ActionContext, found: EntityView) -> bool:
-    """O pedido que o teto do projeto estacionou: o projeto dele está pausado (o M35)."""
+    """O pedido que o teto do projeto estacionou: o projeto dele está pausado (o M35). O da conta
+    sem crédito é do proprietário, mesmo num projeto pausado."""
     target = found.attributes.get("projeto")
+    if found.attributes.get(NO_CREDIT) is not None:
+        return False
     if target is None or found.attributes.get("travado_por") != PARK:
         return False
     return ctx.view.entity(str(target)).attributes.get("estado") == PROJECT_PAUSED
+
+
+def with_credit(view: WorldView, ops: WorldOps, dev: str) -> None:
+    """O dev volta a pegar pedidos: alguém pôs crédito, ou mandou tentar de novo."""
+    if view.entity(dev).attributes.get(NO_CREDIT) is not None:
+        ops.set_attributes(dev, visible={NO_CREDIT: None, NO_CREDIT_DAY: None})
+
+
+def release(
+    view: WorldView,
+    found: EntityView,
+    comment: str | None,
+    by: str,
+    ops: WorldOps,
+    *,
+    assignee: str | None = None,
+) -> None:
+    """O pedido `travado` volta para "a fazer", sem dono, com as contas da sessão zeradas (a
+    contagem recomeça daqui) e a nota guardada. Com `assignee`, ele é de outro dev, com as mãos
+    dele, e não as do pedido (a ADR-0112)."""
+    visible: dict[str, Scalar] = {
+        "estado": TODO,
+        "dono": None,
+        "trabalho": 0,
+        "travado_por": None,
+        "motivo_trava": None,
+        "sessoes_base": _int(found.attributes, "sessoes"),
+        "reflexoes": 0,
+        "outros_jeitos": 0,
+        "falhas": 0,
+        "interrupcoes": 0,
+        "bloqueio": None,
+        "sessao_jeito": None,
+        **STUCK_CLEARED,
+    }
+    if found.attributes.get(NO_CREDIT) is not None:
+        visible.update({NO_CREDIT: None, "com_dono": None})
+    released: dict[str, Any] = {
+        "ticket_id": found.entity_id,
+        "number": int(cast(int, found.attributes["numero"])),
+        "by": by,
+    }
+    if comment:
+        visible["comentario"] = comment
+        released["comment"] = comment
+    if assignee is not None:
+        visible.update({"para": assignee, "maos": None, "modelo": None})
+    ops.set_attributes(found.entity_id, visible=visible)
+    ops.emit(RELEASED, released)
 
 
 @dataclass(frozen=True)
@@ -379,32 +434,10 @@ class ReleaseTicket(OfficeAction):
         found, comment = _parked(ctx), self._comment(ctx)
         assert not isinstance(found, Rejection)
         assert not isinstance(comment, Rejection)
-        visible: dict[str, Scalar] = {
-            "estado": TODO,
-            "dono": None,
-            "trabalho": 0,
-            "travado_por": None,
-            "motivo_trava": None,
-            "sessoes_base": _int(found.attributes, "sessoes"),
-            "reflexoes": 0,
-            "outros_jeitos": 0,
-            "falhas": 0,
-            "interrupcoes": 0,
-            "bloqueio": None,
-            "sessao_jeito": None,
-            **STUCK_CLEARED,
-        }
-        released: dict[str, Any] = {
-            "ticket_id": found.entity_id,
-            "number": int(cast(int, found.attributes["numero"])),
-            "by": ctx.avatar_id,
-        }
-        if comment:
-            visible["comentario"] = comment
-            released["comment"] = comment
-        ops.set_attributes(found.entity_id, visible=visible)
+        if found.attributes.get(NO_CREDIT) is not None:
+            with_credit(ctx.view, ops, str(found.attributes["dono"]))
         resume_project(ctx.view, found, ops)
-        ops.emit(RELEASED, released)
+        release(ctx.view, found, comment or None, ctx.avatar_id, ops)
 
 
 def request_pause(view: WorldView, found: EntityView, by: str, via: str, ops: WorldOps) -> None:
@@ -481,7 +514,8 @@ class PhonePause:
 
 # Os freios de fora do kernel com que o dev estaciona o pedido (`park_ticket`).
 PROJECT_CAP = "teto_do_projeto"
-OUTSIDE_LIMITS = ("teto_do_pedido", PROJECT_CAP)
+OUTSIDE_LIMITS = ("teto_do_pedido", PROJECT_CAP, NO_CREDIT)
+ACCOUNT = re.compile(r"^[a-z0-9_-]{1,64}$")
 
 
 def _parkable(ctx: ActionContext) -> tuple[EntityView, str, str] | Rejection:
@@ -500,6 +534,9 @@ def _parkable(ctx: ActionContext) -> tuple[EntityView, str, str] | Rejection:
     if limit == PROJECT_CAP and mine.attributes.get("projeto") is None:
         number = mine.attributes["numero"]
         return Rejection("invalid_params", f"o pedido {number} não é de um projeto")
+    account = ctx.params.get("account")
+    if limit == NO_CREDIT and not (isinstance(account, str) and ACCOUNT.match(account)):
+        return Rejection("invalid_params", "account é o laboratório da conta sem crédito")
     reason = text(ctx.params, "reason", REASON_MAX, required=True)
     if isinstance(reason, Rejection):
         return reason
@@ -508,7 +545,9 @@ def _parkable(ctx: ActionContext) -> tuple[EntityView, str, str] | Rejection:
 
 @dataclass(frozen=True)
 class ParkTicket(OfficeAction):
-    """O dev estaciona o pedido que bateu num freio de fora do kernel (o teto de gasto, M32 §5)."""
+    """O dev estaciona o pedido que bateu num freio de fora do kernel: o teto de gasto (o M32, §5)
+    ou a conta do laboratório sem crédito (a ADR-0112), com o laboratório em `account`. Nela, o
+    kernel pergunta ao proprietário (`owner.py`), e o dev não pega outro pedido até a resposta."""
 
     name: str = "park_ticket"
 
@@ -523,6 +562,12 @@ class ParkTicket(OfficeAction):
         park(ctx.view, found, ctx.avatar_id, PARK, reason, ops)
         if limit == PROJECT_CAP:
             pause_project(ctx.view, found, ops)
+        if limit == NO_CREDIT:
+            account = str(ctx.params["account"])
+            ops.set_attributes(found.entity_id, visible={NO_CREDIT: account})
+            ops.set_attributes(
+                ctx.avatar_id, visible={NO_CREDIT: account, NO_CREDIT_DAY: ctx.view.day}
+            )
         ops.emit(
             LIMIT_REACHED,
             {
@@ -552,6 +597,8 @@ __all__ = [
     "after_close",
     "detect",
     "park",
+    "release",
     "request_pause",
     "signature",
+    "with_credit",
 ]

@@ -2936,6 +2936,10 @@ class LlmCallFailedV1(BaseModel):
     ]
     message: Annotated[str, Field(max_length=1000)]
     retryable: bool
+    credit: bool | None = None
+    """
+    Verdadeiro quando a conta do laboratório ficou sem crédito ou bateu num teto de gasto dela (ADR-0112): repetir não adianta, e alguém tem de pôr crédito. Sem o campo, a falha é outra.
+    """
 
 
 class MemoryBeliefFormedV1(BaseModel):
@@ -3288,7 +3292,7 @@ class OfficeHandPhonedV1(BaseModel):
         str | None, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")
     ] = None
     """
-    Só na pergunta do gerente ao proprietário (o M35, ADR-0106): o assunto, `plano`, `entrega` ou `travado`. As opções são do kernel, e só uma pessoa a responde. Sem o campo, a mão é de um dev.
+    Só na pergunta do gerente ao proprietário (o M35, ADR-0106): o assunto, `plano`, `entrega`, `travado` ou `credito` (a conta de um laboratório ficou sem crédito e parou pedidos, ADR-0112; o kernel a faz em nome do gerente). As opções são do kernel, e só uma pessoa a responde. Sem o campo, a mão é de um dev.
     """
 
 
@@ -3342,7 +3346,7 @@ class OfficeHandRaisedV1(BaseModel):
         str | None, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")
     ] = None
     """
-    Só na pergunta do gerente ao proprietário (o M35, ADR-0106): o assunto, `plano`, `entrega` ou `travado`. As opções são do kernel, e só uma pessoa a responde. Sem o campo, a mão é de um dev.
+    Só na pergunta do gerente ao proprietário (o M35, ADR-0106): o assunto, `plano`, `entrega`, `travado` ou `credito` (a conta de um laboratório ficou sem crédito e parou pedidos, ADR-0112; o kernel a faz em nome do gerente). As opções são do kernel, e só uma pessoa a responde. Sem o campo, a mão é de um dev.
     """
 
 
@@ -3383,7 +3387,7 @@ class OfficeLimitReachedV1(BaseModel):
     )
     limit: Annotated[str, Field(max_length=64, pattern="^[a-z][a-z0-9_]*$", title="Token")]
     """
-    Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`, `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida` e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo` (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada) `respostas_dev` (o fusível de respostas do dev), e as do M32 (ADR-0103): `sessoes_por_pedido` e `sessao_sem_mudanca` (os freios da sessão no kernel), `reflexoes_por_pedido` e `outro_jeito_por_pedido` (os freios da reflexão), `teto_do_pedido` (o pedido estacionado no teto de gasto) e `teto_do_projeto` (o pedido estacionado, e o projeto pausado, no teto de gasto do projeto, ADR-0106), e as do M37 (ADR-0108): `reuniao_tempo` e `reunioes_por_dia` (os tetos da reunião) e `especificacao_tempo` (a especificação que não veio), e a do M38 (ADR-0110): `desenho_tempo` (o plano que seguiu sem os desenhos que não vieram).
+    Qual trava: `mao_por_hora` e `mao_por_dia` (as mãos de um dev), `abrir_uma_por_vez`, `abrir_por_dia` e `abrir_janela` (o `/abrir`), `linha_cota` (as mensagens do dia), `fusivel_saida` e `fusivel_entrada` (o fusível da linha), `linha_tentativas` (a mensagem que falhou), `linha_robo` (a mensagem barrada pelo robô `telefone`), `linha_estranho` (uma conversa que não é a pareada) `respostas_dev` (o fusível de respostas do dev), e as do M32 (ADR-0103): `sessoes_por_pedido` e `sessao_sem_mudanca` (os freios da sessão no kernel), `reflexoes_por_pedido` e `outro_jeito_por_pedido` (os freios da reflexão), `teto_do_pedido` (o pedido estacionado no teto de gasto) e `teto_do_projeto` (o pedido estacionado, e o projeto pausado, no teto de gasto do projeto, ADR-0106), e as do M37 (ADR-0108): `reuniao_tempo` e `reunioes_por_dia` (os tetos da reunião) e `especificacao_tempo` (a especificação que não veio), e a do M38 (ADR-0110): `desenho_tempo` (o plano que seguiu sem os desenhos que não vieram), e a da ADR-0112: `sem_credito` (o pedido estacionado porque a conta do laboratório ficou sem crédito).
     """
     who: Annotated[str, Field(max_length=64, pattern="^[a-z0-9]+(-[a-z0-9]+)*$", title="EntityId")]
     """

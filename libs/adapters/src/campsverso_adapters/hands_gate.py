@@ -43,6 +43,7 @@ from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
 from campsverso_adapters import hands_customs
+from campsverso_adapters.credit import CREDIT, account_of, out_of_credit
 from campsverso_adapters.hands_world_tools import mcp_answer
 from campsverso_ports import CallMeter, HandsWorld, ModelRequest, ModelResponse, ModelUsage
 
@@ -723,14 +724,25 @@ class HandsGate:
         message = f"a porta das mãos recusou: {'; '.join(problems)} (a rede fechada, ADR-0095)"
         return self._dialect.error(403, "refused", message)
 
-    def _seen(self, status: int) -> None:
-        """O que a resposta de fora diz da saúde do provedor (o M32)."""
+    def _seen(self, status: int, content: bytes = b"") -> int:
+        """O que a resposta de fora diz da saúde do provedor (o M32), e o status que o harness vê:
+        a conta sem crédito (a ADR-0112) chega a ele como 402, que ninguém repete, e não como o
+        429 do limite de chamadas."""
         if status == 200:
             self.outage = None
+        elif out_of_credit(status, content):
+            self.outage = CREDIT
+            return 402
         elif status == 429:
             self.outage = "rate_limit"
         elif status >= 500:
             self.outage = "server"
+        return status
+
+    @property
+    def account(self) -> str | None:
+        """De quem é a conta que paga as chamadas desta porta."""
+        return account_of(self._upstream)
 
     def _unreachable(self, error: Exception) -> Response:
         """O provedor não respondeu (o tempo, a conexão): o harness vê um erro de servidor, que ele
@@ -779,7 +791,7 @@ class HandsGate:
             )
         except httpx2.TransportError as error:
             return self._unreachable(error)
-        self._seen(response.status_code)
+        status = self._seen(response.status_code, response.content)
         if response.status_code == 200:
             reader = self._dialect.reader()
             with contextlib.suppress(ValueError):
@@ -788,7 +800,7 @@ class HandsGate:
             self._record(request.url.path, body, model, reader, response.content, stream=False)
         return Response(
             response.content,
-            status_code=response.status_code,
+            status_code=status,
             media_type=response.headers.get("content-type"),
         )
 
@@ -807,15 +819,15 @@ class HandsGate:
             response = await self._client.send(upstream, stream=True)
         except httpx2.TransportError as error:
             return self._unreachable(error)
-        self._seen(response.status_code)
         if response.status_code != 200:
             content = await response.aread()
             await response.aclose()
             return Response(
                 content,
-                status_code=response.status_code,
+                status_code=self._seen(response.status_code, content),
                 media_type=response.headers.get("content-type"),
             )
+        self._seen(response.status_code)
         reader = self._dialect.reader()
         path = request.url.path
         media = response.headers.get("content-type") or "text/event-stream"

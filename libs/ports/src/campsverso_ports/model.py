@@ -105,11 +105,22 @@ class ModelCapabilities:
 class ModelCallError(Exception):
     """A chamada falhou, classificada: quem chama decide se repete; o evento leva o tipo."""
 
-    def __init__(self, kind: ErrorKind, message: str, *, retryable: bool | None = None) -> None:
+    def __init__(
+        self,
+        kind: ErrorKind,
+        message: str,
+        *,
+        retryable: bool | None = None,
+        credit: bool = False,
+    ) -> None:
         super().__init__(message)
         self.kind: ErrorKind = kind
         self.message = message
-        self.retryable = retryable if retryable is not None else kind in RETRYABLE_ERRORS
+        # A conta do laboratório ficou sem crédito ou bateu num teto de gasto dela (a ADR-0112):
+        # repetir não adianta, seja qual for o tipo do erro.
+        self.credit = credit
+        known = kind in RETRYABLE_ERRORS and not credit
+        self.retryable = retryable if retryable is not None else known
 
 
 def canonical_request(request: ModelRequest) -> dict[str, Any]:

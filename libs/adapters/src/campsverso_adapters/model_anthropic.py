@@ -17,6 +17,7 @@ from typing import Any, cast
 import anthropic
 from anthropic.types import Message
 
+from campsverso_adapters.credit import out_of_credit
 from campsverso_ports import (
     ModelCallError,
     ModelCapabilities,
@@ -184,10 +185,14 @@ class AnthropicModel:
         except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as error:
             raise ModelCallError("auth", error.message) from error
         except anthropic.RateLimitError as error:
-            raise ModelCallError("rate_limit", error.message) from error
+            credit = out_of_credit(429, error.body)
+            raise ModelCallError("rate_limit", error.message, credit=credit) from error
         except anthropic.APIStatusError as error:
+            credit = out_of_credit(error.status_code, error.body)
             kind = "server" if error.status_code >= 500 else "bad_request"
-            raise ModelCallError(kind, error.message) from error
+            if error.status_code == 402:
+                kind = "auth"  # como nos outros adaptadores
+            raise ModelCallError(kind, error.message, credit=credit) from error
 
     async def count_tokens(self, request: ModelRequest) -> int:
         params: dict[str, Any] = {

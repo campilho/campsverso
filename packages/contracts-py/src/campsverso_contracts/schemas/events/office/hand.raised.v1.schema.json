@@ -53,7 +53,7 @@
     },
     "about": {
       "$ref": "contracts://common/defs.v1#/$defs/token",
-      "description": "Só na pergunta do gerente ao proprietário (o M35, ADR-0106): o assunto, `plano`, `entrega` ou `travado`. As opções são do kernel, e só uma pessoa a responde. Sem o campo, a mão é de um dev."
+      "description": "Só na pergunta do gerente ao proprietário (o M35, ADR-0106): o assunto, `plano`, `entrega`, `travado` ou `credito` (a conta de um laboratório ficou sem crédito e parou pedidos, ADR-0112; o kernel a faz em nome do gerente). As opções são do kernel, e só uma pessoa a responde. Sem o campo, a mão é de um dev."
     }
   }
 }

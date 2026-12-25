@@ -917,3 +917,103 @@ def test_a_mente_solta_so_o_que_o_teto_do_projeto_parou() -> None:
     _act(core, "kenji", "park_ticket", given, "script/dev")
     core.drain()
     assert _refusal(_mind(core, "release_ticket", {"target": "pedido-002"})) == "not_allowed"
+
+
+# --------------------------------------------------- a conta sem crédito (a ADR-0112)
+
+
+def _dry(core: KernelCore, dev: str, account: str = "google") -> list[Fact]:
+    given = {"limit": "sem_credito", "account": account, "reason": "A conta ficou sem crédito."}
+    _act(core, dev, "park_ticket", given, DEV)
+    return core.drain()
+
+
+def _loose(core: KernelCore, title: str) -> None:
+    _manager(
+        core, "write_ticket", {"title": title, "description": "x", "acceptance": "y", "size": "P"}
+    )
+
+
+def _minute(core: KernelCore) -> list[Fact]:
+    core.advance(4 * 60 + 1)  # ticks de 250 ms
+    return core.drain()
+
+
+def _two_dry() -> tuple[KernelCore, list[Fact]]:
+    """O pedido 2, do projeto, com o Kenji, e o 5, solto, com a Lívia: a mesma conta secou."""
+    core = _planned()
+    _take(core, "kenji")
+    _loose(core, "Solto")
+    _take(core, "livia", "pedido-005")
+    facts = _dry(core, "kenji")
+    (limit,) = _only(facts, "office.limit.reached")
+    assert (limit["limit"], limit["about"]) == ("sem_credito", "pedido-002")
+    _dry(core, "livia")
+    return core, _minute(core)
+
+
+def test_a_conta_sem_credito_pergunta_ao_proprietario_uma_vez_por_laboratorio() -> None:
+    core, facts = _two_dry()
+    raised = _only(facts, "office.hand.raised")
+    assert len(raised) <= 1  # a outra pode ter saído enquanto a Lívia estacionava
+    hand = _state(core, "mao-001", "pergunta")
+    assert "A conta do Google ficou sem crédito" in hand
+    assert _state(core, "mao-001", "assunto") == "credito"
+    assert _state(core, "mao-001", "ligada") == "gerente"  # já nasce no telefone
+    assert _state(core, PROJECT) == "em_andamento"  # os outros devs seguem
+    _minute(core)
+    assert "mao-002" not in core.world.entity_map  # uma por laboratório
+    # Quem tem a conta seca não estaciona o quadro inteiro.
+    _loose(core, "Outro")
+    assert _refusal(_take(core, "livia", "pedido-006")) == "not_ready"
+    # A mente do gerente não responde nem solta: é do proprietário.
+    asked = {"target": "mao-001", "option": 1}
+    assert _refusal(_mind(core, "answer_hand", asked)) is not None
+    assert _refusal(_mind(core, "release_ticket", {"target": "pedido-002"})) is not None
+
+
+def test_ja_pus_credito_solta_todos_os_parados_pela_conta() -> None:
+    core, _ = _two_dry()
+    facts = _answer(core, option=1)
+    assert {f["number"] for f in _only(facts, "office.ticket.released")} == {2, 5}
+    for ticket in ("pedido-002", "pedido-005"):
+        assert (_state(core, ticket), _state(core, ticket, "sem_credito")) == ("a_fazer", None)
+    _take(core, "livia", "pedido-005")
+    assert _state(core, "pedido-005") == "fazendo"
+
+
+def test_dar_a_outro_dev_passa_o_pedido_a_quem_tem_credito() -> None:
+    core = _planned()
+    _loose(core, "Solto")
+    _take(core, "livia", "pedido-005")
+    _dry(core, "livia")
+    _minute(core)
+    options = str(_state(core, "mao-001", "opcoes")).split("\n")
+    assert options == ["Já pus crédito", "Dar a outro dev", "Vejo na tela"]
+    _answer(core, option=2)
+    other = _state(core, "pedido-005", "para")
+    assert other not in (None, "livia")
+    assert _state(core, "pedido-005") == "a_fazer"
+    _minute(core)
+    assert "mao-002" not in core.world.entity_map
+    assert _refusal(_take(core, "livia", "pedido-002")) == "not_ready"  # a conta dela segue seca
+
+
+def test_vejo_na_tela_deixa_parado_e_nao_pergunta_de_novo() -> None:
+    core, _ = _two_dry()
+    _answer(core, option=len(str(_state(core, "mao-001", "opcoes")).split("\n")))
+    _minute(core)
+    assert "mao-002" not in core.world.entity_map
+    assert _state(core, "pedido-005") == "travado"
+    _manager(core, "release_ticket", {"target": "pedido-005"})  # soltar na tela também vale
+    assert _state(core, "pedido-005", "com_dono") is None
+    _take(core, "livia", "pedido-005")
+    assert _state(core, "pedido-005") == "fazendo"
+
+
+def test_a_conta_sem_credito_diz_de_qual_laboratorio() -> None:
+    core = _planned()
+    _take(core, "kenji")
+    given = {"limit": "sem_credito", "reason": "A conta ficou sem crédito."}
+    _act(core, "kenji", "park_ticket", given, DEV)
+    assert _refusal(core.drain()) == "invalid_params"

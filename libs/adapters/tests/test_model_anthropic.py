@@ -335,3 +335,35 @@ async def test_a_conversa_com_blocos_do_conselheiro_vai_pela_beta() -> None:
         _request(messages=history)
     )
     assert seen["beta"] == "advisor-tool-2026-03-01"
+
+
+@pytest.mark.parametrize(
+    ("status", "error", "kind"),
+    [
+        (402, {"type": "billing_error", "message": "x"}, "auth"),
+        (
+            400,
+            {"type": "invalid_request_error", "message": "Your credit balance is too low"},
+            "bad_request",
+        ),
+        (
+            429,
+            {
+                "type": "rate_limit_error",
+                "message": "x",
+                "details": {"error_code": "enforced_spend_limit_reached"},
+            },
+            "rate_limit",
+        ),
+    ],
+)
+async def test_a_conta_sem_credito_nao_se_repete(
+    status: int, error: dict[str, Any], kind: str
+) -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(status, json={"type": "error", "error": error})
+
+    with pytest.raises(ModelCallError) as caught:
+        await AnthropicModel(_client(handler), clock=FakeWallClock()).complete(_request())
+    found = caught.value
+    assert (found.kind, found.retryable, found.credit) == (kind, False, True)

@@ -34,6 +34,7 @@ from typing import Any, cast
 
 import httpx2
 
+from campsverso_adapters.credit import out_of_credit
 from campsverso_ports import (
     ErrorKind,
     ModelCallError,
@@ -68,8 +69,15 @@ type Sleep = Callable[[float], Awaitable[None]]
 class _AttemptError(ModelCallError):
     """Uma tentativa que falhou, com a espera que o servidor pediu (`Retry-After`), se pediu."""
 
-    def __init__(self, kind: ErrorKind, message: str, retry_after: float | None = None) -> None:
-        super().__init__(kind, message)
+    def __init__(
+        self,
+        kind: ErrorKind,
+        message: str,
+        retry_after: float | None = None,
+        *,
+        credit: bool = False,
+    ) -> None:
+        super().__init__(kind, message, credit=credit)
         self.retry_after = retry_after
 
 
@@ -302,7 +310,8 @@ def _failure(status: int, body: Any, retry_after: str | None = None) -> _Attempt
             wait = float(retry_after)
         except ValueError:
             wait = None
-    return _AttemptError(_kind(status), message[:1000], wait)
+    credit = out_of_credit(status, found)
+    return _AttemptError(_kind(status), message[:1000], wait, credit=credit)
 
 
 def _midway(choice: Mapping[str, Any]) -> str:
@@ -417,7 +426,9 @@ class OpenRouterModel:
                 return await self._attempt(body, self.timeout_for(request)), attempt + 1
             except _AttemptError as failed:
                 if not failed.retryable or attempt == self._max_retries:
-                    raise ModelCallError(failed.kind, failed.message) from failed
+                    raise ModelCallError(
+                        failed.kind, failed.message, credit=failed.credit
+                    ) from failed
                 wait = failed.retry_after if failed.retry_after is not None else 0.5 * 2**attempt
                 await self._sleep(min(wait, self._max_wait_seconds))
         raise AssertionError("o laço sempre volta ou levanta")  # pragma: no cover

@@ -3770,6 +3770,10 @@ export interface LlmCallFailedV1 {
     "rate_limit" | "timeout" | "connection" | "auth" | "bad_request" | "server" | "cassette_miss";
   message: string;
   retryable: boolean;
+  /**
+   * Verdadeiro quando a conta do laboratório ficou sem crédito ou bateu num teto de gasto dela (ADR-0112): repetir não adianta, e alguém tem de pôr crédito. Sem o campo, a falha é outra.
+   */
+  credit?: boolean;
 }
 /**
  * Uma crença nova (ADR-0060; contratos §8.4): o que o agente passou a acreditar, com quanta confiança, por que evidências e de que origem.

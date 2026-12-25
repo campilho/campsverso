@@ -23,6 +23,7 @@ from campsverso_contracts import subject
 from campsverso_phone.central import (
     ANSWER,
     BUDGET_SET,
+    CALL_FAILED,
     ENTERED,
     LIMIT_REACHED,
     MEETING_CLOSED,
@@ -1013,6 +1014,31 @@ async def test_as_travas_do_dia_vao_ao_estado_e_o_fusivel_do_dev_avisa() -> None
         "- mão acima da cota da hora, 1 vez (Lívia)"
     )
     assert office.blobs.get("travas.json")  # o dia fica gravado para uma subida
+
+
+async def test_a_conta_sem_credito_avisa_uma_vez_por_dia_e_por_laboratorio() -> None:
+    """A ADR-0112: a do gerente, a do revisor e a do FOS; a da oficina vira uma mão."""
+    office = Office()
+    await office.central.start()
+
+    async def failed(at: str, **data: Any) -> None:
+        fact = _fact(CALL_FAILED, **{"provider": "openai", "credit": True, **data})
+        await office.bus.publish(subject(CALL_FAILED, W), fact | {"time": at})
+
+    today = "2026-12-07T13:00:00Z"
+    await failed("2026-12-06T13:00:00Z", purpose="review")  # a de ontem, na subida
+    await failed(today, purpose="workshop")
+    await failed(today, purpose="review", credit=False)
+    await office.central.pump()
+    assert office.telegram.sent == []
+    await failed(today, purpose="review")
+    await failed(today, purpose="review")
+    await failed(today, purpose="knowledge", provider="google")
+    await office.central.pump()
+    openai, google = [m.text for m in office.telegram.sent]
+    assert openai.startswith("A conta da OpenAI ficou sem crédito")
+    assert "O revisor não lê as entregas até haver crédito." in openai
+    assert "O FOS 9000 não responde" in google
 
 
 async def test_o_pausar_manda_o_comando_e_responde_com_o_fato() -> None:

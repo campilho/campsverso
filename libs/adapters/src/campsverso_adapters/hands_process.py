@@ -557,4 +557,5 @@ class ProcessHands:
             reason,
             round(gate.cost_usd, 8),
             outage=None if reason == "pronto" else gate.outage,
+            account=gate.account,
         )

@@ -116,6 +116,17 @@ DOING = "fazendo"
 GUARD_SILENCE_SECONDS = 15.0
 # O teto de gasto com que o dev estaciona um pedido (`park_ticket`).
 TICKET_CAP, PROJECT_CAP = "teto_do_pedido", "teto_do_projeto"
+# A conta do laboratório sem crédito (a ADR-0112): o dev estaciona o pedido na hora, em vez de
+# tentar de novo de meia em meia hora, e o kernel pergunta ao proprietário.
+NO_CREDIT = "sem_credito"
+CREDIT = "credit"
+ACCOUNTS = {
+    "anthropic": "da Anthropic",
+    "openai": "da OpenAI",
+    "google": "do Google",
+    "deepseek": "da DeepSeek",
+    "openrouter": "da OpenRouter",
+}
 OFF_LINE = "Fiquei sem bateria: não consigo mais programar hoje."
 # O freio do telefone (o M29): o `/parar` desliga a mente como o teto, até o `/religar`.
 STOPPED_LINE = "O gerente pediu para eu parar: sigo só na rotina até ele religar."
@@ -447,6 +458,7 @@ class OfficeMind:
         # das mãos param, e a conversa segue. Sem ele, a mente desliga, como antes.
         self._hold_on_cap = hold_on_cap
         self._said_held = False
+        self._no_credit: dict[str, str] = {}  # o pedido parado e o laboratório sem crédito
         self._park_asked: str | None = None  # o pedido no teto de gasto, estacionado pelo dev
         self._background = background
         self._port = port
@@ -677,7 +689,7 @@ class OfficeMind:
         attributes = cast(Mapping[str, Any], ticket.get("attributes") or {})
         over = self._over(ticket_id, attributes)
         if over is None or attributes.get("sessao") is not None:
-            return None
+            return self._park_no_credit(ticket_id, attributes)
         if self._park_asked == ticket_id:
             return {"action": "wait", "params": {"seconds": 5}, "intent": "estacionando o pedido"}
         self._park_asked = ticket_id
@@ -699,6 +711,34 @@ class OfficeMind:
             "action": "park_ticket",
             "params": {"target": ticket_id, "limit": over, "reason": reason},
             "intent": f"estacionar o pedido {number}: o teto de gasto",
+        }
+
+    def _park_no_credit(
+        self, ticket_id: str, attributes: Mapping[str, Any]
+    ) -> dict[str, Any] | None:
+        """O pedido cuja última sessão, ou reflexão, parou na conta sem crédito: o dev o estaciona
+        uma vez. O pedido que alguém soltou (a conta das sessões recomeçou) tenta de novo."""
+        account = self._no_credit.get(ticket_id)
+        if account is None or attributes.get("sessao") is not None:
+            return None
+        if int(attributes.get("sessoes") or 0) == int(attributes.get("sessoes_base") or 0):
+            del self._no_credit[ticket_id]
+            self._park_asked = None
+            return None
+        if self._park_asked == ticket_id:
+            return {"action": "wait", "params": {"seconds": 5}, "intent": "estacionando o pedido"}
+        self._park_asked = ticket_id
+        number = attributes.get("numero", "?")
+        self._warn("mind.no_credit", ticket=ticket_id, account=account)
+        return {
+            "action": "park_ticket",
+            "params": {
+                "target": ticket_id,
+                "limit": NO_CREDIT,
+                "account": account,
+                "reason": f"A conta {ACCOUNTS.get(account, account)} ficou sem crédito.",
+            },
+            "intent": f"estacionar o pedido {number}: a conta sem crédito",
         }
 
     def _update_off(self) -> None:
@@ -990,7 +1030,10 @@ class OfficeMind:
         if refused is not None:
             chosen = _mechanical_park(f"A reflexão foi recusada: {refused}")
         else:
-            chosen = await self._reflection(ticket, view)
+            reflected = await self._reflection(ticket, view)
+            if reflected is None:
+                return self._park_no_credit(ticket_id, attributes)
+            chosen = reflected
         params = {"target": ticket_id, **chosen}
         self._reflect_asked = (ticket_id, reflections + 1)
         return {
@@ -1001,8 +1044,9 @@ class OfficeMind:
 
     async def _reflection(
         self, ticket: Mapping[str, Any], view: Mapping[str, Any]
-    ) -> dict[str, Any]:
-        """A chamada curta do modelo da mente, com `refletir` só; se ela falha, estacionar."""
+    ) -> dict[str, Any] | None:
+        """A chamada curta do modelo da mente, com `refletir` só; se ela falha, estacionar. None
+        quando a conta está sem crédito: o pedido estaciona por ela (a ADR-0112)."""
         ticket_id = str(ticket["entity_id"])
         attributes = cast(Mapping[str, Any], ticket.get("attributes") or {})
         if self._reflect_tool is None:
@@ -1035,6 +1079,9 @@ class OfficeMind:
             response = await self._port.complete(request)
         except ModelCallError as error:
             self._warn("mind.reflection_failed", ticket=ticket_id, kind=error.kind)
+            if error.credit:
+                self._no_credit[ticket_id] = self._port.provider
+                return None
             return _mechanical_park(f"Não consegui refletir sobre o pedido: {error.kind}.")
         use = next((u for u in response.tool_uses() if u.get("name") == tool["name"]), None)
         given = cast(Mapping[str, Any], (use or {}).get("input") or {})
@@ -1345,6 +1392,16 @@ class OfficeMind:
                 close["reason"] = reason
             elif self._stop:
                 ending, outcome = "interrupcao", None  # a mente desligou: a fala é a do desligar
+            elif result.outage == CREDIT:  # a conta sem crédito: o pedido vai estacionar
+                ending = "interrupcao"
+                account = result.account or self._port.provider
+                self._no_credit[ticket_id] = account
+                whose = ACCOUNTS.get(account, account)
+                outcome = _say(
+                    f"Parei o pedido {number}: a conta {whose} ficou sem crédito. O proprietário"
+                    " precisa ver isso."
+                )
+                close["reason"] = f"a conta {whose} sem crédito"
             elif result.outage is not None:  # o provedor do modelo fora do ar: vem de fora
                 ending = "interrupcao"
                 self._warn("mind.provider_outage", ticket=ticket_id, kind=result.outage)

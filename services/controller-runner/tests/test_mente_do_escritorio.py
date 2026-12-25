@@ -1723,6 +1723,44 @@ async def test_o_provedor_fora_do_ar_e_uma_interrupcao_e_o_dev_diz_uma_vez(
     assert quiet["action"] == "work"  # a segunda interrupção seguida só espera
 
 
+async def test_a_conta_sem_credito_estaciona_o_pedido_em_vez_de_tentar_de_novo(
+    repo: Path, tmp_path: Path
+) -> None:
+    """O defeito 8 do ensaio (a ADR-0112): no dia 24/dez, a sessão voltou de meia em meia hora."""
+    port = Scripted(ModelCallError("rate_limit", "spending cap", credit=True))
+    telemetry = MemoryTelemetry()
+    mind, _, _ = _mind(port, repo, tmp_path, background=False, telemetry=telemetry)
+    close = await _decide(mind, _snapshot())
+    assert len(port.requests) == 1  # nem a mesma sessão repete
+    params = close["params"]
+    assert (params["ending"], params["reason"]) == ("interrupcao", "a conta roteiro sem crédito")
+    closed = _closing(_snapshot(), close)
+    closed["view"]["entities"][0]["attributes"].update(sessoes=1, sessoes_base=0)
+    said = await _decide(mind, closed)
+    assert "ficou sem crédito" in said["params"]["text"]
+    parked = await _decide(mind, closed)
+    assert parked["action"] == "park_ticket"
+    assert parked["params"] == {
+        "target": "pedido-001",
+        "limit": "sem_credito",
+        "account": "roteiro",
+        "reason": "A conta roteiro ficou sem crédito.",
+    }
+    assert (await _decide(mind, closed))["action"] == "wait"  # uma vez só, à espera do kernel
+    assert "mind.no_credit" in telemetry.events("warning")
+    # Alguém pôs crédito e soltou o pedido: a mente tenta de novo.
+    freed = _snapshot(session=None, sessoes=1, sessoes_base=1)
+    assert (await _decide(mind, freed))["action"] == "open_session"
+
+
+async def test_a_reflexao_sem_credito_estaciona_pela_conta(repo: Path, tmp_path: Path) -> None:
+    port = Scripted(ModelCallError("auth", "402", credit=True))
+    mind, _, _ = _mind(port, repo, tmp_path, background=False, reflect_tool=office_reflect_tool())
+    mind._open_asked = None  # pyright: ignore[reportPrivateUsage]
+    parked = await _decide(mind, _stuck())
+    assert (parked["action"], parked["params"]["limit"]) == ("park_ticket", "sem_credito")
+
+
 # ---------------------------------------------------------------- a trava e a reflexão (o M32, §2)
 
 

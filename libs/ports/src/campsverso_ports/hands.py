@@ -114,7 +114,8 @@ class HandsResult:
     (o custo que vale é o da guarda); `tests` é a primeira linha dos últimos testes, quando as mãos
     os rodam por uma ferramenta própria. `outage` é o tipo da última falha do provedor (o
     `rate_limit`, o `server`, a `connection` ou o `timeout`) quando a sessão acabou sem o fim
-    normal e a falha veio de fora: a sessão foi interrompida, e não falhou (o M32)."""
+    normal e a falha veio de fora: a sessão foi interrompida, e não falhou (o M32). O `credit` é a
+    conta sem crédito (a ADR-0112), e `account` diz de qual laboratório, quando as mãos sabem."""
 
     done: bool
     summary: str
@@ -124,6 +125,7 @@ class HandsResult:
     cost_usd: float | None = None
     tests: str = ""
     outage: str | None = None
+    account: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

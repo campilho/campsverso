@@ -28,6 +28,7 @@ LIMITS = {
     "linha_robo": "mensagem barrada pelo robô",
     "linha_estranho": "conversa de fora",
     "respostas_dev": "fusível de respostas do dev",
+    "sem_credito": "conta do laboratório sem crédito",
 }
 TICKET_STATES = (("a_fazer", "a fazer", "a fazer"), ("fazendo", "fazendo", "fazendo"))
 DELIVERED = ("entregue", "entregue", "entregues")

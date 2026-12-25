@@ -442,3 +442,14 @@ def test_o_mundo_escolhe_quem_vai_direto(tmp_path: Path) -> None:
     assert merged.direct["deepseek-flash"] == "deepseek"  # o do ambiente continua
     assert provider_of(ASTRA, merged.routes, merged.direct) == "openai"
     assert for_world(env, replace(world, direct={})) is env
+
+
+async def test_a_conta_sem_credito_falha_na_primeira_e_diz_que_e_ela() -> None:
+    """A ADR-0112: o 429 do teto de gasto não é o limite de chamadas, e não se repete."""
+    body = {"error": {"type": "insufficient_quota", "code": "insufficient_quota", "message": "x"}}
+    waits: list[float] = []
+    model = _openai(lambda r: httpx2.Response(429, json=body), waits)
+    with pytest.raises(ModelCallError) as caught:
+        await model.complete(_request(ASTRA))
+    found = caught.value
+    assert (found.kind, found.credit, found.retryable, waits) == ("rate_limit", True, False, [])

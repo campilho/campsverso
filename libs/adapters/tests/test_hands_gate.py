@@ -316,3 +316,26 @@ async def test_a_porta_guarda_a_falha_do_provedor_ate_a_proxima_resposta(stream:
         (504, "timeout"),
         *([] if stream else [(200, None)]),  # o provedor voltou: a interrupção acabou
     ]
+
+
+@pytest.mark.parametrize("stream", [False, True], ids=["inteira", "streaming"])
+async def test_a_conta_sem_credito_nao_e_o_limite_de_chamadas(stream: bool) -> None:
+    """A ADR-0112: o 429 do teto de gasto vira `credit`, e o harness vê um 402, que não repete."""
+    said = "Your project is rate-limited to prevent exceeding its monthly spending cap."
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(429, json={"error": {"code": 429, "message": said}})
+
+    gate = HandsGate(
+        Meter(),
+        api_key=KEY,
+        harness="claude_code",
+        avatar_id="camps",
+        ticket_id="pedido-7",
+        transport=httpx2.MockTransport(handle),
+        upstream="https://api.deepseek.com/anthropic",
+    )
+    async with gate:
+        response = await _post(gate, _body(stream=stream))
+    assert (response.status_code, gate.outage, gate.account) == (402, "credit", "deepseek")
+    assert said in response.text

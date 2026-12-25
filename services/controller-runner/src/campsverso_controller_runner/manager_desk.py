@@ -139,6 +139,8 @@ def capped(view: Mapping[str, Any], projects: Mapping[str, Any]) -> Mapping[str,
         a = _attrs(ticket)
         if a.get("estado") != PARKED or a.get("travado_por") != "estacionar":
             continue
+        if a.get("sem_credito"):  # a conta do laboratório, e não o teto: é do proprietário
+            continue
         owner = next(
             (p for p in _entities(view, PROJECT) if p["entity_id"] == a.get("projeto")), None
         )

@@ -137,6 +137,7 @@ class MeteredModel:
                     "error": error.kind,
                     "message": error.message[:1000],
                     "retryable": error.retryable,
+                    **({"credit": True} if error.credit else {}),
                 },
             )
             raise

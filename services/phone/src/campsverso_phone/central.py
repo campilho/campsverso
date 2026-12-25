@@ -48,7 +48,14 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, cast
 
 from campsverso_contracts import CONTRACT_TYPES, subject
-from campsverso_phone.alarms import Alarm, budget_alarms, project_name, supervisor_alarm, usd
+from campsverso_phone.alarms import (
+    Alarm,
+    budget_alarms,
+    credit_alarm,
+    project_name,
+    supervisor_alarm,
+    usd,
+)
 from campsverso_phone.commands import HELP, Command, parse
 from campsverso_phone.line import Fuse, Line, LineRules, from_user
 from campsverso_phone.pairing import Pairing, new_code
@@ -107,6 +114,7 @@ PAUSE_REQUESTED = "campsverso.office.session.pause_requested.v1"
 REJECTED = "campsverso.world.command.rejected.v1"
 GUARD_PULSE = "campsverso.live.budget.v1"
 LIMIT_REACHED = "campsverso.office.limit.reached.v1"
+CALL_FAILED = "campsverso.llm.call.failed.v1"
 SENT = "campsverso.office.phone.sent.v1"
 RECEIVED = "campsverso.office.phone.received.v1"
 PAIR = "campsverso.cmd.ops.phone.pair.v1"
@@ -260,6 +268,7 @@ class PhoneCentral:
         self._world_consumer: Consumer | None = None
         self._rejections: Consumer | None = None
         self._limit_consumer: Consumer | None = None
+        self._failed_consumer: Consumer | None = None
         self._limits_live = False  # depois de alcançar as travas, o fusível de um dev avisa
         self._limits_day, self.limits = self._load_limits()
         self._stranger_at: datetime | None = None
@@ -375,6 +384,9 @@ class PhoneCentral:
         )
         await self._limit_consumer.caught_up()
         self._limits_live = True
+        self._failed_consumer = await self._bus.consume(
+            subject(CALL_FAILED, w), f"phone-{w}-failed", self._on_failed
+        )
         self._guard_live = await self._bus.subscribe(f"campsverso.{w}.live.budget", self._on_guard)
         self._pair_consumer = await self._bus.consume(
             subject(PAIR, w), f"phone-{w}-pair", self._on_pair
@@ -390,6 +402,7 @@ class PhoneCentral:
             self._world_consumer,
             self._rejections,
             self._limit_consumer,
+            self._failed_consumer,
             self._pair_consumer,
         ):
             if consumer is not None:
@@ -1153,6 +1166,25 @@ class PhoneCentral:
         except Exception as error:
             self.failure = error
             raise
+
+    async def _on_failed(self, batch: Sequence[tuple[str, Envelope]]) -> None:
+        try:
+            for _, envelope in batch:
+                self.on_call_failed(envelope)
+        except Exception as error:
+            self.failure = error
+            raise
+
+    def on_call_failed(self, envelope: Envelope) -> None:
+        """Uma chamada de modelo que falhou: só a conta sem crédito (a ADR-0112) vira alarme, e só
+        a de hoje, no relógio de parede: a primeira subida lê as falhas antigas do stream."""
+        now, zone = self._clock.now(), self.line.rules.zone
+        day = datetime.fromisoformat(str(envelope["time"]).replace("Z", "+00:00")).astimezone(zone)
+        if day.date() != now.astimezone(zone).date():
+            return
+        alarm = credit_alarm(cast(Mapping[str, Any], envelope["data"]), day.date().isoformat())
+        if alarm is not None:
+            self._alarm(alarm, now)
 
     def on_limit(self, envelope: Envelope) -> None:
         """Uma trava atingida, de quem for: conta no dia dela, para o `/estado`. O fusível de

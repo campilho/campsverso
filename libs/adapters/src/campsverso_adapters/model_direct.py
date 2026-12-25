@@ -39,6 +39,7 @@ from typing import Any, cast
 
 import httpx2
 
+from campsverso_adapters.credit import out_of_credit
 from campsverso_ports import (
     ErrorKind,
     ModelCallError,
@@ -70,8 +71,15 @@ type Sleep = Callable[[float], Awaitable[None]]
 
 
 class _AttemptError(ModelCallError):
-    def __init__(self, kind: ErrorKind, message: str, retry_after: float | None = None) -> None:
-        super().__init__(kind, message)
+    def __init__(
+        self,
+        kind: ErrorKind,
+        message: str,
+        retry_after: float | None = None,
+        *,
+        credit: bool = False,
+    ) -> None:
+        super().__init__(kind, message, credit=credit)
         self.retry_after = retry_after
 
 
@@ -139,7 +147,8 @@ def _failure(status: int, body: Any, retry_after: str | None) -> _AttemptError:
             wait = float(retry_after)
         except ValueError:
             wait = None
-    return _AttemptError(_kind(status), message[:1000], wait)
+    credit = out_of_credit(status, found)
+    return _AttemptError(_kind(status), message[:1000], wait, credit=credit)
 
 
 # ----------------------------------------------------------------------------- a OpenAI
@@ -480,7 +489,9 @@ class _DirectModel:
                 return answer, attempt + 1, started
             except _AttemptError as failed:
                 if not failed.retryable or attempt == self._max_retries:
-                    raise ModelCallError(failed.kind, failed.message) from failed
+                    raise ModelCallError(
+                        failed.kind, failed.message, credit=failed.credit
+                    ) from failed
                 wait = failed.retry_after if failed.retry_after is not None else 0.5 * 2**attempt
                 await self._sleep(min(wait, self._max_wait_seconds))
         raise AssertionError("o laço sempre volta ou levanta")  # pragma: no cover
@@ -528,7 +539,9 @@ class OpenAIModel(_DirectModel):
         answer, attempts, started = await self._post(request)
         if answer.get("status") == "failed" or answer.get("error"):
             error = cast(Mapping[str, Any], answer.get("error") or {})
-            raise ModelCallError("server", str(error.get("message") or "a resposta falhou"))
+            credit = out_of_credit(429, answer)  # o código do erro vem no corpo, num 200
+            said = str(error.get("message") or "a resposta falhou")
+            raise ModelCallError("server", said, credit=credit)
         output = cast(Sequence[Mapping[str, Any]], answer.get("output") or ())
         content, refused = openai_blocks(output)
         details = cast(Mapping[str, Any], answer.get("incomplete_details") or {})
