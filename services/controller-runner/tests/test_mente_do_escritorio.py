@@ -1057,6 +1057,23 @@ async def test_passado_o_tamanho_do_pedido_a_sessao_interrompida_volta(
     assert mind.sessions == 2
 
 
+async def test_cada_entrega_tem_o_nome_dela(repo: Path, tmp_path: Path) -> None:
+    """24/dez, no ensaio: a Mei, depois do Rafael, gravou o patch por cima do dele, porque o nome
+    só tinha a base e o contador da mente. O nome leva o dev e a sessão que o kernel conta, e a
+    mente que recomeça não repete."""
+    port = Scripted(
+        [_use("escrever", path="tools/testador.py", content="OK = 1\n")],
+        [_use("pronto", resumo="Escrevi o testador.")],
+    )
+    mind, _, _ = _mind(port, repo, tmp_path, background=False)
+    mind._open_asked = ("pedido-001", 4)  # pyright: ignore[reportPrivateUsage]
+    deliver = await _through(mind, _opened(_snapshot(), 4))
+    assert deliver is not None
+    assert mind.sessions == 1
+    ref = str(deliver["params"]["patch"]["ref"])
+    assert ref.endswith("-tiago-4.patch")
+
+
 def _later_minute(delivery: Mapping[str, Any], minutes: int) -> dict[str, Any]:
     shown = copy.deepcopy(dict(delivery))
     shown["view"]["clock"]["sim_time"] = f"2026-11-16T10:{minutes:02d}:00-03:00"

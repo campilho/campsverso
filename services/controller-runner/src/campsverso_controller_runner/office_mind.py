@@ -1321,7 +1321,7 @@ class OfficeMind:
                 ending, outcome = "pausa", None
                 close["note"] = _handoff(world.paused)
             elif result.done:
-                outcome = await self._outcome(space, result, ticket)
+                outcome = await self._outcome(space, result, ticket, session)
                 ending = "pronto" if outcome.get("action") == "deliver" else "falha"
             elif (over := self._over(ticket_id)) is not None:  # o teto de gasto: vem de fora
                 ending = "interrupcao"
@@ -1489,7 +1489,7 @@ class OfficeMind:
         )
 
     async def _outcome(
-        self, space: Workspace, result: HandsResult, ticket: Mapping[str, Any]
+        self, space: Workspace, result: HandsResult, ticket: Mapping[str, Any], session: int
     ) -> dict[str, Any]:
         number, summary = cast(Mapping[str, Any], ticket["attributes"])["numero"], result.summary
         if not result.done:
@@ -1499,7 +1499,9 @@ class OfficeMind:
             f"entregar o pedido {number}: {summary}" if summary else f"entregar o pedido {number}"
         )
         deliver: dict[str, Any] = {"action": "deliver", "params": {}, "intent": intent[:500]}
-        stamp = f"{space.base[:12]}-{self.sessions}"
+        # O dev e o número da sessão no pedido, que o kernel conta: um nome só por entrega, mesmo
+        # com o pedido passando a outro dev ou a mente recomeçando (a ADR-0112).
+        stamp = f"{space.base[:12]}-{self._avatar}-{session}"
         only = design_path(ticket, self._avatar)  # o desenho leva só o arquivo dele (o M38)
         return await self._workshop.finish(space, deliver, stamp, clearance_of(ticket), only)
 
