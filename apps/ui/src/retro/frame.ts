@@ -3,7 +3,8 @@
  * da direita. A moldura não decide nada: cada botão chama uma ação que vira proposta, como hoje.
  *
  * Três arranjos das mesmas peças: o monitor maior, a partir de 1180 px (briefing-tela-2.md, §6;
- * ADR-0092), com a sala escalada e o painel embaixo da tela; o iPad, com a barra de baixo; e o
+ * ADR-0092), com a sala escalada e a barra das pessoas na largura da janela (`counter.ts`;
+ * briefing-tela-6.md, §2); o iPad, com a barra de baixo; e o
  * celular (§4), com a faixa, as abas e a barra de ação.
  *
  * Ela entra só no escritório. A tela monta a página de sempre e, quando o estado diz que é o
@@ -18,7 +19,8 @@ import { summonsOf } from "../panels/office.ts";
 import { Portrait } from "../panels/portrait.ts";
 import { FosPortrait } from "./fosportrait.ts";
 import { actionIcon } from "./icons.ts";
-import { BIG, ROOM, roomLayout, SHRINK, shrinkSteps, type Shrink } from "./layout.ts";
+import { Counter, type CounterInput } from "./counter.ts";
+import { BIG, ROOM, roomLayout } from "./layout.ts";
 import { segmentsBar } from "./bits.ts";
 import type { Chip, ClockView, Light } from "./model.ts";
 import type { ProjectChip } from "./mural.ts";
@@ -42,6 +44,10 @@ export interface FrameActions {
   camera(mode: Camera): void;
   /** A tela do dev: a sessão dele na oficina (ADR-0089). */
   screen(devId: string): void;
+  /** Abrir a conversa na pergunta de uma mão levantada (o cartão amarelo da barra). */
+  answer(handId: string): void;
+  /** O "Falar" do gerente: o foco vai para o campo da conversa. */
+  speak(): void;
   ficha(id: string, name: string): void;
   /** A janela do FOS 9000 (o M36, ADR-0107). */
   fos(): void;
@@ -68,6 +74,8 @@ export interface FrameInput {
   readonly clock: ClockView;
   readonly live: string;
   readonly chips: readonly Chip[];
+  /** Os cartões da barra do monitor maior. */
+  readonly counter: CounterInput;
   /** O gerente está com quem joga. */
   readonly mine: boolean;
   /** O assento do gerente: desta tela, livre ou com outra pessoa (o M33, ADR-0104). */
@@ -108,16 +116,6 @@ function button(text: string, className: string, onClick: () => void, enabled = 
   return node;
 }
 
-/** O "+N" no canto do rosto do primeiro robô, com os nomes dos outros no `title`: só aparece no
- * degrau `bench`, quando os outros robôs saem da linha. */
-export function benchMore(others: readonly Chip[]): HTMLElement {
-  const names = new Intl.ListFormat("pt-BR", { type: "conjunction" }).format(others.map((chip) => chip.name));
-  const label = others.length === 1 ? `Mais um robô: ${names}` : `Mais ${String(others.length)} robôs: ${names}`;
-  const badge = el("span", { className: "retro-bench-more", title: label }, `+${String(others.length)}`);
-  badge.setAttribute("aria-label", label);
-  return badge;
-}
-
 export class RetroFrame {
   readonly top: HTMLElement;
   readonly main: HTMLElement;
@@ -141,26 +139,21 @@ export class RetroFrame {
   private shownChips = "";
   private shownCommands = "";
   private shownClock = "";
-  // As peças do monitor maior (ADR-0092): o painel embaixo da tela, com o relógio, as pessoas, o "?"
-  // e o "Assumir"; o "Escrever pedido" vai para o cabeçalho do quadro, e o relógio do sandbox, para a
-  // barra de cima.
+  // As peças do monitor maior: a barra das pessoas (a tela 6); o "Escrever pedido" vai para o
+  // cabeçalho do quadro, e o relógio do sandbox, para a barra de cima (ADR-0092).
   private readonly big = matchMedia(BIG);
-  private readonly panel = el("div", { className: "retro-panel" });
-  private readonly panelClock = new SevenSeg(2);
-  private readonly panelDate = el("span", {});
-  private readonly panelPeriod = el("span", {});
-  private readonly panelClockBox: HTMLElement;
-  private readonly takeSlot = el("div", { className: "retro-panel-take" });
+  private readonly counterClock = new SevenSeg(2);
+  private readonly counterDay = el("span", { className: "counter-day" });
+  private readonly counter: Counter;
+  private readonly tail = el("div", { className: "counter-tools" });
   private readonly topClock = el("div", { className: "retro-top-clock" });
   /** O chip do projeto na barra de cima: o título, as tarefas feitas e o gasto. */
   private readonly projectChip = button("", "retro-top-project", () => { this.actions.project(); });
   private shownProject = "";
   private writeSlot: HTMLElement | undefined;
-  /** O botão de convocar ou dispensar de cada dev (ADR-0093): no chip dele, ou ao lado do "Assumir". */
   private readonly fosFace = new FosPortrait();
   private readonly fosBadge = el("span", { className: "fos-badge" });
   private readonly fosChip: HTMLButtonElement;
-  private summonButtons = new Map<string, HTMLButtonElement>();
   private last: FrameInput | undefined;
   // As peças do celular (§4): a faixa, as abas, o painel das pessoas e a barra de ação.
   private readonly cameraButtons: Record<"sala" | "seguir", HTMLButtonElement>;
@@ -226,12 +219,7 @@ export class RetroFrame {
     this.fosChip = button("", "fos-chip", () => { this.actions.fos(); });
     this.fosChip.append(this.fosFace.element, this.fosBadge);
     this.fosChip.hidden = true;
-    this.panelClockBox = el(
-      "div",
-      { className: "retro-panel-clock" },
-      this.panelClock.element,
-      el("div", { className: "retro-panel-day" }, this.panelDate, this.panelPeriod),
-    );
+    this.counter = new Counter(actions, el("div", { className: "counter-hour" }, this.counterClock.element, this.counterDay), [this.tail]);
     this.onAir = el("span", { className: "retro-onair" }, el("i", { className: "dot" }), "ao vivo");
     const monitor = el(
       "section",
@@ -247,7 +235,6 @@ export class RetroFrame {
         this.helpButton,
         this.onAir,
       ),
-      this.panel,
     );
 
     this.day = el("div", { className: "retro-day" });
@@ -294,20 +281,15 @@ export class RetroFrame {
     );
     this.phone.addEventListener("change", () => { this.arrange(); });
     this.big.addEventListener("change", () => { this.arrange(); });
-    window.addEventListener("resize", () => {
-      this.scaleRoom();
-      this.fitChips();
-    });
-    // A fonte que chega depois alarga os nomes: mede de novo.
-    void document.fonts.ready.then(() => { this.fitChips(); });
+    window.addEventListener("resize", () => { this.scaleRoom(); });
   }
 
   private arrangement(): Arrangement {
     return this.phone.matches ? "celular" : this.big.matches ? "grande" : "ipad";
   }
 
-  /** No monitor maior, o relógio, as pessoas e o "?" vão para o painel embaixo da tela, e o relógio
-   * do sandbox, para a barra de cima. No celular, as pessoas vão para a aba delas, e os comandos,
+  /** No monitor maior, o FOS 9000 e o "?" vão para a barra das pessoas, e o relógio do sandbox, para a
+   * barra de cima. No celular, as pessoas vão para a aba delas, e os comandos,
    * para a barra de ação. No iPad, tudo fica na barra de baixo e no rodapé do gabinete. */
   private arrange(): void {
     const arrangement = this.arrangement();
@@ -315,7 +297,7 @@ export class RetroFrame {
     this.cameraButtons.sala.textContent = phone ? "sala" : "Mapa inteiro";
     this.cameraButtons.seguir.textContent = phone ? "seguir" : "Seguir o gerente";
     if (arrangement === "grande") {
-      this.panel.replaceChildren(this.panelClockBox, this.people, this.fosChip, this.helpButton, this.takeSlot);
+      this.tail.append(this.fosChip, this.helpButton);
       this.topClock.append(this.footClock);
       this.screen.append(this.cameraBox); // numa sala maior que a tela (ADR-0107), no canto dela
     } else {
@@ -353,7 +335,6 @@ export class RetroFrame {
   setRoom(width: number): void {
     this.room = width;
     this.scaleRoom();
-    this.fitChips();
   }
 
   /** Quanto da sala a tela mostra, em pixels de 1x, fora do celular. */
@@ -411,7 +392,7 @@ export class RetroFrame {
     // Sem o painel do operador (a visão do jogador), a gaveta nem entra no layout: escondida fora da
     // tela, ela alargaria a página no celular.
     this.drawer.hidden = drawer === undefined;
-    app.replaceChildren(this.top, this.main);
+    app.replaceChildren(this.top, this.main, this.counter.element);
     this.arrange();
     if (drawer !== undefined) {
       this.drawerBody.append(drawer);
@@ -434,6 +415,7 @@ export class RetroFrame {
   setArt(art: ArtManifest): void {
     this.art = art;
     this.fosFace.setArt(art);
+    this.counter.setArt(art);
     for (const [id, picture] of this.portraits) {
       picture.setArt(art, id);
     }
@@ -446,14 +428,11 @@ export class RetroFrame {
     this.lightDot.setAttribute("aria-label", input.light.label);
     this.lightDot.title = input.light.label;
     this.barClock.set(input.clock.hour);
-    this.panelClock.set(input.clock.hour);
+    this.counterClock.set(input.clock.hour);
     this.stripClock.set(input.clock.hour);
     this.day.textContent = input.clock.day;
-    if (this.panelDate.textContent !== input.clock.date) {
-      this.panelDate.textContent = input.clock.date;
-    }
-    if (this.panelPeriod.textContent !== input.clock.period) {
-      this.panelPeriod.textContent = input.clock.period;
+    if (this.counterDay.textContent !== input.clock.day) {
+      this.counterDay.textContent = input.clock.day;
     }
     const pace = input.clock.pace === undefined ? [] : [el("span", { className: "retro-pace" }, input.clock.pace)];
     const liveKey = `${input.live}|${input.clock.pace ?? ""}|${String(input.connected)}`;
@@ -486,9 +465,12 @@ export class RetroFrame {
     }
     this.renderFos(input.fos);
     this.renderProject(input.project);
-    const summons = this.summonsOf(input);
-    this.renderCommands(input, summons);
-    this.renderChips(input.chips, summons);
+    this.renderCommands(input, this.summonsOf(input));
+    if (this.arrangement() === "grande") {
+      this.counter.render(input.counter);
+    } else {
+      this.renderChips(input.chips);
+    }
   }
 
   /** O rosto do FOS 9000 no painel do monitor, com o número do que espera a revisão. */
@@ -513,69 +495,31 @@ export class RetroFrame {
     return input.mine ? summonsOf(input.state, input.timeline).filter((dev) => dev.summoned || !dev.present) : [];
   }
 
-  /** No monitor maior, a convocação cabe no chip do dev ("fora · Convocar"); sem o dev na visão
-   * (sem id), ela fica ao lado do "Assumir". */
-  private summonInChip(summon: Summon | undefined): boolean {
-    return this.arrangement() === "grande" && summon !== undefined && summon.id !== "";
-  }
-
   /** A lista pode ter sido refeita enquanto a ficha estava aberta. */
   focusPortrait(id: string): void {
+    if (this.arrangement() === "grande") {
+      this.counter.focusPortrait(id);
+      return;
+    }
     this.people.querySelector<HTMLButtonElement>(`button[data-person-id="${CSS.escape(id)}"]`)?.focus();
   }
 
-  private renderChips(chips: readonly Chip[], summons: readonly Summon[]): void {
-    const hosts = new Set(summons.filter((s) => this.summonInChip(s)).map((s) => s.id));
-    const key = JSON.stringify([chips, chips.map((chip) => articleOf(chip.id)), [...hosts], this.shownCommands]);
+  private renderChips(chips: readonly Chip[]): void {
+    const key = JSON.stringify([chips, chips.map((chip) => articleOf(chip.id))]);
     if (key === this.shownChips) {
       return;
     }
     this.shownChips = key;
-    const robots = chips.filter((chip) => chip.robot);
     const active = document.activeElement;
     const focused = active instanceof HTMLButtonElement ? active.dataset.personId : undefined;
-    this.people.replaceChildren(
-      ...chips.map((chip) => {
-        const item = this.chip(chip, hosts.has(chip.id) ? this.summonButtons.get(chip.id) : undefined);
-        if (chip === robots[0] && robots.length > 1) {
-          item.append(benchMore(robots.slice(1)));
-        }
-        return item;
-      }),
-    );
-    this.fitChips();
+    this.people.replaceChildren(...chips.map((chip) => this.chip(chip)));
     if (focused !== undefined) {
       this.focusPortrait(focused);
     }
     this.renderTabs(); // "Pessoas · n"
   }
 
-  /** No monitor maior, a gente que não cabe numa linha (os três devs, o gerente e os robôs; o
-   * `futuro.md`, 29/nov) encolhe aos poucos, até caber: duas linhas de chips compactos, com o
-   * rosto menor, o nome e o que faz (`compact`); o que faz só no ícone, com a frase no `title`
-   * (`tiny`); os robôs só no rosto (`mini`); e, com três robôs ou mais (3/dez), só o primeiro, com
-   * o "+N" dos outros no canto do rosto (`bench`). Mede com os chips inteiros a cada vez, então a
-   * linha volta a eles quando a tela alarga; se nada couber, a linha rola de lado. */
-  private fitChips(): void {
-    const list = this.people.classList;
-    const wear = (steps: readonly Shrink[]): void => {
-      list.remove(...SHRINK);
-      list.add(...steps);
-    };
-    const over = (): boolean => this.people.scrollWidth > this.people.clientWidth + 1;
-    if (this.arrangement() !== "grande") {
-      wear([]);
-      list.remove("fits");
-      return;
-    }
-    wear(shrinkSteps((steps) => {
-      wear(steps);
-      return over();
-    }));
-    list.toggle("fits", !over()); // a linha inteira à vista: sem o degradê de quem rola de lado
-  }
-
-  private chip(chip: Chip, action: HTMLButtonElement | undefined): HTMLElement {
+  private chip(chip: Chip): HTMLElement {
     const item = el("li", { className: `retro-chip${chip.away ? " away" : ""}${chip.screen === true ? " has-screen" : ""}${chip.robot ? " robot" : ""}`, title: chip.title });
     item.append(
       this.face(chip),
@@ -588,7 +532,6 @@ export class RetroFrame {
           { className: "retro-chip-line" },
           this.icon(chip.icon),
           el("span", {}, chip.line),
-          ...(action === undefined ? [] : [el("span", { className: "retro-chip-sep" }, "·"), action]),
         ),
       ),
     );
@@ -695,43 +638,29 @@ export class RetroFrame {
     const project = button(arrangement === "grande" && input.project !== undefined ? "Abrir" : "Projeto", "retro-small retro-project-button", () => { this.actions.project(); }, input.connected);
     const waiting = input.fos?.waiting ?? 0;
     const fos = input.fos === undefined ? [] : [button(waiting === 0 ? "FOS 9000" : `FOS 9000 · ${String(waiting)}`, "retro-small", () => { this.actions.fos(); })];
-    this.summonButtons = new Map(summons.map((s) => [s.id, this.summonAction(s, input.connected)]));
-    const loose = summons.filter((s) => !this.summonInChip(s)).map((s) => this.summonButtons.get(s.id)).filter((b) => b !== undefined);
     if (arrangement === "grande") {
-      // O pino vermelho do "Escrever pedido" no cabeçalho do quadro (§6).
+      // O pino vermelho do "Escrever pedido" no cabeçalho do quadro (§6); o gerente e as convocações
+      // ficam na barra das pessoas.
       write.prepend(el("i", { className: "retro-pin" }));
-      // Nas janelas menores fica só o verbo, e a linha das pessoas cabe; o leitor de tela lê o resto.
-      const [verb, who] = [take.textContent.split(" ")[0] ?? "", " o gerente"];
-      if (take.textContent === `${verb}${who}`) {
-        take.replaceChildren(verb, el("span", { className: "retro-take-who" }, who));
-      }
-      this.takeSlot.replaceChildren(...loose, take);
       this.writeSlot?.replaceChildren(project, write);
       this.commands.replaceChildren();
     } else {
-      this.takeSlot.replaceChildren();
       this.writeSlot?.replaceChildren();
-      this.commands.replaceChildren(take, write, project, ...fos, ...this.summonButtons.values());
+      this.commands.replaceChildren(take, write, project, ...fos, ...summons.map((s) => this.summonAction(s, input.connected)));
     }
   }
 
-  /** "Convocar o Tiago" ou "Dispensar o Tiago"; no chip do monitor maior, só o verbo. */
+  /** "Convocar o Tiago" ou "Dispensar o Tiago". */
   private summonAction(summon: Summon, connected: boolean): HTMLButtonElement {
     const who = summon.id === "" ? summon.name : theName(summon.id, summon.name); // sem o dev na visão, "o dev"
     const verb = summon.summoned ? "Dispensar" : "Convocar";
-    const short = this.summonInChip(summon);
-    const node = button(short ? verb : `${verb} ${who}`, short ? "retro-chip-action" : "retro-small", () => {
+    return button(`${verb} ${who}`, "retro-small", () => {
       if (summon.summoned) {
         this.actions.dismiss(summon.id);
       } else {
         this.actions.summon(summon.id);
       }
     }, connected);
-    node.setAttribute("aria-label", `${verb} ${who}`);
-    // No chip que abre a tela do dev, o clique do botão não abre a tela.
-    node.addEventListener("click", (event) => { event.stopPropagation(); });
-    node.addEventListener("keydown", (event) => { event.stopPropagation(); });
-    return node;
   }
 
   private go(target: "player" | "operator"): void {

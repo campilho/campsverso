@@ -19,7 +19,7 @@ async function fits(page: Page, where: string): Promise<void> {
 
 /** A janela dos comandos abre por cima da sala na primeira vez de cada página. */
 async function dismissHelp(page: Page): Promise<void> {
-  await expect(page.locator(".retro-chip").first()).toBeAttached({ timeout: 45_000 });
+  await expect(page.locator(".retro-card.dev, .retro-chip").first()).toBeAttached({ timeout: 45_000 });
   const understood = page.getByRole("button", { name: "Entendi" });
   if (await understood.isVisible()) {
     await understood.click();

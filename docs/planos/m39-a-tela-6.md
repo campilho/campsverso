@@ -10,7 +10,7 @@ Cada parte deixa a tela inteira funcionando e com os testes verdes.
 
 | # | A parte | O que muda | Estado |
 |---:|---|---|---|
-| 1 | **A barra,** a partir de 1180 px | o ícone da mão na folha; a faixa embaixo do monitor e do quadro; o cartão do dev, o do gerente, o vigia, a oficina e o FOS 9000; a conta da sala | |
+| 1 | **A barra,** a partir de 1180 px | o ícone da mão na folha; a faixa embaixo do monitor e do quadro; o cartão do dev, o do gerente, o vigia, a oficina e o FOS 9000; a conta da sala | feita em 25/dez |
 | 2 | **A conversa** | o quadrado no canto, o painel sobre o quadro e a caixa acima do gerente; as teclas F e C | |
 | 3 | **O quadro** | as quatro ripas no lugar da segunda fileira de abas; a ficha com o canhoto; o aceito no pé | |
 | 4 | **As peças pequenas** | quem entrou e o "Sair"; a janela de soltar o gerente fora do expediente | |

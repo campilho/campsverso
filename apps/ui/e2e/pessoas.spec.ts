@@ -47,7 +47,11 @@ test("um assento, uma pessoa por vez: a Ana assume, a Bia assiste e o Camps toma
 
     const bia = await enter(browser, "bia", "/");
     opened.push(bia);
-    await expect(bia.getByRole("button", { name: "O gerente está com Ana" })).toBeDisabled({ timeout: 30_000 });
+    // A convidada só assiste: o cartão do gerente diz com quem ele está e não tem botão (a tela 6).
+    const seat = bia.locator(".retro-card.manager");
+    await expect(seat).toContainText("com Ana", { timeout: 30_000 });
+    await expect(seat).toContainText("Você só assiste");
+    await expect(seat.locator(".retro-take")).toHaveCount(0);
     await expect(bia.getByRole("button", { name: "Escrever pedido" })).toBeDisabled();
 
     const camps = await enter(browser, "camps", "/");
@@ -60,7 +64,7 @@ test("um assento, uma pessoa por vez: a Ana assume, a Bia assiste e o Camps toma
     ]);
     await expect(camps.locator(".hud")).toContainText("human/camps", { timeout: 30_000 });
     await expect(ana.getByRole("button", { name: "O gerente está com Camps" })).toBeDisabled();
-    await expect(bia.getByRole("button", { name: "O gerente está com Camps" })).toBeDisabled();
+    await expect(seat).toContainText("com Camps");
   } finally {
     await Promise.all(opened.map((page) => page.context().close()));
   }
@@ -109,7 +113,7 @@ test("o FOS 9000 por papel: a Ana propõe e não aprova, a Bia não o vê, e o C
   }
 });
 
-test("os retratos abrem a ficha e recebem o foco de volta mesmo quando a lista é refeita", async ({ page }) => {
+test("os retratos abrem a ficha e recebem o foco de volta mesmo quando a barra muda de lugar", async ({ page }) => {
   // A visão do operador traz também quem está fora da sala, como o vigia durante o expediente.
   await signIn(page, "camps", "/?view=operator");
   const people = page.getByRole("list", { name: "Quem está no escritório" });
@@ -117,9 +121,9 @@ test("os retratos abrem a ficha e recebem o foco de volta mesmo quando a lista �
   await dismissHelp(page);
   await expect(people.getByRole("button", { name: "Ver a ficha do Camps" })).toBeVisible();
   await expect(people.getByRole("button", { name: "Ver a ficha do Vigia" })).toBeVisible();
-  const robots = people.locator(".retro-chip.robot");
-  await expect(robots).not.toHaveCount(0);
-  await expect(robots.getByRole("button")).toHaveCount(0);
+  // Os robôs não têm ficha: a oficina é um botão só, que lista todos.
+  await expect(page.getByRole("button", { name: /^A oficina: / })).toBeVisible();
+  await expect(people.getByRole("button", { name: /Ver a ficha d. (Testador|Revisor)/ })).toHaveCount(0);
 
   const tiago = people.getByRole("button", { name: "Ver a ficha do Tiago" });
   const oldTiago = await tiago.elementHandle();
@@ -135,7 +139,7 @@ test("os retratos abrem a ficha e recebem o foco de volta mesmo quando a lista �
   await expect(hisSheet.getByText("claude-opus-5-6", { exact: true })).toBeVisible();
   await expect(hisSheet.getByText("médio", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 1150, height: 900 }); // os retratos passam para a barra de baixo
-  await expect.poll(() => oldTiago.evaluate((node) => node.isConnected)).toBe(false);
+  await expect.poll(() => oldTiago.isVisible()).toBe(false);
   await his.getByRole("button", { name: "Fechar" }).click();
   await expect(his).toBeHidden();
   await expect(tiago).toBeFocused();
@@ -152,7 +156,7 @@ test("os retratos abrem a ficha e recebem o foco de volta mesmo quando a lista �
   await expect(herSheet.getByText("gemini-4-neon", { exact: true })).toBeVisible();
   await expect(herSheet.getByText("alto", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 1300, height: 900 });
-  await expect.poll(() => oldLivia.evaluate((node) => node.isConnected)).toBe(false);
+  await expect.poll(() => oldLivia.isVisible()).toBe(false);
   await page.keyboard.press("Escape");
   await expect(hers).toBeHidden();
   await expect(livia).toBeFocused();

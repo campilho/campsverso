@@ -1,0 +1,612 @@
+/* A barra do escritório no monitor maior, "o balcão" (docs/design/briefing-tela-6.md, §2): uma faixa
+   creme na largura da janela, embaixo do monitor e do quadro. Os cortes de largura são os de
+   `counterHeight` (layout.ts): duas filas no iPad deitado, uma fila até 1799 px, e a mesma fila 20%
+   maior daí em diante. */
+
+.retro-counter {
+  display: none;
+}
+
+@media (min-width: 1180px) {
+  .retro-counter {
+    --rosto: 60px;
+    --cartao: 70px;
+    position: relative;
+    z-index: 4; /* a mão e a lista dos robôs passam por cima do quadro */
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    height: 86px;
+    padding: 0 8px;
+    border: 3px solid var(--contorno);
+    border-radius: 14px;
+    background: var(--creme);
+    box-shadow: inset 3px 3px 0 var(--cremeCl), inset -4px -4px 0 var(--begeSomb);
+  }
+
+  /* ---- a hora ---- */
+
+  .counter-clock {
+    flex: 0 0 auto;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    padding-right: 8px;
+  }
+
+  .counter-hour {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .counter-hour .retro-7seg {
+    align-self: center;
+    margin: 0 4px;
+    padding-block: 4px;
+    gap: 2px; /* o 1 colava no vizinho, e "10" se lia mal */
+  }
+
+  .counter-day {
+    font: 600 12px/14px var(--texto);
+    white-space: nowrap;
+  }
+
+  /* ---- os cartões ---- */
+
+  .counter-people {
+    display: contents;
+    list-style: none;
+  }
+
+  .retro-card {
+    position: relative;
+    box-sizing: border-box;
+    height: var(--cartao);
+    border: 2px solid var(--begeSomb);
+    border-radius: 6px;
+    background: var(--cremeCl);
+    color: var(--escuro);
+  }
+
+  .retro-card .retro-face {
+    width: var(--rosto);
+    height: var(--rosto);
+    border-radius: 4px;
+    cursor: pointer;
+  }
+
+  .retro-card .retro-face .portrait {
+    background: transparent;
+  }
+
+  .manager .retro-face {
+    background: #9aa1ab;
+  }
+
+  .retro-card .retro-face canvas {
+    width: 100% !important;
+    height: 100% !important;
+    image-rendering: auto; /* a folha já vem ampliada 3x, sem borrar; aqui ela só encolhe */
+  }
+
+  .card-name {
+    font: 700 15px/18px var(--texto);
+    white-space: nowrap;
+  }
+
+  .card-line {
+    font: 600 12px/15px var(--texto);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .retro-card.dev {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    padding: 0 0 0 3px;
+  }
+
+  /* O cartão inteiro, menos o rosto, é um botão: a tela do dev, ou a pergunta dele. */
+  .card-open {
+    align-self: stretch;
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 4px 0 6px;
+    border: 0;
+    border-radius: 0 4px 4px 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .card-open .card-name {
+    padding-right: 26px;
+  }
+
+  .card-doing {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  /* Sem as linhas pequenas, uma ação comprida ("jogando videogame") quebra em vez de cortar. */
+  .dev[data-mood="ocupado"]:not(.guest) .card-line {
+    white-space: normal;
+  }
+
+  .card-icon:empty,
+  .card-icon:has(.empty) {
+    display: none;
+  }
+
+  .card-icon {
+    flex: none;
+    height: 16px;
+    margin: -1px 0;
+  }
+
+  .card-notes {
+    display: flex;
+    flex-direction: column;
+    font: 500 11px/14px var(--texto);
+    color: var(--grafite);
+  }
+
+  .card-notes > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* O computador, 24 x 20: aceso só com uma sessão em curso. */
+  .card-screen {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    box-sizing: border-box;
+    width: 24px;
+    height: 17px;
+    border: 2px solid var(--contorno);
+    border-radius: 2px;
+    background: var(--grafite);
+    box-shadow: inset 0 0 0 2px var(--bege);
+  }
+
+  .card-screen::after {
+    content: "";
+    position: absolute;
+    left: 3px;
+    right: 3px;
+    bottom: -5px;
+    height: 3px;
+    background: var(--contorno);
+  }
+
+  .lit .card-screen {
+    background: linear-gradient(var(--telaTexto), var(--telaTexto)) 5px 4px / 8px 2px no-repeat, linear-gradient(var(--telaTexto), var(--telaTexto)) 5px 7px / 5px 2px no-repeat, #10301f;
+  }
+
+  .card-hand {
+    position: absolute;
+    top: -14px;
+    right: 6px;
+    width: 32px;
+    height: 32px;
+    display: none;
+    pointer-events: none;
+  }
+
+  .card-hand .retro-ic {
+    transform: scale(2);
+    transform-origin: 0 0;
+  }
+
+  .card-summon {
+    position: absolute;
+    left: calc(var(--rosto) + 9px);
+    bottom: 3px;
+    height: 22px;
+    padding: 0 8px;
+    border: 2px solid var(--contorno);
+    border-radius: 4px;
+    background: var(--amarelo);
+    color: var(--escuro);
+    font: 700 11px/1 var(--texto);
+    cursor: pointer;
+  }
+
+  .card-summon[hidden] {
+    display: none;
+  }
+
+  /* Com o botão da convocação, o texto sobe e deixa o pé para ele. */
+  .dev.guest .card-open {
+    justify-content: flex-start;
+    padding-top: 1px;
+  }
+
+  .dev.guest[data-mood="fora"] .card-open {
+    padding-top: 6px;
+  }
+
+  .dev.guest:not([data-mood="fora"]) .card-summon {
+    height: 18px;
+    bottom: 1px;
+    background: var(--cremeCl);
+  }
+
+  .dev.guest .card-icon {
+    display: none;
+  }
+
+  .dev[data-mood="programando"] {
+    border-color: #1d8a43;
+    box-shadow: inset 0 0 0 1px var(--telaTexto);
+  }
+
+  .dev[data-mood="mao"] {
+    border-color: var(--contorno);
+    background: var(--amarelo);
+    box-shadow: inset 0 -3px 0 #b9902a;
+  }
+
+  .dev[data-mood="mao"] .card-hand {
+    display: block;
+  }
+
+  .dev[data-mood="mao"] .card-screen {
+    display: none;
+  }
+
+  .dev[data-mood="mao"] .card-notes {
+    color: var(--escuro);
+  }
+
+  .dev[data-mood="fora"],
+  .dev[data-mood="caminho"] {
+    border-style: dashed;
+    background: transparent;
+  }
+
+  .dev[data-mood="fora"] .retro-face .portrait,
+  .dev[data-mood="caminho"] .retro-face .portrait,
+  .guard.away .retro-face .portrait {
+    opacity: 0.45;
+  }
+
+  .retro-card.dev:hover {
+    border-color: var(--azulEsc);
+  }
+
+  /* ---- o gerente ---- */
+
+  .retro-card.manager {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 184px;
+    padding: 0 6px 0 3px;
+  }
+
+  .manager.mine {
+    border-color: var(--contorno);
+    background: var(--amareloCl);
+  }
+
+  .manager .card-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .manager .card-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .manager .retro-tag[hidden],
+  .card-with[hidden] {
+    display: none;
+  }
+
+  .card-with {
+    margin-top: -3px;
+    font: 600 11px/13px var(--texto);
+  }
+
+  .card-buttons {
+    display: flex;
+    gap: 5px;
+  }
+
+  .manager .retro-take {
+    flex: 1 1 auto;
+    height: 36px;
+    padding: 0 8px;
+    font-size: 13px;
+    box-shadow: inset 0 -3px 0 #b9902a;
+  }
+
+  .manager .retro-take.release {
+    box-shadow: inset 0 -3px 0 var(--begeSomb);
+  }
+
+  .manager .card-with:not([hidden]) ~ .card-buttons .retro-take {
+    height: 30px;
+  }
+
+  .card-watch {
+    flex: 1 1 auto;
+    padding: 8px 4px;
+    border: 2px dashed var(--begeSomb);
+    border-radius: 6px;
+    color: var(--grafite);
+    font: 600 12px/14px var(--texto);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  /* ---- o vigia ---- */
+
+  .retro-card.guard {
+    flex: 0 0 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    border: 0;
+    background: transparent;
+  }
+
+  .guard .retro-face {
+    width: 40px;
+    height: 40px;
+  }
+
+  .guard .card-name {
+    font-size: 12px;
+    line-height: 15px;
+  }
+
+  .guard .card-line {
+    font-weight: 500;
+    font-size: 11px;
+    line-height: 13px;
+    overflow: visible;
+  }
+
+  /* ---- a oficina ---- */
+
+  .counter-workshop {
+    position: relative;
+    flex: 0 0 136px;
+  }
+
+  .counter-workshop[hidden] {
+    display: none;
+  }
+
+  .workshop {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding: 0 5px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .workshop-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .workshop-row > span:last-child {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    font: 600 11px/13px var(--texto);
+    white-space: nowrap;
+  }
+
+  .workshop-row b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    line-height: 14px;
+  }
+
+  .workshop-row.trabalhando > span:last-child > span,
+  .workshop-list .trabalhando > span:last-child {
+    color: var(--verdeEsc);
+  }
+
+  .workshop-row.falhou,
+  .workshop-list .falhou {
+    color: #a32a2a;
+  }
+
+  .robot-face {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--bege);
+  }
+
+  .robot-face i {
+    display: block;
+    width: 32px;
+    height: 32px;
+    margin: -4px 0 0 -3px;
+    background-repeat: no-repeat;
+    image-rendering: pixelated;
+  }
+
+  /* A fila dos outros: até nove rostos de 13 px, sem mudar a largura da barra. */
+  .workshop-queue {
+    display: flex;
+    gap: 1px;
+  }
+
+  .workshop-queue:empty {
+    display: none;
+  }
+
+  .workshop-queue .robot-face {
+    width: 13px;
+    height: 14px;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .workshop-queue .robot-face i {
+    margin: -1px 0 0 -1px;
+    transform: scale(0.5);
+    transform-origin: 0 0;
+  }
+
+  .workshop-list {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 12px);
+    z-index: 5;
+    min-width: 210px;
+    margin: 0;
+    padding: 8px;
+    list-style: none;
+    border: 3px solid var(--contorno);
+    border-radius: 8px;
+    background: var(--cremeCl);
+    box-shadow: 0 4px 0 rgb(0 0 0 / 35%);
+  }
+
+  .workshop-list[hidden] {
+    display: none;
+  }
+
+  .workshop-list li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 0;
+    font-size: 12px;
+  }
+
+  .workshop-list li > span:last-child {
+    margin-left: auto;
+  }
+
+  /* ---- o FOS 9000 e o "?" ---- */
+
+  .counter-tail,
+  .counter-tools {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .retro-counter .fos-chip {
+    height: 42px;
+  }
+
+  .retro-counter .retro-help {
+    width: 48px;
+    height: 24px;
+    margin: 0;
+  }
+
+  .retro-counter button:focus-visible {
+    outline: 2px solid var(--azulEsc);
+    outline-offset: 1px;
+  }
+
+  /* De 1280 a 1399: o rosto de 44, e o ícone da ação sai para o nome caber. */
+  @media (min-width: 1280px) and (max-width: 1399px) {
+    .retro-counter {
+      --rosto: 44px;
+      gap: 6px;
+    }
+
+    .dev .card-icon {
+      display: none;
+    }
+
+    .retro-card.manager {
+      min-width: 168px;
+    }
+  }
+
+  /* O iPad deitado: os devs na fila de cima, e o resto na de baixo. O que sobra da janela é da barra. */
+  @media (max-width: 1279px) {
+    body.retro #app {
+      grid-template-rows: 44px calc(512px * var(--sala, 1) + 40px) minmax(188px, 1fr);
+    }
+
+    .retro-counter {
+      --rosto: 70px;
+      --cartao: 80px;
+      flex-wrap: wrap;
+      align-content: space-evenly;
+      height: auto;
+    }
+
+    .retro-card.dev {
+      order: -1;
+      flex: 1 1 calc(100% / var(--devs, 4) - 10px);
+    }
+
+    .retro-card.manager {
+      flex: 1 1 auto;
+    }
+
+    .manager .retro-take {
+      height: 44px;
+    }
+
+    .counter-workshop {
+      flex: 1 1 200px;
+    }
+
+    .counter-tail,
+    .counter-tools {
+      flex-direction: row;
+    }
+
+    .retro-counter .fos-chip,
+    .retro-counter .retro-help {
+      width: 52px;
+      height: 52px;
+    }
+  }
+
+  /* As telas grandes: a mesma fila, 20% maior. */
+  @media (min-width: 1800px) {
+    body.retro #app {
+      grid-template-rows: 44px minmax(0, 1fr) 103px;
+    }
+
+    .retro-counter {
+      zoom: 1.2;
+    }
+  }
+}

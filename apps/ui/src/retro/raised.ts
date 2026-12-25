@@ -113,6 +113,21 @@ export class RaisedHands {
     this.element.hidden = input.hands.length === 0 && notes.length === 0;
   }
 
+  /** Traz uma mão para a vista, com o foco no campo dela (ou no cartão, para quem não responde). */
+  show(id: string): void {
+    const card = this.cards.get(id);
+    if (card === undefined) {
+      return;
+    }
+    card.element.scrollIntoView({ block: "nearest" });
+    if (card.field.disabled) {
+      card.element.tabIndex = -1;
+      card.element.focus();
+    } else {
+      card.field.focus();
+    }
+  }
+
   /** O cartão do recado: quem mandou, a hora, o texto e o "Lido", que o tira da fila. */
   private noteCard(state: ObserverState, note: NoteView): HTMLElement {
     const done = el("button", { className: "retro-button retro-raised-read" }, "Lido");

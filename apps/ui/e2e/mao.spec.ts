@@ -28,6 +28,12 @@ test("a mão levantada: a mãozinha sobre o dev, a fila na conversa e a resposta
   await clipboard.getByRole("button", { name: "Pôr no quadro" }).click();
   const card = raised.getByRole("article", { name: "O Kenji pergunta no pedido 1" });
   await expect(card).toBeVisible({ timeout: 180_000 });
+  // Na barra, o cartão do Kenji fica amarelo, e o clique leva à pergunta dele (a tela 6).
+  const onBar = page.getByRole("button", { name: /^Abrir a pergunta do Kenji: espera você, pedido 1, / });
+  await expect(onBar).toBeVisible();
+  await onBar.click();
+  await expect(card.getByRole("textbox")).toBeFocused();
+  await page.screenshot({ path: `${SHOTS}/escritorio-mao-na-barra.png` });
   await expect(card.locator(".retro-raised-question")).toHaveText("um arquivo por dia ou um só?");
   await expect(card.locator(".retro-raised-fallback")).toHaveText("Se ninguém responder: Sigo por: um por dia.");
   // Pela classe: com a mão aberta, as falas ficam escondidas, e o papel não acha o que está escondido.

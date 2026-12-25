@@ -23,7 +23,7 @@ test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a
   // comando de soltar e o Sobre, que abre e fecha.
   await expect(page.locator("body")).toHaveClass(/retro/);
   await expect(page.getByRole("img", { name: "online" })).toBeVisible();
-  await expect(page.locator(".retro-chip", { hasText: "Camps" })).toContainText("você"); // o gerente é o Camps (ADR-0092)
+  await expect(page.locator(".retro-card.manager")).toContainText("você"); // o gerente é o Camps (ADR-0092)
   await expect(page.getByRole("button", { name: "Soltar o gerente" })).toBeEnabled();
   await page.getByRole("button", { name: "Sobre o Campsverso" }).click();
   const about = page.getByRole("dialog", { name: "Sobre o Campsverso" });
@@ -482,18 +482,19 @@ test("sem uso, a tela avisa e solta o gerente, e um toque o segura (o M32, ADR-0
 });
 
 test("o monitor maior: a sala na altura toda, o relógio de 7 segmentos e o pedido no quadro (ADR-0092)", async ({ page }) => {
-  // As duas janelas do briefing-tela-2.md, §6, com a escala da sala de cada uma.
+  // As janelas do briefing-tela-6.md, §1, com a escala da sala de cada uma.
   // A sala do demo tem 32 colunas (ADR-0107): o zoom é o mesmo, e a tela mostra as que cabem sem
   // apertar o quadro.
   for (const [width, height, scale, columns] of [
-    [1288, 720, 1.09, 20],
-    [1456, 816, 1.28, 20],
+    [1180, 820, 1, 20],
+    [1288, 720, 1.03, 20],
+    [1456, 816, 1.21, 20],
   ] as const) {
     await page.setViewportSize({ width, height });
     await page.goto("/?view=player");
-    const panel = page.locator(".retro-panel");
+    const panel = page.getByRole("region", { name: "A barra do escritório" });
     await expect(panel).toBeVisible({ timeout: 45_000 });
-    await expect(page.locator(".retro-bar")).toBeHidden(); // a barra de baixo foi para o painel do monitor
+    await expect(page.locator(".retro-bar")).toBeHidden(); // a barra de baixo do iPad em pé
     // A sala escala pelo CSS; o canvas do Phaser continua em 1x.
     const canvas = page.locator(".retro-screen canvas").first();
     await expect.poll(async () => Math.round(((await canvas.boundingBox())?.height ?? 0) / 5.12), { timeout: 10_000 }).toBe(Math.round(scale * 100));
@@ -501,27 +502,28 @@ test("o monitor maior: a sala na altura toda, o relógio de 7 segmentos e o pedi
     // Nada passa da janela.
     expect(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])).toEqual([width, height]);
     // O relógio de 7 segmentos diz a hora do mundo para quem não vê o visor; as pessoas, o "?" e o
-    // "Assumir" no painel; o "Escrever pedido" no cabeçalho do quadro.
+    // "Assumir" na barra; o "Escrever pedido" no cabeçalho do quadro.
     await expect(panel.getByRole("img", { name: /^\d{2}:\d{2}$/ })).toBeVisible();
-    await expect(panel.locator(".retro-chip").first()).toBeVisible();
-    // Os três devs, o gerente e os robôs cabem na linha, sem chip cortado: os chips encolhem em
-    // degraus (o `futuro.md`, 29/nov; `shrinkSteps`). Os robôs que o último degrau esconde atrás do
-    // "+N" (3/dez) não contam como cortados.
-    await expect
-      .poll(async () =>
-        panel.locator(".retro-people").evaluate((list) => {
-          const box = list.getBoundingClientRect();
-          return [...list.children].filter((chip) => {
-            const r = chip.getBoundingClientRect();
-            return r.width > 0 && (r.left < box.left - 1 || r.right > box.right + 1);
-          }).length;
-        }),
-      )
-      .toBe(0);
-    if (width === 1288) {
-      // Na janela menor, com os seis robôs, fica o primeiro, com o "+5" e os nomes dos outros.
-      await expect(panel.getByLabel(/^Mais 5 robôs: /)).toBeVisible();
-    }
+    // Os três devs, o gerente, o vigia, a oficina e as ferramentas cabem na barra, sem um passar por
+    // cima do outro, e o rosto tem o tamanho do briefing.
+    await expect(panel.locator(".retro-card.dev")).toHaveCount(3);
+    const crowded = await panel.evaluate((bar) => {
+      const outer = bar.getBoundingClientRect();
+      const cards = [...bar.querySelectorAll(".counter-hour, .retro-card, .counter-tools")].map((n) => ({ name: n.textContent, box: n.getBoundingClientRect() }));
+      return cards.filter(({ box }, i) =>
+        box.left < outer.left || box.right > outer.right || box.top < outer.top || box.bottom > outer.bottom ||
+        cards.some((other, k) => k > i && box.left < other.box.right - 1 && other.box.left < box.right - 1 && box.top < other.box.bottom - 1 && other.box.top < box.bottom - 1),
+      ).map(({ name }) => name);
+    });
+    expect(crowded).toEqual([]);
+    const face = await panel.locator(".retro-card.dev .retro-face").first().boundingBox();
+    expect(Math.round(face?.width ?? 0)).toBe(width === 1456 ? 60 : width === 1288 ? 44 : 70);
+    // Um clique na oficina lista os seis robôs; o Esc fecha.
+    const workshop = panel.getByRole("button", { name: /^A oficina: / });
+    await workshop.click();
+    await expect(panel.getByRole("list", { name: "Os robôs da oficina" }).getByRole("listitem")).toHaveCount(6);
+    await page.keyboard.press("Escape");
+    await expect(panel.getByRole("list", { name: "Os robôs da oficina" })).toBeHidden();
     await expect(panel.getByRole("button", { name: "Os comandos" })).toBeVisible();
     await expect(panel.getByRole("button", { name: /o gerente$/ })).toBeVisible();
     await expect(page.locator(".retro-board-head").getByRole("button", { name: "Escrever pedido" })).toBeVisible();
@@ -529,7 +531,9 @@ test("o monitor maior: a sala na altura toda, o relógio de 7 segmentos e o pedi
     expect(await page.locator(".retro-board-head").evaluate((head) => head.scrollWidth - head.clientWidth)).toBe(0);
     // Nenhuma aba do quadro aparece com o nome cortado ("A fa…", no escritório vivo de 20/dez).
     const cut = await page.locator(".retro-tab > span:first-child").evaluateAll((names) => names.filter((n) => n.scrollWidth > n.clientWidth).map((n) => n.textContent));
-    expect(cut).toEqual([]);
+    if (width > 1180) {
+      expect(cut).toEqual([]); // no iPad deitado, as ripas do quadro (a parte 3 da tela 6) resolvem
+    }
     await page.screenshot({ path: `${SHOTS}/escritorio-grande-${String(width)}.png` });
   }
 });
@@ -627,7 +631,7 @@ test("a sala maior que a tela rola no zoom de sempre: o arrasto, o mapa inteiro 
   if (box === null) {
     throw new Error("a sala não está na tela");
   }
-  expect(Math.abs(box.width / (20 * 32) - (816 - 60 - 102) / 512)).toBeLessThan(0.01); // o zoom de 20 colunas
+  expect(Math.abs(box.width / (20 * 32) - (816 - 154 - 40) / 512)).toBeLessThan(0.01); // o zoom de 20 colunas
   // Sem ninguém no gerente, a câmera fica onde a pessoa a deixou: a máquina do FOS 9000, fora da
   // tela, entra com o arrasto.
   const where = async (): Promise<number> => (await tile(page, 26, 2)).x;

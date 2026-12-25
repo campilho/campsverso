@@ -17,6 +17,7 @@ import "@fontsource/jetbrains-mono/600.css";
 import "@fontsource/patrick-hand/400.css";
 import "./style.css";
 import "./retro/retro.css";
+import "./retro/counter.css";
 import "./retro/fos.css";
 
 import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
@@ -27,7 +28,7 @@ import { seatFacing } from "./art/manifest.ts";
 import { Connection, type View } from "./connection.ts";
 import { button, el } from "./dom.ts";
 import { fogKey } from "./fog.ts";
-import { loadLocale, ofName } from "./locale.ts";
+import { castName, loadLocale, ofName } from "./locale.ts";
 import { pathFrom, stepsAt } from "./motion.ts";
 import { bannerOf } from "./banner.ts";
 import { CreditsDialog, RetroCredits } from "./panels/credits.ts";
@@ -59,6 +60,7 @@ import { FichaDialog } from "./retro/fichadialog.ts";
 import { RetroTalk } from "./retro/conversation.ts";
 import { RaisedHands } from "./retro/raised.ts";
 import { FaceCache } from "./retro/faces.ts";
+import { devCards, guardCard, managerCard, workshopCard } from "./retro/cards.ts";
 import { PHONE, RetroFrame } from "./retro/frame.ts";
 import { SystemMessages } from "./retro/messages.ts";
 import { Minimap } from "./retro/minimap.ts";
@@ -533,6 +535,8 @@ const retro = new RetroFrame(view, debug, {
       devScreen.open(devId, store.state, shownTick);
     }
   },
+  answer: (handId) => { raised.show(handId); },
+  speak: () => { talk.focus(); },
   ficha: (id, name) => { ficha.open(id, name, store.welcome?.person?.role, sessionKey()); },
   about: () => { openAbout(); },
   fos: () => { openFos(); },
@@ -632,6 +636,13 @@ function renderRetro(state: ObserverState): void {
     clock: clockView(state, shown, shownTick),
     live: store.status === "open" ? "ao vivo" : store.status === "connecting" ? "conectando…" : "sem conexão",
     chips: chipsOf(state, avatarId(), shownTick, store.timeline),
+    counter: {
+      devs: devCards(state, store.timeline, shownTick, mine),
+      manager: managerCard(state, avatarId(), seat(state), { assume: mayAssume(), take: mayTake(), connected: store.status === "open" }),
+      guard: guardCard(state),
+      workshop: workshopCard(state, shownTick),
+      connected: store.status === "open",
+    },
     mine,
     seat: seat(state),
     mayAssume: mayAssume(),
@@ -1107,7 +1118,7 @@ function hoverScreen(dev: string | undefined, tile: Tile | undefined, state: Obs
   screenHover.style.width = `${String(tilePx * 1.24)}px`;
   screenHover.style.height = `${String(tilePx * 0.95)}px`;
   screenHover.hidden = false;
-  const name = state?.entities[dev]?.display_name ?? dev.charAt(0).toUpperCase() + dev.slice(1);
+  const name = state?.entities[dev]?.display_name ?? castName(dev);
   map.element.title = `Ver a tela ${ofName(dev, name)}`;
   map.element.classList.add("over-screen");
 }

@@ -373,7 +373,7 @@ body.retro .dot.off {
 }
 
 /* O relógio de 7 segmentos (briefing-tela-2.md, §1): a folha de 14 células de 12 x 20, na escala
-   `--seg` (2 na barra e no painel, 1 na faixa do celular), num visor escuro sem brilho em volta. */
+   `--seg` (2 na barra, 1 na faixa do celular), num visor escuro sem brilho em volta. */
 .retro-7seg {
   --seg: 2;
   display: inline-flex;
@@ -572,11 +572,6 @@ button.retro-face:focus-visible {
   background: var(--amarelo);
 }
 
-/* O "+N" dos robôs: só no degrau `bench` da linha das pessoas, no monitor maior. */
-.retro-bench-more {
-  display: none;
-}
-
 .retro-chip-line {
   display: flex;
   align-items: center;
@@ -584,22 +579,6 @@ button.retro-face:focus-visible {
   font-size: 12px;
   color: var(--grafite);
   white-space: nowrap;
-}
-
-/* A convocação no chip do dev, no monitor maior: "fora · Convocar". */
-.retro-chip-sep {
-  color: var(--begeEsc);
-}
-
-.retro-chip-action {
-  height: 20px;
-  padding: 0 6px;
-  border: 2px solid var(--contorno);
-  border-radius: 4px;
-  background: var(--amarelo);
-  color: var(--escuro);
-  font: 700 11px var(--texto);
-  cursor: pointer;
 }
 
 .retro-ic {
@@ -4726,14 +4705,11 @@ body.retro .phaser.rola canvas {
 
 /* ------------------------------------------------------------------ o monitor maior (ADR-0092) */
 
-/* O painel embaixo da tela só existe a partir de 1180 px. */
-.retro-panel {
-  display: none;
-}
+/* A barra das pessoas, na largura da janela, está em counter.css. */
 
 @media (min-width: 1180px) {
   body.retro #app {
-    grid-template-rows: 44px minmax(0, 1fr);
+    grid-template-rows: 44px minmax(0, 1fr) 86px;
     gap: 8px;
     padding: 0 8px 8px;
   }
@@ -4753,12 +4729,12 @@ body.retro .phaser.rola canvas {
     gap: 0;
   }
 
-  /* O gabinete abraça a tela, sem as caixas de som: 16 px de borda creme dos lados e 14 em cima. A
-     altura é a da tela mais 102 px, a largura, a da tela mais 44. */
+  /* O gabinete abraça a tela, sem as caixas de som: 16 px de borda creme dos lados e 14 em cima e
+     embaixo. A altura é a da tela mais 40 px, a largura, a da tela mais 44. */
   .retro-monitor {
     width: calc(var(--tela, 640px) * var(--sala, 1) + 44px);
-    height: auto;
-    padding: 14px 16px 0;
+    height: calc(512px * var(--sala, 1) + 40px);
+    padding: 14px 16px;
   }
 
   /* A sala na escala que a moldura calcula (`--sala`); o canvas continua em 1x, ampliado pelo CSS. */
@@ -4777,201 +4753,6 @@ body.retro .phaser.rola canvas {
   .retro-monitor-foot,
   .retro-bar {
     display: none;
-  }
-
-  /* Uma linha só, de 64 px, com o bisel em cima: o relógio e o dia, as pessoas, o "?" e o "Assumir". */
-  .retro-panel {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    height: 64px;
-    margin-top: 12px;
-    padding: 0 2px;
-    box-sizing: border-box;
-    border-top: 2px solid var(--begeSomb);
-    box-shadow: inset 0 2px 0 var(--cremeCl);
-  }
-
-  .retro-panel-clock {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .retro-panel-clock .retro-7seg {
-    align-self: center;
-    margin-left: 4px;
-  }
-
-  .retro-panel-day {
-    display: flex;
-    flex-direction: column;
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 1.35;
-  }
-
-  /* As pessoas numa linha que rola de lado, com a borda da direita esmaecida e um divisor antes. */
-  .retro-panel .retro-people {
-    flex: 1 1 auto;
-    min-width: 0;
-    align-self: stretch;
-    grid-template-rows: none;
-    grid-auto-columns: max-content;
-    align-items: center;
-    padding: 0 0 0 12px;
-    border-left: 2px solid var(--begeSomb);
-    scrollbar-width: none;
-  }
-
-  .retro-panel .retro-people::-webkit-scrollbar {
-    display: none;
-  }
-
-  /* O degradê da direita avisa que a linha rola; quando ela cabe, ele só apagava o último chip. */
-  .retro-panel .retro-people.fits {
-    mask-image: none;
-  }
-
-  /* Gente demais para a linha (os três devs, o gerente e os robôs): duas linhas de chips
-     compactos, de 28 px, com o rosto em 22 px (o busto recortado, sem borrar), o nome e o que
-     fazem; a etiqueta "script" ou "LLM" fica no title do chip, e o "você" fica. Se nem assim
-     couber (`tiny`), a frase também vai para o title, e fica o ícone; depois (`mini`), os robôs
-     ficam só no rosto. */
-  .retro-panel .retro-people.compact {
-    grid-template-rows: repeat(2, auto);
-    row-gap: 4px;
-    column-gap: 6px;
-    align-content: center;
-  }
-
-  .retro-people.compact .retro-chip {
-    gap: 5px;
-    padding: 1px 6px 1px 1px;
-    border-radius: 5px;
-  }
-
-  .retro-people.compact .retro-face {
-    width: 22px;
-    height: 22px;
-    border-radius: 3px;
-  }
-
-  .retro-people.compact .retro-face canvas,
-  .retro-people.compact .retro-face .portrait-image {
-    margin: -1px 0 0 -9px;
-  }
-
-  .retro-people.compact .retro-robot {
-    margin: -5px 0 0 -5px;
-  }
-
-  .retro-people.compact .retro-chip-text {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-  }
-
-  .retro-people.compact .retro-chip-name {
-    font-size: 12px;
-  }
-
-  .retro-people.compact .retro-chip-line {
-    font-size: 11px;
-  }
-
-  .retro-people.compact .retro-tag:not(.you),
-  .retro-people.compact .retro-chip-sep,
-  .retro-people.tiny .retro-chip-line > span,
-  .retro-people.mini .retro-chip.robot .retro-chip-text {
-    display: none;
-  }
-
-  .retro-people.mini .retro-chip.robot {
-    padding-right: 1px;
-  }
-
-  /* Com três robôs ou mais (3/dez), nem só os rostos cabem: fica o primeiro, com o "+N" dos outros
-     no canto do rosto, sem alargar o chip; os nomes ficam no title do "+N" (`bench`). */
-  .retro-people.bench .retro-chip.robot ~ .retro-chip.robot {
-    display: none;
-  }
-
-  .retro-people.bench .retro-chip.robot {
-    position: relative;
-  }
-
-  .retro-people.bench .retro-bench-more {
-    display: block;
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    padding: 0 2px;
-    border-radius: 3px;
-    background: var(--escuro);
-    color: var(--cremeCl);
-    font-size: 9px;
-    font-weight: 700;
-    line-height: 11px;
-  }
-
-  .retro-people.compact .retro-chip-action {
-    height: 18px;
-    padding: 0 4px;
-    font-size: 10px;
-  }
-
-  .retro-people.compact .retro-chip-screen {
-    width: 24px;
-    height: 20px;
-    margin-left: 0;
-  }
-
-  .retro-people.compact .retro-chip-screen i {
-    width: 14px;
-    height: 10px;
-  }
-
-  .retro-panel .retro-help {
-    flex: 0 0 auto;
-    width: 32px;
-    height: 32px;
-  }
-
-  .retro-panel-take {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .retro-panel .retro-take {
-    height: 44px;
-    padding: 0 16px;
-    white-space: nowrap;
-  }
-
-  /* Numa janela de até 1400 px, com o botão do FOS 9000 no painel, a linha das pessoas não cabia:
-     o botão do gerente mostra só o verbo, e os espaços diminuem. */
-  @media (max-width: 1400px) {
-    .retro-panel {
-      gap: 8px;
-    }
-
-    .retro-panel .retro-take {
-      padding: 0 12px;
-    }
-
-    .retro-take-who {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: pre;
-    }
   }
 
   /* A coluna da direita fica com o resto da largura. */

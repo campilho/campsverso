@@ -135,6 +135,10 @@ export class RetroTalk {
     }
   }
 
+  focus(): void {
+    this.field.focus();
+  }
+
   /** Com a fila das mãos à vista (o M29), a conversa aumenta sozinha: o cartão da pergunta precisa
    * de lugar, e a fila rola por dentro do painel. Quando a fila esvazia, ela volta ao tamanho de
    * antes; se a pessoa mexeu no botão no meio, vale a escolha dela. */
