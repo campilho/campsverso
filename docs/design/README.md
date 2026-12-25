@@ -400,3 +400,7 @@ A resposta ao pedido de arte do M38 ([briefing-elenco-novo.md](briefing-elenco-n
   - A tabela peça por peça e a conta dos caminhos estão no documento.
 - **A arte:** os mapas em [equipagem/arte/mapas/](equipagem/arte/mapas/) e o motor em [equipagem/arte/escritorio-arte-equipagem.html](equipagem/arte/escritorio-arte-equipagem.html). As 117 folhas de antes não mudaram.
 - **Em aberto:** seis decisões, com a recomendação de cada uma, no fim do documento.
+
+## O que o ensaio mostrou (25/12)
+
+O quinto pedido da tela: [briefing-tela-5.md](briefing-tela-5.md). Oito consertos sem desenho, que ficam no código, e três itens para o Claude Design: os chips da barra de baixo, o quadro sem duas fileiras de abas e a conversa num painel que desliza, com uma caixa de texto acima da cabeça do gerente.
