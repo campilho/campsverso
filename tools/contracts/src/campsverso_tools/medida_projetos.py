@@ -14,7 +14,8 @@ serviço reiniciado ou um commit direto no ramo do projeto, ninguém vê nos fat
 escrita na hora, o `docs/arena/intervencoes.yaml`.
 
 As que mexem no trabalho levam ao N1; as outras (a mão na tela, a pausa e o teto) só são contadas.
-A posse do gerente e o projeto valem do começo do arquivo, mesmo com `--de`.
+A posse do gerente e o projeto valem do começo do arquivo, mesmo com `--de`. Onde foi o tempo de
+cada projeto está no `medida_tempo.py`.
 """
 
 from collections.abc import Mapping, Sequence
@@ -26,10 +27,26 @@ from typing import Any, cast
 import yaml
 
 from campsverso_tools.limits_report import when
+from campsverso_tools.medida_tempo import (
+    CI,
+    EMPTY,
+    FINAL,
+    HOMOLOGATION,
+    SESSION,
+    WORK,
+    Span,
+    Stretches,
+    Times,
+    render_times,
+    split,
+)
 
 OFFICE = "campsverso.office."
 POSSESSED = "campsverso.avatar.possessed.v1"
 LEFT = "campsverso.avatar.released.v1"
+CAME_IN = "campsverso.avatar.entered.v1"
+WENT_OUT = "campsverso.avatar.left.v1"
+AS_A_DEV = ("expediente", "convocacao")  # como um dev chega; o gerente e o vigia têm outros
 LIMITS = "campsverso.ops.budget.limits_changed.v1"
 LLM = "campsverso.llm.call.completed.v1"
 PLAN_FUNCTION = "planejar"
@@ -69,6 +86,17 @@ class Project:
     last: datetime | None = None
     interventions: list[Intervention] = field(default_factory=list[Intervention])
     days: set[str] = field(default_factory=set[str])
+    ended: datetime | None = None  # a promoção ou o arquivar: o que vem depois não é do projeto
+    stretches: Stretches = field(default_factory=Stretches)
+    empty: list[Span] = field(default_factory=list[Span])  # a sala sem nenhum dev
+
+    @property
+    def times(self) -> Times | None:
+        """Onde foi o tempo, do pedido à promoção, ou até o último fato."""
+        last = self.ended or self.last
+        if self.first is None or last is None or last <= self.first:
+            return None
+        return split(self.first, last, self.stretches, self.empty)
 
     @property
     def level(self) -> str | None:
@@ -99,6 +127,8 @@ class Projects:
         self.found: dict[str, Project] = {}
         self._tickets: dict[str, _Delivery] = {}
         self._held: set[str] = set()  # os avatares com um humano no assento
+        self._devs: set[str] = set()  # os devs na sala
+        self._room = Stretches()  # os trechos sem nenhum
 
     def add(self, envelope: Mapping[str, Any]) -> None:
         kind = str(envelope.get("type"))
@@ -107,6 +137,9 @@ class Projects:
             controller = cast(Mapping[str, Any], data.get("controller") or {})
             change = self._held.add if controller.get("type") == "human" else self._held.discard
             change(str(data.get("avatar_id")))
+            return
+        if kind in (CAME_IN, WENT_OUT):
+            self._presence(kind, envelope, data)
             return
         if kind == LIMITS:
             self._limits(envelope, data)
@@ -128,6 +161,8 @@ class Projects:
             project.last = datetime.fromisoformat(str(simtime))
             project.first = project.first or project.last
         fact = kind.removeprefix(OFFICE)
+        if simtime:
+            self._stretch(project, ticket, fact, datetime.fromisoformat(str(simtime)), data)
         if fact.startswith("project."):
             self._project(project, fact, envelope, data)
         elif fact == "ticket.created.v1":
@@ -138,6 +173,58 @@ class Projects:
             project.tickets += not plan
         elif ticket is not None:
             self._ticket(project, ticket, fact, envelope, data)
+
+    # ------------------------------------------------------------------ o tempo
+
+    def _presence(self, kind: str, envelope: Mapping[str, Any], data: Mapping[str, Any]) -> None:
+        """A sala fica vazia quando o último dev sai, e deixa de ficar quando um chega."""
+        at, who = datetime.fromisoformat(str(envelope["simtime"])), str(data.get("avatar_id"))
+        if kind == CAME_IN and data.get("reason") in AS_A_DEV:
+            self._devs.add(who)
+            self._room.end(EMPTY, "sala", at)
+        elif kind == WENT_OUT and who in self._devs:
+            self._devs.discard(who)
+            if not self._devs:
+                self._room.begin(EMPTY, "sala", at)
+
+    def _stretch(
+        self,
+        project: Project,
+        ticket: _Delivery | None,
+        fact: str,
+        at: datetime,
+        data: Mapping[str, Any],
+    ) -> None:
+        """Abre e fecha os trechos de um projeto. Vem antes de o topo novo ser guardado."""
+        spans = project.stretches
+        if fact == "project.integrated.v1":
+            spans.begin(HOMOLOGATION, "ponta", at)
+        elif fact in ("project.homologated.v1", "project.homologation_failed.v1"):
+            spans.end(HOMOLOGATION, "ponta", at)
+        elif fact == "project.pr_opened.v1":
+            spans.begin(FINAL, "pr", at)
+        elif fact == "project.pr_closed.v1":
+            spans.end(FINAL, "pr", at)
+        elif fact in ("project.promoted.v1", "project.archived.v1"):
+            project.ended = project.ended or at
+        if ticket is None:
+            return
+        key = str(ticket.number)
+        if fact == "session.opened.v1":
+            spans.begin(SESSION, key, at)
+            if not ticket.design:
+                spans.begin(WORK, key, at)
+        elif fact == "session.closed.v1":
+            spans.end(SESSION, key, at)
+            spans.end(WORK, key, at)
+        elif fact in ("ticket.pr_opened.v1", "ticket.pr_updated.v1"):
+            head = data.get("head")
+            if isinstance(head, str) and head not in ticket.heads:
+                spans.begin(CI, key, at)
+            if data.get("ci") in ("success", "failure"):
+                spans.end(CI, key, at)
+        elif fact in ("ticket.pr_merged.v1", "ticket.pr_closed.v1", "ticket.archived.v1"):
+            spans.end(CI, key, at)
 
     # ------------------------------------------------------------------ cada tipo de fato
 
@@ -243,6 +330,9 @@ class Projects:
 
     def inside(self, since: str | None, until: str | None) -> dict[str, Project]:
         """Os projetos com algum fato no período, inteiros."""
+        for project in self.found.values():
+            if (last := project.ended or project.last) is not None:
+                project.empty = self._room.of(EMPTY, last)
         return {
             name: project
             for name, project in sorted(self.found.items())
@@ -314,6 +404,7 @@ def render_projects(projects: Mapping[str, Project]) -> list[str]:
             f" | {'—' if p.budget is None else _usd(p.budget)} | {_time(p)} |"
         )
     lines.append("")
+    lines += render_times({name: t for name, p in projects.items() if (t := p.times) is not None})
     for name, p in projects.items():
         if not p.interventions:
             continue
