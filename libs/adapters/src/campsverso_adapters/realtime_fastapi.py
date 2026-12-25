@@ -39,7 +39,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Generator, Mappi
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
-from urllib.parse import parse_qs, quote, urlsplit
+from urllib.parse import parse_qs, quote, urlparse, urlsplit
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
@@ -75,10 +75,22 @@ FORM_MAX = 4096  # bytes do formulário da entrada
 
 
 def safe_next(target: str | None) -> str:
-    """Para onde voltar depois de entrar: só um caminho desta máquina, nunca outro site."""
-    if not target or not target.startswith("/") or target.startswith("//") or "\\" in target:
+    """Para onde voltar depois de entrar: só um caminho desta máquina, nunca outro site.
+
+    Recusa a barra invertida e os caracteres de controle: o navegador troca `\\` por `/` e apaga
+    o tab e a quebra de linha, e `/<tab>/site` viraria `//site`. A checagem do endereço relativo é
+    a do `urlparse`, sem esquema e sem servidor, que o CodeQL reconhece (o alerta de 15/dez)."""
+    if not target or "\\" in target or any(ord(char) < 0x20 or char == "\x7f" for char in target):
         return "/"
-    return target
+    parts = urlparse(target)
+    if (
+        not parts.scheme
+        and not parts.netloc
+        and target.startswith("/")
+        and not target.startswith("//")
+    ):
+        return target
+    return "/"
 
 
 def same_site(origin: str | None, host: str | None) -> bool:

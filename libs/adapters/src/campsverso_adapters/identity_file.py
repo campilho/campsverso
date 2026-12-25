@@ -83,6 +83,13 @@ def _scrypt(password: str, salt: bytes, cost: ScryptCost) -> bytes:
     )
 
 
+PASSWORD_RULE = (
+    f"a senha precisa de {PASSWORD_MIN} caracteres ou mais, sem espaço no começo nem no fim"
+)
+"""A regra inteira, num texto fixo: quem mostra a recusa no terminal não imprime nada que saiu da
+senha (o alerta de 15/dez do CodeQL)."""
+
+
 def valid_password(password: str) -> str | None:
     """O motivo da recusa, ou `None` se a senha serve."""
     if len(password) < PASSWORD_MIN:
@@ -263,6 +270,7 @@ def _check_password(password: str) -> None:
 
 
 __all__ = [
+    "PASSWORD_RULE",
     "FileIdentity",
     "IdentityFileError",
     "ScryptCost",
