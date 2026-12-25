@@ -80,8 +80,8 @@ types: ## pyright (estrito) e tsc
 
 test: test-py test-ts ## pytest (em paralelo) e vitest
 
-test-py: ## o pytest, em paralelo; no CI, PYTEST_FATIA=2/4 roda uma fatia (ADR-0111)
-	$(PYTEST)
+test-py: ## o pytest, em paralelo; no CI, PYTEST_ARGS="-p campsverso_testkit.fatia --fatia 2/4" roda uma fatia (ADR-0111)
+	$(PYTEST) $(PYTEST_ARGS)
 
 test-ts: ## o vitest
 	$(PNPM) -s test

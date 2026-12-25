@@ -23,5 +23,5 @@ def test_a_fatia_se_le_do_texto() -> None:
     assert parse("2/4") == (2, 4)
     assert parse("1/1") == (1, 1)
     for spec in ("0/4", "5/4", "1/0", "a/4"):
-        with pytest.raises(ValueError, match="PYTEST_FATIA"):
+        with pytest.raises(ValueError, match="--fatia"):
             parse(spec)

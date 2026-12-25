@@ -122,10 +122,11 @@ jobs:
 
       - name: make test-py
         env:
-          PYTEST_FATIA: ${{ matrix.fatia }}/4
-          PYTEST_ADDOPTS: -p campsverso_testkit.fatia
+          FATIA: ${{ matrix.fatia }}/4
+        # A fatia pela linha de comando, e não pelo ambiente: um pytest que um teste roda por dentro
+        # não a herda.
         run: |
-          make test-py 2>&1 | tee pytest.log || {
+          make test-py PYTEST_ARGS="-p campsverso_testkit.fatia --fatia $FATIA" 2>&1 | tee pytest.log || {
             { grep -E "^(FAILED|ERROR) " pytest.log | cut -c1-300; tail -n 60 pytest.log; } | python3 -c 'import sys; t = sys.stdin.read().replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"); print("::error title=make check falhou::" + t)'
             exit 1
           }
