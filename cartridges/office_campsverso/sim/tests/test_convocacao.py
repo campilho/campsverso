@@ -165,6 +165,86 @@ def test_o_gerente_sai_e_a_convocacao_acaba() -> None:
     assert _present(core, "tiago")
 
 
+def _do(core: KernelCore, avatar: str, action: str, params: dict[str, Any]) -> list[Fact]:
+    """Uma ação até o fim, do gerente (o humano) ou do dev (o script)."""
+    core.submit(
+        {
+            "id": f"cmd-{avatar}-{action}-{core.tick}",
+            "type": "campsverso.cmd.action.propose.v1",
+            "controllerid": HUMAN["id"] if avatar == "gerente" else "script/dev",
+            "data": {"avatar_id": avatar, "action": action, "params": params},
+        }
+    )
+    facts = _minutes(core, 1)
+    assert not _only(facts, "action.rejected"), _only(facts, "action.rejected")
+    return facts
+
+
+def _ticket(core: KernelCore, title: str) -> None:
+    text = {"title": title, "description": "x", "acceptance": "y", "size": "G"}
+    _do(core, "gerente", "write_ticket", {**text, "assignee": "tiago"})
+
+
+def _working() -> KernelCore:
+    """O Tiago convocado com o pedido 1 em "fazendo", e o 2 à espera dele."""
+    core = _core()
+    _possess(core)
+    _minutes(core, 3.1)
+    _do(core, "gerente", "move", {"near": "quadro"})
+    _ticket(core, "O primeiro")
+    _ticket(core, "O segundo")
+    _do(core, "tiago", "move", {"near": "quadro"})
+    _do(core, "tiago", "take_ticket", {})
+    return core
+
+
+def test_sem_o_gerente_o_dev_termina_o_pedido_e_vai_embora() -> None:
+    """ADR-0113: em 24/dez, soltar o gerente mandou a turma para casa no meio do pedido."""
+    core = _working()
+    _release(core)
+    facts = _minutes(core, 30)
+    assert not _only(facts, "office.staff.dismissed")
+    assert _present(core, "tiago")
+    assert _present(core, "gerente")  # o telefonista fica com ele, para as perguntas
+    core.world.entity_map["pedido-001"].attributes["estado"] = "entregue"
+    facts = _minutes(core, 1.1)
+    assert _only(facts, "office.staff.dismissed") == [{"avatar_id": "tiago", "reason": "saida"}]
+    assert not _present(core, "tiago")
+
+
+def test_sem_o_gerente_o_pedido_seguinte_nao_segura_o_dev() -> None:
+    core = _working()
+    _release(core)
+    _minutes(core, 1.1)
+    tickets = core.world.entity_map
+    tickets["pedido-001"].attributes["estado"] = "entregue"
+    tickets["pedido-002"].attributes.update({"estado": "fazendo", "dono": "tiago"})
+    facts = _minutes(core, 1.1)
+    assert _only(facts, "office.staff.dismissed") == [{"avatar_id": "tiago", "reason": "saida"}]
+
+
+def test_o_gerente_que_volta_encontra_a_turma_e_a_conta_recomeca() -> None:
+    core = _working()
+    _release(core)
+    _minutes(core, 1.1)
+    _possess(core)
+    _minutes(core, 1.1)
+    tickets = core.world.entity_map
+    tickets["pedido-001"].attributes["estado"] = "entregue"
+    tickets["pedido-002"].attributes.update({"estado": "fazendo", "dono": "tiago"})
+    assert not _only(_minutes(core, 1.1), "office.staff.dismissed")
+    _release(core)  # agora é o segundo que ele termina
+    assert not _only(_minutes(core, 5), "office.staff.dismissed")
+    assert _present(core, "tiago")
+
+
+def test_terminar_o_pedido_nao_passa_do_teto_de_horas() -> None:
+    core = _working()
+    _release(core)
+    facts = _jump(core, 6 * 60)
+    assert _only(facts, "office.staff.dismissed") == [{"avatar_id": "tiago", "reason": "teto"}]
+
+
 def test_o_teto_de_horas_encerra_a_convocacao() -> None:
     core = _core(datetime(2026, 11, 21, 8, 0, tzinfo=SAO_PAULO))
     _possess(core)

@@ -8,8 +8,10 @@ fim do expediente; o vigia fica sempre que o dev não está, à noite, no fim de
 **A convocação** (a parte 5 do M25): fora do expediente, o gerente chama o dev, pelo botão ou só de
 entrar, se o acordo do dev diz que ele vem ao entrar (no momento da entrada, uma vez por visita). O
 dev chega depois do deslocamento e fica até ser dispensado, até o gerente sair, até o teto de horas,
-até o fim da janela do dia ou até o expediente começar, que o assume. Enquanto um dev está lá, o
-vigia sai. O sistema roda a cada minuto, além dos horários do expediente, para os prazos.
+até o fim da janela do dia ou até o expediente começar, que o assume. Quando o gerente sai, quem
+está com um pedido em "fazendo" termina esse pedido antes de ir (ADR-0113), e não pega outro.
+Enquanto um dev está lá, o vigia sai. O sistema roda a cada minuto, além dos horários do expediente,
+para os prazos.
 
 **O telefonista** (o M29, o passo 4): o gerente que o cenário marca em `office.telephonists` não
 sai ao ser devolvido. Sem ninguém nele, é o script que leva as mãos ao telefone, e fica na sala
@@ -47,6 +49,7 @@ from campsverso_office_sim.config import (
     MANAGER,
     NAMESPACE,
     ROBOT,
+    TICKET,
     at_lunch,
     bench_slots,
     door,
@@ -69,6 +72,8 @@ PROJECT_ORIGIN = "projeto"  # a convocação do gerente sem ninguém nele (o M35
 # para o projeto também.
 FACT_ORIGIN = {PHONE_ORIGIN: "gerente", PROJECT_ORIGIN: "gerente"}
 RESTED = "folga_dia"  # no dev (oculto): o dia em que o projeto não o chama mais
+# No dev (oculto): o pedido que ele termina antes de ir, desde que o gerente saiu (ADR-0113).
+FINISHING = "termina"
 OPENED = "aberto_pelo_telefone"  # no gerente: a visita que o `/abrir` abriu
 VISIT_CLOSED = "campsverso.office.visit.closed.v1"
 LIGHT_SWITCHED = "campsverso.office.light.switched.v1"
@@ -128,6 +133,8 @@ def start_summon(view: WorldView, ops: WorldOps, dev: str, by: str, origin: str)
             "convocado_ate": until,
         },
     )
+    if view.entity(dev).hidden.get(FINISHING) is not None:
+        ops.set_attributes(dev, hidden={FINISHING: None})
     data = {"avatar_id": dev, "by": by, "origin": FACT_ORIGIN.get(origin, origin)}
     ops.emit(SUMMONED, {**data, "arrives_tick": arrives, "until_tick": until})
 
@@ -150,6 +157,24 @@ def end_summon(ops: WorldOps, dev: str, reason: str, by: str | None = None) -> N
     ops.emit(DISMISSED, data)
 
 
+def _finishes(view: WorldView, ops: WorldOps, dev: str) -> bool:
+    """O gerente saiu: o dev fica só até sair do pedido que estava fazendo (ADR-0113). O pedido fica
+    guardado na primeira vez, e um outro que ele pegue depois não o segura. O teto de horas e a
+    janela valem do mesmo jeito."""
+    ticket = next(
+        (
+            t.entity_id
+            for t in sorted(view.entities(TICKET), key=lambda t: t.entity_id)
+            if t.attributes.get("estado") == "fazendo" and t.attributes.get("dono") == dev
+        ),
+        None,
+    )
+    kept = view.entity(dev).hidden.get(FINISHING)
+    if ticket is not None and kept is None:
+        ops.set_attributes(dev, hidden={FINISHING: ticket})
+    return ticket is not None and kept in (None, ticket)
+
+
 def _follow_summon(
     view: WorldView,
     ops: WorldOps,
@@ -164,11 +189,14 @@ def _follow_summon(
     rules = on_call(view, dev)
     summon = summon_of(view, dev)
     if summon is not None:
+        alone = not managers and summon.origin not in (PHONE_ORIGIN, PROJECT_ORIGIN)
+        if not alone and view.entity(dev).hidden.get(FINISHING) is not None:
+            ops.set_attributes(dev, hidden={FINISHING: None})  # o gerente voltou
         why = (
             "expediente"
             if working
             else "saida"
-            if not managers and summon.origin not in (PHONE_ORIGIN, PROJECT_ORIGIN)
+            if alone and not _finishes(view, ops, dev)
             else "teto"
             if view.tick >= summon.until
             else "janela"
