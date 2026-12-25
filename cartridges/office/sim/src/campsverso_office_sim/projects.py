@@ -468,6 +468,21 @@ def _scene(plan: Mapping[str, Any]) -> dict[str, str | None]:
     return {"mundo_demo": str(given["world"]), "testes_tela": given.get("tests")}
 
 
+def _plan_forecast(view: WorldView, owner: EntityView, items: int) -> dict[str, Any]:
+    """A previsão com o plano pronto (ADR-0112): as tarefas dele, pela mesma tabela da abertura. O
+    que já se gastou, a tela soma da guarda. O teto sugerido é o da abertura, que já passou."""
+    table = cast(Mapping[str, Any], section(view, "project")["forecast"])
+    usd = round(items * float(table["ticket_usd"]), 2)
+    before = json.loads(str(owner.attributes.get("previsao") or "{}"))
+    return {
+        "tickets": items,
+        "usd": usd,
+        "minutes": items * int(table["ticket_minutes"]),
+        "suggested_usd": before.get("suggested_usd", usd),
+        "plan": True,
+    }
+
+
 @dataclass(frozen=True)
 class ProposePlan:
     """`cmd.office.project.plan.v1`: o publicador leu o `plano.yaml` da entrega do pedido do plano.
@@ -527,7 +542,12 @@ class ProposePlan:
         summary = str(plan.get("summary") or "")
         ops.set_attributes(
             owner.entity_id,
-            visible={"plano": len(items), "plano_resumo": summary or None, **_scene(plan)},
+            visible={
+                "plano": len(items),
+                "plano_resumo": summary or None,
+                "previsao": json.dumps(_plan_forecast(ctx.view, owner, len(items))),
+                **_scene(plan),
+            },
         )
         event: dict[str, Any] = {
             "project_id": owner.entity_id,

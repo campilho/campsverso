@@ -120,6 +120,7 @@ def test_o_ci_e_o_merge_aceitam_o_pedido() -> None:
     (updated,) = _only(_report(core, "updated", ci="success"), "office.ticket.pr_updated")
     assert updated == {"ticket_id": "pedido-001", "number": 1, "pull_request": 12, "ci": "success"}
     assert core.world.entity_map["pedido-001"].attributes["pr_ci"] == "success"
+    assert core.world.entity_map["pedido-001"].attributes["pr_ci_desde"] == core.tick
     facts = _report(core, "merged")
     assert _only(facts, "office.ticket.pr_merged") == [
         {"ticket_id": "pedido-001", "number": 1, "pull_request": 12}
@@ -335,3 +336,20 @@ def test_fechar_o_pr_de_um_irmao_arquiva_e_nao_devolve() -> None:
     }
     assert core.world.entity_map["pedido-003"].attributes["pr_estado"] == "fechado"
     assert _only(facts, "office.ticket.pr_closed") != []
+
+
+def test_o_pedido_guarda_desde_quando_o_ci_esta_assim() -> None:
+    """A tela diz "CI rodando há 8 min" (a ADR-0112): o relato repetido não recomeça a conta."""
+
+    def since() -> object:
+        return core.world.entity_map["pedido-001"].attributes["pr_ci_desde"]
+
+    core = _delivered()
+    _opened(core)
+    first = since()
+    core.advance(100)
+    _report(core, "updated", ci="pending")
+    assert since() == first
+    core.advance(100)
+    _report(core, "updated", head="b" * 40)  # um topo novo, e o CI roda de novo
+    assert since() != first

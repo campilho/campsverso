@@ -1,6 +1,7 @@
 """O projeto no quadro (o M35, ADR-0106): abrir, o pedido do plano para quem planeja, o plano que
 chega do publicador, a aprovação na tela, a fila com as funções e as dependências, e o arquivar."""
 
+import json
 import re
 from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
@@ -465,6 +466,19 @@ def test_o_conflito_devolve_na_mesma_conta_e_o_pedido_solto_fica_de_fora() -> No
     _manager(core, "write_ticket", ticket)
     loose = {"ticket_id": "pedido-005", "why": "conflito", "comment": "Nada."}
     assert _refusal(_command(core, "delivery.send_back", loose)) == "not_project"
+
+
+def test_o_previsto_passa_a_ser_o_do_plano() -> None:
+    """O defeito da tela no ensaio (a ADR-0112): ele ficava com a conta da abertura."""
+    core, _ = _opened()
+    _take(core, "tiago")
+    _act(core, "tiago", "move", {"near": _desk(core, "tiago")}, DEV)
+    _act(core, "tiago", "deliver", {"patch": PATCH}, DEV)
+    core.drain()
+    _report(core, THREE)
+    found = json.loads(str(_state(core, PROJECT, "previsao")))
+    assert (found["tickets"], found["usd"], found["minutes"], found["plan"]) == (3, 4.5, 45, True)
+    assert found["suggested_usd"] > 0
 
 
 def test_o_plano_com_pr_se_aprova_na_janela_e_o_revisor_so_comenta() -> None:

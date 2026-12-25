@@ -68,19 +68,19 @@ class PullRequestReport:
         state = str(data["state"])
         current = found.attributes.get("pr")
         if state == "opened":
-            return self._opened(found, pr, data, ops)
+            return self._opened(ctx.view, found, pr, data, ops)
         if current != pr:
             return Rejection("other_pr", f"o pedido {_number(found)} não está no PR #{pr}")
         if found.attributes.get("pr_estado") != OPEN:
             return Rejection("pr_not_open", f"o PR #{pr} já foi {found.attributes['pr_estado']}")
         if state == "updated":
-            return self._updated(found, pr, data, ops)
+            return self._updated(ctx.view, found, pr, data, ops)
         if state == "merged":
             return self._merged(ctx.view, found, pr, data.get("merge_commit"), ops)
         return self._closed(ctx.view, found, pr, ops)
 
     def _opened(
-        self, found: EntityView, pr: int, data: Mapping[str, Any], ops: WorldOps
+        self, view: WorldView, found: EntityView, pr: int, data: Mapping[str, Any], ops: WorldOps
     ) -> Rejection | None:
         number = _number(found)
         if found.attributes.get("estado") != "entregue":
@@ -100,6 +100,7 @@ class PullRequestReport:
                 "pr_ramo": branch,
                 "pr_topo": head,
                 "pr_ci": "pending",
+                "pr_ci_desde": view.tick,  # a tela diz há quantos minutos (ADR-0112)
                 "pr_estado": OPEN,
             },
         )
@@ -117,7 +118,7 @@ class PullRequestReport:
         return None
 
     def _updated(
-        self, found: EntityView, pr: int, data: Mapping[str, Any], ops: WorldOps
+        self, view: WorldView, found: EntityView, pr: int, data: Mapping[str, Any], ops: WorldOps
     ) -> Rejection | None:
         changes: dict[str, Any] = {}
         event: dict[str, Any] = {
@@ -134,6 +135,8 @@ class PullRequestReport:
                 changes.update(GATES_CLEARED)
         if ci is not None:
             changes["pr_ci"] = event["ci"] = ci
+            if "head" in event or ci != found.attributes.get("pr_ci"):
+                changes["pr_ci_desde"] = view.tick
         if not changes:
             return Rejection("nothing_changed", f"o relato do PR #{pr} não traz o topo nem o CI")
         ops.set_attributes(found.entity_id, visible=changes)
