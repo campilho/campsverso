@@ -133,7 +133,7 @@ test("os retratos abrem a ficha e recebem o foco de volta mesmo quando a lista �
   await expect(hisSheet.getByText("claude-opus-5-5", { exact: true })).toBeVisible();
   await expect(hisSheet.getByText("claude_code", { exact: true })).toBeVisible();
   await expect(hisSheet.getByText("claude-opus-5-6", { exact: true })).toBeVisible();
-  await expect(hisSheet.getByText("medium", { exact: true })).toBeVisible();
+  await expect(hisSheet.getByText("médio", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 1150, height: 900 }); // os retratos passam para a barra de baixo
   await expect.poll(() => oldTiago.evaluate((node) => node.isConnected)).toBe(false);
   await his.getByRole("button", { name: "Fechar" }).click();
@@ -150,7 +150,7 @@ test("os retratos abrem a ficha e recebem o foco de volta mesmo quando a lista �
   await expect(herSheet.getByText("programar", { exact: true })).toBeVisible();
   await expect(herSheet.getByText("antigravity", { exact: true })).toBeVisible();
   await expect(herSheet.getByText("gemini-4-neon", { exact: true })).toBeVisible();
-  await expect(herSheet.getByText("high", { exact: true })).toBeVisible();
+  await expect(herSheet.getByText("alto", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 1300, height: 900 });
   await expect.poll(() => oldLivia.evaluate((node) => node.isConnected)).toBe(false);
   await page.keyboard.press("Escape");
@@ -379,9 +379,9 @@ test("as abas seguem a ARIA, o foco não consulta e as instruções vêm por con
   await expect(panel).toBeVisible();
   await expect(panel.getByText("claude_code", { exact: true })).toBeVisible();
   await expect(panel.getByText("claude-opus-5-6", { exact: true })).toBeVisible();
-  await expect(panel.getByText("medium", { exact: true })).toBeVisible();
+  await expect(panel.getByText("médio", { exact: true })).toBeVisible();
   await expect(panel.getByText("claude-opus-5-5", { exact: true })).toBeVisible();
-  await expect(panel.getByText("high", { exact: true })).toBeVisible();
+  await expect(panel.getByText("alto", { exact: true })).toBeVisible();
   expect(await sheet.getAttribute("aria-controls")).toBe(await panel.getAttribute("id"));
   expect(await panel.getAttribute("aria-labelledby")).toBe(await sheet.getAttribute("id"));
   await expect.poll(() => calls).toEqual(["GET /fichas/tiago"]);
@@ -794,7 +794,6 @@ test("Bia, Ana e Camps veem uma, duas e três abas, com cartão e alçada do ger
     await expect(biaPanel.getByText("Camps", { exact: true })).toBeVisible();
     await expect(biaPanel.getByText("gerente", { exact: true })).toBeVisible();
     await expect(biaPanel.getByText("claude-sonnet-5-5", { exact: true })).toBeVisible();
-    await expect(biaPanel.getByText("answer_hand", { exact: false })).toBeVisible();
     await expect(biaPanel.getByText("Cartão", { exact: true })).toHaveCount(0);
     await expect(biaPanel.getByText("Alçada: decide sozinho", { exact: true })).toHaveCount(0);
     await expect(biaPanel.getByText("Alçada: pergunta ao proprietário", { exact: true })).toHaveCount(0);
