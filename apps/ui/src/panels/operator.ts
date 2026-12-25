@@ -11,7 +11,7 @@ import { budgetLine, costLines, guardLine } from "../costs.ts";
 import { button, el } from "../dom.ts";
 import { metricTable } from "../metrics.ts";
 import { PHONE_PAIR, phoneView } from "../phone.ts";
-import { clockText } from "../simclock.ts";
+import { clockText, dayOf } from "../simclock.ts";
 import { describe, matches, shortType, summarize, type TimelineFilter, type Visibility } from "../timeline.ts";
 
 const CMD = "campsverso.cmd.clock.";
@@ -294,7 +294,7 @@ export class OperatorPanel {
       .map((n) => el("li", {}, el("span", { className: "tick" }, clockText(state, n.tick)), ` ${n.text}`));
     this.notebook.replaceChildren(
       el("h3", {}, "Caderno"),
-      ...(book.summary === undefined ? [] : [el("p", {}, el("b", {}, `Dia ${String(book.day ?? "?")}, ao dormir: `), book.summary)]),
+      ...(book.summary === undefined ? [] : [el("p", {}, el("b", {}, `${book.day === undefined ? "Dia ?" : dayOf(state, book.day)}, ao dormir: `), book.summary)]),
       ...(book.plan === undefined ? [] : [el("p", {}, el("b", {}, "Plano: "), book.plan)]),
       el("h4", {}, "Crenças"),
       beliefs.length > 0 ? el("ul", {}, ...beliefs) : el("p", { className: "hint" }, "nenhuma ainda"),

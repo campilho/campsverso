@@ -4,9 +4,9 @@
  * kernel. */
 import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 
-import { COLUMNS, pullRequestLine, type PullRequestView, type TicketView } from "../panels/office.ts";
+import { ciLine, ciMinutes, ciShort, COLUMNS, pullRequestLine, type PullRequestView, type TicketView } from "../panels/office.ts";
 import type { Step } from "../queue.ts";
-import { clockText, tickSeconds } from "../simclock.ts";
+import { clockText, dayText } from "../simclock.ts";
 
 /** O tamanho do contrato; a tela manda sempre "M" (ADR-0093, decisão 11). */
 export type Size = "P" | "M" | "G";
@@ -155,19 +155,23 @@ export interface SquareCard {
   /** O selo do PR (a folha `selos`) e o texto dele, no `title`. */
   readonly seal: string | undefined;
   readonly sealTitle: string | undefined;
+  /** O CI do PR aberto, curto, ao lado do número (ADR-0112): "CI há 8 min", "CI verde". */
+  readonly ci: { readonly text: string; readonly tone: string } | undefined;
   /** O pedido voltou do gerente e ainda não foi aceito: "devolvido", em letra de mão vermelha. */
   readonly returned: boolean;
   /** O pedido está travado (o M32): "travado", em letra de mão vermelha. */
   readonly parked: boolean;
 }
 
-export function squareOf(ticket: TicketView, nameOfDev: (id: string) => string = (id) => id): SquareCard {
+export function squareOf(ticket: TicketView, nameOfDev: (id: string) => string = (id) => id, state?: ObserverState, tick?: number): SquareCard {
+  const minutes = ticket.pr === undefined ? undefined : ciMinutes(ticket.pr, state, tick);
+  const ci = ticket.pr === undefined ? undefined : ciLine(ticket.pr, minutes);
   const number = `#${String(ticket.number)}`;
   const parked = ticket.state === PARKED;
   const returned = !parked && ticket.comment !== undefined && ticket.state !== "aceito" && ticket.state !== "arquivado";
   const dev = ticket.assignee ?? ticket.owner;
   const to = ticket.group !== undefined ? "para todos" : ticket.assignee === undefined ? undefined : `para ${nameOfDev(ticket.assignee)}`;
-  const parts = [`Pedido ${String(ticket.number)}: ${ticket.title}`, to, returned ? "devolvido" : undefined, parked ? "travado" : undefined];
+  const parts = [`Pedido ${String(ticket.number)}: ${ticket.title}`, to, ci, returned ? "devolvido" : undefined, parked ? "travado" : undefined];
   return {
     number,
     dev,
@@ -175,7 +179,8 @@ export function squareOf(ticket: TicketView, nameOfDev: (id: string) => string =
     label: parts.filter((part) => part !== undefined).join(", "),
     owner: ticket.owner,
     seal: badgeOfPullRequest(ticket.pr),
-    sealTitle: ticket.pr === undefined ? undefined : pullRequestLine(ticket.pr),
+    sealTitle: ticket.pr === undefined ? undefined : pullRequestLine(ticket.pr, minutes),
+    ci: ticket.pr === undefined || ci === undefined ? undefined : { text: ciShort(ticket.pr, minutes), tone: ticket.pr.ci },
     returned,
     parked,
   };
@@ -189,7 +194,7 @@ export function remainingOf(length: number, max: number): string {
   return `${left === 1 ? "falta" : "faltam"} ${THOUSANDS.format(left)} de ${THOUSANDS.format(max)}`;
 }
 
-/** "escrito no Dia 11 · 09:12", pelo fato de quando o pedido nasceu, se ele ainda está na linha do
+/** "escrito em 24/12 · 09:12", pelo fato de quando o pedido nasceu, se ele ainda está na linha do
  * tempo da tela; sem ele, nada (o pedido não guarda a hora em que foi escrito). */
 export function writtenOf(state: ObserverState, timeline: readonly EnvelopeV1[], ticketId: string): string | undefined {
   const created = timeline.find(
@@ -200,17 +205,7 @@ export function writtenOf(state: ObserverState, timeline: readonly EnvelopeV1[],
   if (tick === undefined || hour === "--:--") {
     return undefined;
   }
-  // O dia do mundo de então: o de hoje menos as viradas de meia-noite entre os dois ticks.
-  const since = (state.tick - tick) * tickSeconds(state.session);
-  const today = secondsOfDay(state);
-  const back = since <= today ? 0 : Math.ceil((since - today) / 86_400);
-  return `escrito no Dia ${String(state.day - back)} · ${hour}`;
-}
-
-/** Quantos segundos do dia de hoje já passaram no tick do estado. */
-function secondsOfDay(state: ObserverState): number {
-  const [h = 0, m = 0, sec = 0] = clockText(state, state.tick).split(":").map(Number);
-  return h * 3600 + m * 60 + sec;
+  return `escrito em ${dayText(state, tick)} · ${hour}`;
 }
 
 /** O estado do pedido na etiqueta da ficha aberta, em caixa alta: "ENTREGUE". */

@@ -47,7 +47,7 @@ import { ActionQueue, idle, pendingTargets, replacedText, type Step } from "./qu
 import { MapCanvas } from "./render/canvas.ts";
 import { PhaserRenderer } from "./render/phaser.ts";
 import type { WorldRenderer } from "./render/renderer.ts";
-import { DisplayClock, clockText, isLive, realTime, tickSeconds } from "./simclock.ts";
+import { DisplayClock, clockText, dayOf, dayText, isLive, realTime, tickSeconds } from "./simclock.ts";
 import { describe, shortType } from "./timeline.ts";
 import { panelOf, worldScreen } from "./screen.ts";
 import { Store } from "./store.ts";
@@ -224,6 +224,9 @@ const panel =
 
 /** O gerente vai até a porta e, quando chegar, a tela o devolve: ele sai do escritório. */
 let leaving = false;
+/** O plano que espera o assento do gerente, com o "Assumir o gerente e aprovar" (ADR-0112). */
+let approving: { readonly project: string; readonly until: number } | undefined;
+const SEAT_MS = 15_000;
 
 /** O dev, para quem o gerente fala (o avatar de papel `dev` que está no escritório). */
 function devOf(state: ObserverState): string | undefined {
@@ -322,7 +325,7 @@ function openAbout(): void {
   about.open({
     running: build === undefined ? undefined : `${build.commit.slice(0, 7)} · ${build.date.slice(8, 10)}/${build.date.slice(5, 7)}/${build.date.slice(0, 4)}`,
     world: `${store.welcome?.worldid ?? "?"} · ${state?.cartridge ?? "?"}`,
-    clock: state === undefined ? "?" : `Dia ${String(state.day)} · ${clockText(state, shownTick).slice(0, 5)} · ${String(state.clock.scale ?? 1)}× · ${store.status === "open" ? "ao vivo" : "sem conexão"}`,
+    clock: state === undefined ? "?" : `${dayText(state, shownTick)} · ${clockText(state, shownTick).slice(0, 5)} · ${String(state.clock.scale ?? 1)}× · ${store.status === "open" ? "ao vivo" : "sem conexão"}`,
     debug,
   });
 }
@@ -354,7 +357,15 @@ const project = new ProjectDialog(document.body, {
   setLimits: (projectId, limits) => { officeStep("Pôr os limites do projeto", "set_limits", { target: projectId, ...limits }); },
   returnPlan: (ticketId, comment) => { officeStep("Devolver o plano", "return_ticket", { target: ticketId, comment }); },
   task: (ticketId) => { openTask(ticketId); },
-  approve: (projectId) => { officeStep("Aprovar o plano", "approve_plan", { target: projectId }); },
+  approve: (projectId) => {
+    const state = store.state;
+    if (state === undefined || inControl(state, avatarId(), me())) {
+      officeStep("Aprovar o plano", "approve_plan", { target: projectId });
+      return;
+    }
+    assume(state); // o passo entra na fila quando o assento for desta tela
+    approving = { project: projectId, until: performance.now() + SEAT_MS };
+  },
   adjust: (projectId, request) => { officeStep("Pedir ajustes no projeto", "adjust_project", { target: projectId, request }); },
   archive: (projectId, comment) => {
     officeStep("Arquivar o projeto", "archive_project", comment === "" ? { target: projectId } : { target: projectId, comment });
@@ -424,6 +435,7 @@ function projectContext(state: ObserverState): ProjectContext {
     state,
     manager: run === null && store.status === "open" && inControl(state, avatarId(), me()),
     owner: role === undefined || role === "owner" || role === "operator",
+    canAssume: run === null && store.status === "open" && mayAssume() && seat(state).kind === "free",
   };
 }
 
@@ -433,7 +445,8 @@ function clipboardContext(state: ObserverState): ClipboardContext {
     me: avatarId(),
     manager: run === null && store.status === "open" && inControl(state, avatarId(), me()),
     underway: ticketsUnderway(state),
-    when: `Dia ${String(state.day)} · ${clockText(state, shownTick).slice(0, 5)}`,
+    when: `${dayText(state, shownTick)} · ${clockText(state, shownTick).slice(0, 5)}`,
+    tick: shownTick,
     art: art?.manifest,
     timeline: store.timeline,
   };
@@ -480,7 +493,7 @@ const board = new RetroBoard((ticketId) => {
 }, faces, { window: () => { openProject(); }, task: (ticketId) => { openTask(ticketId); } });
 /** Os painéis que um cartucho pode pedir ao lado do mapa, pelo nome no `cartucho.yaml` (ADR-0109). */
 const sidePanels: Readonly<Record<string, HTMLElement>> = { board: board.element };
-const ficha = new FichaDialog(document.body, (id) => { retro.focusPortrait(id); });
+const ficha = new FichaDialog(document.body, (id) => { retro.focusPortrait(id); }, (day) => dayOf(store.state, day));
 /** A sessão desta tela: cada welcome abre uma conexão nova, então o contador distingue duas
  * sessões seguidas da mesma pessoa, e o login e o papel dizem quem está nela. */
 function sessionKey(): string {
@@ -616,7 +629,7 @@ function renderRetro(state: ObserverState): void {
     state,
     timeline: store.timeline,
     light: lightOf(store.status, state.pulse?.alive !== false, banner),
-    clock: clockView(state, shown),
+    clock: clockView(state, shown, shownTick),
     live: store.status === "open" ? "ao vivo" : store.status === "connecting" ? "conectando…" : "sem conexão",
     chips: chipsOf(state, avatarId(), shownTick, store.timeline),
     mine,
@@ -1488,6 +1501,15 @@ function frame(now: number): void {
     } else if (paced && !holding() && state.actions[avatarId()] === undefined) {
       map.motion.pace(avatarId(), undefined); // a caminhada do teclado acabou: o desenho volta a seguir o kernel
       paced = false;
+    }
+    if (approving !== undefined) {
+      if (inControl(state, avatarId(), me())) {
+        officeStep("Aprovar o plano", "approve_plan", { target: approving.project });
+        approving = undefined;
+      } else if (now > approving.until) {
+        approving = undefined;
+        say("O gerente não ficou com você: o plano não foi aprovado.");
+      }
     }
     if (run === null && inControl(state, avatarId(), me())) {
       const next = queue.next(state, avatarId());

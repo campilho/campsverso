@@ -11,7 +11,7 @@ import type { ObserverState } from "@campsverso/contracts";
 import { usd } from "../costs.ts";
 import { el } from "../dom.ts";
 import { PR_URL, type TicketView } from "../panels/office.ts";
-import { clockText } from "../simclock.ts";
+import { clockText, dayText } from "../simclock.ts";
 import { retroWindow } from "./about.ts";
 import { castOf, faceOf, functionTag, markNode, personName, plainButton, segmentsBar, spendBar, swap } from "./bits.ts";
 import type { FaceCache } from "./faces.ts";
@@ -19,6 +19,7 @@ import {
   answerOf,
   choiceLine,
   endingLine,
+  expectedUsd,
   isOpening,
   itemsOf,
   letterOf,
@@ -80,6 +81,8 @@ export interface ProjectContext {
   readonly manager: boolean;
   /** A pessoa pode mexer no projeto: o proprietário e o operador. */
   readonly owner: boolean;
+  /** O gerente está sem ninguém, e a pessoa pode assumi-lo: o "Assumir o gerente e aprovar". */
+  readonly canAssume?: boolean;
 }
 
 type Tab = "geral" | "plano" | "reunioes" | "especificacao";
@@ -214,7 +217,7 @@ export class ProjectDialog {
         this.sent.delete(key);
       }
     }
-    const key = JSON.stringify([project, context.manager, context.owner, this.tab, this.step, this.model, [...(this.people ?? [])], [...this.sent.keys()], [...this.options], this.faces.version]);
+    const key = JSON.stringify([project, context.manager, context.owner, context.canAssume, this.tab, this.step, this.model, [...(this.people ?? [])], [...this.sent.keys()], [...this.options], this.faces.version]);
     if (key === this.shown) {
       return;
     }
@@ -259,7 +262,7 @@ export class ProjectDialog {
     if (project === undefined) {
       return this.asking(context);
     }
-    const why = this.may() ? [] : [el("p", { className: "retro-project-note" }, context.owner ? "Assuma o gerente para responder e aprovar." : "Só o proprietário mexe no projeto: você acompanha.")];
+    const why = this.may() ? [] : [el("p", { className: "retro-project-note" }, context.owner ? (project.state === "planejando" ? "Para mudar o plano, assuma o gerente." : "Assuma o gerente para responder.") : "Só o proprietário mexe no projeto: você acompanha.")];
     if (project.state === "limites") {
       return [this.stepper(3), ...why, ...this.limits(project)];
     }
@@ -725,12 +728,12 @@ export class ProjectDialog {
   private planning(project: ProjectView): HTMLElement[] {
     const may = this.may();
     if (project.items.length === 0) {
-      const number = project.planTicket === undefined ? "" : ` (o pedido ${String(project.planTicket)})`;
-      const parts: HTMLElement[] = [el("p", {}, `O plano${number} espera quem planeja.`)];
+      const parts: HTMLElement[] = [this.waitingPlan(project)];
       if (project.spec !== undefined) {
         parts.push(this.specCard(project.spec, project.specBy));
       }
-      return [...parts, ...(may ? [this.buttons(this.archiveButton(project))] : [])];
+      const close = plainButton("Fechar", "primary", () => { this.element.close(); }, true, "fechar");
+      return [...parts, this.buttons(...(may ? [this.archiveButton(project)] : []), close)];
     }
     return [
       el(
@@ -744,15 +747,35 @@ export class ProjectDialog {
             "section",
             { className: "project-card project-numbers" },
             el("div", {}, el("small", {}, "tarefas"), el("b", {}, String(project.items.length))),
-            project.forecast !== undefined && el("div", {}, el("small", {}, "previsto"), el("b", {}, `~${usd(project.forecast.usd)}`)),
+            project.forecast !== undefined && el("div", {}, el("small", {}, "previsto"), el("b", {}, `~${usd(expectedUsd(project.forecast, project.spent))}`)),
             el("div", {}, el("small", {}, "teto"), el("b", {}, usd(project.budget))),
           ),
           project.summary !== undefined && el("section", { className: "project-card" }, el("p", {}, project.summary)),
           ...this.planNotes(project),
         ),
       ),
-      ...(may ? [this.planButtons(project)] : []),
+      ...(this.context?.owner === true ? [this.planButtons(project)] : []),
     ];
+  }
+
+  /** O passo que não pede nada a ninguém da tela: os desenhos que chegaram, quem falta, e que o plano
+   * vem depois. Só com o "Arquivar" à vista, parecia que o projeto estava preso (o ensaio do M39). */
+  private waitingPlan(project: ProjectView): HTMLElement {
+    const designs = project.tickets.filter((t) => t.function === "desenhar");
+    const ready = designs.filter((t) => t.design !== undefined).length;
+    const state = this.context?.state;
+    const missing = designs
+      .filter((t) => t.design === undefined && t.state !== "arquivado")
+      .map((t) => (t.assignee === undefined || state === undefined ? "um dev" : personName(state, t.assignee)));
+    const number = project.planTicket === undefined ? "" : ` (o pedido ${String(project.planTicket)})`;
+    return el(
+      "section",
+      { className: "project-card project-waiting" },
+      designs.length > 0 && el("b", {}, `Desenhos: ${String(ready)} de ${String(designs.length)}`),
+      missing.length > 0 && el("p", {}, `Falta${missing.length === 1 ? "" : "m"}: ${missing.join(", ")}.`),
+      el("p", {}, missing.length > 0 ? `Cada dev desenha o que faria; depois, quem planeja escreve o plano${number}.` : `Quem planeja está com o plano${number}.`),
+      el("p", { className: "retro-project-note" }, "Não falta nada seu agora: pode fechar esta janela. Quando o plano chegar, ele espera a sua aprovação aqui."),
+    );
   }
 
   /** O que conferir antes de aprovar: as histórias sem tarefa e a alçada que o plano pede. */
@@ -817,9 +840,20 @@ export class ProjectDialog {
   private planButtons(project: ProjectView): HTMLElement {
     const ticket = project.tickets.find((t) => t.number === project.planTicket && t.state === "entregue");
     const approving = this.sent.has("aprovar");
-    const approve = plainButton(approving ? "O gerente está indo ao quadro…" : "Aprovar e pôr no mural", "primary", () => {
+    const may = this.may();
+    const can = may || this.context?.canAssume === true;
+    const label = may || !can ? "Aprovar e pôr no mural" : "Assumir o gerente e aprovar";
+    const approve = plainButton(approving ? "O gerente está indo ao quadro…" : label, "primary", () => {
       this.once("aprovar", () => { this.actions.approve(project.id); });
-    }, !approving, "aprovar");
+    }, can && !approving, "aprovar");
+    if (!may) {
+      return el(
+        "div",
+        { className: "project-decide" },
+        !can && !approving && el("p", { className: "retro-project-note" }, "O gerente está com outra pessoa, ou a tela está sem conexão: por isso o botão está desligado."),
+        this.buttons(approve),
+      );
+    }
     return el(
       "div",
       { className: "project-decide" },
@@ -1019,7 +1053,7 @@ export class ProjectDialog {
       const node = el(
         "details",
         { className: "project-card project-minutes" },
-        el("summary", {}, el("b", {}, meetingName(meeting.kind)), ` · dia ${String(meeting.day)}, ${clockText(state, meeting.tick).slice(0, 5)}`),
+        el("summary", {}, el("b", {}, meetingName(meeting.kind)), ` · ${dayText(state, meeting.tick)}, ${clockText(state, meeting.tick).slice(0, 5)}`),
         el("p", { className: "retro-project-note" }, meeting.agenda),
         ...this.speeches(meeting, state),
         el("p", {}, line),

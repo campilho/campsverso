@@ -85,8 +85,9 @@ test("um projeto nasce do pedido, passa pela reunião e pelos limites, e o plano
   await page.screenshot({ path: `${SHOTS}/projeto-4-limites.png` });
   await budget.fill("12");
   await dialog.getByRole("button", { name: "Planejar" }).click();
-  await expect(dialog).toContainText("espera quem planeja", { timeout: 120_000 });
-  await dialog.getByRole("button", { name: "Fechar" }).click();
+  // O passo que não pede nada: os desenhos que chegaram e um "Fechar" (a ADR-0112).
+  await expect(dialog.locator(".project-waiting")).toContainText(/Desenhos: \d de 3/, { timeout: 120_000 });
+  await dialog.locator(".retro-about-buttons").getByRole("button", { name: "Fechar" }).click();
 
   // O mural: a chave, as três abas, o desenho de cada um dos três e o plano, que espera por eles (o M38).
   await expect(board.getByRole("tab", { name: "Projeto", exact: true })).toHaveAttribute("aria-selected", "true");
@@ -114,7 +115,7 @@ const SPEC = {
 };
 
 /** Um mundo com o projeto adiante: as entidades entram nas boas-vindas, e o resto é o demo. */
-async function staged(page: Page, state: "planejando" | "em_andamento", meeting: Record<string, unknown> = {}): Promise<void> {
+async function staged(page: Page, state: "planejando" | "em_andamento", meeting: Record<string, unknown> = {}, ciMinutes?: number): Promise<void> {
   const going = state === "em_andamento";
   const head = "a".repeat(40);
   const items = [
@@ -133,7 +134,7 @@ async function staged(page: Page, state: "planejando" | "em_andamento", meeting:
       attributes: {
         titulo: "O diário da sala", requisito: "Quero ler, no fim do dia, o que cada um fez.", modelo: "funcionalidade", itens: "quem_usa caminho aceite",
         estado: state, teto: 25, fora_do_expediente: false, ramo: "projeto/diario", pedido_plano: 1, plano: 1, plano_resumo: "Primeiro os fatos, depois a tela.",
-        especificacao: JSON.stringify(SPEC), espec_por: "tiago", previsao: JSON.stringify({ tickets: 5, usd: 14, minutes: 260, suggested_usd: 18 }),
+        especificacao: JSON.stringify(SPEC), espec_por: "tiago", previsao: JSON.stringify({ tickets: 5, usd: 7.5, minutes: 75, suggested_usd: 18, plan: true }),
         ...(going ? { topo: head, homologado_topo: head } : {}),
       },
     },
@@ -175,9 +176,14 @@ async function staged(page: Page, state: "planejando" | "em_andamento", meeting:
     const server = ws.connectToServer();
     ws.onMessage((message) => { server.send(message); });
     server.onMessage((message) => {
-      const said = JSON.parse(String(message)) as { type: string; state?: { entities: Record<string, unknown>; costs?: unknown }; patch?: { entities?: Record<string, unknown> } };
+      const said = JSON.parse(String(message)) as { type: string; build?: unknown; state?: { tick: number; entities: Record<string, unknown>; costs?: unknown }; patch?: { entities?: Record<string, unknown> } };
       if (said.type === "campsverso.realtime.welcome.v1" && said.state !== undefined) {
         Object.assign(said.state.entities, entities);
+        said.build = { commit: "3c8a8bd", date: "2026-12-25" }; // a placa da parede, como no escritório vivo
+        const delivered = entities["pedido-003"] as { attributes: Record<string, unknown> } | undefined;
+        if (ciMinutes !== undefined && delivered !== undefined) {
+          Object.assign(delivered.attributes, { pr_ci: "pending", pr_ci_desde: said.state.tick - ciMinutes * 240 }); // ticks de 250 ms
+        }
         if (typeof meeting.vez === "string") {
           // Quem fala, na sala de reunião; a página pode abrir antes de o dev nascer no mundo.
           const speaker = meeting.vez;
@@ -212,6 +218,7 @@ test("o plano chega por fases, com o que falta cobrir e a alçada, antes do bot�
   await expect(dialog).toContainText("Sem tarefa: H3");
   await expect(dialog).toContainText("Aprovar dá alçada para mexer em: contracts/");
   await expect(dialog.getByRole("button", { name: "Aprovar e pôr no mural" })).toBeEnabled();
+  await expect(dialog.locator(".project-numbers")).toContainText("~US$ 16,90"); // 9,40 gastos e 5 tarefas
   await page.screenshot({ path: `${SHOTS}/projeto-5-plano.png` });
   await fits(page, ".retro-project-dialog");
 });
@@ -257,6 +264,52 @@ test("com o plano andando: o mural, as pessoas, a tarefa, a visão geral e as at
   await dialog.getByRole("tab", { name: "Especificação" }).click();
   await expect(dialog).toContainText("Guardar em PDF");
   await page.screenshot({ path: `${SHOTS}/projeto-10-especificacao.png` });
+});
+
+test("o proprietário fora do gerente aprova o plano, e a tela assume por ele", async ({ page }) => {
+  await staged(page, "planejando");
+  await page.goto("/?view=player");
+  await dismissHelp(page);
+  const release = page.getByRole("button", { name: "Soltar o gerente" });
+  if (await release.isVisible()) {
+    await release.click(); // o teste de antes deixou o gerente assumido
+    await expect(release).toBeHidden({ timeout: 45_000 });
+  }
+  await page.locator(".retro-top-project").click();
+  const dialog = page.getByRole("dialog", { name: "Projeto · O diário da sala" });
+  const approve = dialog.getByRole("button", { name: "Assumir o gerente e aprovar" });
+  await expect(approve).toBeEnabled();
+  await expect(dialog.getByRole("button", { name: "Arquivar o projeto" })).toBeHidden(); // isso pede o gerente
+  await page.screenshot({ path: `${SHOTS}/projeto-15-aprovar.png` });
+  await approve.click();
+  await expect(dialog.getByRole("button", { name: "O gerente está indo ao quadro…" })).toBeVisible();
+  await expect(release).toBeAttached({ timeout: 45_000 });
+});
+
+test("a conversa aumentada fica à vista com o mural aberto, e o CI diz há quanto tempo roda", async ({ page }) => {
+  await staged(page, "em_andamento", {}, 8);
+  await page.goto("/?view=player");
+  await dismissHelp(page);
+  const board = page.locator(".retro-board");
+  await expect(board.locator(".mural-task")).toHaveCount(6, { timeout: 45_000 });
+  await expect(board.getByRole("button", { name: /^Tarefa 3: / })).toContainText(/CI há \d+ min/);
+  const talk = page.locator(".retro-talk");
+  await page.getByRole("button", { name: "Aumentar a conversa" }).click();
+  await page.waitForTimeout(500); // a transição
+  for (const height of [900, 805]) {
+    await page.setViewportSize({ width: 1300, height });
+    const [column, box, mural] = await Promise.all([page.locator(".retro-right").boundingBox(), talk.boundingBox(), board.boundingBox()]);
+    expect(await page.locator(".retro-right").evaluate((node) => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1);
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual((column?.y ?? 0) + (column?.height ?? 0) + 1);
+    expect(box?.height ?? 0).toBeGreaterThan(mural?.height ?? 0);
+  }
+  await page.screenshot({ path: `${SHOTS}/projeto-16-conversa.png` });
+  await page.getByRole("button", { name: "Diminuir a conversa" }).click();
+  await board.getByRole("tab", { name: "Quadro, 6" }).click();
+  await board.getByRole("tab", { name: "Entregue, 1 pedido" }).click();
+  await expect(board.locator(".retro-ficha-ci")).toHaveText(/^CI há \d+ min$/);
+  expect(await board.locator(".retro-ficha-ci").evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: `${SHOTS}/projeto-17-ci.png` });
 });
 
 test("a reunião na sala: o placar, a placa das rodadas, a vez e a fala no mapa", async ({ page }) => {

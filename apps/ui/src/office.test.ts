@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { deliveryUrl, diffLines, summaryOf, summaryRef } from "./panels/delivery.ts";
 import { acceptable, gatesLine, isOffice, parkedLine, pullRequestLine, summonLine, summonsOf, ticketsOf, type TicketView } from "./panels/office.ts";
 import { BALLOON_CHARS, Balloons, balloonMs, balloonText } from "./speech.ts";
-import { clockText, realTime } from "./simclock.ts";
+import { clockText, dayOf, dayText, realTime } from "./simclock.ts";
 
 function state(overrides: Partial<ObserverState> = {}): ObserverState {
   return {
@@ -165,6 +165,12 @@ describe("o relógio em tempo real", () => {
     expect(clockText(state(), 16215)).toBe("09:00:30");
     const farm = state({ session: { cartridge_version: "0.1.0", tick_seconds: 60, map: { id: "farm_camps", width: 3, height: 2 } } });
     expect(realTime(farm)).toBe(false);
+    // O dia: a data no escritório, também para trás da meia-noite; na fazenda, o número (ADR-0112).
+    const today = state();
+    expect(dayText(today)).toBe("16/11");
+    expect(dayText(today, today.tick - 10 * 3600)).toMatch(/^1[56]\/11$/);
+    expect(dayOf(today, today.day - 1)).toBe("15/11");
+    expect([dayText(farm), dayOf(farm, 4), dayOf(undefined, 2)]).toEqual([`Dia ${String(farm.day)}`, "Dia 4", "Dia 2"]);
     expect(clockText(farm, 16201)).toBe("09:01");
   });
 });

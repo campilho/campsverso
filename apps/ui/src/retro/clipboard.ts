@@ -16,7 +16,7 @@ import type { ArtManifest } from "../art/manifest.ts";
 import { el } from "../dom.ts";
 import { choiceName, choicesOf } from "../locale.ts";
 import { queueLine } from "./project.ts";
-import { ACCEPTANCE_MAX, COMMENT_MAX, DESCRIPTION_MAX, PR_URL, TITLE_MAX, acceptable, gatesLine, parkedLine, ticketsOf, type NewTicket, type PullRequestView, type System, type TicketView } from "../panels/office.ts";
+import { ACCEPTANCE_MAX, COMMENT_MAX, DESCRIPTION_MAX, PR_URL, TITLE_MAX, acceptable, ciLine, ciMinutes, gatesLine, parkedLine, ticketsOf, type NewTicket, type PullRequestView, type System, type TicketView } from "../panels/office.ts";
 import { sealOf } from "./board.ts";
 import type { FaceCache } from "./faces.ts";
 import {
@@ -55,28 +55,28 @@ export interface ClipboardContext {
   readonly manager: boolean;
   /** Os pedidos a que o gerente já está indo (aceitar ou devolver). */
   readonly underway: ReadonlySet<string>;
-  /** A hora do mundo agora: "Dia 13 · 10:59". */
+  /** A hora do mundo agora: "25/12 · 10:59". */
   readonly when: string;
+  /** O tick que a tela mostra: há quantos minutos o CI roda. */
+  readonly tick?: number;
   readonly art: ArtManifest | undefined;
-  /** Os fatos recentes: o "escrito no Dia 11 · 09:12" da ficha aberta. */
+  /** Os fatos recentes: o "escrito em 24/12 · 09:12" da ficha aberta. */
   readonly timeline: readonly EnvelopeV1[];
 }
 
-const CI_SHORT: Readonly<Record<string, string>> = { pending: "CI rodando", success: "CI verde", failure: "CI vermelho" };
-
 /** "PR #11 · CI verde" no papel grampeado: aberto, o CI; senão, o estado. */
-function stapleLine(pr: PullRequestView): string {
-  const tail = pr.state === "aberto" ? (CI_SHORT[pr.ci] ?? "aberto") : pr.state;
+function stapleLine(pr: PullRequestView, minutes?: number): string {
+  const tail = ciLine(pr, minutes) ?? pr.state;
   return `PR #${String(pr.number)} · ${tail}`;
 }
 
 /** O PR no cabeçalho da ficha, embaixo do carimbo, com a cor do CI enquanto ele está aberto (6/dez:
  * o recorte grampeado fica no fim do papel, e o CI vermelho de um pedido longo só aparecia rolando). */
-export function paperPullRequest(pr: PullRequestView | undefined): { readonly text: string; readonly tone: string } | undefined {
+export function paperPullRequest(pr: PullRequestView | undefined, minutes?: number): { readonly text: string; readonly tone: string } | undefined {
   if (pr === undefined) {
     return undefined;
   }
-  return { text: stapleLine(pr), tone: pr.state === "aberto" ? `ci-${pr.ci}` : pr.state };
+  return { text: stapleLine(pr, minutes), tone: pr.state === "aberto" ? `ci-${pr.ci}` : pr.state };
 }
 
 type Mode = { readonly kind: "new" } | { readonly kind: "read"; readonly ticketId: string };
@@ -334,7 +334,7 @@ export class Clipboard {
     }
     const underway = ctx.underway.has(ticket.id);
     const written = writtenOf(ctx.state, ctx.timeline, ticket.id);
-    const key = JSON.stringify([ticket, ctx.manager, underway, ctx.art === undefined, written, this.faces?.version]);
+    const key = JSON.stringify([ticket, ticket.pr === undefined ? undefined : ciMinutes(ticket.pr, ctx.state, ctx.tick), ctx.manager, underway, ctx.art === undefined, written, this.faces?.version]);
     if (key !== this.shown) {
       this.shown = key;
       this.renderRead(ticket, ctx, underway);
@@ -586,7 +586,7 @@ export class Clipboard {
     title.id = "retro-clip-title";
     this.element.setAttribute("aria-labelledby", title.id);
     const written = writtenOf(state, ctx.timeline, ticket.id);
-    const pull = paperPullRequest(ticket.pr);
+    const pull = paperPullRequest(ticket.pr, ticket.pr === undefined ? undefined : ciMinutes(ticket.pr, ctx.state, ctx.tick));
     const head = el(
       "header",
       { className: "retro-paper-head" },

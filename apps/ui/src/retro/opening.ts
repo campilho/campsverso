@@ -343,6 +343,14 @@ export interface ForecastView {
   readonly usd: number;
   readonly minutes: number;
   readonly suggested: number;
+  /** A conta é a do plano, só das tarefas dele: falta somar o que já se gastou (ADR-0112). */
+  readonly plan: boolean;
+}
+
+/** O "previsto" da janela do plano: o gasto até aqui mais as tarefas; antes do plano, a conta da
+ * abertura inteira. */
+export function expectedUsd(forecast: ForecastView, spent: number | undefined): number {
+  return forecast.usd + (forecast.plan ? (spent ?? 0) : 0);
 }
 
 export function forecastOf(value: unknown): ForecastView | undefined {
@@ -351,7 +359,7 @@ export function forecastOf(value: unknown): ForecastView | undefined {
   if (tickets === undefined || usd === undefined || minutes === undefined || suggested === undefined) {
     return undefined;
   }
-  return { tickets, usd, minutes, suggested };
+  return { tickets, usd, minutes, suggested, plan: raw?.plan === true };
 }
 
 /** "2 h 30", "45 min": uma duração em minutos. */

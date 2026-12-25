@@ -155,6 +155,31 @@ export function clockText(state: ObserverState, tick: number): string {
   return new Date(local).toISOString().slice(11, step < 60 ? 19 : 16);
 }
 
+/** O dia de um tick, como a tela o diz: no escritório, que anda no calendário de verdade, "25/12"; na
+ * fazenda, "Dia N", o do mundo (ADR-0112). Sem o tick, o dia de agora. */
+export function dayText(state: ObserverState, tick: number = state.tick): string {
+  const base = state.sim_time === undefined ? Number.NaN : Date.parse(state.sim_time);
+  if (!realTime(state) || state.sim_time === undefined || Number.isNaN(base)) {
+    return `Dia ${String(state.day)}`;
+  }
+  const elapsed = (Math.floor(tick) - state.tick) * tickSeconds(state.session) * 1000;
+  return dateOf(base + elapsed + offsetMinutes(state.sim_time) * 60_000);
+}
+
+/** O mesmo, para um dia do mundo pelo número: "Dia 4" ou, no escritório, a data dele. */
+export function dayOf(state: ObserverState | undefined, day: number): string {
+  const base = state?.sim_time === undefined ? Number.NaN : Date.parse(state.sim_time);
+  if (state?.sim_time === undefined || !realTime(state) || Number.isNaN(base)) {
+    return `Dia ${String(day)}`;
+  }
+  return dateOf(base + offsetMinutes(state.sim_time) * 60_000 - (state.day - day) * 86_400_000);
+}
+
+function dateOf(local: number): string {
+  const iso = new Date(local).toISOString();
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+}
+
 /** O mundo anda em tempo real: um tick menor que o minuto (o escritório, ADR-0078). A tela não
  * oferece mudar a velocidade dele. */
 export function realTime(state: ObserverState): boolean {

@@ -78,10 +78,10 @@ describe("a luz da barra de cima", () => {
 });
 
 describe("o relógio da barra de baixo", () => {
-  it("diz a hora, o dia com a fase e o ritmo só quando não é 1×", () => {
-    expect(clockView(state(), "09:00:12")).toEqual({ hour: "09:00", day: "Dia 1 · manhã", date: "Dia 1", period: "manhã", pace: undefined });
+  it("diz a hora, a data com a fase e o ritmo só quando não é 1×", () => {
+    expect(clockView(state(), "09:00:12")).toEqual({ hour: "09:00", day: "16/11 · manhã", date: "16/11", period: "manhã", pace: undefined });
     const fast = state({ day: 3, phase: "tarde", clock: { mode: "continuous", scale: 72, paused: false } });
-    expect(clockView(fast, "15:30:00")).toEqual({ hour: "15:30", day: "Dia 3 · tarde", date: "Dia 3", period: "tarde", pace: "72×" });
+    expect(clockView(fast, "15:30:00")).toEqual({ hour: "15:30", day: "16/11 · tarde", date: "16/11", period: "tarde", pace: "72×" });
   });
 });
 
@@ -385,6 +385,18 @@ describe("a ficha quadrada e a ficha aberta (briefing-tela-2.md, §7; ADR-0092)"
     expect(squareOf({ ...base, state: "arquivado", comment: "O outro dev venceu." }).returned).toBe(false);
   });
 
+  it("diz no alto da ficha em que pé está o CI, e há quantos minutos ele roda (ADR-0112)", () => {
+    const pr = { number: 11, url: "", state: "aberto", ci: "pending", since: 1000 };
+    const now = state({ tick: 1000 + 8 * 30 + 5 }); // ticks de 2 s
+    const running = squareOf({ ...base, pr }, undefined, now, now.tick);
+    expect(running.ci).toEqual({ text: "CI há 8 min", tone: "pending" });
+    expect(running.sealTitle).toBe("PR #11 · aberto · CI rodando há 8 min");
+    expect(running.label).toContain("CI rodando há 8 min");
+    expect(squareOf({ ...base, pr: { ...pr, since: undefined } }, undefined, now, now.tick).ci?.text).toBe("CI rodando");
+    expect(squareOf({ ...base, pr: { ...pr, ci: "failure" } }, undefined, now, now.tick).ci).toEqual({ text: "CI vermelho", tone: "failure" });
+    expect(squareOf({ ...base, pr: { ...pr, state: "mesclado" } }, undefined, now, now.tick).ci).toBeUndefined();
+  });
+
   it("conta o que falta da devolução, sempre à vista, até 1.000", () => {
     expect(remainingOf(0, 1000)).toBe("faltam 1.000 de 1.000");
     expect(remainingOf(588, 1000)).toBe("faltam 412 de 1.000");
@@ -396,8 +408,8 @@ describe("a ficha quadrada e a ficha aberta (briefing-tela-2.md, §7; ADR-0092)"
     const now = state({ tick: 100_000, day: 3 }); // 09:00 do dia 3, num tick de 2 s
     const created = (tick: number): EnvelopeV1 =>
       ({ type: "campsverso.office.ticket.created.v1", tick, data: { ticket_id: "pedido-017" } }) as unknown as EnvelopeV1;
-    expect(writtenOf(now, [created(100_000 - 1800)], "pedido-017")).toBe("escrito no Dia 3 · 08:00");
-    expect(writtenOf(now, [created(100_000 - 23 * 1800)], "pedido-017")).toBe("escrito no Dia 2 · 10:00");
+    expect(writtenOf(now, [created(100_000 - 1800)], "pedido-017")).toBe("escrito em 16/11 · 08:00");
+    expect(writtenOf(now, [created(100_000 - 23 * 1800)], "pedido-017")).toBe("escrito em 15/11 · 10:00");
     expect(writtenOf(now, [created(100_000 - 1800)], "pedido-018")).toBeUndefined();
     expect(writtenOf(now, [], "pedido-017")).toBeUndefined();
   });

@@ -3151,6 +3151,23 @@ body.retro .retro-board-write .retro-write:disabled .retro-pin {
   color: var(--grafite);
 }
 
+/* O CI do PR aberto, ao lado do número. */
+.retro-ficha-ci {
+  overflow: hidden;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--grafite);
+}
+
+.retro-ficha-ci.success {
+  color: #2f6b34;
+}
+
+.retro-ficha-ci.failure {
+  color: var(--verm);
+}
+
 /* O título: no máximo 3 linhas, sem encolher. */
 .retro-ficha-title {
   display: -webkit-box;
@@ -3216,6 +3233,17 @@ body.retro .retro-board-write .retro-write:disabled .retro-pin {
   min-height: 0;
 }
 
+/* O mural do projeto não tem fileira: ele fica com um terço da coluna e rola por dentro. Com a altura
+   livre, o papel inteiro aparecia, e a conversa ia parar no fim de uma rolagem (o ensaio do M39). */
+.retro-right.talk-big .retro-board.mural-projeto {
+  flex: 1 1 0;
+  min-height: 210px;
+}
+
+.retro-right.talk-big .retro-board.mural-projeto + .retro-talk {
+  flex: 2 1 0;
+}
+
 .retro-right.talk-big .retro-cork {
   flex: none;
   min-height: 140px; /* uma fileira, mesmo com a aba vazia */
@@ -3232,17 +3260,6 @@ body.retro .retro-board-write .retro-write:disabled .retro-pin {
 }
 
 /* ------------------------------------------------------------------ a conversa (§3.5) */
-
-/* O mural do projeto não tem fileira: ele fica com um terço da coluna e rola por dentro. Com a altura
-   livre, o papel inteiro aparecia, e a conversa ia parar no fim de uma rolagem (o ensaio do M39). */
-.retro-right.talk-big .retro-board.mural-projeto {
-  flex: 1 1 0;
-  min-height: 210px;
-}
-
-.retro-right.talk-big .retro-board.mural-projeto + .retro-talk {
-  flex: 2 1 0;
-}
 
 .retro-talk {
   flex: 0 1 300px;
@@ -3461,6 +3478,16 @@ body.retro .retro-board-write .retro-write:disabled .retro-pin {
   min-height: 64px;
 }
 
+/* Com uma mão aberta e a conversa grande, o cartão ocupa o lugar das falas (o ensaio do M39): dividindo
+   a altura com elas, ele ficava cortado. O "Diminuir" mostra as falas de novo. */
+.retro-talk.big .retro-talk-raised:has(.retro-raised-card[data-hand]) {
+  flex: 1 1 auto;
+}
+
+.retro-talk.big .retro-talk-raised:has(.retro-raised-card[data-hand]) + .retro-talk-log {
+  display: none;
+}
+
 .retro-raised {
   flex: 0 1 auto;
   display: flex;
@@ -3478,16 +3505,6 @@ body.retro .retro-board-write .retro-write:disabled .retro-pin {
 .retro-raised h3 {
   margin: 0;
   font: 700 14px var(--pixel);
-/* Com uma mão aberta e a conversa grande, o cartão ocupa o lugar das falas (o ensaio do M39): dividindo
-   a altura com elas, ele ficava cortado. O "Diminuir" mostra as falas de novo. */
-.retro-talk.big .retro-talk-raised:has(.retro-raised-card[data-hand]) {
-  flex: 1 1 auto;
-}
-
-.retro-talk.big .retro-talk-raised:has(.retro-raised-card[data-hand]) + .retro-talk-log {
-  display: none;
-}
-
 }
 
 .retro-raised-list {

@@ -11,7 +11,7 @@ import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 
 import { button, el } from "../dom.ts";
 import { articleOf, choicesOf, theName } from "../locale.ts";
-import { clockText } from "../simclock.ts";
+import { clockText, tickSeconds } from "../simclock.ts";
 import { DeliveryDialog } from "./delivery.ts";
 
 /** Um dev e a convocação dele fora do expediente (a parte 5 do M25), dos atributos do avatar. */
@@ -233,6 +233,8 @@ export interface PullRequestView {
   readonly state: string;
   /** pending, success ou failure */
   readonly ci: string;
+  /** O tick em que o CI entrou nesse estado (ADR-0112). */
+  readonly since?: number | undefined;
 }
 
 const CI_TEXT: Readonly<Record<string, string>> = { pending: "CI rodando", success: "CI verde", failure: "CI vermelho" };
@@ -243,16 +245,33 @@ function pullRequestOf(a: Readonly<Record<string, unknown>>): PullRequestView | 
   if (typeof a.pr !== "number") {
     return undefined;
   }
-  return { number: a.pr, url: text(a.pr_url), state: text(a.pr_estado), ci: text(a.pr_ci) };
+  const since = typeof a.pr_ci_desde === "number" ? a.pr_ci_desde : undefined;
+  return { number: a.pr, url: text(a.pr_url), state: text(a.pr_estado), ci: text(a.pr_ci), since };
 }
 
 /** A linha do PR no cartão: o número (um link para o GitHub), o estado e o CI. */
-export function pullRequestLine(pr: PullRequestView): string {
-  const parts = [`PR #${String(pr.number)}`, pr.state];
-  if (pr.state === "aberto" && pr.ci in CI_TEXT) {
-    parts.push(CI_TEXT[pr.ci] ?? "");
+export function pullRequestLine(pr: PullRequestView, minutes?: number): string {
+  const ci = ciLine(pr, minutes);
+  return [`PR #${String(pr.number)}`, pr.state, ...(ci === undefined ? [] : [ci])].join(" · ");
+}
+
+/** Há quantos minutos o CI do PR aberto está rodando (ADR-0112); parado, ou sem a hora, nada. */
+export function ciMinutes(pr: PullRequestView, state: ObserverState | undefined, tick: number | undefined): number | undefined {
+  if (pr.state !== "aberto" || pr.ci !== "pending" || pr.since === undefined || state === undefined || tick === undefined) {
+    return undefined;
   }
-  return parts.join(" · ");
+  return Math.max(0, Math.floor(((tick - pr.since) * tickSeconds(state.session)) / 60));
+}
+
+/** "CI rodando há 8 min", "CI verde" ou "CI vermelho"; sem PR aberto, nada. */
+export function ciLine(pr: PullRequestView, minutes?: number): string | undefined {
+  const text = pr.state === "aberto" ? CI_TEXT[pr.ci] : undefined;
+  return text === undefined || minutes === undefined ? text : `${text} há ${String(minutes)} min`;
+}
+
+/** O mesmo, no espaço de uma ficha quadrada ou de uma linha do mural: "CI há 8 min". */
+export function ciShort(pr: PullRequestView, minutes?: number): string {
+  return minutes === undefined ? (ciLine(pr) ?? "") : `CI há ${String(minutes)} min`;
 }
 
 export const COLUMNS: readonly (readonly [string, string])[] = [

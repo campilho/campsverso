@@ -288,7 +288,7 @@ test("no celular, a ficha repete a leitura após uma falha, contém as setas e c
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   const memoriesPanel = dialog.getByRole("tabpanel", { name: "As memórias" });
-  await expect(memoriesPanel.getByText("Dia 6", { exact: true })).toBeVisible();
+  await expect(memoriesPanel.getByText("21/11", { exact: true })).toBeVisible();
   await expect(memoriesPanel.getByText(longBelief, { exact: false })).toBeVisible();
   await expect(memoriesPanel.getByText("85%", { exact: true })).toBeVisible();
   await expect(memoriesPanel.getByText(longNote, { exact: true })).toBeVisible();
@@ -541,7 +541,7 @@ test("as memórias só são consultadas ao ativar a terceira aba, enquanto o mun
 
   await page.keyboard.press("Enter");
   const panel = dialog.getByRole("tabpanel", { name: "As memórias" });
-  await expect(panel.getByText("Dia 4", { exact: true })).toBeVisible();
+  await expect(panel.getByText("19/11", { exact: true })).toBeVisible();
   await expect(panel.getByRole("heading")).toHaveText(["Crenças", "Anotações", "Episódios", "Última reflexão"]);
   for (const section of await panel.locator("section").all()) {
     await expect(section.getByText("Nada por aqui.", { exact: true })).toBeVisible();
@@ -552,7 +552,7 @@ test("as memórias só são consultadas ao ativar a terceira aba, enquanto o mun
 
   await sheet.click();
   await memories.click();
-  await expect(panel.getByText("Dia 4", { exact: true })).toBeVisible();
+  await expect(panel.getByText("19/11", { exact: true })).toBeVisible();
   expect(calls).toEqual([
     "GET /fichas/tiago", "GET /fichas/tiago/memorias",
     "GET /fichas/tiago", "GET /fichas/tiago/memorias",
@@ -596,7 +596,7 @@ test("após 503 ou falha de rede, tentar de novo pede as memórias da mesma pess
 
   mode = "ok";
   await retry.click();
-  await expect(panel.getByText("Dia 5", { exact: true })).toBeVisible();
+  await expect(panel.getByText("20/11", { exact: true })).toBeVisible();
   const text = panel.getByText(note, { exact: true });
   await expect(text).toHaveCSS("white-space", "pre-wrap");
   expect(await text.textContent()).toBe(note);
@@ -725,12 +725,12 @@ test("uma resposta atrasada de outra pessoa não pinta a ficha aberta", async ({
   await people.getByRole("button", { name: "Ver a ficha da Lívia" }).click();
   await livia.getByRole("tab", { name: "As memórias" }).click();
   const memoriesPanel = livia.getByRole("tabpanel", { name: "As memórias" });
-  await expect(memoriesPanel.getByText("Dia 7", { exact: true })).toBeVisible();
+  await expect(memoriesPanel.getByText("22/11", { exact: true })).toBeVisible();
   await expect(memoriesPanel.getByText("Anotação da Lívia.", { exact: true })).toBeVisible();
   releaseMemories?.();
   await page.waitForFunction(() => (window as unknown as { __tiagoMemoriesConsumed?: boolean }).__tiagoMemoriesConsumed === true);
   await page.evaluate(() => new Promise<void>((resolve) => { setTimeout(resolve, 0); }));
-  await expect(memoriesPanel.getByText("Dia 7", { exact: true })).toBeVisible();
+  await expect(memoriesPanel.getByText("22/11", { exact: true })).toBeVisible();
   await expect(memoriesPanel.getByText("Anotação da Lívia.", { exact: true })).toBeVisible();
   await expect(memoriesPanel.getByText("Anotação atrasada do Tiago.", { exact: false })).toHaveCount(0);
 });
@@ -871,7 +871,7 @@ test("Bia, Ana e Camps veem uma, duas e três abas, com cartão e alçada do ger
 
     await campsDialog.getByRole("tab", { name: "As memórias" }).click();
     const campsMemories = campsDialog.getByRole("tabpanel", { name: "As memórias" });
-    await expect(campsMemories.getByText("Dia 4", { exact: true })).toBeVisible();
+    await expect(campsMemories.getByText("19/11", { exact: true })).toBeVisible();
     await expect(campsMemories.getByText("Confirmar o quadro antes de responder.", { exact: false })).toBeVisible();
     await expect(campsMemories.getByText("75%", { exact: true })).toBeVisible();
     await expect(campsMemories.getByText("Responder sem olhar o plano.", { exact: false })).toBeVisible();

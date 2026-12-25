@@ -6,7 +6,7 @@ import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 
 import { usd } from "../costs.ts";
 import { el } from "../dom.ts";
-import type { TicketView } from "../panels/office.ts";
+import { ciMinutes, ciShort, type TicketView } from "../panels/office.ts";
 import { tickSeconds } from "../simclock.ts";
 import { castOf, faceOf, functionTag, markNode, personName, plainButton, segmentsBar, spendBar } from "./bits.ts";
 import type { FaceCache } from "./faces.ts";
@@ -69,7 +69,13 @@ function summary(project: ProjectView, state: ObserverState, actions: MuralActio
   );
 }
 
-function taskRow(ticket: TicketView, project: ProjectView, state: ObserverState, faces: FaceCache, actions: MuralActions): HTMLElement {
+/** A entrega nas travas diz em que pé está o CI (ADR-0112); com ele verde, faltam as outras. */
+function ciNote(ticket: TicketView, state: ObserverState, tick: number): string {
+  const { pr } = ticket;
+  return pr?.state !== "aberto" || pr.ci === "success" ? "nas travas" : ciShort(pr, ciMinutes(pr, state, tick)) || "nas travas";
+}
+
+function taskRow(ticket: TicketView, project: ProjectView, state: ObserverState, tick: number, faces: FaceCache, actions: MuralActions): HTMLElement {
   const mark = markOf(ticket, project.tickets, project);
   const waits = waitsFor(ticket, project.tickets);
   const returns = ticket.returns ?? 0;
@@ -77,7 +83,7 @@ function taskRow(ticket: TicketView, project: ProjectView, state: ObserverState,
     ? `espera a ${waits.map((n) => `#${String(n)}`).join(", ")}`
     : mark === "travada"
       ? returns > 0 ? `voltou ${String(returns)}×` : "travada"
-      : mark === "conferindo" ? "nas travas" : mark === "dono" ? "espera você" : "";
+      : mark === "conferindo" ? ciNote(ticket, state, tick) : mark === "dono" ? "espera você" : "";
   const who = ticket.owner ?? ticket.assignee;
   const node = el(
     "button",
@@ -97,7 +103,7 @@ function taskRow(ticket: TicketView, project: ProjectView, state: ObserverState,
 }
 
 /** A aba Plano: o resumo e as tarefas por fase. */
-export function planPanel(project: ProjectView, state: ObserverState, faces: FaceCache, actions: MuralActions): HTMLElement[] {
+export function planPanel(project: ProjectView, state: ObserverState, tick: number, faces: FaceCache, actions: MuralActions): HTMLElement[] {
   const phases = phasesOf(project.tickets);
   return [
     summary(project, state, actions),
@@ -106,7 +112,7 @@ export function planPanel(project: ProjectView, state: ObserverState, faces: Fac
         "section",
         { className: "mural-phase" },
         el("h3", {}, el("span", {}, phase.name), el("small", {}, `${String(phase.done)}/${String(phase.tickets.length)}`)),
-        el("ul", {}, ...phase.tickets.map((ticket) => taskRow(ticket, project, state, faces, actions))),
+        el("ul", {}, ...phase.tickets.map((ticket) => taskRow(ticket, project, state, tick, faces, actions))),
       ),
     ),
     ...(phases.length === 0 && !isOpening(project.state) ? [el("p", { className: "mural-empty" }, "As tarefas aparecem aqui quando você aprovar o plano.")] : []),
@@ -173,7 +179,8 @@ export function muralKey(project: ProjectView, state: ObserverState, tab: MuralT
         return [dev, now === undefined ? undefined : minutesOn(state, timeline, dev, now.id, tick)];
       });
   const lines = tab === "pessoas" ? chipsOf(state, "", tick, timeline).map((chip) => chip.line) : [];
-  return JSON.stringify([project, tab, people, lines, tab === "pessoas" ? tickets : []]);
+  const running = tab === "plano" ? project.tickets.map((t) => ciNote(t, state, tick)) : [];
+  return JSON.stringify([project, tab, people, lines, running, tab === "pessoas" ? tickets : []]);
 }
 
 /** O chip do alto: o título, as feitas, o total, o gasto e a barra. */

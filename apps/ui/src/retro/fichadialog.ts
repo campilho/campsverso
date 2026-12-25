@@ -29,7 +29,10 @@ export class FichaDialog {
   /** A sessão desta tela (cada welcome abre uma nova): a troca fecha a janela e descarta a consulta. */
   private session = "";
 
-  constructor(parent: HTMLElement, returnFocus: (id: string) => void) {
+  private readonly dayName: (day: number) => string;
+
+  constructor(parent: HTMLElement, returnFocus: (id: string) => void, dayName: (day: number) => string = (day) => `Dia ${String(day)}`) {
+    this.dayName = dayName;
     this.element.setAttribute("aria-modal", "true");
     this.element.addEventListener("keydown", (event) => { event.stopPropagation(); });
     this.element.addEventListener("close", () => {
@@ -210,7 +213,7 @@ export class FichaDialog {
       ));
       return el("section", { className: "ficha-memory" }, el("h3", {}, label), ...contents);
     });
-    return [el("p", {}, `Dia ${String(memories.day)}`), ...sections];
+    return [el("p", {}, this.dayName(memories.day)), ...sections];
   }
 
   private failure(error: unknown, tab: TabId, panel: HTMLElement): HTMLElement[] {

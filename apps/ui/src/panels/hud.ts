@@ -5,7 +5,7 @@ import type { ObserverState } from "@campsverso/contracts";
 import { el } from "../dom.ts";
 import { attributeName, localName } from "../locale.ts";
 import { amount } from "../play.ts";
-import { clockText } from "../simclock.ts";
+import { clockText, dayText } from "../simclock.ts";
 import type { Status } from "../store.ts";
 
 const STATUS: Record<Status, string> = { connecting: "conectando…", open: "ao vivo", closed: "sem conexão" };
@@ -153,7 +153,7 @@ export function renderHud(
     el(
       "div",
       { className: "hud-clock" },
-      el("strong", { className: "hud-time" }, `Dia ${String(state.day)} · ${clockText(state, tick)}${yearText(state)}`),
+      el("strong", { className: "hud-time" }, `${dayText(state, tick)} · ${clockText(state, tick)}${yearText(state)}`),
       el("span", { className: "hud-phase" }, state.phase),
       el("span", { className: "hud-weather" }, weatherText(state)),
       el("span", { className: "badge hud-pace" }, clockBadge(state)),

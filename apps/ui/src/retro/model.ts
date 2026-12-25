@@ -6,7 +6,7 @@ import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 import type { Banner } from "../banner.ts";
 import { summonLine, summonsOf, type SummonView } from "../panels/office.ts";
 import { actionLabel } from "../progress.ts";
-import { tickSeconds } from "../simclock.ts";
+import { dayText, tickSeconds } from "../simclock.ts";
 import type { Status } from "../store.ts";
 import { articleOf, choiceName } from "../locale.ts";
 import { RESULT_SECONDS, handsNow, sessionOf } from "../workshop.ts";
@@ -56,9 +56,9 @@ export interface ClockView {
 
 const PHASES: Readonly<Record<string, string>> = { manha: "manhã", tarde: "tarde", noite: "noite", almoco: "almoço" };
 
-export function clockView(state: ObserverState, shown: string): ClockView {
+export function clockView(state: ObserverState, shown: string, tick: number = state.tick): ClockView {
   const period = PHASES[state.phase] ?? state.phase;
-  const date = `Dia ${String(state.day)}`;
+  const date = dayText(state, tick);
   const scale = state.clock.scale;
   return {
     hour: shown.slice(0, 5),

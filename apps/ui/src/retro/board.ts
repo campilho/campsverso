@@ -11,7 +11,7 @@ import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 import type { ArtManifest } from "../art/manifest.ts";
 import { el } from "../dom.ts";
 import { choicesOf } from "../locale.ts";
-import type { TicketView } from "../panels/office.ts";
+import { ciMinutes, type TicketView } from "../panels/office.ts";
 import { castOf, swap } from "./bits.ts";
 import type { FaceCache } from "./faces.ts";
 import { muralKey, peoplePanel, planPanel, type MuralActions, type MuralTab } from "./mural.ts";
@@ -123,7 +123,8 @@ export class RetroBoard {
       this.renderMural(input, project);
       return;
     }
-    const key = JSON.stringify([this.active, tickets, inProject ? [] : input.ghosts, this.faces.version]);
+    const running = tickets.map((t) => (t.pr === undefined ? undefined : ciMinutes(t.pr, input.state, input.tick ?? input.state.tick)));
+    const key = JSON.stringify([this.active, tickets, running, inProject ? [] : input.ghosts, this.faces.version]);
     if (key === this.shown) {
       return;
     }
@@ -228,7 +229,7 @@ export class RetroBoard {
       this.paper,
       ...(this.mural === "pessoas"
         ? peoplePanel(project, input.state, input.tickets, timeline, tick, this.faces, this.actions)
-        : planPanel(project, input.state, this.faces, this.actions)),
+        : planPanel(project, input.state, tick, this.faces, this.actions)),
     );
     this.paper.scrollTop = scroll;
   }
@@ -282,7 +283,7 @@ export class RetroBoard {
   }
 
   private card(ticket: TicketView): HTMLElement {
-    const square = squareOf(ticket, (id) => choicesOf("assignee").find(([dev]) => dev === id)?.[1] ?? id);
+    const square = squareOf(ticket, (id) => choicesOf("assignee").find(([dev]) => dev === id)?.[1] ?? id, this.last?.state, this.last?.tick ?? this.last?.state.tick);
     const icons: HTMLElement[] = [];
     const face = square.owner === undefined ? undefined : this.faces.url(square.owner);
     if (face !== undefined) {
@@ -305,7 +306,7 @@ export class RetroBoard {
     const open = el(
       "button",
       { className: "retro-ficha-open" },
-      el("span", { className: "retro-ficha-top" }, el("span", { className: "retro-ficha-no" }, square.number)),
+      el("span", { className: "retro-ficha-top" }, el("span", { className: "retro-ficha-no" }, square.number), square.ci !== undefined && el("span", { className: `retro-ficha-ci ${square.ci.tone}` }, square.ci.text)),
       el("span", { className: "retro-ficha-title" }, square.title),
       el("span", { className: "retro-ficha-icons" }, ...icons),
     );
