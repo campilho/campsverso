@@ -4,7 +4,7 @@ O primeiro projeto de verdade do escritório vivo, o mundo `office-campsverso-06
 
 **Em uma frase:** os quatro devs fizeram a tela da ficha em 12 pedidos e passaram na homologação final em 23 horas de relógio, gastando US$ 20,62 do teto de US$ 25. O nível foi o N1, porque nós ajudamos uma vez no trabalho (o pedido 8 com o CI vermelho), e o ensaio achou onze defeitos da plataforma. Quatro foram consertados no `main` no meio do ensaio, e o gabarito foi corrigido.
 
-*Falta:* o proprietário mesclar o PR final (o [#25](https://github.com/campilho/campsverso/pull/25)) e conferir a tela no escritório vivo, por papel, como o requisito pede.
+O proprietário mesclou o PR final (o [#25](https://github.com/campilho/campsverso/pull/25)) às 10:35 de 25/dez, e o escritório vivo trocou para ele às 10:56. *Falta:* o proprietário conferir a tela no escritório vivo, por papel, como o requisito pede.
 
 ## 1. Os números
 
@@ -42,6 +42,8 @@ O calendário saiu do plano: a abertura foi em 24/dez, e o proprietário aprovou
 | 09:34 | o gerente devolve o pedido 12: separa o que fica do que volta ao português |
 | 10:00 | o pedido 12 entra no ramo (ponta `4d83daa`) |
 | 10:10 | a homologação final passa, e o PR final #25 abre sozinho |
+| 10:35 | o proprietário aprova e mescla o #25; o projeto vira `promoted` |
+| 10:56 | o CI do `main` fica verde (20 min), e o escritório vivo troca |
 
 ## 3. Por pedido
 
