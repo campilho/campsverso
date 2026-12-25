@@ -1,7 +1,7 @@
 # ADR-0109 — O exame e o fechamento da v0.5: as lacunas antes, o ensaio e o Research Studio (decisões do plano do M38)
 
 **Status:** aceita · **Data:** 2026-12-20 · **Marco:** M38
-**Emendada por:** ADR-0110 (a equipagem entra antes, como o M38; o exame e o fechamento passam a ser o M39)
+**Emendada por:** ADR-0110 (a equipagem entra antes, como o M38; o exame e o fechamento passam a ser o M39); ADR-0114 (o exame passa a ser os ajustes da ficha, até US$ 10, em 4/jan; o Research Studio abre a v0.6)
 **Complementa:** `docs/planos/m39-o-exame-e-o-fechamento.md`; ADR-0101 (o plano macro da v0.5, com a emenda de 19/dez); ADR-0106 (o projeto); ADR-0108 (a reunião e a meta)
 
 ## Contexto

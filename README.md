@@ -105,7 +105,7 @@ São nove marcos, do M31 ao M39 (a equipagem entrou antes do exame em 21/dez):
 6. **O FOS 9000,** o Oráculo da organização ([ADR-0094](docs/decisoes/0094-a-organizacao-o-oraculo-e-as-trocas-controladas.md)).
 7. **A reunião e a meta** dada ao gerente, com as telas do projeto: abrir, acompanhar e ajustar.
 8. **A equipagem:** cada dev com um perfil de planejar e outro de executar, o desenho antes do plano e quatro devs, um por laboratório: o Tiago, o Rafael, a Lívia e a Mei. Feita em 23/dez ([plano](docs/planos/m38-a-equipagem.md), [ADR-0110](docs/decisoes/0110-a-equipagem.md), [a prova dos perfis](docs/arena/m38-os-perfis.md)).
-9. **O exame:** o marco zero de um cartucho novo, o Camps Research Studio, e as provas da versão inteira.
+9. **O exame:** um segundo projeto feito pelo escritório, os ajustes da ficha, comparado com o primeiro, e as provas da versão inteira ([ADR-0114](docs/decisoes/0114-a-nova-meta-da-v0-5.md)). O marco zero de um cartucho novo, o Camps Research Studio, abre a v0.6.
 
 Os três consertos de robustez que a v0.4 deixou nas notas já entraram ([ADR-0100](docs/decisoes/0100-a-robustez-depois-da-v0-4.md)). O estúdio do podcast, que a [ADR-0064](docs/decisoes/0064-a-v0-3-e-a-fazenda-sofisticada.md) punha na v0.5, vem depois.
 

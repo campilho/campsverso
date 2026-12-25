@@ -1,6 +1,6 @@
 # A nova meta da v0.5: um segundo projeto pequeno no lugar do Research Studio
 
-**Proposta de 25/dez/2026, à espera da aprovação do usuário.** Nada aqui foi feito: nenhum código, nenhuma ADR e nenhum outro documento mudou. Se for aprovada, muda as partes 3 e 4 do [plano do M39](m39-o-exame-e-o-fechamento.md) e vira a ADR-0114.
+**Proposta e aprovada pelo usuário em 25/dez/2026,** com as sete decisões como recomendadas ([ADR-0114](../decisoes/0114-a-nova-meta-da-v0-5.md)). Muda as partes 3 e 4 do [plano do M39](m39-o-exame-e-o-fechamento.md).
 
 **Em uma frase:** o exame da v0.5 passa a ser um segundo projeto pequeno, os ajustes da ficha, comparado com o primeiro; o Camps Research Studio abre a v0.6; e, antes do exame, o escritório ganha três ajustes que atacam o que o primeiro projeto desperdiçou.
 

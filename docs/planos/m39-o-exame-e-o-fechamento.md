@@ -2,13 +2,15 @@
 
 *Era o M38 até 21/dez: a equipagem (`m38-a-equipagem.md`, ADR-0110) entrou antes, e o exame passou a ser o M39. A parte 1, as lacunas, foi feita no M38 velho, em 20/dez; o ensaio da tela da ficha e o exame vêm depois da equipagem, e o teto de cada um é revisto com a prova dos perfis.*
 
+*Emenda de 25/dez (ADR-0114, [a nova meta](m39-a-nova-meta.md)): o exame passa a ser os ajustes da ficha, um projeto de até 5 pedidos e US$ 10, em 4/jan. O Camps Research Studio abre a v0.6: as partes 4, 5 e 8 deste plano, no que falam dele, ficam para lá. O calendário e o custo que valem são os da nova meta (§5 e §6).*
+
 **Proposto e aprovado pelo usuário em 20/dez/2026,** com as nove decisões como recomendadas (ADR-0109). Parte do plano macro da v0.5 (§10, ADR-0101) e da emenda de 19/dez.
 
 **Em uma frase:** o escritório faz um ensaio, a tela da ficha, e depois o exame, um cartucho novo inteiro a partir de uma página; nós fechamos as lacunas antes, medimos tudo e publicamos a v0.5.0.
 
 **O M39 está feito quando:**
 - a tela da ficha saiu do pedido à promoção pelo escritório;
-- o Camps Research Studio, no marco zero, abre com um `make sandbox` e passa no gabarito, ou a versão diz em que nível parou e por quê;
+- os ajustes da ficha saíram do pedido à promoção pelo escritório e passaram no gabarito, ou a versão diz em que nível parou e por quê (*emenda de 25/dez;* era o Camps Research Studio);
 - o nível de autonomia está medido, com cada intervenção nossa escrita;
 - as provas que ficaram do M31, do M32 e do M33 foram feitas;
 - os critérios, as notas e a tag `v0.5.0` estão publicados.

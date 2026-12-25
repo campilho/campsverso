@@ -41,7 +41,9 @@ estão nas ADRs, e o jeito de trabalhar, no `CLAUDE.md` e na memória do Claude 
    ajustes, feitos em 25/dez, à tarde (ADR-0112). A parte B espera a rodada do Claude Design.
 4. **A janela das versões** (ADR-0094; plano do M39, passo 9): os modelos e as três mãos, com a
    prova da classe de cada troca. Nada muda durante o exame.
-5. **O exame** (M39, parte 3): o Camps Research Studio a partir de uma página, com teto de
+5. **O exame** (M39, parte 3): *mudou à noite (ADR-0114): os ajustes da ficha, com US$ 10, em
+   4/jan, e o Research Studio na v0.6; a janela das versões vai para depois dele.* Era o Camps
+   Research Studio a partir de uma página, com teto de
    US$ 80 e a meta no N3. Está marcado para abrir em 11/jan; pode ir para 4/jan se os consertos
    saírem antes da viagem.
 6. **Os fechamentos:**
