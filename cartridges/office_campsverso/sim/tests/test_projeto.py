@@ -3,7 +3,7 @@ chega do publicador, a aprovação na tela, a fila com as funções e as depend�
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -77,11 +77,10 @@ def _deliver(core: KernelCore, dev: str) -> None:
     core.drain()
 
 
-def _opened() -> tuple[KernelCore, list[Fact]]:
+def _opened(parameters: Mapping[str, Any] | None = None) -> tuple[KernelCore, list[Fact]]:
     """O projeto aberto pelo gerente, que o humano assume, às 9 da segunda."""
-    core = KernelCore(
-        build_world("office_campsverso"), WorldConfig("office-teste", 1, MONDAY), (), "test"
-    )
+    world = build_world("office_campsverso", parameters=parameters)
+    core = KernelCore(world, WorldConfig("office-teste", 1, MONDAY), (), "test")
     core.start()
     core.advance(core.world.ticks_until("09:00") + 1, jump=True)
     core.submit(
@@ -297,6 +296,26 @@ def test_arquivar_o_projeto_leva_os_pedidos_abertos() -> None:
     # Arquivado, um projeto novo pode abrir.
     other = {**OPEN, "slug": "outro"}
     assert _only(_manager(core, "open_project", other), "office.project.opened")
+
+
+def test_o_aceite_do_plano_separa_o_que_pode_andar_junto() -> None:
+    """A ADR-0114: a fila só para quem usa o que o outro cria; a tela, para quem cuida dela."""
+    apart = "Um pedido só depende de outro se usa o que ele cria ou mexe no mesmo arquivo"
+    screen = "O que muda a tela é da função `tela`."
+    core, facts = _opened()
+    (created,) = _only(facts, "office.ticket.created")
+    assert apart in created["acceptance"]
+    assert screen not in created["acceptance"]  # aqui ninguém tem a função: o pedido ficaria órfão
+    team = {"elenco": ["tiago", "kenji", "livia"], "funcoes": {"livia": ["programar", "tela"]}}
+    _, facts = _opened(team)
+    (created,) = _only(facts, "office.ticket.created")
+    assert created["acceptance"].endswith(screen)
+    # A rodada de ajustes escreve outro plano, com a mesma regra.
+    core = _homologated()
+    ask = {"target": PROJECT, "request": "O nome está cortado no celular."}
+    (created,) = _only(_manager(core, "adjust_project", ask), "office.ticket.created")
+    assert apart in created["acceptance"]
+    assert len(created["acceptance"]) <= 500  # o limite do contrato
 
 
 def test_as_funcoes_da_ficha_estao_no_avatar() -> None:

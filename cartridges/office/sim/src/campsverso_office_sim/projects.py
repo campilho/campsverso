@@ -47,6 +47,7 @@ from campsverso_office_sim.actions import (
     PROJECT_WORKING,
     PROMOTED,
     RUNNING,
+    SCREEN_FUNCTION,
     SESSION_CLEARED,
     TODO,
     OfficeAction,
@@ -135,6 +136,18 @@ def budget_of(view: WorldView, params: Mapping[str, Any]) -> tuple[float, bool] 
     return float(budget), off_hours
 
 
+def apart(view: WorldView) -> str:
+    """O aceite de todo plano (ADR-0114): o que pode andar ao mesmo tempo não espera na fila, e o
+    que mexe na tela vai para quem cuida dela, se alguém da equipe cuida."""
+    rule = (
+        " Um pedido só depende de outro se usa o que ele cria ou mexe no mesmo arquivo: os outros "
+        "andam ao mesmo tempo, com devs diferentes."
+    )
+    if SCREEN_FUNCTION in team_functions(view):
+        rule += f" O que muda a tela é da função `{SCREEN_FUNCTION}`."
+    return rule
+
+
 def ask_plan(
     view: WorldView,
     ops: WorldOps,
@@ -171,6 +184,7 @@ def ask_plan(
         "acceptance": (
             "O plano.yaml passa no schema do plano; cada pedido tem o aceite, a função e as "
             "dependências, e nenhum depende de um pedido que vem depois."
+            + apart(view)
             + (" Toda história da especificação tem ao menos um pedido." if specified else "")
         ),
         "size": str(section(view, "project")["plan_size"]),
@@ -304,8 +318,8 @@ class AdjustProject(OfficeAction):
             "description": f"O proprietário testou o projeto e pediu ajustes:\n\n{request}",
             "acceptance": (
                 f"O {folder}/plano.yaml é reescrito só com os pedidos desta rodada, e passa no "
-                "schema do plano; os de antes já estão prontos. Cada ajuste pedido está num "
-                "pedido, com o aceite, a função e as dependências. Nenhum código muda aqui."
+                "schema do plano; os de antes já estão prontos. Cada ajuste está num pedido, com "
+                "o aceite, a função e as dependências. Nenhum código muda aqui." + apart(ctx.view)
             ),
             "size": str(section(ctx.view, "project")["plan_size"]),
         }

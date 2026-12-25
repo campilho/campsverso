@@ -15,10 +15,6 @@ functions:
       `docs/projetos/<projeto>/desenhos/`: cada um diz o que o dev faria, os arquivos, os riscos e o
       que deixaria de fora. Quebre o requisito em pedidos pequenos, em ordem, cada um com
       o aceite, o tamanho, a função de quem pega e os pedidos anteriores de que ele precisa.
-      Devs diferentes fazem ao mesmo tempo os pedidos que não dependem um do outro: um pedido só
-      depende de outro quando usa o que ele cria ou mexe no mesmo arquivo, e nunca só por vir
-      depois na lista. Procure a divisão que deixa mais de um pronto para começar. O pedido que
-      muda o que o usuário vê, ou os testes no navegador, é da função `tela`, e não `programar`.
       Entregue o plano em `docs/projetos/<projeto>/plano.yaml`, no schema
       `contracts/data/plano.v1.schema.json`, sem mudar o código.
   testar:

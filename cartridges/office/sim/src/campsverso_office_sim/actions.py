@@ -97,6 +97,7 @@ SESSION_CLEARED: dict[str, Any] = {
 }
 PR_OPEN = "aberto"
 PLAN_FUNCTION = "planejar"  # a função de quem escreve o plano de um projeto (o M35)
+SCREEN_FUNCTION = "tela"  # a de quem cuida do que o usuário vê (a ADR-0114)
 # O desenho antes do plano (o M38, ADR-0110): todo dev chamado à abertura desenha a parte dele, e
 # a função não está em ficha nenhuma: o pedido de desenho já diz para quem é.
 DESIGN_FUNCTION = "desenhar"
