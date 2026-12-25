@@ -16,7 +16,7 @@
       "rounds": { "sheet": "placa_rodadas", "x": 608, "y": 0 },
       "plaque": {
         "sheet": "placa_versao_larga",
-        "x": 605,
+        "x": 866,
         "y": 383,
         "frame": 0,
         "text": {
@@ -193,7 +193,7 @@
       "cards": { "x": 32 },
       "scoreboard": { "sheet": "placar_projeto", "digits": "placar_digitos", "x": 160, "y": 0, "done": [8, 14], "total": [8, 30], "step": 10, "thread": [6, 44, 20, 3] },
       "rounds": { "sheet": "placa_rodadas", "x": 480, "y": 0 },
-      "plaque": { "sheet": "placa_versao_larga", "x": 477, "y": 383, "frame": 0, "text": { "x": 12, "y": 14, "width": 104 } },
+      "plaque": { "sheet": "placa_versao_larga", "x": 482, "y": 383, "frame": 0, "text": { "x": 12, "y": 14, "width": 104 } },
       "lights": {
         "lamps": [[2.5, 4.4], [6.5, 4.4], [2.5, 8.4], [6.5, 8.4], [2.5, 2.6], [16.5, 3.5], [12.5, 4], [15.5, 10.6], [9.5, 10.6]],
         "dim": [
