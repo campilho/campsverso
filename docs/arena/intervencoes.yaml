@@ -58,3 +58,14 @@
     depois de três sessões interrompidas, o pedido 10 passou dos 15 minutos simulados e nenhuma
     sessão nova abria; e a Lívia, convocada para ele, foi para casa ao ouvir "pode iniciar"
   mexeu_no_trabalho: false
+- projeto: ficha-na-tela
+  quando: 2026-12-24 20:25
+  o_que: >-
+    nós corrigimos o gabarito do projeto (fora do git): seis asserções pediam o id de dentro
+    (claude-opus-5-5, claude_code, medium, antigravity, high, max) e passaram a aceitar também o
+    nome da tela (Opus 5.5, Claude Code, médio, alto, máximo)
+  por_que: >-
+    as duas homologações finais (19:37 e 20:19) falharam por essas asserções, e não pelo
+    requisito, que diz o que a ficha mostra e não o formato; o conserto 11 trocou o nome do modelo
+    pelo id para passar no gabarito, e o conserto 12 trocaria a tela em português pelos ids
+  mexeu_no_trabalho: false
