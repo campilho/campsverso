@@ -784,10 +784,13 @@ test("o cartão da Lívia mostra o Markdown sem as marcas, o resto como texto, e
   });
   await page.route("**/fichas/livia", (route) => route.fulfill({ json: LIVIA }));
   await signIn(page, "camps", "/");
-  await expect(page.getByRole("tab", { name: /^Pessoas/ })).toBeVisible({ timeout: 45_000 });
+  // No celular, o rosto da Lívia abre a folha dela, e a ficha está lá dentro (a tela 6).
+  const face = page.getByRole("button", { name: /^Lívia: / });
+  await expect(face).toBeVisible({ timeout: 45_000 });
   await dismissHelp(page);
-  await page.getByRole("tab", { name: /^Pessoas/ }).click();
-  const dialog = await openSheet(page, "da Lívia");
+  await face.click();
+  await page.getByRole("button", { name: "Ver a ficha da Lívia" }).click();
+  const dialog = page.getByRole("dialog", { name: "Ficha da Lívia" });
   const card = dialog.locator(".ficha-markdown");
   await expect(card).toHaveCount(1);
 
