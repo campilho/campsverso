@@ -4,6 +4,7 @@ import type { CognitionInstructionsPublishedV1, DataFichaV1, LiveMemoriesV1 } fr
 import { el } from "../dom.ts";
 import { allowedTab, tabsFor, type TabId, type ViewerRole } from "../ficha/access.ts";
 import { FichaClient, FichaError } from "../ficha/api.ts";
+import { markdown } from "../ficha/markdown.ts";
 import { fichaRows, memorySections } from "../ficha/model.ts";
 import { ofName } from "../locale.ts";
 import { retroWindow } from "./about.ts";
@@ -184,9 +185,9 @@ export class FichaDialog {
   }
 
   private rows(ficha: DataFichaV1, role: ViewerRole | undefined): HTMLElement {
-    return el("dl", { className: "ficha-rows" }, ...fichaRows(ficha, role).flatMap(({ label, value }) => [
+    return el("dl", { className: "ficha-rows" }, ...fichaRows(ficha, role).flatMap(({ id, label, value }) => [
       el("dt", {}, label),
-      el("dd", {}, value),
+      id === "card" ? el("dd", { className: "ficha-markdown" }, ...markdown(value)) : el("dd", {}, value),
     ]));
   }
 
