@@ -107,6 +107,7 @@ Uma entidade `ticket` guardada no quadro, com os atributos:
 | `tamanho` | P, M ou G: 15, 60 ou 180 minutos de trabalho simulado (no M23, só o dev-script) |
 | `estado` | `a_fazer`, `fazendo`, `entregue`, `aceito` ou `arquivado` (a emenda da ADR-0093 de 28/nov) |
 | `autor`, `dono` | quem escreveu e quem está fazendo |
+| `fazendo_desde` | o tick em que o dono pegou o pedido: a ficha do quadro diz há quanto tempo (a tela 6) |
 | `trabalho` | os segundos de trabalho já feitos |
 | `comentario` | o que o gerente disse ao devolver, até 1.000 caracteres (ADR-0092; eram 280), ou o motivo do arquivamento |
 | `maos`, `modelo` | quem programa e com que modelo, escolhidos na prancheta (ADR-0089); sem escolha, valem os do mundo |

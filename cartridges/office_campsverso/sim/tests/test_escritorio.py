@@ -341,7 +341,11 @@ def test_pegar_trabalhar_parar_para_o_almoco_na_copa_e_entregar() -> None:
     _manager_in(core)
     _write(core, size="P")  # 15 minutos de trabalho
     _act(core, "tiago", "move", {"near": "quadro"}, DEV)
+    before = core.tick
     (taken,) = _only(_act(core, "tiago", "take_ticket", {}, DEV), "office.ticket.taken")
+    began = core.world.entity_map["pedido-001"].attributes["fazendo_desde"]
+    assert isinstance(began, int)
+    assert before <= began <= core.tick  # a ficha diz "começou há 26 min" (a tela 6)
     assert taken["number"] == 1
     _act(core, "tiago", "move", {"target": {"x": 4, "y": 5}}, DEV)  # a cadeira, junto da mesa
     core.submit(

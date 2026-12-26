@@ -641,7 +641,14 @@ class TakeTicket(OfficeAction):
     def apply(self, ctx: ActionContext, ops: WorldOps) -> None:
         found = self._ticket(ctx)
         assert not isinstance(found, Rejection)
-        ops.set_attributes(found.entity_id, visible={"estado": DOING, "dono": ctx.avatar_id})
+        ops.set_attributes(
+            found.entity_id,
+            visible={
+                "estado": DOING,
+                "dono": ctx.avatar_id,
+                "fazendo_desde": ctx.view.tick,  # a ficha diz há quanto tempo (a tela 6)
+            },
+        )
         ops.emit(
             "campsverso.office.ticket.taken.v1",
             {
