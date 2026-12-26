@@ -1,8 +1,8 @@
 # ADR-0117 — Os conectores: o escritório com uma conta só, o catálogo vivo e o radar
 
-**Status:** aceita · **Data:** 2026-12-26 · **Marco:** v0.6 (nenhum código muda com esta ADR)
+**Status:** aceita, com a emenda de 26/dez (as decisões 16 a 18, que mudam a 13 e a 14 e completam a 12) · **Data:** 2026-12-26 · **Marco:** v0.6 (nenhum código muda com esta ADR)
 **Altera:** ADR-0058 (a decisão 1, os CLIs como porta), ADR-0089 (a consequência de que a chave nunca entra num processo que o modelo controla), ADR-0095 e ADR-0096 (a alfândega e a porteira, no modo conta), ADR-0083 (o revisor de outra família, com uma conta só) e ADR-0114 (o que abre a v0.6)
-**Complementa:** `docs/planos/v0.6-os-conectores.md`; ADR-0094 (as trocas controladas); ADR-0110 (os perfis das mãos); ADR-0116 (o instalador que é um agente)
+**Complementa:** `docs/planos/v0.6-os-conectores.md`; `docs/planos/v0.6-o-radar-do-gerente.md` (o rascunho do radar); ADR-0094 (as trocas controladas); ADR-0110 (os perfis das mãos); ADR-0116 (o instalador que é um agente)
 
 ## Contexto
 
@@ -49,12 +49,22 @@ O usuário aprovou as quinze decisões do plano em 26/dez, todas como recomendad
 ### O radar e as trocas
 
 12. **As trocas têm quatro níveis:** avisar, provar, trocar com o ok e trocar sozinho. Começamos no segundo e chegamos ao terceiro com a primeira troca provada. O quarto pede outra decisão. A ADR-0094 continua: nenhuma troca de passagem, com a prova da classe e o ok do usuário.
-13. **O placar público é o nosso:** os três melhores por tipo de tarefa, medidos pela prova dos perfis nos nossos pedidos. O ranking do Artificial Analysis fica fora do repositório, porque os termos do site proíbem a leitura por programa e a republicação. O usuário escreve a eles pedindo autorização.
-14. **Perguntamos aos laboratórios antes de divulgar:** à OpenAI, o acesso à prévia para projetos abertos; à Anthropic, a leitura dela sobre um projeto aberto e local. Quem escreve é o usuário.
+13. **O placar público é o nosso:** os três melhores por tipo de tarefa, medidos pela prova dos perfis nos nossos pedidos. O ranking do Artificial Analysis fica fora do repositório, porque os termos do site proíbem a leitura por programa e a republicação. O usuário escreve a eles pedindo autorização. *Mudou na emenda, decisão 16.*
+14. **Perguntamos aos laboratórios antes de divulgar:** à OpenAI, o acesso à prévia para projetos abertos; à Anthropic, a leitura dela sobre um projeto aberto e local. Quem escreve é o usuário. *Mudou na emenda, decisão 17.*
 
 ### O lugar na v0.6
 
 15. **As etapas 1 a 4 do plano abrem a v0.6,** junto com o instalador que é um agente (ADR-0116): o conector e o catálogo com o Codex; o escritório só com a OpenAI; o escritório só com a Anthropic; e a instalação com uma conta. O Camps Research Studio vem depois. A página dele, já aprovada, e o gabarito continuam guardados.
+
+### A emenda de 26/dez: sem pedir licença, dentro do que está escrito
+
+No mesmo dia, o usuário reviu as decisões 13 e 14: é improvável que os laboratórios respondam, e o ranking de fora não precisa ser divulgado, só lido. As páginas foram lidas de novo.
+
+16. **Não pedimos autorização ao Artificial Analysis** (muda a 13). Os números dele servem só para decidir e não saem em nada público. O programa usa a API ou o servidor MCP oficial, com a conta do usuário, e nunca lê o site, porque os termos proíbem isso mesmo sem publicar. O que a conta gratuita não mostrar, o usuário lê na página e anota.
+17. **Não escrevemos aos laboratórios** (muda a 14). Seguimos o que as páginas deles dizem:
+    - **Anthropic:** permite que cada pessoa entre com a assinatura dela no Claude Code oficial, sem modificação, e que o `claude -p` e o Agent SDK gastem a cota do plano. Proíbe que um projeto ofereça o login do claude.ai, guarde ou intermedeie o token, ou pague o uso de outra pessoa. O nosso desenho fica do lado permitido, e nenhum conector pode sair dele. Ela supõe um uso individual comum e pode fazer valer as regras sem aviso, e por isso a chave continua pronta como opção.
+    - **OpenAI:** o uso do plano ChatGPT por um projeto aberto e local não pede licença. O primeiro login de cada pessoa registra o aplicativo. O formulário de interesse é para produto pago ou hospedado.
+18. **O radar é do gerente** (completa a 12). Uma vez por semana, ele lê o que mudou, compara com o controle dele e propõe no máximo um projeto. A nota do ranking não decide sozinha: contam quantas pessoas usam, a complexidade, se dá para testar e a relevância para o projeto. Os pesos e o texto estão em rascunho.
 
 ## Alternativas
 
@@ -76,6 +86,6 @@ O usuário aprovou as quinze decisões do plano em 26/dez, todas como recomendad
 
 - Se o Codex no terminal funciona no plano Go, e com que cota.
 - Quanto de um plano de entrada um pedido gasta.
-- Se a prévia da OpenAI aceita o Campsverso, e o que fazer se um laboratório responder que não.
+- Se o primeiro login pela prévia da OpenAI funciona com o Campsverso, e em quais planos. Só o teste diz.
 - Onde o Antigravity guarda o login num contêiner Linux.
 - Quais modelos ficam em cada papel. A tabela do plano é um ponto de partida, e o GPT-6 Luna, o Haiku 5.5 e o Hydrogen ainda não passaram pela nossa prova.
