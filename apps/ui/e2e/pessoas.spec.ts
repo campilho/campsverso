@@ -161,10 +161,12 @@ test("os retratos abrem a ficha e recebem o foco de volta mesmo quando a lista �
   await expect(page.getByRole("dialog", { name: "Tela do Tiago" })).toBeVisible();
 });
 
-async function expectFitsMobile(page: Page, dialog: ReturnType<Page["getByRole"]>): Promise<void> {
+/** `strong` é quantos negritos o Markdown pôs na janela; o HTML dos dados não põe nenhum. */
+async function expectFitsMobile(page: Page, dialog: ReturnType<Page["getByRole"]>, strong = 0): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   expect(await page.evaluate(() => (window as unknown as { __xss?: unknown }).__xss)).toBeUndefined();
-  await expect(dialog.locator("b, em, strong, img, script, a")).toHaveCount(0);
+  await expect(dialog.locator("b, em, img, script, a")).toHaveCount(0);
+  await expect(dialog.locator("strong")).toHaveCount(strong);
   const close = dialog.getByRole("button", { name: "Fechar" });
   await expect(close).toBeInViewport();
   const controls = [...(await dialog.getByRole("button").all()), ...(await dialog.getByRole("tab").all())];
@@ -612,6 +614,74 @@ test("após 503 ou falha de rede, tentar de novo pede as memórias da mesma pess
   await memories.click();
   await expect(panel.getByRole("alert")).toHaveText("Sem permissão para ver as memórias.");
   await expect(retry).toHaveCount(0);
+});
+
+/** O cartão de teste da Lívia: os cinco formatos, o que fica como texto e um caminho comprido. */
+const LONG_PATH = `cartridges/office_campsverso/${"pasta_comprida/".repeat(12)}livia.yaml`;
+const LITERAL = [
+  "[um link](https://example.com/link) e ![uma imagem](https://example.com/imagem.png)",
+  '<strong>tag</strong> <a href="https://example.com/a">a</a> <img src="https://example.com/x.png" onerror="window.__xss=1">',
+  "<script>window.__xss=1</script>",
+  '<script>const s = "**valor**"; window.__xss=1</script>',
+  "> citação, *itálico* e ~~riscado~~",
+];
+const LIVIA: DataFichaV1 = {
+  type: "campsverso.data.ficha.v1",
+  id: "livia",
+  name: "Lívia",
+  role: "dev",
+  card: [
+    "# Você é a Lívia", "Você é **dev** e lê o `CLAUDE.md`.",
+    "- começa pelo teste\n- entrega **pequeno**", "1. ler\n2. escrever",
+    `O caminho é \`${LONG_PATH}\`.`, ...LITERAL,
+  ].join("\n\n"),
+  authority: { alone: ["**decidir** o `nome`", "- não é lista"], phone: [], never: [] },
+};
+
+test("o cartão da Lívia mostra o Markdown sem as marcas, o resto como texto, e cabe a 390 px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const outside: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("example.com")) {
+      outside.push(request.url());
+    }
+  });
+  await page.route("**/fichas/livia", (route) => route.fulfill({ json: LIVIA }));
+  await signIn(page, "camps", "/");
+  await expect(page.getByRole("tab", { name: /^Pessoas/ })).toBeVisible({ timeout: 45_000 });
+  await dismissHelp(page);
+  await page.getByRole("tab", { name: /^Pessoas/ }).click();
+  const dialog = await openSheet(page, "da Lívia");
+  const card = dialog.locator(".ficha-markdown");
+  await expect(card).toHaveCount(1);
+
+  await expect(card.getByRole("heading")).toHaveText(["Você é a Lívia"]);
+  await expect(card.locator("strong")).toHaveText(["dev", "pequeno"]);
+  await expect(card.locator("code")).toHaveText(["CLAUDE.md", LONG_PATH]);
+  await expect(card.locator("ul > li")).toHaveText(["começa pelo teste", "entrega pequeno"]);
+  await expect(card.locator("ol > li")).toHaveText(["ler", "escrever"]);
+  expect(await card.locator(":scope > p").allTextContents()).toEqual([
+    "Você é dev e lê o CLAUDE.md.", `O caminho é ${LONG_PATH}.`, ...LITERAL,
+  ]);
+
+  const authority = dialog.getByText("**decidir** o `nome`", { exact: false });
+  expect(await authority.textContent()).toBe("**decidir** o `nome`\n- não é lista");
+  for (const node of await card.locator("p, code, li").all()) {
+    expect(await node.evaluate((one) => one.scrollWidth - one.clientWidth)).toBeLessThanOrEqual(0);
+  }
+  await expectFitsMobile(page, dialog, 2);
+  expect(outside).toEqual([]);
+});
+
+test("a convidada não vê o cartão, nem quando ele chega na resposta", async ({ page }) => {
+  await page.route("**/fichas/livia", (route) => route.fulfill({ json: LIVIA }));
+  await signIn(page, "bia", "/");
+  const dialog = await openSheet(page, "da Lívia");
+  const panel = dialog.getByRole("tabpanel", { name: "A ficha" });
+  await expect(panel.getByText("Lívia", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Cartão", { exact: true })).toHaveCount(0);
+  await expect(panel.locator(".ficha-markdown")).toHaveCount(0);
+  await expect(panel.getByText("começa pelo teste")).toHaveCount(0);
 });
 
 test("uma resposta atrasada de outra pessoa não pinta a ficha aberta", async ({ page }) => {
