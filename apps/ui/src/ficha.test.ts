@@ -224,16 +224,16 @@ describe("as seções das memórias", () => {
     episodes: [],
   };
 
-  it("mantém as quatro seções quando o dia não tem memórias", () => {
+  it("mantém as quatro seções, na ordem e com o zero no título, quando o dia não tem memórias", () => {
     expect(memorySections(empty)).toEqual([
-      { label: "Crenças", entries: [] },
-      { label: "Anotações", entries: [] },
-      { label: "Episódios", entries: [] },
-      { label: "Última reflexão", entries: [] },
+      { label: "Última reflexão (0)", open: true, entries: [] },
+      { label: "Crenças (0)", open: true, entries: [] },
+      { label: "Anotações (0)", open: false, entries: [] },
+      { label: "Episódios (0)", open: false, entries: [] },
     ]);
   });
 
-  it("preserva os textos e formata a confiança e a marca de retirada", () => {
+  it("preserva os textos, conta os itens e formata a confiança e a marca de retirada", () => {
     const belief = { first_day: 1, last_day: 4 };
     const notes = "<b>Lembrar</b>\n  de perguntar.";
     const memories: LiveMemoriesV1 = {
@@ -248,27 +248,30 @@ describe("as seções das memórias", () => {
       reflection: { day: 3, summary: "O dia foi calmo.", plan: "Amanhã\n  ler o quadro." },
     };
     expect(memorySections(memories)).toEqual([
+      { label: "Última reflexão (2)", open: true, entries: [{ text: "O dia foi calmo." }, { text: "Amanhã\n  ler o quadro." }] },
       {
-        label: "Crenças",
+        label: "Crenças (3)",
+        open: true,
         entries: [
           { text: "Trabalhar com calma.\nConferir de novo.", detail: "75%" },
           { text: "Manter a rotina.", detail: "100%" },
           { text: "Deixar para depois.", detail: "0% · retirada" },
         ],
       },
-      { label: "Anotações", entries: [{ text: notes }, { text: "Mais uma anotação." }] },
-      { label: "Episódios", entries: [{ text: "Cheguei à sala.\nAbri a oficina." }] },
-      { label: "Última reflexão", entries: [{ text: "O dia foi calmo." }, { text: "Amanhã\n  ler o quadro." }] },
+      { label: "Anotações (2)", open: false, entries: [{ text: notes }, { text: "Mais uma anotação." }] },
+      { label: "Episódios (1)", open: false, entries: [{ text: "Cheguei à sala.\nAbri a oficina." }] },
     ]);
   });
 
   it("omite resumo ou plano vazios na última reflexão", () => {
-    expect(memorySections({ ...empty, reflection: { day: 3, summary: "", plan: "" } }).at(-1)).toEqual({
-      label: "Última reflexão",
+    expect(memorySections({ ...empty, reflection: { day: 3, summary: "", plan: "" } })[0]).toEqual({
+      label: "Última reflexão (0)",
+      open: true,
       entries: [],
     });
-    expect(memorySections({ ...empty, reflection: { day: 3, summary: "Dia curto." } }).at(-1)).toEqual({
-      label: "Última reflexão",
+    expect(memorySections({ ...empty, reflection: { day: 3, summary: "Dia curto." } })[0]).toEqual({
+      label: "Última reflexão (1)",
+      open: true,
       entries: [{ text: "Dia curto." }],
     });
   });

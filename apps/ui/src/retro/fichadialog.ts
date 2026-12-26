@@ -6,7 +6,7 @@ import { allowedTab, tabsFor, type TabId, type ViewerRole } from "../ficha/acces
 import { FichaClient, FichaError } from "../ficha/api.ts";
 import { instructionSections } from "../ficha/instructions.ts";
 import { markdown } from "../ficha/markdown.ts";
-import { programMeter, type Meter } from "../ficha/meters.ts";
+import { beliefsMeter, programMeter, type Meter } from "../ficha/meters.ts";
 import { fichaRows, memorySections } from "../ficha/model.ts";
 import { ofName } from "../locale.ts";
 import { retroWindow } from "./about.ts";
@@ -229,16 +229,16 @@ export class FichaDialog {
   }
 
   private memories(memories: LiveMemoriesV1): HTMLElement[] {
-    const sections = memorySections(memories).map(({ label, entries }) => {
-      const contents = entries.length === 0 ? [el("p", {}, "Nada por aqui.")] : entries.map(({ text, detail }) => el(
+    const sections = memorySections(memories).map(({ label, open, entries }) => {
+      const contents = entries.length === 0 ? [el("p", { className: "ficha-memory-text" }, "Nada por aqui.")] : entries.map(({ text, detail }) => el(
         "p",
         { className: "ficha-memory-text" },
         text,
         detail === undefined ? undefined : el("small", { className: "ficha-memory-detail" }, detail),
       ));
-      return el("section", { className: "ficha-memory" }, el("h3", {}, label), ...contents);
+      return foldingSection(label, open, ...contents);
     });
-    return [el("p", {}, this.dayName(memories.day)), ...sections];
+    return [meterBar(beliefsMeter(memories)), el("p", { className: "ficha-memory-day" }, this.dayName(memories.day)), ...sections];
   }
 
   private failure(error: unknown, tab: TabId, panel: HTMLElement): HTMLElement[] {
