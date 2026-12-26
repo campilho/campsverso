@@ -42,7 +42,7 @@ NATS_ROLES := KERNEL ARCHIVER PERCEPTION CONTROLLER GATEWAY OPERATOR BUDGET MIND
 .PHONY: help setup contracts check check-rapido lint fmt types test test-py test-ts arch contracts-check compat escritorio aplicar mundo-novo \
         up stop run ui ui-build sandbox jogar escritorio-aqui soak replay metrics travas ui-e2e mapa-visual mapa-variantes arte-escritorio sessoes tools secrets fita corrida \
         arena arena-report arena-humano assistir juiz fos-prova conformidade perfis-prova maos maos-relatorio revisar revisor-calibrar \
-        tools-maos ensaio-maos homologar ensaio-homologacao computador-imagem dependencias conferir pessoa certificado
+        tools-maos ensaio-maos homologar ensaio-homologacao computador-imagem dependencias conferir pessoa certificado saldos saldo saldos-instalar saldos-remover
 
 help: ## lista os alvos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-16s %s\n", $$1, $$2}'
@@ -274,6 +274,19 @@ dependencias: ## o fixado, o publicado e os avisos (ADR-0102): consulta o PyPI, 
 	$(PY) python -m tools.dependencias.consulta --saida $$arquivo || exit 1; \
 	$(PY) python -m tools.robos.dependencias --publicado $$arquivo || exit 1; \
 	$(if $(ESTRITO),$(PY) python -m tools.dependencias.consulta --estrito $$arquivo,true)
+
+saldos: ## o painel de saldos: quanto resta em cada provedor de modelo, o gasto do escritório por dia e a validade das chaves; lê a OpenRouter e a DeepSeek, estima os outros pelo anotado e não chama modelo; a página fica em data/saldos/painel.html; ABRIR=1 abre
+	@uv run --locked $(if $(wildcard .env),--env-file .env,) python -m tools.saldos.painel atualizar $(if $(ARQUIVO),--arquivo $(ARQUIVO),)
+	@$(if $(ABRIR),open data/saldos/painel.html,true)
+
+saldo: ## anota o saldo visto no site, ou a validade da chave: make saldo CONTA=openai USD=29.01 (ou BRL=100.33) VENCE=2027-02-21; as contas: anthropic, openai, google, openrouter e deepseek
+	@$(PY) python -m tools.saldos.painel anotar $(CONTA) $(if $(USD),--usd $(USD),) $(if $(BRL),--brl $(BRL),) $(if $(VENCE),--vence $(VENCE),)
+
+saldos-instalar: ## o painel de saldos se atualiza de hora em hora, por um agente do launchd do usuário; make saldos-remover tira
+	@$(PY) python -m tools.saldos.servico instalar
+
+saldos-remover: ## o painel de saldos para de se atualizar sozinho; os dados ficam
+	@$(PY) python -m tools.saldos.servico remover
 
 percepcao: ## tokens da percepção por dia a partir do arquivo (ADR-0056): make percepcao [ARCHIVE=pasta] [EVERY=20] [CONTAR=20]
 	$(if $(CONTAR),uv run --locked --env-file .env,$(PY)) python -m campsverso_tools.perception_budget $(ARCHIVE) --every $(EVERY) $(if $(CONTAR),--contar $(CONTAR),)
