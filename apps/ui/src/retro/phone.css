@@ -1,0 +1,680 @@
+/* O celular (docs/design/briefing-tela-6.md, §5): a barra de cima com a hora, a sala em 1x, a fila de
+   rostos que gruda no alto, o quadro que corre com a página, o pé de 74 px e a folha que sobe dele. */
+
+.phone-faces,
+.phone-foot {
+  display: none;
+}
+
+@media (max-width: 759px) {
+  body.retro {
+    --topo: 46px;
+    --pe: calc(74px + env(safe-area-inset-bottom));
+  }
+
+  body.retro #app {
+    grid-template-rows: var(--topo) auto;
+    gap: 12px;
+    height: auto;
+    min-height: 100dvh;
+    padding: 0 8px calc(var(--pe) + 10px);
+  }
+
+  /* Embaixo da conversa, que cobre a tela, a página não rola. */
+  body.conversa-inteira {
+    overflow: hidden;
+  }
+
+  /* ---- a barra de cima ---- */
+
+  .retro-top {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    gap: 8px;
+    margin: 0 -8px;
+    padding: 0 10px;
+  }
+
+  .retro-top .retro-icon-button {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+  }
+
+  .retro-name {
+    font-size: 17px;
+  }
+
+  .retro-top-hour {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-left: auto;
+    font: 600 12.5px/1 var(--texto);
+    white-space: nowrap;
+  }
+
+  .retro-top-hour .retro-7seg {
+    align-self: center;
+  }
+
+  .retro-top > :is(.retro-top-project, .retro-top-clock, .retro-views, .retro-who) {
+    display: none; /* no "Mais" */
+  }
+
+  /* ---- a sala: um recorte de 5:4 em 1x, com a câmera no gerente ---- */
+
+  .retro-main {
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+  }
+
+  .retro-left {
+    flex: none;
+  }
+
+  .retro-monitor {
+    width: 100%;
+    height: auto;
+    padding: 7px;
+  }
+
+  .retro-screen {
+    box-sizing: border-box;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 366 / 294; /* 360 x 288 por dentro da borda */
+  }
+
+  body.retro .retro-screen canvas {
+    width: auto !important;
+    height: auto !important;
+  }
+
+  body.sala-rola .retro-camera {
+    display: none; /* o minimapa é o botão */
+  }
+
+  .retro-minimap-slot {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    z-index: 7;
+    display: block;
+    padding: 0;
+    overflow: hidden;
+    border: 3px solid var(--contorno);
+    border-radius: 6px;
+    background: var(--contorno);
+    line-height: 0;
+    cursor: pointer;
+  }
+
+  .retro-minimap {
+    width: 100px;
+    height: auto;
+    image-rendering: pixelated;
+  }
+
+  /* ---- a fila de rostos ---- */
+
+  .phone-faces {
+    position: sticky;
+    top: var(--topo);
+    z-index: 15;
+    display: flex;
+    gap: 6px;
+    margin: 0 -8px;
+    padding: 18px 8px 10px; /* a mão sai por cima */
+    background: var(--pagina);
+    list-style: none;
+  }
+
+  .phone-faces > li {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .phone-face {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    height: 88px;
+    padding: 3px 0 0;
+    border: 2px solid var(--begeSomb);
+    border-radius: 7px;
+    background: var(--cremeCl);
+    color: var(--escuro);
+    font: 11px/14px var(--texto);
+    cursor: pointer;
+  }
+
+  .phone-face b {
+    font-size: 13px;
+    line-height: 16px;
+  }
+
+  .phone-face b,
+  .phone-face-line {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .phone-portrait {
+    display: block;
+    width: 50px;
+    height: 50px;
+    overflow: hidden;
+    border-radius: 4px;
+  }
+
+  .phone-portrait :is(.portrait, canvas, .portrait-image) {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    image-rendering: auto;
+  }
+
+  .phone-portrait .portrait-badge {
+    display: none;
+  }
+
+  .phone-face .robot-face {
+    display: block;
+    width: 50px;
+    height: 50px;
+  }
+
+  .phone-face .robot-face i {
+    margin: -6px 0 0 -10px;
+    transform: scale(2);
+    transform-origin: 0 0;
+  }
+
+  .phone-face .card-hand {
+    top: -16px;
+    right: 0;
+  }
+
+  .phone-face[data-mood="programando"],
+  .phone-face[data-mood="trabalhando"] {
+    border-color: #1d8a43;
+    box-shadow: inset 0 0 0 1px var(--telaTexto);
+  }
+
+  .phone-face[data-mood="mao"] {
+    border-color: var(--contorno);
+    background: var(--amarelo);
+    box-shadow: inset 0 -3px 0 #b9902a;
+  }
+
+  .phone-face[data-mood="mao"] .phone-face-line {
+    font-weight: 700;
+  }
+
+  .phone-face[data-mood="mao"] .card-hand {
+    display: block;
+  }
+
+  .phone-face[data-mood="fora"],
+  .phone-face[data-mood="caminho"] {
+    border-style: dashed;
+    background: var(--bege);
+  }
+
+  .phone-face[data-mood="fora"] .phone-portrait,
+  .phone-face[data-mood="caminho"] .phone-portrait {
+    opacity: 0.55;
+  }
+
+  .phone-face[data-mood="falhou"] {
+    border-color: #a32a2a;
+    background: #f6d3cf;
+  }
+
+  .phone-face[data-mood="falhou"] .phone-face-line {
+    color: #a32a2a;
+    font-weight: 700;
+  }
+
+  /* ---- o quadro corre com a página ---- */
+
+  .retro-rightwrap,
+  .retro-right {
+    flex: none;
+    display: block;
+    overflow: visible;
+  }
+
+  /* ---- a conversa, menos a barra de cima ---- */
+
+  .retro-talk {
+    position: fixed;
+    inset: calc(var(--topo) + 6px) 4px 4px;
+    z-index: 30; /* acima do pé */
+    transform: translateY(calc(100% + 10px));
+  }
+
+  .retro-talk .retro-talk-faces {
+    display: none; /* os nomes ao lado já dizem quem está */
+  }
+
+  .retro-raised-options {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .retro-raised-option {
+    flex: 1 1 auto;
+  }
+
+  /* ---- o pé ---- */
+
+  .phone-foot {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 20;
+    box-sizing: border-box;
+    display: flex;
+    gap: 7px;
+    height: var(--pe);
+    padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
+    border-top: 3px solid var(--contorno);
+    background: var(--creme);
+    box-shadow: inset 0 3px 0 var(--cremeCl);
+  }
+
+  /* A caixa do Falar: para quem, numa linha estreita. */
+  .retro-speak .speak-close {
+    min-width: 44px;
+    padding: 0 8px;
+  }
+
+  .phone-foot .talk-square {
+    --cartao: 100%;
+    flex: 0 0 96px;
+    grid-template: 15px 15px 1fr / 1fr 25px;
+    gap: 0;
+    padding: 4px 3px 1px 3px;
+    border: 3px solid var(--contorno);
+  }
+
+  .phone-foot .square-hands {
+    height: 32px;
+  }
+
+  .phone-foot .square-hands b {
+    font-size: 17px;
+  }
+
+  .phone-main {
+    flex: 1 1 0;
+    display: flex;
+    min-width: 0;
+  }
+
+  .phone-act,
+  .phone-tool {
+    border: 3px solid var(--contorno);
+    border-radius: 6px;
+    color: var(--escuro);
+    cursor: pointer;
+  }
+
+  .phone-act {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 0 6px;
+    background: var(--amarelo);
+    box-shadow: inset 0 -4px 0 #b9902a;
+    font: 700 17px/1.1 var(--pixel);
+  }
+
+  .phone-act small {
+    display: block;
+    font: 600 11px/14px var(--texto);
+  }
+
+  .phone-act .phone-portrait {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    background: #9aa1ab;
+  }
+
+  .phone-watch {
+    flex: 1 1 0;
+    display: grid;
+    place-items: center;
+    border: 2px dashed var(--begeSomb);
+    border-radius: 6px;
+    color: var(--grafite);
+    font: 600 13px var(--texto);
+  }
+
+  .phone-tool {
+    flex: 0 0 58px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    padding: 0 0 6px;
+    background: var(--cremeCl);
+    font: 600 12px/15px var(--texto);
+  }
+
+  .phone-tool[hidden] {
+    display: none;
+  }
+
+  .phone-write-icon {
+    width: 24px;
+    height: 24px;
+    background:
+      url("/tela/caneta.png") 10px 10px / 16px 16px no-repeat,
+      url("/tela/icone_projeto.png") center / 24px 24px no-repeat;
+    image-rendering: pixelated;
+  }
+
+  /* Os três pontos. */
+  .phone-more-icon {
+    width: 5px;
+    height: 5px;
+    margin-bottom: 10px;
+    background: var(--contorno);
+    box-shadow: -9px 0 0 var(--contorno), 9px 0 0 var(--contorno);
+  }
+
+  .phone-foot button:focus-visible,
+  .phone-face:focus-visible {
+    outline: 3px solid var(--azul);
+    outline-offset: 1px;
+  }
+
+  /* ---- a folha que sobe do pé ---- */
+
+  .phone-sheet {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - var(--topo) - 8px);
+    margin: auto 0 0;
+    padding: 0;
+    overflow-y: auto;
+    border: 3px solid var(--contorno);
+    border-bottom: 0;
+    border-radius: 12px 12px 0 0;
+    background: var(--creme);
+    box-shadow: inset 3px 3px 0 var(--cremeCl), inset -4px 0 0 var(--begeSomb);
+    color: var(--escuro);
+    font: 14px/18px var(--texto);
+  }
+
+  .phone-sheet::backdrop {
+    background: rgb(23 20 31 / 62%);
+  }
+
+  .phone-sheet-body {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 12px 12px calc(14px + env(safe-area-inset-bottom));
+  }
+
+  .phone-sheet .retro-button {
+    min-height: 44px;
+  }
+
+  .phone-who {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .phone-who .retro-button {
+    flex: none;
+    width: auto;
+    margin: 0;
+  }
+
+  .phone-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 50px;
+    padding: 6px 12px;
+    border: 2px solid var(--contorno);
+    border-radius: 6px;
+    background: var(--cremeCl);
+    color: var(--escuro);
+    font: 13px/17px var(--texto);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .phone-row-icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    overflow: hidden;
+  }
+
+  .phone-row-icon .phone-portrait {
+    width: 34px;
+    height: 34px;
+    background: #9aa1ab;
+  }
+
+  .phone-help-icon {
+    font: 700 20px var(--pixel);
+  }
+
+  .phone-row-text {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .phone-row-text b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 15px;
+    line-height: 20px;
+  }
+
+  .phone-row .task-segments {
+    flex: 0 0 100px;
+  }
+
+  .phone-pair,
+  .phone-views {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+
+  .phone-views {
+    gap: 3px;
+    padding: 3px;
+    border: 3px solid var(--contorno);
+    border-radius: 8px;
+    background: var(--bege);
+  }
+
+  .phone-views .retro-button {
+    border: 0;
+    background: transparent;
+  }
+
+  .phone-views .retro-button[aria-pressed="true"] {
+    background: var(--escuro);
+    color: var(--cremeCl);
+  }
+
+  .phone-clock:has(.retro-foot-clock:empty) {
+    display: none;
+  }
+
+  .phone-clock .retro-foot-clock {
+    margin: 0;
+    flex-wrap: wrap;
+  }
+
+  .phone-clock .retro-foot-clock button {
+    flex: 1 1 44px;
+    min-height: 44px;
+  }
+
+  .phone-person {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .phone-person > .phone-portrait {
+    flex: none;
+    width: 72px;
+    height: 72px;
+  }
+
+  .phone-person > div {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .phone-person > .phone-close {
+    flex: none;
+  }
+
+  .phone-person h2 {
+    margin: 0;
+    font: 700 19px/24px var(--pixel);
+  }
+
+  .phone-person p,
+  .phone-task {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .phone-task {
+    font-size: 15px;
+  }
+
+  .phone-answer {
+    gap: 8px;
+    min-height: 50px !important;
+  }
+
+  .phone-hand {
+    width: 32px;
+    height: 32px;
+  }
+
+  .phone-hand .retro-ic {
+    display: block;
+    transform: scale(2);
+    transform-origin: 0 0;
+  }
+
+  .phone-sheet .workshop-list {
+    position: static;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .phone-sheet .workshop-list li {
+    min-height: 40px;
+    font-size: 14px;
+  }
+
+  /* ---- as janelas ---- */
+
+  /* Os modais e a gaveta usam a largura toda, menos 8 px de cada lado. */
+  .retro-clipboard-dialog,
+  .retro-dialog {
+    max-width: 100vw; /* a folga de 8 px é o padding: com menos, a janela rola de lado */
+    padding: 28px 8px 8px;
+  }
+
+  .retro-clipboard,
+  .retro-window {
+    width: calc(100vw - 16px);
+    max-width: none;
+  }
+
+  /* A prancheta inteira na tela do celular (os achados do toque, o M33): a folha deixa lugar
+     para a barra, o aviso numa linha só dele, em cima, e os botões lado a lado embaixo; e, se a
+     barra crescer (a ficha aberta tem mais botões), a janela rola, e nenhum botão fica fora. */
+  .retro-clipboard-dialog {
+    box-sizing: border-box;
+    max-height: 100dvh;
+    overflow-y: auto;
+  }
+
+  .retro-paper {
+    max-height: calc(100dvh - 224px);
+  }
+
+  .retro-clip-bar {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    margin-top: 12px;
+  }
+
+  .retro-clip-bar .retro-clip-spacer {
+    display: none;
+  }
+
+  .retro-clip-bar .retro-clip-missing,
+  .retro-clip-bar .retro-clip-note {
+    flex: 1 0 100%;
+    order: -1;
+    text-align: right;
+  }
+
+  .retro-clip-bar .retro-put {
+    margin-left: auto;
+  }
+
+  .retro-drawer {
+    position: fixed;
+    inset: 8px;
+    z-index: 40;
+  }
+
+  .retro-toasts {
+    top: 56px;
+    right: 8px;
+    width: calc(100vw - 16px);
+  }
+
+  .retro-about {
+    flex-direction: column;
+    align-items: center;
+  }
+}

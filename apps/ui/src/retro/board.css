@@ -1,6 +1,6 @@
 /* O quadro dos pedidos (docs/design/briefing-tela-6.md, §3): as quatro ripas na mesma cortiça, a
    ficha com o canhoto e o aceito numa lista no pé. A moldura, o cabeçalho e o mural ficam no
-   retro.css. No iPad em pé e no celular, o arranjo novo é a parte 5. */
+   retro.css. */
 
 .retro-cork {
   --ripa: 24px;
@@ -390,10 +390,209 @@ button.board-card-open:focus-visible,
   }
 }
 
-/* No iPad em pé, até a parte 5 lhe dar as quatro colunas, o quadro fica ao lado da conversa e rola por
-   dentro: com todas as fichas abertas, a página ficava com mais de 2.000 px. */
+/* A ripa do aceito, no celular, é o botão que o abre. */
+.board-fold {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.board-fold-arrow {
+  margin-left: auto;
+  border: 5px solid transparent;
+  border-top: 6px solid currentcolor;
+  border-bottom: 0;
+}
+
+.board-fold[aria-expanded="true"] .board-fold-arrow {
+  transform: rotate(180deg);
+}
+
+/* Do lado do projeto, quem conta são as abas; no celular, cabe a conta de cada ripa. */
+.retro-board:not(.no-mural) .retro-board-summary {
+  display: none;
+}
+
+/* No iPad em pé, as quatro ripas lado a lado, cada uma com a sua rolagem, e o cabeçalho numa linha. */
 @media (min-width: 760px) and (max-width: 1179px) {
-  .retro-right > .retro-board {
-    max-height: 760px;
+  .retro-board-head {
+    flex-wrap: nowrap;
+  }
+
+  .retro-board-head .mural-tabs {
+    flex: 1 1 0;
+    align-self: flex-end;
+    margin-bottom: -7px; /* as abas pousam na borda do cabeçalho */
+  }
+
+  .retro-board-head .retro-tab {
+    height: 36px;
+  }
+
+  .retro-cork {
+    display: grid;
+    grid-template: var(--ripa) minmax(0, 1fr) / repeat(4, minmax(0, 1fr));
+    gap: 4px 8px;
+  }
+
+  .board-queue,
+  .board-done {
+    display: contents;
+  }
+
+  .retro-cork .board-strip {
+    position: static;
+    grid-row: 1;
+    margin: 0;
+  }
+
+  .retro-cork .board-strip::after {
+    content: none;
+  }
+
+  /* Numa coluna estreita, o zero já diz que ela está vazia; fica só o "1 travado". */
+  .board-strip-count:not(.stuck) + .board-strip-note {
+    display: none;
+  }
+
+  .board-strip.fazendo,
+  .board-cards.fazendo {
+    grid-column: 1;
+  }
+
+  .board-strip.entregue,
+  .board-cards.entregue {
+    grid-column: 2;
+  }
+
+  .board-strip.a_fazer,
+  .board-cards.a_fazer {
+    grid-column: 3;
+  }
+
+  .board-strip.aceito,
+  .board-accepted {
+    grid-column: 4;
+  }
+
+  .board-cards,
+  .board-accepted {
+    grid-row: 2;
+    align-self: start;
+    max-height: 100%;
+    overflow-y: auto;
+  }
+
+  .board-cards {
+    align-content: start;
+    padding: 8px 4px 6px 0;
+  }
+
+  .board-accepted {
+    box-sizing: border-box;
+    margin: -4px 4px 0 0;
+  }
+
+  .board-accepted .board-row {
+    height: auto;
+    min-height: 44px;
+    gap: 6px;
+    padding: 5px 7px;
+  }
+
+  .board-accepted .board-row-no {
+    min-width: 0;
+  }
+
+  .board-accepted .board-row-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+
+  .board-accepted .board-row-who {
+    display: none; /* o rosto já diz quem */
+  }
+}
+
+/* No celular, quem rola é a página: as ripas correm com ela. */
+@media (max-width: 759px) {
+  .retro-board {
+    padding: 6px;
+  }
+
+  .retro-board:not(.no-mural) .retro-board-summary {
+    order: 1;
+    display: block;
+    flex: 1 0 100%;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+
+  .retro-board-head .mural-key {
+    flex: 1 1 0;
+  }
+
+  .retro-board-head .mural-side {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .retro-board .retro-tab {
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+
+  .retro-board-write .retro-write {
+    display: none; /* no pé */
+  }
+
+  .board-queue {
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .board-queue > .board-strip {
+    position: static;
+  }
+
+  .board-queue > .board-strip::after {
+    content: none;
+  }
+
+  .board-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .board-done.many {
+    min-height: 0;
+  }
+
+  .board-strip:has(> .board-fold) {
+    height: 48px; /* 44 px por dentro da borda */
+  }
+
+  .board-fold {
+    align-self: stretch;
+  }
+
+  .board-accepted {
+    overflow: visible;
+  }
+
+  .board-accepted[hidden] {
+    display: none;
+  }
+
+  .mural-paper {
+    overflow: visible;
   }
 }

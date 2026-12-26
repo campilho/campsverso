@@ -5,7 +5,7 @@ import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 
 import { handOf } from "../hand.ts";
 import { articleOf, castName, choiceName, choicesOf, ofName, theName } from "../locale.ts";
-import { summonsOf } from "../panels/office.ts";
+import { summonsOf, ticketsOf } from "../panels/office.ts";
 import type { Seat } from "../play.ts";
 import { clockText, tickSeconds } from "../simclock.ts";
 import { activeSession, handsNow } from "../workshop.ts";
@@ -91,6 +91,28 @@ export function devCards(state: ObserverState, timeline: readonly EnvelopeV1[], 
       // Convocado, falta lugar: as mãos e o modelo ficam só no nome do botão.
       return { ...base, mood: "programando", line: "programando", icon: "work", notes: dev.summoned ? until : how, label: screen("programando", [...how, ...until]) };
     });
+}
+
+/** O texto embaixo do rosto, no celular: "jogando", "no café", "há 6 min". A ação inteira fica na folha
+ * da pessoa; o nome curto de cada uma vem do arquivo da língua (`short`). */
+const FACE_LINE = 12;
+
+export function faceLine(card: DevCard): string {
+  if (card.mood === "mao") {
+    return card.notes.at(-1) ?? card.line;
+  }
+  const short = card.mood === "ocupado" && card.icon !== undefined ? choiceName("short", card.icon) : undefined;
+  if (short !== undefined && short !== card.icon) {
+    return short;
+  }
+  return card.line.length <= FACE_LINE ? card.line : (card.line.split(" ")[0] ?? card.line);
+}
+
+/** O pedido do dev, "#8 A rota do diário no gateway": o da mão levantada, ou o que ele está fazendo. */
+export function taskOf(state: ObserverState, id: string): string | undefined {
+  const hand = handOf(state, id);
+  const ticket = ticketsOf(state).find((one) => (hand === undefined ? one.owner === id && one.state === "fazendo" : one.number === hand.ticketNumber));
+  return ticket === undefined ? undefined : `#${String(ticket.number)} ${ticket.title}`;
 }
 
 export interface ManagerCard {

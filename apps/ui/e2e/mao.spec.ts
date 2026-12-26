@@ -31,7 +31,7 @@ test("a mão levantada: a mãozinha sobre o dev, a fila na conversa e a resposta
   const onBar = page.getByRole("button", { name: /^Abrir a pergunta do Kenji: espera você, pedido 1, / });
   await expect(onBar).toBeVisible({ timeout: 180_000 });
   // O quadrado da conversa fica amarelo e diz o que espera; o quadro continua à vista.
-  const square = page.locator(".talk-square");
+  const square = page.locator(".retro-counter .talk-square");
   await expect(square).toHaveAccessibleName(/^Conversa: 1 mão espera você/);
   await expect(square).toHaveClass(/\bwaiting\b/);
   await expect(page.locator(".retro-cork")).toBeVisible();

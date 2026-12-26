@@ -118,6 +118,17 @@
     "profiles": {
       "executar": "executar",
       "planejar": "planejar"
+    },
+    "short": {
+      "coffee": "no café",
+      "drink": "na água",
+      "fridge": "na copa",
+      "microwave": "na copa",
+      "videogame": "jogando",
+      "tv": "vendo TV",
+      "go_home": "de saída",
+      "reflect": "pensando",
+      "restroom": "no banheiro"
     }
   }
 }

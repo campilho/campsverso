@@ -17,6 +17,7 @@ import { clockText } from "../simclock.ts";
 import { faceOf } from "./bits.ts";
 import { agoText } from "./cards.ts";
 import type { FaceCache } from "./faces.ts";
+import { PHONE } from "./layout.ts";
 import { phoneIcon } from "./pixels.ts";
 
 export interface RaisedInput {
@@ -239,7 +240,7 @@ export class RaisedHands {
     field.disabled = !manager || pending;
     field.placeholder = !manager
       ? "Assuma o gerente para responder"
-      : hand.options.length > 0
+      : hand.options.length > 0 && !matchMedia(PHONE).matches
         ? "Responda em texto, ou comente o botão"
         : "Escreva a resposta";
     field.setAttribute("aria-label", `A resposta: ${title}`);

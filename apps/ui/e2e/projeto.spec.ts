@@ -19,7 +19,7 @@ async function fits(page: Page, where: string): Promise<void> {
 
 /** A janela dos comandos abre por cima da sala na primeira vez de cada página. */
 async function dismissHelp(page: Page): Promise<void> {
-  await expect(page.locator(".retro-card.dev, .retro-chip").first()).toBeAttached({ timeout: 45_000 });
+  await expect(page.locator(".retro-card.dev, .phone-face").first()).toBeAttached({ timeout: 45_000 });
   const understood = page.getByRole("button", { name: "Entendi" });
   if (await understood.isVisible()) {
     await understood.click();
@@ -294,7 +294,7 @@ test("a conversa cobre o mural, e só ele, e o CI diz há quanto tempo roda", as
   await expect(board.locator(".mural-task")).toHaveCount(6, { timeout: 45_000 });
   await expect(board.getByRole("button", { name: /^Tarefa 3: / })).toContainText(/CI há \d+ min/);
   const talk = page.locator(".retro-talk");
-  await page.locator(".talk-square").click();
+  await page.locator(".retro-counter .talk-square").click();
   await page.waitForTimeout(500); // a transição
   for (const height of [900, 805]) {
     await page.setViewportSize({ width: 1300, height });
@@ -365,8 +365,9 @@ test("o quadro: quem anda fica no alto, as ripas não saem da vista, e o aceito 
       const scroller = board.locator(".board-queue");
       await scroller.evaluate((node, end) => { node.scrollTop = end ? node.scrollHeight : 0; }, at === "o fim");
       await page.waitForTimeout(100);
-      // Cada ripa inteira à vista: o que está no meio dela, na tela, é ela mesma.
-      const seen = await strips.evaluateAll((nodes) => nodes.map((node) => {
+      // Cada ripa inteira à vista: o que está no meio dela, na tela, é ela mesma. A busca e a conta vão
+      // numa chamada só: o quadro se redesenha a cada minuto do mundo, e uma ripa antiga não está mais lá.
+      const seen = await board.evaluate((root) => [...root.querySelectorAll(".board-strip")].map((node) => {
         const box = node.getBoundingClientRect();
         return node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
       }));
@@ -376,6 +377,24 @@ test("o quadro: quem anda fica no alto, as ripas não saem da vista, e o aceito 
     await fits(page, ".retro-board");
     await page.screenshot({ path: `${SHOTS}/quadro-2-fila-${String(width)}.png` });
   }
+  // No iPad em pé, as quatro ripas ficam lado a lado, e cada lista rola sozinha.
+  await page.setViewportSize({ width: 820, height: 1180 });
+  const tops = await board.evaluate((root) => [...root.querySelectorAll(".board-strip")].map((node) => { const box = node.getBoundingClientRect(); return [Math.round(box.top), Math.round(box.width)]; }));
+  expect(tops).toHaveLength(4);
+  expect(new Set(tops.map(String)).size).toBe(1);
+  const queued = board.locator(".board-cards.a_fazer");
+  expect(await queued.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeGreaterThan(0);
+  await fits(page, ".retro-board");
+  await page.screenshot({ path: `${SHOTS}/quadro-3-colunas.png` });
+  // No celular, quem rola é a página: os rostos ficam no alto, embaixo da barra de cima, e o pé, no fim.
+  await page.setViewportSize({ width: 402, height: 874 });
+  await page.evaluate(() => { window.scrollTo(0, 900); });
+  const [bar, faces, foot] = await Promise.all([".retro-top", ".phone-faces", ".phone-foot"].map((where) => page.locator(where).boundingBox()));
+  expect([bar?.y, faces?.y]).toEqual([0, bar?.height]);
+  expect([foot?.height, (foot?.y ?? 0) + (foot?.height ?? 0)]).toEqual([74, 874]);
+  await fits(page, ".retro-board");
+  await page.screenshot({ path: `${SHOTS}/quadro-4-celular.png` });
+  await page.setViewportSize({ width: 820, height: 1180 });
   // Pelo teclado, a ficha em foco não fica embaixo das ripas; o Enter abre, e o foco volta para ela.
   const last = board.getByRole("button", { name: /^Pedido 113: / });
   await last.focus();
@@ -403,9 +422,7 @@ test("no celular, o mural e a janela do projeto cabem na largura", async ({ page
   await page.setViewportSize({ width: 402, height: 874 });
   await staged(page, "em_andamento");
   await page.goto("/?view=player");
-  await expect(page.locator(".retro-phone-tabs")).toBeVisible({ timeout: 45_000 });
   await dismissHelp(page);
-  await page.getByRole("tab", { name: /^Quadro/ }).first().click();
   await expect(page.locator(".mural-task")).toHaveCount(6);
   await page.screenshot({ path: `${SHOTS}/projeto-11-celular-mural.png` });
   await fits(page, ".retro-board");
@@ -414,7 +431,15 @@ test("no celular, o mural e a janela do projeto cabem na largura", async ({ page
   await page.screenshot({ path: `${SHOTS}/projeto-12-celular-tarefa.png` });
   expect(await task.evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0);
   await task.getByRole("button", { name: "Fechar" }).click();
-  await page.getByRole("button", { name: "Projeto", exact: true }).click();
+  // O aceito é a última ripa, fechada: o toque nela mostra a lista.
+  await page.getByRole("tab", { name: /^Quadro, / }).click();
+  const fold = page.getByRole("button", { name: /^Aceito, / });
+  await expect(page.locator(".board-accepted")).toBeHidden();
+  await fold.click();
+  await expect(fold).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".board-accepted")).toBeVisible();
+  await expect(page.locator(".retro-board-summary")).toHaveText(/^\d+ fazendo · \d+ entregues? · \d+ a fazer · \d+ aceitos?$/);
+  await page.getByRole("button", { name: "Abrir", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: /^Projeto/ });
   await page.screenshot({ path: `${SHOTS}/projeto-13-celular-janela.png` });
   expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0);

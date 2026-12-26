@@ -54,6 +54,20 @@ test("um assento, uma pessoa por vez: a Ana assume, a Bia assiste e o Camps toma
     await expect(seat.locator(".retro-take")).toHaveCount(0);
     await expect(bia.getByRole("button", { name: "Escrever pedido" })).toBeDisabled();
 
+    // No celular, o pé dela diz o mesmo, sem o "Pedido"; e o "Mais" não tem o FOS nem quanto se gastou.
+    await bia.setViewportSize({ width: 402, height: 874 });
+    const foot = bia.getByRole("navigation", { name: "A barra do escritório" });
+    await expect(foot).toContainText("Você só assiste");
+    await expect(foot.getByRole("button")).toHaveCount(2); // a conversa e o "Mais"
+    await foot.getByRole("button", { name: "Mais" }).click();
+    const more = bia.getByRole("dialog", { name: "Mais" });
+    await expect(more).toContainText("convidado");
+    await expect(more.getByRole("button", { name: "Sair" })).toBeEnabled();
+    await expect(more.getByRole("button", { name: /FOS 9000|Soltar|Operador/ })).toHaveCount(0);
+    await expect(more).not.toContainText("US$");
+    await more.getByRole("button", { name: "Fechar" }).click();
+    await bia.setViewportSize({ width: 1280, height: 720 });
+
     const camps = await enter(browser, "camps", "/");
     opened.push(camps);
     // O aviso da Ana fica seis segundos na tela: a espera por ele começa junto com o clique. Numa
@@ -232,7 +246,6 @@ test("os retratos abrem a ficha e recebem o foco de volta mesmo quando a barra m
   await expect(people.getByRole("button", { name: /Ver a ficha d. (Testador|Revisor)/ })).toHaveCount(0);
 
   const tiago = people.getByRole("button", { name: "Ver a ficha do Tiago" });
-  const oldTiago = await tiago.elementHandle();
   await tiago.focus();
   await page.keyboard.press("Space");
   const his = page.getByRole("dialog", { name: "Ficha do Tiago" });
@@ -244,14 +257,12 @@ test("os retratos abrem a ficha e recebem o foco de volta mesmo quando a barra m
   await expect(hisSheet.getByText("claude_code", { exact: true })).toBeVisible();
   await expect(hisSheet.getByText("claude-opus-5-6", { exact: true })).toBeVisible();
   await expect(hisSheet.getByText("médio", { exact: true })).toBeVisible();
-  await page.setViewportSize({ width: 1150, height: 900 }); // os retratos passam para a barra de baixo
-  await expect.poll(() => oldTiago.isVisible()).toBe(false);
+  await page.setViewportSize({ width: 1150, height: 900 }); // a janela muda de arranjo com a ficha aberta
   await his.getByRole("button", { name: "Fechar" }).click();
   await expect(his).toBeHidden();
   await expect(tiago).toBeFocused();
 
   const livia = people.getByRole("button", { name: "Ver a ficha da Lívia" });
-  const oldLivia = await livia.elementHandle();
   await livia.click();
   const hers = page.getByRole("dialog", { name: "Ficha da Lívia" });
   await expect(hers.getByRole("tab", { name: "A ficha", selected: true })).toBeVisible();
@@ -262,7 +273,6 @@ test("os retratos abrem a ficha e recebem o foco de volta mesmo quando a barra m
   await expect(herSheet.getByText("gemini-4-neon", { exact: true })).toBeVisible();
   await expect(herSheet.getByText("alto", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 1300, height: 900 });
-  await expect.poll(() => oldLivia.isVisible()).toBe(false);
   await page.keyboard.press("Escape");
   await expect(hers).toBeHidden();
   await expect(livia).toBeFocused();
@@ -359,9 +369,9 @@ test("no celular, a ficha repete a leitura após uma falha, contém as setas e c
   await signIn(page, "camps", "/?assumir=1");
   await expect(page.locator(".hud")).toContainText("human/camps", { timeout: 45_000 });
   await dismissHelp(page);
-  await page.getByRole("tab", { name: /^Pessoas/ }).click();
-  const campsButton = page.getByRole("button", { name: "Ver a ficha do Camps" });
-  await campsButton.click();
+  const more = page.getByRole("button", { name: "Mais", exact: true });
+  await more.click(); // no celular, o gerente não tem um rosto na fila: a ficha dele está no "Mais"
+  await page.getByRole("button", { name: "Ver a ficha do Camps" }).click();
   const dialog = page.getByRole("dialog", { name: "Ficha do Camps" });
   await expect(dialog.getByRole("alert")).toHaveText("A ficha não carregou.");
   const retry = dialog.getByRole("button", { name: "Tentar de novo" });
@@ -412,7 +422,7 @@ test("no celular, a ficha repete a leitura após uma falha, contém as setas e c
 
   await dialog.getByRole("button", { name: "Fechar" }).click();
   await expect(dialog).toBeHidden();
-  await expect(campsButton).toBeFocused();
+  await expect(more).toBeFocused();
   expect(requests).toEqual([
     "GET /fichas/gerente",
     "GET /fichas/gerente",
@@ -852,6 +862,8 @@ test("fechar e reabrir no mesmo turno não deixa o evento close antigo apagar a 
     await route.fulfill({ json: path === "/fichas/tiago" ? TIAGO : path === "/fichas/gerente" ? CAMPS : livia });
   });
   await signIn(page, "camps", "/?view=operator");
+  // O nome dela com o artigo certo: antes de os nomes chegarem do servidor, o rosto diz "do Lívia".
+  await expect(page.getByRole("button", { name: "Ver a ficha da Lívia" })).toBeVisible({ timeout: 45_000 });
   await openSheet(page, "do Tiago");
   await page.evaluate(() => {
     const dialog = document.querySelector<HTMLDialogElement>("dialog.ficha-dialog");

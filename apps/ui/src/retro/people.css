@@ -203,28 +203,8 @@
   margin-left: auto;
 }
 
-/* Até a parte 5 pôr quem entrou no "Mais", o celular mostra só o ícone. */
 @media (max-width: 759px) {
-  .who-toggle {
-    padding: 0 6px;
-  }
-
-  .who-login,
-  .who-arrow {
-    display: none;
-  }
-
-  .retro-top:has(.retro-who:not([hidden])) .retro-name {
-    font-size: 16px;
-  }
-
   .farewell-buttons .retro-button {
     min-height: 44px;
-  }
-}
-
-@media (max-width: 400px) {
-  .retro-top:has(.retro-who:not([hidden])) .retro-name {
-    display: none;
   }
 }

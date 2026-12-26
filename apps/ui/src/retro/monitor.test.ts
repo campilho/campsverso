@@ -44,6 +44,16 @@ describe("a escala da sala no monitor maior", () => {
     expect(narrow.right).toBeCloseTo(472, 5);
   });
 
+  // No iPad em pé, a sala fica em 1x, e mostra o que a largura da janela deixa.
+  it.each([
+    [768, 1024, 708],
+    [820, 1180, 760],
+    [1100, 800, 1024],
+  ])("em %i x %i, a sala em 1x com %i px à vista", (width, height, view) => {
+    expect(roomLayout(width, height, 1024)).toMatchObject({ scale: 1, view, monitor: width - 16 });
+    expect(roomLayout(width, height).view).toBe(640); // a sala de 20 colunas cabe inteira
+  });
+
   // A sala do FOS 9000 tem 32 colunas (ADR-0107): o zoom fica o mesmo, e a tela mostra as que cabem.
   it.each([
     [1288, 720, 20],

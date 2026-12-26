@@ -51,7 +51,6 @@ body.retro #app {
 /* O bisel dos painéis: borda dura e o brilho e a sombra por dentro (§5). */
 .retro-bevel,
 .retro-monitor,
-.retro-bar,
 body.retro aside.office,
 body.retro aside.operator,
 .retro-window {
@@ -259,35 +258,6 @@ body.retro .retro-screen canvas {
   image-rendering: pixelated;
 }
 
-.retro-monitor-foot {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  height: 46px;
-  font-size: 12px;
-}
-
-.retro-brand {
-  font-family: var(--pixel);
-  font-size: 14px;
-  letter-spacing: 3px;
-  color: var(--begeEsc);
-}
-
-.retro-slots {
-  display: flex;
-  gap: 3px;
-}
-
-.retro-slots i {
-  display: block;
-  width: 3px;
-  height: 14px;
-  background: var(--begeSomb);
-  border-radius: 1px;
-}
-
 .retro-foot-clock {
   margin-left: auto;
   display: flex;
@@ -326,13 +296,6 @@ body.retro .retro-screen canvas {
   margin-left: auto;
 }
 
-.retro-onair,
-.retro-live {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
 body.retro .dot {
   display: inline-block;
   width: 8px;
@@ -348,30 +311,6 @@ body.retro .dot.off {
 }
 
 /* ------------------------------------------------------------------ a barra de baixo */
-
-.retro-bar {
-  flex: 1 1 auto;
-  min-height: 132px;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  overflow: hidden;
-}
-
-.retro-bar > * {
-  padding: 12px 16px;
-  min-width: 0;
-}
-
-.retro-bar > * + * {
-  border-left: 2px solid var(--begeSomb);
-}
-
-.retro-clock {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-}
 
 /* O relógio de 7 segmentos (briefing-tela-2.md, §1): a folha de 14 células de 12 x 20, na escala
    `--seg` (2 na barra, 1 na faixa do celular), num visor escuro sem brilho em volta. */
@@ -423,66 +362,6 @@ body.retro .dot.off {
   }
 }
 
-.retro-day {
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.retro-clock .retro-7seg {
-  margin: 2px 2px 6px;
-}
-
-.retro-live {
-  font-size: 12px;
-}
-
-.retro-pace {
-  color: #8a5a10;
-  font-weight: 700;
-  margin-left: 4px;
-}
-
-.retro-people {
-  list-style: none;
-  margin: 0;
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(2, auto);
-  grid-auto-columns: minmax(176px, max-content);
-  gap: 8px;
-  align-content: center;
-  overflow-x: auto;
-  scroll-behavior: smooth;
-  mask-image: linear-gradient(to right, #000 88%, transparent);
-}
-
-.retro-chip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 10px 5px 5px;
-  border: 2px solid var(--begeSomb);
-  border-radius: 6px;
-  background: var(--cremeCl);
-}
-
-/* O dev com uma sessão na oficina: o chip abre a tela dele (ADR-0089). */
-.retro-chip.has-screen {
-  cursor: pointer;
-  box-shadow: inset 0 0 0 1px var(--telaTexto);
-}
-
-.retro-chip.has-screen:hover,
-.retro-chip.has-screen:focus-visible {
-  border-color: var(--verdeEsc);
-  outline: none;
-}
-
-.retro-chip.away {
-  border-style: dashed;
-  background: transparent;
-}
-
 .retro-face {
   width: 40px;
   height: 40px;
@@ -528,33 +407,6 @@ button.retro-face:focus-visible {
   display: none;
 }
 
-.retro-face.robot {
-  background: var(--bege);
-}
-
-.retro-robot {
-  display: block;
-  width: 32px;
-  height: 32px;
-  margin: 2px;
-  background-repeat: no-repeat;
-  background-position: 0 0;
-  image-rendering: pixelated;
-}
-
-.retro-chip-text {
-  min-width: 0;
-}
-
-.retro-chip-name {
-  font-size: 13px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-}
-
 .retro-tag {
   font-size: 10px;
   font-weight: 700;
@@ -571,15 +423,6 @@ button.retro-face:focus-visible {
 
 .retro-tag.you {
   background: var(--amarelo);
-}
-
-.retro-chip-line {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  color: var(--grafite);
-  white-space: nowrap;
 }
 
 .retro-ic {
@@ -622,28 +465,6 @@ button.retro-face:focus-visible {
 
 .retro-menu .retro-ic.x2.empty::before {
   margin: 12px;
-}
-
-.retro-commands {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 8px;
-  min-width: 190px;
-}
-
-/* Com o convocar ou o dispensar, os três botões cabem na altura da barra. */
-.retro-commands:has(> :nth-child(3)) {
-  gap: 5px;
-  padding-block: 6px;
-}
-
-.retro-commands:has(> :nth-child(3)) .retro-take {
-  height: 40px;
-}
-
-.retro-commands:has(> :nth-child(3)) .retro-small {
-  height: 28px;
 }
 
 .retro-take,
@@ -2165,12 +1986,6 @@ body.retro aside.office h2 {
   image-rendering: pixelated;
 }
 
-@media (max-width: 759px) {
-  .retro-top-project {
-    display: none;
-  }
-}
-
 /* ------------------------------------------------------------------ os comandos (o "?") */
 
 /* A janela "Comandos" (briefing-tela-4.md, §3), sobre a tela escurecida, em duas colunas. */
@@ -3026,10 +2841,6 @@ body.retro .retro-board-write .retro-write:disabled .retro-pin {
   transition: flex-basis 0.35s ease;
 }
 
-.retro-talk.big {
-  flex-basis: 520px;
-}
-
 .retro-talk-head {
   display: flex;
   align-items: center;
@@ -3071,10 +2882,6 @@ body.retro .retro-board-write .retro-write:disabled .retro-pin {
   white-space: nowrap;
   font-size: 13px;
   color: var(--grafite);
-}
-
-.retro-talk-toggle {
-  flex: none;
 }
 
 /* A base 0: com pouco lugar, as falas encolhem primeiro (até os 64 px de baixo) e a fila das mãos
@@ -3230,16 +3037,6 @@ body.retro .retro-board-write .retro-write:disabled .retro-pin {
 
 .retro-talk-raised + .retro-talk-log {
   min-height: 64px;
-}
-
-/* Com uma mão aberta e a conversa grande, o cartão ocupa o lugar das falas (o ensaio do M39): dividindo
-   a altura com elas, ele ficava cortado. O "Diminuir" mostra as falas de novo. */
-.retro-talk.big .retro-talk-raised:has(.retro-raised-card[data-hand]) {
-  flex: 1 1 auto;
-}
-
-.retro-talk.big .retro-talk-raised:has(.retro-raised-card[data-hand]) + .retro-talk-log {
-  display: none;
 }
 
 .retro-raised {
@@ -4472,7 +4269,6 @@ textarea.retro-missing {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .retro-people,
   .retro-talk-log {
     scroll-behavior: auto;
   }
@@ -4492,18 +4288,7 @@ textarea.retro-missing {
   }
 }
 
-/* ================================================================== tablet e celular (§4) */
-
-/* As peças do celular ficam escondidas no computador e no tablet. */
-.retro-strip,
-.retro-phone-tabs,
-.retro-actionbar,
-.retro-camera,
-.retro-follow-tag,
-.retro-minimap-slot,
-.retro-people-panel {
-  display: none;
-}
+/* ================================================================== os três arranjos (a tela 6, §1) */
 
 /* Uma sala maior que a tela (ADR-0107): os botões da câmera, e o dedo que anda por ela. */
 body.retro .phaser.rola canvas {
@@ -4511,46 +4296,57 @@ body.retro .phaser.rola canvas {
   touch-action: none;
 }
 
-@media (min-width: 760px) {
-  body.sala-rola .retro-camera {
-    display: flex;
-    padding: 2px;
-    gap: 2px;
-    border: 2px solid var(--contorno);
-    border-radius: 7px;
-    background: var(--bege);
-  }
-
-  body.sala-rola .retro-camera button {
-    min-height: 26px;
-    padding: 0 10px;
-    border: 0;
-    border-radius: 5px;
-    background: transparent;
-    color: var(--escuro);
-    font: 600 12px var(--texto);
-  }
-
-  body.sala-rola .retro-camera button[aria-pressed="true"] {
-    background: var(--escuro);
-    color: var(--cremeCl);
-  }
-
-  body.sala-rola .retro-screen .retro-camera {
-    position: absolute;
-    right: 8px;
-    bottom: 8px;
-    z-index: 7;
-  }
+.retro-camera {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 7;
+  display: none;
+  padding: 2px;
+  gap: 2px;
+  border: 2px solid var(--contorno);
+  border-radius: 7px;
+  background: var(--bege);
 }
 
-/* ------------------------------------------------------------------ o iPad em pé: 760 a 1179 */
+body.sala-rola .retro-camera {
+  display: flex;
+}
 
-/* ------------------------------------------------------------------ o monitor maior (ADR-0092) */
+.retro-camera button {
+  min-height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--escuro);
+  font: 600 12px var(--texto);
+}
 
-/* A barra das pessoas, na largura da janela, está em counter.css. */
+.retro-camera button[aria-pressed="true"] {
+  background: var(--escuro);
+  color: var(--cremeCl);
+}
 
-@media (min-width: 1180px) {
+/* O relógio do sandbox, no iPad em pé: no outro canto da sala. */
+.retro-screen > .retro-foot-clock {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 7;
+}
+
+/* O que só o celular tem (phone.css o mostra). */
+.retro-minimap-slot,
+.retro-top-hour {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ o computador e o iPad */
+
+/* A barra das pessoas está em counter.css; o painel da conversa, em talk.css; o quadro, em board.css. */
+
+@media (min-width: 760px) {
   body.retro #app {
     grid-template-rows: 44px minmax(0, 1fr) 86px;
     gap: 8px;
@@ -4593,11 +4389,6 @@ body.retro .phaser.rola canvas {
     height: 100% !important;
   }
 
-  .retro-monitor-foot,
-  .retro-bar {
-    display: none;
-  }
-
   /* A coluna da direita fica com o resto da largura. */
   .retro-rightwrap {
     flex: 1 1 0;
@@ -4608,444 +4399,90 @@ body.retro .phaser.rola canvas {
   }
 }
 
-@media (max-width: 1179px) {
+/* O iPad em pé: a sala na largura da janela, o quadro embaixo dela, com 360 px ou mais, e a barra presa
+   no pé. Numa janela mais baixa que isso, a página rola. */
+@media (min-width: 760px) and (max-width: 1179px) {
   body.retro #app {
+    grid-template-rows: 44px minmax(0, 1fr) 190px;
     height: auto;
     min-height: 100vh;
-    grid-template-rows: 52px auto;
+    min-height: 100dvh;
   }
 
   .retro-main {
     flex-direction: column;
   }
 
-  .retro-left {
-    flex: none;
-  }
-
-  /* O monitor na largura toda, com as caixas de som de grade dos dois lados. */
   .retro-monitor {
-    position: relative;
     width: 100%;
   }
 
-  .retro-monitor::before,
-  .retro-monitor::after {
-    content: "";
-    position: absolute;
-    top: 150px;
-    width: 46px;
-    height: 220px;
-    border-radius: 4px;
-    background: repeating-linear-gradient(to bottom, var(--begeSomb) 0 6px, transparent 6px 14px);
-  }
-
-  .retro-monitor::before {
-    left: calc((100% - 640px) / 4 - 23px);
-  }
-
-  .retro-monitor::after {
-    right: calc((100% - 640px) / 4 - 23px);
-  }
-
-  .retro-bar {
-    flex: none;
-  }
-
-  /* O quadro e a conversa lado a lado, até o fim. */
   .retro-rightwrap {
-    flex: none;
-    min-height: 560px;
+    flex: 1 0 360px;
+  }
+
+  /* A gaveta do operador precisa de mais altura que o quadro. */
+  .retro-rightwrap:has(> .retro-drawer:not([hidden])) {
+    flex-basis: 560px;
   }
 
   .retro-right {
-    flex-direction: row;
-    overflow: visible;
-  }
-
-  .retro-right > .retro-board,
-  .retro-right > .retro-talk {
     flex: 1 1 0;
-    min-width: 0;
-    min-height: 560px;
-  }
-}
-
-/* ------------------------------------------------------------------ o celular: abaixo de 760 */
-
-@media (max-width: 759px) {
-  body.retro #app {
-    grid-template-rows: 48px auto;
-    gap: 10px;
-    padding: 0 8px calc(64px + env(safe-area-inset-bottom));
-  }
-
-  .retro-top {
-    gap: 8px;
-    height: 48px;
-    margin: 0 -8px; /* a barra vai de ponta a ponta, sem passar da tela */
-    padding: 0 10px;
-  }
-
-  .retro-icon-button {
-    width: 32px;
-    height: 32px;
-  }
-
-  .retro-name {
-    font-size: 17px;
-  }
-
-  .retro-views button {
-    padding: 5px 10px;
-    font-size: 13px;
-  }
-
-  .retro-monitor {
-    height: auto;
-    padding: 10px 10px 0;
-  }
-
-  .retro-monitor::before,
-  .retro-monitor::after {
-    display: none;
-  }
-
-  /* O monitor recortado: a câmera segue o gerente em 1x, num recorte de 5:4. */
-  .retro-screen {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 5 / 4;
-  }
-
-  body.retro .retro-screen canvas {
-    width: auto !important;
-    height: auto !important;
-  }
-
-  .retro-follow-tag {
-    position: absolute;
-    top: 8px;
-    left: 8px;
-    z-index: 7;
-    padding: 3px 8px;
-    border: 2px solid var(--contorno);
-    border-radius: 6px;
-    background: var(--cremeCl);
-    color: var(--escuro);
-    font: 600 12px var(--texto);
-  }
-
-  .retro-screen:not(.seguindo) .retro-follow-tag {
-    display: none;
-  }
-
-  .retro-follow-tag,
-  .retro-minimap-slot {
-    display: block;
-    pointer-events: none;
-  }
-
-  .retro-minimap-slot {
-    position: absolute;
-    right: 8px;
-    bottom: 8px;
-    z-index: 7;
-    line-height: 0;
-  }
-
-  .retro-minimap {
-    border: 2px solid var(--contorno);
-    border-radius: 4px;
-    image-rendering: pixelated;
-  }
-
-  .retro-monitor-foot {
-    height: auto;
-    min-height: 40px;
-    padding-block: 6px;
-    gap: 8px;
-  }
-
-  /* O nome em cima e o número embaixo: na tela do celular, as quatro abas lado a lado não têm
-     largura para os dois numa linha, e o nome saía cortado ("A fa…"; os achados do toque, o M33). */
-  .retro-tab {
-    flex-direction: column;
-    justify-content: center;
-    gap: 2px;
-    height: auto;
-    min-height: 44px;
-    padding: 3px 2px;
-    font-size: 12px;
-  }
-
-  .retro-tab-count {
-    min-width: 18px;
-    height: 16px;
-    padding: 0 4px;
-    font-size: 11px;
-    line-height: 16px;
-  }
-
-  .retro-slots,
-  .retro-foot-clock,
-  .retro-help,
-  .retro-onair {
-    display: none;
-  }
-
-  .retro-camera {
-    display: flex;
-    margin-left: auto;
-    padding: 2px;
-    gap: 2px;
-    border: 2px solid var(--contorno);
-    border-radius: 7px;
-    background: var(--bege);
-  }
-
-  .retro-camera button {
-    min-height: 26px;
-    padding: 0 10px;
-    border: 0;
-    border-radius: 5px;
-    background: transparent;
-    color: var(--escuro);
-    font: 600 12px var(--texto);
-  }
-
-  .retro-camera button[aria-pressed="true"] {
-    background: var(--escuro);
-    color: var(--cremeCl);
-  }
-
-  .retro-bar {
-    display: none;
-  }
-
-  /* A faixa com a hora, o dia e "ao vivo". */
-  .retro-strip {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 12px;
-    border: 3px solid var(--contorno);
-    border-radius: 10px;
-    background: var(--creme);
-    box-shadow: inset 2px 2px 0 var(--cremeCl), inset -3px -3px 0 var(--begeSomb);
-  }
-
-  .retro-strip .retro-7seg {
-    align-self: center;
-    margin: 2px;
-  }
-
-  .retro-strip-day {
-    font-size: 13px;
-  }
-
-  .retro-strip-live {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    margin-left: auto;
-    font-size: 13px;
-    color: var(--verdeEsc);
-  }
-
-  /* As abas: Quadro, Conversa, Pessoas. */
-  .retro-phone-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 4px;
-    padding: 4px;
-    border: 3px solid var(--contorno);
-    border-radius: 10px;
-    background: var(--bege);
-  }
-
-  .retro-phone-tab {
-    min-height: 40px;
-    border: 0;
-    border-radius: 7px;
-    background: transparent;
-    color: var(--escuro);
-    font: 600 14px var(--texto);
-    cursor: pointer;
-  }
-
-  .retro-phone-tab[aria-selected="true"] {
-    background: var(--escuro);
-    color: var(--cremeCl);
-  }
-
-  .retro-rightwrap {
-    min-height: 0;
-  }
-
-  .retro-right {
-    flex-direction: column;
-  }
-
-  .retro-right > .retro-board,
-  .retro-right > .retro-talk {
-    flex: none;
-    height: 62vh;
-    min-height: 380px;
-  }
-
-  .retro-right[data-tab="quadro"] > :not([data-panel="quadro"]),
-  .retro-right[data-tab="conversa"] > :not([data-panel="conversa"]),
-  .retro-right[data-tab="pessoas"] > :not([data-panel="pessoas"]) {
-    display: none;
-  }
-
-  .retro-people-panel {
-    display: block;
-    padding: 10px;
-    border: 3px solid var(--contorno);
-    border-radius: 14px;
-    background: var(--creme);
-  }
-
-  .retro-people-panel .retro-people {
-    margin: 0;
-    padding: 0;
-    grid-template-rows: none;
-    grid-auto-flow: row;
-    grid-template-columns: 1fr;
-    gap: 8px;
     overflow: visible;
-    mask-image: none;
   }
 
-  /* A barra de ação, presa embaixo. */
-  .retro-actionbar {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 20;
-    display: block;
-    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
-    background: var(--pagina);
-  }
-
-  .retro-actionbar .retro-commands {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    gap: 6px;
-    min-width: 0;
-    padding: 0;
-  }
-
-  /* Com o convocar, os três não cabem lado a lado: o assumir ou soltar fica numa linha só dele. */
-  .retro-actionbar .retro-commands:has(> :nth-child(3)) {
-    grid-auto-flow: row;
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .retro-actionbar .retro-commands:has(> :nth-child(3)) .retro-take {
-    grid-column: 1 / -1;
-  }
-
-  body.retro:has(.retro-actionbar .retro-commands > :nth-child(3)) #app {
-    padding-bottom: calc(118px + env(safe-area-inset-bottom));
-  }
-
-  .retro-actionbar .retro-commands .retro-take,
-  .retro-actionbar .retro-commands .retro-small {
-    height: 48px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .retro-actionbar .retro-take {
-    font-size: 15px;
-  }
-
-  .retro-actionbar .retro-small:disabled {
+  .retro-top-project .money {
     display: none;
-  }
-
-  /* Os modais e a gaveta usam a largura toda, menos 8 px de cada lado. */
-  .retro-clipboard-dialog,
-  .retro-dialog {
-    max-width: 100vw; /* a folga de 8 px é o padding: com menos, a janela rola de lado */
-    padding: 28px 8px 8px;
-  }
-
-  .retro-clipboard,
-  .retro-window {
-    width: calc(100vw - 16px);
-    max-width: none;
-  }
-
-  /* A prancheta inteira na tela do celular (os achados do toque, o M33): a folha deixa lugar
-     para a barra, o aviso numa linha só dele, em cima, e os botões lado a lado embaixo; e, se a
-     barra crescer (a ficha aberta tem mais botões), a janela rola, e nenhum botão fica fora. */
-  .retro-clipboard-dialog {
-    box-sizing: border-box;
-    max-height: 100dvh;
-    overflow-y: auto;
-  }
-
-  .retro-paper {
-    max-height: calc(100dvh - 224px);
-  }
-
-  .retro-clip-bar {
-    flex-wrap: wrap;
-    row-gap: 6px;
-    margin-top: 12px;
-  }
-
-  .retro-clip-bar .retro-clip-spacer {
-    display: none;
-  }
-
-  .retro-clip-bar .retro-clip-missing,
-  .retro-clip-bar .retro-clip-note {
-    flex: 1 0 100%;
-    order: -1;
-    text-align: right;
-  }
-
-  .retro-clip-bar .retro-put {
-    margin-left: auto;
-  }
-
-  .retro-drawer {
-    position: fixed;
-    inset: 8px;
-    z-index: 30;
-  }
-
-  .retro-toasts {
-    top: 56px;
-    right: 8px;
-    width: calc(100vw - 16px);
-  }
-
-  .retro-about {
-    flex-direction: column;
-    align-items: center;
   }
 }
 
-/* O toque: todo alvo com 44 px de altura, no mínimo. */
+/* O toque: todo alvo com 44 px de altura, no mínimo; e 16 px de letra nos campos, para o iPhone não
+   ampliar a página. */
 @media (pointer: coarse) {
   .retro-small,
   .retro-button,
+  .retro-take,
   .retro-tab,
-  .retro-views button,
+  .mural-side,
   .retro-camera button,
-  .retro-phone-tab,
-  .retro-talk-field,
+  .retro-foot-clock button,
+  .retro-raised-head,
+  .retro-raised-field,
   .retro-toast-close {
     min-height: 44px;
+  }
+
+  .retro-foot-clock button {
+    min-width: 44px;
+  }
+
+  .retro-top .retro-foot-clock button {
+    min-height: 32px;
+  }
+
+  /* Os que não cabem maiores: o toque pega em volta deles. */
+  .retro-top button {
+    position: relative;
+  }
+
+  .retro-top button::after,
+  .retro-close::after,
+  .card-summon::after {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
+  }
+
+  .retro-close::after {
+    inset: -12px -10px;
+  }
+
+  .card-summon::after {
+    inset: -16px -8px -10px;
+  }
+
+  body.retro :is(input, textarea, select) {
+    font-size: 16px;
   }
 }
 
@@ -5069,35 +4506,6 @@ body.retro .phaser.rola canvas {
 body.retro .world canvas.over-screen,
 body.retro .over-screen canvas {
   cursor: pointer;
-}
-
-/* O monitorzinho do chip do dev, 30 x 26, escuro com a borda verde. */
-.retro-chip-screen {
-  flex: none;
-  width: 30px;
-  height: 26px;
-  margin-left: 4px;
-  padding: 0;
-  border: 2px solid var(--contorno);
-  border-radius: 4px;
-  background: var(--creme);
-  cursor: pointer;
-}
-
-.retro-chip-screen i {
-  display: block;
-  width: 20px;
-  height: 14px;
-  margin: 0 auto;
-  border: 2px solid var(--telaTexto);
-  border-radius: 2px;
-  background: #050a06;
-  box-shadow: inset 0 -3px 0 rgb(63 209 122 / 25%);
-}
-
-.retro-chip-screen:hover i,
-.retro-chip-screen:focus-visible i {
-  border-color: #a8f5c4;
 }
 
 /* O próprio computador do dev (briefing-tela-3.md): um terminal antigo de fósforo verde num gabinete

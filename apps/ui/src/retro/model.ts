@@ -49,24 +49,13 @@ export function versionLine(build: { readonly commit: string } | undefined, bann
 export interface ClockView {
   readonly hour: string;
   readonly day: string;
-  readonly date: string;
-  readonly period: string;
-  readonly pace: string | undefined;
 }
 
 const PHASES: Readonly<Record<string, string>> = { manha: "manhã", tarde: "tarde", noite: "noite", almoco: "almoço" };
 
 export function clockView(state: ObserverState, shown: string, tick: number = state.tick): ClockView {
   const period = PHASES[state.phase] ?? state.phase;
-  const date = dayText(state, tick);
-  const scale = state.clock.scale;
-  return {
-    hour: shown.slice(0, 5),
-    day: `${date} · ${period}`,
-    date,
-    period,
-    pace: scale === undefined || scale === 1 ? undefined : `${String(scale)}×`,
-  };
+  return { hour: shown.slice(0, 5), day: `${dayText(state, tick)} · ${period}` };
 }
 
 /** Um chip da barra de baixo: um avatar do elenco ou um robô da bancada. */

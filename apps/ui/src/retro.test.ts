@@ -37,6 +37,7 @@ import {
   pinOf,
   remainingOf,
   stateLabel,
+  stripSummary,
   stripsOf,
   whoLine,
   writtenOf,
@@ -80,9 +81,9 @@ describe("a luz da barra de cima", () => {
 
 describe("o relógio da barra de baixo", () => {
   it("diz a hora, a data com a fase e o ritmo só quando não é 1×", () => {
-    expect(clockView(state(), "09:00:12")).toEqual({ hour: "09:00", day: "16/11 · manhã", date: "16/11", period: "manhã", pace: undefined });
+    expect(clockView(state(), "09:00:12")).toEqual({ hour: "09:00", day: "16/11 · manhã" });
     const fast = state({ day: 3, phase: "tarde", clock: { mode: "continuous", scale: 72, paused: false } });
-    expect(clockView(fast, "15:30:00")).toEqual({ hour: "15:30", day: "16/11 · tarde", date: "16/11", period: "tarde", pace: "72×" });
+    expect(clockView(fast, "15:30:00")).toEqual({ hour: "15:30", day: "16/11 · tarde" });
   });
 });
 
@@ -273,6 +274,12 @@ describe("o quadro de cortiça (§3.4)", () => {
     expect(parkedLine({ why: "estacionar", reason: "Depende de rede." })).toBe("Travado: o dev estacionou. Depende de rede.");
     expect(parkedLine({ why: "pausa", reason: "O gerente pausou o pedido." })).toBe("Travado: o gerente pausou.");
     expect(parkedLine({ why: "novo", reason: "" })).toBe("Travado: novo.");
+  });
+
+  it("no celular, o cabeçalho conta cada ripa", () => {
+    expect(stripSummary(stripsOf([]))).toBe("0 fazendo · 0 entregues · 0 a fazer · 0 aceitos");
+    const some = [ticket(1, "aceito"), ticket(2, "aceito"), ticket(3, "fazendo"), ticket(4, "travado"), ticket(5, "entregue")];
+    expect(stripSummary(stripsOf(some))).toBe("2 fazendo · 1 entregue · 0 a fazer · 2 aceitos");
   });
 
   it("diz no cabeçalho quantos pedidos há, sem os arquivados", () => {

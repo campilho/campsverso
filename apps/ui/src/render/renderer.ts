@@ -31,6 +31,8 @@ export interface WorldRenderer {
   /** A pessoa assumiu quem a câmera segue: ela o acompanha. Sem isso, fica onde a pessoa a deixou,
    * até o botão de seguir (ADR-0107). */
   track?(on: boolean): void;
+  /** Quanto a câmera que segue sobe, em pixels da sala: o seguido desce, e sobra lugar em cima dele. */
+  setLift?(pixels: number): void;
   /** O que a câmera faz agora: a sala inteira, seguindo, ou parada onde a pessoa a deixou. */
   cameraMode?(): CameraMode;
   /** A sala é maior que a tela: a câmera rola, e os botões dela servem. */

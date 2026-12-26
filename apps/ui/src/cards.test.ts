@@ -3,7 +3,7 @@ import type { ObserverState } from "@campsverso/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { setLocale } from "./locale.ts";
-import { agoText, devCards, guardCard, managerCard, workshopCard, type DevCard } from "./retro/cards.ts";
+import { agoText, devCards, faceLine, guardCard, managerCard, taskOf, workshopCard, type DevCard } from "./retro/cards.ts";
 
 const HOUR = 1800; // ticks de 2 segundos
 
@@ -56,6 +56,7 @@ beforeAll(() => {
         assignee: { tiago: "Tiago", rafael: "Rafael", livia: "Lívia" },
         hands: { claude_code: "Claude Code" },
         models: { "claude-opus-5-6": "Opus 5.6" },
+        short: { coffee: "no café" },
       },
       articles: { livia: "a" },
     },
@@ -126,6 +127,18 @@ describe("o cartão do dev", () => {
       summon: "dismiss",
       label: "Ver a tela do Tiago: programando, Claude Code, Opus 5.6, fica até 11:00",
     });
+  });
+
+  it("no rosto do celular, a linha é curta; na folha, o pedido com o título", () => {
+    const ticket = { kind: "ticket", display_name: "A rota", attributes: { numero: 8, titulo: "A rota do diário", estado: "fazendo", dono: "tiago" } };
+    const at = (action: string): ObserverState => state({ entities: entities({ tiago: dev("Tiago"), "pedido-008": ticket }), actions: actions({ tiago: { action } }) });
+    const card = cardOf(at("work"), "tiago");
+    expect(faceLine({ ...card, mood: "programando", line: "programando" })).toBe("programando");
+    expect(faceLine({ ...card, mood: "mao", line: "espera você", notes: ["pedido 8", "há 6 min"] })).toBe("há 6 min");
+    expect(faceLine({ ...card, mood: "ocupado", icon: "coffee", line: "fazendo café na copa" })).toBe("no café"); // a lista curta do locale
+    expect(faceLine({ ...card, mood: "ocupado", icon: "study", line: "estudando a documentação" })).toBe("estudando");
+    expect(taskOf(at("work"), "tiago")).toBe("#8 A rota do diário");
+    expect(taskOf(at("work"), "livia")).toBeUndefined();
   });
 
   it("o tempo: agora, em minutos e em horas", () => {

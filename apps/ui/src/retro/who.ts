@@ -1,6 +1,7 @@
 /** Quem entrou, e o "Sair" (docs/design/briefing-tela-6.md, §6): o botão no fim da barra de cima, com
  * o ícone do papel e o login, e a janelinha que ele abre. Só aparece quando o gateway pede o login:
- * sem ele, quem está na tela é o proprietário local, e não há sessão para encerrar. */
+ * sem ele, quem está na tela é o proprietário local, e não há sessão para encerrar. No celular, a mesma cabeça
+ * fica no "Mais" (`phone.ts`). */
 import { el } from "../dom.ts";
 import { plainButton } from "./bits.ts";
 import { roleIcon, type Role } from "./pixels.ts";
@@ -46,6 +47,11 @@ export function whoView(input: WhoInput): WhoView {
     exit: input.leaving ? "Soltando o gerente…" : input.mine ? "Soltar e sair" : "Sair",
     enabled: !input.leaving,
   };
+}
+
+/** "Entrou como camps, proprietário", com o ícone do papel. */
+export function whoHead(view: WhoView): HTMLElement {
+  return el("div", { className: "who-head" }, roleIcon(view.role), el("p", {}, "Entrou como", el("br"), el("b", {}, view.login), " ", el("span", { className: "who-role" }, view.roleName)));
 }
 
 export class WhoMenu {
@@ -108,7 +114,7 @@ export class WhoMenu {
     this.toggle.setAttribute("aria-label", `Entrou como ${view.login}, ${view.roleName}`);
     const exit = plainButton(view.exit, "who-exit", () => { this.exit(); }, view.enabled);
     this.panel.replaceChildren(
-      el("div", { className: "who-head" }, roleIcon(view.role), el("p", {}, "Entrou como", el("br"), el("b", {}, view.login), " ", el("span", { className: "who-role" }, view.roleName))),
+      whoHead(view),
       el("p", { className: "who-may" }, view.may),
       exit,
     );

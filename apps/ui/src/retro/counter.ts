@@ -1,4 +1,4 @@
-/** A barra do escritório no monitor maior, "o balcão" (docs/design/briefing-tela-6.md, §2): a hora,
+/** A barra do escritório no computador e no iPad, "o balcão" (docs/design/briefing-tela-6.md, §2): a hora,
  * os devs, o gerente, o vigia, a oficina, o FOS 9000 e o "?", numa faixa na largura da janela. Ela
  * só desenha os cartões de `cards.ts`, e cada botão chama uma ação da moldura.
  *
@@ -39,7 +39,7 @@ export interface CounterInput {
 }
 
 /** O ícone da mão na folha dos ícones. */
-const HAND = "mao";
+export const HAND = "mao";
 /** O busto de 40 px da folha, em 3x: o CSS o mostra com 60, 44 ou 70 px sem borrar. */
 const FACE_PX = 120;
 /** A letra da tecla no canto do botão; quem a lê em voz alta já tem a janela dos comandos. */
@@ -50,7 +50,7 @@ function keyTip(key: string): HTMLElement {
 }
 
 /** O quadrado da conversa: três lugares fixos, a mão, a fala e o recado, cada um com o seu número. */
-class TalkSquare {
+export class TalkSquare {
   readonly element: HTMLButtonElement;
   private readonly hand = el("span", { className: "square-hand" });
   private readonly numbers = { hands: el("b", {}), speeches: el("b", {}), notes: el("b", {}) };
@@ -98,24 +98,38 @@ class TalkSquare {
   }
 }
 
-function setText(node: HTMLElement, text: string): void {
+export function setText(node: HTMLElement, text: string): void {
   if (node.textContent !== text) {
     node.textContent = text;
   }
 }
 
-function setLabel(node: HTMLElement, label: string): void {
+export function setLabel(node: HTMLElement, label: string): void {
   if (node.getAttribute("aria-label") !== label) {
     node.setAttribute("aria-label", label);
     node.title = label;
   }
 }
 
-function plain(className: string, onClick: () => void): HTMLButtonElement {
+export function plain(className: string, onClick: () => void): HTMLButtonElement {
   const node = el("button", { className });
   node.type = "button";
   node.addEventListener("click", onClick);
   return node;
+}
+
+/** O robô na folha da sala: um sem desenho próprio usa a de outro (a variante do manifesto). */
+export function robotFace(art: ArtManifest | undefined, id: string): HTMLElement {
+  const box = el("span", { className: "robot-face" });
+  const look = art?.kinds?.robot?.variants?.find((v) => v.when.nome === id.replace(/^robo-/, ""))?.look.sheet;
+  const sheets = art?.sheets;
+  const sheet = sheets?.[look ?? id.replace(/-/g, "_")] ?? sheets?.[art?.kinds?.robot?.sheet ?? ""];
+  if (sheet !== undefined) {
+    const image = el("i", {});
+    image.style.backgroundImage = `url(${sheet.image})`;
+    box.append(image);
+  }
+  return box;
 }
 
 /** O rosto que abre a ficha. */
@@ -426,9 +440,9 @@ export class Counter {
       : card.named.map((robot) => this.robotRow(robot));
     // Com dois pelo nome, a fila não cabe: os outros ficam na lista.
     const queue = calm ? rest : card.named.length > 1 ? [] : card.others;
-    this.workshop.replaceChildren(...rows, el("span", { className: "workshop-queue" }, ...queue.map((robot) => this.robotFace(robot.id))));
+    this.workshop.replaceChildren(...rows, el("span", { className: "workshop-queue" }, ...queue.map((robot) => robotFace(this.art, robot.id))));
     this.workshopList.replaceChildren(
-      ...card.all.map((robot) => el("li", { className: robot.line }, this.robotFace(robot.id), el("b", {}, robot.name), el("span", {}, robot.line))),
+      ...card.all.map((robot) => el("li", { className: robot.line }, robotFace(this.art, robot.id), el("b", {}, robot.name), el("span", {}, robot.line))),
     );
   }
 
@@ -439,20 +453,6 @@ export class Counter {
 
   private robotRow(robot: RobotView): HTMLElement {
     const line = robot.line === "falhou" ? "✕ falhou" : robot.line;
-    return el("span", { className: `workshop-row ${robot.line}` }, this.robotFace(robot.id), el("span", {}, el("b", {}, robot.name), el("span", {}, line)));
-  }
-
-  private robotFace(id: string): HTMLElement {
-    const box = el("span", { className: "robot-face" });
-    // A folha do robô na sala: um robô sem desenho próprio usa a de outro (a variante do manifesto).
-    const look = this.art?.kinds?.robot?.variants?.find((v) => v.when.nome === id.replace(/^robo-/, ""))?.look.sheet;
-    const sheets = this.art?.sheets;
-    const sheet = sheets?.[look ?? id.replace(/-/g, "_")] ?? sheets?.[this.art?.kinds?.robot?.sheet ?? ""];
-    if (sheet !== undefined) {
-      const image = el("i", {});
-      image.style.backgroundImage = `url(${sheet.image})`;
-      box.append(image);
-    }
-    return box;
+    return el("span", { className: `workshop-row ${robot.line}` }, robotFace(this.art, robot.id), el("span", {}, el("b", {}, robot.name), el("span", {}, line)));
   }
 }

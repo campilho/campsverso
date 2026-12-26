@@ -1,9 +1,9 @@
 /** A conversa da tela retrô (docs/design/briefing-tela.md, §3.5): o cabeçalho com quem está na sala,
  * a fila das mãos, o registro das falas e dos fatos do quadro, e a linha de escrever.
  *
- * No monitor maior ela é um painel sobre o quadro, que o quadrado da barra abre e fecha
- * (docs/design/briefing-tela-6.md, §4); no iPad em pé e no celular, uma peça da coluna, com o
- * aumentar.
+ * Ela é um painel que o quadrado da barra abre e fecha (docs/design/briefing-tela-6.md, §4): sobre o
+ * quadro, no computador; sobre o quadro e parte da sala, no iPad em pé; e sobre tudo, menos a barra de
+ * cima, no celular.
  *
  * A fala vai como hoje, um `say` do gerente; a primeira menção de quem está na sala vira o `to`, e,
  * sem menção, quem decide para quem vai é a tela de sempre (o dev). O kernel decide se ela vale. */
@@ -41,7 +41,6 @@ export class RetroTalk {
   private readonly faces: FaceCache;
   private readonly stack = el("span", { className: "retro-talk-faces" });
   private readonly who = el("span", { className: "retro-talk-who" });
-  private readonly toggle = el("button", { className: "retro-button retro-talk-toggle" });
   private readonly closeButton = el("button", { className: "retro-button retro-talk-close" }, "Fechar");
   private readonly log = el("div", { className: "retro-talk-log" });
   private readonly composer: Composer;
@@ -50,12 +49,6 @@ export class RetroTalk {
   private readonly moreCount = el("span", {});
   /** A fila das mãos levantadas (o M29): a tela a põe aqui, entre o cabeçalho e as falas. */
   readonly handsSlot = el("div", { className: "retro-talk-raised" });
-  private panel = false;
-  private big = false;
-  /** A conversa aumentou sozinha, por uma mão aberta (o M29). */
-  private auto = false;
-  /** A pessoa a diminuiu com a fila aberta: ela não aumenta sozinha de novo até a fila esvaziar. */
-  private kept = false;
   private manager = false;
   /** A primeira fala nova quando o painel abriu: é onde a pessoa parou de ler. */
   private fresh: string | undefined;
@@ -75,12 +68,6 @@ export class RetroTalk {
     this.log.tabIndex = 0;
     this.sendButton.type = "button";
     this.sendButton.disabled = true;
-    this.toggle.type = "button";
-    this.toggle.addEventListener("click", () => {
-      this.auto = false; // a escolha agora é da pessoa
-      this.kept = this.big; // diminuiu com uma mão aberta: fica assim até a fila esvaziar
-      this.setBig(!this.big);
-    });
     this.closeButton.type = "button";
     this.closeButton.setAttribute("aria-label", "Fechar a conversa");
     const esc = el("kbd", { className: "retro-key" }, "Esc");
@@ -97,7 +84,7 @@ export class RetroTalk {
     this.element = el(
       "section",
       { className: "retro-talk" },
-      el("header", { className: "retro-talk-head" }, el("h2", {}, "Conversa"), this.stack, this.who, this.toggle, this.closeButton),
+      el("header", { className: "retro-talk-head" }, el("h2", {}, "Conversa"), this.stack, this.who, this.closeButton),
       this.handsSlot,
       this.log,
       el("div", { className: "retro-talk-write" }, this.composer.list, this.composer.at, this.composer.field, this.sendButton),
@@ -105,16 +92,7 @@ export class RetroTalk {
     );
     this.element.setAttribute("aria-label", "Conversa");
     this.element.tabIndex = -1; // o foco vem para cá quando o painel abre
-    this.setBig(false);
-  }
-
-  /** No monitor maior, o painel sobre o quadro; nos outros, a peça da coluna. */
-  setPanel(panel: boolean): void {
-    this.setBig(false);
-    this.auto = false;
-    this.panel = panel;
-    this.element.classList.toggle("panel", panel);
-    this.composer.field.rows = panel ? 2 : 1;
+    this.composer.field.rows = 2;
   }
 
   /** O painel abriu: as falas que chegaram desde a última vez ficam embaixo de "novas". */
@@ -129,7 +107,7 @@ export class RetroTalk {
       this.sendButton.disabled = !input.manager;
     }
     this.composer.update(input.manager, input.people);
-    this.element.classList.toggle("quiet", this.panel && input.quiet);
+    this.element.classList.toggle("quiet", input.quiet);
     this.moreCount.textContent = input.unread === 0 ? "" : `${String(input.unread)} nova${input.unread === 1 ? "" : "s"}`;
     const head = JSON.stringify([input.people, this.faces.version]);
     if (head !== this.shownHead) {
@@ -142,7 +120,7 @@ export class RetroTalk {
       const first = this.shownLog === "";
       this.shownLog = key;
       const atEnd = this.log.scrollHeight - this.log.scrollTop - this.log.clientHeight < 24;
-      const mark = this.panel && this.fresh !== undefined ? this.mark() : undefined;
+      const mark = this.fresh !== undefined ? this.mark() : undefined;
       const nodes = input.lines.flatMap((line) => (mark !== undefined && line.id === this.fresh ? [mark, this.line(line)] : [this.line(line)]));
       this.log.replaceChildren(...(nodes.length === 0 ? [el("p", { className: "retro-talk-empty" }, "Ninguém falou ainda.")] : nodes));
       // Fica no fim, a menos que a pessoa tenha subido para ler.
@@ -160,36 +138,6 @@ export class RetroTalk {
     } else {
       this.log.focus();
     }
-  }
-
-  /** Com a fila das mãos à vista (o M29), a conversa da coluna aumenta sozinha: o cartão da pergunta
-   * precisa de lugar, e a fila rola por dentro do painel. Quando a fila esvazia, ela volta ao tamanho
-   * de antes; se a pessoa mexeu no botão no meio, vale a escolha dela. */
-  fitRaised(open: boolean): void {
-    if (this.panel) {
-      return; // o painel já tem a altura do quadro
-    }
-    if (!open) {
-      this.kept = false;
-      if (this.auto) {
-        this.auto = false;
-        this.setBig(false);
-      }
-      return;
-    }
-    if (!this.big && !this.kept) {
-      this.auto = true;
-      this.setBig(true);
-    }
-  }
-
-  /** A conversa normal (300 px) ou aumentada (520 px). */
-  private setBig(big: boolean): void {
-    this.big = big;
-    this.element.classList.toggle("big", big);
-    this.toggle.textContent = big ? "⌄ Diminuir" : "⌃ Aumentar";
-    this.toggle.setAttribute("aria-label", big ? "Diminuir a conversa" : "Aumentar a conversa");
-    this.toggle.setAttribute("aria-pressed", big ? "true" : "false");
   }
 
   private mark(): HTMLElement {

@@ -31,6 +31,16 @@ export function boardSummary(all: readonly TicketView[]): string {
   return `${String(count)} ${count === 1 ? "pedido" : "pedidos"}`;
 }
 
+const COUNTED: readonly (readonly [string, string, string])[] = [["fazendo", "fazendo", "fazendo"], ["entregue", "entregue", "entregues"], ["a_fazer", "a fazer", "a fazer"], ["aceito", "aceito", "aceitos"]];
+
+/** O que o cabeçalho do celular conta: "4 fazendo · 1 entregue · 2 a fazer · 5 aceitos". */
+export function stripSummary(strips: readonly Strip[]): string {
+  return COUNTED.map(([id, one, many]) => {
+    const count = strips.find((strip) => strip.id === id)?.tickets.length ?? 0;
+    return `${String(count)} ${count === 1 ? one : many}`;
+  }).join(" · ");
+}
+
 /** Uma ripa do quadro (docs/design/briefing-tela-6.md, §3): o nome da coluna, quantos pedidos ela tem
  * e, à direita, o que falta dizer. */
 export interface Strip {

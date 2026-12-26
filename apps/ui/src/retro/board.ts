@@ -1,7 +1,8 @@
 /** O quadro dos pedidos da tela retrô (docs/design/briefing-tela-6.md, §3): a moldura de madeira, o
  * cabeçalho e, na mesma cortiça, as quatro ripas, na ordem "Fazendo", "Entregue", "A fazer" e
  * "Aceito". As fichas das três primeiras rolam com as ripas sempre à vista; o aceito fica no pé, numa
- * lista de linhas. Cada ficha é um botão que abre a ficha aberta, onde fica o resto, com o link do PR.
+ * lista de linhas. No iPad em pé, as ripas são quatro colunas, cada uma com a sua rolagem; no celular,
+ * quem rola é a página, e o aceito começa fechado. Cada ficha é um botão que abre a ficha aberta, onde fica o resto, com o link do PR.
  * A ficha fantasma é o pedido que o gerente está indo escrever, até o kernel o publicar.
  *
  * Com um projeto na tela (o M37, ADR-0108), o cabeçalho ganha a chave "Projeto / Pedidos soltos", e o
@@ -16,8 +17,9 @@ import type { FaceCache } from "./faces.ts";
 import { muralKey, peoplePanel, planPanel, type MuralActions, type MuralTab } from "./mural.ts";
 import { markIcon } from "./pixels.ts";
 import type { ProjectView } from "./project.ts";
+import type { Arrangement } from "./layout.ts";
 import { liveTasks } from "./tasks.ts";
-import { boardSummary, cardOf, nextTab, pinOf, stripsOf, type BoardCard, type Ghost, type Strip, type Stub } from "./tickets.ts";
+import { boardSummary, cardOf, nextTab, pinOf, stripsOf, stripSummary, type BoardCard, type Ghost, type Strip, type Stub } from "./tickets.ts";
 
 export interface BoardInput {
   readonly state: ObserverState;
@@ -40,6 +42,10 @@ const MURAL_TABS: readonly (readonly [MuralTab, string])[] = [["plano", "Plano"]
 export class RetroBoard {
   readonly element: HTMLElement;
   private readonly summary = el("span", { className: "retro-board-summary" });
+  private readonly head: HTMLElement;
+  private arrangement: Arrangement = "grande";
+  /** No celular, o aceito aberto pelo toque na ripa. */
+  private acceptedOpen = false;
   /** O "Escrever pedido" do monitor maior (briefing-tela-2.md, §6): a moldura o põe aqui. */
   readonly writeSlot = el("div", { className: "retro-board-write" });
   private readonly panel = el("div", { className: "retro-cork" });
@@ -77,10 +83,11 @@ export class RetroBoard {
     this.paper.tabIndex = 0;
     this.panel.id = "retro-board-panel";
     this.panel.append(this.queue, this.done);
+    this.head = el("header", { className: "retro-board-head" }, this.heading, this.keyBox, this.summary, this.writeSlot);
     this.element = el(
       "section",
       { className: "retro-board" },
-      el("header", { className: "retro-board-head" }, this.heading, this.keyBox, this.summary, this.writeSlot),
+      this.head,
       this.muralTabs,
       this.paper,
       this.panel,
@@ -90,6 +97,21 @@ export class RetroBoard {
 
   setArt(art: ArtManifest): void {
     this.art = art;
+    this.redraw();
+  }
+
+  /** No iPad em pé, as abas do mural cabem no cabeçalho, numa linha só. */
+  arrange(arrangement: Arrangement): void {
+    this.arrangement = arrangement;
+    if (arrangement === "ipad") {
+      this.writeSlot.before(this.muralTabs);
+    } else {
+      this.head.after(this.muralTabs);
+    }
+    this.redraw();
+  }
+
+  private redraw(): void {
     this.shown = "";
     if (this.last !== undefined) {
       this.render(this.last);
@@ -108,31 +130,40 @@ export class RetroBoard {
     const inProject = project !== undefined && this.side === "projeto";
     const tickets = project === undefined ? input.tickets : input.tickets.filter((t) => (t.project === project.id) === inProject);
     this.renderKey(input, project);
+    const found = stripsOf(tickets);
+    const summary = project === undefined ? boardSummary(tickets) : stripSummary(found);
+    if (this.summary.textContent !== summary) {
+      this.summary.textContent = summary;
+    }
     if (project !== undefined && inProject && this.mural !== "quadro") {
       this.renderMural(input, project);
       return;
     }
     const context = { state: input.state, tick: input.tick ?? input.state.tick, all: input.tickets, manager: input.manager === true };
-    const strips = stripsOf(tickets).map((strip) => ({ strip, cards: strip.tickets.map((ticket) => cardOf(ticket, context)) }));
+    const strips = found.map((strip) => ({ strip, cards: strip.tickets.map((ticket) => cardOf(ticket, context)) }));
     const ghosts = inProject ? [] : input.ghosts;
-    const key = JSON.stringify([strips, ghosts, this.faces.version]);
+    const key = JSON.stringify([strips, ghosts, this.faces.version, this.acceptedOpen]);
     if (key === this.shown || this.panel.matches(":active")) {
       return; // a ficha muda a cada minuto: trocá-la no meio de um clique o perderia
     }
     this.shown = key;
-    this.summary.textContent = boardSummary(tickets);
     const scroll = written ? Number.MAX_SAFE_INTEGER : this.queue.scrollTop; // a ficha fantasma é a última
     swap(this.queue, ...strips.filter(({ strip }) => strip.id !== "aceito").flatMap(({ strip, cards }) => {
-      const list = el("ul", { className: "board-cards" }, ...cards.map((card, i) => this.card(card, strip.tickets[i]?.number ?? 0)));
+      const list = el("ul", { className: `board-cards ${strip.id}` }, ...cards.map((card, i) => this.card(card, strip.tickets[i]?.number ?? 0)));
       if (strip.id === "a_fazer") {
         list.append(...ghosts.map((ghost) => this.ghost(ghost)));
       }
+      list.dataset.scroll = strip.id; // em colunas, quem rola é a lista
       return this.stripNodes(strip, list);
     }));
     this.queue.scrollTop = scroll;
+    if (written) {
+      this.queue.querySelector(".board-cards.a_fazer")?.scrollTo({ top: scroll });
+    }
     swap(this.done, ...strips.filter(({ strip }) => strip.id === "aceito").flatMap(({ strip, cards }) => {
       const list = el("ul", { className: "board-accepted" }, ...cards.map((card) => this.row(card)));
       list.dataset.scroll = "aceito";
+      list.hidden = this.arrangement === "celular" && !this.acceptedOpen;
       return this.stripNodes(strip, list);
     }));
     // Com um ou dois aceitos, a lista cabe inteira; com mais, ela cede o lugar às fichas.
@@ -141,11 +172,27 @@ export class RetroBoard {
 
   /** Uma ripa e a lista dela; vazia, só a ripa, que diz o que isso quer dizer. */
   private stripNodes(strip: Strip, list: HTMLElement): HTMLElement[] {
-    const name = el("h3", { className: `board-strip ${strip.id}` }, el("span", { className: "board-strip-name" }, strip.label), el("span", { className: `board-strip-count${strip.stuck > 0 ? " stuck" : ""}` }, String(strip.tickets.length)), strip.note !== "" && el("span", { className: "board-strip-note" }, strip.note));
+    const parts = [el("span", { className: "board-strip-name" }, strip.label), el("span", { className: `board-strip-count${strip.stuck > 0 ? " stuck" : ""}` }, String(strip.tickets.length)), strip.note !== "" && el("span", { className: "board-strip-note" }, strip.note)];
+    const folds = this.arrangement === "celular" && strip.id === "aceito" && list.childElementCount > 0;
+    const name = el("h3", { className: `board-strip ${strip.id}` }, ...(folds ? [this.fold(strip, parts)] : parts));
     name.id = `retro-ripa-${strip.id}`;
     name.setAttribute("aria-label", strip.name);
     list.setAttribute("aria-labelledby", name.id);
     return list.childElementCount === 0 ? [name] : [name, list];
+  }
+
+  /** No celular, a ripa do aceito é um botão: a lista dele é o que já passou, e começa fechada. */
+  private fold(strip: Strip, parts: readonly (HTMLElement | false)[]): HTMLButtonElement {
+    const open = el("button", { className: "board-fold" }, ...parts, el("i", { className: "board-fold-arrow" }));
+    open.type = "button";
+    open.dataset.keep = "ripa-aceito";
+    open.setAttribute("aria-label", strip.name);
+    open.setAttribute("aria-expanded", String(this.acceptedOpen));
+    open.addEventListener("click", () => {
+      this.acceptedOpen = !this.acceptedOpen;
+      this.redraw();
+    });
+    return open;
   }
 
   /** Mostra um lado do painel e uma aba do mural: a chave, o chip do alto e a janela mandam aqui. */
@@ -173,7 +220,7 @@ export class RetroBoard {
     this.shownKey = key;
     this.element.classList.toggle("no-mural", project === undefined);
     this.element.classList.toggle("mural-projeto", inProject);
-    this.heading.hidden = this.summary.hidden = project !== undefined;
+    this.heading.hidden = project !== undefined;
     this.keyBox.hidden = project === undefined;
     this.muralTabs.hidden = !inProject;
     this.paper.hidden = !paper;

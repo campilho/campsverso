@@ -1,9 +1,15 @@
-/** O monitor maior (docs/design/briefing-tela-2.md, §6; ADR-0092): a partir de 1180 px de largura, a
- * sala escala para a altura que sobra da barra das pessoas (docs/design/briefing-tela-6.md, §1). O canvas do Phaser continua em 1x (640 x
- * 512); o CSS o amplia pela escala que esta conta dá, a maior que cabe nas duas medidas. */
+/** Os três arranjos da tela (docs/design/briefing-tela-6.md, §1) e o tamanho da sala em cada um. No
+ * monitor maior (briefing-tela-2.md, §6; ADR-0092), a sala escala para a altura que sobra da barra das
+ * pessoas: o canvas do Phaser continua em 1x (640 x 512), e o CSS o amplia pela escala que esta conta
+ * dá, a maior que cabe nas duas medidas. No iPad em pé, ela fica em 1x, na largura da janela. */
 
-/** Abaixo disso, o iPad e o celular, nada muda. */
-export const BIG = "(min-width: 1180px)";
+const BIG_WIDTH = 1180;
+/** O monitor maior; abaixo dele, o iPad em pé. */
+export const BIG = `(min-width: ${String(BIG_WIDTH)}px)`;
+/** O celular. */
+export const PHONE = "(max-width: 759px)";
+
+export type Arrangement = "grande" | "ipad" | "celular";
 
 export const ROOM = { width: 640, height: 512 } as const;
 const TILE = 32;
@@ -25,7 +31,7 @@ const RIGHT_ROOMY = 600;
 /** Numa janela muito baixa, a sala não encolhe além disso: a página rola. */
 const SMALLEST = 0.75;
 
-/** A altura da barra das pessoas: uma fila; duas no iPad deitado; e a mesma fila 20% maior nas telas
+/** A altura da barra das pessoas: uma fila; duas no iPad; e a mesma fila 20% maior nas telas
  * grandes. O CSS da barra (`counter.css`) usa os mesmos cortes. */
 export function counterHeight(width: number): number {
   return width < 1280 ? 188 : width < 1800 ? 86 : 103;
@@ -46,6 +52,10 @@ export interface Layout {
 /** A escala é sempre a da sala de 20 colunas: uma sala mais larga não encolhe, ocupa a largura que
  * uma coluna da direita folgada deixa, em casas inteiras, e rola no resto. */
 export function roomLayout(width: number, height: number, room: number = ROOM.width): Layout {
+  if (width < BIG_WIDTH) {
+    const inside = width - 2 * PAGE; // o quadro fica embaixo da sala, e não ao lado
+    return { scale: 1, view: Math.min(room, inside - MONITOR_WIDTH), monitor: inside, right: inside };
+  }
   const column = height - TOP - GAP - counterHeight(width) - GAP - PAGE;
   const byHeight = (column - MONITOR_HEIGHT) / ROOM.height;
   const byWidth = (width - 2 * PAGE - GAP - RIGHT_MIN - MONITOR_WIDTH) / ROOM.width;

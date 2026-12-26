@@ -5,6 +5,7 @@ import { el } from "../dom.ts";
 import { SPEECH_MAX } from "../panels/office.ts";
 import { faceOf } from "./bits.ts";
 import type { FaceCache } from "./faces.ts";
+import { PHONE } from "./layout.ts";
 import { completeMention, mentionQuery, mentionTarget, personTag, suggestionsOf, type Person } from "./talk.ts";
 
 export interface ComposerOptions {
@@ -72,7 +73,7 @@ export class Composer {
       this.enabled = enabled;
       this.field.disabled = !enabled;
       this.at.disabled = !enabled;
-      this.field.placeholder = enabled ? "Escreva @ para chamar quem precisa responder" : "Assuma o gerente para falar";
+      this.field.placeholder = enabled ? (matchMedia(PHONE).matches ? "Escreva uma fala" : "Escreva @ para chamar quem precisa responder") : "Assuma o gerente para falar";
       this.refresh();
     }
   }

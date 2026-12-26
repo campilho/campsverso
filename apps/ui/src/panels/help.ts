@@ -213,7 +213,7 @@ export class CommandsHelp {
       el(
         "div",
         { className: "retro-commands-foot" },
-        el("span", {}, "Aparece sozinha na primeira vez que você assume; depois, pelo ", el("b", {}, "?"), " do monitor."),
+        el("span", {}, "Aparece sozinha na primeira vez que você assume; depois, pela tecla ", el("b", {}, "?"), "."),
         done,
       ),
     );

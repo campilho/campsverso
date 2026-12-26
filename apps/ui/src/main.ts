@@ -22,6 +22,7 @@ import "./retro/counter.css";
 import "./retro/talk.css";
 import "./retro/fos.css";
 import "./retro/people.css";
+import "./retro/phone.css";
 
 import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 
@@ -66,10 +67,11 @@ import { FarewellDialog, farewellLines } from "./retro/farewell.ts";
 import { RaisedHands } from "./retro/raised.ts";
 import { FaceCache } from "./retro/faces.ts";
 import { devCards, guardCard, managerCard, workshopCard } from "./retro/cards.ts";
-import { PHONE, RetroFrame } from "./retro/frame.ts";
+import { RetroFrame } from "./retro/frame.ts";
+import { PHONE } from "./retro/layout.ts";
 import { SystemMessages } from "./retro/messages.ts";
 import { Minimap } from "./retro/minimap.ts";
-import { chipsOf, clockView, lightOf, versionLine } from "./retro/model.ts";
+import { clockView, lightOf, versionLine } from "./retro/model.ts";
 import { systemOf } from "./retro/system.ts";
 import { SpeakBox } from "./retro/speak.ts";
 import { hidesTalk, linesOf, peopleOf, SeenTalk, TalkLog, unreadOf, type TalkCounts } from "./retro/talk.ts";
@@ -560,12 +562,14 @@ function seenTalk(): SeenTalk | undefined {
   return talkSeen;
 }
 
-// A caixa do Falar, sobre a cabeça do gerente (briefing-tela-6.md, §4), só no monitor maior.
+// A caixa do Falar, sobre a cabeça do gerente (briefing-tela-6.md, §4).
 const speakBox = new SpeakBox(faces, speech);
 world.append(speakBox.element);
 /** O desenho do avatar a partir do meio do tile, em tiles: o alto da cabeça e a sola dos pés. */
 const HEAD_UP = 1.02;
 const FEET_DOWN = 0.5;
+/** No celular, quanto a câmera sobe com a caixa aberta, em pixels da sala: a caixa e o gerente cabem. */
+const SPEAK_LIFT = 48;
 
 function speakInput(state: ObserverState): { people: ReturnType<typeof peopleOf>; to: ReturnType<typeof peopleOf>[number] | undefined } {
   const people = peopleOf(state, avatarId());
@@ -573,30 +577,30 @@ function speakInput(state: ObserverState): { people: ReturnType<typeof peopleOf>
   return { people, to: people.find((person) => person.id === dev) };
 }
 
-/** O "Falar" e a tecla F: a caixa, no monitor maior; nos outros, o campo da conversa. */
+/** O "Falar" e a tecla F. No celular, a página volta à sala, que é o que o teclado deixa à vista. */
 function openSpeak(): void {
   const state = store.state;
   if (state === undefined || run !== null || !inControl(state, avatarId(), me())) {
     return;
   }
-  if (retro.isBig) {
-    speakBox.open(speakInput(state));
-    followSpeak(state);
-  } else {
-    retro.openTalk(true);
-    talk.focus();
+  if (retro.isPhone) {
+    window.scrollTo({ top: 0 });
+    map.recenter?.();
   }
+  speakBox.open(speakInput(state));
+  followSpeak(state);
 }
 
 /** A cada quadro, a caixa acompanha o gerente na tela; sem ele, ela fecha. */
 function followSpeak(state: ObserverState): void {
+  map.setLift?.(speakBox.isOpen && retro.isPhone ? SPEAK_LIFT : 0);
   if (!speakBox.isOpen) {
     return;
   }
   const tile = map.motion.drawn(avatarId()) ?? state.entities[avatarId()]?.position;
   const at = tile === undefined ? undefined : map.clientOf?.(tile.x, tile.y);
   const next = tile === undefined ? undefined : map.clientOf?.(tile.x + 1, tile.y);
-  if (tile === undefined || at === undefined || next === undefined || !retro.isBig || store.status !== "open" || !inControl(state, avatarId(), me())) {
+  if (tile === undefined || at === undefined || next === undefined || store.status !== "open" || !inControl(state, avatarId(), me())) {
     speakBox.close();
     return;
   }
@@ -691,8 +695,8 @@ const retro = new RetroFrame(view, debug, {
     }
     dirty = true;
   },
-  arranged: (panel) => {
-    talk.setPanel(panel);
+  arranged: (arrangement) => {
+    board.arrange(arrangement);
     speakBox.close();
     dirty = true;
   },
@@ -730,11 +734,10 @@ function renderVersion(banner: ReturnType<typeof bannerOf>): void {
   }
 }
 
-// O celular (§4): a câmera segue o gerente em 1x, num recorte de 5:4 do monitor, com o minimapa no
-// canto; "sala" põe a sala inteira, com zoom. No computador e no tablet, a sala de 20 colunas cabe
+// O celular (§5): a câmera segue o gerente em 1x, num recorte de 5:4 do monitor, e o minimapa do canto
+// é o botão que mostra a sala inteira, com zoom. No computador e no iPad, a sala de 20 colunas cabe
 // inteira, e a maior rola no zoom de sempre (ADR-0107).
 const minimap = new Minimap();
-let talkCount = 0;
 
 function fitScreen(): void {
   if (!retro.isMounted) {
@@ -790,11 +793,8 @@ function renderRetro(state: ObserverState): void {
   );
   retro.render({
     state,
-    timeline: store.timeline,
     light: lightOf(store.status, state.pulse?.alive !== false, banner),
     clock: clockView(state, shown, shownTick),
-    live: store.status === "open" ? "ao vivo" : store.status === "connecting" ? "conectando…" : "sem conexão",
-    chips: chipsOf(state, avatarId(), shownTick, store.timeline),
     counter: {
       devs: devCards(state, store.timeline, shownTick, mine),
       manager: managerCard(state, avatarId(), seat(state), { assume: mayAssume(), take: mayTake(), connected: store.status === "open" }),
@@ -804,14 +804,10 @@ function renderRetro(state: ObserverState): void {
       talk: talkCounts,
     },
     mine,
-    seat: seat(state),
-    mayAssume: mayAssume(),
-    mayTake: mayTake(),
     connected: store.status === "open",
     hint: mine ? "Sua vez: clique esquerdo anda; clique direito abre o menu; shift enfileira." : "Assuma o gerente para jogar.",
     clockButtons: () => (clockable ? clockButtons(state) : []),
     clockKey: JSON.stringify([clockable, state.clock.paused, state.clock.scale]),
-    counts: { tickets: ticketsOf(state).length, talk: talkCount },
     camera: map.cameraMode?.() ?? "seguir",
     scrolls: map.scrolls?.() === true,
     fos: hasFos(state)
@@ -1643,13 +1639,7 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (key === "c" && retro.isMounted) {
-    if (retro.isBig) {
-      retro.openTalk(!retro.isTalkOpen);
-    } else {
-      retro.openTalk(true);
-      talk.focus();
-      event.preventDefault(); // a letra não vai para o campo
-    }
+    retro.openTalk(!retro.isTalkOpen);
     return;
   }
   if (key === "f" && retro.isMounted) {
@@ -1768,7 +1758,6 @@ function frame(now: number): void {
         }
         devScreen.update(state, shownTick);
         const lines = linesOf(talkLog, state, avatarId(), state.session?.labels ?? []);
-        talkCount = lines.filter((line) => line.kind === "speech").length;
         const manager = run === null && store.status === "open" && inControl(state, avatarId(), me());
         const notes = notesOf(talkLog.events, state, readNotes()?.set ?? new Set<string>());
         const hands = openHands(state);
@@ -1779,7 +1768,7 @@ function frame(now: number): void {
           seen?.see(lines); // a primeira visita a este mundo: nada do que já foi dito é novo
         }
         const unread = unreadOf(lines, seen?.id ?? "");
-        const reading = retro.talkShown && !(retro.isBig && quiet);
+        const reading = retro.isTalkOpen && !quiet;
         if (reading && !talkReading) {
           talk.opened(unread.first);
         }
@@ -1789,7 +1778,6 @@ function frame(now: number): void {
         }
         talkCounts = { hands: hands.length, waiting: manager, notes: notes.length, speeches: reading ? 0 : unread.count };
         talk.render({ manager, lines, people: peopleOf(state, avatarId()), quiet, unread: unread.count });
-        talk.fitRaised(!raised.element.hidden);
         if (speakBox.isOpen) {
           speakBox.update(speakInput(state));
         }
@@ -1815,6 +1803,10 @@ void loadArt().then((loaded) => {
   art = loaded;
   void loadLocale(loaded.layers).then(() => {
     lastClock = ""; // os nomes chegaram: o HUD se redesenha no próximo quadro
+    // E o que já se desenhou sem eles ("O Lívia pergunta") se refaz.
+    faces.setArt(loaded.manifest);
+    board.setArt(loaded.manifest);
+    retro.setArt(loaded.manifest);
   });
   map.setArt(loaded.manifest);
   retro.setArt(loaded.manifest);

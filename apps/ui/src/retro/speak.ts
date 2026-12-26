@@ -4,6 +4,7 @@
 import { el } from "../dom.ts";
 import { theName } from "../locale.ts";
 import { SPEECH_MAX } from "../panels/office.ts";
+import { plainButton } from "./bits.ts";
 import { Composer } from "./composer.ts";
 import type { FaceCache } from "./faces.ts";
 import type { Person } from "./talk.ts";
@@ -79,13 +80,17 @@ export class SpeakBox {
       changed: () => { this.paint(); },
     });
     this.composer.field.rows = 2;
-    const keys = el("span", { className: "speak-keys" }, this.count, el("kbd", { className: "retro-key" }, "Enter"), "manda", el("kbd", { className: "retro-key" }, "Esc"), "fecha");
+    const keys = el("span", { className: "speak-keys" }, el("kbd", { className: "retro-key" }, "Enter"), "manda", el("kbd", { className: "retro-key" }, "Esc"), "fecha");
+    // No toque não há Enter nem Esc à mão: a caixa ganha os dois botões (o CSS troca um pelo outro).
+    const close = plainButton("✕", "speak-close", () => { this.close(); });
+    close.setAttribute("aria-label", "Fechar a caixa");
+    const submit = plainButton("Mandar", "speak-send", () => { this.composer.submit(); });
     this.element = el(
       "section",
       { className: "retro-speak" },
       this.composer.field,
       this.composer.list,
-      el("div", { className: "speak-foot" }, this.composer.at, this.to, keys),
+      el("div", { className: "speak-foot" }, this.composer.at, this.to, this.count, keys, close, submit),
       el("i", { className: "speak-arrow" }),
     );
     this.element.setAttribute("role", "dialog");

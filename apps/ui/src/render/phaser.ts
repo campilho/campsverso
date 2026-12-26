@@ -473,6 +473,8 @@ class WorldScene extends Phaser.Scene {
    * porque arrastou. */
   following: "auto" | "on" | "off" = "auto";
   tracked = true;
+  /** Quanto a câmera que segue sobe, em pixels: a caixa do Falar cabe em cima de quem fala. */
+  lift = 0;
   /** Os serviços de fora do mundo, pelo nome (o FOS 9000, ADR-0107). */
   readonly services = new Map<string, ServiceState>();
 
@@ -1182,7 +1184,7 @@ class WorldScene extends Phaser.Scene {
     cam.setBounds(0, 0, width, height);
     const at = this.follow === undefined ? undefined : this.seen.get(this.follow);
     if (this.follows && at !== undefined) {
-      cam.centerOn(at.x * TILE + TILE / 2, at.y * TILE + TILE / 2);
+      cam.centerOn(at.x * TILE + TILE / 2, at.y * TILE + TILE / 2 - this.lift);
     }
   }
 
@@ -1336,6 +1338,10 @@ export class PhaserRenderer implements WorldRenderer {
       this.scene.following = "auto"; // acabou de assumir: a câmera vai a quem ele assumiu
     }
     this.scene.tracked = on;
+  }
+
+  setLift(pixels: number): void {
+    this.scene.lift = pixels;
   }
 
   cameraMode(): CameraMode {
