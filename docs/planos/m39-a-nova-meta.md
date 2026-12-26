@@ -2,6 +2,8 @@
 
 **Proposta e aprovada pelo usuário em 25/dez/2026,** com as sete decisões como recomendadas ([ADR-0114](../decisoes/0114-a-nova-meta-da-v0-5.md)). Muda as partes 3 e 4 do [plano do M39](m39-o-exame-e-o-fechamento.md).
 
+**Feito em 26/dez/2026:** o exame chegou ao **N3**, em 5 pedidos, 1 h 56 e US$ 6,60 ([relatório](../arena/m39-o-exame.md)).
+
 **Em uma frase:** o exame da v0.5 passa a ser um segundo projeto pequeno, os ajustes da ficha, comparado com o primeiro; o Camps Research Studio abre a v0.6; e, antes do exame, o escritório ganha três ajustes que atacam o que o primeiro projeto desperdiçou.
 
 ## 1. Por que mudar
