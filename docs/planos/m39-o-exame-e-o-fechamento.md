@@ -158,7 +158,7 @@ A parte 2 não depende da 1: a tela da ficha não é um cartucho. As duas podem 
 ## 8. O calendário
 
 - **O escritório só trabalha em dia útil,** das 9h às 18h. O Natal e o 1º de janeiro são feriados nele.
-- **A chave da API** precisa estar renovada até 27/dez, ou os devs param no dia 31.
+- **A chave da API** precisa estar renovada até 27/dez, ou os devs param no dia 31. *Feito em 26/dez: a chave nova vale até 1/jul/2027.*
 - **O usuário viaja de 28 a 31/dez.** A proposta era o ensaio de 21 a 24/dez e o exame a partir de 4/jan; desde 23/dez, a abertura do ensaio é em 24/dez, os pedidos dele andam a partir de 4/jan e o exame abre em 11/jan (o adendo de 23/dez da ADR-0109). Na viagem, o Mac teria de ficar ligado em casa, e um conserto da plataforma não teria quem conferisse.
 
 ## 9. Riscos

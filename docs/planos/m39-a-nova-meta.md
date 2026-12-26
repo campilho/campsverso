@@ -114,7 +114,7 @@ A troca das funções é no arquivo do mundo 06 e vale na próxima subida, sem m
 
 | Quando | O quê | Quem |
 |---|---|---|
-| até 27/dez | a chave da Anthropic; a lista dos ajustes da ficha | você |
+| até 27/dez | a chave da Anthropic (*feita em 26/dez, vale até 1/jul/2027*); a lista dos ajustes da ficha (*chegou em 25/dez*) | você |
 | até 3/jan | os três ajustes, a tabela do tempo, a página e o gabarito | nós |
 | até 3/jan | o ok da página, que pode ser de viagem, e o reinício do supervisor | você |
 | seg 4/jan | o exame, no expediente | o escritório |
@@ -131,6 +131,8 @@ A troca das funções é no arquivo do mundo 06 e vale na próxima subida, sem m
 | A janela das versões, depois do exame | US$ 5 |
 
 São uns US$ 15, no lugar dos US$ 85 que faltavam no plano de hoje. Cada passo pago continua pedindo o seu ok na hora.
+
+*Em 26/dez, o Google AI Studio está sem teto de gasto mensal, com R$ 100,33 de crédito, informado pelo usuário (R$ 137,34 gastos em dezembro). O que segura o gasto da Lívia e do revisor do Google passa a ser o crédito, além dos tetos do escritório: US$ 5 por pedido e o do projeto. No ensaio, as mãos da Lívia custaram US$ 11,25.*
 
 ## 7. Os riscos
 
