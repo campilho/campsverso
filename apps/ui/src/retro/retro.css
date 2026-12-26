@@ -912,20 +912,73 @@ body.retro aside.office h2 {
   overflow-wrap: anywhere;
 }
 
-.ficha-instruction + .ficha-instruction,
+/* Uma seção que abre e fecha: o título inteiro é o alvo, com altura para o dedo. */
+.ficha-section + .ficha-section {
+  border-top: 2px solid var(--contorno);
+}
+
+.ficha-section > summary {
+  padding: 12px 0;
+  cursor: pointer;
+}
+
+.ficha-section > summary:focus-visible {
+  outline: 3px solid var(--azulEsc);
+  outline-offset: 0;
+}
+
+.ficha-section h3 {
+  display: inline;
+  font: 700 16px var(--pixel);
+}
+
+.ficha-section[open] {
+  padding-bottom: 12px;
+}
+
+/* O medidor de tamanho: o aviso está no texto, e a cor da barra só o acompanha. */
+.ficha-meter {
+  margin-bottom: 8px;
+}
+
+.ficha-meter p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin: 0 0 6px;
+}
+
+.ficha-meter-bar {
+  height: 12px;
+  border: 2px solid var(--contorno);
+  background: var(--branco);
+}
+
+.ficha-meter-bar > div {
+  height: 100%;
+  background: var(--verdeEsc);
+}
+
+.ficha-meter.near .ficha-meter-bar > div {
+  background: var(--ledAmbar);
+}
+
+.ficha-meter.over .ficha-meter-bar > div {
+  background: var(--verm);
+}
+
 .ficha-memory + .ficha-memory {
   margin-top: 16px;
   padding-top: 12px;
   border-top: 2px solid var(--contorno);
 }
 
-.ficha-instruction-name,
 .ficha-memory h3 {
   margin: 0 0 6px;
   font: 700 16px var(--pixel);
 }
 
-.ficha-instruction-text,
 .ficha-memory-text {
   margin: 0;
   white-space: pre-wrap;
