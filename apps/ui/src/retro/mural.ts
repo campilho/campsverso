@@ -45,7 +45,7 @@ export function spanText(minutes: number): string {
 }
 
 /** O resumo, no alto da aba Plano: o estado, a barra, a conta e o gasto. */
-function summary(project: ProjectView, state: ObserverState, actions: MuralActions): HTMLElement {
+function summary(project: ProjectView, state: ObserverState, actions: MuralActions, guest: boolean): HTMLElement {
   const progress = progressOf(project);
   const name = (id: string): string => personName(state, id);
   const meeting = liveMeeting(project.meetings);
@@ -63,7 +63,7 @@ function summary(project: ProjectView, state: ObserverState, actions: MuralActio
     !opening && progress.total > 0 && segmentsBar(progress.segments, `${String(progress.done)} de ${String(progress.total)} tarefas feitas`),
     el("p", {}, line),
     !opening && project.spent !== undefined && spendBar(project.spent, project.budget),
-    !opening && el("p", { className: "mural-money" }, budgetText(project)),
+    !opening && !guest && el("p", { className: "mural-money" }, budgetText(project)),
     meeting !== undefined && !opening && el("p", {}, `${meetingName(meeting.kind)} ${meeting.state === "andamento" ? "está andando" : "foi chamada"}.`),
     waits && plainButton(project.state === "planejando" ? "Ver o plano" : project.state === "limites" ? "Pôr os limites" : "Responder", "primary", () => { actions.window(); }, true, "mural-responder"),
   );
@@ -102,11 +102,11 @@ function taskRow(ticket: TicketView, project: ProjectView, state: ObserverState,
   return el("li", {}, node);
 }
 
-/** A aba Plano: o resumo e as tarefas por fase. */
-export function planPanel(project: ProjectView, state: ObserverState, tick: number, faces: FaceCache, actions: MuralActions): HTMLElement[] {
+/** A aba Plano: o resumo e as tarefas por fase. O convidado não vê o custo (a tela 6, §6). */
+export function planPanel(project: ProjectView, state: ObserverState, tick: number, faces: FaceCache, actions: MuralActions, guest = false): HTMLElement[] {
   const phases = phasesOf(project.tickets);
   return [
-    summary(project, state, actions),
+    summary(project, state, actions, guest),
     ...phases.map((phase) =>
       el(
         "section",

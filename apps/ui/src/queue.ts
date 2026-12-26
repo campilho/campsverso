@@ -38,13 +38,15 @@ export const LEISURE: readonly string[] = ["tv", "videogame"];
  * ficha (o plano das telas, fase 6). */
 export const BOARD_STEPS: readonly string[] = ["write_ticket", "take_ticket", "accept_ticket", "return_ticket", "archive_ticket", "release_ticket", "pause_ticket"];
 
+/** O avatar pode largar o que faz por outra ação: livre, ou no lazer, que o kernel cancela. */
+export function interruptible(state: ObserverState, avatarId: string): boolean {
+  const doing = state.actions[avatarId]?.action;
+  return idle(state, avatarId) || (state.asleep[avatarId] !== true && doing !== undefined && LEISURE.includes(doing));
+}
+
 /** O avatar pode começar o passo: livre, ou no lazer que um passo do quadro interrompe. */
 export function readyFor(step: Step, state: ObserverState, avatarId: string): boolean {
-  if (idle(state, avatarId)) {
-    return true;
-  }
-  const doing = state.actions[avatarId]?.action;
-  return state.asleep[avatarId] !== true && doing !== undefined && LEISURE.includes(doing) && BOARD_STEPS.includes(step.proposal.action);
+  return idle(state, avatarId) || (BOARD_STEPS.includes(step.proposal.action) && interruptible(state, avatarId));
 }
 
 /** O aviso de quando um clique troca a fila: "a fila de 3 passos foi trocada". */

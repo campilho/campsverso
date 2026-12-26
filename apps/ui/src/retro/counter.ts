@@ -300,6 +300,11 @@ export class Counter {
     this.square.setOpen(open);
   }
 
+  /** O cartão do gerente: a janela de soltar sai de cima dele. */
+  get managerCard(): HTMLElement {
+    return this.managerItem;
+  }
+
   /** O foco volta ao quadrado quando o painel fecha. */
   focusTalk(): void {
     this.square.element.focus();

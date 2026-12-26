@@ -21,6 +21,7 @@ import "./retro/board.css";
 import "./retro/counter.css";
 import "./retro/talk.css";
 import "./retro/fos.css";
+import "./retro/people.css";
 
 import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 
@@ -37,7 +38,7 @@ import { CreditsDialog, RetroCredits } from "./panels/credits.ts";
 import { CommandsHelp } from "./panels/help.ts";
 import { renderHud } from "./panels/hud.ts";
 import { ActionMenu, selfHint, type MenuExtras } from "./panels/menu.ts";
-import { OfficePanel, ticketsOf, type NewTicket, type System } from "./panels/office.ts";
+import { OfficePanel, summonsOf, ticketsOf, type NewTicket, type System } from "./panels/office.ts";
 import { openHands } from "./hand.ts";
 import { notesOf, ReadNotes } from "./notes.ts";
 import { OperatorPanel } from "./panels/operator.ts";
@@ -46,7 +47,8 @@ import { contentsOf, holdTarget, inControl, menuFor, proposal, refusalText, seat
 import { IdleWatch } from "./idle.ts";
 import { listenLongPress, type Press } from "./longpress.ts";
 import { busyText, progressOf } from "./progress.ts";
-import { ActionQueue, idle, pendingTargets, replacedText, type Step } from "./queue.ts";
+import { Leaving } from "./leaving.ts";
+import { ActionQueue, interruptible, pendingTargets, replacedText, type Step } from "./queue.ts";
 import { MapCanvas } from "./render/canvas.ts";
 import { PhaserRenderer } from "./render/phaser.ts";
 import type { WorldRenderer } from "./render/renderer.ts";
@@ -60,6 +62,7 @@ import { Clipboard, type ClipboardContext } from "./retro/clipboard.ts";
 import { DevScreen } from "./retro/devscreen.ts";
 import { FichaDialog } from "./retro/fichadialog.ts";
 import { RetroTalk } from "./retro/conversation.ts";
+import { FarewellDialog, farewellLines } from "./retro/farewell.ts";
 import { RaisedHands } from "./retro/raised.ts";
 import { FaceCache } from "./retro/faces.ts";
 import { devCards, guardCard, managerCard, workshopCard } from "./retro/cards.ts";
@@ -75,6 +78,7 @@ import { projectChip } from "./retro/mural.ts";
 import { projectOf, type ProjectView } from "./retro/project.ts";
 import { ProjectDialog, type ProjectContext } from "./retro/projectdialog.ts";
 import { TaskDialog } from "./retro/taskdialog.ts";
+import { seesOperator, whoView, type WhoView } from "./retro/who.ts";
 import { EVERY_RIGHT, machineLine, onMachine } from "./fos/model.ts";
 import { ghostsOf } from "./retro/tickets.ts";
 import { parseTiledMap, tileAt as terrainAt, type TileGrid } from "./tiled.ts";
@@ -228,8 +232,10 @@ const panel =
     ? new OperatorPanel(aside, (command, data) => { connection.send(command, data); }, () => { dirty = true; })
     : undefined;
 
-/** O gerente vai até a porta e, quando chegar, a tela o devolve: ele sai do escritório. */
-let leaving = false;
+/** O gerente está sendo solto, passo a passo. */
+let leaving: Leaving | undefined;
+/** A janela de soltar está aberta para sair do escritório, e não só para soltar. */
+let farewellExits = false;
 /** O plano que espera o assento do gerente, com o "Assumir o gerente e aprovar" (ADR-0112). */
 let approving: { readonly project: string; readonly until: number } | undefined;
 const SEAT_MS = 15_000;
@@ -303,11 +309,76 @@ const office = new OfficePanel(officeAside, {
   },
 });
 
-/** O gerente vai até a porta e, lá, a tela o devolve: o "Soltar o gerente" e o "Sair do escritório". */
-function leaveOffice(): void {
+/** Soltar o gerente, pelo "Soltar", pelo "Sair do escritório" do painel ou pelo "Soltar e sair". Com
+ * um dev convocado, a janela conta antes o que acontece com cada um (a tela 6, §6). O gerente que se
+ * solta sozinho, por falta de uso, não passa por aqui: não há a quem perguntar. */
+function leaveOffice(exits = false): void {
+  const state = store.state;
+  if (state === undefined || leaving !== undefined) {
+    return;
+  }
+  const lines = retro.isMounted ? farewellLines(state, store.timeline) : [];
+  if (lines.length === 0) {
+    startLeaving(false, exits);
+    return;
+  }
+  farewellExits = exits;
+  farewell.open(lines, art?.manifest, exits, retro.farewellAnchor);
+}
+
+function startLeaving(dismissAll: boolean, exits: boolean): void {
   queue.clear();
-  queue.push({ label: "Ir até a porta", proposal: { avatar_id: avatarId(), action: "move", params: { near: "porta" } } });
-  leaving = true;
+  leaving = new Leaving({ dismissAll, exits });
+  if (dismissAll) {
+    say("O gerente dispensa um de cada vez, e depois é solto. O Esc cancela."); // 3 segundos cada
+  }
+  dirty = true;
+}
+
+/** Sair do escritório: com o gerente nesta tela, primeiro solta, e só depois encerra a sessão. */
+function exitOffice(): void {
+  const state = store.state;
+  if (state !== undefined && inControl(state, avatarId(), me())) {
+    leaveOffice(true);
+  } else {
+    location.assign("/sair");
+  }
+}
+
+function stepLeaving(state: ObserverState, now: number): void {
+  const order = leaving?.step({
+    now,
+    mine: inControl(state, avatarId(), me()),
+    free: interruptible(state, avatarId()),
+    summoned: summonsOf(state, store.timeline).filter((dev) => dev.summoned).map((dev) => dev.id),
+  });
+  switch (order?.kind) {
+    case undefined:
+      return;
+    case "dismiss":
+      connection.send(PROPOSE, { avatar_id: avatarId(), action: "dismiss", params: { target: order.dev } });
+      return;
+    case "release":
+      // Ele segue para a porta já com a mente ou o script dele: a tela não espera a caminhada.
+      connection.send(PROPOSE, { avatar_id: avatarId(), action: "move", params: { near: "porta" } });
+      connection.send(RELEASE, { avatar_id: avatarId() });
+      return;
+    case "exit":
+      leaving = undefined;
+      location.assign("/sair");
+      return;
+    case "done":
+      leaving = undefined;
+      dirty = true;
+  }
+}
+
+/** Quem entrou, para a barra de cima: só com o login no gateway. */
+function whoNow(state: ObserverState): WhoView | undefined {
+  const { person, login_required } = store.welcome ?? {};
+  return person === undefined || login_required !== true
+    ? undefined
+    : whoView({ login: person.login, role: person.role, mine: inControl(state, avatarId(), me()), leaving: leaving?.exits === true });
 }
 
 // A tela retrô do escritório (docs/design/briefing-tela.md): a moldura entra no primeiro estado do
@@ -338,6 +409,7 @@ function openAbout(): void {
 const devScreen = new DevScreen(document.body);
 // Os rostos pequenos (a conversa, a ficha quadrada e a ficha aberta), desenhados uma vez por avatar.
 const faces = new FaceCache(() => { dirty = true; });
+const farewell = new FarewellDialog(document.body, faces, { release: (dismissAll) => { startLeaving(dismissAll, farewellExits); } });
 const clipboard = new Clipboard(
   document.body,
   {
@@ -442,6 +514,7 @@ function projectContext(state: ObserverState): ProjectContext {
     manager: run === null && store.status === "open" && inControl(state, avatarId(), me()),
     owner: role === undefined || role === "owner" || role === "operator",
     canAssume: run === null && store.status === "open" && mayAssume() && seat(state).kind === "free",
+    guest: role === "guest",
   };
 }
 
@@ -579,6 +652,7 @@ const retro = new RetroFrame(view, debug, {
     }
   },
   release: () => { leaveOffice(); },
+  exit: () => { exitOffice(); },
   take: () => { take(); },
   write: () => {
     if (store.state !== undefined) {
@@ -744,7 +818,16 @@ function renderRetro(state: ObserverState): void {
       ? { state: state.fos?.alive === true ? state.fos.state : "parado", line: machineLine(state.fos), waiting: state.fos?.waiting ?? 0 }
       : undefined,
     project: shownProject === undefined ? undefined : projectChip(shownProject),
+    who: whoNow(state),
+    switchable: seesOperator(store.welcome?.person?.role),
   });
+  if (farewell.isOpen) {
+    if (mine) {
+      farewell.update(farewellLines(state, store.timeline), art?.manifest, farewellExits);
+    } else {
+      farewell.close(); // outra pessoa tomou o gerente, ou ele se soltou por falta de uso
+    }
+  }
   if (fakeFos === undefined) {
     map.setService?.("fos", state.fos === undefined ? undefined : { state: state.fos.alive ? state.fos.state : "parado", waiting: state.fos.waiting ?? 0 });
   }
@@ -1587,6 +1670,12 @@ document.addEventListener("keydown", (event) => {
       retro.openTalk(false);
       return;
     }
+    if (leaving?.released === false) {
+      leaving = undefined;
+      dirty = true;
+      say("Você ficou com o gerente.");
+      return;
+    }
     if (queue.clear()) {
       say("A fila foi esvaziada.");
     }
@@ -1659,11 +1748,8 @@ function frame(now: number): void {
       renderHud(hud, state, tick, avatarId(), store.status, portrait.element, (item) => icons.url(item), store.welcome?.build);
       lastClock = shownClock;
     }
-    if (leaving && queue.list.length === 0 && idle(state, avatarId())) {
-      leaving = false;
-      if (inControl(state, avatarId(), me())) {
-        connection.send(RELEASE, { avatar_id: avatarId() }); // na porta: sai do escritório
-      }
+    if (store.status === "open") {
+      stepLeaving(state, now);
     }
     if (panelDue) {
       officeAside.hidden = !inOffice(state);
@@ -1672,7 +1758,7 @@ function frame(now: number): void {
       }
       if (retro.isMounted) {
         shownProject = projectOf(state);
-        board.render({ state, tickets: ticketsOf(state), ghosts: ghostsOf(queue.list, state, avatarId()), project: shownProject, timeline: store.timeline, tick: shownTick, manager: inControl(state, avatarId(), me()) });
+        board.render({ state, tickets: ticketsOf(state), ghosts: ghostsOf(queue.list, state, avatarId()), project: shownProject, timeline: store.timeline, tick: shownTick, manager: inControl(state, avatarId(), me()), guest: store.welcome?.person?.role === "guest" });
         clipboard.update(clipboardContext(state));
         if (project.isOpen) {
           project.update(projectContext(state));

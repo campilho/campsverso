@@ -89,7 +89,7 @@ body.retro aside.operator,
   margin-left: 0;
 }
 
-.retro-top-clock + .retro-views {
+.retro-top-clock:not(:empty) + .retro-views {
   margin-left: 12px;
 }
 
@@ -129,6 +129,7 @@ body.retro a:focus-visible {
 }
 
 .retro-light {
+  flex: none;
   width: 9px;
   height: 9px;
   border-radius: 50%;

@@ -26,11 +26,14 @@ import type { Chip, ClockView, Light } from "./model.ts";
 import type { ProjectChip } from "./mural.ts";
 import type { Seat } from "../play.ts";
 import { SevenSeg } from "./sevenseg.ts";
+import { WhoMenu, type WhoView } from "./who.ts";
 
 export interface FrameActions {
   assume(): void;
-  /** Soltar o gerente: ele vai até a porta, e a tela o devolve (o `leave()` de hoje). */
+  /** Soltar o gerente; com um dev convocado, a tela pergunta antes. */
   release(): void;
+  /** Sair do escritório: solta o gerente antes, se ele está com esta tela. */
+  exit(): void;
   /** Tomar o gerente de outra pessoa: só o proprietário (o M33, ADR-0104). */
   take(): void;
   write(): void;
@@ -102,6 +105,10 @@ export interface FrameInput {
   readonly fos: { readonly state: string; readonly line: string; readonly waiting: number } | undefined;
   /** O projeto que está na tela, no chip do alto (o M37, ADR-0108). */
   readonly project?: ProjectChip | undefined;
+  /** Quem entrou, no fim da barra de cima; sem o login no gateway, ninguém. */
+  readonly who?: WhoView | undefined;
+  /** O papel tem a visão do operador: a troca de visão aparece. */
+  readonly switchable: boolean;
 }
 
 const TELA = "/tela";
@@ -159,6 +166,8 @@ export class RetroFrame {
   /** O chip do projeto na barra de cima: o título, as tarefas feitas e o gasto. */
   private readonly projectChip = button("", "retro-top-project", () => { this.actions.project(); });
   private shownProject = "";
+  private readonly views: HTMLElement;
+  private readonly who: WhoMenu;
   private writeSlot: HTMLElement | undefined;
   private readonly fosFace = new FosPortrait();
   private readonly fosBadge = el("span", { className: "fos-badge" });
@@ -200,6 +209,8 @@ export class RetroFrame {
     const operator = button("Operador", "", () => { this.go("operator"); });
     pressed(player, view === "player");
     pressed(operator, view === "operator");
+    this.views = el("div", { className: "retro-views", title: "A visão do jogador ou a do operador" }, player, operator);
+    this.who = new WhoMenu(() => { this.actions.exit(); });
     this.top = el(
       "header",
       { className: "retro-top" },
@@ -208,7 +219,8 @@ export class RetroFrame {
       this.lightDot,
       this.projectChip,
       this.topClock,
-      el("div", { className: "retro-views", title: "A visão do jogador ou a do operador" }, player, operator),
+      this.views,
+      this.who.element,
     );
 
     this.screen = el(
@@ -503,8 +515,15 @@ export class RetroFrame {
     this.shownChips = "";
   }
 
+  /** De onde sai a janela de soltar: o cartão do gerente, no monitor maior. */
+  get farewellAnchor(): HTMLElement | undefined {
+    return this.isBig ? this.counter.managerCard : undefined;
+  }
+
   render(input: FrameInput): void {
     this.last = input;
+    this.views.hidden = !input.switchable;
+    this.who.render(input.who);
     this.lightDot.className = `retro-light ${input.light.color}`;
     this.lightDot.setAttribute("aria-label", input.light.label);
     this.lightDot.title = input.light.label;

@@ -1,6 +1,7 @@
 /** Os ícones da tela 6 que a folha dos ícones não tem (docs/design/briefing-tela-6.md, §3 e §4): a
  * fala e o telefone do quadrado da conversa, em casas de 16 x 16, e as marcas do CI no canhoto da
- * ficha, em 12 x 12. O CSS os colore: `#` é o contorno, `o` o fundo e `x` o detalhe. */
+ * ficha, em 12 x 12. O CSS os colore: `#` é o contorno, `o` o fundo, `x` o detalhe, e `y` e `z` os
+ * botões e os cursores dos ícones dos papéis. */
 const SPEECH = [
   "................",
   "................",
@@ -82,7 +83,7 @@ const CROSS = [
 ];
 
 const SVG = "http://www.w3.org/2000/svg";
-const PARTS = { "#": "line", o: "fill", x: "mark" } as const;
+const PARTS = { "#": "line", o: "fill", x: "mark", y: "gold", z: "extra" } as const;
 
 /** Um quadradinho por casa com aquele sinal. */
 function cells(rows: readonly string[], sign: string): string {
@@ -95,9 +96,13 @@ function icon(rows: readonly string[], name: string): SVGSVGElement {
   svg.setAttribute("class", `pixel-icon ${name}`);
   svg.setAttribute("aria-hidden", "true");
   for (const [sign, part] of Object.entries(PARTS)) {
+    const drawn = cells(rows, sign);
+    if (drawn === "") {
+      continue;
+    }
     const path = document.createElementNS(SVG, "path");
     path.setAttribute("class", part);
-    path.setAttribute("d", cells(rows, sign));
+    path.setAttribute("d", drawn);
     svg.append(path);
   }
   return svg;
@@ -118,4 +123,86 @@ const MARK_ROWS: Readonly<Record<MarkIcon, readonly string[]>> = { clock: CLOCK,
 
 export function markIcon(mark: MarkIcon): SVGSVGElement {
   return icon(MARK_ROWS[mark], `mark-icon ${mark}`);
+}
+
+/** O papel de quem entrou (a §6): a chave, os controles, o controle do videogame e o olho. */
+export type Role = "owner" | "operator" | "player" | "guest";
+
+const ROLE_ROWS: Readonly<Record<Role, readonly string[]>> = {
+  owner: [
+    "................",
+    "................",
+    "................",
+    "...###..........",
+    "..#ooo#.........",
+    ".#ooooo#######..",
+    "#oo###oooooooo#.",
+    "#oo###oooooooo#.",
+    "#oo###oo###o#o#.",
+    ".#ooooo#..#o#o#.",
+    "..#ooo#....##o#.",
+    "...###.......#..",
+    "................",
+    "................",
+    "................",
+    "................",
+  ],
+  operator: [
+    ".#############..",
+    "#ooooooooooooo#.",
+    "#ooooooooooooo#.",
+    "#ooxoooxoooxoo#.",
+    "#ooxoozzzooxoo#.",
+    "#ooxoozzzooxoo#.",
+    "#ooxoooxoooxoo#.",
+    "#ooxoooxoozzzo#.",
+    "#ozzzooxoozzzo#.",
+    "#ozzzooxoooxoo#.",
+    "#ooooooooooooo#.",
+    "#ooooooooooooo#.",
+    "#ooooooooooooo#.",
+    "#ooooooooooooo#.",
+    ".#############..",
+    "................",
+  ],
+  player: [
+    "................",
+    "................",
+    "................",
+    "..############..",
+    ".#oooooooooooo#.",
+    ".#ooxooooooooo#.",
+    "#ooxxxoooooozoo#",
+    "#oooxoooooyoooo#",
+    "#oooooooooooooo#",
+    "#oooooooooooooo#",
+    "#ooo########ooo#",
+    ".###........###.",
+    "................",
+    "................",
+    "................",
+    "................",
+  ],
+  guest: [
+    "................",
+    "................",
+    "................",
+    ".....######.....",
+    "...##oooooo##...",
+    "..#oooxxxoooo#..",
+    ".##ooxxxxxooo##.",
+    "#ooooxx##xooooo#",
+    "#ooooxx##xooooo#",
+    ".##oooxxxoooo##.",
+    "..#oooooooooo#..",
+    "...##oooooo##...",
+    ".....######.....",
+    "................",
+    "................",
+    "................",
+  ],
+};
+
+export function roleIcon(role: Role): SVGSVGElement {
+  return icon(ROLE_ROWS[role], `role-icon ${role}`);
 }

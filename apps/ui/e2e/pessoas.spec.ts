@@ -70,6 +70,112 @@ test("um assento, uma pessoa por vez: a Ana assume, a Bia assiste e o Camps toma
   }
 });
 
+test("quem entrou e o Sair: cada papel com o que pode, e o Camps solta o gerente antes de sair (a tela 6)", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const roles = [
+    ["ana", "jogador", "Assume o gerente, se estiver livre. Não abre nem muda projetos."],
+    ["bia", "convidado", "Só assiste: não fala, não responde e não assume."],
+    ["camps", "proprietário", "Pode tudo, e toma o gerente de outra pessoa."],
+  ] as const;
+  for (const [login, role, may] of roles) {
+    const page = await enter(browser, login, "/");
+    try {
+      const who = page.getByRole("button", { name: `Entrou como ${login}, ${role}` });
+      await expect(who).toBeVisible({ timeout: 45_000 });
+      await expect(page.getByRole("button", { name: "Operador" })).toHaveCount(login === "camps" ? 1 : 0);
+      if (login === "bia") {
+        await expect(page.getByRole("button", { name: /^(Assumir|Soltar|Tomar) o gerente$/ })).toHaveCount(0);
+        await expect(page.locator(".retro-counter").getByRole("button", { name: /^(Convocar|Dispensar)/, disabled: false })).toHaveCount(0);
+        await expect(page.getByRole("button", { name: "Escrever pedido" })).toBeDisabled();
+      }
+      await who.click();
+      const panel = page.getByRole("dialog", { name: "Quem entrou" });
+      await expect(panel).toContainText(may);
+      await page.keyboard.press("Escape"); // fecha só a janelinha, e o foco volta ao botão
+      await expect(panel).toBeHidden();
+      await expect(who).toBeFocused();
+      if (login === "camps") {
+        const seat = page.getByRole("button", { name: /^(Assumir|Tomar|Soltar) o gerente$/ });
+        await expect(seat).toBeEnabled();
+        if ((await seat.getAttribute("aria-label")) !== "Soltar o gerente") {
+          await seat.click(); // o teste de antes pode tê-lo deixado com o Camps
+        }
+        await expect(page.getByRole("button", { name: "Soltar o gerente" })).toBeEnabled({ timeout: 30_000 });
+        await dismissHelp(page);
+      }
+      await who.click();
+      await page.screenshot({ path: `test-results/telas/pessoas-quem-${login}.png` });
+      await panel.getByRole("button", { name: login === "camps" ? "Soltar e sair" : "Sair", exact: true }).click();
+      await expect(page).toHaveURL(/\/entrar/, { timeout: 20_000 });
+      await page.goto("/");
+      await expect(page).toHaveURL(/\/entrar/); // a sessão acabou mesmo
+    } finally {
+      await page.context().close();
+    }
+  }
+  const ana = await enter(browser, "ana", "/");
+  try {
+    await expect(ana.getByRole("button", { name: "Assumir o gerente" })).toBeEnabled({ timeout: 45_000 }); // ficou livre
+  } finally {
+    await ana.context().close();
+  }
+});
+
+test("soltar com um dev convocado conta antes o que acontece com cada um (a tela 6, ADR-0113)", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  // Os devs convocados entram só na tela: o mundo do teste está no expediente, e o gerente é de verdade.
+  await page.routeWebSocket(/\/ws/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((message) => { server.send(message); });
+    server.onMessage((message) => {
+      const said = JSON.parse(String(message)) as { type: string; state?: { tick: number; entities: Record<string, unknown> } };
+      if (said.type === "campsverso.realtime.welcome.v1" && said.state !== undefined) {
+        const { tick, entities } = said.state;
+        const dev = (name: string, inside: boolean): unknown => ({
+          kind: "avatar",
+          display_name: name,
+          ...(inside ? { position: { x: 6, y: 5 } } : {}),
+          attributes: { papel: "dev", convocado_por: "gerente", convocado_origem: "gerente", convocado_chega: tick, convocado_ate: tick + 24_000 },
+        });
+        Object.assign(entities, {
+          livia: dev("Lívia", true),
+          mei: dev("Mei", false),
+          "pedido-112": { kind: "ticket", display_name: "O segundo conserto", attributes: { numero: 112, titulo: "O segundo conserto", estado: "fazendo", tamanho: "M", dono: "livia" } },
+        });
+        ws.send(JSON.stringify(said));
+        return;
+      }
+      ws.send(message);
+    });
+  });
+  try {
+    await signIn(page, "camps", "/");
+    const release = page.getByRole("button", { name: "Soltar o gerente" });
+    const assume = page.getByRole("button", { name: "Assumir o gerente" });
+    await expect(assume).toBeEnabled({ timeout: 45_000 });
+    await assume.click();
+    await expect(release).toBeEnabled({ timeout: 30_000 });
+    await dismissHelp(page);
+    await release.click();
+    const farewell = page.getByRole("dialog", { name: "Soltar o gerente" });
+    await expect(farewell).toContainText(/A Lívia termina o pedido 112 e vai embora, no máximo às \d\d:\d\d\./);
+    await expect(farewell).toContainText("Mei estava a caminho e não vem mais.");
+    await expect(farewell.getByRole("button", { name: "Dispensar todos agora" })).toBeEnabled();
+    await expect(farewell.getByRole("button", { name: "Soltar", exact: true })).toBeFocused();
+    await page.screenshot({ path: "test-results/telas/pessoas-soltar.png" });
+    await page.keyboard.press("Escape"); // o Ficar
+    await expect(farewell).toBeHidden();
+    await expect(release).toBeEnabled();
+    await release.click();
+    await farewell.getByRole("button", { name: "Soltar", exact: true }).click();
+    await expect(assume).toBeEnabled({ timeout: 30_000 });
+  } finally {
+    await context.close();
+  }
+});
+
 test("o FOS 9000 por papel: a Ana propõe e não aprova, a Bia não o vê, e o Camps aprova (o M36)", async ({ browser }) => {
   test.setTimeout(120_000);
   const open = async (page: Page): Promise<ReturnType<Page["getByRole"]>> => {

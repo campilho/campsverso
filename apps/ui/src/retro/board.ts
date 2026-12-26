@@ -29,6 +29,8 @@ export interface BoardInput {
   readonly tick?: number;
   /** Se quem olha está no gerente: o aceite que falta é o "seu". */
   readonly manager?: boolean;
+  /** O convidado só assiste, e não vê o custo do projeto. */
+  readonly guest?: boolean;
 }
 
 type Side = "projeto" | "soltos";
@@ -244,7 +246,7 @@ export class RetroBoard {
       this.paper,
       ...(this.mural === "pessoas"
         ? peoplePanel(project, input.state, input.tickets, timeline, tick, this.faces, this.actions)
-        : planPanel(project, input.state, tick, this.faces, this.actions)),
+        : planPanel(project, input.state, tick, this.faces, this.actions, input.guest)),
     );
     this.paper.scrollTop = scroll;
   }
