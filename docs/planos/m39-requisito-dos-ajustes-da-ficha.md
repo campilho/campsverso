@@ -3,7 +3,7 @@
 **Estado:** o texto que vale, de 25/dez/2026, com o conteúdo que o proprietário aprovou no mesmo dia ([ADR-0115](../decisoes/0115-a-ficha-que-se-le-e-a-tela-6-num-ramo.md)). Em 26/dez, ele mandou fazer o gabarito com este texto. Nada foi aberto no quadro. O texto entre as linhas é o que vai na janela "Projeto" (o limite é 6.000 letras).
 
 - **Nome:** `ajustes-da-ficha` · **Título:** A ficha que se lê bem · **Teto:** US$ 10
-- **Quando:** segunda, 4/jan/2027, no expediente.
+- **Quando:** a partir de sábado, 26/dez/2026, também fora do expediente (era segunda, 4/jan; o proprietário antecipou em 26/dez).
 
 ---
 

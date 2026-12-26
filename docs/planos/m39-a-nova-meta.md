@@ -120,6 +120,8 @@ A troca das funções é no arquivo do mundo 06 e vale na próxima subida, sem m
 | seg 4/jan | o exame, no expediente | o escritório |
 | 5 a 8/jan | o relatório e a tela 6 | nós |
 | 11 a 15/jan | as provas, os testes longos, os fechamentos dos marcos e as notas | nós e você |
+| *emenda de 26/dez:* 26 e 27/dez | o exame, no fim de semana, com o "Pode andar fora do expediente" marcado; ele não espera mais 4/jan | o escritório |
+| *emenda de 26/dez:* 28/dez a 4/jan | a prova do M32, sem reinício à mão: quatro dias de expediente, o feriado de 1º/jan e a segunda seguinte, que dá o quinto | o escritório |
 | *a partir de 15/jan (ADR-0116)* | a tag `v0.5.0`, sem esperar a instalação por outra pessoa, que foi para a v0.6 | nós e você |
 
 ## 6. O custo
