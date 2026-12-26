@@ -339,7 +339,24 @@ Em 19/dez. As escolhas que o plano não tinha estão nos três adendos da ADR-01
 | 14 | o rascunho do requisito, em [m35-requisito-da-ficha.md](m35-requisito-da-ficha.md), à espera da correção do proprietário; o gabarito, fora do git, que a homologação roda quando todos os pedidos estão dentro |
 | a mais | a rodada de ajustes: o proprietário testa, pede mudanças e aprova um plano novo, no mesmo projeto |
 
-**Faltam:** o passo 15 (o primeiro projeto no escritório vivo) e o fechamento. A imagem nova do computador, com o Chromium, já existe na máquina do escritório vivo; ela vira a `:atual` junto com o próximo push.
+*Em 19/dez faltavam o passo 15, o primeiro projeto no escritório vivo, e o fechamento.*
+
+## Como ficou: os dois projetos (rascunho do fechamento, 26/dez)
+
+O passo 15 virou dois projetos no escritório vivo, os dois com o PR final mesclado pelo proprietário: [a tela da ficha](../arena/m39-o-ensaio.md), em 24 e 25/dez, e [os ajustes dela](../arena/m39-o-exame.md), em 26/dez. O "pronto quando" do começo:
+
+- **do requisito ao ramo homologado, e a promoção com um clique:** os PRs #25 e #33;
+- **nenhuma entrega pediu a mesclagem do proprietário:** o App mesclou no ramo em todas; no ensaio, o achado grave voltou sozinho;
+- **o escritório não mescla no `main`:** o publicador recusa, e a regra do GitHub também;
+- **a segunda classe da constituição:** nenhum dos dois projetos precisou dela. Só os testes a provam;
+- **o gerente de dois andares:** decidiu os planos e as entregas dos dois, e levou o plano ao telefone;
+- **o gerente convoca um dev fora do expediente:** só os testes provam. Nos dois projetos, quem chamou foi o proprietário ou o `/abrir`;
+- **o teto do projeto:** no ensaio, os avisos chegaram ao telefone; nenhum projeto chegou aos 100%;
+- **o nível:** o N1 no ensaio e o **N3** no exame. O mínimo era o N2.
+
+**O que mudou no caminho:** a devolução do gerente volta a quem fez, e o dev convocado termina o pedido antes de ir embora (ADR-0113); o CI vermelho volta sozinho (ADR-0112); o projeto pequeno vai sem os desenhos (ADR-0114); e, desde o exame, o gerente fica na sala, ou volta, enquanto um projeto espera a decisão dele.
+
+**Falta:** o fechamento, com o código da tag.
 
 ## Fontes
 

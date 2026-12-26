@@ -107,5 +107,6 @@ O N3 pede duas coisas: que ninguém de fora mexa no trabalho e que o plano seja 
 
 - **Dois devs ao mesmo tempo.** O plano tinha três pedidos independentes, mas o defeito 2 deixou um dev só para os cinco. O ganho de separar os pedidos continua sem medida.
 - **O FOS 9000 no meio de um pedido.** Nenhum dev perguntou: falta o pedido solto que a ADR-0114 previa.
+- **O gerente chamar um dev sozinho.** Pela regra, um projeto que anda fora do expediente traz o dev de volta sem ninguém pedir. Aqui, as 12 convocações do dia vieram do proprietário ou do `/abrir`, que chamou os quatro de uma vez. A regra só rodou nos testes.
 - **A reunião de rota.** Nenhum pedido voltou sozinho.
 - **Um projeto com servidor ou um pacote novo do mundo.** Isso é da v0.6.
