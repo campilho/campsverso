@@ -46,8 +46,12 @@ export interface FrameActions {
   screen(devId: string): void;
   /** Abrir a conversa na pergunta de uma mão levantada (o cartão amarelo da barra). */
   answer(handId: string): void;
-  /** O "Falar" do gerente: o foco vai para o campo da conversa. */
+  /** O "Falar" do gerente: a caixa sobre a cabeça dele. */
   speak(): void;
+  /** O painel da conversa abriu ou fechou. */
+  talked(open: boolean): void;
+  /** A janela mudou de arranjo: a conversa é um painel (o monitor maior) ou uma peça da coluna. */
+  arranged(panel: boolean): void;
   ficha(id: string, name: string): void;
   /** A janela do FOS 9000 (o M36, ADR-0107). */
   fos(): void;
@@ -131,7 +135,12 @@ export class RetroFrame {
   private readonly people: HTMLElement;
   private readonly commands: HTMLElement;
   private readonly right: HTMLElement;
+  private readonly rightWrap: HTMLElement;
   private readonly drawer: HTMLElement;
+  private talk: HTMLElement | undefined;
+  private talkOpen = false;
+  /** Quem tinha o foco quando o painel da conversa abriu. */
+  private talkFrom: HTMLElement | undefined;
   private readonly drawerBody = el("div", { className: "retro-drawer-body" });
   private readonly portraits = new Map<string, Portrait>();
   private art: ArtManifest | undefined;
@@ -219,7 +228,7 @@ export class RetroFrame {
     this.fosChip = button("", "fos-chip", () => { this.actions.fos(); });
     this.fosChip.append(this.fosFace.element, this.fosBadge);
     this.fosChip.hidden = true;
-    this.counter = new Counter(actions, el("div", { className: "counter-hour" }, this.counterClock.element, this.counterDay), [this.tail]);
+    this.counter = new Counter({ ...actions, toggleTalk: () => { this.openTalk(!this.talkOpen); } }, el("div", { className: "counter-hour" }, this.counterClock.element, this.counterDay), [this.tail]);
     this.onAir = el("span", { className: "retro-onair" }, el("i", { className: "dot" }), "ao vivo");
     const monitor = el(
       "section",
@@ -272,11 +281,12 @@ export class RetroFrame {
     this.drawer = el("section", { className: "retro-drawer" }, closeDrawer, this.drawerBody);
     this.drawer.setAttribute("aria-label", "Painel do operador");
     this.drawer.setAttribute("aria-hidden", "true");
+    this.rightWrap = el("div", { className: "retro-rightwrap" }, this.right, this.drawer);
     this.main = el(
       "main",
       { className: "retro-main" },
       el("div", { className: "retro-left" }, monitor, bar, strip, this.tabs),
-      el("div", { className: "retro-rightwrap" }, this.right, this.drawer),
+      this.rightWrap,
       this.actionBar,
     );
     this.phone.addEventListener("change", () => { this.arrange(); });
@@ -309,6 +319,7 @@ export class RetroFrame {
         this.bar.replaceChildren(this.barClockBox, this.people, this.commands);
       }
     }
+    this.placeTalk(arrangement === "grande");
     this.scaleRoom();
     // Os botões e os chips mudam de lugar: a próxima pintura os refaz.
     this.shownChips = "";
@@ -317,6 +328,75 @@ export class RetroFrame {
       this.render(this.last);
     }
     this.renderTabs();
+  }
+
+  /** No monitor maior, a conversa é um painel sobre a coluna inteira, o quadro e a gaveta; nos outros,
+   * uma peça da coluna, ao lado do quadro ou numa aba. */
+  private placeTalk(panel: boolean): void {
+    if (this.talk === undefined) {
+      return;
+    }
+    this.talkOpen = false;
+    if (panel) {
+      this.rightWrap.append(this.talk);
+    } else {
+      this.peoplePanel.before(this.talk);
+    }
+    this.showTalk();
+    this.actions.arranged(panel);
+  }
+
+  private showTalk(): void {
+    const panel = this.isBig;
+    const over = panel && this.talkOpen;
+    if (this.talk !== undefined) {
+      this.talk.classList.toggle("open", over);
+      this.talk.inert = panel && !over;
+    }
+    this.right.inert = over || this.drawer.classList.contains("open");
+    this.drawer.inert = over;
+    this.counter.setTalk(over);
+  }
+
+  /** Abre ou fecha a conversa: o painel, a aba do celular, ou nada, onde ela está sempre à vista. */
+  openTalk(open: boolean): void {
+    if (!this.isBig) {
+      if (open && this.isPhone) {
+        this.select("conversa");
+      }
+      return;
+    }
+    if (open === this.talkOpen || this.talk === undefined) {
+      return;
+    }
+    const active = document.activeElement;
+    const inside = this.talk.contains(active);
+    this.talkOpen = open;
+    if (open) {
+      this.talkFrom = active instanceof HTMLElement && active !== document.body ? active : undefined;
+    }
+    this.showTalk();
+    this.actions.talked(open);
+    if (!open && inside) {
+      if (this.talkFrom?.isConnected === true) {
+        this.talkFrom.focus();
+      } else {
+        this.counter.focusTalk();
+      }
+    }
+  }
+
+  get isTalkOpen(): boolean {
+    return this.talkOpen;
+  }
+
+  /** As falas estão à vista de quem usa a tela. */
+  get talkShown(): boolean {
+    return this.isBig ? this.talkOpen : !this.isPhone || this.tab === "conversa";
+  }
+
+  get isBig(): boolean {
+    return this.arrangement() === "grande";
   }
 
   /** A escala da sala no monitor maior (§6), que o CSS lê em `--sala`. */
@@ -387,6 +467,7 @@ export class RetroFrame {
     if (talk !== undefined) {
       talk.id = "retro-panel-conversa";
       talk.dataset.panel = "conversa";
+      this.talk = talk;
     }
     this.right.append(...sides, this.peoplePanel);
     // Sem o painel do operador (a visão do jogador), a gaveta nem entra no layout: escondida fora da
@@ -405,7 +486,7 @@ export class RetroFrame {
   private openDrawer(open: boolean): void {
     this.drawer.classList.toggle("open", open);
     this.drawer.setAttribute("aria-hidden", open ? "false" : "true");
-    this.right.inert = open; // o quadro e a conversa ficam atrás do vidro
+    this.showTalk(); // o quadro fica atrás do vidro, fora da ordem do Tab
   }
 
   get isMounted(): boolean {

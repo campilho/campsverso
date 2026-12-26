@@ -286,7 +286,7 @@ test("o proprietário fora do gerente aprova o plano, e a tela assume por ele", 
   await expect(release).toBeAttached({ timeout: 45_000 });
 });
 
-test("a conversa aumentada fica à vista com o mural aberto, e o CI diz há quanto tempo roda", async ({ page }) => {
+test("a conversa cobre o mural, e só ele, e o CI diz há quanto tempo roda", async ({ page }) => {
   await staged(page, "em_andamento", {}, 8);
   await page.goto("/?view=player");
   await dismissHelp(page);
@@ -294,17 +294,17 @@ test("a conversa aumentada fica à vista com o mural aberto, e o CI diz há quan
   await expect(board.locator(".mural-task")).toHaveCount(6, { timeout: 45_000 });
   await expect(board.getByRole("button", { name: /^Tarefa 3: / })).toContainText(/CI há \d+ min/);
   const talk = page.locator(".retro-talk");
-  await page.getByRole("button", { name: "Aumentar a conversa" }).click();
+  await page.locator(".talk-square").click();
   await page.waitForTimeout(500); // a transição
   for (const height of [900, 805]) {
     await page.setViewportSize({ width: 1300, height });
     const [column, box, mural] = await Promise.all([page.locator(".retro-right").boundingBox(), talk.boundingBox(), board.boundingBox()]);
-    expect(await page.locator(".retro-right").evaluate((node) => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1);
-    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual((column?.y ?? 0) + (column?.height ?? 0) + 1);
-    expect(box?.height ?? 0).toBeGreaterThan(mural?.height ?? 0);
+    expect(box).toEqual(column); // o painel é a coluna inteira: a sala e a barra ficam à vista
+    expect(mural?.height ?? 0).toBeGreaterThanOrEqual((column?.height ?? 0) - 1); // e o quadro também a ocupa inteira
   }
   await page.screenshot({ path: `${SHOTS}/projeto-16-conversa.png` });
-  await page.getByRole("button", { name: "Diminuir a conversa" }).click();
+  await page.keyboard.press("Escape");
+  await expect(talk).toBeHidden();
   await board.getByRole("tab", { name: "Quadro, 6" }).click();
   await board.getByRole("tab", { name: "Entregue, 1 pedido" }).click();
   await expect(board.locator(".retro-ficha-ci")).toHaveText(/^CI há \d+ min$/);

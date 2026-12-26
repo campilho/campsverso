@@ -3,6 +3,9 @@
  * qualquer lugar da sala, e o kernel confere a opção e o texto. Embaixo das mãos, os recados do
  * telefone (o passo 5), cada um até o "Lido", que só a tela lembra. Sem mão nem recado, ela some.
  *
+ * A fila é uma sanfona (docs/design/briefing-tela-6.md, §4): uma mão aberta por vez, a mais antiga
+ * primeiro, e as outras numa linha. Depois da resposta, a próxima abre sozinha.
+ *
  * Cada mão tem o seu cartão, refeito só quando ela muda: redesenhar a cada estado apagaria o que o
  * gerente está escrevendo. O texto de cada mão fica guardado até a resposta. */
 import type { ObserverState } from "@campsverso/contracts";
@@ -11,7 +14,10 @@ import { el } from "../dom.ts";
 import { ANSWER_MAX, answerParams, handTitle, type HandView } from "../hand.ts";
 import type { NoteView } from "../notes.ts";
 import { clockText } from "../simclock.ts";
+import { faceOf } from "./bits.ts";
+import { agoText } from "./cards.ts";
 import type { FaceCache } from "./faces.ts";
+import { phoneIcon } from "./pixels.ts";
 
 export interface RaisedInput {
   readonly state: ObserverState;
@@ -20,15 +26,21 @@ export interface RaisedInput {
   readonly manager: boolean;
   /** Os recados do telefone ainda não lidos (o M29, o passo 5). */
   readonly notes?: readonly NoteView[];
+  /** O tick mostrado, para o "há 6 min". */
+  readonly tick: number;
 }
 
 /** Quanto tempo a resposta mandada trava a mão, à espera do fato (ou da recusa). */
 const PENDING_MS = 4000;
+/** Uma pergunta que passa de umas três linhas: numa janela baixa, ela encolhe e rola por dentro. */
+const LONG = 180;
 
 interface Card {
   readonly key: string;
   readonly element: HTMLElement;
   readonly field: HTMLInputElement;
+  readonly head: HTMLButtonElement;
+  readonly time: HTMLElement;
 }
 
 export class RaisedHands {
@@ -37,29 +49,79 @@ export class RaisedHands {
   private readonly faces: FaceCache;
   private readonly answer: (params: Record<string, unknown>) => void;
   private readonly read: (id: string) => void;
+  private readonly escape: () => void;
   private readonly title = el("h3", {}, "Mãos levantadas");
+  private readonly count = el("span", { className: "retro-count" });
   private readonly cards = new Map<string, Card>();
   private readonly noteCards = new Map<string, { readonly key: string; readonly element: HTMLElement }>();
   private readonly drafts = new Map<string, string>();
   private readonly sent = new Map<string, number>();
   private shown = "";
+  /** A última mão respondida desta tela. */
+  private replied = "";
+  private last: RaisedInput | undefined;
+  /** A mão aberta; `null`, quando a pessoa fechou todas para ver as falas. */
+  private openId: string | null | undefined;
 
-  constructor(faces: FaceCache, answer: (params: Record<string, unknown>) => void, read: (id: string) => void = () => undefined) {
+  constructor(
+    faces: FaceCache,
+    answer: (params: Record<string, unknown>) => void,
+    read: (id: string) => void = () => undefined,
+    escape: () => void = () => undefined,
+  ) {
     this.faces = faces;
     this.answer = answer;
     this.read = read;
-    this.element = el("section", { className: "retro-raised" }, this.title, this.list);
+    this.escape = escape;
+    this.element = el("section", { className: "retro-raised" }, el("div", { className: "retro-raised-title" }, this.title, this.count), this.list);
     this.element.setAttribute("aria-label", "Mãos levantadas");
     this.element.hidden = true;
   }
 
+  /** A mão aberta na sanfona, com a pergunta à vista. */
+  get openHand(): HandView | undefined {
+    return this.last?.hands.find((hand) => hand.id === this.openId);
+  }
+
+  /** O painel abriu de novo: a mais antiga volta a ficar aberta. */
+  unfold(): void {
+    this.openId ??= undefined;
+    this.again();
+  }
+
+  /** Fecha todas as mãos: as falas voltam. */
+  fold(): void {
+    this.openId = null;
+    this.again();
+  }
+
+  private again(): void {
+    if (this.last !== undefined) {
+      this.render(this.last);
+    }
+  }
+
   render(input: RaisedInput): void {
+    const before = this.last?.hands ?? [];
+    this.last = input;
     const now = Date.now();
     const open = new Set(input.hands.map((hand) => hand.id));
     for (const [id, at] of this.sent) {
       if (now - at >= PENDING_MS || !open.has(id)) {
         this.sent.delete(id);
       }
+    }
+    // A mão aberta foi respondida ou venceu: abre a que vinha depois dela, ou a mais antiga.
+    let follow = false;
+    if (input.hands.length === 0) {
+      this.openId = undefined;
+    } else if (this.openId === undefined || (this.openId !== null && !open.has(this.openId))) {
+      const gone = before.findIndex((hand) => hand.id === this.openId);
+      // A resposta mandada desliga o cartão, e o foco cai na página: quem respondeu daqui segue na fila.
+      const active = document.activeElement;
+      follow = gone !== -1 && (this.element.contains(active) || (this.openId === this.replied && active === document.body));
+      const next = gone === -1 ? undefined : before.slice(gone + 1).find((hand) => open.has(hand.id));
+      this.openId = next?.id ?? input.hands[0]?.id;
     }
     for (const id of [...this.drafts.keys(), ...this.cards.keys()]) {
       if (!open.has(id)) {
@@ -69,16 +131,24 @@ export class RaisedHands {
     }
     const elements = input.hands.map((hand) => {
       const pending = this.sent.has(hand.id);
-      const key = JSON.stringify([hand, input.manager, pending, this.faces.version]);
+      const unfolded = hand.id === this.openId;
+      const key = JSON.stringify([hand, input.manager, pending, unfolded, this.faces.version]);
+      const ago = agoText(input.state, hand.tick, input.tick);
       const old = this.cards.get(hand.id);
       if (old?.key === key) {
+        if (old.time.textContent !== ago) {
+          old.time.textContent = ago; // sem refazer o cartão, que tem o campo
+        }
         return old.element;
       }
-      const focused = old !== undefined && document.activeElement === old.field;
-      const card = this.card(input.state, hand, input.manager, pending, key);
+      const focus = document.activeElement;
+      const card = this.card(hand, input.manager, pending, unfolded, key);
+      card.time.textContent = ago;
       this.cards.set(hand.id, card);
-      if (focused && !card.field.disabled) {
+      if (focus !== null && focus === old?.field && !card.field.disabled) {
         requestAnimationFrame(() => { card.field.focus(); });
+      } else if (focus !== null && focus === old?.head) {
+        requestAnimationFrame(() => { card.head.focus(); });
       }
       return card.element;
     });
@@ -110,11 +180,26 @@ export class RaisedHands {
     }
     this.title.textContent = input.hands.length > 0 ? "Mãos levantadas" : "Recados do telefone";
     this.element.setAttribute("aria-label", this.title.textContent);
+    this.count.textContent = String(input.hands.length > 0 ? input.hands.length : notes.length);
     this.element.hidden = input.hands.length === 0 && notes.length === 0;
+    if (follow && typeof this.openId === "string") {
+      const next = this.openId;
+      requestAnimationFrame(() => {
+        const card = this.cards.get(next);
+        card?.element.scrollIntoView({ block: "nearest" });
+        card?.head.focus({ preventScroll: true }); // na linha, e não no campo: o C ainda fecha a conversa
+      });
+    }
   }
 
   /** Traz uma mão para a vista, com o foco no campo dela (ou no cartão, para quem não responde). */
   show(id: string): void {
+    this.openId = id;
+    this.again();
+    this.focus(id);
+  }
+
+  private focus(id: string): void {
     const card = this.cards.get(id);
     if (card === undefined) {
       return;
@@ -128,7 +213,7 @@ export class RaisedHands {
     }
   }
 
-  /** O cartão do recado: quem mandou, a hora, o texto e o "Lido", que o tira da fila. */
+  /** O recado numa linha: o telefone, o texto, a hora e o "Lido", que o tira da fila. */
   private noteCard(state: ObserverState, note: NoteView): HTMLElement {
     const done = el("button", { className: "retro-button retro-raised-read" }, "Lido");
     done.type = "button";
@@ -136,33 +221,17 @@ export class RaisedHands {
     const element = el(
       "article",
       { className: "retro-raised-card retro-raised-note" },
-      el(
-        "header",
-        { className: "retro-raised-head" },
-        this.face(note.by, note.name),
-        el("b", {}, `Recado de ${note.name}`),
-        el("span", { className: "retro-raised-time" }, clockText(state, note.tick).slice(0, 5)),
-      ),
-      el("p", { className: "retro-raised-question" }, note.text),
-      el("div", { className: "retro-raised-write" }, done),
+      phoneIcon(),
+      el("p", {}, el("b", {}, "Recado"), ` · ${note.text}`),
+      el("span", { className: "retro-raised-time" }, clockText(state, note.tick).slice(0, 5)),
+      done,
     );
     element.dataset.note = note.id;
     element.setAttribute("aria-label", `Recado de ${note.name}`);
     return element;
   }
 
-  private face(id: string, name: string): HTMLElement {
-    const url = this.faces.url(id);
-    if (url === undefined) {
-      return el("span", { className: "retro-face-small empty" });
-    }
-    const image = el("img", { className: "retro-face-small" });
-    image.src = url;
-    image.alt = name;
-    return image;
-  }
-
-  private card(state: ObserverState, hand: HandView, manager: boolean, pending: boolean, key: string): Card {
+  private card(hand: HandView, manager: boolean, pending: boolean, unfolded: boolean, key: string): Card {
     const title = handTitle(hand);
     const field = el("input", { className: "retro-raised-field" });
     field.maxLength = ANSWER_MAX;
@@ -180,6 +249,7 @@ export class RaisedHands {
         field.focus();
         return;
       }
+      this.replied = hand.id;
       this.sent.set(hand.id, Date.now());
       this.drafts.delete(hand.id);
       this.answer(params);
@@ -190,6 +260,9 @@ export class RaisedHands {
       if (event.key === "Enter") {
         event.preventDefault();
         send(undefined);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        this.escape();
       }
     });
     const options = hand.options.map((option, i) => {
@@ -203,18 +276,27 @@ export class RaisedHands {
     reply.type = "button";
     reply.disabled = !manager || pending;
     reply.addEventListener("click", () => { send(undefined); });
-    const element = el(
-      "article",
-      { className: "retro-raised-card" },
-      el(
-        "header",
-        { className: "retro-raised-head" },
-        this.face(hand.dev, hand.devName),
-        el("b", {}, title),
-        hand.phoned && el("span", { className: "retro-raised-phoned", title: "A pergunta foi ao celular; a resposta vale da tela ou de lá." }, "no celular"),
-        el("span", { className: "retro-raised-time" }, clockText(state, hand.tick).slice(0, 5)),
-      ),
-      el("p", { className: "retro-raised-question" }, hand.question),
+    const time = el("span", { className: "retro-raised-time" });
+    const head = el(
+      "button",
+      { className: "retro-raised-head" },
+      faceOf(this.faces, hand.dev, hand.devName),
+      el("b", {}, title),
+      el("span", { className: "retro-raised-peek" }, unfolded ? "" : hand.question),
+      hand.phoned && el("span", { className: "retro-raised-phoned", title: "A pergunta foi ao celular; a resposta vale da tela ou de lá." }, "no celular"),
+      time,
+    );
+    head.type = "button";
+    head.setAttribute("aria-expanded", unfolded ? "true" : "false");
+    head.addEventListener("click", () => {
+      this.openId = this.openId === hand.id ? null : hand.id;
+      this.again();
+      this.cards.get(hand.id)?.element.scrollIntoView({ block: "nearest" });
+    });
+    const question = el("p", { className: "retro-raised-question" }, hand.question);
+    question.tabIndex = 0; // numa janela baixa, a pergunta longa rola por dentro
+    const body = [
+      question,
       el(
         "p",
         { className: "retro-raised-fallback" },
@@ -223,9 +305,10 @@ export class RaisedHands {
       options.length > 0 && el("div", { className: "retro-raised-options" }, ...options),
       el("div", { className: "retro-raised-write" }, field, reply),
       pending && el("p", { className: "retro-raised-sent" }, "Resposta enviada…"),
-    );
+    ];
+    const element = el("article", { className: `retro-raised-card${unfolded ? (hand.question.length > LONG ? " long" : "") : " folded"}` }, head, ...(unfolded ? body : []));
     element.dataset.hand = hand.id;
     element.setAttribute("aria-label", title);
-    return { key, element, field };
+    return { key, element, field, head, time };
   }
 }

@@ -75,7 +75,8 @@ export class ReadNotes {
   }
 }
 
-function globalStorage(): Storage | undefined {
+/** O armazenamento do navegador, quando a página pode usá-lo. */
+export function globalStorage(): Storage | undefined {
   try {
     return typeof localStorage === "undefined" ? undefined : localStorage;
   } catch {

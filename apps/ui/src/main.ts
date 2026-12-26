@@ -18,6 +18,7 @@ import "@fontsource/patrick-hand/400.css";
 import "./style.css";
 import "./retro/retro.css";
 import "./retro/counter.css";
+import "./retro/talk.css";
 import "./retro/fos.css";
 
 import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
@@ -66,7 +67,8 @@ import { SystemMessages } from "./retro/messages.ts";
 import { Minimap } from "./retro/minimap.ts";
 import { chipsOf, clockView, lightOf, versionLine } from "./retro/model.ts";
 import { systemOf } from "./retro/system.ts";
-import { linesOf, peopleOf, TalkLog } from "./retro/talk.ts";
+import { SpeakBox } from "./retro/speak.ts";
+import { hidesTalk, linesOf, peopleOf, SeenTalk, TalkLog, unreadOf, type TalkCounts } from "./retro/talk.ts";
 import { FosDialog, type FosContext } from "./retro/fos.ts";
 import { projectChip } from "./retro/mural.ts";
 import { projectOf, type ProjectView } from "./retro/project.ts";
@@ -188,6 +190,7 @@ const help = new CommandsHelp(world, () => {
     scrolls: larger || (retro.isMounted && retro.isPhone),
     pausable: state !== undefined && playerClock(),
     fos: hasFos(state),
+    talk: state !== undefined && inOffice(state),
   };
 });
 const queue = new ActionQueue();
@@ -458,11 +461,76 @@ function clipboardContext(state: ObserverState): ClipboardContext {
 const system = new SystemMessages(document.body, () => { connection.retryNow(); });
 
 // A conversa (§3.5), no lugar do cartão "Falar": a primeira menção vira o `to`; sem ela, o dev.
-const talk = new RetroTalk(faces, (text, to) => {
+function speech(text: string, to: string | undefined): void {
   const state = store.state;
   const target = to ?? (state === undefined ? undefined : devOf(state));
   connection.send(PROPOSE, { avatar_id: avatarId(), action: "say", params: { text, ...(target === undefined ? {} : { to: target }) } });
+}
+const talk = new RetroTalk(faces, {
+  send: speech,
+  close: () => { retro.openTalk(false); },
+  lines: () => {
+    raised.fold();
+    dirty = true;
+  },
 });
+// O que a pessoa já leu da conversa, por mundo, no navegador; e o que o quadrado da barra conta.
+let talkSeen: SeenTalk | undefined;
+let talkReading = false;
+let talkCounts: TalkCounts = { hands: 0, waiting: false, notes: 0, speeches: 0 };
+function seenTalk(): SeenTalk | undefined {
+  const worldid = store.welcome?.worldid;
+  if (worldid !== undefined && talkSeen === undefined) {
+    talkSeen = new SeenTalk(worldid);
+  }
+  return talkSeen;
+}
+
+// A caixa do Falar, sobre a cabeça do gerente (briefing-tela-6.md, §4), só no monitor maior.
+const speakBox = new SpeakBox(faces, speech);
+world.append(speakBox.element);
+/** O desenho do avatar a partir do meio do tile, em tiles: o alto da cabeça e a sola dos pés. */
+const HEAD_UP = 1.02;
+const FEET_DOWN = 0.5;
+
+function speakInput(state: ObserverState): { people: ReturnType<typeof peopleOf>; to: ReturnType<typeof peopleOf>[number] | undefined } {
+  const people = peopleOf(state, avatarId());
+  const dev = devOf(state);
+  return { people, to: people.find((person) => person.id === dev) };
+}
+
+/** O "Falar" e a tecla F: a caixa, no monitor maior; nos outros, o campo da conversa. */
+function openSpeak(): void {
+  const state = store.state;
+  if (state === undefined || run !== null || !inControl(state, avatarId(), me())) {
+    return;
+  }
+  if (retro.isBig) {
+    speakBox.open(speakInput(state));
+    followSpeak(state);
+  } else {
+    retro.openTalk(true);
+    talk.focus();
+  }
+}
+
+/** A cada quadro, a caixa acompanha o gerente na tela; sem ele, ela fecha. */
+function followSpeak(state: ObserverState): void {
+  if (!speakBox.isOpen) {
+    return;
+  }
+  const tile = map.motion.drawn(avatarId()) ?? state.entities[avatarId()]?.position;
+  const at = tile === undefined ? undefined : map.clientOf?.(tile.x, tile.y);
+  const next = tile === undefined ? undefined : map.clientOf?.(tile.x + 1, tile.y);
+  if (tile === undefined || at === undefined || next === undefined || !retro.isBig || store.status !== "open" || !inControl(state, avatarId(), me())) {
+    speakBox.close();
+    return;
+  }
+  const box = world.getBoundingClientRect();
+  const size = next.x - at.x;
+  const y = at.y - box.top;
+  speakBox.follow(tile, { x: at.x - box.left, head: y - HEAD_UP * size, feet: y + FEET_DOWN * size }, { width: box.width, height: box.height });
+}
 
 // A fila das mãos levantadas (o M29), no alto da conversa: o gerente responde de onde estiver, sem
 // andar até o dev; o kernel confere a opção e o texto.
@@ -476,6 +544,7 @@ const raised = new RaisedHands(
     readNotes()?.add(id); // o "Lido" do recado do telefone: só desta tela
     dirty = true;
   },
+  () => { retro.openTalk(false); },
 );
 // Os recados lidos, por mundo, no armazenamento do navegador (o M29, o passo 5).
 let notesRead: ReadNotes | undefined;
@@ -535,8 +604,23 @@ const retro = new RetroFrame(view, debug, {
       devScreen.open(devId, store.state, shownTick);
     }
   },
-  answer: (handId) => { raised.show(handId); },
-  speak: () => { talk.focus(); },
+  answer: (handId) => {
+    retro.openTalk(true);
+    raised.show(handId);
+  },
+  speak: () => { openSpeak(); },
+  talked: (open) => {
+    if (open) {
+      raised.unfold();
+      talk.element.focus({ preventScroll: true }); // no painel, e não num campo: o C o fecha de novo
+    }
+    dirty = true;
+  },
+  arranged: (panel) => {
+    talk.setPanel(panel);
+    speakBox.close();
+    dirty = true;
+  },
   ficha: (id, name) => { ficha.open(id, name, store.welcome?.person?.role, sessionKey()); },
   about: () => { openAbout(); },
   fos: () => { openFos(); },
@@ -642,6 +726,7 @@ function renderRetro(state: ObserverState): void {
       guard: guardCard(state),
       workshop: workshopCard(state, shownTick),
       connected: store.status === "open",
+      talk: talkCounts,
     },
     mine,
     seat: seat(state),
@@ -1454,6 +1539,9 @@ document.addEventListener("keydown", (event) => {
   }
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   if (key === " ") {
+    if (event.target instanceof Element && event.target.closest("button, summary") !== null) {
+      return; // o Espaço é do botão com o foco
+    }
     event.preventDefault();
     map.recenter?.();
     return;
@@ -1470,7 +1558,34 @@ document.addEventListener("keydown", (event) => {
     togglePause(store.state);
     return;
   }
+  if (key === "c" && retro.isMounted) {
+    if (retro.isBig) {
+      retro.openTalk(!retro.isTalkOpen);
+    } else {
+      retro.openTalk(true);
+      talk.focus();
+      event.preventDefault(); // a letra não vai para o campo
+    }
+    return;
+  }
+  if (key === "f" && retro.isMounted) {
+    event.preventDefault();
+    openSpeak();
+    return;
+  }
   if (key === "Escape") {
+    // Uma coisa por vez: o menu (que já fechou, no ouvinte dele), a caixa, a conversa e a fila.
+    if (event.defaultPrevented) {
+      return;
+    }
+    if (speakBox.isOpen) {
+      speakBox.close();
+      return;
+    }
+    if (retro.isTalkOpen) {
+      retro.openTalk(false);
+      return;
+    }
     if (queue.clear()) {
       say("A fila foi esvaziada.");
     }
@@ -1507,6 +1622,7 @@ function frame(now: number): void {
     map.draw(state, tick);
     renderControl(state);
     renderRetro(state);
+    followSpeak(state);
     if (hold !== undefined) {
       steerHold(state, now);
     } else if (paced && !holding() && state.actions[avatarId()] === undefined) {
@@ -1567,10 +1683,29 @@ function frame(now: number): void {
         const lines = linesOf(talkLog, state, avatarId(), state.session?.labels ?? []);
         talkCount = lines.filter((line) => line.kind === "speech").length;
         const manager = run === null && store.status === "open" && inControl(state, avatarId(), me());
-        talk.render({ manager, lines, people: peopleOf(state, avatarId()) });
         const notes = notesOf(talkLog.events, state, readNotes()?.set ?? new Set<string>());
-        raised.render({ state, hands: openHands(state), manager, notes });
+        const hands = openHands(state);
+        raised.render({ state, hands, manager, notes, tick: shownTick });
+        const quiet = hidesTalk(raised.openHand?.question, hands.length + notes.length);
+        const seen = seenTalk();
+        if (seen?.id === undefined) {
+          seen?.see(lines); // a primeira visita a este mundo: nada do que já foi dito é novo
+        }
+        const unread = unreadOf(lines, seen?.id ?? "");
+        const reading = retro.talkShown && !(retro.isBig && quiet);
+        if (reading && !talkReading) {
+          talk.opened(unread.first);
+        }
+        talkReading = reading;
+        if (reading) {
+          seen?.see(lines);
+        }
+        talkCounts = { hands: hands.length, waiting: manager, notes: notes.length, speeches: reading ? 0 : unread.count };
+        talk.render({ manager, lines, people: peopleOf(state, avatarId()), quiet, unread: unread.count });
         talk.fitRaised(!raised.element.hidden);
+        if (speakBox.isOpen) {
+          speakBox.update(speakInput(state));
+        }
       }
       panel?.render(state, avatarId(), store.welcome?.commands ?? [], store.timeline, store.lastReply);
       dirty = false;

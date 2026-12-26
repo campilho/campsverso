@@ -4,8 +4,9 @@
 import type { EnvelopeV1, EventLabel, ObserverState } from "@campsverso/contracts";
 
 import { articleOf, castName, choiceName, ofName, theName } from "../locale.ts";
-import { NOTED, phoneName } from "../notes.ts";
+import { globalStorage, NOTED, phoneName } from "../notes.ts";
 import { ticketsOf } from "../panels/office.ts";
+import { OPEN } from "../hand.ts";
 import { clockText } from "../simclock.ts";
 import { describe } from "../timeline.ts";
 import { handsName } from "../workshop.ts";
@@ -27,6 +28,7 @@ const HAND = /^campsverso\.office\.hand\.[a-z_]+\.v\d+$/;
 const HAND_RAISED = "campsverso.office.hand.raised.v1";
 // A pergunta e a resposta da mão viram falas (o M29, o passo 7b); a mão vencida segue do sistema.
 const HAND_ANSWERED = "campsverso.office.hand.answered.v1";
+const HAND_EXPIRED = "campsverso.office.hand.expired.v1";
 // A fala na reunião (o M37, ADR-0108) é uma fala como as outras; a pergunta ao proprietário, os
 // limites e o plano são linhas do sistema.
 const MEETING_SAID = "campsverso.office.meeting.said.v1";
@@ -340,6 +342,22 @@ function finishedLine(state: ObserverState, data: Record<string, unknown>): stri
   return `${who} terminou a sessão do pedido ${ticketNumber(state, data.ticket_id)}: ${parts.join(", ")}`;
 }
 
+/** A pergunta do dev, como ele a escreveu, com a marca da mão e o pedido. */
+function questionLine(state: ObserverState, event: EnvelopeV1, me: string): TalkLine {
+  const data = event.data as { avatar_id?: unknown; question?: unknown; ticket_number?: unknown };
+  const who = typeof data.avatar_id === "string" ? data.avatar_id : "";
+  return {
+    kind: "speech",
+    id: event.id,
+    who,
+    name: nameOf(state, who) ?? who,
+    text: typeof data.question === "string" ? data.question : "",
+    mine: who === me,
+    time: typeof event.tick === "number" ? clockText(state, event.tick).slice(0, 5) : "",
+    hand: typeof data.ticket_number === "number" ? data.ticket_number : 0,
+  };
+}
+
 /** As últimas `limit` linhas da conversa, da mais antiga para a mais nova. */
 export function linesOf(
   talk: TalkLog | readonly EnvelopeV1[],
@@ -352,6 +370,18 @@ export function linesOf(
   const log = talk instanceof TalkLog ? talk : TalkLog.of(talk);
   const timeline = log.events;
   const starts = log.starts;
+  // A pergunta ainda aberta está na fila das mãos, e não aqui; depois, ela entra logo antes do que a
+  // fechou, a resposta ou o vencimento (briefing-tela-6.md, §4).
+  const asked = new Map<unknown, TalkLine>();
+  const closing = new Map<unknown, string>();
+  for (const event of timeline) {
+    const id = (event.data as Record<string, unknown>).hand_id;
+    if (event.type === HAND_RAISED) {
+      asked.set(id, questionLine(state, event, me));
+    } else if ((event.type === HAND_ANSWERED || event.type === HAND_EXPIRED) && !closing.has(id)) {
+      closing.set(id, event.id);
+    }
+  }
   for (let i = timeline.length - 1; i >= 0 && lines.length < limit; i--) {
     const event = timeline[i];
     if (event === undefined) {
@@ -372,11 +402,11 @@ export function linesOf(
         mine: data.avatar_id === me,
         time,
       });
-    } else if (event.type === HAND_RAISED && typeof data.avatar_id === "string" && typeof data.question === "string") {
-      // A pergunta do dev, como ele a escreveu, com a marca da mão e o pedido.
-      const hand = typeof data.ticket_number === "number" ? data.ticket_number : 0;
-      const name = nameOf(state, data.avatar_id) ?? data.avatar_id;
-      lines.push({ kind: "speech", id: event.id, who: data.avatar_id, name, text: data.question, mine: data.avatar_id === me, time, hand });
+    } else if (event.type === HAND_RAISED) {
+      const id = data.hand_id;
+      if (!closing.has(id) && !(typeof id === "string" && state.entities[id]?.attributes.estado === OPEN)) {
+        lines.push(questionLine(state, event, me));
+      }
     } else if (event.type === HAND_ANSWERED && typeof data.by === "string" && typeof data.answer === "string") {
       // A resposta é a fala de quem leva o gerente: pelo telefone, marcada como o recado; pela
       // mente do gerente (o M29, o passo 8), marcada como dela, e nunca como do humano.
@@ -413,6 +443,80 @@ export function linesOf(
         lines.push({ kind: "system", id: event.id, text: actor === undefined ? alone : `${actor} ${text}`, time });
       }
     }
+    const question = closing.get(data.hand_id) === event.id ? asked.get(data.hand_id) : undefined;
+    if (question !== undefined) {
+      lines.push(question); // a lista se monta de trás para a frente: a pergunta fica em cima
+    }
   }
   return lines.reverse();
+}
+
+/** As falas que chegaram depois da última linha lida, e a primeira delas, onde entra o "novas". A
+ * minha fala não conta, nem a pergunta de uma mão, que tem o número dela. Se a última lida não está
+ * mais na conversa, tudo o que está nela veio depois. */
+export function unreadOf(lines: readonly TalkLine[], seen: string): { readonly count: number; readonly first: string | undefined } {
+  const fresh = lines.slice(lines.findIndex((line) => line.id === seen) + 1);
+  const said = fresh.filter((line) => line.kind === "speech" && !line.mine && (line.hand === undefined || line.to !== undefined));
+  return { count: said.length, first: said[0]?.id };
+}
+
+/** A última linha que esta pessoa leu, por mundo, no navegador, como os recados lidos. */
+export class SeenTalk {
+  private readonly key: string;
+  private readonly storage: Pick<Storage, "getItem" | "setItem"> | undefined;
+  private last: string | undefined;
+
+  constructor(worldid: string, storage: Pick<Storage, "getItem" | "setItem"> | undefined = globalStorage()) {
+    this.key = `campsverso.conversa-lida.${worldid}`;
+    this.storage = storage;
+    try {
+      this.last = storage?.getItem(this.key) ?? undefined;
+    } catch {
+      this.last = undefined;
+    }
+  }
+
+  /** O id da última linha lida; nada na primeira visita a este mundo. */
+  get id(): string | undefined {
+    return this.last;
+  }
+
+  /** Leu até o fim destas linhas. */
+  see(lines: readonly TalkLine[]): void {
+    const last = lines.at(-1)?.id ?? this.last ?? "";
+    if (last === this.last) {
+      return;
+    }
+    this.last = last;
+    try {
+      this.storage?.setItem(this.key, last);
+    } catch {
+      // sem armazenamento, vale até recarregar
+    }
+  }
+}
+
+/** O que o quadrado da conversa conta: as mãos, os recados do telefone e as falas novas. */
+export interface TalkCounts {
+  readonly hands: number;
+  /** As mãos esperam por quem olha: só com o gerente assumido. */
+  readonly waiting: boolean;
+  readonly notes: number;
+  readonly speeches: number;
+}
+
+/** "Conversa: 3 mãos esperam você, 1 recado, 1 fala nova". */
+export function countsLabel(counts: TalkCounts): string {
+  const some = (n: number, one: string, many: string): string[] => (n === 0 ? [] : [`${String(n)} ${n === 1 ? one : many}`]);
+  const parts = [
+    ...(counts.waiting ? some(counts.hands, "mão espera você", "mãos esperam você") : some(counts.hands, "mão levantada", "mãos levantadas")),
+    ...some(counts.notes, "recado", "recados"),
+    ...some(counts.speeches, "fala nova", "falas novas"),
+  ];
+  return `Conversa: ${parts.length === 0 ? "nada novo" : parts.join(", ")}`;
+}
+
+/** Uma pergunta longa esconde as falas: passou de 360 letras, ou de menos, com mais cartões na fila. */
+export function hidesTalk(question: string | undefined, cards: number): boolean {
+  return question !== undefined && question.length > Math.max(120, 360 - 80 * (cards - 1));
 }

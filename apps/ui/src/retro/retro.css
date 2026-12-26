@@ -3403,7 +3403,8 @@ body.retro .retro-board-write .retro-write:disabled .retro-pin {
 }
 
 .retro-talk-write .retro-button {
-  height: 40px;
+  height: auto;
+  min-height: 40px;
 }
 
 .retro-talk-at {
@@ -3415,14 +3416,14 @@ body.retro .retro-board-write .retro-write:disabled .retro-pin {
 .retro-talk-field {
   flex: 1 1 auto;
   min-width: 0;
-  height: 40px;
   box-sizing: border-box;
-  padding: 0 12px;
+  padding: 8px 12px;
   border: 2px solid var(--contorno);
   border-radius: 6px;
   background: var(--cremeCl);
   color: var(--escuro);
-  font: 15px var(--texto);
+  font: 15px/20px var(--texto);
+  resize: none;
 }
 
 .retro-talk-field:disabled {
@@ -3430,6 +3431,7 @@ body.retro .retro-board-write .retro-write:disabled .retro-pin {
 }
 
 .retro-talk-field::placeholder {
+  white-space: nowrap; /* com uma linha só, a frase comprida não quebra */
   color: var(--begeEsc);
 }
 
@@ -3481,9 +3483,25 @@ body.retro .retro-board-write .retro-write:disabled .retro-pin {
   display: none;
 }
 
+.retro-raised-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .retro-raised h3 {
   margin: 0;
   font: 700 14px var(--pixel);
+}
+
+.retro-raised .retro-count {
+  min-width: 20px;
+  box-sizing: border-box;
+  padding: 1px 6px;
+  border-radius: 9px;
+  background: var(--cremeCl);
+  font: 700 12px/16px var(--texto);
+  text-align: center;
 }
 
 .retro-raised-list {
@@ -3503,32 +3521,60 @@ body.retro .retro-board-write .retro-write:disabled .retro-pin {
   box-shadow: inset 0 -3px 0 #b9902a;
 }
 
+/* A linha do cartão abre e fecha a mão: quem pergunta, o começo da pergunta e há quanto tempo. */
 .retro-raised-head {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: 13px var(--texto);
+  text-align: left;
+  cursor: pointer;
 }
 
 .retro-raised-head b {
-  flex: 1 1 auto;
+  flex: none;
+}
+
+.retro-raised-peek {
+  flex: 1 1 0;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .retro-raised-time {
   flex: none;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--grafite);
 }
 
-/* O recado do telefone (o M29, o passo 5): o cartão é claro, porque não espera resposta. */
+/* O recado do telefone (o M29, o passo 5) numa linha: o cartão é claro, porque não espera resposta. */
 .retro-raised-note {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
   background: var(--branco);
-  box-shadow: inset 0 -3px 0 var(--contorno);
+  box-shadow: inset 0 -3px 0 var(--begeSomb);
+  font-size: 13px;
 }
 
-.retro-raised-note .retro-raised-write {
-  justify-content: flex-end;
+.retro-raised-note p {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.retro-raised-read {
+  flex: none;
+  height: 28px;
+  padding: 0 12px;
 }
 
 /* A mão que o gerente levou ao celular (o M29, o passo 4). */
@@ -3551,6 +3597,7 @@ body.retro .retro-board-write .retro-write:disabled .retro-pin {
   line-height: 1.35;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+  overflow-y: auto;
 }
 
 .retro-raised-fallback,
@@ -3606,10 +3653,45 @@ body.retro .retro-board-write .retro-write:disabled .retro-pin {
   height: 34px;
 }
 
+/* A fala e o telefone, desenhados em 16 x 16 (`pixels.ts`). */
+.pixel-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  shape-rendering: crispEdges;
+}
+
+.pixel-icon .line {
+  fill: var(--contorno);
+}
+
+.pixel-icon .fill {
+  fill: var(--branco);
+}
+
+.pixel-icon .mark {
+  fill: var(--azulEsc);
+}
+
+.pixel-icon.phone .fill {
+  fill: #6f9f5c;
+}
+
+.pixel-icon.phone .mark {
+  fill: #a8f5c4;
+}
+
+/* O que só o painel do monitor maior tem (counter.css o mostra). */
+.retro-talk-close,
+.retro-talk-more,
+.retro-speak {
+  display: none;
+}
+
 .retro-suggest {
   position: absolute;
   left: 0;
-  bottom: 48px;
+  bottom: calc(100% + 8px);
   z-index: 5;
   width: 250px;
   margin: 0;

@@ -138,10 +138,18 @@ test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a
   // A fala que interrompe (ADR-0080): o dev para o bloco de trabalho e responde ao gerente.
   const said = (): Promise<string[]> =>
     page.evaluate(() => (window as unknown as { campsverso: { said(id: string): string[] } }).campsverso.said("tiago"));
-  // A conversa (docs/design/briefing-tela.md, §3.5): o @ abre as sugestões de quem está na sala, o
-  // Enter escolhe, e a fala vai com a menção; a resposta do dev aparece no registro.
-  const heardBefore = (await said()).length;
+  // A conversa (docs/design/briefing-tela-6.md, §4): a tecla C abre o painel sobre o quadro, que sai
+  // da ordem do Tab; o @ abre as sugestões de quem está na sala, o Enter escolhe, e a fala vai com a
+  // menção; a resposta do dev aparece no registro.
+  let heardBefore = (await said()).length;
   const talk = page.locator(".retro-talk");
+  const corner = page.locator(".talk-square");
+  await expect(talk).toBeHidden();
+  await page.keyboard.press("c");
+  await expect(talk).toBeVisible();
+  await expect(corner).toHaveAttribute("aria-expanded", "true");
+  const isInert = (selector: string): Promise<boolean> => page.locator(selector).evaluate((node) => (node as HTMLElement).inert);
+  expect(await isInert(".retro-right")).toBe(true);
   const speech = talk.getByRole("textbox", { name: "Falar" });
   await speech.pressSequentially("@Ti");
   await expect(talk.getByRole("option", { name: /@Tiago/ })).toBeVisible();
@@ -150,15 +158,50 @@ test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a
   await speech.pressSequentially("como vai a busca?");
   await speech.press("Enter");
   await expect(speech).toHaveValue("");
-  const log = talk.getByRole("log");
+  const log = talk.locator(".retro-talk-log");
   await expect(log.locator(".retro-say.mine")).toContainText("@Tiago como vai a busca?");
   await expect.poll(async () => (await said()).slice(heardBefore), { timeout: 20_000 }).toContain("Anotado.");
   await expect(log).toContainText("Anotado.");
   await expect(log).toContainText("Tiago pegou o pedido 1"); // a linha do quadro
-  await talk.getByRole("button", { name: "Aumentar a conversa" }).click();
-  await expect(page.locator(".retro-right")).toHaveClass(/talk-big/);
-  await talk.getByRole("button", { name: "Diminuir a conversa" }).click();
-  await expect(page.locator(".retro-right")).not.toHaveClass(/talk-big/);
+  await page.screenshot({ path: `${SHOTS}/escritorio-conversa.png` });
+  // O C não vale com o foco no campo: ele escreve. O Esc fecha, e o quadro volta.
+  await speech.press("c");
+  await expect(speech).toHaveValue("c");
+  await speech.fill("");
+  await speech.press("Escape");
+  await expect(talk).toBeHidden();
+  expect(await isInert(".retro-right")).toBe(false);
+
+  // A caixa do Falar, sobre a cabeça do gerente: a tecla F a abre, com o foco no texto; ela diz para
+  // quem vai, o Esc a fecha com o texto guardado, e o Enter manda.
+  const box = page.getByRole("dialog", { name: "Falar com quem está na sala" });
+  await page.keyboard.press("f");
+  const words = box.getByRole("textbox", { name: "Falar" });
+  await expect(words).toBeFocused();
+  await expect(words).toHaveValue(""); // o F abriu, e não escreveu
+  await words.pressSequentially("@Ti");
+  await words.press("Enter");
+  await words.pressSequentially("para sexta?");
+  await expect(box).toContainText("para o Tiago");
+  await expect(box).toContainText("18/280");
+  await page.screenshot({ path: `${SHOTS}/escritorio-falar.png` });
+  await words.press("Escape");
+  await expect(box).toBeHidden();
+  await expect(talk).toBeHidden(); // o Esc fechou só a caixa
+  await page.getByRole("button", { name: /^Falar/ }).click();
+  await expect(words).toHaveValue("@Tiago para sexta?");
+  heardBefore = (await said()).length;
+  await words.press("Enter");
+  await expect(box).toBeHidden();
+  await expect(page.locator(".retro-talk-log .retro-say.mine").last()).toContainText("@Tiago para sexta?");
+  await expect.poll(async () => (await said()).slice(heardBefore), { timeout: 20_000 }).toContain("Anotado.");
+  // A resposta que ninguém leu acende o número da fala; ler a conversa o apaga.
+  await expect(corner).toHaveAccessibleName(/^Conversa: .*falas? novas?$/);
+  await corner.click();
+  await expect(talk.locator(".retro-talk-new")).toHaveText("novas");
+  await expect(corner).toHaveAccessibleName("Fechar a conversa: nada novo");
+  await talk.getByRole("button", { name: "Fechar a conversa" }).click();
+  await expect(corner).toBeFocused();
 
   // O robô na bancada (o plano do M24, §4): antes de entregar, o dev-script chama o testador com os
   // testes da própria bancada (a `reserva` do registro), e a tela o mostra trabalhando e depois o
@@ -257,7 +300,7 @@ test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a
   const lightSwitch = await tile(page, 14, 13);
   await page.mouse.click(lightSwitch.x, lightSwitch.y, { button: "right" });
   await page.getByRole("menu", { name: "Interruptor" }).getByRole("menuitem", { name: /Acender a luz/ }).click();
-  await expect(page.locator(".retro-talk").getByRole("log")).toContainText("Camps acendeu a luz da sala", { timeout: 30_000 });
+  await expect(page.locator(".retro-talk-log")).toContainText("Camps acendeu a luz da sala", { timeout: 30_000 });
 
   // A pausa do gerente (ADR-0082): o menu da máquina de café, na copa, e o café no HUD dele.
   const machine = await tile(page, 25, 9);
@@ -379,7 +422,7 @@ test("a ficha aberta: a devolução de 1.000 caracteres chega inteira ao quadro 
   await card.getByRole("button", { name: "Devolver" }).click();
   await expect(card).toBeHidden();
   // O fato chega inteiro à conversa, e a ficha volta com o "devolvido" e o comentário inteiro.
-  await expect(page.locator(".retro-talk").getByRole("log")).toContainText(`devolveu o pedido 2: ${long}`, { timeout: 30_000 });
+  await expect(page.locator(".retro-talk-log")).toContainText(`devolveu o pedido 2: ${long}`, { timeout: 30_000 });
   const returned = board.getByRole("button", { name: /^Pedido 2: Contar os cafés do dia, para Tiago, devolvido/ });
   for (const tab of ["A fazer", "Fazendo"]) {
     await board.getByRole("tab", { name: new RegExp(`^${tab},`) }).click();
@@ -416,7 +459,7 @@ test("arquivar: o pedido a fazer sai do quadro, que fica com as quatro abas da p
   await page.screenshot({ path: `${SHOTS}/escritorio-arquivar.png` });
   await card.getByRole("button", { name: "Arquivar" }).click();
   await expect(card).toBeHidden();
-  await expect(page.locator(".retro-talk").getByRole("log")).toContainText("arquivou o pedido 3", { timeout: 30_000 });
+  await expect(page.locator(".retro-talk-log")).toContainText("arquivou o pedido 3", { timeout: 30_000 });
   await expect(board.getByRole("button", { name: /^Pedido 3: Um pedido que ninguém vai fazer/ })).toHaveCount(0);
   // O arquivado não tem aba (6/dez): as quatro da parede, e o cabeçalho não o conta.
   await expect(board.getByRole("tab")).toHaveCount(4);
@@ -442,7 +485,7 @@ test("pausar e soltar: o pedido em andamento fica travado, e o soltar o põe em 
   const title = (await card.getByRole("heading").first().textContent()) ?? "";
   await card.getByRole("button", { name: "Pausar a sessão" }).click();
   await expect(card).toBeHidden();
-  const talk = page.locator(".retro-talk").getByRole("log");
+  const talk = page.locator(".retro-talk-log");
   await expect(talk).toContainText("pediu a pausa do pedido", { timeout: 30_000 });
   await expect(talk).toContainText("estacionou o pedido", { timeout: 30_000 });
   // O travado fica na aba "Fazendo", com a marca na ficha e o contador em vermelho (13/dez).

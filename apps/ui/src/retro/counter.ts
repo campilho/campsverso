@@ -10,6 +10,8 @@ import { ofName } from "../locale.ts";
 import { Portrait } from "../panels/portrait.ts";
 import { whoOf, type DevCard, type GuardCard, type ManagerCard, type RobotView, type WorkshopCard } from "./cards.ts";
 import { actionIcon } from "./icons.ts";
+import { phoneIcon, speechIcon } from "./pixels.ts";
+import { countsLabel, type TalkCounts } from "./talk.ts";
 
 /** O que os cartões pedem à tela; quem decide se vale é o kernel. */
 export interface CounterActions {
@@ -22,6 +24,8 @@ export interface CounterActions {
   screen(devId: string): void;
   answer(handId: string): void;
   ficha(id: string, name: string): void;
+  /** O quadrado da conversa: abre o painel, ou o fecha. */
+  toggleTalk(): void;
 }
 
 export interface CounterInput {
@@ -30,12 +34,69 @@ export interface CounterInput {
   readonly guard: GuardCard;
   readonly workshop: WorkshopCard | undefined;
   readonly connected: boolean;
+  /** O que há de novo na conversa. */
+  readonly talk: TalkCounts;
 }
 
-/** O busto de 40 px da folha, em 3x: o CSS o mostra com 60, 44 ou 70 px sem borrar. */
-const FACE_PX = 120;
 /** O ícone da mão na folha dos ícones. */
 const HAND = "mao";
+/** O busto de 40 px da folha, em 3x: o CSS o mostra com 60, 44 ou 70 px sem borrar. */
+const FACE_PX = 120;
+/** A letra da tecla no canto do botão; quem a lê em voz alta já tem a janela dos comandos. */
+function keyTip(key: string): HTMLElement {
+  const node = el("kbd", { className: "card-key" }, key);
+  node.setAttribute("aria-hidden", "true");
+  return node;
+}
+
+/** O quadrado da conversa: três lugares fixos, a mão, a fala e o recado, cada um com o seu número. */
+class TalkSquare {
+  readonly element: HTMLButtonElement;
+  private readonly hand = el("span", { className: "square-hand" });
+  private readonly numbers = { hands: el("b", {}), speeches: el("b", {}), notes: el("b", {}) };
+  private readonly word = el("span", { className: "square-word" });
+  private readonly places: Record<"hands" | "speeches" | "notes", HTMLElement>;
+  private open = false;
+  private label = "";
+
+  constructor(onClick: () => void) {
+    this.element = plain("retro-card talk-square", onClick);
+    this.places = {
+      hands: el("span", { className: "square-hands" }, this.hand, this.numbers.hands),
+      speeches: el("span", { className: "square-small" }, speechIcon(), this.numbers.speeches),
+      notes: el("span", { className: "square-small" }, phoneIcon(), this.numbers.notes),
+    };
+    this.element.append(this.places.hands, this.places.speeches, this.places.notes, this.word, keyTip("C"));
+    this.element.setAttribute("aria-controls", "retro-panel-conversa");
+    this.setOpen(false);
+  }
+
+  setArt(art: ArtManifest): void {
+    this.hand.replaceChildren(actionIcon(art, HAND));
+  }
+
+  setOpen(open: boolean): void {
+    this.open = open;
+    this.element.classList.toggle("open", open);
+    this.element.setAttribute("aria-expanded", open ? "true" : "false");
+    setText(this.word, open ? "Fechar" : "Conversa");
+    this.name();
+  }
+
+  update(counts: TalkCounts): void {
+    for (const place of ["hands", "speeches", "notes"] as const) {
+      this.places[place].classList.toggle("on", counts[place] > 0);
+      setText(this.numbers[place], counts[place] === 0 ? "" : counts[place] > 99 ? "99" : String(counts[place]));
+    }
+    this.element.classList.toggle("waiting", counts.waiting && counts.hands > 0);
+    this.label = countsLabel(counts);
+    this.name();
+  }
+
+  private name(): void {
+    setLabel(this.element, this.open ? `Fechar a ${this.label.toLowerCase()}` : this.label);
+  }
+}
 
 function setText(node: HTMLElement, text: string): void {
   if (node.textContent !== text) {
@@ -184,6 +245,7 @@ export class Counter {
   private readonly workshopBox: HTMLElement;
   private readonly workshopList = el("ul", { className: "workshop-list" });
   private shownWorkshop = "";
+  private readonly square = new TalkSquare(() => { this.actions.toggleTalk(); });
 
   /** `clock` à esquerda e `tail` (o FOS 9000 e o "?") à direita são peças da moldura. */
   constructor(actions: CounterActions, clock: HTMLElement, tail: readonly HTMLElement[]) {
@@ -216,12 +278,14 @@ export class Counter {
       this.people,
       this.workshopBox,
       el("div", { className: "counter-tail" }, ...tail),
+      this.square.element,
     );
     this.element.setAttribute("aria-label", "A barra do escritório");
   }
 
   setArt(art: ArtManifest): void {
     this.art = art;
+    this.square.setArt(art);
     for (const face of [...[...this.devs.values()].map((dev) => dev.face), this.manager, this.guard]) {
       face?.dress(art);
     }
@@ -229,6 +293,16 @@ export class Counter {
     if (this.last !== undefined) {
       this.render(this.last);
     }
+  }
+
+  /** O painel da conversa abriu ou fechou. */
+  setTalk(open: boolean): void {
+    this.square.setOpen(open);
+  }
+
+  /** O foco volta ao quadrado quando o painel fecha. */
+  focusTalk(): void {
+    this.square.element.focus();
   }
 
   /** O foco volta ao rosto quando a ficha fecha. */
@@ -252,6 +326,7 @@ export class Counter {
     setText(this.guardName, input.guard.name);
     setText(this.guardLine, input.guard.line);
     this.renderWorkshop(input.workshop);
+    this.square.update(input.talk);
   }
 
   private arrange(input: CounterInput): void {
@@ -322,7 +397,7 @@ export class Counter {
       return;
     }
     const talk = plain("retro-take speak", () => { this.actions.speak(); });
-    talk.textContent = "Falar";
+    talk.append("Falar", keyTip("F"));
     talk.title = "Falar com quem está no escritório";
     talk.disabled = !enabled;
     this.managerButtons.replaceChildren(talk, take);

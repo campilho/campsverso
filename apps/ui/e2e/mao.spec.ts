@@ -27,25 +27,24 @@ test("a mão levantada: a mãozinha sobre o dev, a fila na conversa e a resposta
   await clipboard.getByRole("combobox", { name: "Para quem" }).selectOption({ label: "Kenji" });
   await clipboard.getByRole("button", { name: "Pôr no quadro" }).click();
   const card = raised.getByRole("article", { name: "O Kenji pergunta no pedido 1" });
-  await expect(card).toBeVisible({ timeout: 180_000 });
   // Na barra, o cartão do Kenji fica amarelo, e o clique leva à pergunta dele (a tela 6).
   const onBar = page.getByRole("button", { name: /^Abrir a pergunta do Kenji: espera você, pedido 1, / });
-  await expect(onBar).toBeVisible();
+  await expect(onBar).toBeVisible({ timeout: 180_000 });
+  // O quadrado da conversa fica amarelo e diz o que espera; o quadro continua à vista.
+  const square = page.locator(".talk-square");
+  await expect(square).toHaveAccessibleName(/^Conversa: 1 mão espera você/);
+  await expect(square).toHaveClass(/\bwaiting\b/);
+  await expect(page.locator(".retro-cork")).toBeVisible();
   await onBar.click();
   await expect(card.getByRole("textbox")).toBeFocused();
   await page.screenshot({ path: `${SHOTS}/escritorio-mao-na-barra.png` });
   await expect(card.locator(".retro-raised-question")).toHaveText("um arquivo por dia ou um só?");
   await expect(card.locator(".retro-raised-fallback")).toHaveText("Se ninguém responder: Sigo por: um por dia.");
-  // Pela classe: com a mão aberta, as falas ficam escondidas, e o papel não acha o que está escondido.
   const log = page.locator(".retro-talk-log");
-  // A pergunta é uma fala do Kenji, com a marca da mão e o pedido (o passo 7b).
   const asked = log.locator(".retro-say.hand");
-  await expect(asked.locator(".retro-bubble")).toHaveText("um arquivo por dia ou um só?");
-  await expect(asked.locator(".retro-say-meta")).toContainText("Kenji · ✋ pedido 1");
-  // Com a mão aberta, a conversa aumenta sozinha. Numa janela baixa (o print de 6/dez), o cartão
-  // fica dentro do painel, no lugar das falas (a ADR-0112), e o campo de falar continua à vista.
-  const talk = page.locator(".retro-talk");
-  await expect(talk).toHaveClass(/\bbig\b/);
+  await expect(asked).toHaveCount(0); // a pergunta aberta está na fila; no registro, só com a resposta
+  // O painel cobre o quadro. Numa janela baixa (o print de 6/dez), o cartão inteiro fica dentro dele,
+  // e as falas e o campo de falar continuam à vista.
   await page.setViewportSize({ width: 1280, height: 640 }); // a sala e a coluna lado a lado (a partir de 1180 px)
   const inside = async (part: string, frame = ".retro-talk"): Promise<boolean> => {
     const outer = await page.locator(frame).boundingBox();
@@ -54,14 +53,11 @@ test("a mão levantada: a mãozinha sobre o dev, a fila na conversa e a resposta
   };
   await expect.poll(() => inside(".retro-talk-raised")).toBe(true);
   await expect.poll(() => inside(".retro-talk-write")).toBe(true);
-  // O cartão inteiro à vista, sem rolar: a pergunta e os botões da resposta. Para isso o quadro
-  // mostra só o cabeçalho, e as falas saem (o cartão ficava com 46 px no primeiro conserto).
-  await expect(page.locator(".retro-cork")).toBeHidden();
   await expect.poll(() => inside(".retro-raised-options", ".retro-raised")).toBe(true);
-  await expect(log).toBeHidden();
+  await expect.poll(() => inside(".retro-raised-field", ".retro-raised")).toBe(true);
+  await expect(log).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/escritorio-mao-janela-baixa.png` });
   await page.setViewportSize({ width: 1300, height: 900 });
-  await expect(page.locator(".retro-cork")).toBeVisible(); // na janela alta, a fileira de fichas fica
   // A mãozinha no balão sobre a cabeça dele, no lugar do ícone da ação.
   const head = (who: string): Promise<string | undefined> =>
     page.evaluate((id) => (window as unknown as { campsverso: { head(id: string): string | undefined } }).campsverso.head(id), who);
@@ -74,16 +70,17 @@ test("a mão levantada: a mãozinha sobre o dev, a fila na conversa e a resposta
   // O botão responde de onde o gerente estiver: a mão sai da fila, e o dev repete a resposta.
   await card.getByRole("button", { name: "um só", exact: true }).click();
   await expect(raised).toBeHidden({ timeout: 30_000 });
-  await expect(talk).not.toHaveClass(/\bbig\b/); // a fila esvaziou: a conversa volta ao tamanho de antes
+  await expect(square).not.toHaveClass(/\bwaiting\b/);
   // A resposta é a fala do gerente, e a pergunta fica na conversa depois de sair da fila.
   await expect(log.locator(".retro-say.mine .retro-bubble").last()).toHaveText("um só", { timeout: 30_000 });
   await expect(log.locator(".retro-say.mine .retro-say-meta").last()).toContainText("→ Kenji · ✋ pedido 1"); // a quem vai (6/dez)
-  await expect(asked).toBeVisible();
+  await expect(asked.locator(".retro-bubble")).toHaveText("um arquivo por dia ou um só?");
+  await expect(asked.locator(".retro-say-meta")).toContainText("Kenji · ✋ pedido 1");
   await expect(log).toContainText("Certo: um só.", { timeout: 60_000 });
   await expect.poll(() => head("kenji"), { timeout: 15_000 }).not.toBe("mao");
   // A página recarregada volta com a pergunta e a resposta na conversa.
   await page.reload();
-  await expect(page.locator(".retro-talk").getByRole("log").locator(".retro-say.hand .retro-bubble")).toHaveText("um arquivo por dia ou um só?", {
+  await expect(page.locator(".retro-talk-log .retro-say.hand .retro-bubble")).toHaveText("um arquivo por dia ou um só?", {
     timeout: 45_000,
   });
 });

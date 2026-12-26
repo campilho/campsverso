@@ -39,6 +39,7 @@ describe("os comandos que valem neste mundo e nesta tela", () => {
     ]);
     expect(office.mouse[1]?.text).not.toContain("grama");
     expect(office.keys.map((k) => k.keys.join(" "))).toEqual(["setas", "E", "Esc", "?"]);
+    expect(commandsFor({ farm: false, scrolls: false, pausable: false, talk: true }).keys.map((k) => k.keys.join(" "))).toEqual(["setas", "E", "F", "C", "Esc", "?"]); // a tela 6
     expect(commandsFor({ farm: false, scrolls: false, pausable: true }).keys.map((k) => k.keys.join(" "))).toEqual(["setas", "E", "Esc", "P", "?"]);
   });
 
