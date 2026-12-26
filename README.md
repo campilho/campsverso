@@ -2,9 +2,11 @@
 
 [![check](https://github.com/campilho/campsverso/actions/workflows/check.yml/badge.svg)](https://github.com/campilho/campsverso/actions/workflows/check.yml)
 
-Plataforma de simulação orientada a eventos para agentes autônomos que vivem em mundos 2D. Os avatares podem ser controlados por humanos, por scripts e, a partir da v0.2, por LLMs. Na v0.4, os LLMs trabalham num escritório e programam o próprio Campsverso: pegam os pedidos do quadro, abrem PRs no GitHub, e o escritório troca sozinho para a versão nova quando o humano mescla.
+Plataforma de simulação orientada a eventos para agentes autônomos que vivem em mundos 2D. Os avatares podem ser controlados por humanos, por scripts e, a partir da v0.2, por LLMs. Na v0.4, os LLMs trabalham num escritório e programam o próprio Campsverso: pegam os pedidos do quadro, abrem PRs no GitHub, e o escritório troca sozinho para a versão nova quando o humano mescla. Na v0.5, em construção, o escritório recebe um projeto inteiro: os devs se reúnem, planejam, dividem o trabalho e entregam num ramo que só o humano promove.
 
-![O escritório do Campsverso na v0.4.0, no sandbox do demo, sem modelo: um "Para todos" com o pedido "O relógio da copa" está em "Fazendo" com os três devs, o Tiago, o Kenji e a Lívia, cada um com a sua ficha no quadro; na sala, as mãozinhas levantadas e o gerente Camps diante do quadro de cortiça; na conversa, a pergunta do Tiago, "o relógio mostra os segundos?", com os dois botões e o que ele faz se ninguém responder. Na bancada, os três robôs que os devs fizeram: o testador, o briefing e o telefone. Quando o gerente não está na sala, a pergunta vai ao celular pelo Telegram](docs/imagens/v0.4.0-o-escritorio.png)
+![O escritório do Campsverso na v0.5, no sandbox do demo com os quatro devs de hoje, sem modelo, às 09:39: a Mei, o Tiago, a Lívia e o Rafael programam cada um na sua mesa, e o gerente Camps está diante do quadro. À direita, o mural do projeto "O diário da sala", planejando, com o desenho de cada dev andando e o teto de US$ 15. Na sala, a mesa de reunião com o quadro branco, a máquina do FOS 9000 e a oficina com os seis robôs](docs/imagens/v0.5-m39-o-projeto-na-sala.png)
+
+*A v0.5, em construção: quatro devs, um por laboratório, desenham o mesmo projeto antes do plano. A última versão publicada é a [v0.4.0](docs/versoes/v0.4.0.md), e o que falta para a próxima está em [v0.5](#v05--o-escritório-que-trabalha-sozinho-em-construção).*
 
 Cada mundo é um **cartucho** (fazenda, estúdio, vilarejo…) rodando sobre um **kernel** genérico. O kernel conhece a "física" de um mundo simulado: tempo, espaço, entidades, itens, necessidades, ações e regras. Isso inclui **regras ocultas**, que os agentes precisam descobrir observando o mundo.
 
@@ -12,7 +14,7 @@ Projeto pessoal de aprendizado, construído em público com a ajuda do Claude Co
 
 ## Versões
 
-Cada versão responde a uma pergunta. As publicadas têm notas, critérios de aceite conferidos e os números da construção; cada marco teve um plano aprovado antes do código.
+Cada versão responde a uma pergunta. Quatro estão publicadas, e a quinta está em construção. As publicadas têm notas, critérios de aceite conferidos e os números da construção; cada marco teve um plano aprovado antes do código.
 
 ### v0.1.0 — Fazenda do Camps (12/out/2026)
 
@@ -91,23 +93,31 @@ A pergunta: **um dev de IA, morando num escritório do Campsverso, consegue cons
 | M29: o telefone | a mão levantada: o dev pergunta, e o gerente leva a pergunta ao celular pelo Telegram quando não está na sala; a mente do gerente, que responde pelo quadro ou liga; as cotas, o fusível e o registro de cada trava contra um laço; os comandos da rua (`/abrir`, `/fechar`, `/parar`, `/estado`); e o robô `resumo` como a criação, que manda o resumo do dia às 18:00 | concluído em 6/dez/2026 ([plano](docs/planos/m29-o-telefone.md), ADR-0098, [o relatório](docs/arena/m29-o-telefone.md)) |
 | M30: o fechamento | os critérios de aceite, os soaks no código final, as notas e a tag `v0.4.0` | concluído em 6/dez/2026 ([plano](docs/planos/m30-o-fechamento-da-v0.4.md), ADR-0099) |
 
-## A seguir: v0.5
+### v0.5 — O escritório que trabalha sozinho (em construção)
 
-A v0.5 é **o escritório que trabalha sozinho**. A pergunta dela: o escritório recebe um requisito de uma página e entrega sozinho um pacote novo do mundo, rodando? O humano fica no começo (o requisito), nas dúvidas (o telefone) e no fim (a promoção). O plano macro está em [docs/planos/v0.5-macro.md](docs/planos/v0.5-macro.md), e as decisões, na [ADR-0101](docs/decisoes/0101-decisoes-do-plano-macro-da-v0-5.md).
+A pergunta: **o escritório recebe um requisito de uma página e entrega sozinho um projeto, rodando? E o que precisa existir para ele trabalhar por dias sem ninguém na operação?** O humano fica no começo (o requisito), nas dúvidas (o telefone) e no fim (a promoção). O `main` continua só dele.
 
-São nove marcos, do M31 ao M39 (a equipagem entrou antes do exame em 21/dez):
+Até aqui, o escritório já fez um projeto inteiro, a tela da ficha, em 24 e 25/dez: 12 pedidos, US$ 20,62 de um teto de US$ 25. Mas ainda precisou de muita ajuda, e ficou no nível N1 de autonomia. O exame, um segundo projeto pequeno, mede se os consertos feitos depois dele levam ao N3.
 
-1. **A base:** a revisão das dependências, a segurança que não usa modelo e a instalação pelo README, escrita para um agente instalar sozinho. Feita em 13/dez ([plano](docs/planos/m31-a-base.md), [ADR-0102](docs/decisoes/0102-a-base-dependencias-seguranca-e-instalacao.md)), com a prova da instalação numa máquina limpa na v0.6 ([ADR-0116](docs/decisoes/0116-o-que-sai-da-v0-5-e-o-mundo-mais-novo.md)).
-2. **O escritório que não para:** o pedido que atravessa sessões, a saída de uma trava, o Mac que dorme e acorda, e o teto de gasto por projeto.
-3. **As pessoas e as portas:** o login, os papéis, a rede de casa e vários aparelhos ao mesmo tempo.
-4. **A ficha** de cada personagem: um dado por pessoa, com o que ela pode fazer, que o kernel faz valer, e a alçada do gerente, que já pausa um dev em laço. Feita em 16/dez ([plano](docs/planos/m34-a-ficha.md), [ADR-0105](docs/decisoes/0105-a-ficha.md)).
-5. **O projeto:** o plano feito pelo escritório, o ramo do projeto, a integração sem o humano e a homologação. O `main` continua só do humano.
-6. **O FOS 9000,** o Oráculo da organização ([ADR-0094](docs/decisoes/0094-a-organizacao-o-oraculo-e-as-trocas-controladas.md)).
-7. **A reunião e a meta** dada ao gerente, com as telas do projeto: abrir, acompanhar e ajustar.
-8. **A equipagem:** cada dev com um perfil de planejar e outro de executar, o desenho antes do plano e quatro devs, um por laboratório: o Tiago, o Rafael, a Lívia e a Mei. Feita em 23/dez ([plano](docs/planos/m38-a-equipagem.md), [ADR-0110](docs/decisoes/0110-a-equipagem.md), [a prova dos perfis](docs/arena/m38-os-perfis.md)).
-9. **O exame:** um segundo projeto feito pelo escritório, os ajustes da ficha, comparado com o primeiro, e as provas da versão inteira ([ADR-0114](docs/decisoes/0114-a-nova-meta-da-v0-5.md)). A v0.6 abre com os conectores, o escritório com uma conta só ([ADR-0117](docs/decisoes/0117-os-conectores.md)); o marco zero de um cartucho novo, o Camps Research Studio, vem depois deles.
+[Rascunho das notas](docs/versoes/v0.5.0.md) · [critérios de aceite, com o estado de cada um](docs/aceite-v0.5.md) · [plano macro](docs/planos/v0.5-macro.md) e [ADR-0101](docs/decisoes/0101-decisoes-do-plano-macro-da-v0-5.md) · as provas: [a decisão do gerente](docs/arena/m35-a-decisao-do-gerente.md), [as perguntas do FOS 9000](docs/arena/m36-as-perguntas-do-fos.md), [a abertura](docs/arena/m37-a-abertura.md), [os perfis dos devs](docs/arena/m38-os-perfis.md) e [o ensaio](docs/arena/m39-o-ensaio.md)
 
-Os três consertos de robustez que a v0.4 deixou nas notas já entraram ([ADR-0100](docs/decisoes/0100-a-robustez-depois-da-v0-4.md)). O estúdio do podcast, que a [ADR-0064](docs/decisoes/0064-a-v0-3-e-a-fazenda-sofisticada.md) punha na v0.5, vem depois.
+**Em 26/dez/2026:** dos nove marcos, três estão concluídos (✅), cinco estão construídos e esperam uma prova ou o fechamento (🟡), e o último está em andamento (🔵).
+
+| Marco | Entrega | Situação | O que falta |
+|---|---|---|---|
+| M31: a base | o registro de tudo o que vem de fora e o `make dependencias`; os avisos de segurança do GitHub; a instalação pelo README, escrita para um agente, com o `make conferir` | ✅ concluído em 13/dez/2026 ([plano](docs/planos/m31-a-base.md), ADR-0102) | nada; a prova da instalação numa máquina limpa foi para a v0.6 (ADR-0116) |
+| M32: o escritório que não para | o pedido que atravessa várias sessões, com uma nota de passagem; o detector de trava, sem modelo; os freios do gerente; o Mac que dorme e acorda; o supervisor que sobe com o login; o teto que pausa e avisa | 🟡 construído em 13/dez/2026 ([plano](docs/planos/m32-o-escritorio-que-nao-para.md), ADR-0103) | a semana sem reinício à mão, de 28/dez a 4/jan |
+| M33: as pessoas e as portas | o login, os papéis decididos no servidor, a rede de casa só por HTTPS e um assento por vez para o gerente | 🟡 construído em 15/dez/2026 e ligado no escritório vivo em 16/dez ([plano](docs/planos/m33-as-pessoas-e-as-portas.md), ADR-0104) | o uso com gente de verdade: o iPad, o iPhone, duas pessoas ao mesmo tempo e um convidado |
+| M34: a ficha | um dado por pessoa do mundo, com a mente, as mãos, as permissões, a alçada e os limites; o kernel recusa o que ela não dá | ✅ concluído em 16/dez/2026 ([plano](docs/planos/m34-a-ficha.md), ADR-0105) | nada |
+| M35: o projeto | o plano como dado e o ramo do projeto; a entrega que entra sozinha por quatro travas (o CI, a constituição, o revisor de outra família e o aceite do gerente); a homologação num contêiner; o PR final, que só o humano mescla; o teto por projeto | 🟡 construído em 19/dez/2026, com o primeiro projeto em 24 e 25/dez ([plano](docs/planos/m35-o-projeto.md), ADR-0106) | o nível N2 de autonomia, que depende do exame |
+| M36: o FOS 9000 | a memória da organização numa sala do escritório: guarda documentos, decisões e regras, e responde com as fontes conferidas por código; nada entra sem um humano aprovar | 🟡 construído em 20/dez/2026 ([plano](docs/planos/m36-o-fos-9000.md), ADR-0107), com 39 de 40 na prova | três usos de verdade: um arquivo carregado, um dev que pergunte no meio de um pedido e uma regra da casa |
+| M37: a reunião e a meta | o projeto que começa num texto livre; a reunião dos devs, com até cinco perguntas ao dono; a especificação; o plano que cobre cada história; o mural e as telas do projeto | 🟡 construído em 20/dez/2026, com a primeira abertura de verdade em 24/dez ([plano](docs/planos/m37-a-reuniao-e-a-meta.md), ADR-0108) | o fechamento; as perguntas ao dono e a reunião de rota só rodaram nas provas e nos testes |
+| M38: a equipagem | quatro devs, um por laboratório: o Tiago (Anthropic), o Rafael (OpenAI), a Lívia (Google) e a Mei (DeepSeek); cada um com um perfil de planejar e outro de executar, escolhidos numa prova; o desenho antes do plano | ✅ concluído em 23/dez/2026 ([plano](docs/planos/m38-a-equipagem.md), ADR-0110) | nada; o lote da noite foi adiado |
+| M39: o exame e o fechamento | o ensaio, com a tela da ficha; os consertos dele; o exame, com os ajustes da ficha; as provas da versão inteira e a tag `v0.5.0` | 🔵 em andamento: o ensaio terminou em 25/dez/2026 ([plano](docs/planos/m39-o-exame-e-o-fechamento.md), [a nova meta](docs/planos/m39-a-nova-meta.md), ADR-0109, ADR-0112 e ADR-0114) | o exame, marcado para 26 e 27/dez; a tela 6; a janela das versões; os testes longos no código final. A tag, a partir de 15/jan |
+
+## A seguir: v0.6
+
+A v0.6 abre com **os conectores**: o escritório inteiro com uma conta só, a assinatura que a pessoa já paga (o ChatGPT, o Claude ou outra), ao lado da chave de API ([plano](docs/planos/v0.6-os-conectores.md), [ADR-0117](docs/decisoes/0117-os-conectores.md)). O código começa depois da tag da v0.5. Depois deles vem o Camps Research Studio, o primeiro cartucho novo feito pelo escritório. O estúdio do podcast, que a [ADR-0064](docs/decisoes/0064-a-v0-3-e-a-fazenda-sofisticada.md) punha na v0.5, fica para mais adiante.
 
 ## Como funciona
 
@@ -145,6 +155,7 @@ flowchart LR
 - **Vários avatares:** os ajudantes da Morada do Sol entram e saem do mundo, cada um com o seu script, e cada avatar vê só o que está à volta dele (ADR-0072).
 - **O escritório tem efeitos fora do mundo** (v0.4). A entrega do dev vira um PR no GitHub pelo `codehost`, e só o humano mescla. O `supervisor` testa a versão nova numa cópia, troca o escritório vivo quando o CI fica verde e volta atrás se ela falhar (ADR-0083).
 - **As mãos do dev ficam atrás de uma porta** (ADR-0089): o nosso harness, o Claude Code ou o Codex, com as chaves de API sempre no Mac. Desde o M28, cada dev programa num computador só dele, um contêiner do Docker sem internet, que liga quando o dev chega e desliga quando ele vai embora (ADR-0096).
+- **Um projeto anda sem o humano até a porta** (v0.5). As entregas entram no ramo do projeto por quatro travas, e o supervisor sobe cada ponta num contêiner sem internet, roda os testes da tela e manda a foto ao telefone; o `main` continua só do humano (ADR-0106).
 
 ## Para instalar com um agente
 
@@ -184,7 +195,7 @@ Cada dev programa num contêiner do Docker sem internet (ADR-0096).
 
 ### Nível 4: o escritório vivo
 
-O escritório vivo precisa de um GitHub App instalado num repositório, de um bot do Telegram e de um mundo próprio em `config/worlds/`. Hoje os mundos 02 a 04 são deste escritório, com o nosso App e o nosso repositório; um mundo para outra pessoa fica para quando houver a segunda organização (ADR-0094). O `make conferir NIVEL=4` mostra a lista que o supervisor confere antes de subir.
+O escritório vivo precisa de um GitHub App instalado num repositório, de um bot do Telegram e de um mundo próprio em `config/worlds/`. Hoje os mundos 02 a 06 são deste escritório, com o nosso App e o nosso repositório; um mundo para outra pessoa fica para quando houver a segunda organização (ADR-0094). O `make conferir NIVEL=4` mostra a lista que o supervisor confere antes de subir.
 
 O supervisor sobe numa aba do terminal (`make escritorio`) ou como serviço do usuário, que sobe com o login e volta sozinho se cair: `make escritorio-instalar` (no Mac, um agente do `launchd`; no Linux, a unidade do `systemd` do usuário; sem `sudo`). Pare antes o supervisor da aba do terminal. `make escritorio-instalar SECO=1` só mostra o arquivo, os logs ficam em `../campsverso-vivo/logs`, e `make escritorio-remover` tira o serviço. Uma configuração errada (o mundo, a chave do App) faz o serviço sair e ficar parado: o motivo está no log.
 
@@ -214,7 +225,7 @@ make sandbox MUNDO=farm-boavista-01 # o mesmo, na Fazenda Boa Vista
 make sandbox MENTE=camps            # o LLM assume o Camps (precisa de ANTHROPIC_API_KEY no .env)
 make sandbox MUNDO=farm-morada-do-sol-01  # a Fazenda Morada do Sol (v0.3), com a névoa, a noite e a lanterna
 make jogar   # o sandbox de quem joga: começa pausado e a tela do jogador assume o Camps; RETOMAR=data/sandbox/<pasta> continua
-make sandbox MUNDO=office-campsverso-demo  # o escritório a 72×, na planta da reforma: os três devs com o dev-script, sem modelo
+make sandbox MUNDO=office-campsverso-demo  # o escritório a 72×, na planta com a sala do FOS 9000: três devs com o dev-script, sem modelo
 make escritorio     # o escritório vivo, em tempo real, sob o supervisor; entre como o gerente em http://127.0.0.1:8765/?assumir=1
 make escritorio-instalar  # o mesmo, como serviço do usuário (launchd no Mac, systemd no Linux): sobe com o login e volta se cair
 make pessoa QUEM=ana PAPEL=player  # uma pessoa que entra no escritório, com a senha pedida no terminal
