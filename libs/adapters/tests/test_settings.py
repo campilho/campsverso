@@ -3,7 +3,13 @@ from typing import Any
 
 import pytest
 
-from campsverso_adapters import helper_minds_as_default, load_env, load_world, world_with_minds
+from campsverso_adapters import (
+    helper_minds_as_default,
+    load_env,
+    load_world,
+    newest_office,
+    world_with_minds,
+)
 from campsverso_adapters.settings import PhoneSettings, duration_seconds, size_bytes, with_ficha
 from campsverso_contracts.models import DataFichaV1
 
@@ -489,3 +495,11 @@ def test_os_parametros_do_mundo_sao_um_mapa(tmp_path: Path) -> None:
     bad.write_text(doc.replace("parametros:\n", "parametros: [x]\nantes:\n", 1), "utf-8")
     with pytest.raises(ValueError, match="parametros é um mapa"):
         load_world(bad, root=REPO)
+
+
+def test_o_escritorio_mais_novo_e_o_de_maior_numero(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError, match="nenhum office-campsverso"):
+        newest_office(tmp_path)
+    for name in ("campsverso-02", "campsverso-9", "campsverso-10", "campsverso-demo", "outro-99"):
+        (tmp_path / f"office-{name}.yaml").touch()
+    assert newest_office(tmp_path).stem == "office-campsverso-10"  # pelo número, e não pelo texto

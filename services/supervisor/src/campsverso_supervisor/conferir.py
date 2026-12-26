@@ -1,6 +1,6 @@
 """O `make conferir` (ADR-0102, decisão 9): o que a instalação tem e o que falta, nível por nível.
 
-    uv run python -m campsverso_supervisor.conferir [--nivel 2] [--mundo office-campsverso-05]
+    uv run python -m campsverso_supervisor.conferir [--nivel 2] [--mundo <mundo>]
 
 Os quatro níveis do README: (1) sem chave nenhuma, (2) com um modelo, (3) o computador do dev e
 (4) o escritório vivo. Cada linha diz o que foi conferido e, se falta, o comando do conserto, ou
@@ -8,7 +8,8 @@ que o passo é da pessoa (criar uma conta ou uma chave, escrever no `.env`).
 
 Só confere: não chama modelo nem rede, não escreve nada. Das chaves, diz só o nome e se está no
 `.env` ou no ambiente; nunca lê um valor para mostrar. O nível 4 é a mesma lista que o supervisor
-confere antes de subir uma versão (a receita, ADR-0100).
+confere antes de subir uma versão (a receita, ADR-0100), no mundo que o escritório vivo roda ou, se
+ele nunca subiu, no mais novo.
 
 Sai com 1 quando falta algo obrigatório até o `--nivel` pedido (1, por padrão).
 """
@@ -28,13 +29,13 @@ from typing import Any, cast
 
 from campsverso_supervisor.receita import ENV, needs
 from campsverso_supervisor.servico import installed
+from campsverso_supervisor.state import State
 
 # Um comando local, com o prazo: (o código de saída, a saída); 127 sem o programa, 124 no prazo.
 type Run = Callable[[Sequence[str], float], tuple[int, str]]
 
 SECONDS = 20.0
 COLIMA_PROFILE = "campsverso"  # o perfil do Colima do computador do dev (ADR-0096)
-WORLD = "office-campsverso-05"
 MODEL_KEYS = ("ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY")
 PERSON = "passo seu: "  # o agente para e diz o que a pessoa precisa fazer
 
@@ -222,6 +223,14 @@ def home_network(root: Path, folder: Path | None = None, now: datetime | None = 
     return Item(f"o certificado da rede de casa (vale até {until})", True)
 
 
+def office_world(root: Path, home: Path | None = None) -> str:
+    """O mundo que o escritório vivo roda, anotado em `home` pelo supervisor, ou o mais novo."""
+    from campsverso_adapters.settings import newest_office  # como na receita
+
+    lived = None if home is None else State.load(home / "estado.json").world
+    return Path(lived).stem if lived else newest_office(root / "config" / "worlds").stem
+
+
 def _minds(root: Path, world: Path) -> list[str]:
     from campsverso_adapters.settings import load_world  # como na receita
 
@@ -242,7 +251,7 @@ def check(
     environ: Mapping[str, str],
     run: Run,
     platform: str = sys.platform,
-    world: str = WORLD,
+    world: str | None = None,
     env_file: Path | None = None,
     service: bool | None = None,
     certificate: Path | None = None,
@@ -253,7 +262,7 @@ def check(
         level_1(root, names, run),
         level_2(names),
         level_3(docker, image, run, platform),
-        level_4(root, world, names, service, certificate),
+        level_4(root, world or office_world(root), names, service, certificate),
     ]
 
 
@@ -274,11 +283,12 @@ def report(levels: Sequence[Level]) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="o que a instalação tem e o que falta")
     parser.add_argument("--nivel", type=int, default=1, choices=[1, 2, 3, 4])
-    parser.add_argument("--mundo", default=WORLD, help="o mundo do nível 4")
+    parser.add_argument("--mundo", help="o mundo do nível 4 (padrão: o vivo, ou o mais novo)")
     parser.add_argument("--env-file", type=Path, help="o .env (padrão: o da raiz)")
     args = parser.parse_args(argv)
     root = Path.cwd()
-    levels = check(root, os.environ, run_command, world=args.mundo, env_file=args.env_file)
+    world = args.mundo or office_world(root, root.parent / "campsverso-vivo")
+    levels = check(root, os.environ, run_command, world=world, env_file=args.env_file)
     print(report(levels))
     return 0 if all(level.ready for level in levels[: args.nivel]) else 1
 
