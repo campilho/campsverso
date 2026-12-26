@@ -20,3 +20,8 @@ data,provedor,movimento,usd,brl,iof_brl,saldo_usd,nota
 2026-11-28,OpenRouter,compra,50.00,326.67,11.05,49.96,"a recarga da tarde, depois do laço; a data é a do histórico da OpenRouter; o valor no cartão informado pelo usuário em 5/dez"
 2026-12-04,Anthropic,saldo,,,,18.07,"na Claude Platform, informado pelo usuário em 4/dez, no fechamento do M28; o saldo é dividido com outro projeto do usuário, com outra chave, desde 14/nov: nos últimos 30 dias, o Console marca US$ 80,98 na chave do Campsverso e US$ 98,40 na do outro projeto"
 2026-12-04,OpenRouter,saldo,,,,48.88,"informado pelo usuário em 4/dez, no fechamento do M28"
+2026-12-26,Anthropic,saldo,,,,76.90,"na Claude Platform, informado pelo usuário, antes do exame"
+2026-12-26,OpenAI,saldo,,,,29.01,"no painel da OpenAI, informado pelo usuário, antes do exame"
+2026-12-26,Google,saldo,,,,15.36,"estimado do crédito em reais informado pelo usuário, antes do exame"
+2026-12-26,OpenRouter,saldo,,,,44.49,"lido pela API, no painel de saldos, antes do exame"
+2026-12-26,DeepSeek,saldo,,,,9.61,"lido pela API, no painel de saldos, antes do exame"
