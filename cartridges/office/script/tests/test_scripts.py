@@ -129,6 +129,19 @@ def test_o_dev_nao_responde_a_outro_dev() -> None:
     assert proposal["action"] != "say"
 
 
+def test_o_bom_dia_e_de_quem_chega_e_nao_de_quem_ja_estava_na_troca_de_versao() -> None:
+    """Na troca de versão, o processo sobe de novo e esquece: os quatro diziam bom dia outra vez."""
+    door = _thing("porta", "door", 9, 9)
+
+    def first(at: tuple[int, int]) -> dict[str, Any]:
+        view = _view(at=at)
+        view["entities"].append(door)
+        return dict(DevScript.load().decide(view))
+
+    assert first((9, 8))["params"] == {"text": "Bom dia!", "to": "gerente"}
+    assert first((4, 5))["action"] != "say"
+
+
 def test_o_dev_responde_a_quem_falou_com_ele_antes_de_tudo() -> None:
     heard = [{"tick": 5, "avatar_id": "gerente", "text": "Tudo certo?", "listener_id": "camps"}]
     proposal = _dev().decide(_view(heard=heard, tickets=[_ticket(1, "a_fazer")]))

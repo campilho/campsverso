@@ -133,6 +133,12 @@ def ready(view: View, item: Mapping[str, Any], me: str) -> bool:
     return all(int(n) in accepted for n in str(a.get("depende") or "").split())
 
 
+def already_in(view: View) -> bool:
+    """O avatar já está sala adentro, longe da porta por onde se chega."""
+    doors = [d["position"] for d in entities(view, DOOR) if d.get("position") is not None]
+    return bool(doors) and not any(adjacent(position(view), d) for d in doors)
+
+
 def heard_from_others(view: View) -> list[Mapping[str, Any]]:
     """O que disseram com este avatar, ou perto dele, desde a última foto (ADR-0078)."""
     mine = me(view)
@@ -402,6 +408,7 @@ class DevScript:
     sizes: Mapping[str, int]
     announced: set[str] = field(default_factory=set[str])  # os pedidos já anunciados
     greeted: int = 0  # o dia do último bom-dia
+    awake: bool = False  # já decidiu alguma vez neste processo
     lunched: int = 0  # o dia do último aviso do almoço
     routine: Routine | None = None
     # O que o dev prometeu na conversa e a rotina cumpre (ADR-0093, decisão 10): uma ação de
@@ -441,6 +448,10 @@ class DevScript:
 
     def decide(self, view: View) -> Proposal:
         mine, here = me(view), position(view)
+        if not self.awake:
+            self.awake = True
+            if already_in(view):  # o processo subiu de novo com ele na sala: não chegou agora
+                self.greeted = day_of(view)
         speech = heard_from_manager(view)
         manager = next(
             (e for e in entities(view, "avatar") if attrs(e).get("papel") == "gerente"), None
