@@ -117,7 +117,7 @@ Até aqui, o escritório já fez um projeto inteiro, a tela da ficha, em 24 e 25
 
 ## A seguir: v0.6
 
-A v0.6 abre com **os conectores**: o escritório inteiro com uma conta só, a assinatura que a pessoa já paga (o ChatGPT, o Claude ou outra), ao lado da chave de API ([plano](docs/planos/v0.6-os-conectores.md), [ADR-0117](docs/decisoes/0117-os-conectores.md)). O código começa depois da tag da v0.5. Depois deles vem o Camps Research Studio, o primeiro cartucho novo feito pelo escritório. O estúdio do podcast, que a [ADR-0064](docs/decisoes/0064-a-v0-3-e-a-fazenda-sofisticada.md) punha na v0.5, fica para mais adiante.
+A v0.6 abre com **os conectores**: o escritório inteiro com uma conta só, a assinatura que a pessoa já paga (o ChatGPT, o Claude ou outra), ao lado da chave de API ([plano](docs/planos/v0.6-os-conectores.md), [ADR-0117](docs/decisoes/0117-os-conectores.md)). Junto vem **o escritório de cada um**: outra pessoa sobe o escritório vivo dela sem tocar no código, com o repositório dela ou sem GitHub, e continua recebendo as versões novas ([plano](docs/planos/v0.6-o-escritorio-de-cada-um.md), [ADR-0118](docs/decisoes/0118-o-escritorio-de-cada-um.md)). O código começa depois da tag da v0.5. Depois deles vem o Camps Research Studio, o primeiro cartucho novo feito pelo escritório. O estúdio do podcast, que a [ADR-0064](docs/decisoes/0064-a-v0-3-e-a-fazenda-sofisticada.md) punha na v0.5, fica para mais adiante.
 
 ## Como funciona
 
@@ -195,7 +195,7 @@ Cada dev programa num contêiner do Docker sem internet (ADR-0096).
 
 ### Nível 4: o escritório vivo
 
-O escritório vivo precisa de um GitHub App instalado num repositório, de um bot do Telegram e de um mundo próprio em `config/worlds/`. Hoje os mundos 02 a 06 são deste escritório, com o nosso App e o nosso repositório; um mundo para outra pessoa fica para quando houver a segunda organização (ADR-0094). O `make conferir NIVEL=4` mostra a lista que o supervisor confere antes de subir.
+O escritório vivo precisa de um GitHub App instalado num repositório, de um bot do Telegram e de um mundo próprio em `config/worlds/`. Hoje os mundos 02 a 06 são deste escritório, com o nosso App e o nosso repositório; o escritório vivo de outra pessoa chega na v0.6 ([plano](docs/planos/v0.6-o-escritorio-de-cada-um.md)). O `make conferir NIVEL=4` mostra a lista que o supervisor confere antes de subir.
 
 O supervisor sobe numa aba do terminal (`make escritorio`) ou como serviço do usuário, que sobe com o login e volta sozinho se cair: `make escritorio-instalar` (no Mac, um agente do `launchd`; no Linux, a unidade do `systemd` do usuário; sem `sudo`). Pare antes o supervisor da aba do terminal. `make escritorio-instalar SECO=1` só mostra o arquivo, os logs ficam em `../campsverso-vivo/logs`, e `make escritorio-remover` tira o serviço. Uma configuração errada (o mundo, a chave do App) faz o serviço sair e ficar parado: o motivo está no log.
 
