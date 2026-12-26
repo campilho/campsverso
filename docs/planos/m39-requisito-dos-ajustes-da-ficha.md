@@ -51,7 +51,7 @@ A janela está em `apps/ui/src/retro/fichadialog.ts`, e o preparo dos textos, em
 - Abro as memórias do Tiago e vejo as crenças sem rolar.
 - Vejo o medidor abaixo de 80%, perto do limite e acima dele, num teste.
 - Abro no celular.
-- Os testes que já existem continuam passando, e o que é novo tem os seus.
+- Os testes que já existem continuam passando. Os que conferem o texto cru, os nomes ou a ordem de antes mudam junto com a tela. O que é novo tem os seus.
 
 ---
 
