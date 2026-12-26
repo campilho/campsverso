@@ -58,6 +58,7 @@ from campsverso_office_sim.config import (
     office_hours,
     on_call,
     ticks_of_minutes,
+    window_left,
     workday,
 )
 from campsverso_office_sim.config import minutes as minute_of
@@ -120,10 +121,12 @@ def summon_of(view: WorldView, avatar_id: str) -> Summon | None:
 
 
 def start_summon(view: WorldView, ops: WorldOps, dev: str, by: str, origin: str) -> None:
-    """A convocação começa: o dev chega depois do deslocamento e fica até o teto."""
+    """A convocação começa: o dev chega depois do deslocamento e fica até o teto, ou até a janela
+    do dia fechar, o que vier antes: é a hora que a tela mostra."""
     rules = on_call(view, dev)
     arrives = view.tick + ticks_of_minutes(view, float(rules.get("arrive_minutes", 2)))
-    until = view.tick + ticks_of_minutes(view, float(rules.get("max_hours", 6)) * 60)
+    stay = min(float(rules.get("max_hours", 6)) * 60, window_left(view, rules))
+    until = view.tick + ticks_of_minutes(view, stay)
     ops.set_attributes(
         dev,
         visible={
@@ -197,10 +200,10 @@ def _follow_summon(
             if working
             else "saida"
             if alone and not _finishes(view, ops, dev)
-            else "teto"
-            if view.tick >= summon.until
             else "janela"
             if not in_window(view, rules)
+            else "teto"
+            if view.tick >= summon.until
             else None
         )
         if why is None:

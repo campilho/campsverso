@@ -187,6 +187,12 @@ def in_window(view: WorldView, rules: Mapping[str, Any]) -> bool:
     return start <= view.minute_of_day < end
 
 
+def window_left(view: WorldView, rules: Mapping[str, Any]) -> int:
+    """Quantos minutos faltam para a janela da convocação fechar hoje."""
+    _, end = (minutes(str(hhmm)) for hhmm in rules.get("window") or ("00:00", "24:00"))
+    return end - view.minute_of_day
+
+
 def ticks_of_minutes(view: WorldView, count: float) -> int:
     """Quantos ticks têm tantos minutos, no passo do escritório."""
     return round(count * 60_000 / tick_ms(view))

@@ -82,6 +82,7 @@ A cadeira do jogador é o gerente (`player: gerente`): a tela do jogador o assum
 **A convocação** (ADR-0086): fora do expediente, entre 08:00 e 23:00, o gerente convoca o dev, só de entrar no escritório (uma vez por visita) ou pelo botão "Convocar" do painel.
 - O dev chega pela porta 2 minutos depois e fica até ser dispensado, até ninguém mais estar no gerente (o telefonista não conta, ADR-0098; quem está fazendo um pedido o termina antes de ir, ADR-0113), até 6 horas, até as 23:00 ou até o expediente começar, que o assume.
 - O vigia sai enquanto ele está.
+- O `convocado_ate`, a hora que a tela mostra, é o que vier antes: as 6 horas ou o fim da janela (as 23:00).
 - Os números ficam em `office.schedule.on_call`, e cada dev do elenco pode ter o próprio acordo.
 
 **O chamado do projeto** (ADR-0106): um projeto aberto com o trabalho fora do expediente convoca os devs sem ninguém na sala.

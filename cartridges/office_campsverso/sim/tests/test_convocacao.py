@@ -261,6 +261,9 @@ def test_a_janela_do_dia_comeca_as_8_e_acaba_as_23() -> None:
     _possess(core)
     _minutes(core, 3.1)
     assert _present(core, "tiago")
+    until = core.world.entity_map["tiago"].attributes["convocado_ate"]
+    assert isinstance(until, int)
+    assert (until - core.tick) // TICKS_PER_MINUTE == 6  # a tela diz 23:00, e não 04:50
     facts = _jump(core, 10)
     assert _only(facts, "office.staff.dismissed") == [{"avatar_id": "tiago", "reason": "janela"}]
     assert not _present(core, "tiago")
