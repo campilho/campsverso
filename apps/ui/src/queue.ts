@@ -34,9 +34,12 @@ export function idle(state: ObserverState, avatarId: string): boolean {
 
 /** O lazer no sofá, que o kernel cancela quando chega outra ação (`interrupt: cancel`). */
 export const LEISURE: readonly string[] = ["tv", "videogame"];
-/** Os passos do quadro, que não esperam o lazer acabar: escrever, pegar, aceitar ou devolver uma
- * ficha (o plano das telas, fase 6). */
-export const BOARD_STEPS: readonly string[] = ["write_ticket", "take_ticket", "accept_ticket", "return_ticket", "archive_ticket", "release_ticket", "pause_ticket"];
+/** Os passos do quadro, que não esperam o lazer acabar: os de uma ficha (o plano das telas, fase 6) e
+ * os de um projeto (no exame da v0.5, o pedido do projeto ficou parado até a TV acabar). */
+export const BOARD_STEPS: readonly string[] = [
+  "write_ticket", "take_ticket", "accept_ticket", "return_ticket", "archive_ticket", "release_ticket", "pause_ticket",
+  "request_project", "set_limits", "approve_plan", "adjust_project", "archive_project",
+];
 
 /** O avatar pode largar o que faz por outra ação: livre, ou no lazer, que o kernel cancela. */
 export function interruptible(state: ObserverState, avatarId: string): boolean {

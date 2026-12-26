@@ -1,9 +1,9 @@
 # O exame da v0.5: o requisito dos ajustes da ficha
 
-**Estado:** rascunho de 25/dez/2026, com o conteúdo que o proprietário aprovou no mesmo dia ([ADR-0115](../decisoes/0115-a-ficha-que-se-le-e-a-tela-6-num-ramo.md)). Falta o ok dele no texto. Nada foi aberto no quadro. O texto entre as linhas é o que vai na janela "Projeto" (o limite é 6.000 letras).
+**Estado:** o texto que vale, de 25/dez/2026, com o conteúdo que o proprietário aprovou no mesmo dia ([ADR-0115](../decisoes/0115-a-ficha-que-se-le-e-a-tela-6-num-ramo.md)). Em 26/dez, ele mandou fazer o gabarito com este texto. Nada foi aberto no quadro. O texto entre as linhas é o que vai na janela "Projeto" (o limite é 6.000 letras).
 
 - **Nome:** `ajustes-da-ficha` · **Título:** A ficha que se lê bem · **Teto:** US$ 10
-- **Quando:** segunda, 4/jan/2027, no expediente.
+- **Quando:** a partir de sábado, 26/dez/2026, também fora do expediente (era segunda, 4/jan; o proprietário antecipou em 26/dez).
 
 ---
 
@@ -51,7 +51,7 @@ A janela está em `apps/ui/src/retro/fichadialog.ts`, e o preparo dos textos, em
 - Abro as memórias do Tiago e vejo as crenças sem rolar.
 - Vejo o medidor abaixo de 80%, perto do limite e acima dele, num teste.
 - Abro no celular.
-- Os testes que já existem continuam passando, e o que é novo tem os seus.
+- Os testes que já existem continuam passando. Os que conferem o texto cru, os nomes ou a ordem de antes mudam junto com a tela. O que é novo tem os seus.
 
 ---
 

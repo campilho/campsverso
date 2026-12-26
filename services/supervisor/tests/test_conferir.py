@@ -9,6 +9,7 @@ import pytest
 
 from campsverso_adapters.certificate import Names, write
 from campsverso_supervisor import conferir
+from campsverso_supervisor.state import State
 
 ROOT = Path(__file__).resolve().parents[3]
 ROLES = (
@@ -143,6 +144,17 @@ def test_um_mundo_que_nao_existe(tmp_path: Path, world: str) -> None:
     env = _env(tmp_path)
     levels = conferir.check(ROOT, {}, _all_there(), world=world, env_file=env, certificate=tmp_path)
     assert [i.ok for i in levels[3].items] == [False]
+
+
+def test_o_nivel_4_e_do_mundo_vivo_ou_do_mais_novo(tmp_path: Path) -> None:
+    folder = tmp_path / "config" / "worlds"
+    folder.mkdir(parents=True)
+    for name in ("office-campsverso-04", "office-campsverso-05", "office-campsverso-teste"):
+        (folder / f"{name}.yaml").write_text(f"worldid: {name}\n")
+    home = tmp_path / "vivo"
+    assert conferir.office_world(tmp_path, home) == "office-campsverso-05"  # nunca subiu
+    State(world="config/worlds/office-campsverso-04.yaml").save(home / "estado.json")
+    assert conferir.office_world(tmp_path, home) == "office-campsverso-04"
 
 
 def test_o_servico_e_opcional_no_nivel_4(tmp_path: Path) -> None:

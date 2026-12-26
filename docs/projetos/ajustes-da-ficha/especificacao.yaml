@@ -1,0 +1,53 @@
+# A especificação, da reunião de abertura e das respostas do proprietário (ADR-0108).
+type: campsverso.data.especificacao.v1
+project: projeto-ajustes-da-ficha
+objective: "Ao abrir a ficha no escritório, o gerente encontra as instruções de cada conversa sem reler o começo comum e vê as crenças logo no alto das memórias. O cartão e as instruções ficam mais fáceis de ler, e os medidores avisam quando os textos se aproximam dos limites, sem interromper a leitura."
+stories:
+  - id: h1
+    title: "Ler o cartão e as instruções com formatação segura"
+    priority: 1
+    criteria:
+      - "QUANDO o cartão ou as instruções contêm títulos, negrito, código entre crases, listas ou parágrafos em Markdown, DEVE aparecer a formatação correspondente sem as marcas usadas para produzi-la."
+      - "QUANDO há outra sintaxe, inclusive links e imagens, DEVE aparecer como texto, sem criar links nem carregar imagens."
+      - "QUANDO qualquer dado da ficha, das instruções ou das memórias contém HTML, DEVE aparecer como texto, sem interpretar as tags nem executar conteúdo."
+  - id: h2
+    title: "Encontrar as instruções de cada conversa sem reler o começo comum"
+    priority: 1
+    criteria:
+      - "QUANDO abro as instruções de um dev, DEVE aparecer, após o eventual começo comum, esta ordem: Programar (maos), Conversar (conversa), Reunião (reuniao), FOS 9000 (fos), Regras da casa (regras) e Programar pelas ferramentas de sempre (sessao), só com Programar aberta."
+      - "QUANDO abro as instruções do gerente, DEVE aparecer, após o eventual começo comum, esta ordem: Atender a mão (mesa), Decidir num projeto (decisao) e Reunião (reuniao), só com Atender a mão aberta."
+      - "QUANDO sessao, maos e conversa do dev ou mesa, decisao e reuniao do gerente têm um começo igual, DEVE aparecer esse trecho uma única vez na primeira seção, “O que vai em todas”, inicialmente fechada, sem repeti-lo nas três partes."
+      - "QUANDO não há começo comum, DEVE aparecer o conteúdo integral de cada parte sem a seção “O que vai em todas”."
+      - "QUANDO chega uma parte desconhecida, DEVE aparecer como seção com o nome recebido e o conteúdo disponível para leitura."
+  - id: h3
+    title: "Ver a última reflexão e as crenças antes das demais memórias"
+    priority: 1
+    criteria:
+      - "QUANDO abro as memórias, DEVE aparecer nesta ordem: Última reflexão e Crenças abertas, Anotações e Episódios fechadas."
+      - "QUANDO vejo o título de uma seção de memórias, DEVE constar nele a quantidade de itens da seção, mesmo fechada."
+      - "QUANDO abro as memórias do Tiago, DEVE ser possível começar a ler as crenças sem rolar a janela."
+  - id: h4
+    title: "Conferir o tamanho das instruções de programação e das crenças"
+    priority: 1
+    criteria:
+      - "QUANDO abro as instruções de um dev, DEVE aparecer no alto uma barra com o total de letras de maos, fos e regras inteiras, antes de separar o começo comum, no formato “Programar: 7.555 de 12.000 letras”."
+      - "QUANDO abro as instruções do gerente, DEVE ficar ausente o medidor de instruções."
+      - "QUANDO abro as memórias, DEVE aparecer no alto uma barra com o total de letras das crenças no formato “Crenças: 1.660 de 4.000 letras”."
+      - "QUANDO o total fica abaixo de 80% do limite, DEVE aparecer o medidor sem aviso."
+      - "QUANDO o total atinge 80% e até 100% inclusive, DEVE aparecer o aviso em texto “Perto do limite”."
+      - "QUANDO o total ultrapassa 100%, DEVE aparecer o aviso em texto “Passou do limite”, sem cortar conteúdo nem bloquear a leitura."
+      - "QUANDO for preciso ajustar os limites de 12.000 e 4.000 letras ou o limiar de 80%, DEVE ser possível mudar os três valores em um único arquivo."
+  - id: h5
+    title: "Usar a ficha com mouse, teclado, leitor de tela ou celular"
+    priority: 1
+    criteria:
+      - "QUANDO uso o mouse ou o teclado no título de uma seção das instruções ou memórias, DEVE ser possível abrir e fechar essa seção."
+      - "QUANDO uso um leitor de tela, DEVE ser possível abrir e fechar cada seção e ouvir se está aberta ou fechada."
+      - "QUANDO abro a ficha em uma tela de 390 px de largura, DEVE ser possível ler todas as abas sem rolagem horizontal, mesmo com um caminho de arquivo comprido."
+      - "QUANDO acesso a ficha pelo caminho atual, DEVE ser mantido o conjunto de três abas com a visibilidade atual de cada uma por papel."
+      - "QUANDO faltam dados, DEVE aparecer a mesma frase de ausência de dados que aparece hoje."
+out_of_scope:
+  - "Editar a ficha, as instruções ou as memórias e ajustar limites pela tela."
+  - "Acrescentar seções de perfil, como hobby e gostos."
+  - "Alterar servidor, contratos, textos dos devs ou permissões de cada papel."
+  - "Adicionar biblioteca ou guardar novos dados."

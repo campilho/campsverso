@@ -28,6 +28,7 @@ from campsverso_adapters import (
     for_world,
     load_env,
     load_world,
+    newest_office,
 )
 from campsverso_codehost.hands import Hand, written
 from campsverso_codehost.main import dev_models, reviewer_for
@@ -38,15 +39,15 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="campsverso_codehost.revisar")
     parser.add_argument("--pr", type=int, required=True, help="o número do PR")
     parser.add_argument("--env", type=Path, default=Path("config/env/local.yaml"))
-    parser.add_argument(
-        "--world", type=Path, default=Path("config/worlds/office-campsverso-03.yaml")
-    )
+    parser.add_argument("--world", type=Path, help="o mundo (padrão: o escritório mais novo)")
     parser.add_argument("--data-dir", type=Path, help="a pasta de dados do mundo (o vivo)")
     parser.add_argument("--dry-run", action="store_true", help="imprime o comentário, sem postar")
     parser.add_argument(
         "--model", help="um dos revisores do mundo, só ele (padrão: todos, na ordem)"
     )
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    args.world = args.world or newest_office()
+    return args
 
 
 def choose(models: Sequence[str], wanted: str | None) -> tuple[str, ...]:

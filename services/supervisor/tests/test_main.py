@@ -12,7 +12,6 @@ from campsverso_supervisor.main import (
     world_source,
 )
 from campsverso_supervisor.state import (
-    DEFAULT_WORLD,
     LanWithoutLoginError,
     OtherWorldError,
     State,
@@ -32,11 +31,30 @@ W03, W04 = "config/worlds/office-campsverso-03.yaml", "config/worlds/office-camp
 MINDS = "tiago_escritorio,kenji_escritorio,livia_escritorio"
 
 
-def test_a_primeira_subida_anota_o_mundo_05_e_as_mentes() -> None:
-    state = State(commit="45ddef1")
-    remember(state, None, MINDS)
-    assert (state.world, state.mind) == (DEFAULT_WORLD, MINDS)
-    assert DEFAULT_WORLD == "config/worlds/office-campsverso-05.yaml"
+def _worlds(repo: Path, *names: str) -> Path:
+    folder = repo / "config" / "worlds"
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        (folder / f"{name}.yaml").write_text(f"worldid: {name}\n")
+    return repo
+
+
+def test_a_primeira_subida_anota_o_mundo_mais_novo_e_as_mentes(tmp_path: Path) -> None:
+    repo = _worlds(tmp_path / "repo", "office-campsverso-03", "office-campsverso-demo")
+    argv = ["--repo", str(repo), "--home", str(tmp_path / "vivo")]
+    args = _parse([*argv, "--mind", MINDS])
+    settle(args)
+    assert (args.world, args.mind) == (W03, MINDS)
+    # Um mundo novo no repositório não troca o do escritório que já vive: ele fica no anotado.
+    _worlds(repo, "office-campsverso-04")
+    args = _parse(argv)
+    settle(args)
+    assert (args.world, args.mind) == (W03, MINDS)
+
+
+def test_a_primeira_subida_sem_mundo_nenhum_e_recusada() -> None:
+    with pytest.raises(ValueError, match="precisa de um mundo"):
+        remember(State(), None, MINDS)
 
 
 def test_a_subida_sem_nada_repete_a_ultima() -> None:

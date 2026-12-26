@@ -14,7 +14,7 @@ O levantamento achou:
 - a memória do dev fica fora do snapshot e sobrevive a um reinício;
 - o escritório vivo roda da pasta em que nós trabalhamos.
 
-O usuário aprovou as 16 decisões do plano em 20/nov, com notas. Ele trouxe também o índice de agentes de código da Artificial Analysis daquela semana, com o Antigravity e o Gemini 4 Neon em primeiro (59), o Claude Code com o Fable 5.2 e com o Opus 5.5 logo atrás (58), e o Codex com o GPT-6.2 Astra em 53.
+O usuário aprovou as 16 decisões do plano em 20/nov, com notas. Ele trouxe também o índice de agentes de código da Artificial Analysis daquela semana, com o Antigravity e o Gemini 4 Neon em primeiro, o Claude Code com o Fable 5.2 e com o Opus 5.5 logo atrás, e o Codex com o GPT-6.2 Astra mais longe.
 
 ## Decisão
 

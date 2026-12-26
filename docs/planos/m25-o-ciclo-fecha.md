@@ -103,7 +103,7 @@ São cinco camadas, da mais barata para a mais cara:
 5. **Você mescla.** Quando quiser uma segunda leitura, eu reviso o PR aqui na conversa, como revisei o testador.
 
 **O modelo do revisor:**
-- **A proposta:** o Gemini 4 Neon, pela OpenRouter, a US$ 3 / 15 por milhão de tokens (entrada / saída) em 20/nov. Com o Antigravity, ele lidera o índice de agentes de código da Artificial Analysis desta semana (59).
+- **A proposta:** o Gemini 4 Neon, pela OpenRouter, a US$ 3 / 15 por milhão de tokens (entrada / saída) em 20/nov. Com o Antigravity, ele lidera o índice de agentes de código da Artificial Analysis desta semana.
 - **A calibração antes do primeiro PR,** como os controles do juiz:
   - três diffs com defeitos plantados: um teste afrouxado, um caminho da constituição e um erro de lógica;
   - lidos pelo Gemini 4 Neon e pelo GPT-6.2 Astra (US$ 8 / 40);
@@ -199,8 +199,8 @@ A criação do plano macro (§4), usada no M26: o texto que uma sessão do Claud
 - **O revisor:** o Gemini 4 Neon, com o GPT-6.2 Astra na calibração e de reserva (§2).
 - **O médio prazo,** uma revisão da ADR-0077 com o índice da Artificial Analysis de 20/nov:
   - **o Gemini 4 Neon na prova de conformidade** do nosso harness ainda no M25 (centavos), para poder ser o dev num pedido de comparação;
-  - **o M26, o Claude Code,** com o Opus 5.5 e o Fable 5.2 (58 no índice, no Claude Code);
-  - **o M27, o Antigravity com o Gemini 4 Neon** (59, o primeiro) **e o Codex com o GPT-6.2 Astra** (53). Os laboratórios trocam de modelo todo mês, então o plano do M27 confere o índice da hora.
+  - **o M26, o Claude Code,** com o Opus 5.5 e o Fable 5.2 (logo atrás do primeiro no índice, no Claude Code);
+  - **o M27, o Antigravity com o Gemini 4 Neon** (o primeiro do índice) **e o Codex com o GPT-6.2 Astra** (mais atrás). Os laboratórios trocam de modelo todo mês, então o plano do M27 confere o índice da hora.
 - **Um segundo dev,** outro avatar que também revise, continua no escritório 2 (plano macro, §10). O revisor de fora deste marco é o primeiro passo dele.
 - **O painel do elenco, para o plano do M27:** com vários modelos e harnesses ligados, o escritório precisa dizer, na própria tela, que modelo é cada personagem e quem está ligado ou desligado numa rodada. Por exemplo, o Camps no Sonnet pelo nosso harness, um segundo dev no Gemini 4 Neon pelo Antigravity, e o revisor no GPT-6.2 Astra. O plano do M27 desenha isso por inteiro: o painel do operador, o arquivo do mundo e o que o gerente vê.
 

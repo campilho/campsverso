@@ -3,7 +3,7 @@
 **Estado:** aprovado pelo proprietário em 25/dez/2026 como o exame da v0.5 e, no mesmo dia, guardado para abrir a v0.6 (ADR-0114). Nada foi aberto no quadro. O texto entre as linhas é o que vai na janela "Projeto" (o limite é 6.000 letras).
 
 - **Nome:** `research-studio` · **Título:** O Camps Research Studio · **Teto:** US$ 80, que o plano da v0.6 refaz. Abrir o projeto ainda pede o ok do proprietário.
-- **Quando:** na abertura da v0.6.
+- **Quando:** na v0.6, depois dos conectores (ADR-0117).
 
 ---
 

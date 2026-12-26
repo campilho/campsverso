@@ -42,7 +42,7 @@ NATS_ROLES := KERNEL ARCHIVER PERCEPTION CONTROLLER GATEWAY OPERATOR BUDGET MIND
 .PHONY: help setup contracts check check-rapido lint fmt types test test-py test-ts arch contracts-check compat escritorio aplicar mundo-novo \
         up stop run ui ui-build sandbox jogar escritorio-aqui soak replay metrics travas ui-e2e mapa-visual mapa-variantes arte-escritorio sessoes tools secrets fita corrida \
         arena arena-report arena-humano assistir juiz fos-prova conformidade perfis-prova maos maos-relatorio revisar revisor-calibrar \
-        tools-maos ensaio-maos homologar ensaio-homologacao computador-imagem dependencias conferir pessoa certificado
+        tools-maos ensaio-maos homologar ensaio-homologacao computador-imagem dependencias conferir pessoa certificado saldos saldo saldos-instalar saldos-remover
 
 help: ## lista os alvos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-16s %s\n", $$1, $$2}'
@@ -138,7 +138,7 @@ escritorio-aqui: up ui-build ## o escritório vivo a partir desta pasta, sem o s
 aplicar: ## a entrega do dev num ramo (ADR-0080): make aplicar PEDIDO=1 [MUNDO=office-campsverso-demo DADOS=data/sandbox/<pasta>/data]; confere de novo e cria dev/pedido-N, sem mexer no seu checkout
 	$(PY) python -m campsverso_testkit.aplicar --pedido $(PEDIDO) --world config/worlds/$(or $(MUNDO),office-campsverso-03).yaml $(if $(DADOS),--data-dir $(DADOS),)
 
-mundo-novo: ## a memória de quem continua no mundo novo (ADR-0094; ADR-0096, decisão 12): make mundo-novo DE=office-campsverso-04 PARA=office-campsverso-05 QUEM=tiago,kenji,livia [DADOS=../campsverso-vivo/dados]; antes da primeira subida do mundo novo; o tempo de cada lembrança anda a diferença entre os começos dos dois mundos, e a data fica a mesma
+mundo-novo: ## a memória de quem continua no mundo novo (ADR-0094; ADR-0096, decisão 12): make mundo-novo DE=office-campsverso-05 PARA=office-campsverso-06 QUEM=tiago,livia [DADOS=../campsverso-vivo/dados]; antes da primeira subida do mundo novo; o tempo de cada lembrança anda a diferença entre os começos dos dois mundos, e a data fica a mesma
 	@test -n "$(DE)" -a -n "$(PARA)" -a -n "$(QUEM)" || { echo "uso: make mundo-novo DE=<mundo> PARA=<mundo> QUEM=dev,dev [DADOS=pasta]"; exit 1; }
 	$(PY) python -m campsverso_testkit.mundo_novo --de $(DE) --para $(PARA) --quem $(QUEM) $(if $(DADOS),--data-dir $(DADOS),)
 
@@ -254,13 +254,13 @@ replay: ## reexecuta um dia gravado do mundo e compara com o arquivo: make repla
 metrics: ## métricas da bíblia §13 a partir do arquivo: make metrics [ARCHIVE=pasta do mundo]
 	$(PY) python -m campsverso_tools.metrics $(ARCHIVE)
 
-travas: ## as travas por dia, os freios e a linha, a partir do arquivo (ADR-0098): make travas MUNDO=office-campsverso-05 [ARCHIVE=pasta] [DE=AAAA-MM-DD] [ATE=AAAA-MM-DD]
+travas: ## as travas por dia, os freios e a linha, a partir do arquivo (ADR-0098): make travas MUNDO=office-campsverso-06 [ARCHIVE=pasta] [DE=AAAA-MM-DD] [ATE=AAAA-MM-DD]
 	$(PY) python -m campsverso_tools.limits_report $(ARCHIVE) $(if $(DE),--de $(DE),) $(if $(ATE),--ate $(ATE),)
 
-medida: ## a medida do escritório (o M32, ADR-0103), a partir do arquivo e do diário do supervisor, sem modelo: por pedido (as sessões e o jeito de cada uma, as travas e as reflexões, as mãos, as devoluções, o que o gerente fez, o custo e o tempo), por projeto (o nível de autonomia e as intervenções, com as de docs/arena/intervencoes.yaml; ADR-0109) e por dia (com as trocas, as quedas e o sono do Mac); make medida MUNDO=office-campsverso-05 ARCHIVE=../campsverso-vivo/arquivo/office-campsverso-05 [DIARIO=../campsverso-vivo/versoes/supervisor.jsonl] [DE=AAAA-MM-DD] [ATE=AAAA-MM-DD]
+medida: ## a medida do escritório (o M32, ADR-0103), a partir do arquivo e do diário do supervisor, sem modelo: por pedido (as sessões e o jeito de cada uma, as travas e as reflexões, as mãos, as devoluções, o que o gerente fez, o custo e o tempo), por projeto (o nível de autonomia e as intervenções, com as de docs/arena/intervencoes.yaml; ADR-0109) e por dia (com as trocas, as quedas e o sono do Mac); make medida MUNDO=office-campsverso-06 ARCHIVE=../campsverso-vivo/arquivo/office-campsverso-06 [DIARIO=../campsverso-vivo/versoes/supervisor.jsonl] [DE=AAAA-MM-DD] [ATE=AAAA-MM-DD]
 	$(PY) python -m campsverso_tools.medida $(ARCHIVE) $(if $(DIARIO),--diario $(DIARIO),) $(if $(DE),--de $(DE),) $(if $(ATE),--ate $(ATE),) --intervencoes $(or $(INTERVENCOES),docs/arena/intervencoes.yaml)
 
-conferir: ## o que a instalação tem e o que falta, nos quatro níveis do README (ADR-0102): sem rede, sem modelo e sem escrever nada; das chaves, só o nome; NIVEL=2 falha se faltar algo até o nível 2; MUNDO_VIVO= escolhe o mundo do nível 4 (padrão: office-campsverso-05)
+conferir: ## o que a instalação tem e o que falta, nos quatro níveis do README (ADR-0102): sem rede, sem modelo e sem escrever nada; das chaves, só o nome; NIVEL=2 falha se faltar algo até o nível 2; MUNDO_VIVO= escolhe o mundo do nível 4 (padrão: o do escritório vivo, ou o mais novo)
 	$(PY) python -m campsverso_supervisor.conferir --nivel $(or $(NIVEL),1) $(if $(MUNDO_VIVO),--mundo $(MUNDO_VIVO),)
 
 pessoa: ## as pessoas que entram no escritório (o M33, ADR-0104), em privado/pessoas.json (fora do git, 600): sem QUEM, a lista; QUEM=ana PAPEL=player cria e pede a senha duas vezes no terminal (12 caracteres ou mais; nunca por argumento); TROCAR=1 troca a senha; PAPEL= e NOME= mudam; SAIR=1 derruba as sessões abertas; ENSINA=sim|nao; REMOVER=1 tira; PESSOAS= escolhe o arquivo; os papéis: owner, operator, player e guest
@@ -274,6 +274,19 @@ dependencias: ## o fixado, o publicado e os avisos (ADR-0102): consulta o PyPI, 
 	$(PY) python -m tools.dependencias.consulta --saida $$arquivo || exit 1; \
 	$(PY) python -m tools.robos.dependencias --publicado $$arquivo || exit 1; \
 	$(if $(ESTRITO),$(PY) python -m tools.dependencias.consulta --estrito $$arquivo,true)
+
+saldos: ## o painel de saldos: quanto resta em cada provedor de modelo, o gasto do escritório por dia e a validade das chaves; lê a OpenRouter e a DeepSeek, estima os outros pelo anotado e não chama modelo; a página fica em data/saldos/painel.html; ABRIR=1 abre
+	@uv run --locked $(if $(wildcard .env),--env-file .env,) python -m tools.saldos.painel atualizar $(if $(ARQUIVO),--arquivo $(ARQUIVO),)
+	@$(if $(ABRIR),open data/saldos/painel.html,true)
+
+saldo: ## anota o saldo visto no site, ou a validade da chave: make saldo CONTA=openai USD=29.01 (ou BRL=100.33) VENCE=2027-02-21; as contas: anthropic, openai, google, openrouter e deepseek
+	@$(PY) python -m tools.saldos.painel anotar $(CONTA) $(if $(USD),--usd $(USD),) $(if $(BRL),--brl $(BRL),) $(if $(VENCE),--vence $(VENCE),)
+
+saldos-instalar: ## o painel de saldos se atualiza de hora em hora, por um agente do launchd do usuário; make saldos-remover tira
+	@$(PY) python -m tools.saldos.servico instalar
+
+saldos-remover: ## o painel de saldos para de se atualizar sozinho; os dados ficam
+	@$(PY) python -m tools.saldos.servico remover
 
 percepcao: ## tokens da percepção por dia a partir do arquivo (ADR-0056): make percepcao [ARCHIVE=pasta] [EVERY=20] [CONTAR=20]
 	$(if $(CONTAR),uv run --locked --env-file .env,$(PY)) python -m campsverso_tools.perception_budget $(ARCHIVE) --every $(EVERY) $(if $(CONTAR),--contar $(CONTAR),)

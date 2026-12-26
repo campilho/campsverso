@@ -6,7 +6,7 @@
 
 **Pronto quando** (o plano macro, §1). Na prática:
 - **um pedido grande atravessa três sessões e é entregue** no escritório vivo, cada sessão aberta com a nota da anterior;
-- **a prova do sono:** a tampa fechada no meio de uma sessão, aberta depois, e o pedido segue, com o `dormiu` e o `acordou` no diário do supervisor;
+- **a prova do sono:** a tampa fechada no meio de uma sessão, aberta depois, e o pedido segue, com o `dormiu` e o `acordou` no diário do supervisor; *saiu da v0.5 em 26/dez (ADR-0116)*;
 - **uma semana útil do escritório vivo sem ninguém no terminal:** o supervisor pelo `launchd`, de segunda a sexta, sem reinício à mão;
 - **cada freio atingido vira um fato** e aparece no `make travas`, e a medida de cada pedido (as sessões, as pausas, as interrupções, as travas, as mãos, as devoluções, o custo e o tempo) sai do arquivo por um alvo novo.
 

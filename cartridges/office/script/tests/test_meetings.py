@@ -70,6 +70,25 @@ def test_quem_foi_chamado_vai_a_mesa_senta_e_espera() -> None:
     assert _step(_view("tiago", there, at=(4, 2)))["action"] == "wait"
 
 
+def test_cada_um_vai_a_sua_cadeira_antes_de_alguem_chegar() -> None:
+    """No exame da v0.5, os quatro escolheram a primeira livre e ficaram um em cima do outro."""
+    called = _meeting("abertura", "chamada")
+    away = {"kenji": (7, 7), "tiago": (9, 9), "gerente": (8, 8)}
+    going: dict[str, Any] = {}
+    for name in away:
+        view = _view(name, called, at=away[name])
+        for one in view["entities"]:
+            if one["entity_id"] in away:
+                x, y = away[one["entity_id"]]
+                one["position"] = {"x": x, "y": y}
+        going[name] = _step(view)["params"]
+    assert going == {
+        "kenji": {"target": {"x": 2, "y": 2}},
+        "tiago": {"target": {"x": 4, "y": 2}},
+        "gerente": {"near": "mesa"},  # passou do número de cadeiras: ao lado da mesa
+    }
+
+
 def test_quem_nao_foi_chamado_ou_chegou_tarde_segue_o_dia() -> None:
     assert meeting_step(_view("livia", _meeting("abertura", "chamada")), CONFIG) is None
     late = _meeting("abertura", "andamento", came="kenji", turn="kenji")

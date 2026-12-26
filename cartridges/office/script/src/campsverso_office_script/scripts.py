@@ -103,6 +103,7 @@ def _with_meetings(data: Mapping[str, Any], name: str) -> dict[str, Any]:
     return {**cast(Mapping[str, Any], data[name]), "meetings": data["meetings"]}
 
 
+RETRY_MINUTES = 5  # quanto o dev espera para tentar de novo o pedido que o kernel recusou
 # Os estados do projeto em que os pedidos dele saem do quadro (o M35, ADR-0106).
 PROJECT_WORKING = ("planejando", "em_andamento", "homologado")
 
@@ -130,6 +131,12 @@ def ready(view: View, item: Mapping[str, Any], me: str) -> bool:
             return False
     accepted = {int(attrs(t)["numero"]) for t in tickets(view) if attrs(t)["estado"] == "aceito"}
     return all(int(n) in accepted for n in str(a.get("depende") or "").split())
+
+
+def already_in(view: View) -> bool:
+    """O avatar já está sala adentro, longe da porta por onde se chega."""
+    doors = [d["position"] for d in entities(view, DOOR) if d.get("position") is not None]
+    return bool(doors) and not any(adjacent(position(view), d) for d in doors)
 
 
 def heard_from_others(view: View) -> list[Mapping[str, Any]]:
@@ -401,6 +408,7 @@ class DevScript:
     sizes: Mapping[str, int]
     announced: set[str] = field(default_factory=set[str])  # os pedidos já anunciados
     greeted: int = 0  # o dia do último bom-dia
+    awake: bool = False  # já decidiu alguma vez neste processo
     lunched: int = 0  # o dia do último aviso do almoço
     routine: Routine | None = None
     # O que o dev prometeu na conversa e a rotina cumpre (ADR-0093, decisão 10): uma ação de
@@ -411,6 +419,9 @@ class DevScript:
     # do teste do laço), ele pergunta de novo a cada resposta, até a cota do kernel o recusar.
     asked: set[str] = field(default_factory=set[str])
     heard: set[str] = field(default_factory=set[str])
+    # O pedido que ele tentou pegar e quando, em minutos do mundo: se continua "a fazer", o kernel o
+    # recusou, e ele espera antes de tentar de novo (no exame da v0.5, foi a cada 4 segundos).
+    tried: dict[str, int] = field(default_factory=dict[str, int])
 
     def __post_init__(self) -> None:
         if self.routine is None:
@@ -437,6 +448,10 @@ class DevScript:
 
     def decide(self, view: View) -> Proposal:
         mine, here = me(view), position(view)
+        if not self.awake:
+            self.awake = True
+            if already_in(view):  # o processo subiu de novo com ele na sala: não chegou agora
+                self.greeted = day_of(view)
         speech = heard_from_manager(view)
         manager = next(
             (e for e in entities(view, "avatar") if attrs(e).get("papel") == "gerente"), None
@@ -490,6 +505,7 @@ class DevScript:
             None,
         )
         if doing is not None:
+            self.tried.pop(str(doing["entity_id"]), None)  # deu certo: se ele voltar, pega de novo
             if (
                 str(doing["entity_id"]) not in self.announced
                 and manager_id
@@ -534,11 +550,20 @@ class DevScript:
             return say(self._line("delivered", done), manager_id, "avisar a entrega")
         # Só o pedido dele ou o de ninguém (ADR-0093, decisão 8), da função dele e com as
         # dependências aceitas (o M35).
-        todo = [t for t in tickets(view) if attrs(t)["estado"] == TODO and ready(view, t, mine)]
+        now = day_of(view) * 24 * 60 + minute_of(view)
+        self.tried = {t: at for t, at in self.tried.items() if now - at < RETRY_MINUTES}
+        todo = [
+            t
+            for t in tickets(view)
+            if attrs(t)["estado"] == TODO
+            and str(t["entity_id"]) not in self.tried
+            and ready(view, t, mine)
+        ]
         if todo and board is not None:
             if not adjacent(here, board.get("position")):
                 return go_near(str(board["entity_id"]), "ir ao quadro pegar um pedido")
             first = todo[0]
+            self.tried[str(first["entity_id"])] = now
             return {
                 "action": "take_ticket",
                 "params": {"target": first["entity_id"]},

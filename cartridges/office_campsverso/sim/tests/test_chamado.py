@@ -165,3 +165,81 @@ def test_sem_mais_trabalho_o_dev_vai_embora_e_o_dispensado_nao_volta_no_dia() ->
     _act(core, "gerente", "dismiss", {"target": "tiago"}, _script(core, "gerente"))
     _run(core, 1.1)
     assert _called(core) is None  # dispensado por uma pessoa, descansa até amanhã
+
+
+def _plan() -> dict[str, Any]:
+    item = {"id": "rota", "title": "A rota", "acceptance": "Pronta.", "size": "P"}
+    tickets = [{**item, "function": "programar"}]
+    return {"type": "campsverso.data.plano.v1", "project": PROJECT, "tickets": tickets}
+
+
+def _planned_alone(*, off_hours: bool = True) -> KernelCore:
+    """O exame da v0.5: o humano solta o gerente com o dev planejando, e o plano é entregue."""
+    core = _opened(off_hours=off_hours)
+    _run(core, 3.1)
+    assert core.world.present("tiago")  # veio com o humano
+    script = _script(core, "tiago")
+    _act(core, "tiago", "move", {"near": "quadro"}, script)
+    _act(core, "tiago", "take_ticket", {"target": "pedido-001"}, script)
+    _seat(core, "release")
+    _run(core, 2.1)
+    assert core.world.present("tiago")  # termina o pedido antes de ir (ADR-0113)
+    desk = next(
+        e.entity_id
+        for e in core.world.entity_map.values()
+        if e.kind == "desk" and e.attributes.get("dono") == "tiago"
+    )
+    _act(core, "tiago", "move", {"near": desk}, script)
+    _act(core, "tiago", "work", {}, script)
+    _act(core, "tiago", "deliver", {}, script)
+    core.submit(
+        {
+            "id": "cmd-plano",
+            "type": "campsverso.cmd.office.project.plan.v1",
+            "data": {"ticket_id": "pedido-001", "plan": _plan()},
+        }
+    )
+    _run(core, 1.1)
+    assert core.world.entity(PROJECT).attributes.get("plano") == 1
+    return core
+
+
+def test_o_plano_entregue_segura_o_gerente_na_sala_ate_ele_perguntar() -> None:
+    core = _planned_alone()
+    assert not core.world.present("tiago")
+    _run(core, 5)
+    assert core.world.present("gerente")
+    ask = {"target": "pedido-001", "question": "Um pedido só. Aprova?"}
+    facts = _act(core, "gerente", "ask_owner", ask, _script(core, "gerente"))
+    assert _only(facts, "action.rejected") == []
+    assert len(_only(facts, "office.hand.phoned")) == 1
+    _run(core, 1.1)
+    assert not core.world.present("gerente")  # agora quem decide é o proprietário
+
+
+def test_a_decisao_a_espera_traz_o_gerente_de_volta_e_a_noite_o_manda_embora() -> None:
+    core = _planned_alone()
+    core.world.set_attributes("pedido-001", visible={"com_dono": True})
+    _run(core, 1.1)
+    assert not core.world.present("gerente")
+    core.world.set_attributes("pedido-001", visible={"com_dono": None})
+    facts = _run(core, 1.1)
+    assert core.world.present("gerente")
+    assert _asked(facts)  # ao entrar, a mente dele é chamada a decidir
+    core.advance(core.world.ticks_until("23:00") + 2 * MINUTE, jump=True)
+    assert not core.world.present("gerente")  # a janela da convocação fechou
+
+
+def test_sem_a_licenca_do_projeto_o_gerente_sai_com_o_ultimo_dev() -> None:
+    core = _planned_alone(off_hours=False)
+    _run(core, 1.1)
+    assert not core.world.present("gerente")
+
+
+def test_o_mundo_retomado_ganha_as_funcoes_da_equipe_no_minuto_seguinte() -> None:
+    """No exame da v0.5, a Lívia ainda tinha a função que o arquivo do mundo já lhe tirara."""
+    core = _opened()
+    right = core.world.entity("livia").attributes["funcoes"]
+    core.world.set_attributes("livia", visible={"funcoes": "tela"})  # como veio do snapshot
+    _run(core, 1.1)
+    assert core.world.entity("livia").attributes["funcoes"] == right

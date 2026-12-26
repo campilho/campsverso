@@ -2,6 +2,8 @@
 
 **Proposta e aprovada pelo usuário em 25/dez/2026,** com as sete decisões como recomendadas ([ADR-0114](../decisoes/0114-a-nova-meta-da-v0-5.md)). Muda as partes 3 e 4 do [plano do M39](m39-o-exame-e-o-fechamento.md).
 
+**Feito em 26/dez/2026:** o exame chegou ao **N3**, em 5 pedidos, 1 h 56 e US$ 6,60 ([relatório](../arena/m39-o-exame.md)).
+
 **Em uma frase:** o exame da v0.5 passa a ser um segundo projeto pequeno, os ajustes da ficha, comparado com o primeiro; o Camps Research Studio abre a v0.6; e, antes do exame, o escritório ganha três ajustes que atacam o que o primeiro projeto desperdiçou.
 
 ## 1. Por que mudar
@@ -108,19 +110,21 @@ A troca das funções é no arquivo do mundo 06 e vale na próxima subida, sem m
 - **O uso do FOS 9000 por um dev** (o M36) continua dependendo de alguém perguntar. Se ninguém perguntar no exame, fazemos um pedido solto só para isso.
 - **A tela 6** (a barra, o quadro, a conversa e o celular) fica conosco, depois do exame e antes da tag. Ela mexe no lugar que abre a ficha, e os dois trabalhos juntos conflitariam. *Emenda de 25/dez (ADR-0115): ela começa já, no ramo `tela-6`, e só entra no `main` depois do exame.*
 - **A janela das versões** passa para depois do exame. Com os mesmos modelos e as mesmas ferramentas da ficha, a comparação é limpa. Uma correção de segurança continua entrando.
-- **As outras provas** (os aparelhos, o sono do Mac, a instalação por outra pessoa) não mudam.
+- **As outras provas** (os aparelhos, o sono do Mac, a instalação por outra pessoa) não mudam. *Emenda de 26/dez (ADR-0116): o sono e a instalação saem da v0.5; ficam os aparelhos.*
 
 ## 5. O calendário
 
 | Quando | O quê | Quem |
 |---|---|---|
-| até 27/dez | a chave da Anthropic; a lista dos ajustes da ficha | você |
+| até 27/dez | a chave da Anthropic (*feita em 26/dez, vale até 1/jul/2027*); a lista dos ajustes da ficha (*chegou em 25/dez*) | você |
 | até 3/jan | os três ajustes, a tabela do tempo, a página e o gabarito | nós |
 | até 3/jan | o ok da página, que pode ser de viagem, e o reinício do supervisor | você |
 | seg 4/jan | o exame, no expediente | o escritório |
 | 5 a 8/jan | o relatório e a tela 6 | nós |
 | 11 a 15/jan | as provas, os testes longos, os fechamentos dos marcos e as notas | nós e você |
-| até 22/jan | a instalação por outra pessoa e a tag `v0.5.0` | nós e você |
+| *emenda de 26/dez:* 26 e 27/dez | o exame, no fim de semana, com o "Pode andar fora do expediente" marcado; ele não espera mais 4/jan | o escritório |
+| *emenda de 26/dez:* 28/dez a 4/jan | a prova do M32, sem reinício à mão: quatro dias de expediente, o feriado de 1º/jan e a segunda seguinte, que dá o quinto | o escritório |
+| *a partir de 15/jan (ADR-0116)* | a tag `v0.5.0`, sem esperar a instalação por outra pessoa, que foi para a v0.6 | nós e você |
 
 ## 6. O custo
 
@@ -131,6 +135,8 @@ A troca das funções é no arquivo do mundo 06 e vale na próxima subida, sem m
 | A janela das versões, depois do exame | US$ 5 |
 
 São uns US$ 15, no lugar dos US$ 85 que faltavam no plano de hoje. Cada passo pago continua pedindo o seu ok na hora.
+
+*Em 26/dez, o Google AI Studio está sem teto de gasto mensal, com R$ 100,33 de crédito, informado pelo usuário (R$ 137,34 gastos em dezembro). O que segura o gasto da Lívia e do revisor do Google passa a ser o crédito, além dos tetos do escritório: US$ 5 por pedido e o do projeto. No ensaio, as mãos da Lívia custaram US$ 11,25.*
 
 ## 7. Os riscos
 

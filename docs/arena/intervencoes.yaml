@@ -69,3 +69,13 @@
     requisito, que diz o que a ficha mostra e não o formato; o conserto 11 trocou o nome do modelo
     pelo id para passar no gabarito, e o conserto 12 trocaria a tela em português pelos ids
   mexeu_no_trabalho: false
+- projeto: ajustes-da-ficha
+  quando: 2026-12-26 17:21
+  o_que: >-
+    o proprietário mandou o /abrir com os quatro devs pelo telefone, a nosso pedido, para o gerente
+    voltar à sala e fazer a pergunta do plano
+  por_que: >-
+    fora do expediente, o gerente saiu da sala com o último dev às 17:20:00, treze segundos antes
+    de terminar a pergunta, que o kernel recusou (absent); a regra do chamado não o traz por um
+    plano entregue
+  mexeu_no_trabalho: false

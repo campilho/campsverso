@@ -23,7 +23,6 @@ from pathlib import Path
 from typing import Any, cast
 
 SLOTS = ("a", "b")
-DEFAULT_WORLD = "config/worlds/office-campsverso-05.yaml"  # o mundo do escritório vivo desde 20/dez
 
 
 @dataclass
@@ -102,7 +101,9 @@ def remember(
     última subida. Um mundo novo só com `switch`, e as recusas do outro mundo saem. O login e a
     rede de casa (o M33) ficam como estavam, a não ser que a subida diga outra coisa; a rede de
     casa sem o login não existe (o gateway recusaria subir)."""
-    chosen = world or state.world or DEFAULT_WORLD
+    chosen = world or state.world
+    if chosen is None:
+        raise ValueError("a primeira subida precisa de um mundo")
     if state.world is not None and chosen != state.world:
         if not switch:
             raise OtherWorldError(

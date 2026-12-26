@@ -4,6 +4,8 @@
 
 *Emenda de 25/dez (ADR-0114, [a nova meta](m39-a-nova-meta.md)): o exame passa a ser os ajustes da ficha, um projeto de até 5 pedidos e US$ 10, em 4/jan. O Camps Research Studio abre a v0.6: as partes 4, 5 e 8 deste plano, no que falam dele, ficam para lá. O calendário e o custo que valem são os da nova meta (§5 e §6).*
 
+*O exame foi em 26/dez e chegou ao N3 ([relatório](../arena/m39-o-exame.md)). Faltam a tela 6, a janela das versões e a parte do fechamento.*
+
 **Proposto e aprovado pelo usuário em 20/dez/2026,** com as nove decisões como recomendadas (ADR-0109). Parte do plano macro da v0.5 (§10, ADR-0101) e da emenda de 19/dez.
 
 **Em uma frase:** o escritório faz um ensaio, a tela da ficha, e depois o exame, um cartucho novo inteiro a partir de uma página; nós fechamos as lacunas antes, medimos tudo e publicamos a v0.5.0.
@@ -123,10 +125,10 @@ Pelo telefone, o proprietário responde o que o dono de um produto responderia, 
 | A prova | Como |
 |---|---|
 | **M33:** o iPad, o iPhone, duas pessoas e um convidado | o usuário, com o roteiro do plano do M33 |
-| **M32:** o sono | o usuário fecha a tampa com um pedido andando |
+| **M32:** o sono | *saiu da v0.5 em 26/dez (ADR-0116)* |
 | **M32:** o pedido grande | dentro do exame |
 | **M32:** a semana útil sem ninguém no terminal | os dias do exame, lidos pelo `make medida` |
-| **M31:** a instalação por outra pessoa, numa máquina limpa | por último, no código que vai para a tag |
+| **M31:** a instalação por outra pessoa, numa máquina limpa | *foi para a v0.6 em 26/dez (ADR-0116)* |
 
 ## 7. A ordem
 
@@ -158,7 +160,7 @@ A parte 2 não depende da 1: a tela da ficha não é um cartucho. As duas podem 
 ## 8. O calendário
 
 - **O escritório só trabalha em dia útil,** das 9h às 18h. O Natal e o 1º de janeiro são feriados nele.
-- **A chave da API** precisa estar renovada até 27/dez, ou os devs param no dia 31.
+- **A chave da API** precisa estar renovada até 27/dez, ou os devs param no dia 31. *Feito em 26/dez: a chave nova vale até 1/jul/2027.*
 - **O usuário viaja de 28 a 31/dez.** A proposta era o ensaio de 21 a 24/dez e o exame a partir de 4/jan; desde 23/dez, a abertura do ensaio é em 24/dez, os pedidos dele andam a partir de 4/jan e o exame abre em 11/jan (o adendo de 23/dez da ADR-0109). Na viagem, o Mac teria de ficar ligado em casa, e um conserto da plataforma não teria quem conferisse.
 
 ## 9. Riscos

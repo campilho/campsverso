@@ -653,6 +653,20 @@ def _mind(avatar: str, raw: Mapping[str, Any], base: Path) -> MindSettings:
     )
 
 
+def newest_office(folder: Path = Path("config/worlds")) -> Path:
+    """O mundo do escritório de maior número (`office-campsverso-<n>.yaml`): o padrão de quem não
+    diz o mundo. O demo e o de teste não têm número. O escritório vivo não muda por aqui: o
+    supervisor lembra o mundo dele no `estado.json`, e só troca com a troca pedida."""
+    numbered = [
+        (int(found.group(1)), path)
+        for path in folder.glob("office-campsverso-*.yaml")
+        if (found := re.fullmatch(r"office-campsverso-(\d+)", path.stem))
+    ]
+    if not numbered:
+        raise FileNotFoundError(f"nenhum office-campsverso-<n>.yaml em {folder}")
+    return max(numbered)[1]
+
+
 def load_world(path: Path, root: Path | None = None) -> WorldSettings:
     doc = _read(path)
     clock = cast(Mapping[str, Any], doc.get("clock") or {})

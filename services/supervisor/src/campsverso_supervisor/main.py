@@ -43,6 +43,7 @@ from campsverso_adapters import (
     WorldSettings,
     load_env,
     load_world,
+    newest_office,
     world_with_minds,
 )
 from campsverso_adapters.homologation_docker import (
@@ -66,7 +67,7 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="campsverso_supervisor.main")
     parser.add_argument("--repo", type=Path, default=Path.cwd(), help="o repositório de trabalho")
     parser.add_argument("--home", type=Path, help="a pasta do escritório vivo")
-    parser.add_argument("--world", help="o mundo (padrão: o da última subida, ou o 05)")
+    parser.add_argument("--world", help="o mundo (padrão: o da última subida, ou o mais novo)")
     parser.add_argument(
         "--trocar-mundo", action="store_true", help="sobe um mundo diferente do da última subida"
     )
@@ -131,9 +132,13 @@ def settle(args: argparse.Namespace) -> None:
     """O mundo e as mentes desta subida, lembrados da última no `estado.json`, que os guarda."""
     path = _home(args) / "estado.json"
     state = State.load(path)
+    world = args.world
+    if world is None and state.world is None:  # a primeira subida: o escritório mais novo
+        repo = args.repo.resolve()
+        world = newest_office(repo / "config" / "worlds").relative_to(repo).as_posix()
     remember(
         state,
-        args.world,
+        world,
         args.mind,
         switch=args.trocar_mundo,
         no_mind=args.sem_mente,

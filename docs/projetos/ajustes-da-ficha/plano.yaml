@@ -1,0 +1,129 @@
+type: campsverso.data.plano.v1
+project: projeto-ajustes-da-ficha
+summary: >-
+  Melhorar a leitura da ficha só em apps/ui, com os dados e acessos atuais,
+  sem edição, persistência ou bibliotecas novas. O cartão, a organização das
+  conversas e o cálculo dos medidores podem começar juntos. Depois, integrar
+  as instruções e as memórias nessa ordem, pois ambas mudam fichadialog.ts,
+  retro.css e pessoas.spec.ts. Cada mudança leva seus testes.
+homologation:
+  world: office-campsverso-demo
+  tests: pessoas
+
+tickets:
+  - id: cartao
+    phase: Cartão e preparo das abas
+    stories: [h1, h5]
+    title: Formatar o cartão com o Markdown seguro que as instruções vão usar
+    size: M
+    function: tela
+    depends: []
+    description: >-
+      Em apps/ui/src/ficha/markdown.ts, reconhecer só títulos, negrito, código
+      entre crases, listas e parágrafos. Montar os elementos com el de dom.ts
+      e nós de texto, sem interpretar HTML. Em src/retro/fichadialog.ts, aplicar
+      o formatador só à linha de id card que fichaRows já autoriza. Ajustar
+      src/retro/retro.css para quebrar caminhos longos inclusive no código.
+      Testar a leitura das marcas no Vitest em arquivo próprio e atualizar as
+      verificações do cartão em e2e/pessoas.spec.ts junto com a tela.
+    acceptance: >-
+      No Playwright, um cartão de teste da Lívia mostra os cinco formatos sem as
+      marcas. Outra sintaxe, inclusive links e imagens, fica como texto. HTML aparece
+      literalmente, sem criar links, carregar imagens ou executar scripts. A alçada
+      continua em texto, o convidado não vê o cartão e um caminho longo entre crases
+      cabe a 390 px sem rolagem horizontal.
+
+  - id: conversas
+    phase: Cartão e preparo das abas
+    stories: [h2]
+    title: Ordenar as conversas e separar o começo comum sem alterar os originais
+    size: P
+    function: tela
+    depends: []
+    description: >-
+      Em apps/ui/src/ficha/instructions.ts, preparar as seções a partir de
+      avatar_id e parts, sem DOM. Para o dev, usar Programar (maos), Conversar
+      (conversa), Reunião (reuniao), FOS 9000 (fos), Regras da casa (regras)
+      e Programar pelas ferramentas de sempre (sessao). Para o gerente, usar
+      Atender a mão (mesa), Decidir num projeto (decisao) e Reunião (reuniao).
+      Marcar só maos ou mesa como aberta. Separar o início idêntico de sessao,
+      maos e conversa no dev, ou de mesa, decisao e reuniao no gerente, só
+      dessas três partes. Testar em instructions.test.ts.
+    acceptance: >-
+      No Vitest, entradas fora de ordem dos dois perfis dão os nomes, a ordem
+      e a abertura previstos. “O que vai em todas” vem primeiro, fechada, com
+      o trecho comum uma única vez. Somá-lo a cada resto recompõe o original.
+      Sem começo comum ou com trio incompleto, a seção some e os textos ficam
+      inteiros. Partes desconhecidas mantêm nome e conteúdo. A entrada não muda.
+
+  - id: medidas
+    phase: Cartão e preparo das abas
+    stories: [h4]
+    title: Calcular os dois medidores e testar os limites dos avisos
+    size: P
+    function: tela
+    depends: []
+    description: >-
+      Em apps/ui/src/ficha/meters.ts, concentrar os limites de 12.000 e 4.000
+      letras e o limiar de 80%. Preparar total, limite, rótulo em pt-BR e aviso
+      para cada barra. Para Programar, somar só os textos originais de maos,
+      fos e regras antes de separar o começo comum ou formatar o Markdown.
+      O gerente não tem medidor de instruções. Para Crenças, somar somente
+      os textos de beliefs[].statement, sem os detalhes de apresentação.
+      Testar os dois cálculos em meters.test.ts.
+    acceptance: >-
+      No Vitest, os exemplos dão “Programar: 7.555 de 12.000 letras” e
+      “Crenças: 1.660 de 4.000 letras”. O início comum conta em maos e as
+      outras conversas não entram. Não há medida de Programar para o gerente.
+      Nos dois medidores, abaixo de 80% não há aviso. De 80% a 100% inclusive
+      aparece “Perto do limite”. Acima de 100% aparece “Passou do limite”
+      com o total real. Testar também uma letra de cada lado dos dois limiares.
+
+  - id: instrucoes
+    phase: Leitura na janela
+    stories: [h1, h2, h4, h5]
+    title: Abrir as instruções por conversa e mostrar a barra de Programar
+    size: M
+    function: tela
+    depends: [cartao, conversas, medidas]
+    description: >-
+      Em apps/ui/src/retro/fichadialog.ts, usar as seções de instructions.ts e
+      o Markdown do cartão em cada corpo. Criar uma seção reutilizável com
+      details e summary e uma barra com rótulo e aviso em texto a partir de
+      meters.ts. Mostrar a barra no alto das instruções do dev. Ajustar retro.css
+      e atualizar em apps/ui/e2e/pessoas.spec.ts as expectativas de texto cru,
+      nomes, ordem e visibilidade. Simular a Lívia e o gerente com início comum
+      e incluir uma parte desconhecida. Conferir foco, nome e estado acessíveis,
+      inclusive ao abrir e fechar por clique, Enter e Espaço.
+    acceptance: >-
+      No Playwright, só Programar ou Atender a mão começa aberta. O início comum
+      aparece uma vez, na primeira seção fechada. Toda conversa abre e fecha
+      pelo título, anuncia o estado ao leitor de tela e mostra Markdown seguro.
+      A barra aparece no alto para a Lívia e fica ausente para o gerente.
+      Acima do limite, o aviso acompanha o texto
+      completo. A 390 px, um caminho longo cabe sem rolar de lado. Vazio e 404
+      mantêm “A mente ainda não publicou as instruções.”
+
+  - id: memorias
+    phase: Leitura na janela
+    stories: [h1, h3, h4, h5]
+    title: Destacar as crenças e conferir a leitura nas três abas
+    size: M
+    function: tela
+    depends: [instrucoes]
+    description: >-
+      Em apps/ui/src/ficha/model.ts e src/ficha.test.ts, ajustar memorySections
+      e os testes da ordem. Em src/retro/fichadialog.ts e retro.css, reutilizar
+      a seção e a barra das instruções com a medida de Crenças no alto. Preservar
+      dia, resumo, plano, confiança, marca de retirada e textos literais. Atualizar
+      e2e/pessoas.spec.ts no mesmo pedido. Conferir a primeira crença antes de
+      rolar, HTML inerte, leitura acima do limite e seções por clique e teclado
+      com estado anunciado. Manter a abertura pelo retrato e os testes de abas
+      e consultas por papel, inclusive operador no Vitest.
+    acceptance: >-
+      No Playwright, a barra e a primeira crença do Tiago aparecem sem rolar.
+      Vêm Última reflexão e Crenças abertas, depois Anotações e Episódios
+      fechadas. Até nas seções fechadas, o título traz a contagem, inclusive zero,
+      com “Nada por aqui.” no corpo vazio. A 390 px, as três abas cabem com
+      caminhos longos sem rolagem horizontal. Convidado vê uma aba, jogador
+      duas, operador e proprietário três. Passam o Vitest da ficha e o grupo pessoas.

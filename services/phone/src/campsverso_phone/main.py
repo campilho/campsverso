@@ -1,7 +1,7 @@
 """Raiz de composição da central do telefone (o M29, ADR-0098; o plano, §3).
 
     uv run python -m campsverso_phone.main --env config/env/local.yaml \
-        --world config/worlds/office-campsverso-05.yaml
+        --world config/worlds/<mundo>.yaml
 
 Num mundo sem a seção `phone`, ou sem o token do bot no `.env` (`TELEGRAM_BOT_TOKEN`), o processo só
 espera, como o publicador sem o `codehost`: o escritório segue, e as mãos ficam na tela. A senha do
@@ -51,6 +51,7 @@ from campsverso_adapters import (
     Uuid7Ids,
     load_env,
     load_world,
+    newest_office,
 )
 from campsverso_phone.central import PULSE_SECONDS, PhoneCentral
 from campsverso_ports import PhoneError, Telemetry
@@ -63,9 +64,7 @@ JOURNAL_SECONDS = 15.0  # de quanto em quanto a central olha o diário do superv
 def _parse(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="campsverso_phone.main")
     parser.add_argument("--env", type=Path, default=Path("config/env/local.yaml"))
-    parser.add_argument(
-        "--world", type=Path, default=Path("config/worlds/office-campsverso-05.yaml")
-    )
+    parser.add_argument("--world", type=Path, help="o mundo (padrão: o escritório mais novo)")
     parser.add_argument("--data-dir", type=Path, help="substitui data_dir do ambiente (o sandbox)")
     parser.add_argument("--nats-url", help="substitui nats.url do ambiente")
     parser.add_argument(
@@ -79,7 +78,9 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
         default="TELEGRAM_BOT_TOKEN",
         help="a variável com o token do bot (o sandbox usa a do bot de testes)",
     )
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    args.world = args.world or newest_office()
+    return args
 
 
 def read_journal(path: Path) -> list[dict[str, Any]]:

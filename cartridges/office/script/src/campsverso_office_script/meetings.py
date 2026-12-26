@@ -56,7 +56,10 @@ def busy(view: View) -> bool:
 
 
 def free_chair(view: View) -> tuple[int, int] | None:
-    """A cadeira da mesa de reunião: a de agora, se já está numa, ou a primeira livre."""
+    """A cadeira da mesa de reunião: a de agora, se já está numa; ou a da posição deste avatar na
+    lista de quem foi chamado, que todos leem igual (escolhendo a primeira livre, os quatro devs
+    foram à mesma, antes de o primeiro chegar). Quem passa do número de cadeiras fica em pé ao lado
+    da mesa; com a dele ocupada por quem não foi chamado, a primeira que não é de ninguém."""
     mine, here = me(view), position(view)
     chairs = sorted(xy(c) for c in entities(view, CHAIR) if c.get("position") is not None)
     if here is not None and (here["x"], here["y"]) in chairs:
@@ -66,7 +69,13 @@ def free_chair(view: View) -> tuple[int, int] | None:
         for e in entities(view, "avatar")
         if e["entity_id"] != mine and e.get("position") is not None
     }
-    return next((spot for spot in chairs if spot not in taken), None)
+    found = live_meeting(view)
+    invited = [] if found is None else _words(attrs(found).get("convidados"))
+    seats = dict(zip(invited, chairs, strict=False))
+    own = seats.pop(mine, None)
+    if own is not None and own not in taken:
+        return own
+    return next((c for c in chairs if c not in taken and c not in seats.values()), None)
 
 
 def _to_table(view: View) -> Proposal | None:

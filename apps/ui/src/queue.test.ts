@@ -144,6 +144,13 @@ describe("a fila de ações (ADR-0068)", () => {
     expect(queue.next(state(), "camps")?.action).toBe("deposit");
   });
 
+  it("um passo do projeto também interrompe a TV (o exame da v0.5)", () => {
+    const tv = state({ actions: { camps: { action_id: "a-1", action: "tv", params: {}, end_tick: 900 } } });
+    for (const action of ["request_project", "set_limits", "approve_plan", "adjust_project", "archive_project"]) {
+      expect(readyFor({ label: action, proposal: { avatar_id: "camps", action, params: {} }, near: "quadro" }, tv, "camps")).toBe(true);
+    }
+  });
+
   it("um passo do quadro interrompe a TV e o videogame; o resto espera o lazer acabar (ADR-0092)", () => {
     const accept = { label: "Aceitar pedido-001", proposal: { avatar_id: "camps", action: "accept_ticket", params: { target: "pedido-001" } }, near: "chest" };
     const tv = state({ actions: { camps: { action_id: "a-1", action: "tv", params: {}, end_tick: 900 } } });

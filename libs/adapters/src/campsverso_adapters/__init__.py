@@ -47,6 +47,7 @@ from campsverso_adapters.settings import (
     load_env,
     load_roles,
     load_world,
+    newest_office,
     world_with_minds,
 )
 from campsverso_adapters.store_sqlite import SqliteWorldStore
@@ -114,6 +115,7 @@ __all__ = [
     "load_world",
     "model_port",
     "moved_copy",
+    "newest_office",
     "provider_of",
     "read_world_archive",
     "subject_matches",
