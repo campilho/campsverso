@@ -13,9 +13,16 @@ distância. Com o humano no gerente, a regra se cala: quem decide é ele.
 A convocação do projeto não depende de o humano estar na sala. Acaba quando o dev não tem mais
 trabalho do projeto, e nas saídas de sempre (o teto de horas, a janela, o expediente). Quem bateu no
 teto de horas ou foi dispensado por uma pessoa não é chamado de novo naquele dia.
+
+**A decisão à espera** (o exame da v0.5): um plano entregue, uma entrega pronta ou um pedido travado
+num desses projetos segura o gerente na sala, ou o traz de volta, dentro da janela da convocação,
+até ele decidir ou perguntar ao proprietário. Sem isso, ele saía com o último dev, e a decisão que
+já estava pensando era recusada por ele não estar lá.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any, cast
 
 from campsverso_cartridge_api import (
     ActionContext,
@@ -48,9 +55,12 @@ from campsverso_office_sim.config import (
     in_window,
     office_hours,
     on_call,
+    section,
     ticks_of_minutes,
 )
+from campsverso_office_sim.owner import DELIVERY, PLAN, STUCK, subject
 from campsverso_office_sim.systems import (
+    DECIDES,
     PROJECT_ORIGIN,
     RESTED,
     SUMMON_REASON,
@@ -102,6 +112,20 @@ def has_work(view: WorldView, dev: str, *, waiting: bool) -> bool:
         if waiting and state == DELIVERED and mine and not with_owner(view, ticket):
             return True
     return False
+
+
+def decision_waits(view: WorldView) -> bool:
+    """Um projeto que anda fora do expediente espera agora uma decisão do gerente."""
+    rules = cast(Mapping[str, Any], section(view, "schedule").get("on_call") or {})
+    if not in_window(view, rules):
+        return False
+    projects = open_projects(view)
+    return any(
+        t.attributes.get("projeto") in projects
+        and subject(view, t) in (PLAN, DELIVERY, STUCK)
+        and not with_owner(view, t)
+        for t in tickets(view)
+    )
 
 
 def wanted(view: WorldView, dev: str) -> bool:
@@ -157,7 +181,8 @@ def _human(ctx: ActionContext) -> bool:
 
 
 def calls(ctx: SystemContext, ops: WorldOps) -> None:
-    """Dispensa quem ficou sem trabalho do projeto e diz ao gerente quem chamar."""
+    """Dispensa quem ficou sem trabalho do projeto e diz ao gerente quem chamar e se um projeto
+    espera por ele."""
     view = ctx.view
     for dev in devs(view):
         summon = summon_of(view, dev)
@@ -166,7 +191,10 @@ def calls(ctx: SystemContext, ops: WorldOps) -> None:
         end_summon(ops, dev, "dispensado", summon.by)
         if view.present(dev):
             ops.leave(dev, SUMMON_REASON)
+    waits = decision_waits(view)
     for teller in telephonists(view):
+        if bool(view.entity(teller).hidden.get(DECIDES)) != waits:
+            ops.set_attributes(teller, hidden={DECIDES: waits or None})
         held = view.possessed(teller)
         names = "" if held else " ".join(dev for dev in devs(view) if wanted(view, dev))
         entity = view.entity(teller)

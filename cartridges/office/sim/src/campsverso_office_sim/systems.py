@@ -15,7 +15,8 @@ para os prazos.
 
 **O telefonista** (o M29, o passo 4): o gerente que o cenário marca em `office.telephonists` não
 sai ao ser devolvido. Sem ninguém nele, é o script que leva as mãos ao telefone, e fica na sala
-enquanto há um dev lá dentro; com alguém (o humano, ou o script dos testes), fica até ser devolvido.
+enquanto há um dev lá dentro, ou uma decisão de um projeto à espera dele (`calls.py`); com alguém (o
+humano, ou o script dos testes), fica até ser devolvido.
 A visita e a convocação ao entrar são de quem assume o gerente, não do telefonista.
 
 **A visita pelo telefone** (o M29, o passo 5): o `/abrir` põe o telefonista na sala fora do
@@ -75,6 +76,7 @@ RESTED = "folga_dia"  # no dev (oculto): o dia em que o projeto não o chama mai
 # No dev (oculto): o pedido que ele termina antes de ir, desde que o gerente saiu (ADR-0113).
 FINISHING = "termina"
 OPENED = "aberto_pelo_telefone"  # no gerente: a visita que o `/abrir` abriu
+DECIDES = "decisao_espera"  # no gerente (oculto): um projeto espera por ele agora (`calls.py`)
 VISIT_CLOSED = "campsverso.office.visit.closed.v1"
 LIGHT_SWITCHED = "campsverso.office.light.switched.v1"
 SWITCH_ID = "interruptor"
@@ -290,11 +292,12 @@ def staff(ctx: SystemContext, ops: WorldOps) -> None:
     for guard in _with_role(ctx, GUARD):
         wanted[guard] = (after_hours and not devs_inside, "plantao")
     calling = bool(phone_summons(view))
-    for teller in telephonists(view):  # com um dev lá dentro, ou com alguém nele, ou na visita
+    # Com um dev lá dentro, com alguém nele, na visita, ou com uma decisão à espera.
+    for teller in telephonists(view):
         if opened(view, teller) and not calling:  # a última convocação da visita acabou
             close_visit(ops, teller, phone_ended or "dispensado")
-        visiting = opened(view, teller)
-        wanted[teller] = (devs_inside or view.possessed(teller) or visiting, PHONE_REASON)
+        stays = opened(view, teller) or bool(view.entity(teller).hidden.get(DECIDES))
+        wanted[teller] = (devs_inside or view.possessed(teller) or stays, PHONE_REASON)
     for avatar_id, (inside, reason) in sorted(wanted.items()):
         if not inside and view.present(avatar_id):
             ops.leave(avatar_id, reason)
