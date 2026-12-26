@@ -161,10 +161,12 @@ test("os retratos abrem a ficha e recebem o foco de volta mesmo quando a lista �
   await expect(page.getByRole("dialog", { name: "Tela do Tiago" })).toBeVisible();
 });
 
-async function expectFitsMobile(page: Page, dialog: ReturnType<Page["getByRole"]>): Promise<void> {
+/** `strong` é quantos negritos o Markdown pôs na janela; o HTML dos dados não põe nenhum. */
+async function expectFitsMobile(page: Page, dialog: ReturnType<Page["getByRole"]>, strong = 0): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   expect(await page.evaluate(() => (window as unknown as { __xss?: unknown }).__xss)).toBeUndefined();
-  await expect(dialog.locator("b, em, strong, img, script, a")).toHaveCount(0);
+  await expect(dialog.locator("b, em, img, script, a")).toHaveCount(0);
+  await expect(dialog.locator("strong")).toHaveCount(strong);
   const close = dialog.getByRole("button", { name: "Fechar" });
   await expect(close).toBeInViewport();
   const controls = [...(await dialog.getByRole("button").all()), ...(await dialog.getByRole("tab").all())];
@@ -192,7 +194,7 @@ test("no celular, a ficha repete a leitura após uma falha, contém as setas e c
   const alone = `<em>decidir</em>_${"alcada".repeat(40)}`;
   const longName = `<strong>conversa</strong>_${"titulo".repeat(15)}`;
   const longInstruction = `<em>Instrução literal</em> <script>window.__xss=1</script>\n${"instrucao".repeat(80)}`;
-  const longBelief = `<b>Crença</b>_${"crenca".repeat(50)}`;
+  const longBelief = `<b>Crença</b>_${"crenca".repeat(50)}_${LONG_PATH}`;
   const longNote = `<em>Anotação</em>\n${"anotacao".repeat(50)}`;
   const longEpisode = `<strong>Episódio</strong> <img src="x">\n${"episodio".repeat(50)}`;
   const longSummary = `<a href="#">Resumo</a>_${"resumo".repeat(50)}`;
@@ -278,24 +280,32 @@ test("no celular, a ficha repete a leitura após uma falha, contém as setas e c
   const instructionsPanel = dialog.getByRole("tabpanel", { name: "As instruções" });
   const heading = instructionsPanel.getByRole("heading", { name: longName, exact: true });
   await expect(heading).toBeVisible();
-  const instructionText = instructionsPanel.locator(".ficha-instruction-text");
+  const instructionText = instructionsPanel.locator(".ficha-markdown");
+  await expect(instructionText).toBeHidden(); // uma parte que a tela não conhece começa fechada
+  await heading.click();
+  await expect(instructionText).toBeVisible();
   expect(await instructionText.textContent()).toBe(longInstruction);
   await expect(instructionText).toHaveCSS("white-space", "pre-wrap");
   expect(await heading.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
   expect(await instructionText.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
   await expectFitsMobile(page, dialog);
 
+  await dialog.getByRole("tab", { name: "As instruções" }).focus(); // o clique levou o foco ao título
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   const memoriesPanel = dialog.getByRole("tabpanel", { name: "As memórias" });
   await expect(memoriesPanel.getByText("21/11", { exact: true })).toBeVisible();
+  await expect(memoriesPanel.locator("summary")).toHaveText(["Última reflexão (2)", "Crenças (1)", "Anotações (1)", "Episódios (1)"]);
   await expect(memoriesPanel.getByText(longBelief, { exact: false })).toBeVisible();
   await expect(memoriesPanel.getByText("85%", { exact: true })).toBeVisible();
+  await expect(memoriesPanel.getByText(longNote, { exact: true })).toBeHidden();
+  await memoriesPanel.getByRole("heading", { name: "Anotações (1)" }).click();
+  await memoriesPanel.getByRole("heading", { name: "Episódios (1)" }).click();
   await expect(memoriesPanel.getByText(longNote, { exact: true })).toBeVisible();
   await expect(memoriesPanel.getByText(longEpisode, { exact: true })).toBeVisible();
   await expect(memoriesPanel.getByText(longSummary, { exact: true })).toBeVisible();
   await expect(memoriesPanel.getByText(longPlan, { exact: true })).toBeVisible();
-  for (const item of await memoriesPanel.locator(".ficha-memory-text").all()) {
+  for (const item of await memoriesPanel.locator("summary, .ficha-memory-text").all()) {
     expect(await item.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
   }
   await expectFitsMobile(page, dialog);
@@ -415,14 +425,13 @@ test("as abas seguem a ARIA, o foco não consulta e as instruções vêm por con
   expect(await instructions.getAttribute("aria-controls")).toBe(await shown.getAttribute("id"));
   expect(await shown.getAttribute("aria-labelledby")).toBe(await instructions.getAttribute("id"));
   await expect.poll(() => calls).toEqual(["GET /fichas/tiago", "GET /fichas/tiago/instrucoes"]);
-  const sections = shown.locator("section.ficha-instruction");
-  await expect(sections).toHaveCount(2);
-  await expect(sections.nth(0).getByRole("heading", { name: "sessao" })).toBeVisible();
-  await expect(sections.nth(1).getByRole("heading", { name: "maos" })).toBeVisible();
-  expect(await sections.nth(0).locator(".ficha-instruction-text").textContent()).toBe(TIAGO_TALK);
-  expect(await sections.nth(1).locator(".ficha-instruction-text").textContent()).toBe(TIAGO_HANDS);
+  await expect(shown.getByRole("heading")).toHaveText(["Programar", "Programar pelas ferramentas de sempre"]);
+  const texts = shown.locator("details > .ficha-markdown");
+  await expect(texts.nth(0)).toBeVisible();
+  await expect(texts.nth(1)).toBeHidden();
+  expect(await texts.allTextContents()).toEqual([TIAGO_HANDS, TIAGO_TALK]);
   await expect(shown.locator("b")).toHaveCount(0);
-  expect(await sections.nth(0).locator(".ficha-instruction-text").evaluate((node) => getComputedStyle(node).whiteSpace)).toBe("pre-wrap");
+  await expect(texts.nth(0)).toHaveCSS("white-space", "pre-wrap");
 
   // Espaço e o clique também ativam.
   await sheet.focus();
@@ -441,7 +450,7 @@ test("as instruções mostram o 404, o vazio, a falha com nova tentativa e o 403
   const calls: string[] = [];
   const one: CognitionInstructionsPublishedV1 = {
     avatar_id: "tiago",
-    parts: [{ name: "sessao", text: "Agora vai." }],
+    parts: [{ name: "maos", text: "Agora vai." }],
     sha256: "a".repeat(64),
   };
   await page.route(/\/fichas\//, async (route) => {
@@ -542,9 +551,16 @@ test("as memórias só são consultadas ao ativar a terceira aba, enquanto o mun
   await page.keyboard.press("Enter");
   const panel = dialog.getByRole("tabpanel", { name: "As memórias" });
   await expect(panel.getByText("19/11", { exact: true })).toBeVisible();
-  await expect(panel.getByRole("heading")).toHaveText(["Crenças", "Anotações", "Episódios", "Última reflexão"]);
-  for (const section of await panel.locator("section").all()) {
-    await expect(section.getByText("Nada por aqui.", { exact: true })).toBeVisible();
+  await expect(panel.locator(".ficha-meter")).toHaveText("Crenças: 0 de 4.000 letras");
+  await expect(panel.getByRole("heading")).toHaveText(["Última reflexão (0)", "Crenças (0)", "Anotações (0)", "Episódios (0)"]);
+  const empty = panel.locator("details").getByText("Nada por aqui.", { exact: true });
+  await expect(empty).toHaveCount(4);
+  await expect(empty.nth(1)).toBeVisible();
+  await expect(empty.nth(2)).toBeHidden();
+  await panel.getByRole("heading", { name: "Anotações (0)" }).click();
+  await panel.getByRole("heading", { name: "Episódios (0)" }).click();
+  for (const text of await empty.all()) {
+    await expect(text).toBeVisible();
   }
   const afterActivation = updates;
   await expect.poll(() => updates).toBeGreaterThanOrEqual(afterActivation + 2);
@@ -597,7 +613,9 @@ test("após 503 ou falha de rede, tentar de novo pede as memórias da mesma pess
   mode = "ok";
   await retry.click();
   await expect(panel.getByText("20/11", { exact: true })).toBeVisible();
+  await panel.getByRole("heading", { name: "Anotações (1)" }).click();
   const text = panel.getByText(note, { exact: true });
+  await expect(text).toBeVisible();
   await expect(text).toHaveCSS("white-space", "pre-wrap");
   expect(await text.textContent()).toBe(note);
   await expect(panel.locator("b")).toHaveCount(0);
@@ -614,6 +632,284 @@ test("após 503 ou falha de rede, tentar de novo pede as memórias da mesma pess
   await expect(retry).toHaveCount(0);
 });
 
+/** O cartão de teste da Lívia: os cinco formatos, o que fica como texto e um caminho comprido. */
+const LONG_PATH = `cartridges/office_campsverso/${"pasta_comprida/".repeat(12)}livia.yaml`;
+const LITERAL = [
+  "[um link](https://example.com/link) e ![uma imagem](https://example.com/imagem.png)",
+  '<strong>tag</strong> <a href="https://example.com/a">a</a> <img src="https://example.com/x.png" onerror="window.__xss=1">',
+  "<script>window.__xss=1</script>",
+  '<script>const s = "**valor**"; window.__xss=1</script>',
+  "> citação, *itálico* e ~~riscado~~",
+];
+const LIVIA: DataFichaV1 = {
+  type: "campsverso.data.ficha.v1",
+  id: "livia",
+  name: "Lívia",
+  role: "dev",
+  card: [
+    "# Você é a Lívia", "Você é **dev** e lê o `CLAUDE.md`.",
+    "- começa pelo teste\n- entrega **pequeno**", "1. ler\n2. escrever",
+    `O caminho é \`${LONG_PATH}\`.`, ...LITERAL,
+  ].join("\n\n"),
+  authority: { alone: ["**decidir** o `nome`", "- não é lista"], phone: [], never: [] },
+};
+
+test("o cartão da Lívia mostra o Markdown sem as marcas, o resto como texto, e cabe a 390 px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const outside: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("example.com")) {
+      outside.push(request.url());
+    }
+  });
+  await page.route("**/fichas/livia", (route) => route.fulfill({ json: LIVIA }));
+  await signIn(page, "camps", "/");
+  await expect(page.getByRole("tab", { name: /^Pessoas/ })).toBeVisible({ timeout: 45_000 });
+  await dismissHelp(page);
+  await page.getByRole("tab", { name: /^Pessoas/ }).click();
+  const dialog = await openSheet(page, "da Lívia");
+  const card = dialog.locator(".ficha-markdown");
+  await expect(card).toHaveCount(1);
+
+  await expect(card.getByRole("heading")).toHaveText(["Você é a Lívia"]);
+  await expect(card.locator("strong")).toHaveText(["dev", "pequeno"]);
+  await expect(card.locator("code")).toHaveText(["CLAUDE.md", LONG_PATH]);
+  await expect(card.locator("ul > li")).toHaveText(["começa pelo teste", "entrega pequeno"]);
+  await expect(card.locator("ol > li")).toHaveText(["ler", "escrever"]);
+  expect(await card.locator(":scope > p").allTextContents()).toEqual([
+    "Você é dev e lê o CLAUDE.md.", `O caminho é ${LONG_PATH}.`, ...LITERAL,
+  ]);
+
+  const authority = dialog.getByText("**decidir** o `nome`", { exact: false });
+  expect(await authority.textContent()).toBe("**decidir** o `nome`\n- não é lista");
+  for (const node of await card.locator("p, code, li").all()) {
+    expect(await node.evaluate((one) => one.scrollWidth - one.clientWidth)).toBeLessThanOrEqual(0);
+  }
+  await expectFitsMobile(page, dialog, 2);
+  expect(outside).toEqual([]);
+});
+
+/** Os títulos que abrem e fecham, na ordem, como o navegador os conta ao leitor de tela. */
+async function announced(page: Page): Promise<[name: string, expanded: boolean][]> {
+  const client = await page.context().newCDPSession(page);
+  try {
+    const { result } = await client.send("Runtime.evaluate", { expression: 'document.querySelector(".ficha-panel")' });
+    const { nodes } = await client.send("Accessibility.queryAXTree", { objectId: result.objectId ?? "", role: "DisclosureTriangle" });
+    return nodes.filter(({ ignored }) => !ignored).map(({ name, properties }) => [
+      String(name?.value),
+      properties?.find((property) => property.name === "expanded")?.value.value === true,
+    ]);
+  } finally {
+    await client.detach();
+  }
+}
+
+/** Cada título abre e fecha por clique, Enter e Espaço, sem perder o foco, e anuncia o estado. */
+async function expectFolds(page: Page, panel: ReturnType<Page["getByRole"]>, labels: readonly string[]): Promise<void> {
+  const sections = panel.locator("details");
+  await expect(sections).toHaveCount(labels.length);
+  for (const [index, label] of labels.entries()) {
+    const title = sections.nth(index).locator("summary");
+    const body = sections.nth(index).locator(":scope > :not(summary)").first();
+    let open = await body.isVisible();
+    const toggles = [
+      () => title.click(),
+      () => page.keyboard.press("Enter"), () => page.keyboard.press("Enter"),
+      () => page.keyboard.press("Space"), () => page.keyboard.press("Space"),
+      () => title.click(),
+    ];
+    for (const toggle of toggles) {
+      await toggle();
+      open = !open;
+      await expect(body).toBeVisible({ visible: open });
+      await expect(title).toBeFocused();
+      expect((await announced(page))[index]).toEqual([label, open]);
+    }
+  }
+}
+
+const SHARED_START = "# O escritório\n\nTodos seguem o **CLAUDE.md**.\n\n";
+
+test("as instruções da Lívia vêm por conversa, com o começo comum uma vez e a barra de Programar no alto", async ({ page }) => {
+  test.setTimeout(120_000);
+  const rules = "- diga **o porquê**\n- [regra](https://example.com/regra)";
+  const hands = (extra: string): CognitionInstructionsPublishedV1 => ({
+    avatar_id: "livia",
+    parts: [
+      { name: "parte_nova", text: "Uma parte **nova**." },
+      { name: "sessao", text: `${SHARED_START}## Como você trabalha\n\nPelas ferramentas.` },
+      { name: "regras", text: rules },
+      { name: "maos", text: `${SHARED_START}## Como você programa\n\nAbra \`${LONG_PATH}\`.\n\n${LITERAL.join("\n\n")}${extra}` },
+      { name: "conversa", text: `${SHARED_START}## Como você conversa\n\nSeja breve.` },
+      { name: "fos", text: "Pergunte ao FOS." },
+      { name: "reuniao", text: "Espere a vez." },
+    ],
+    sha256: "e".repeat(64),
+  });
+  let published = hands("");
+  const outside: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("example.com")) {
+      outside.push(request.url());
+    }
+  });
+  await page.route(/\/fichas\//, (route) =>
+    route.fulfill({ json: new URL(route.request().url()).pathname.endsWith("/instrucoes") ? published : LIVIA }));
+  await signIn(page, "camps", "/");
+  const dialog = await openSheet(page, "da Lívia");
+  const tab = dialog.getByRole("tab", { name: "As instruções" });
+  await tab.click();
+  const panel = dialog.getByRole("tabpanel", { name: "As instruções" });
+  const labels = [
+    "O que vai em todas", "Programar", "Conversar", "Reunião", "FOS 9000", "Regras da casa",
+    "Programar pelas ferramentas de sempre", "parte_nova",
+  ];
+  await expect(panel.locator("summary")).toHaveText(labels);
+  expect(await announced(page)).toEqual(labels.map((label) => [label, label === "Programar"]));
+
+  // O começo comum aparece uma vez só, na primeira seção, e o resto fica na conversa dele.
+  const bodies = panel.locator("details > .ficha-markdown");
+  await expect(panel.getByText("Todos seguem o", { exact: false })).toHaveCount(1);
+  await expect(bodies.nth(0).locator("h4")).toHaveText("O escritório");
+  await expect(bodies.nth(0).locator("strong")).toHaveText("CLAUDE.md");
+  await expect(bodies.nth(1).locator("h5")).toHaveText("Como você programa");
+  await expect(bodies.nth(1).locator("code")).toHaveText(LONG_PATH);
+  expect(await bodies.nth(1).locator(":scope > p").allTextContents()).toEqual([`Abra ${LONG_PATH}.`, ...LITERAL]);
+  await expect(bodies.nth(5).locator("li")).toHaveText(["diga o porquê", "[regra](https://example.com/regra)"]);
+
+  // O medidor soma maos, fos e regras como vieram, e fica acima da primeira seção.
+  const meter = panel.locator(".ficha-meter");
+  const size = published.parts.filter(({ name }) => ["maos", "fos", "regras"].includes(name))
+    .reduce((sum, { text }) => sum + Array.from(text).length, 0);
+  await expect(meter).toHaveText(`Programar: ${size.toLocaleString("pt-BR")} de 12.000 letras`);
+  await expect(meter).toBeInViewport({ ratio: 1 });
+  expect(await panel.evaluate((node) => node.firstElementChild?.className)).toBe("ficha-meter");
+
+  await tab.focus();
+  await page.keyboard.press("Tab"); // o painel
+  await page.keyboard.press("Tab");
+  await expect(panel.locator("summary").first()).toBeFocused();
+  await expect(panel.locator("summary").first()).toHaveCSS("outline-style", "solid");
+  await expectFolds(page, panel, labels);
+
+  // Perto e acima do limite, o aviso vem em texto, e o texto continua inteiro.
+  const show = async (instructions: CognitionInstructionsPublishedV1): Promise<void> => {
+    published = instructions;
+    await dialog.getByRole("tab", { name: "A ficha" }).click();
+    await tab.click();
+  };
+  await show(hands(`\n\n${"a".repeat(12_000 - size - 2)}`));
+  await expect(meter.locator("p > *")).toHaveText(["Programar: 12.000 de 12.000 letras", "Perto do limite"]);
+  await show(hands(`\n\n${"a".repeat(12_000)}\n\nA última linha.`));
+  await expect(meter.locator("p > *")).toHaveText([/^Programar: 12\.\d{3} de 12\.000 letras$/, "Passou do limite"]);
+  await expect(panel.getByText("a".repeat(12_000), { exact: true })).toBeVisible();
+  await expect(panel.getByText("A última linha.", { exact: true })).toBeVisible();
+
+  // No celular, com tudo aberto, o caminho longo quebra dentro da janela.
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const title of await panel.locator("details:not([open]) > summary").all().then((all) => all.reverse())) {
+    await title.click();
+  }
+  await expect(panel.locator("details[open]")).toHaveCount(labels.length);
+  for (const node of await panel.locator("summary, p, code, li").all()) {
+    expect(await node.evaluate((one) => one.scrollWidth - one.clientWidth)).toBeLessThanOrEqual(0);
+  }
+  await expectFitsMobile(page, dialog, 4); // o do aviso, o do começo comum, o das regras e o da parte nova
+  expect(outside).toEqual([]);
+});
+
+test("as instruções do gerente abrem em Atender a mão, com o começo comum uma vez e sem a barra", async ({ page }) => {
+  const published: CognitionInstructionsPublishedV1 = {
+    avatar_id: "gerente",
+    parts: [
+      { name: "regras", text: "As regras do gerente." },
+      { name: "reuniao", text: `${SHARED_START}Conduza a reunião.` },
+      { name: "decisao", text: `${SHARED_START}Decida o projeto.` },
+      { name: "mesa", text: `${SHARED_START}Atenda **a mão**.` },
+    ],
+    sha256: "f".repeat(64),
+  };
+  await page.route(/\/fichas\//, (route) =>
+    route.fulfill({ json: new URL(route.request().url()).pathname.endsWith("/instrucoes") ? published : CAMPS }));
+  await signIn(page, "camps", "/");
+  const dialog = await openSheet(page, "do Camps");
+  await dialog.getByRole("tab", { name: "As instruções" }).click();
+  const panel = dialog.getByRole("tabpanel", { name: "As instruções" });
+  const labels = ["O que vai em todas", "Atender a mão", "Decidir num projeto", "Reunião", "regras"];
+  await expect(panel.locator("summary")).toHaveText(labels);
+  expect(await announced(page)).toEqual(labels.map((label) => [label, label === "Atender a mão"]));
+  expect(await panel.locator("details > .ficha-markdown").allTextContents()).toEqual([
+    "O escritórioTodos seguem o CLAUDE.md.", "Atenda a mão.", "Decida o projeto.", "Conduza a reunião.", "As regras do gerente.",
+  ]);
+  await expect(panel.locator(".ficha-meter")).toHaveCount(0);
+  await expectFolds(page, panel, labels);
+});
+
+test("as memórias do Tiago mostram a barra e a primeira crença sem rolar, e as seções abrem e fecham pelo título", async ({ page }) => {
+  test.setTimeout(120_000);
+  // A reflexão do tamanho que a revisão da manhã pede: o resumo em 5 linhas e o plano em 3.
+  const line = "Peguei o pedido da ficha, li o código ao lado, escrevi o teste e entreguei antes do almoço. ";
+  const first = "<b>Ler</b> o `CLAUDE.md` **antes** de [mudar](https://example.com/a) <script>window.__xss=1</script>";
+  const day = (statements: readonly string[]): LiveMemoriesV1 => ({
+    ...TIAGO_MEMORIES,
+    beliefs: statements.map((statement, index) => ({
+      belief_id: `b${String(index)}`, statement, confidence: 0.9, first_day: 1, last_day: 4, ...(index === 1 ? { retracted: true } : {}),
+    })),
+    notes: [{ tick: 3, text: "Uma anotação." }, { tick: 4, text: "Outra anotação." }],
+    reflection: { day: 3, summary: line.repeat(5).trim(), plan: line.repeat(3).trim() },
+  });
+  const others = Array.from({ length: 11 }, (_, index) => `Lição ${String(index + 2)}: ${line.trim()}`);
+  let published = day([first, ...others]);
+  await page.route(/\/fichas\//, (route) =>
+    route.fulfill({ json: new URL(route.request().url()).pathname.endsWith("/memorias") ? published : TIAGO }));
+  await signIn(page, "camps", "/");
+  const dialog = await openSheet(page, "do Tiago");
+  const tab = dialog.getByRole("tab", { name: "As memórias" });
+  await tab.click();
+  const panel = dialog.getByRole("tabpanel", { name: "As memórias" });
+  const labels = ["Última reflexão (2)", "Crenças (12)", "Anotações (2)", "Episódios (0)"];
+  await expect(panel.locator("summary")).toHaveText(labels);
+  expect(await announced(page)).toEqual(labels.map((label, index) => [label, index < 2]));
+
+  // A barra soma só o texto das crenças, e ela e a primeira crença inteira já estão à vista.
+  const size = (texts: readonly string[]): number => texts.reduce((sum, text) => sum + Array.from(text).length, 0);
+  const meter = panel.locator(".ficha-meter");
+  await expect(meter).toHaveText(`Crenças: ${size([first, ...others]).toLocaleString("pt-BR")} de 4.000 letras`);
+  const beliefs = panel.locator("details").nth(1).locator(".ficha-memory-text");
+  await expect(meter).toBeInViewport({ ratio: 1 });
+  await expect(beliefs.first()).toBeInViewport({ ratio: 1 });
+  expect(await dialog.locator(".retro-window-body").evaluate((node) => node.scrollTop)).toBe(0);
+  expect(await beliefs.first().textContent()).toBe(`${first}90%`);
+  await expect(beliefs.nth(1).locator("small")).toHaveText("90% · retirada");
+  await expect(panel.locator("b, strong, code, script, a")).toHaveCount(0);
+  await expectFolds(page, panel, labels);
+
+  // Perto e acima do limite, o aviso vem em texto, e as crenças continuam inteiras.
+  const show = async (statements: readonly string[]): Promise<void> => {
+    published = day(statements);
+    await dialog.getByRole("tab", { name: "A ficha" }).click();
+    await tab.click();
+  };
+  await show(["a".repeat(3_200)]);
+  await expect(meter.locator("p > *")).toHaveText(["Crenças: 3.200 de 4.000 letras", "Perto do limite"]);
+  await show(["a".repeat(4_000), "A última crença."]);
+  await expect(meter.locator("p > *")).toHaveText(["Crenças: 4.016 de 4.000 letras", "Passou do limite"]);
+  await expect(panel.getByText("a".repeat(4_000), { exact: false })).toBeVisible();
+  await panel.getByText("A última crença.", { exact: false }).scrollIntoViewIfNeeded();
+  await expect(panel.getByText("A última crença.", { exact: false })).toBeInViewport();
+});
+
+test("a convidada não vê o cartão, nem quando ele chega na resposta", async ({ page }) => {
+  await page.route("**/fichas/livia", (route) => route.fulfill({ json: LIVIA }));
+  await signIn(page, "bia", "/");
+  const dialog = await openSheet(page, "da Lívia");
+  const panel = dialog.getByRole("tabpanel", { name: "A ficha" });
+  await expect(panel.getByText("Lívia", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Cartão", { exact: true })).toHaveCount(0);
+  await expect(panel.locator(".ficha-markdown")).toHaveCount(0);
+  await expect(panel.getByText("começa pelo teste")).toHaveCount(0);
+});
+
 test("uma resposta atrasada de outra pessoa não pinta a ficha aberta", async ({ page }) => {
   let releaseInstructions: (() => void) | undefined;
   const waitingInstructions = new Promise<void>((resolve) => { releaseInstructions = resolve; });
@@ -623,7 +919,7 @@ test("uma resposta atrasada de outra pessoa não pinta a ficha aberta", async ({
   let askedMemories = false;
   const liviaTalk: CognitionInstructionsPublishedV1 = {
     avatar_id: "livia",
-    parts: [{ name: "decisao", text: "A fala da Lívia." }],
+    parts: [{ name: "maos", text: "A fala da Lívia." }],
     sha256: "b".repeat(64),
   };
   const tiagoDelayedMemories: LiveMemoriesV1 = {
@@ -726,6 +1022,7 @@ test("uma resposta atrasada de outra pessoa não pinta a ficha aberta", async ({
   await livia.getByRole("tab", { name: "As memórias" }).click();
   const memoriesPanel = livia.getByRole("tabpanel", { name: "As memórias" });
   await expect(memoriesPanel.getByText("22/11", { exact: true })).toBeVisible();
+  await memoriesPanel.getByRole("heading", { name: "Anotações (1)" }).click();
   await expect(memoriesPanel.getByText("Anotação da Lívia.", { exact: true })).toBeVisible();
   releaseMemories?.();
   await page.waitForFunction(() => (window as unknown as { __tiagoMemoriesConsumed?: boolean }).__tiagoMemoriesConsumed === true);
@@ -759,7 +1056,7 @@ test("Bia, Ana e Camps veem uma, duas e três abas, com cartão e alçada do ger
   test.setTimeout(150_000);
   const managerInstructions: CognitionInstructionsPublishedV1 = {
     avatar_id: "gerente",
-    parts: [{ name: "sessao", text: "Instruções da mesa do gerente." }],
+    parts: [{ name: "mesa", text: "Instruções da mesa do gerente." }],
     sha256: "d".repeat(64),
   };
   const managerMemories: LiveMemoriesV1 = {
@@ -876,6 +1173,8 @@ test("Bia, Ana e Camps veem uma, duas e três abas, com cartão e alçada do ger
     await expect(campsMemories.getByText("75%", { exact: true })).toBeVisible();
     await expect(campsMemories.getByText("Responder sem olhar o plano.", { exact: false })).toBeVisible();
     await expect(campsMemories.getByText("10% · retirada", { exact: true })).toBeVisible();
+    await campsMemories.getByRole("heading", { name: "Anotações (1)" }).click();
+    await campsMemories.getByRole("heading", { name: "Episódios (1)" }).click();
     await expect(campsMemories.getByText("Lembrar de revisar o pedido 10.", { exact: true })).toBeVisible();
     await expect(campsMemories.getByText("Conversei com a Lívia na mesa.", { exact: true })).toBeVisible();
     await expect(campsMemories.getByText("Dia produtivo.", { exact: true })).toBeVisible();

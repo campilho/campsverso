@@ -4,6 +4,9 @@ import type { CognitionInstructionsPublishedV1, DataFichaV1, LiveMemoriesV1 } fr
 import { el } from "../dom.ts";
 import { allowedTab, tabsFor, type TabId, type ViewerRole } from "../ficha/access.ts";
 import { FichaClient, FichaError } from "../ficha/api.ts";
+import { instructionSections } from "../ficha/instructions.ts";
+import { markdown } from "../ficha/markdown.ts";
+import { beliefsMeter, programMeter, type Meter } from "../ficha/meters.ts";
 import { fichaRows, memorySections } from "../ficha/model.ts";
 import { ofName } from "../locale.ts";
 import { retroWindow } from "./about.ts";
@@ -14,6 +17,28 @@ const LOADING: Readonly<Record<TabId, string>> = {
   instrucoes: "Carregando as instruções…",
   memorias: "Carregando as memórias…",
 };
+
+/** Uma seção que abre e fecha pelo título: o `details` do navegador já cuida do clique, do Enter,
+ * do Espaço e do estado que o leitor de tela anuncia. */
+function foldingSection(label: string, open: boolean, ...body: HTMLElement[]): HTMLDetailsElement {
+  const section = el("details", { className: "ficha-section" }, el("summary", {}, el("h3", {}, label)), ...body);
+  section.open = open;
+  return section;
+}
+
+/** O medidor: o rótulo e o aviso em texto. A barra só repete o que eles dizem, e o leitor de tela a pula. */
+function meterBar({ total, limit, label, warning }: Meter): HTMLElement {
+  const level = total > limit ? " over" : warning === undefined ? "" : " near";
+  const percent = Math.min(100, (total / limit) * 100);
+  const bar = el("div", { className: "ficha-meter-bar" }, el("div", { style: `width: ${String(percent)}%` }));
+  bar.setAttribute("aria-hidden", "true");
+  return el(
+    "div",
+    { className: `ficha-meter${level}` },
+    el("p", {}, el("span", {}, label), warning === undefined ? undefined : el("strong", {}, warning)),
+    bar,
+  );
+}
 
 export class FichaDialog {
   private readonly element = el("dialog", { className: "retro-dialog ficha-dialog" });
@@ -184,36 +209,36 @@ export class FichaDialog {
   }
 
   private rows(ficha: DataFichaV1, role: ViewerRole | undefined): HTMLElement {
-    return el("dl", { className: "ficha-rows" }, ...fichaRows(ficha, role).flatMap(({ label, value }) => [
+    return el("dl", { className: "ficha-rows" }, ...fichaRows(ficha, role).flatMap(({ id, label, value }) => [
       el("dt", {}, label),
-      el("dd", {}, value),
+      id === "card" ? el("dd", { className: "ficha-markdown" }, ...markdown(value)) : el("dd", {}, value),
     ]));
   }
 
   private instructions(published: CognitionInstructionsPublishedV1): HTMLElement[] {
-    const parts: readonly { readonly name: string; readonly text: string }[] = published.parts;
-    if (parts.length === 0) {
+    const sections = instructionSections(published);
+    if (sections.length === 0) {
       return [el("p", {}, "A mente ainda não publicou as instruções.")];
     }
-    return parts.map((part) => el(
-      "section",
-      { className: "ficha-instruction" },
-      el("h3", { className: "ficha-instruction-name" }, part.name),
-      el("p", { className: "ficha-instruction-text" }, part.text),
-    ));
+    const meter = programMeter(published);
+    return [
+      ...(meter === undefined ? [] : [meterBar(meter)]),
+      ...sections.map(({ label, text, open }) =>
+        foldingSection(label, open, el("div", { className: "ficha-markdown" }, ...markdown(text)))),
+    ];
   }
 
   private memories(memories: LiveMemoriesV1): HTMLElement[] {
-    const sections = memorySections(memories).map(({ label, entries }) => {
-      const contents = entries.length === 0 ? [el("p", {}, "Nada por aqui.")] : entries.map(({ text, detail }) => el(
+    const sections = memorySections(memories).map(({ label, open, entries }) => {
+      const contents = entries.length === 0 ? [el("p", { className: "ficha-memory-text" }, "Nada por aqui.")] : entries.map(({ text, detail }) => el(
         "p",
         { className: "ficha-memory-text" },
         text,
         detail === undefined ? undefined : el("small", { className: "ficha-memory-detail" }, detail),
       ));
-      return el("section", { className: "ficha-memory" }, el("h3", {}, label), ...contents);
+      return foldingSection(label, open, ...contents);
     });
-    return [el("p", {}, this.dayName(memories.day)), ...sections];
+    return [meterBar(beliefsMeter(memories)), el("p", { className: "ficha-memory-day" }, this.dayName(memories.day)), ...sections];
   }
 
   private failure(error: unknown, tab: TabId, panel: HTMLElement): HTMLElement[] {
