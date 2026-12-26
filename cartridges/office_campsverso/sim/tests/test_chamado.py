@@ -234,3 +234,12 @@ def test_sem_a_licenca_do_projeto_o_gerente_sai_com_o_ultimo_dev() -> None:
     core = _planned_alone(off_hours=False)
     _run(core, 1.1)
     assert not core.world.present("gerente")
+
+
+def test_o_mundo_retomado_ganha_as_funcoes_da_equipe_no_minuto_seguinte() -> None:
+    """No exame da v0.5, a Lívia ainda tinha a função que o arquivo do mundo já lhe tirara."""
+    core = _opened()
+    right = core.world.entity("livia").attributes["funcoes"]
+    core.world.set_attributes("livia", visible={"funcoes": "tela"})  # como veio do snapshot
+    _run(core, 1.1)
+    assert core.world.entity("livia").attributes["funcoes"] == right

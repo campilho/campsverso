@@ -103,6 +103,7 @@ def _with_meetings(data: Mapping[str, Any], name: str) -> dict[str, Any]:
     return {**cast(Mapping[str, Any], data[name]), "meetings": data["meetings"]}
 
 
+RETRY_MINUTES = 5  # quanto o dev espera para tentar de novo o pedido que o kernel recusou
 # Os estados do projeto em que os pedidos dele saem do quadro (o M35, ADR-0106).
 PROJECT_WORKING = ("planejando", "em_andamento", "homologado")
 
@@ -411,6 +412,9 @@ class DevScript:
     # do teste do laço), ele pergunta de novo a cada resposta, até a cota do kernel o recusar.
     asked: set[str] = field(default_factory=set[str])
     heard: set[str] = field(default_factory=set[str])
+    # O pedido que ele tentou pegar e quando, em minutos do mundo: se continua "a fazer", o kernel o
+    # recusou, e ele espera antes de tentar de novo (no exame da v0.5, foi a cada 4 segundos).
+    tried: dict[str, int] = field(default_factory=dict[str, int])
 
     def __post_init__(self) -> None:
         if self.routine is None:
@@ -490,6 +494,7 @@ class DevScript:
             None,
         )
         if doing is not None:
+            self.tried.pop(str(doing["entity_id"]), None)  # deu certo: se ele voltar, pega de novo
             if (
                 str(doing["entity_id"]) not in self.announced
                 and manager_id
@@ -534,11 +539,20 @@ class DevScript:
             return say(self._line("delivered", done), manager_id, "avisar a entrega")
         # Só o pedido dele ou o de ninguém (ADR-0093, decisão 8), da função dele e com as
         # dependências aceitas (o M35).
-        todo = [t for t in tickets(view) if attrs(t)["estado"] == TODO and ready(view, t, mine)]
+        now = day_of(view) * 24 * 60 + minute_of(view)
+        self.tried = {t: at for t, at in self.tried.items() if now - at < RETRY_MINUTES}
+        todo = [
+            t
+            for t in tickets(view)
+            if attrs(t)["estado"] == TODO
+            and str(t["entity_id"]) not in self.tried
+            and ready(view, t, mine)
+        ]
         if todo and board is not None:
             if not adjacent(here, board.get("position")):
                 return go_near(str(board["entity_id"]), "ir ao quadro pegar um pedido")
             first = todo[0]
+            self.tried[str(first["entity_id"])] = now
             return {
                 "action": "take_ticket",
                 "params": {"target": first["entity_id"]},

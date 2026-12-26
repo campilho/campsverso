@@ -346,7 +346,8 @@ def bench(ctx: SystemContext, ops: WorldOps) -> None:
 def team(ctx: SystemContext, ops: WorldOps) -> None:
     """As funções de cada dev na equipe (o M35, ADR-0106) num atributo visível, `funcoes`, para a
     tela e para os scripts verem quem pega o quê. O cenário as põe nos dados, da ficha; o mundo
-    novo nasce com elas, e o retomado as ganha aqui, ao subir."""
+    novo nasce com elas, e o retomado de um snapshot, que não tem começo de sessão, as ganha aqui no
+    minuto seguinte, como a bancada."""
     view = ctx.view
     given = cast(dict[str, list[Any]], view.data(NAMESPACE).get("functions") or {})
     avatars = {e.entity_id: e for e in view.entities("avatar")}
@@ -412,6 +413,6 @@ def build_systems(data: dict[str, Any]) -> tuple[OfficeSystem, ...]:
     return (
         OfficeSystem("staff", "scheduled", 10, triggers, staff),
         OfficeSystem("bench", "scheduled", 20, (EveryMinutes(1),), bench),
-        OfficeSystem("team", "scheduled", 25, (OnSessionStart(),), team),
+        OfficeSystem("team", "scheduled", 25, (OnSessionStart(), EveryMinutes(1)), team),
         OfficeSystem("lights", "scheduled", 30, (OnSessionStart(), switch_times), lights),
     )

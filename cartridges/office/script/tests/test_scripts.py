@@ -149,6 +149,20 @@ def test_o_dev_pega_o_pedido_mais_antigo_no_quadro() -> None:
     assert far["params"] == {"near": "quadro"}
 
 
+def test_o_pedido_que_o_kernel_recusou_espera_antes_de_outra_tentativa() -> None:
+    """No exame da v0.5, uma dev recusada tentou pegar o mesmo pedido a cada quatro segundos."""
+    dev = _dev()
+    board = [_ticket(1, "a_fazer")]
+    assert dev.decide(_view(hhmm="10:00", tickets=board))["action"] == "take_ticket"
+    assert dev.decide(_view(hhmm="10:01", tickets=board))["action"] != "take_ticket"
+    other = dev.decide(_view(hhmm="10:01", tickets=[*board, _ticket(2, "a_fazer")]))
+    assert other["params"] == {"target": "pedido-002"}  # os outros não esperam
+    assert dev.decide(_view(hhmm="10:05", tickets=board))["params"] == {"target": "pedido-001"}
+    # O que ele pegou e voltou ao quadro não foi recusado: pega de novo na hora.
+    dev.decide(_view(hhmm="10:06", tickets=[_ticket(1, "fazendo", dono="camps")]))
+    assert dev.decide(_view(hhmm="10:07", tickets=board))["params"] == {"target": "pedido-001"}
+
+
 def test_o_dev_so_pega_o_pedido_dele_ou_o_de_ninguem() -> None:
     """ADR-0093, decisão 8: o pedido 1 é de outro dev; o dev-script pega o 2, que é de ninguém."""
     other = {**_ticket(1, "a_fazer")}
