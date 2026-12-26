@@ -880,7 +880,10 @@ describe("as mensagens do sistema (§3.9)", () => {
       tone: "verde",
       title: "Versão nova no ar",
       text: "5485c2e, com os PRs #11 e #12.",
+      reload: true,
     });
+    // Passado o aviso, a página aberta ainda é a de antes: o convite fica até recarregar.
+    expect(systemOf({ ...base, banner: undefined, fresh })).toMatchObject({ kind: "velha", title: "Atualize a tela", reload: true });
     expect(systemOf({ ...base, banner: undefined })).toBeUndefined();
   });
 

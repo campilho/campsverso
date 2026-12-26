@@ -453,7 +453,7 @@ function clipboardContext(state: ObserverState): ClipboardContext {
 }
 
 // As mensagens do sistema (§3.9), no lugar da faixa: a troca e a queda travam a tela; o resto avisa.
-const system = new SystemMessages(document.body, () => { connection.retryNow(); });
+const system = new SystemMessages(document.body, () => { connection.retryNow(); }, () => { window.location.reload(); });
 
 // A conversa (§3.5), no lugar do cartão "Falar": a primeira menção vira o `to`; sem ela, o dev.
 const talk = new RetroTalk(faces, (text, to) => {

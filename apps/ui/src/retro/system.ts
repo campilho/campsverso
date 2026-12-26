@@ -1,6 +1,7 @@
 /** As mensagens do sistema da tela retrô (docs/design/briefing-tela.md, §3.9), em funções puras: o
  * `bannerOf` de hoje decide o que vale, e aqui se escolhe a forma. A troca de versão e a conexão
- * que caiu travam a tela num modal; a espera, a volta e a versão nova só avisam, no canto.
+ * que caiu travam a tela num modal; a espera, a volta e a versão nova só avisam, no canto. O aviso
+ * da versão nova traz o botão de recarregar, e fica até a pessoa recarregar ou fechar.
  *
  * Os passos do modal da troca são texto fixo: o supervisor só avisa depois de testar a versão nova
  * numa cópia do mundo (ADR-0086), e daí para a frente a tela não sabe em que passo ele está, então
@@ -26,12 +27,14 @@ export type SystemView =
     }
   | {
       readonly form: "aviso";
-      readonly kind: "espera" | "volta" | "fresh" | "alerta";
+      readonly kind: "espera" | "volta" | "fresh" | "velha" | "alerta";
       readonly tone: "amarelo" | "vermelho" | "verde";
       readonly title: string;
       readonly text: string;
       /** Muda a cada aviso novo: o "×" fecha só o de agora. */
       readonly key: string;
+      /** O aviso traz o botão que recarrega a página: ela ainda é a da versão de antes. */
+      readonly reload?: true;
     };
 
 export interface SystemInput {
@@ -67,7 +70,18 @@ export function systemOf(input: SystemInput): SystemView | undefined {
   const { banner, notice, fresh } = input;
   switch (banner?.kind) {
     case undefined:
-      return undefined;
+      // A troca refaz o servidor, não a página já aberta: até recarregar, ela é a de antes.
+      return fresh === undefined
+        ? undefined
+        : {
+            form: "aviso",
+            kind: "velha",
+            tone: "verde",
+            title: "Atualize a tela",
+            text: "O escritório já está na versão nova, e esta página ainda é a de antes.",
+            key: `velha:${String(fresh.at)}`,
+            reload: true,
+          };
     case "troca":
       return {
         form: "modal",
@@ -100,6 +114,7 @@ export function systemOf(input: SystemInput): SystemView | undefined {
         title: "Versão nova no ar",
         text: `${version}${prs === "" ? "" : `, ${prs}`}.`,
         key: `fresh:${String(fresh?.at ?? 0)}`,
+        reload: true,
       };
     }
   }

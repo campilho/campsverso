@@ -36,6 +36,7 @@ export class SystemMessages {
   private readonly modal: HTMLDialogElement;
   private readonly corner: HTMLElement;
   private readonly retry: () => void;
+  private readonly reload: () => void;
   private shownModal = "";
   private shownSteps = "";
   private readonly fallList = el("ul", { className: "retro-steps" });
@@ -43,8 +44,9 @@ export class SystemMessages {
   /** O aviso que a pessoa fechou no "×": fica fechado até chegar outro. */
   private dismissed = "";
 
-  constructor(parent: HTMLElement, retry: () => void) {
+  constructor(parent: HTMLElement, retry: () => void, reload: () => void) {
     this.retry = retry;
+    this.reload = reload;
     this.modal = el("dialog", { className: "retro-dialog retro-system" });
     this.modal.setAttribute("role", "alertdialog");
     this.modal.setAttribute("aria-modal", "true");
@@ -157,12 +159,19 @@ export class SystemMessages {
     const icon = el("img", { className: "retro-toast-icon" });
     icon.src = "/tela/icone.png";
     icon.alt = "";
+    const text = el("div", { className: "retro-toast-text" }, el("b", {}, visible.title), el("span", {}, visible.text));
+    if (visible.reload === true) {
+      const button = el("button", { className: "retro-button" }, "Recarregar a tela");
+      button.type = "button";
+      button.addEventListener("click", () => { this.reload(); });
+      text.append(button);
+    }
     const toast = el(
       "div",
       { className: `retro-toast ${visible.tone}` },
       el("i", { className: "retro-toast-stripe" }),
       icon,
-      el("div", { className: "retro-toast-text" }, el("b", {}, visible.title), el("span", {}, visible.text)),
+      text,
       close,
     );
     toast.setAttribute("role", visible.kind === "volta" ? "alert" : "status");

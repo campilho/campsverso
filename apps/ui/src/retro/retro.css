@@ -4200,6 +4200,10 @@ body.retro:has(.retro-drawer.open) .retro-toasts {
   font-size: 14px;
 }
 
+.retro-toast-text .retro-button {
+  margin-top: 8px;
+}
+
 .retro-toast-close {
   flex: none;
   width: 26px;
