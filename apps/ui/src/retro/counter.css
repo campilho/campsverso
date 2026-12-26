@@ -3,7 +3,7 @@
    cortes de largura são os de `counterHeight` (layout.ts): duas filas no iPad, uma fila até 1799 px, e a mesma fila 20%
    maior daí em diante. */
 
-.retro-counter {
+.retro-bar {
   display: none;
 }
 
@@ -170,7 +170,7 @@
 }
 
 @media (min-width: 760px) {
-  .retro-counter {
+  .retro-bar {
     --rosto: 60px;
     --cartao: 70px;
     position: relative;
@@ -613,11 +613,11 @@
     gap: 4px;
   }
 
-  .retro-counter .fos-chip {
+  .retro-bar .fos-chip {
     height: 42px;
   }
 
-  .retro-counter .retro-help {
+  .retro-bar .retro-help {
     width: 48px;
     height: 24px;
     margin: 0;
@@ -644,14 +644,14 @@
     position: relative;
   }
 
-  .retro-counter button:focus-visible {
+  .retro-bar button:focus-visible {
     outline: 2px solid var(--azulEsc);
     outline-offset: 1px;
   }
 
   /* De 1280 a 1399: o rosto de 44, e o ícone da ação sai para o nome caber. */
   @media (min-width: 1280px) and (max-width: 1399px) {
-    .retro-counter {
+    .retro-bar {
       --rosto: 44px;
       gap: 6px;
     }
@@ -673,7 +673,7 @@
   }
 
   @media (max-width: 1179px) {
-    .retro-counter {
+    .retro-bar {
       position: sticky;
       bottom: 8px;
       z-index: 12; /* o painel da conversa sobe por trás dela */
@@ -683,7 +683,7 @@
 
   /* O iPad: os devs na fila de cima, e o resto na de baixo. */
   @media (max-width: 1279px) {
-    .retro-counter {
+    .retro-bar {
       --rosto: 70px;
       --cartao: 80px;
       flex-wrap: wrap;
@@ -713,8 +713,8 @@
       flex-direction: row;
     }
 
-    .retro-counter .fos-chip,
-    .retro-counter .retro-help {
+    .retro-bar .fos-chip,
+    .retro-bar .retro-help {
       width: 52px;
       height: 52px;
     }
@@ -728,7 +728,7 @@
 
   /* No iPad em pé, a fila de baixo cabe em 736 px. */
   @media (max-width: 1179px) {
-    .retro-counter {
+    .retro-bar {
       gap: 7px;
     }
 
@@ -745,8 +745,8 @@
       padding-right: 0;
     }
 
-    .retro-counter .fos-chip,
-    .retro-counter .retro-help {
+    .retro-bar .fos-chip,
+    .retro-bar .retro-help {
       width: 46px;
     }
 
@@ -761,7 +761,7 @@
       grid-template-rows: 44px minmax(0, 1fr) 103px;
     }
 
-    .retro-counter {
+    .retro-bar {
       zoom: 1.2;
     }
   }

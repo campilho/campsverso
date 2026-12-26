@@ -99,7 +99,7 @@ test("quem entrou e o Sair: cada papel com o que pode, e o Camps solta o gerente
       await expect(page.getByRole("button", { name: "Operador" })).toHaveCount(login === "camps" ? 1 : 0);
       if (login === "bia") {
         await expect(page.getByRole("button", { name: /^(Assumir|Soltar|Tomar) o gerente$/ })).toHaveCount(0);
-        await expect(page.locator(".retro-counter").getByRole("button", { name: /^(Convocar|Dispensar)/, disabled: false })).toHaveCount(0);
+        await expect(page.locator(".retro-bar").getByRole("button", { name: /^(Convocar|Dispensar)/, disabled: false })).toHaveCount(0);
         await expect(page.getByRole("button", { name: "Escrever pedido" })).toBeDisabled();
       }
       await who.click();

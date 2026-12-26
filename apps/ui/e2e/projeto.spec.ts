@@ -294,7 +294,7 @@ test("a conversa cobre o mural, e só ele, e o CI diz há quanto tempo roda", as
   await expect(board.locator(".mural-task")).toHaveCount(6, { timeout: 45_000 });
   await expect(board.getByRole("button", { name: /^Tarefa 3: / })).toContainText(/CI há \d+ min/);
   const talk = page.locator(".retro-talk");
-  await page.locator(".retro-counter .talk-square").click();
+  await page.locator(".retro-bar .talk-square").click();
   await page.waitForTimeout(500); // a transição
   for (const height of [900, 805]) {
     await page.setViewportSize({ width: 1300, height });

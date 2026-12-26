@@ -94,6 +94,10 @@ test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a
   await expect(clipboard).toBeHidden();
   await write.click();
   await expect(title).toHaveValue("Ferramenta de busca"); // o rascunho ficou
+  // O contador de letras não herda o estilo da barra: o nome do campo fica numa linha só.
+  const tops = await clipboard.locator(".retro-field-top").evaluateAll((all) => all.map((top) => top.getBoundingClientRect().height));
+  expect(tops.length).toBeGreaterThan(0);
+  for (const height of tops) expect(height).toBeLessThan(40);
   await clipboard.getByRole("textbox", { name: "O que fazer" }).fill("Achar um arquivo do repositório pelo nome.");
   // Para quem (ADR-0093, decisão 8): o Tiago; o tamanho saiu da tela (decisão 11). O "Para todos"
   // trava o "para quem".
@@ -145,7 +149,7 @@ test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a
   // menção; a resposta do dev aparece no registro.
   let heardBefore = (await said()).length;
   const talk = page.locator(".retro-talk");
-  const corner = page.locator(".retro-counter .talk-square");
+  const corner = page.locator(".retro-bar .talk-square");
   await expect(talk).toBeHidden();
   await page.keyboard.press("c");
   await expect(talk).toBeVisible();
@@ -847,9 +851,9 @@ test("no iPad em pé, a sala em 1x, o quadro com 360 px ou mais e a barra presa 
     // A barra fica a 8 px do fim da janela, com as duas filas dentro dela, no alto e no fim da página.
     for (const at of ["o alto", "o fim"]) {
       await page.evaluate((end) => { window.scrollTo(0, end ? document.body.scrollHeight : 0); }, at === "o fim");
-      const bar = await box(".retro-counter");
+      const bar = await box(".retro-bar");
       expect([Math.round(bar.bottom), bar.height], at).toEqual([height - 8, 190]);
-      expect((await box(".retro-counter .talk-square")).bottom, at).toBeLessThan(bar.bottom);
+      expect((await box(".retro-bar .talk-square")).bottom, at).toBeLessThan(bar.bottom);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     // A conversa sobe do pé, por trás da barra, e o quadro sai do teclado.
@@ -869,7 +873,7 @@ test("no celular, a câmera segue o gerente num recorte da sala, e o pé fica à
   await page.goto("/?view=player");
   const foot = page.getByRole("navigation", { name: "A barra do escritório" });
   await expect(foot).toBeVisible({ timeout: 45_000 });
-  await expect(page.locator(".retro-counter")).toBeHidden();
+  await expect(page.locator(".retro-bar")).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(402); // nada passa da tela
   // A sala não cabe em 1x: o canvas é o recorte do monitor, e a câmera anda por ele.
   const canvas = page.locator(".retro-screen .phaser canvas").first();

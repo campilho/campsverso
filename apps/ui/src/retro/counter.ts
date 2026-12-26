@@ -287,7 +287,7 @@ export class Counter {
     this.listRobots(false);
     this.element = el(
       "section",
-      { className: "retro-counter" },
+      { className: "retro-bar" },
       el("div", { className: "counter-clock" }, clock),
       this.people,
       this.workshopBox,
