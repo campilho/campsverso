@@ -15,9 +15,12 @@ export type Block =
 const HEADING = /^ {0,3}(#{1,6})[ \t]+(\S.*)$/;
 const ITEM = /^([ \t]*)([-*+]|\d{1,9}[.)])([ \t]+)(\S.*)$/;
 const RULE = /^[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
-const FENCE = /^[ \t]*(```|~~~)/;
-/** O código, o link ou a imagem, a tag de HTML e a marca do negrito, nesta ordem. */
-const TOKEN = /(?<!`)`([^`]+)`(?!`)|!?\[[^[\]\n]*\]\([^()\n]*\)|<!--[\s\S]*?-->|<[/!]?[a-z][^<>\n]*>|(?<!\*)\*\*(?!\*)/gi;
+const FENCE = /^[ \t]*(`{3,}(?!.*`)|~{3,})/;
+const CODE = /(?<!`)`([^`]+)`(?!`)/g;
+/** O código, o começo de um link, de uma imagem ou de HTML, e a marca do negrito. */
+const TOKEN = new RegExp(`${CODE.source}|!?\\[|<|(?<!\\*)\\*\\*(?!\\*)`, "g");
+/** Uma tag, com a barra do fechamento e o nome; um ">" entre aspas não a termina. */
+const TAG = /<(?:(\/?)([a-z][\w:-]*)(?![\w:-])|![a-z])(?:(?:"[^"]*"|'[^']*'|[^<>"'])*|[^<>]*)>/gi;
 /** Daqui para dentro, uma lista em outra fica como texto: a leitura não afunda sem fim. */
 const MAX_DEPTH = 8;
 
@@ -49,8 +52,98 @@ function fenceEnd(lines: readonly string[], at: number): number | undefined {
   if (mark === undefined) {
     return undefined;
   }
-  const end = lines.findIndex((line, index) => index > at && line.trim() === mark);
+  // O fecho usa o mesmo sinal e pode ser mais comprido que a abertura.
+  const closes = (line: string): boolean => line.length >= mark.length && line === mark.charAt(0).repeat(line.length);
+  const end = lines.findIndex((line, index) => index > at && closes(line.trim()));
   return end === -1 ? undefined : end;
+}
+
+/** Onde termina o HTML que começa em `at`: o comentário, ou tudo da abertura ao fechamento da tag.
+ * Sem o fechamento, é só a tag. */
+function htmlEnd(text: string, at: number): number | undefined {
+  if (text.startsWith("<!--", at)) {
+    const close = text.indexOf("-->", at + 4);
+    return close === -1 ? undefined : close + 3;
+  }
+  let name: string | undefined;
+  let depth = 1;
+  let end: number | undefined;
+  TAG.lastIndex = at;
+  for (const match of text.matchAll(TAG)) {
+    const [tag, slash, tagName] = match;
+    const after = match.index + tag.length;
+    if (name === undefined) {
+      if (match.index !== at || /\n[ \t]*\n/.test(tag)) {
+        return undefined;
+      }
+      end = after;
+      if (tagName === undefined || slash === "/" || tag.endsWith("/>")) {
+        return end;
+      }
+      name = tagName.toLowerCase();
+    } else if (tagName?.toLowerCase() === name) {
+      if (slash === "/") {
+        end = after;
+        depth -= 1;
+      } else if (!tag.endsWith("/>")) {
+        depth += 1;
+      }
+      if (depth === 0) {
+        return end;
+      }
+    }
+  }
+  return end;
+}
+
+/** Depois do par do colchete ou do parêntese que abre em `at`, contando os de dentro. */
+function pairEnd(text: string, at: number, open: string, close: string): number | undefined {
+  if (text.charAt(at) !== open) {
+    return undefined;
+  }
+  let depth = 0;
+  for (let index = at; index < text.length; index += 1) {
+    const char = text.charAt(index);
+    if (char === "\\") {
+      index += 1;
+    } else if (char === open) {
+      depth += 1;
+    } else if (char === close) {
+      depth -= 1;
+      if (depth === 0) {
+        return index + 1;
+      }
+    }
+  }
+  return undefined;
+}
+
+/** Onde termina o link ou a imagem que começa em `at`, com o destino inteiro. */
+function linkEnd(text: string, at: number): number | undefined {
+  const label = pairEnd(text, text.charAt(at) === "!" ? at + 1 : at, "[", "]");
+  return label === undefined ? undefined : pairEnd(text, label, "(", ")");
+}
+
+/** A última linha do HTML aberto na linha `at`: ela mesma, quando nada passa para as de baixo.
+ * Uma tag entre crases não abre nada. */
+function htmlLastLine(lines: readonly string[], at: number): number {
+  const line = (lines[at] ?? "").replace(CODE, (code) => " ".repeat(code.length));
+  if (!line.includes("<")) {
+    return at;
+  }
+  const text = [line, ...lines.slice(at + 1)].join("\n");
+  let last = at;
+  let limit = line.length;
+  let start = text.indexOf("<");
+  while (start !== -1 && start < limit) {
+    const end = htmlEnd(text, start) ?? start + 1;
+    while (end > limit) {
+      last += 1;
+      limit += 1 + (lines[last] ?? "").length;
+    }
+    start = text.indexOf("<", end);
+  }
+  return last;
 }
 
 /** O título ou a lista que começa na linha. No meio de um parágrafo, só o número 1 abre uma lista:
@@ -73,14 +166,22 @@ export function parseSpans(text: string): Span[] {
       spans.push({ kind, text: value });
     }
   };
-  for (const match of text.matchAll(TOKEN)) {
+  TOKEN.lastIndex = 0;
+  for (let match = TOKEN.exec(text); match !== null; match = TOKEN.exec(text)) {
     const [token, code] = match;
+    if (code === undefined && token !== "**") {
+      const end = token === "<" ? htmlEnd(text, match.index) : linkEnd(text, match.index);
+      if (end !== undefined) {
+        push("text", text.slice(last, end));
+        last = end;
+        TOKEN.lastIndex = end; // as marcas de dentro não contam
+      }
+      continue;
+    }
     push("text", text.slice(last, match.index));
     last = match.index + token.length;
     if (code !== undefined) {
       push("code", code);
-    } else if (token !== "**") {
-      push("text", token);
     } else if (inner !== undefined && /\S/.test(text.charAt(match.index - 1))) {
       outer.push({ kind: "strong", spans: inner });
       inner = undefined;
@@ -108,8 +209,8 @@ export function parseSpans(text: string): Span[] {
 
 /** As linhas do item que começa em `at`, sem o recuo dele, e a linha seguinte a elas. */
 function itemLines(lines: readonly string[], at: number, item: Item): { readonly body: string[]; readonly next: number } {
-  const body = [item.text];
-  let next = at + 1;
+  let next = htmlLastLine(lines, at) + 1;
+  const body = [item.text, ...lines.slice(at + 1, next)];
   while (next < lines.length) {
     const line = lines[next] ?? "";
     const blank = line.trim() === "";
@@ -123,8 +224,9 @@ function itemLines(lines: readonly string[], at: number, item: Item): { readonly
     if (!inside && (afterBlank || itemOf(line) !== undefined || HEADING.test(line) || fenceEnd(lines, next) !== undefined)) {
       break;
     }
-    body.push(blank ? "" : line.slice(Math.min(indentOf(line), item.offset)));
-    next += 1;
+    const after = htmlLastLine(lines, next) + 1;
+    body.push(blank ? "" : line.slice(Math.min(indentOf(line), item.offset)), ...lines.slice(next + 1, after));
+    next = after;
   }
   return { body, next };
 }
@@ -146,7 +248,7 @@ function parseLines(lines: readonly string[], depth: number): Block[] {
       continue;
     }
     const [, marks, title] = HEADING.exec(line) ?? [];
-    if (marks !== undefined && title !== undefined) {
+    if (marks !== undefined && title !== undefined && htmlLastLine(lines, at) === at) {
       blocks.push({ kind: "heading", level: marks.length, spans: parseSpans(title.replace(/[ \t]+#+[ \t]*$/, "").trimEnd()) });
       at += 1;
       continue;
@@ -167,12 +269,12 @@ function parseLines(lines: readonly string[], depth: number): Block[] {
       blocks.push({ kind: "list", ...(first.order === undefined ? {} : { start: first.order }), items });
       continue;
     }
-    const paragraph = [line];
-    at += 1;
-    while (at < lines.length && (lines[at] ?? "").trim() !== "" && !starts(lines[at] ?? "", true) && fenceEnd(lines, at) === undefined) {
-      paragraph.push(lines[at] ?? "");
-      at += 1;
-    }
+    const paragraph: string[] = [];
+    do {
+      const next = htmlLastLine(lines, at) + 1;
+      paragraph.push(...lines.slice(at, next));
+      at = next;
+    } while (at < lines.length && (lines[at] ?? "").trim() !== "" && !starts(lines[at] ?? "", true) && fenceEnd(lines, at) === undefined);
     blocks.push({ kind: "paragraph", spans: parseSpans(paragraph.join("\n")) });
   }
   return blocks;

@@ -49,12 +49,27 @@ describe("o Markdown seguro da ficha", () => {
     "*itálico* _itálico_ __init__ ~~riscado~~", "***", "2 ** 3 ** 4", "**sem par", "`sem par", "``duplo``", "****",
     "> citação", "| a | b |\n|---|---|", "---", "- - -", "#sem espaço", "####### sete", "-5 graus", "    - código recuado",
     "em\n2026. Depois", "```\n# não é título\n**nem negrito**\n```",
+    '<script>const s = "**valor**";</script>', "<script>\n# a\n\n- `b`\n</script>", "<b><b>x</b> **y**</b>", '<i title=">**x**">',
+    "<!--\n\n# a\n-->", "[**manual**](docs/guia(v2))", "![**manual**](docs/guia(v2))", "[![**a**](b)](c)",
+    "~~~~\n# exemplo\n~~~~", "````\n# exemplo\n```\n**a**\n````", "~~~\n# exemplo\n~~~~", "```\n# exemplo\n````",
   ])("deixa %j como texto", (literal) => {
     expect(parseMarkdown(literal)).toEqual([p(text(literal))]);
   });
 
   it("o ** sem par volta a ser texto sem perder o código de depois", () => {
     expect(parseSpans("a **b `c` d")).toEqual([text("a **b "), code("c"), text(" d")]);
+  });
+
+  it("volta a formatar depois do link e do HTML, e a tag sem fecho ou entre crases não prende o resto", () => {
+    expect(parseSpans("[a](b(c)) **d** <i>**e**</i> **f**")).toEqual([
+      text("[a](b(c)) "), strong(text("d")), text(" <i>**e**</i> "), strong(text("f")),
+    ]);
+    expect(parseSpans("<i>`</i> **a** `b`")).toEqual([text("<i>`</i> "), strong(text("a")), text(" "), code("b")]);
+    expect(parseSpans("<id> **a** [b] **c**")).toEqual([text("<id> "), strong(text("a")), text(" [b] "), strong(text("c"))]);
+    expect(parseMarkdown("use `<b>`\n\n# Título\n\n`</b>`")).toEqual([
+      p(text("use "), code("<b>")), { kind: "heading", level: 1, spans: [text("Título")] }, p(code("</b>")),
+    ]);
+    expect(parseMarkdown("- <b>\n# a\n</b>\n- c")).toEqual([list([p(text("<b>\n# a\n</b>"))], [p(text("c"))])]);
   });
 
   it("um texto vazio não tem blocos, e as listas muito fundas param sem estourar", () => {

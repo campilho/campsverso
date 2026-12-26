@@ -622,6 +622,7 @@ const LITERAL = [
   "[um link](https://example.com/link) e ![uma imagem](https://example.com/imagem.png)",
   '<strong>tag</strong> <a href="https://example.com/a">a</a> <img src="https://example.com/x.png" onerror="window.__xss=1">',
   "<script>window.__xss=1</script>",
+  '<script>const s = "**valor**"; window.__xss=1</script>',
   "> citação, *itálico* e ~~riscado~~",
 ];
 const LIVIA: DataFichaV1 = {
