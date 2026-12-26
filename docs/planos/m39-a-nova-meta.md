@@ -108,7 +108,7 @@ A troca das funções é no arquivo do mundo 06 e vale na próxima subida, sem m
 - **O uso do FOS 9000 por um dev** (o M36) continua dependendo de alguém perguntar. Se ninguém perguntar no exame, fazemos um pedido solto só para isso.
 - **A tela 6** (a barra, o quadro, a conversa e o celular) fica conosco, depois do exame e antes da tag. Ela mexe no lugar que abre a ficha, e os dois trabalhos juntos conflitariam. *Emenda de 25/dez (ADR-0115): ela começa já, no ramo `tela-6`, e só entra no `main` depois do exame.*
 - **A janela das versões** passa para depois do exame. Com os mesmos modelos e as mesmas ferramentas da ficha, a comparação é limpa. Uma correção de segurança continua entrando.
-- **As outras provas** (os aparelhos, o sono do Mac, a instalação por outra pessoa) não mudam.
+- **As outras provas** (os aparelhos, o sono do Mac, a instalação por outra pessoa) não mudam. *Emenda de 26/dez (ADR-0116): o sono e a instalação saem da v0.5; ficam os aparelhos.*
 
 ## 5. O calendário
 
@@ -120,7 +120,7 @@ A troca das funções é no arquivo do mundo 06 e vale na próxima subida, sem m
 | seg 4/jan | o exame, no expediente | o escritório |
 | 5 a 8/jan | o relatório e a tela 6 | nós |
 | 11 a 15/jan | as provas, os testes longos, os fechamentos dos marcos e as notas | nós e você |
-| até 22/jan | a instalação por outra pessoa e a tag `v0.5.0` | nós e você |
+| *a partir de 15/jan (ADR-0116)* | a tag `v0.5.0`, sem esperar a instalação por outra pessoa, que foi para a v0.6 | nós e você |
 
 ## 6. O custo
 

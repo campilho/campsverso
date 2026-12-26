@@ -97,7 +97,7 @@ A v0.5 é **o escritório que trabalha sozinho**. A pergunta dela: o escritório
 
 São nove marcos, do M31 ao M39 (a equipagem entrou antes do exame em 21/dez):
 
-1. **A base:** a revisão das dependências, a segurança que não usa modelo e a instalação pelo README, escrita para um agente instalar sozinho. Feita em 13/dez ([plano](docs/planos/m31-a-base.md), [ADR-0102](docs/decisoes/0102-a-base-dependencias-seguranca-e-instalacao.md)), com a prova da instalação por outra pessoa no fechamento da versão.
+1. **A base:** a revisão das dependências, a segurança que não usa modelo e a instalação pelo README, escrita para um agente instalar sozinho. Feita em 13/dez ([plano](docs/planos/m31-a-base.md), [ADR-0102](docs/decisoes/0102-a-base-dependencias-seguranca-e-instalacao.md)), com a prova da instalação numa máquina limpa na v0.6 ([ADR-0116](docs/decisoes/0116-o-que-sai-da-v0-5-e-o-mundo-mais-novo.md)).
 2. **O escritório que não para:** o pedido que atravessa sessões, a saída de uma trava, o Mac que dorme e acorda, e o teto de gasto por projeto.
 3. **As pessoas e as portas:** o login, os papéis, a rede de casa e vários aparelhos ao mesmo tempo.
 4. **A ficha** de cada personagem: um dado por pessoa, com o que ela pode fazer, que o kernel faz valer, e a alçada do gerente, que já pausa um dev em laço. Feita em 16/dez ([plano](docs/planos/m34-a-ficha.md), [ADR-0105](docs/decisoes/0105-a-ficha.md)).
@@ -219,7 +219,7 @@ make escritorio     # o escritório vivo, em tempo real, sob o supervisor; entre
 make escritorio-instalar  # o mesmo, como serviço do usuário (launchd no Mac, systemd no Linux): sobe com o login e volta se cair
 make pessoa QUEM=ana PAPEL=player  # uma pessoa que entra no escritório, com a senha pedida no terminal
 make certificado    # a rede de casa: a autoridade local e o certificado do gateway, em privado/certificado
-make travas MUNDO=office-campsverso-05  # as travas do telefone e das mentes por dia, lidas do arquivo
+make travas MUNDO=office-campsverso-06  # as travas do telefone e das mentes por dia, lidas do arquivo
 make run     # o mundo oficial: NATS, kernel, percepção, fazendeiro-script, arquivador, gateway e guarda de orçamento
 make stop    # derruba o NATS
 make ui      # a UI em modo desenvolvimento (Vite), ligada ao gateway do run ou do sandbox

@@ -121,6 +121,7 @@ A numeração deste diretório continua a partir de **0011**, para não colidir 
 | [0113](0113-o-pedido-fica-com-quem-faz.md) | O pedido fica com quem faz: a devolução do gerente volta a quem fez, e só vai a outro se essa pessoa não pode pegar; sem o gerente, cada dev convocado termina o pedido antes de ir embora | M39 | ADR-0086; ADR-0103; ADR-0106; ADR-0112 |
 | [0114](0114-a-nova-meta-da-v0-5.md) | A nova meta da v0.5 (25/dez): o exame são os ajustes da ficha, um projeto de até 5 pedidos e US$ 10, em 4/jan, com a meta no N3; o Camps Research Studio abre a v0.6; o plano separa os pedidos independentes; o projeto abaixo de US$ 15 vai sem os desenhos; a função `tela` com o Tiago e a Mei; e a tabela do tempo no `make medida` | M39 | ADR-0101; ADR-0106; ADR-0109; ADR-0110 |
 | [0115](0115-a-ficha-que-se-le-e-a-tela-6-num-ramo.md) | A ficha que se lê (25/dez): o exame ajusta só a leitura (o MD renderizado, as instruções por conversa, as lições no alto e o medidor que avisa e não corta), a edição e a segurança dos agentes ficam para a v0.6, e a tela 6 começa num ramo separado | M39 | ADR-0060; ADR-0105; ADR-0114 |
+| [0116](0116-o-que-sai-da-v0-5-e-o-mundo-mais-novo.md) | O que sai da v0.5 (26/dez): a instalação numa máquina limpa vai para a v0.6, com um agente como o primeiro instalador; o sono no meio de uma sessão, para o futuro; e o mundo padrão passa a ser o de maior número | M39 | ADR-0101; ADR-0102; ADR-0103; ADR-0109; ADR-0114 |
 
 ## Modelo
 

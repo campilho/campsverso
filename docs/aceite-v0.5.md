@@ -4,7 +4,7 @@
 
 Cada critério é o "feito quando" de um marco do [plano macro](planos/v0.5-macro.md), mais um para os princípios e um para o custo.
 
-**Hoje:** dos 11 critérios, 2 estão ok, 8 estão em parte e 1 (o exame) ainda não começou.
+**Hoje:** dos 11 critérios, 3 estão ok, 7 estão em parte e 1 (o exame) ainda não começou. Em 26/dez, o usuário tirou duas provas da versão: a instalação numa máquina limpa e o sono no meio de uma sessão ([ADR-0116](decisoes/0116-o-que-sai-da-v0-5-e-o-mundo-mais-novo.md)).
 
 - **Os testes automáticos** (o `make check`, no push de 26/dez): 2.332 testes em Python, 340 da tela e 3 dos contratos; 16 contratos de arquitetura mantidos; 166 tipos de contrato (138 eventos e 28 comandos), com 211 exemplos válidos e 49 inválidos recusados nos dois validadores. *Repetir no código final.*
 - **O `make ui-e2e`:** 38 de 38, no Mac e no Linux. *Repetir no código final, já com a tela 6.*
@@ -13,8 +13,8 @@ Cada critério é o "feito quando" de um marco do [plano macro](planos/v0.5-macr
 
 | # | Critério | Evidência | Estado em 26/dez |
 |---|---|---|---|
-| C1 | **M31, a base:** o `make dependencias` diz o que está fixado e o que tem aviso; os avisos do GitHub ligados e triados; outra pessoa instala pelo README, numa máquina limpa | o §13 do [plano](planos/m31-a-base.md); `tools/dependencias/registro.yaml`; o PR #14 | **em parte.** Os dois primeiros, ok: em 26/dez, nenhum aviso aberto no GitHub e um moderado no `make dependencias` (o `semver`, só do desenvolvimento). **Falta** a instalação por outra pessoa |
-| C2 | **M32, o escritório que não para:** (a) um pedido grande atravessa três sessões, cada uma com a nota da anterior, e é entregue; (b) a tampa fechada no meio de uma sessão, e o pedido segue; (c) uma semana útil sem reinício à mão; (d) cada freio vira um fato, e a medida sai do arquivo | o [plano](planos/m32-o-escritorio-que-nao-para.md); o [ensaio](arena/m39-o-ensaio.md); o `make travas` e o `make medida`; o diário do supervisor | **em parte.** (a) ok: o pedido 10 da ficha, em quatro sessões (a decisão 7 da ADR-0114 o aceita como o pedido grande). (d) ok. **Falta (b):** o Mac dormiu e acordou 34 vezes desde 14/dez, e o escritório voltou em todas, mas nenhuma delas pegou uma sessão aberta. **Falta (c):** o supervisor ainda não passou de segunda a sexta sem reinício; a prova é a semana de 4 a 8/jan |
+| C1 | **M31, a base:** o `make dependencias` diz o que está fixado e o que tem aviso; os avisos do GitHub ligados e triados; o README em níveis, escrito para um agente | o §13 do [plano](planos/m31-a-base.md); `tools/dependencias/registro.yaml`; o PR #14; o `make conferir` | **ok.** Em 26/dez, nenhum aviso aberto no GitHub e um moderado no `make dependencias` (o `semver`, só do desenvolvimento). A instalação por outra pessoa foi para a v0.6 (ADR-0116) |
+| C2 | **M32, o escritório que não para:** (a) um pedido grande atravessa três sessões, cada uma com a nota da anterior, e é entregue; (b) uma semana útil sem reinício à mão; (c) cada freio vira um fato, e a medida sai do arquivo | o [plano](planos/m32-o-escritorio-que-nao-para.md); o [ensaio](arena/m39-o-ensaio.md); o `make travas` e o `make medida`; o diário do supervisor | **em parte.** (a) ok: o pedido 10 da ficha, em quatro sessões (a decisão 7 da ADR-0114 o aceita como o pedido grande). (c) ok. **Falta (b):** o supervisor ainda não passou de segunda a sexta sem reinício; a prova é a semana de 4 a 8/jan. O sono no meio de uma sessão saiu da versão (ADR-0116): o Mac dormiu e acordou 34 vezes desde 14/dez, e o escritório voltou em todas, sem nenhuma sessão aberta no momento |
 | C3 | **M33, as pessoas e as portas:** o operador no Mac e o jogador no tablet e no celular; um convidado só assiste; duas pessoas não assumem o gerente ao mesmo tempo; o endereço não dá mais a visão do operador | o [plano](planos/m33-as-pessoas-e-as-portas.md); `test_o_convidado_so_assiste`, `test_a_segunda_pessoa_nao_toma_o_assento_sem_take`, `test_ninguem_fica_com_o_assento_sem_te_lo_assumido_por_ultimo`; o `pessoas.spec.ts` | **em parte.** O login e a rede de casa estão ligados no escritório vivo desde 16/dez, e o Mac e um celular Android entraram. O convidado e o assento estão provados nos testes, também no navegador. **Falta** com gente de verdade: o iPad, o iPhone, duas pessoas ao mesmo tempo e um convidado |
 | C4 | **M34, a ficha:** a ficha diz o que cada um pode, e o kernel recusa o resto; o gerente pausa um dev em laço, e um dev não pausa outro | o §13 do [plano](planos/m34-a-ficha.md); a fita `gerente-laco` | **ok.** O convocar, que tinha ficado para o M35, também está feito. A tela da ficha é a do projeto do ensaio |
 | C5 | **M35, o projeto:** o primeiro projeto vai do requisito ao ramo homologado, e o usuário promove com um clique; quatro travas no lugar da mesclagem à mão; ninguém do escritório mescla no `main`; duas classes de constituição; o gerente de dois andares; o teto do projeto; o nível medido, **no mínimo o N2** | o [ensaio](arena/m39-o-ensaio.md); [a decisão do gerente](arena/m35-a-decisao-do-gerente.md); o PR [#25](https://github.com/campilho/campsverso/pull/25) | **em parte.** A tela da ficha fez o caminho inteiro, com o App mesclando no ramo, o achado grave voltando sozinho e os avisos do teto. **Falta o nível:** o ensaio deu N1, e o critério pede o N2, que agora depende do exame. **Só nos testes:** a segunda classe com alçada, a pausa aos 100% do teto e a convocação pela regra, fora do expediente |
@@ -32,13 +32,11 @@ Cada critério é o "feito quando" de um marco do [plano macro](planos/v0.5-macr
 | Reiniciar o supervisor, com a chave nova e os consertos da homologação, e depois não mexer nele | o usuário | antes de 4/jan |
 | O exame (C5 e C9) | o escritório, com o ok do usuário | 4/jan |
 | A semana útil sem reinício (C2) | ninguém: o `make medida` lê | 4 a 8/jan |
-| A tampa fechada com um pedido andando (C2) | o usuário | de 4/jan em diante |
 | O arquivo carregado e uma regra da casa no FOS 9000 (C6) | o usuário | até 15/jan |
 | Um dev que pergunte ao FOS 9000 (C6): se ninguém perguntar no exame, um pedido solto só para isso | o escritório | 4 a 15/jan |
 | O iPad, o iPhone, duas pessoas e o convidado (C3) | o usuário | até 15/jan |
-| A janela das versões (C1 e C11) | nós, com o ok do usuário | depois do exame |
+| A janela das versões (C11) | nós, com o ok do usuário | depois do exame |
 | Os soaks, o replay, o `make check` e a tela no código final (C10) | nós | 11 a 15/jan |
-| A instalação por outra pessoa (C1) | outra pessoa | até 22/jan |
 
 **A troca de versão não conta como reinício à mão** na semana útil: o supervisor troca os serviços e continua o mesmo processo. A leitura final da prova diz as trocas que houve.
 

@@ -123,10 +123,10 @@ Pelo telefone, o proprietário responde o que o dono de um produto responderia, 
 | A prova | Como |
 |---|---|
 | **M33:** o iPad, o iPhone, duas pessoas e um convidado | o usuário, com o roteiro do plano do M33 |
-| **M32:** o sono | o usuário fecha a tampa com um pedido andando |
+| **M32:** o sono | *saiu da v0.5 em 26/dez (ADR-0116)* |
 | **M32:** o pedido grande | dentro do exame |
 | **M32:** a semana útil sem ninguém no terminal | os dias do exame, lidos pelo `make medida` |
-| **M31:** a instalação por outra pessoa, numa máquina limpa | por último, no código que vai para a tag |
+| **M31:** a instalação por outra pessoa, numa máquina limpa | *foi para a v0.6 em 26/dez (ADR-0116)* |
 
 ## 7. A ordem
 
