@@ -194,7 +194,7 @@ test("no celular, a ficha repete a leitura após uma falha, contém as setas e c
   const alone = `<em>decidir</em>_${"alcada".repeat(40)}`;
   const longName = `<strong>conversa</strong>_${"titulo".repeat(15)}`;
   const longInstruction = `<em>Instrução literal</em> <script>window.__xss=1</script>\n${"instrucao".repeat(80)}`;
-  const longBelief = `<b>Crença</b>_${"crenca".repeat(50)}`;
+  const longBelief = `<b>Crença</b>_${"crenca".repeat(50)}_${LONG_PATH}`;
   const longNote = `<em>Anotação</em>\n${"anotacao".repeat(50)}`;
   const longEpisode = `<strong>Episódio</strong> <img src="x">\n${"episodio".repeat(50)}`;
   const longSummary = `<a href="#">Resumo</a>_${"resumo".repeat(50)}`;
@@ -295,13 +295,17 @@ test("no celular, a ficha repete a leitura após uma falha, contém as setas e c
   await page.keyboard.press("Enter");
   const memoriesPanel = dialog.getByRole("tabpanel", { name: "As memórias" });
   await expect(memoriesPanel.getByText("21/11", { exact: true })).toBeVisible();
+  await expect(memoriesPanel.locator("summary")).toHaveText(["Última reflexão (2)", "Crenças (1)", "Anotações (1)", "Episódios (1)"]);
   await expect(memoriesPanel.getByText(longBelief, { exact: false })).toBeVisible();
   await expect(memoriesPanel.getByText("85%", { exact: true })).toBeVisible();
+  await expect(memoriesPanel.getByText(longNote, { exact: true })).toBeHidden();
+  await memoriesPanel.getByRole("heading", { name: "Anotações (1)" }).click();
+  await memoriesPanel.getByRole("heading", { name: "Episódios (1)" }).click();
   await expect(memoriesPanel.getByText(longNote, { exact: true })).toBeVisible();
   await expect(memoriesPanel.getByText(longEpisode, { exact: true })).toBeVisible();
   await expect(memoriesPanel.getByText(longSummary, { exact: true })).toBeVisible();
   await expect(memoriesPanel.getByText(longPlan, { exact: true })).toBeVisible();
-  for (const item of await memoriesPanel.locator(".ficha-memory-text").all()) {
+  for (const item of await memoriesPanel.locator("summary, .ficha-memory-text").all()) {
     expect(await item.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
   }
   await expectFitsMobile(page, dialog);
@@ -547,9 +551,16 @@ test("as memórias só são consultadas ao ativar a terceira aba, enquanto o mun
   await page.keyboard.press("Enter");
   const panel = dialog.getByRole("tabpanel", { name: "As memórias" });
   await expect(panel.getByText("19/11", { exact: true })).toBeVisible();
-  await expect(panel.getByRole("heading")).toHaveText(["Crenças", "Anotações", "Episódios", "Última reflexão"]);
-  for (const section of await panel.locator("section").all()) {
-    await expect(section.getByText("Nada por aqui.", { exact: true })).toBeVisible();
+  await expect(panel.locator(".ficha-meter")).toHaveText("Crenças: 0 de 4.000 letras");
+  await expect(panel.getByRole("heading")).toHaveText(["Última reflexão (0)", "Crenças (0)", "Anotações (0)", "Episódios (0)"]);
+  const empty = panel.locator("details").getByText("Nada por aqui.", { exact: true });
+  await expect(empty).toHaveCount(4);
+  await expect(empty.nth(1)).toBeVisible();
+  await expect(empty.nth(2)).toBeHidden();
+  await panel.getByRole("heading", { name: "Anotações (0)" }).click();
+  await panel.getByRole("heading", { name: "Episódios (0)" }).click();
+  for (const text of await empty.all()) {
+    await expect(text).toBeVisible();
   }
   const afterActivation = updates;
   await expect.poll(() => updates).toBeGreaterThanOrEqual(afterActivation + 2);
@@ -602,7 +613,9 @@ test("após 503 ou falha de rede, tentar de novo pede as memórias da mesma pess
   mode = "ok";
   await retry.click();
   await expect(panel.getByText("20/11", { exact: true })).toBeVisible();
+  await panel.getByRole("heading", { name: "Anotações (1)" }).click();
   const text = panel.getByText(note, { exact: true });
+  await expect(text).toBeVisible();
   await expect(text).toHaveCSS("white-space", "pre-wrap");
   expect(await text.textContent()).toBe(note);
   await expect(panel.locator("b")).toHaveCount(0);
@@ -697,7 +710,7 @@ async function expectFolds(page: Page, panel: ReturnType<Page["getByRole"]>, lab
   await expect(sections).toHaveCount(labels.length);
   for (const [index, label] of labels.entries()) {
     const title = sections.nth(index).locator("summary");
-    const body = sections.nth(index).locator(".ficha-markdown");
+    const body = sections.nth(index).locator(":scope > :not(summary)").first();
     let open = await body.isVisible();
     const toggles = [
       () => title.click(),
@@ -832,6 +845,60 @@ test("as instruções do gerente abrem em Atender a mão, com o começo comum um
   await expectFolds(page, panel, labels);
 });
 
+test("as memórias do Tiago mostram a barra e a primeira crença sem rolar, e as seções abrem e fecham pelo título", async ({ page }) => {
+  test.setTimeout(120_000);
+  // A reflexão do tamanho que a revisão da manhã pede: o resumo em 5 linhas e o plano em 3.
+  const line = "Peguei o pedido da ficha, li o código ao lado, escrevi o teste e entreguei antes do almoço. ";
+  const first = "<b>Ler</b> o `CLAUDE.md` **antes** de [mudar](https://example.com/a) <script>window.__xss=1</script>";
+  const day = (statements: readonly string[]): LiveMemoriesV1 => ({
+    ...TIAGO_MEMORIES,
+    beliefs: statements.map((statement, index) => ({
+      belief_id: `b${String(index)}`, statement, confidence: 0.9, first_day: 1, last_day: 4, ...(index === 1 ? { retracted: true } : {}),
+    })),
+    notes: [{ tick: 3, text: "Uma anotação." }, { tick: 4, text: "Outra anotação." }],
+    reflection: { day: 3, summary: line.repeat(5).trim(), plan: line.repeat(3).trim() },
+  });
+  const others = Array.from({ length: 11 }, (_, index) => `Lição ${String(index + 2)}: ${line.trim()}`);
+  let published = day([first, ...others]);
+  await page.route(/\/fichas\//, (route) =>
+    route.fulfill({ json: new URL(route.request().url()).pathname.endsWith("/memorias") ? published : TIAGO }));
+  await signIn(page, "camps", "/");
+  const dialog = await openSheet(page, "do Tiago");
+  const tab = dialog.getByRole("tab", { name: "As memórias" });
+  await tab.click();
+  const panel = dialog.getByRole("tabpanel", { name: "As memórias" });
+  const labels = ["Última reflexão (2)", "Crenças (12)", "Anotações (2)", "Episódios (0)"];
+  await expect(panel.locator("summary")).toHaveText(labels);
+  expect(await announced(page)).toEqual(labels.map((label, index) => [label, index < 2]));
+
+  // A barra soma só o texto das crenças, e ela e a primeira crença inteira já estão à vista.
+  const size = (texts: readonly string[]): number => texts.reduce((sum, text) => sum + Array.from(text).length, 0);
+  const meter = panel.locator(".ficha-meter");
+  await expect(meter).toHaveText(`Crenças: ${size([first, ...others]).toLocaleString("pt-BR")} de 4.000 letras`);
+  const beliefs = panel.locator("details").nth(1).locator(".ficha-memory-text");
+  await expect(meter).toBeInViewport({ ratio: 1 });
+  await expect(beliefs.first()).toBeInViewport({ ratio: 1 });
+  expect(await dialog.locator(".retro-window-body").evaluate((node) => node.scrollTop)).toBe(0);
+  expect(await beliefs.first().textContent()).toBe(`${first}90%`);
+  await expect(beliefs.nth(1).locator("small")).toHaveText("90% · retirada");
+  await expect(panel.locator("b, strong, code, script, a")).toHaveCount(0);
+  await expectFolds(page, panel, labels);
+
+  // Perto e acima do limite, o aviso vem em texto, e as crenças continuam inteiras.
+  const show = async (statements: readonly string[]): Promise<void> => {
+    published = day(statements);
+    await dialog.getByRole("tab", { name: "A ficha" }).click();
+    await tab.click();
+  };
+  await show(["a".repeat(3_200)]);
+  await expect(meter.locator("p > *")).toHaveText(["Crenças: 3.200 de 4.000 letras", "Perto do limite"]);
+  await show(["a".repeat(4_000), "A última crença."]);
+  await expect(meter.locator("p > *")).toHaveText(["Crenças: 4.016 de 4.000 letras", "Passou do limite"]);
+  await expect(panel.getByText("a".repeat(4_000), { exact: false })).toBeVisible();
+  await panel.getByText("A última crença.", { exact: false }).scrollIntoViewIfNeeded();
+  await expect(panel.getByText("A última crença.", { exact: false })).toBeInViewport();
+});
+
 test("a convidada não vê o cartão, nem quando ele chega na resposta", async ({ page }) => {
   await page.route("**/fichas/livia", (route) => route.fulfill({ json: LIVIA }));
   await signIn(page, "bia", "/");
@@ -955,6 +1022,7 @@ test("uma resposta atrasada de outra pessoa não pinta a ficha aberta", async ({
   await livia.getByRole("tab", { name: "As memórias" }).click();
   const memoriesPanel = livia.getByRole("tabpanel", { name: "As memórias" });
   await expect(memoriesPanel.getByText("22/11", { exact: true })).toBeVisible();
+  await memoriesPanel.getByRole("heading", { name: "Anotações (1)" }).click();
   await expect(memoriesPanel.getByText("Anotação da Lívia.", { exact: true })).toBeVisible();
   releaseMemories?.();
   await page.waitForFunction(() => (window as unknown as { __tiagoMemoriesConsumed?: boolean }).__tiagoMemoriesConsumed === true);
@@ -1105,6 +1173,8 @@ test("Bia, Ana e Camps veem uma, duas e três abas, com cartão e alçada do ger
     await expect(campsMemories.getByText("75%", { exact: true })).toBeVisible();
     await expect(campsMemories.getByText("Responder sem olhar o plano.", { exact: false })).toBeVisible();
     await expect(campsMemories.getByText("10% · retirada", { exact: true })).toBeVisible();
+    await campsMemories.getByRole("heading", { name: "Anotações (1)" }).click();
+    await campsMemories.getByRole("heading", { name: "Episódios (1)" }).click();
     await expect(campsMemories.getByText("Lembrar de revisar o pedido 10.", { exact: true })).toBeVisible();
     await expect(campsMemories.getByText("Conversei com a Lívia na mesa.", { exact: true })).toBeVisible();
     await expect(campsMemories.getByText("Dia produtivo.", { exact: true })).toBeVisible();

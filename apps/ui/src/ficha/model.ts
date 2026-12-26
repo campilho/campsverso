@@ -106,25 +106,30 @@ interface MemoryEntry {
 }
 
 interface MemorySection {
+  /** O nome com a contagem, que se lê também na seção fechada: `Crenças (12)`. */
   readonly label: string;
+  /** Se a seção começa aberta. */
+  readonly open: boolean;
   readonly entries: readonly MemoryEntry[];
 }
 
-/** Os textos da mente, na ordem em que vieram dentro de cada seção. */
+function memorySection(name: string, open: boolean, entries: readonly MemoryEntry[]): MemorySection {
+  return { label: `${name} (${entries.length.toLocaleString("pt-BR")})`, open, entries };
+}
+
+/** As seções na ordem da janela, com o que o dev usa no alto e aberto; dentro de cada uma, os textos
+ * da mente na ordem em que vieram. */
 export function memorySections({ beliefs, notes, episodes, reflection }: LiveMemoriesV1): MemorySection[] {
   const reflectionEntries = [reflection?.summary, reflection?.plan].flatMap((text) =>
     text === undefined || text === "" ? [] : [{ text }],
   );
   return [
-    {
-      label: "Crenças",
-      entries: beliefs.map(({ statement, confidence, retracted }) => ({
-        text: statement,
-        detail: `${String(Math.round(confidence * 100))}%${retracted === true ? " · retirada" : ""}`,
-      })),
-    },
-    { label: "Anotações", entries: notes.map(({ text }) => ({ text })) },
-    { label: "Episódios", entries: episodes.map(({ text }) => ({ text })) },
-    { label: "Última reflexão", entries: reflectionEntries },
+    memorySection("Última reflexão", true, reflectionEntries),
+    memorySection("Crenças", true, beliefs.map(({ statement, confidence, retracted }) => ({
+      text: statement,
+      detail: `${String(Math.round(confidence * 100))}%${retracted === true ? " · retirada" : ""}`,
+    }))),
+    memorySection("Anotações", false, notes.map(({ text }) => ({ text }))),
+    memorySection("Episódios", false, episodes.map(({ text }) => ({ text }))),
   ];
 }

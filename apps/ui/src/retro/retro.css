@@ -968,15 +968,8 @@ body.retro aside.office h2 {
   background: var(--verm);
 }
 
-.ficha-memory + .ficha-memory {
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 2px solid var(--contorno);
-}
-
-.ficha-memory h3 {
-  margin: 0 0 6px;
-  font: 700 16px var(--pixel);
+.ficha-memory-day {
+  margin: 0;
 }
 
 .ficha-memory-text {
