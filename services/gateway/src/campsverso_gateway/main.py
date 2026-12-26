@@ -227,6 +227,7 @@ async def run(args: argparse.Namespace) -> int:
         ),
         roles=roles,
         names=names(login, people),
+        login_required=entry.required,
     )
     # A ficha de cada pessoa na tela (o M34, ADR-0105): o que cada papel vê está nos papéis.
     fichas = FichaRoutes(

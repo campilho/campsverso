@@ -249,9 +249,11 @@ class GatewayService:
         idle_release_seconds: int | None = None,
         roles: Mapping[Role, Permissions] | None = None,
         names: Callable[[], Mapping[str, str]] | None = None,
+        login_required: bool = False,
     ) -> None:
         self._roles = roles or DEFAULT_ROLES  # o M33 (ADR-0104)
         self._names = names  # login -> o nome que a tela mostra, para "o gerente está com Fulano"
+        self._login_required = login_required  # a tela só mostra o "Sair" com ele (a tela 6)
         self._build = None if build is None else dict(build)  # a placa (ADR-0083)
         self._screen = None if screen is None else dict(screen)  # a tela do cartucho (ADR-0109)
         self._commands: Mapping[View, tuple[str, ...]] = {
@@ -768,6 +770,7 @@ class GatewayService:
                 "take": self._roles[person.role].take,
                 "fos": sorted(self._roles[person.role].fos),
             },
+            "login_required": self._login_required,
             **({} if self._names is None else {"people": dict(self._names())}),
             **({} if self._build is None else {"build": self._build}),
             **({} if self._screen is None else {"screen": self._screen}),

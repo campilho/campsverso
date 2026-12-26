@@ -11473,6 +11473,11 @@ components:
             $ref: '#/components/schemas/RealtimeAlert'
           description: 'Os alertas de agora do escritório vivo (ADR-0100): o que falta e o serviço que
             ficou fora. Só vai quando há algum.'
+        login_required:
+          type: boolean
+          description: 'O gateway pede o login (o M33, ADR-0104): quem está na tela entrou com a senha
+            e pode sair pelo /sair. Falso, ou ausente, é o proprietário local, sem sessão para encerrar,
+            e a tela não mostra quem entrou.'
         idle_release_seconds:
           type: integer
           minimum: 60
