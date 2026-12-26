@@ -1,13 +1,16 @@
-/** O quadro de cortiça e a prancheta da tela retrô (docs/design/briefing-tela.md, §3.4 e §3.6), em
- * funções puras: as abas, o cabeçalho, as fichas fantasmas, o número de prévia, a linha de cada
+/** O quadro de cortiça e a prancheta da tela retrô (docs/design/briefing-tela.md, §3.4 e §3.6; o
+ * quadro de hoje é o do briefing-tela-6.md, §3), em funções puras: as ripas, o cabeçalho, as fichas fantasmas, o número de prévia, a linha de cada
  * ficha, o selo do PR e o rascunho. Nada aqui decide coisa do mundo: quem numera e quem aceita é o
  * kernel. */
 import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 
-import { castName } from "../locale.ts";
-import { ciLine, ciMinutes, ciShort, COLUMNS, pullRequestLine, type PullRequestView, type TicketView } from "../panels/office.ts";
+import { castName, theName } from "../locale.ts";
+import { acceptable, ciLine, ciMinutes, ciShort, COLUMNS, pullRequestLine, type PullRequestView, type TicketView } from "../panels/office.ts";
 import type { Step } from "../queue.ts";
 import { clockText, dayText } from "../simclock.ts";
+import { agoText } from "./cards.ts";
+import type { MarkIcon } from "./pixels.ts";
+import { waitsFor } from "./tasks.ts";
 
 /** O tamanho do contrato; a tela manda sempre "M" (ADR-0093, decisão 11). */
 export type Size = "P" | "M" | "G";
@@ -21,45 +24,60 @@ function liveOf(tickets: readonly TicketView[]): TicketView[] {
   return tickets.filter((t) => t.state !== ARCHIVED);
 }
 
-/** O cabeçalho do quadro: "15 pedidos · 1 PR aberto" (sem PR aberto, só os pedidos), sem contar
- * os arquivados. */
+/** O cabeçalho do quadro: "15 pedidos", sem contar os arquivados. Os PRs estão no canhoto de cada
+ * ficha. */
 export function boardSummary(all: readonly TicketView[]): string {
-  const tickets = liveOf(all);
-  const open = tickets.filter((t) => t.pr?.state === "aberto").length;
-  const parts = [`${String(tickets.length)} ${tickets.length === 1 ? "pedido" : "pedidos"}`];
-  if (open > 0) {
-    parts.push(`${String(open)} PR ${open === 1 ? "aberto" : "abertos"}`);
-  }
-  return parts.join(" · ");
+  const count = liveOf(all).length;
+  return `${String(count)} ${count === 1 ? "pedido" : "pedidos"}`;
 }
 
-export interface Tab {
+/** Uma ripa do quadro (docs/design/briefing-tela-6.md, §3): o nome da coluna, quantos pedidos ela tem
+ * e, à direita, o que falta dizer. */
+export interface Strip {
   readonly id: string;
   readonly label: string;
-  readonly count: number;
-  /** Quantos destes estão travados (só na aba "Fazendo"). */
+  readonly tickets: readonly TicketView[];
+  /** Quantos destes estão travados (só em "Fazendo"). */
   readonly stuck: number;
+  /** À direita: os travados ou, sem nenhum pedido, o que isso quer dizer. */
+  readonly note: string;
+  /** O que o leitor de tela diz: "Fazendo, 3 pedidos, 1 travado". */
+  readonly name: string;
 }
 
-/** O pedido travado (o M32, ADR-0103) fica na aba "Fazendo", com a marca "travado" na ficha: com uma
- * quinta aba, os nomes não cabiam (13/dez), como no arquivado de 6/dez. */
+/** O pedido travado (o M32, ADR-0103) fica em "Fazendo", com a marca "travado" na ficha. */
 const PARKED = "travado";
 const DOING = "fazendo";
+const TODO = "a_fazer";
+const DELIVERED = "entregue";
+const ACCEPTED = "aceito";
 
-/** A aba de um pedido: o travado vai com os em andamento. */
-export function tabOf(state: string): string {
+/** A coluna de um pedido: o travado vai com os em andamento. */
+export function columnOf(state: string): string {
   return state === PARKED ? DOING : state;
 }
 
-/** As abas, uma por coluna do quadro vivo, com quantos pedidos cada uma tem: as quatro da parede, sem
- * a do arquivado (6/dez) e sem a do travado, que conta em "Fazendo" (13/dez). */
-export function tabsOf(tickets: readonly TicketView[]): Tab[] {
-  return COLUMNS.filter(([id]) => id !== ARCHIVED && id !== PARKED).map(([id, label]) => ({
-    id,
-    label,
-    count: tickets.filter((t) => tabOf(t.state) === id).length,
-    stuck: id === DOING ? tickets.filter((t) => t.state === PARKED).length : 0,
-  }));
+/** As ripas, primeiro o que anda: uma fila comprida não empurra quem está trabalhando. O quadro da
+ * parede da sala segue na ordem de sempre. */
+const STRIPS: readonly (readonly [string, string])[] = [
+  [DOING, "ninguém com pedido na mão"],
+  [DELIVERED, "nada à espera"],
+  [TODO, "nada na fila"],
+  [ACCEPTED, "nada aceito ainda"],
+];
+
+/** As quatro ripas com os seus pedidos, do mais antigo ao mais novo; o travado por último, e o aceito
+ * do mais novo ao mais antigo. O arquivado não tem ripa (6/dez). */
+export function stripsOf(tickets: readonly TicketView[]): Strip[] {
+  return STRIPS.map(([id, empty]) => {
+    const mine = tickets.filter((t) => columnOf(t.state) === id).sort((a, b) => a.number - b.number);
+    const parked = mine.filter((t) => t.state === PARKED);
+    const ordered = id === ACCEPTED ? mine.reverse() : [...mine.filter((t) => t.state !== PARKED), ...parked];
+    const label = COLUMNS.find(([column]) => column === id)?.[1] ?? id;
+    const stuck = parked.length === 0 ? "" : `${String(parked.length)} ${parked.length === 1 ? "travado" : "travados"}`;
+    const count = `${String(mine.length)} ${mine.length === 1 ? "pedido" : "pedidos"}`;
+    return { id, label, tickets: ordered, stuck: parked.length, note: mine.length === 0 ? empty : stuck, name: [label, count, stuck].filter((part) => part !== "").join(", ") };
+  });
 }
 
 /** A aba para onde as setas levam: a próxima ou a anterior, dando a volta; Home e End, as pontas. */
@@ -141,49 +159,111 @@ export function counterOf(length: number, max: number): string | undefined {
   return length > max * 0.8 ? `${String(length)}/${String(max)}` : undefined;
 }
 
-/** A ficha quadrada da cortiça (briefing-tela-2.md, §7): o número, o título e, embaixo, só ícones;
- * a faixa na cor do dev (ADR-0093, decisão 11). O resto (a descrição, o aceite, o PR por extenso,
- * os botões) fica na ficha aberta. */
-export interface SquareCard {
-  readonly number: string;
-  /** O dev da faixa: o do "para quem" ou, sem ele, quem pegou; sem os dois, a faixa neutra. */
-  readonly dev: string | undefined;
+/** O canhoto da ficha (briefing-tela-6.md, §3): como o pedido está. */
+export interface Stub {
+  readonly icon: MarkIcon | undefined;
+  /** "CI há 8 min", "começou há 26 min", "estacionado"; vazio quando só há o carimbo. */
+  readonly text: string;
+  readonly stamp: "devolvido" | "travado" | undefined;
+  /** O PR por extenso, na dica. */
   readonly title: string;
-  /** O que o leitor de tela diz da ficha, que é um botão só. */
-  readonly label: string;
-  /** O dono, cujo rosto vai embaixo. */
-  readonly owner: string | undefined;
-  /** O selo do PR (a folha `selos`) e o texto dele, no `title`. */
-  readonly seal: string | undefined;
-  readonly sealTitle: string | undefined;
-  /** O CI do PR aberto, curto, ao lado do número (ADR-0112): "CI há 8 min", "CI verde". */
-  readonly ci: { readonly text: string; readonly tone: string } | undefined;
-  /** O pedido voltou do gerente e ainda não foi aceito: "devolvido", em letra de mão vermelha. */
-  readonly returned: boolean;
-  /** O pedido está travado (o M32): "travado", em letra de mão vermelha. */
-  readonly parked: boolean;
 }
 
-export function squareOf(ticket: TicketView, nameOfDev: (id: string) => string = (id) => id, state?: ObserverState, tick?: number): SquareCard {
-  const minutes = ticket.pr === undefined ? undefined : ciMinutes(ticket.pr, state, tick);
-  const ci = ticket.pr === undefined ? undefined : ciLine(ticket.pr, minutes);
-  const number = `#${String(ticket.number)}`;
-  const parked = ticket.state === PARKED;
-  const returned = !parked && ticket.comment !== undefined && ticket.state !== "aceito" && ticket.state !== "arquivado";
-  const dev = ticket.assignee ?? ticket.owner;
-  const to = ticket.group !== undefined ? "para todos" : ticket.assignee === undefined ? undefined : `para ${nameOfDev(ticket.assignee)}`;
-  const parts = [`Pedido ${String(ticket.number)}: ${ticket.title}`, to, ci, returned ? "devolvido" : undefined, parked ? "travado" : undefined];
+/** A ficha da cortiça: em cima, o que o pedido é (quem faz, o número, o tamanho e o título); no
+ * canhoto, como ele está. Sem nada a dizer, o canhoto não existe. O resto fica na ficha aberta. */
+export interface BoardCard {
+  readonly id: string;
+  readonly number: string;
+  readonly size: string;
+  /** O dev do rosto e da cor: quem pegou ou, sem ninguém, para quem é; livre, nenhum. */
+  readonly dev: string | undefined;
+  /** "Tiago", "para a Mei", "quem estiver livre". */
+  readonly who: string;
+  /** "espera o #30": os pedidos que este ainda espera. */
+  readonly waits: string;
+  readonly title: string;
+  readonly stub: Stub | undefined;
+  /** O que o leitor de tela diz da ficha, que é um botão só. */
+  readonly label: string;
+}
+
+export interface CardContext {
+  readonly state: ObserverState;
+  readonly tick: number;
+  /** Os outros pedidos, para saber o que cada um ainda espera. */
+  readonly all: readonly TicketView[];
+  /** Se quem olha está no gerente: o aceite que falta é o "seu". */
+  readonly manager: boolean;
+}
+
+/** O que falta para o pedido entregue ser aceito, quando falta alguém; se quem trabalha é o CI, nada. */
+function missingOf(ticket: TicketView, manager: boolean): string | undefined {
+  const accept = manager ? "falta o seu aceite" : "falta o aceite";
+  const { gates, pr } = ticket;
+  if (gates === undefined) {
+    return pr?.state === "aberto" ? "falta mesclar" : accept;
+  }
+  if (gates.plan) {
+    return gates.accepted ? undefined : "falta aprovar o plano";
+  }
+  if (gates.escalated || gates.grave > 0) {
+    return manager ? "espera a sua decisão" : "espera o gerente";
+  }
+  return acceptable(ticket) ? accept : gates.reviewed ? undefined : "falta o revisor";
+}
+
+function stubOf(ticket: TicketView, context: CardContext): Stub | undefined {
+  const { pr, state } = ticket;
+  if (state === ACCEPTED || state === "arquivado") {
+    return undefined;
+  }
+  const minutes = pr === undefined ? undefined : ciMinutes(pr, context.state, context.tick);
+  const ci = pr === undefined ? undefined : ciLine(pr, minutes);
+  const title = pr === undefined ? "" : pullRequestLine(pr, minutes);
+  const stamp = state === PARKED ? "travado" : ticket.comment !== undefined ? "devolvido" : undefined;
+  const stub = (icon: MarkIcon | undefined, text: string): Stub => ({ icon, text, stamp, title });
+  if (state === PARKED) {
+    return stub(undefined, "estacionado");
+  }
+  if (pr !== undefined && ci !== undefined && pr.ci === "failure") {
+    return stub("cross", ci);
+  }
+  if (state === DELIVERED) {
+    if (pr !== undefined && ci !== undefined && pr.ci === "pending") {
+      return stub("clock", ciShort(pr, minutes));
+    }
+    const missing = missingOf(ticket, context.manager);
+    return ci === undefined ? stub(undefined, missing ?? "") : stub("check", [ci, missing].filter((part) => part !== undefined).join(" · "));
+  }
+  if (state === DOING && ticket.since !== undefined) {
+    return stub(undefined, `começou ${agoText(context.state, ticket.since, context.tick)}`);
+  }
+  return stamp === undefined ? undefined : stub(undefined, "");
+}
+
+export function cardOf(ticket: TicketView, context: CardContext): BoardCard {
+  const name = (id: string): string => nameOf(context.state, id);
+  const started = ticket.state !== TODO;
+  const waiting = started ? [] : waitsFor(ticket, context.all).map((n) => `#${String(n)}`);
+  const waits = waiting.length === 0 ? "" : `espera o ${waiting.length === 1 ? waiting.join("") : `${waiting.slice(0, -1).join(", ")} e o ${waiting.at(-1) ?? ""}`}`;
+  // Quem fez é o rosto da ficha entregue; a que voltou à fila é de quem o gerente escolheu.
+  const dev = started ? (ticket.owner ?? ticket.assignee) : (ticket.assignee ?? ticket.owner);
+  const free = waits === "" ? "quem estiver livre" : "livre";
+  const who = dev === undefined ? free : started ? name(dev) : `para ${theName(dev, name(dev))}`;
+  const stub = stubOf(ticket, context);
+  const to = ticket.group !== undefined ? "para todos" : ticket.assignee !== undefined ? `para ${name(ticket.assignee)}` : ticket.owner === undefined ? undefined : `com ${name(ticket.owner)}`;
+  // "estacionado" e "travado" dizem o mesmo: ao leitor de tela, uma vez só.
+  const parts = [`Pedido ${String(ticket.number)}: ${ticket.title}`, to, stub?.stamp, ticket.state === PARKED ? "" : stub?.text, waits];
   return {
-    number,
+    id: ticket.id,
+    number: `#${String(ticket.number)}`,
+    size: ticket.size,
     dev,
+    who,
+    waits,
     title: ticket.title,
-    label: parts.filter((part) => part !== undefined).join(", "),
-    owner: ticket.owner,
-    seal: badgeOfPullRequest(ticket.pr),
-    sealTitle: ticket.pr === undefined ? undefined : pullRequestLine(ticket.pr, minutes),
-    ci: ticket.pr === undefined || ci === undefined ? undefined : { text: ciShort(ticket.pr, minutes), tone: ticket.pr.ci },
-    returned,
-    parked,
+    stub,
+    label: parts.filter((part) => part !== undefined && part !== "").join(", "),
   };
 }
 

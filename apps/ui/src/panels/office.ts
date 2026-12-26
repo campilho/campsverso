@@ -105,6 +105,8 @@ export interface TicketView {
   readonly size: string;
   readonly state: string;
   readonly owner: string | undefined;
+  /** O tick em que o dono pegou o pedido (a tela 6); num pedido de antes, nada. */
+  readonly since?: number | undefined;
   /** Quem escreveu o pedido (o gerente). */
   readonly author: string | undefined;
   readonly comment: string | undefined;
@@ -326,6 +328,7 @@ export function ticketsOf(state: ObserverState): TicketView[] {
       size: text(a.tamanho),
       state: text(a.estado),
       owner: typeof a.dono === "string" ? a.dono : undefined,
+      since: typeof a.fazendo_desde === "number" ? a.fazendo_desde : undefined,
       author: typeof a.autor === "string" ? a.autor : undefined,
       comment: typeof a.comentario === "string" ? a.comentario : undefined,
       patch: typeof a.patch === "string" && a.patch !== "" ? a.patch : undefined,

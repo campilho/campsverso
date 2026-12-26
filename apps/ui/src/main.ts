@@ -17,6 +17,7 @@ import "@fontsource/jetbrains-mono/600.css";
 import "@fontsource/patrick-hand/400.css";
 import "./style.css";
 import "./retro/retro.css";
+import "./retro/board.css";
 import "./retro/counter.css";
 import "./retro/talk.css";
 import "./retro/fos.css";
@@ -1671,7 +1672,7 @@ function frame(now: number): void {
       }
       if (retro.isMounted) {
         shownProject = projectOf(state);
-        board.render({ state, tickets: ticketsOf(state), ghosts: ghostsOf(queue.list, state, avatarId()), project: shownProject, timeline: store.timeline, tick: shownTick });
+        board.render({ state, tickets: ticketsOf(state), ghosts: ghostsOf(queue.list, state, avatarId()), project: shownProject, timeline: store.timeline, tick: shownTick, manager: inControl(state, avatarId(), me()) });
         clipboard.update(clipboardContext(state));
         if (project.isOpen) {
           project.update(projectContext(state));

@@ -183,11 +183,10 @@ export class RetroTalk {
     }
   }
 
-  /** A conversa normal (300 px) ou aumentada (520 px); com ela aumentada, o quadro vira uma fileira. */
+  /** A conversa normal (300 px) ou aumentada (520 px). */
   private setBig(big: boolean): void {
     this.big = big;
     this.element.classList.toggle("big", big);
-    this.element.parentElement?.classList.toggle("talk-big", big);
     this.toggle.textContent = big ? "⌄ Diminuir" : "⌃ Aumentar";
     this.toggle.setAttribute("aria-label", big ? "Diminuir a conversa" : "Aumentar a conversa");
     this.toggle.setAttribute("aria-pressed", big ? "true" : "false");

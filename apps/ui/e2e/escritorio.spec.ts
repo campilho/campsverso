@@ -117,17 +117,19 @@ test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a
   await page.screenshot({ path: `${SHOTS}/escritorio-prancheta.png` });
   await clipboard.getByRole("button", { name: "Pôr no quadro" }).click();
   await expect(clipboard).toBeHidden();
-  // Enquanto o gerente vai ao quadro, a ficha fantasma fica em "A fazer"; depois, a de verdade.
-  await expect(board.locator(".retro-ficha.fantasma")).toContainText("Ferramenta de busca");
-  // A ficha quadrada é um botão só, com o número, o título e para quem no nome (ADR-0092, ADR-0093),
+  // Enquanto o gerente vai ao quadro, a ficha fantasma fica na ripa "A fazer"; depois, a de verdade.
+  await expect(board.locator(".board-card.fantasma")).toContainText("Ferramenta de busca");
+  // A ficha é um botão só, com o número, o título e para quem no nome (ADR-0092, ADR-0093),
   // e a faixa na cor do Tiago.
   const square = board.getByRole("button", { name: /^Pedido 1: Ferramenta de busca, para Tiago/ });
   await expect(square).toBeVisible({ timeout: 60_000 });
   await expect(square.locator("..")).toHaveCSS("border-top-color", "rgb(79, 138, 60)");
-  await expect(board.locator(".retro-ficha.fantasma")).toHaveCount(0);
+  await expect(board.locator(".board-card.fantasma")).toHaveCount(0);
 
   // O dev trabalha sentado: com o pedido em "Fazendo", o desenho dele chega na cadeira da mesa.
-  await expect(board.getByRole("tab", { name: "Fazendo, 1 pedido" })).toBeVisible({ timeout: 60_000 });
+  await expect(board.getByRole("heading", { name: "Fazendo, 1 pedido" })).toBeVisible({ timeout: 60_000 });
+  // O canhoto diz há quanto tempo, pela hora que o kernel guarda no pedido (a tela 6).
+  await expect(square.locator(".board-stub")).toHaveText(/^começou (agora|há \d+ min)$/);
   const dev = (): Promise<{ x: number; y: number } | undefined> =>
     page.evaluate(() => {
       type Hook = { drawn(id: string): { x: number; y: number } | undefined };
@@ -213,9 +215,7 @@ test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a
   // 29/nov, e um Mac com o antivírus ocupado), e o teste falhava sem defeito nenhum.
   await expect.poll(() => look("robo-testador"), { timeout: 120_000 }).toBe("passou");
   await page.screenshot({ path: `${SHOTS}/escritorio-bancada.png` });
-  const delivered = board.getByRole("tab", { name: "Entregue, 1 pedido" });
-  await expect(delivered).toBeVisible({ timeout: 90_000 });
-  await delivered.click();
+  await expect(board.getByRole("heading", { name: "Entregue, 1 pedido" })).toBeVisible({ timeout: 90_000 });
   await page.screenshot({ path: `${SHOTS}/escritorio.png` });
 
   // A tela do dev (ADR-0089), o terminal de fósforo verde (ADR-0092): o monitorzinho do chip do
@@ -252,7 +252,8 @@ test("o gerente entra, escreve um pedido, fala com o dev, vê o patch e aceita a
   await expect(patch).toBeHidden();
   await card.getByRole("button", { name: "Aceitar" }).click();
   await expect(card).toBeHidden();
-  await expect(board.getByRole("tab", { name: "Aceito, 1 pedido" })).toBeVisible({ timeout: 30_000 });
+  await expect(board.getByRole("heading", { name: "Aceito, 1 pedido" })).toBeVisible({ timeout: 30_000 });
+  await expect(board.locator(".board-accepted").getByRole("button", { name: /^Pedido 1: Ferramenta de busca/ })).toBeVisible(); // uma linha, no pé
 
   // A 1×, o andar responde como a 72× (ADR-0081): com o tick de 250 ms, o kernel aceita um comando
   // a cada quarto de segundo. Com o tick de 2 s, a seta solta passava até 8 tiles do ponto e
@@ -372,7 +373,7 @@ test("a ficha aberta: a devolução de 1.000 caracteres chega inteira ao quadro 
   // Tiago, o tile de cima da mesa, abre a tela, e não anda. Com o pedido em "Fazendo", um passo novo
   // entra e se digita, e os que já estavam não são redesenhados (§4). O pedido que chega perto do
   // meio-dia espera o almoço do dev: uns 70 minutos do mundo, mais de 60 s a 72× (29/nov).
-  await expect(board.getByRole("tab", { name: "Fazendo, 1 pedido" })).toBeVisible({ timeout: 120_000 });
+  await expect(board.getByRole("heading", { name: "Fazendo, 1 pedido" })).toBeVisible({ timeout: 120_000 });
   const monitor = await tile(page, 6, 3);
   await page.mouse.move(monitor.x, monitor.y);
   await expect(page.locator(".retro-screen-hover")).toBeVisible();
@@ -399,9 +400,7 @@ test("a ficha aberta: a devolução de 1.000 caracteres chega inteira ao quadro 
   await page.keyboard.press("Escape");
   await expect(devScreen).toBeHidden();
   // O dev-script pega, trabalha e entrega; a ficha entregue abre com o "O que falta" no papel.
-  const delivered = board.getByRole("tab", { name: "Entregue, 1 pedido" });
-  await expect(delivered).toBeVisible({ timeout: 100_000 });
-  await delivered.click();
+  await expect(board.getByRole("heading", { name: "Entregue, 1 pedido" })).toBeVisible({ timeout: 100_000 });
   await board.getByRole("button", { name: /^Pedido 2: Contar os cafés do dia/ }).click();
   const card = page.getByRole("dialog", { name: "Pedido #2" });
   const missing = card.getByRole("textbox", { name: /O que falta/ });
@@ -424,17 +423,11 @@ test("a ficha aberta: a devolução de 1.000 caracteres chega inteira ao quadro 
   // O fato chega inteiro à conversa, e a ficha volta com o "devolvido" e o comentário inteiro.
   await expect(page.locator(".retro-talk-log")).toContainText(`devolveu o pedido 2: ${long}`, { timeout: 30_000 });
   const returned = board.getByRole("button", { name: /^Pedido 2: Contar os cafés do dia, para Tiago, devolvido/ });
-  for (const tab of ["A fazer", "Fazendo"]) {
-    await board.getByRole("tab", { name: new RegExp(`^${tab},`) }).click();
-    if (await returned.isVisible()) {
-      break;
-    }
-  }
-  await returned.click();
+  await returned.click(); // em "A fazer" ou já em "Fazendo": as duas estão na mesma cortiça
   await expect(page.getByRole("dialog", { name: "Pedido #2" }).locator(".retro-returned")).toHaveText(`Devolvido: ${long}`);
 });
 
-test("arquivar: o pedido a fazer sai do quadro, que fica com as quatro abas da parede (ADR-0093, 28/nov; 6/dez)", async ({ page }) => {
+test("arquivar: o pedido a fazer sai do quadro, que fica com as quatro ripas (ADR-0093, 28/nov; 6/dez)", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/?assumir=1");
   const board = page.locator(".retro-board");
@@ -450,9 +443,7 @@ test("arquivar: o pedido a fazer sai do quadro, que fica com as quatro abas da p
   await clipboard.getByRole("textbox", { name: "Título" }).fill("Um pedido que ninguém vai fazer");
   await clipboard.getByRole("textbox", { name: "O que fazer" }).fill("Escrito para ser arquivado.");
   await clipboard.getByRole("button", { name: "Pôr no quadro" }).click();
-  const waiting = board.getByRole("tab", { name: /^A fazer, [1-9]/ });
-  await expect(waiting).toBeVisible({ timeout: 30_000 });
-  await waiting.click();
+  await expect(board.getByRole("heading", { name: /^A fazer, [1-9]/ })).toBeVisible({ timeout: 30_000 });
   await board.getByRole("button", { name: /^Pedido 3: Um pedido que ninguém vai fazer/ }).click();
   const card = page.getByRole("dialog", { name: "Pedido #3" });
   await card.getByRole("textbox", { name: /Por que arquivar/ }).fill("Ficou para depois do M28.");
@@ -461,9 +452,8 @@ test("arquivar: o pedido a fazer sai do quadro, que fica com as quatro abas da p
   await expect(card).toBeHidden();
   await expect(page.locator(".retro-talk-log")).toContainText("arquivou o pedido 3", { timeout: 30_000 });
   await expect(board.getByRole("button", { name: /^Pedido 3: Um pedido que ninguém vai fazer/ })).toHaveCount(0);
-  // O arquivado não tem aba (6/dez): as quatro da parede, e o cabeçalho não o conta.
-  await expect(board.getByRole("tab")).toHaveCount(4);
-  await expect(board.getByRole("tab", { name: /^Arquivado/ })).toHaveCount(0);
+  // O arquivado não tem ripa (6/dez), e a ordem é a de quem anda primeiro (a tela 6).
+  await expect(board.getByRole("heading", { level: 3 }).locator(".board-strip-name")).toHaveText(["Fazendo", "Entregue", "A fazer", "Aceito"]);
 });
 
 test("pausar e soltar: o pedido em andamento fica travado, e o soltar o põe em A fazer (o M32, ADR-0103)", async ({ page }) => {
@@ -477,10 +467,8 @@ test("pausar e soltar: o pedido em andamento fica travado, e o soltar o põe em 
   }
   await page.getByRole("button", { name: "72×", exact: true }).click();
   // O pedido que o dev está fazendo: sem sessão aberta (o dev-script), a pausa o estaciona na hora.
-  const doing = board.getByRole("tab", { name: /^Fazendo, [1-9]/ });
-  await expect(doing).toBeVisible({ timeout: 60_000 });
-  await doing.click();
-  await board.locator(".retro-cards").getByRole("button").first().click();
+  await expect(board.getByRole("heading", { name: /^Fazendo, [1-9]/ })).toBeVisible({ timeout: 60_000 });
+  await board.getByRole("list", { name: /^Fazendo, / }).getByRole("button").first().click();
   const card = page.getByRole("dialog", { name: /^Pedido #\d+$/ });
   const title = (await card.getByRole("heading").first().textContent()) ?? "";
   await card.getByRole("button", { name: "Pausar a sessão" }).click();
@@ -488,8 +476,8 @@ test("pausar e soltar: o pedido em andamento fica travado, e o soltar o põe em 
   const talk = page.locator(".retro-talk-log");
   await expect(talk).toContainText("pediu a pausa do pedido", { timeout: 30_000 });
   await expect(talk).toContainText("estacionou o pedido", { timeout: 30_000 });
-  // O travado fica na aba "Fazendo", com a marca na ficha e o contador em vermelho (13/dez).
-  await expect(board.getByRole("tab", { name: /^Fazendo, [1-9]\d* pedidos?, 1 travado$/ })).toBeVisible({ timeout: 30_000 });
+  // O travado fica na ripa "Fazendo", com o carimbo na ficha e o contador em vermelho (13/dez).
+  await expect(board.getByRole("heading", { name: /^Fazendo, [1-9]\d* pedidos?, 1 travado$/ })).toBeVisible({ timeout: 30_000 });
   await board.getByRole("button", { name: /, travado$/ }).click();
   const stuck = page.getByRole("dialog", { name: title });
   await expect(stuck).toContainText("Travado: o gerente pausou.");
@@ -572,11 +560,9 @@ test("o monitor maior: a sala na altura toda, o relógio de 7 segmentos e o pedi
     await expect(page.locator(".retro-board-head").getByRole("button", { name: "Escrever pedido" })).toBeVisible();
     // Os dois botões cabem dentro do cabeçalho (com o "Projeto", o segundo saía do quadro).
     expect(await page.locator(".retro-board-head").evaluate((head) => head.scrollWidth - head.clientWidth)).toBe(0);
-    // Nenhuma aba do quadro aparece com o nome cortado ("A fa…", no escritório vivo de 20/dez).
-    const cut = await page.locator(".retro-tab > span:first-child").evaluateAll((names) => names.filter((n) => n.scrollWidth > n.clientWidth).map((n) => n.textContent));
-    if (width > 1180) {
-      expect(cut).toEqual([]); // no iPad deitado, as ripas do quadro (a parte 3 da tela 6) resolvem
-    }
+    // Nenhuma ripa do quadro aparece com o nome cortado ("A fa…", no escritório vivo de 20/dez).
+    const cut = await page.locator(".board-strip").evaluateAll((strips) => strips.filter((n) => n.scrollWidth > n.clientWidth).map((n) => n.textContent));
+    expect(cut).toEqual([]);
     await page.screenshot({ path: `${SHOTS}/escritorio-grande-${String(width)}.png` });
   }
 });
@@ -934,10 +920,8 @@ test("no toque, o dedo parado abre o menu como o botão direito, e a prancheta c
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
 
-  // As abas do quadro: o nome inteiro, sem reticências (o número vai embaixo dele).
-  const cut = await page.locator(".retro-tab > span:first-child").evaluateAll((spans) =>
-    spans.filter((span) => span.scrollWidth > span.clientWidth).map((span) => span.textContent),
-  );
+  // As ripas do quadro: o nome inteiro, com o que elas dizem à direita.
+  const cut = await page.locator(".board-strip").evaluateAll((strips) => strips.filter((n) => n.scrollWidth > n.clientWidth).map((n) => n.textContent));
   expect(cut).toEqual([]);
 
   // A prancheta no celular: a largura toda, menos as margens, e nada passa da tela.

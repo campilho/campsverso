@@ -1,0 +1,399 @@
+/* O quadro dos pedidos (docs/design/briefing-tela-6.md, §3): as quatro ripas na mesma cortiça, a
+   ficha com o canhoto e o aceito numa lista no pé. A moldura, o cabeçalho e o mural ficam no
+   retro.css. No iPad em pé e no celular, o arranjo novo é a parte 5. */
+
+.retro-cork {
+  --ripa: 24px;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px 8px;
+  border: 3px solid var(--madMEsc);
+  border-radius: 0 0 4px 4px;
+  background: url("/tela/cortica.png") 0 0 / 64px 64px repeat;
+  image-rendering: pixelated;
+}
+
+/* O que rola. A altura das três ripas fica de fora da rolagem até uma ficha: o foco do teclado não
+   para embaixo delas. */
+.board-queue {
+  flex: 0 1 auto;
+  min-height: calc(3 * (var(--ripa) + 4px));
+  overflow-y: auto;
+  scroll-padding: calc(3 * (var(--ripa) + 4px) + 4px) 0;
+}
+
+.board-strip {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--ripa);
+  margin: 0 0 4px;
+  padding: 0 9px;
+  border: 2px solid var(--contorno);
+  border-radius: 3px;
+  background: var(--madEsc);
+  color: var(--cremeCl);
+  font: 400 12px var(--texto);
+  white-space: nowrap;
+}
+
+.board-strip-name {
+  color: var(--amareloCl);
+  font: 700 14px var(--pixel);
+}
+
+.board-strip-count {
+  min-width: 22px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--cremeCl);
+  color: var(--contorno);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+.board-strip-count.stuck {
+  background: var(--verm);
+  color: var(--branco);
+}
+
+.board-strip-note {
+  margin-left: auto;
+}
+
+/* As ripas não saem da vista: param no alto ou no pé, uma embaixo da outra. */
+.board-queue > .board-strip {
+  position: sticky;
+  z-index: 2;
+}
+
+/* A fresta até a ripa de baixo é cortiça: sem isto, as fichas que passam por trás apareciam nela. */
+.board-queue > .board-strip::after {
+  content: "";
+  position: absolute;
+  inset: calc(100% + 2px) 0 auto;
+  height: 4px;
+  background: url("/tela/cortica.png") 0 0 / 64px 64px repeat;
+}
+
+.board-queue > .fazendo {
+  top: 0;
+  bottom: calc(2 * (var(--ripa) + 4px) + 4px);
+}
+
+.board-queue > .entregue {
+  top: calc(var(--ripa) + 4px);
+  bottom: calc(var(--ripa) + 8px);
+}
+
+.board-queue > .a_fazer {
+  top: calc(2 * (var(--ripa) + 4px));
+  bottom: 4px;
+}
+
+/* ------------------------------------------------------------------ a ficha */
+
+/* Duas por linha na coluna do quadro; uma, no celular. */
+.board-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: 10px 12px;
+  margin: 0;
+  padding: 6px 6px 12px 2px;
+  list-style: none;
+  image-rendering: auto;
+}
+
+/* O papel com a faixa da cor do dev (ADR-0093, decisão 11), neutra para quem estiver livre. A tela põe
+   o `--faixa`, da arte. */
+.board-card {
+  --faixa: var(--bege);
+  position: relative;
+  display: flex;
+  min-width: 0;
+  border: 2px solid var(--contorno);
+  border-top: 8px solid var(--faixa);
+  border-radius: 3px;
+  background: var(--branco);
+  box-shadow: 3px 3px 0 var(--contorno);
+}
+
+.board-card > .retro-pin {
+  position: absolute;
+  top: -10px; /* cravado no meio da faixa de 8 px */
+  left: calc(50% - 6px);
+}
+
+.board-card-open {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--escuro);
+  font: 13px var(--texto);
+  text-align: left;
+}
+
+button.board-card-open,
+.board-row {
+  cursor: pointer;
+}
+
+.board-card-top {
+  display: flex;
+  gap: 8px;
+  padding: 6px 8px;
+}
+
+.board-card-face {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 3px;
+  background: var(--faixa);
+  image-rendering: pixelated;
+}
+
+.board-card-face.empty {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--begeSomb);
+  background: transparent;
+  color: var(--begeEsc);
+  font: 700 16px var(--pixel);
+}
+
+.board-card-text {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.board-card-line {
+  display: flex;
+  flex-wrap: wrap; /* o que o pedido espera desce, e não corta */
+  align-items: center;
+  gap: 0 7px;
+  min-height: 18px;
+}
+
+.board-card-no {
+  font: 600 12px var(--mono);
+}
+
+.board-card-size {
+  box-sizing: border-box;
+  min-width: 16px;
+  padding: 0 3px;
+  border: 1.5px solid var(--contorno);
+  border-radius: 3px;
+  background: var(--cremeCl);
+  font: 600 10px/13px var(--mono);
+  text-align: center;
+}
+
+.board-card-who {
+  font-size: 12.5px;
+  color: var(--grafite);
+}
+
+.board-card-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+/* O canhoto: como o pedido está. */
+.board-stub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 20px;
+  padding: 1px 8px 0;
+  border-top: 2px dashed var(--begeSomb);
+  background: var(--cremeCl);
+  color: var(--begeEsc);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.board-stub.clock,
+.board-stub.check,
+.board-stub.cross {
+  color: var(--escuro);
+}
+
+.board-stub.cross {
+  background: #f6d3cf;
+}
+
+.board-stamp {
+  margin-left: auto;
+  color: #a5282c;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.mark-icon {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+.mark-icon .line {
+  fill: var(--contorno);
+}
+
+.mark-icon .fill {
+  fill: #4c9a3f;
+}
+
+.mark-icon .mark {
+  fill: var(--branco);
+}
+
+.mark-icon.clock .fill {
+  fill: var(--amareloCl);
+}
+
+.mark-icon.clock .mark {
+  fill: var(--contorno);
+}
+
+.mark-icon.cross .fill {
+  fill: var(--verm);
+}
+
+.board-card.fantasma {
+  border-style: dashed;
+  border-top-style: solid;
+  background: rgb(246 242 232 / 70%);
+  box-shadow: none;
+}
+
+/* ------------------------------------------------------------------ o aceito, no pé */
+
+/* A lista usa só o que sobra: cede às fichas até ficar com duas linhas à vista. */
+.board-done {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.board-done.many {
+  flex-shrink: 1000;
+  min-height: calc(var(--ripa) + 51px); /* com a folga da cortiça, os 84 px do desenho */
+}
+
+.board-done > .board-strip {
+  flex: none;
+  margin: 0;
+}
+
+.board-accepted {
+  min-height: 0;
+  margin: 0 11px 0 8px;
+  padding: 0;
+  overflow-y: auto;
+  border: 2px solid var(--contorno);
+  border-top: 0;
+  background: var(--branco);
+  box-shadow: 3px 3px 0 var(--contorno);
+  list-style: none;
+  image-rendering: auto;
+}
+
+.board-accepted > li + li {
+  border-top: 1px solid #e4d9bb;
+}
+
+.board-row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 24px;
+  padding: 0 9px;
+  border: 0;
+  background: transparent;
+  color: var(--escuro);
+  font: 13px var(--texto);
+  text-align: left;
+}
+
+.board-row-mark {
+  display: flex;
+}
+
+.board-row-no {
+  min-width: 27px;
+  font: 400 12px var(--mono);
+  color: var(--begeEsc);
+}
+
+.board-row-title {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-row-who {
+  font-size: 12.5px;
+  color: var(--begeEsc);
+}
+
+.board-row-face {
+  width: 20px;
+  height: 20px;
+  border-radius: 2px;
+  background: var(--faixa, var(--bege));
+  image-rendering: pixelated;
+}
+
+button.board-card-open:hover,
+.board-row:hover {
+  background: rgb(242 201 76 / 16%);
+}
+
+button.board-card-open:focus-visible,
+.board-row:focus-visible {
+  outline: 3px solid var(--azul);
+  outline-offset: -3px;
+}
+
+/* O toque: a linha do aceito com 44 px. */
+@media (pointer: coarse) {
+  .board-row {
+    height: 44px;
+  }
+
+  .board-done.many {
+    min-height: calc(var(--ripa) + 91px);
+  }
+}
+
+/* No iPad em pé, até a parte 5 lhe dar as quatro colunas, o quadro fica ao lado da conversa e rola por
+   dentro: com todas as fichas abertas, a página ficava com mais de 2.000 px. */
+@media (min-width: 760px) and (max-width: 1179px) {
+  .retro-right > .retro-board {
+    max-height: 760px;
+  }
+}

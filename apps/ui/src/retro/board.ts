@@ -1,8 +1,8 @@
-/** O quadro dos pedidos da tela retrô (docs/design/briefing-tela.md, §3.4): a moldura de madeira, o
- * cabeçalho, as quatro abas e as fichas na cortiça. Desde a ADR-0092 (briefing-tela-2.md, §7), as
- * fichas são quadradas: o número, o tamanho, o título e, embaixo, só ícones (o rosto do dono, o selo
- * do PR, "devolvido"). A ficha inteira é um botão que abre a ficha aberta, onde fica o resto, com o
- * link do PR. A ficha fantasma é o pedido que o gerente está indo escrever, até o kernel o publicar.
+/** O quadro dos pedidos da tela retrô (docs/design/briefing-tela-6.md, §3): a moldura de madeira, o
+ * cabeçalho e, na mesma cortiça, as quatro ripas, na ordem "Fazendo", "Entregue", "A fazer" e
+ * "Aceito". As fichas das três primeiras rolam com as ripas sempre à vista; o aceito fica no pé, numa
+ * lista de linhas. Cada ficha é um botão que abre a ficha aberta, onde fica o resto, com o link do PR.
+ * A ficha fantasma é o pedido que o gerente está indo escrever, até o kernel o publicar.
  *
  * Com um projeto na tela (o M37, ADR-0108), o cabeçalho ganha a chave "Projeto / Pedidos soltos", e o
  * lado do projeto, as três abas do mural (`mural.ts`). Sem projeto, nada muda. */
@@ -10,14 +10,14 @@ import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 
 import type { ArtManifest } from "../art/manifest.ts";
 import { el } from "../dom.ts";
-import { choicesOf } from "../locale.ts";
-import { ciMinutes, type TicketView } from "../panels/office.ts";
+import type { TicketView } from "../panels/office.ts";
 import { castOf, swap } from "./bits.ts";
 import type { FaceCache } from "./faces.ts";
 import { muralKey, peoplePanel, planPanel, type MuralActions, type MuralTab } from "./mural.ts";
+import { markIcon } from "./pixels.ts";
 import type { ProjectView } from "./project.ts";
 import { liveTasks } from "./tasks.ts";
-import { boardSummary, nextTab, pinOf, squareOf, tabOf, tabsOf, type Ghost } from "./tickets.ts";
+import { boardSummary, cardOf, nextTab, pinOf, stripsOf, type BoardCard, type Ghost, type Strip, type Stub } from "./tickets.ts";
 
 export interface BoardInput {
   readonly state: ObserverState;
@@ -27,6 +27,8 @@ export interface BoardInput {
   readonly project?: ProjectView | undefined;
   readonly timeline?: readonly EnvelopeV1[];
   readonly tick?: number;
+  /** Se quem olha está no gerente: o aceite que falta é o "seu". */
+  readonly manager?: boolean;
 }
 
 type Side = "projeto" | "soltos";
@@ -38,12 +40,13 @@ export class RetroBoard {
   private readonly summary = el("span", { className: "retro-board-summary" });
   /** O "Escrever pedido" do monitor maior (briefing-tela-2.md, §6): a moldura o põe aqui. */
   readonly writeSlot = el("div", { className: "retro-board-write" });
-  private readonly tablist = el("div", { className: "retro-tabs" });
   private readonly panel = el("div", { className: "retro-cork" });
-  private readonly cards = el("ul", { className: "retro-cards" });
+  /** As três ripas de cima com as suas fichas: é o que rola. */
+  private readonly queue = el("div", { className: "board-queue" });
+  /** O aceito, no pé. */
+  private readonly done = el("div", { className: "board-done" });
   private readonly open: (ticketId: string) => void;
   private readonly faces: FaceCache;
-  private active = "a_fazer";
   private shown = "";
   private ghostsShown = 0;
   private art: ArtManifest | undefined;
@@ -70,19 +73,14 @@ export class RetroBoard {
     this.paper.setAttribute("role", "tabpanel");
     this.paper.id = "retro-mural-panel";
     this.paper.tabIndex = 0;
-    this.tablist.setAttribute("role", "tablist");
-    this.tablist.setAttribute("aria-label", "As colunas do quadro");
-    this.panel.setAttribute("role", "tabpanel");
     this.panel.id = "retro-board-panel";
-    this.panel.tabIndex = 0;
-    this.panel.append(this.cards);
+    this.panel.append(this.queue, this.done);
     this.element = el(
       "section",
       { className: "retro-board" },
       el("header", { className: "retro-board-head" }, this.heading, this.keyBox, this.summary, this.writeSlot),
       this.muralTabs,
       this.paper,
-      this.tablist,
       this.panel,
     );
     this.element.setAttribute("aria-label", "Quadro dos pedidos");
@@ -96,23 +94,12 @@ export class RetroBoard {
     }
   }
 
-  /** A aba ativa só se guarda na tela. */
-  select(tab: string): void {
-    if (tab !== this.active) {
-      this.active = tab;
-      this.shown = "";
-      if (this.last !== undefined) {
-        this.render(this.last);
-      }
-    }
-  }
-
   render(input: BoardInput): void {
     this.last = input;
-    // Uma ficha fantasma nova leva o quadro para "A fazer", onde ela aparece.
-    if (input.ghosts.length > this.ghostsShown) {
-      this.active = "a_fazer";
-      this.side = "soltos"; // o pedido escrito na prancheta é solto
+    // Uma ficha fantasma nova leva o quadro até ela; o pedido escrito na prancheta é solto.
+    const written = input.ghosts.length > this.ghostsShown;
+    if (written) {
+      this.side = "soltos";
     }
     this.ghostsShown = input.ghosts.length;
     const project = input.project;
@@ -123,21 +110,40 @@ export class RetroBoard {
       this.renderMural(input, project);
       return;
     }
-    const running = tickets.map((t) => (t.pr === undefined ? undefined : ciMinutes(t.pr, input.state, input.tick ?? input.state.tick)));
-    const key = JSON.stringify([this.active, tickets, running, inProject ? [] : input.ghosts, this.faces.version]);
-    if (key === this.shown) {
-      return;
+    const context = { state: input.state, tick: input.tick ?? input.state.tick, all: input.tickets, manager: input.manager === true };
+    const strips = stripsOf(tickets).map((strip) => ({ strip, cards: strip.tickets.map((ticket) => cardOf(ticket, context)) }));
+    const ghosts = inProject ? [] : input.ghosts;
+    const key = JSON.stringify([strips, ghosts, this.faces.version]);
+    if (key === this.shown || this.panel.matches(":active")) {
+      return; // a ficha muda a cada minuto: trocá-la no meio de um clique o perderia
     }
     this.shown = key;
     this.summary.textContent = boardSummary(tickets);
-    this.renderTabs(tickets);
-    const mine = tickets.filter((ticket) => tabOf(ticket.state) === this.active).reverse(); // a mais nova em cima
-    const ghosts = this.active === "a_fazer" && !inProject ? input.ghosts.map((ghost) => this.ghost(ghost)) : [];
-    const cards = mine.map((ticket) => this.card(ticket));
-    this.cards.replaceChildren(...ghosts, ...cards);
-    if (ghosts.length === 0 && cards.length === 0) {
-      this.cards.append(el("li", { className: "retro-cards-empty" }, "Nenhum pedido aqui."));
-    }
+    const scroll = written ? Number.MAX_SAFE_INTEGER : this.queue.scrollTop; // a ficha fantasma é a última
+    swap(this.queue, ...strips.filter(({ strip }) => strip.id !== "aceito").flatMap(({ strip, cards }) => {
+      const list = el("ul", { className: "board-cards" }, ...cards.map((card, i) => this.card(card, strip.tickets[i]?.number ?? 0)));
+      if (strip.id === "a_fazer") {
+        list.append(...ghosts.map((ghost) => this.ghost(ghost)));
+      }
+      return this.stripNodes(strip, list);
+    }));
+    this.queue.scrollTop = scroll;
+    swap(this.done, ...strips.filter(({ strip }) => strip.id === "aceito").flatMap(({ strip, cards }) => {
+      const list = el("ul", { className: "board-accepted" }, ...cards.map((card) => this.row(card)));
+      list.dataset.scroll = "aceito";
+      return this.stripNodes(strip, list);
+    }));
+    // Com um ou dois aceitos, a lista cabe inteira; com mais, ela cede o lugar às fichas.
+    this.done.classList.toggle("many", (strips.at(-1)?.cards.length ?? 0) > 2);
+  }
+
+  /** Uma ripa e a lista dela; vazia, só a ripa, que diz o que isso quer dizer. */
+  private stripNodes(strip: Strip, list: HTMLElement): HTMLElement[] {
+    const name = el("h3", { className: `board-strip ${strip.id}` }, el("span", { className: "board-strip-name" }, strip.label), el("span", { className: `board-strip-count${strip.stuck > 0 ? " stuck" : ""}` }, String(strip.tickets.length)), strip.note !== "" && el("span", { className: "board-strip-note" }, strip.note));
+    name.id = `retro-ripa-${strip.id}`;
+    name.setAttribute("aria-label", strip.name);
+    list.setAttribute("aria-labelledby", name.id);
+    return list.childElementCount === 0 ? [name] : [name, list];
   }
 
   /** Mostra um lado do painel e uma aba do mural: a chave, o chip do alto e a janela mandam aqui. */
@@ -169,10 +175,19 @@ export class RetroBoard {
     this.keyBox.hidden = project === undefined;
     this.muralTabs.hidden = !inProject;
     this.paper.hidden = !paper;
-    this.tablist.hidden = this.panel.hidden = paper;
+    this.panel.hidden = paper;
+    // Sem projeto não há abas: a cortiça é só um grupo com nome.
+    this.panel.setAttribute("role", project === undefined ? "group" : "tabpanel");
+    if (project === undefined) {
+      this.panel.removeAttribute("aria-labelledby");
+      this.panel.setAttribute("aria-label", "As colunas do quadro");
+    } else {
+      this.panel.removeAttribute("aria-label");
+      this.panel.setAttribute("aria-labelledby", inProject ? "retro-mural-quadro" : "retro-lado-soltos");
+    }
     const focused = [this.keyBox, this.muralTabs].some((box) => box.contains(document.activeElement)) ? document.activeElement?.id : undefined;
     const sides: readonly (readonly [Side, string, number | undefined])[] = [["projeto", "Projeto", undefined], ["soltos", "Pedidos soltos", loose]];
-    this.keyBox.replaceChildren(...sides.map(([id, label, count], i) => this.choice(`retro-lado-${id}`, label, count, id === this.side, "mural-side", this.paper.id, (step) => {
+    this.keyBox.replaceChildren(...sides.map(([id, label, count], i) => this.choice(`retro-lado-${id}`, label, count, id === this.side, "mural-side", id === "projeto" && this.mural !== "quadro" ? this.paper.id : this.panel.id, (step) => {
       const to = step === undefined ? i : nextTab(i, step, sides.length);
       const target = to === undefined ? undefined : sides[to];
       if (target !== undefined) {
@@ -181,7 +196,7 @@ export class RetroBoard {
       return target === undefined ? undefined : `retro-lado-${target[0]}`;
     })));
     const counts: Readonly<Record<MuralTab, number>> = { plano: tasks, pessoas: devs, quadro: tasks };
-    this.muralTabs.replaceChildren(...MURAL_TABS.map(([id, label], i) => this.choice(`retro-mural-${id}`, label, counts[id], id === this.mural, "retro-tab", id === "quadro" ? this.panel.id : this.paper.id, (step) => {
+    this.muralTabs.replaceChildren(...MURAL_TABS.map(([id, label], i) => this.choice(`retro-mural-${id}`, label, counts[id], id === this.mural, `retro-tab ${id}`, id === "quadro" ? this.panel.id : this.paper.id, (step) => {
       const to = step === undefined ? i : nextTab(i, step, MURAL_TABS.length);
       const target = to === undefined ? undefined : MURAL_TABS[to];
       if (target !== undefined) {
@@ -234,45 +249,6 @@ export class RetroBoard {
     this.paper.scrollTop = scroll;
   }
 
-  private renderTabs(tickets: readonly TicketView[]): void {
-    const tabs = tabsOf(tickets);
-    const focused = this.tablist.contains(document.activeElement);
-    const buttons = tabs.map((tab, index) => {
-      const selected = tab.id === this.active;
-      const count = el("span", { className: `retro-tab-count${tab.stuck > 0 ? " stuck" : ""}` }, String(tab.count));
-      const node = el("button", { className: "retro-tab" }, el("span", {}, tab.label), count);
-      node.type = "button";
-      node.title = tab.label; // o nome inteiro, quando a aba estreita o corta
-      node.id = `retro-tab-${tab.id}`;
-      node.setAttribute("role", "tab");
-      const stuck = tab.stuck === 0 ? "" : `, ${String(tab.stuck)} ${tab.stuck === 1 ? "travado" : "travados"}`;
-      node.setAttribute("aria-label", `${tab.label}, ${String(tab.count)} ${tab.count === 1 ? "pedido" : "pedidos"}${stuck}`);
-      node.setAttribute("aria-selected", selected ? "true" : "false");
-      node.setAttribute("aria-controls", this.panel.id);
-      node.tabIndex = selected ? 0 : -1;
-      node.addEventListener("click", () => { this.select(tab.id); });
-      node.addEventListener("keydown", (event) => {
-        const to = nextTab(index, event.key, tabs.length);
-        if (to === undefined) {
-          return;
-        }
-        event.preventDefault();
-        event.stopPropagation(); // as setas aqui trocam a aba, não andam com o avatar
-        const target = tabs[to];
-        if (target !== undefined) {
-          this.select(target.id);
-          document.getElementById(`retro-tab-${target.id}`)?.focus();
-        }
-      });
-      return node;
-    });
-    this.tablist.replaceChildren(...buttons);
-    this.panel.setAttribute("aria-labelledby", `retro-tab-${this.active}`);
-    if (focused) {
-      document.getElementById(`retro-tab-${this.active}`)?.focus();
-    }
-  }
-
   /** A faixa na cor do dev (ADR-0093, decisão 11): da arte; sem dev, a neutra do CSS. */
   private paint(node: HTMLElement, dev: string | undefined): HTMLElement {
     const color = dev === undefined ? undefined : this.art?.avatars?.[dev]?.color;
@@ -282,54 +258,84 @@ export class RetroBoard {
     return node;
   }
 
-  private card(ticket: TicketView): HTMLElement {
-    const square = squareOf(ticket, (id) => choicesOf("assignee").find(([dev]) => dev === id)?.[1] ?? id, this.last?.state, this.last?.tick ?? this.last?.state.tick);
-    const icons: HTMLElement[] = [];
-    const face = square.owner === undefined ? undefined : this.faces.url(square.owner);
-    if (face !== undefined) {
-      const picture = el("img", { className: "retro-ficha-face" });
-      picture.src = face;
-      picture.alt = "";
-      icons.push(picture);
+  /** O rosto de quem faz, no fundo da cor da faixa; livre, um lugar vazio. */
+  private face(url: string | undefined, className: string, dev: string | undefined): HTMLElement {
+    if (url === undefined) {
+      return el("span", { className: `${className} empty` }, dev === undefined ? "?" : "");
     }
-    const seal = square.seal === undefined ? undefined : sealOf(square.seal, this.art, 3);
-    if (seal !== undefined) {
-      seal.title = square.sealTitle ?? "";
-      icons.push(seal);
-    }
-    if (square.returned) {
-      icons.push(el("span", { className: "retro-hand retro-ficha-returned" }, "devolvido"));
-    }
-    if (square.parked) {
-      icons.push(el("span", { className: "retro-hand retro-ficha-returned retro-ficha-parked" }, "travado"));
-    }
-    const open = el(
-      "button",
-      { className: "retro-ficha-open" },
-      el("span", { className: "retro-ficha-top" }, el("span", { className: "retro-ficha-no" }, square.number), square.ci !== undefined && el("span", { className: `retro-ficha-ci ${square.ci.tone}` }, square.ci.text)),
-      el("span", { className: "retro-ficha-title" }, square.title),
-      el("span", { className: "retro-ficha-icons" }, ...icons),
-    );
+    const picture = el("img", { className });
+    picture.src = url;
+    picture.alt = "";
+    return picture;
+  }
+
+  /** O botão que abre a ficha do pedido; o foco fica nele quando o quadro se redesenha. */
+  private opener(card: BoardCard, className: string, ...content: (HTMLElement | false)[]): HTMLButtonElement {
+    const open = el("button", { className }, ...content);
     open.type = "button";
+    open.dataset.keep = card.id;
     open.setAttribute("aria-haspopup", "dialog");
-    open.setAttribute("aria-label", square.label);
-    open.addEventListener("click", () => { this.open(ticket.id); });
-    return this.paint(el("li", { className: "retro-ficha" }, el("i", { className: `retro-pin ${pinOf(ticket.number)}` }), open), square.dev);
+    open.setAttribute("aria-label", card.label);
+    open.addEventListener("click", () => { this.open(card.id); });
+    return open;
+  }
+
+  private card(card: BoardCard, number: number): HTMLElement {
+    const open = this.opener(
+      card,
+      "board-card-open",
+      this.cardTop(card.dev, card.number, card.size, [card.who, card.waits].filter((part) => part !== "").join(" · "), card.title),
+      card.stub !== undefined && stubNode(card.stub),
+    );
+    return this.paint(el("li", { className: "board-card" }, el("i", { className: `retro-pin ${pinOf(number)}` }), open), card.dev);
+  }
+
+  /** Em cima, o que o pedido é. */
+  private cardTop(dev: string | undefined, number: string, size: string, who: string, title: string): HTMLElement {
+    return el(
+      "span",
+      { className: "board-card-top" },
+      this.face(dev === undefined ? undefined : this.faces.bust(dev), "board-card-face", dev),
+      el(
+        "span",
+        { className: "board-card-text" },
+        el("span", { className: "board-card-line" }, el("span", { className: "board-card-no" }, number), size !== "" && el("span", { className: "board-card-size" }, size), el("span", { className: "board-card-who" }, who)),
+        el("span", { className: "board-card-title" }, title),
+      ),
+    );
   }
 
   private ghost(ghost: Ghost): HTMLElement {
-    const card = el(
-      "li",
-      { className: "retro-ficha fantasma", title: "o gerente está indo ao quadro" },
-      el(
-        "div",
-        { className: "retro-ficha-open" },
-        el("span", { className: "retro-ficha-top" }, el("span", { className: "retro-ficha-no" }, "#…")),
-        el("span", { className: "retro-ficha-title" }, ghost.title),
-      ),
-    );
+    const card = el("li", { className: "board-card fantasma", title: "o gerente está indo ao quadro" }, el("div", { className: "board-card-open" }, this.cardTop(ghost.dev, "#…", "", "a caminho do quadro", ghost.title)));
     return this.paint(card, ghost.dev);
   }
+
+  /** Um pedido aceito, numa linha. */
+  private row(card: BoardCard): HTMLElement {
+    const open = this.opener(
+      card,
+      "board-row",
+      el("span", { className: "board-row-mark" }),
+      el("span", { className: "board-row-no" }, card.number),
+      el("span", { className: "board-row-title" }, card.title),
+      card.dev !== undefined && el("span", { className: "board-row-who" }, card.who),
+      card.dev !== undefined && this.face(this.faces.url(card.dev), "board-row-face", card.dev),
+    );
+    open.querySelector(".board-row-mark")?.append(markIcon("check"));
+    return this.paint(el("li", {}, open), card.dev);
+  }
+}
+
+/** O canhoto: em que pé está o pedido, com o ícone do CI e o carimbo. */
+function stubNode(stub: Stub): HTMLElement {
+  const node = el("span", { className: `board-stub${stub.icon === undefined ? "" : ` ${stub.icon}`}` }, el("span", { className: "board-stub-text" }, stub.text), stub.stamp !== undefined && el("span", { className: `retro-hand board-stamp ${stub.stamp}` }, stub.stamp));
+  if (stub.icon !== undefined) {
+    node.prepend(markIcon(stub.icon));
+  }
+  if (stub.title !== "") {
+    node.title = stub.title;
+  }
+  return node;
 }
 
 /** O selo do PR, da folha `selos` (6 x 6), na escala dada: 3x na ficha quadrada, 4x na aberta. */

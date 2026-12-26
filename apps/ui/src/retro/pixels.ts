@@ -1,6 +1,6 @@
-/** Os dois ícones do quadrado da conversa que a folha dos ícones não tem (docs/design/
- * briefing-tela-6.md, §4): a fala e o telefone, desenhados em casas de 16 x 16 e coloridos pelo
- * CSS: `#` é o contorno, `o` o fundo e `x` o detalhe. */
+/** Os ícones da tela 6 que a folha dos ícones não tem (docs/design/briefing-tela-6.md, §3 e §4): a
+ * fala e o telefone do quadrado da conversa, em casas de 16 x 16, e as marcas do CI no canhoto da
+ * ficha, em 12 x 12. O CSS os colore: `#` é o contorno, `o` o fundo e `x` o detalhe. */
 const SPEECH = [
   "................",
   "................",
@@ -38,6 +38,49 @@ const PHONE = [
   "................",
 ];
 
+const CLOCK = [
+  "............",
+  "....###.....",
+  "..##ooo##...",
+  ".#ooo#ooo#..",
+  ".#ooo#ooo#..",
+  "#oooo#oooo#.",
+  "#oooo###oo#.",
+  "#ooooooooo#.",
+  ".#ooooooo#..",
+  ".#ooooooo#..",
+  "..##ooo##...",
+  "....###.....",
+];
+const CHECK = [
+  "............",
+  "....###.....",
+  "..##ooo##...",
+  ".#ooooooo#..",
+  ".#ooooooo#..",
+  "#oooooxxoo#.",
+  "#ooxoxxooo#.",
+  "#ooxxxxooo#.",
+  ".#ooxxooo#..",
+  ".#ooooooo#..",
+  "..##ooo##...",
+  "....###.....",
+];
+const CROSS = [
+  "............",
+  ".#########..",
+  "#ooooooooo#.",
+  "#ooooooooo#.",
+  "#ooxxooxoo#.",
+  "#oooxxxxoo#.",
+  "#ooooxxooo#.",
+  "#oooxxxxoo#.",
+  "#ooxxooxoo#.",
+  "#ooooooooo#.",
+  "#ooooooooo#.",
+  ".#########..",
+];
+
 const SVG = "http://www.w3.org/2000/svg";
 const PARTS = { "#": "line", o: "fill", x: "mark" } as const;
 
@@ -48,7 +91,7 @@ function cells(rows: readonly string[], sign: string): string {
 
 function icon(rows: readonly string[], name: string): SVGSVGElement {
   const svg = document.createElementNS(SVG, "svg");
-  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("viewBox", `0 0 ${String(rows.length)} ${String(rows.length)}`);
   svg.setAttribute("class", `pixel-icon ${name}`);
   svg.setAttribute("aria-hidden", "true");
   for (const [sign, part] of Object.entries(PARTS)) {
@@ -66,4 +109,13 @@ export function speechIcon(): SVGSVGElement {
 
 export function phoneIcon(): SVGSVGElement {
   return icon(PHONE, "phone");
+}
+
+/** Em que pé está a entrega: o CI rodando, o que passou e o que falhou. */
+export type MarkIcon = "clock" | "check" | "cross";
+
+const MARK_ROWS: Readonly<Record<MarkIcon, readonly string[]>> = { clock: CLOCK, check: CHECK, cross: CROSS };
+
+export function markIcon(mark: MarkIcon): SVGSVGElement {
+  return icon(MARK_ROWS[mark], `mark-icon ${mark}`);
 }

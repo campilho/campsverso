@@ -99,7 +99,7 @@ test("um projeto nasce do pedido, passa pela reunião e pelos limites, e o plano
   await expect(board.locator(".mural-person")).toHaveCount(3);
   await board.getByRole("tab", { name: /^Pedidos soltos/ }).click();
   await expect(page.getByRole("button", { name: "Escrever pedido" })).toBeVisible();
-  await fits(page, ".retro-board"); // as quatro colunas de sempre, com o nome inteiro
+  await fits(page, ".retro-board"); // as quatro ripas, com o nome inteiro
 });
 
 const PROJECT = "projeto-diario";
@@ -241,7 +241,7 @@ test("com o plano andando: o mural, as pessoas, a tarefa, a visão geral e as at
   await expect(board.locator(".mural-person", { hasText: "Lívia" })).toContainText("#4 A janela com a lista");
   await page.screenshot({ path: `${SHOTS}/projeto-7-pessoas.png` });
   await board.getByRole("tab", { name: "Quadro, 6" }).click();
-  await expect(board.getByRole("tab", { name: "A fazer, 2 pedidos" })).toBeVisible();
+  await expect(board.getByRole("heading", { name: "A fazer, 2 pedidos" })).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/projeto-7-quadro.png` });
   await board.getByRole("tab", { name: "Plano, 6" }).click();
 
@@ -306,10 +306,86 @@ test("a conversa cobre o mural, e só ele, e o CI diz há quanto tempo roda", as
   await page.keyboard.press("Escape");
   await expect(talk).toBeHidden();
   await board.getByRole("tab", { name: "Quadro, 6" }).click();
-  await board.getByRole("tab", { name: "Entregue, 1 pedido" }).click();
-  await expect(board.locator(".retro-ficha-ci")).toHaveText(/^CI há \d+ min$/);
-  expect(await board.locator(".retro-ficha-ci").evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+  await expect(board.getByRole("list", { name: "Entregue, 1 pedido" }).locator(".board-stub-text")).toHaveText(/^CI há \d+ min$/);
   await page.screenshot({ path: `${SHOTS}/projeto-17-ci.png` });
+});
+
+test("o quadro: quem anda fica no alto, as ripas não saem da vista, e o aceito fica no pé", async ({ page }) => {
+  // Os dois casos do desenho (briefing-tela-6.md, §10): 11 aceitos e um em "Fazendo"; e a fila comprida.
+  const people = ["tiago", "kenji", "livia"];
+  const ticket = (n: number, state: string, title: string): Record<string, unknown> => ({
+    kind: "ticket",
+    display_name: title,
+    attributes: { numero: n, titulo: title, descricao: "O que fazer.", aceite: "Os testes passam.", tamanho: "P", estado: state, ...(state === "a_fazer" ? {} : { dono: people[n % 3] }) },
+  });
+  let queue = 0;
+  await page.routeWebSocket(/\/ws/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((message) => { server.send(message); });
+    server.onMessage((message) => {
+      const said = JSON.parse(String(message)) as { type: string; state?: { entities: Record<string, unknown> } };
+      if (said.type === "campsverso.realtime.welcome.v1" && said.state !== undefined) {
+        for (let i = 1; i <= 12 + queue; i++) {
+          const n = 100 + i; // o mundo destes testes já tem os seus pedidos
+          said.state.entities[`pedido-${String(n)}`] = ticket(n, i <= 11 ? "aceito" : i === 12 ? "fazendo" : "a_fazer", `O pedido de número ${String(n)}, com um título de duas linhas`);
+        }
+      }
+      ws.send(JSON.stringify(said));
+    });
+  });
+  const board = page.locator(".retro-board");
+  const strips = board.locator(".board-strip");
+  const accepted = board.locator(".board-accepted");
+  // O mundo já tem o projeto dos outros testes: o quadro dos soltos é o outro lado da chave.
+  const open = async (): Promise<void> => {
+    await page.goto("/?view=player");
+    await dismissHelp(page);
+    await expect(board.locator(".mural-key, .retro-board-summary").locator("visible=true").first()).toBeVisible({ timeout: 45_000 });
+    const loose = board.getByRole("tab", { name: /^Pedidos soltos/ });
+    if (await loose.isVisible()) {
+      await loose.click();
+    }
+  };
+  const hidden = (): Promise<number> => accepted.evaluate((list) => list.scrollHeight - list.clientHeight);
+  await page.setViewportSize({ width: 1456, height: 816 });
+  await open();
+  await expect(strips).toHaveCount(4, { timeout: 45_000 });
+  await expect(strips.first()).toHaveAccessibleName("Fazendo, 1 pedido");
+  await expect(accepted.getByRole("button")).toHaveCount(11);
+  await expect(accepted.getByRole("button").first()).toHaveAccessibleName(/^Pedido 111: /); // o mais novo em cima
+  expect(await hidden()).toBe(0);
+  await page.screenshot({ path: `${SHOTS}/quadro-1-onze-aceitos.png` });
+
+  queue = 14;
+  for (const [width, height] of [[1456, 816], [1180, 820]] as const) {
+    await page.setViewportSize({ width, height });
+    await open();
+    await expect(board.getByRole("list", { name: "A fazer, 14 pedidos" })).toBeVisible({ timeout: 45_000 });
+    for (const at of ["o começo", "o fim"]) {
+      const scroller = board.locator(".board-queue");
+      await scroller.evaluate((node, end) => { node.scrollTop = end ? node.scrollHeight : 0; }, at === "o fim");
+      await page.waitForTimeout(100);
+      // Cada ripa inteira à vista: o que está no meio dela, na tela, é ela mesma.
+      const seen = await strips.evaluateAll((nodes) => nodes.map((node) => {
+        const box = node.getBoundingClientRect();
+        return node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+      }));
+      expect(seen, `${String(width)}, ${at}`).toEqual([true, true, true, true]);
+    }
+    expect(await hidden()).toBeGreaterThan(0); // o aceito cede o lugar às fichas, e rola por dentro
+    await fits(page, ".retro-board");
+    await page.screenshot({ path: `${SHOTS}/quadro-2-fila-${String(width)}.png` });
+  }
+  // Pelo teclado, a ficha em foco não fica embaixo das ripas; o Enter abre, e o foco volta para ela.
+  const last = board.getByRole("button", { name: /^Pedido 113: / });
+  await last.focus();
+  await page.waitForTimeout(100);
+  expect(await last.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    return node.contains(document.elementFromPoint(box.left + 20, box.top + 4));
+  })).toBe(true);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Pedido #113" })).toBeVisible();
 });
 
 test("a reunião na sala: o placar, a placa das rodadas, a vez e a fala no mapa", async ({ page }) => {
