@@ -208,7 +208,8 @@ const icons = new ItemIcons(() => {
 // Para os testes no navegador (Playwright): onde fica, na tela, o centro de um tile; o que o
 // jogador enxerga nele; o ícone de um item; onde a tela desenhou um avatar no último quadro; o que
 // cada avatar falou (a fala que interrompe, ADR-0080); o que a oficina de uma coisa mostra (o robô);
-// o que vai sobre a cabeça de um avatar (a mãozinha, o M29); e o projeto na parede (o M37).
+// o que vai sobre a cabeça de um avatar (a mãozinha, o M29); o projeto na parede (o M37); e quem ainda
+// sai pela porta, só no desenho.
 const saidBy = new Map<string, string[]>();
 Object.assign(window, {
   campsverso: {
@@ -220,6 +221,7 @@ Object.assign(window, {
     look: (id: string) => map.workshopLook?.(id),
     head: (id: string) => map.headOf?.(id),
     wall: () => map.projectWall?.(),
+    exits: () => map.exits?.(),
     itemIcon: (item: string) => icons.url(item),
   },
 });
@@ -985,6 +987,7 @@ store.onChange(() => {
 const talkLog = new TalkLog();
 store.onWelcome((events) => {
   talkLog.reset(events);
+  map.forgetExits?.(); // ao abrir ou reconectar, ninguém refaz a saída
   ficha.sessionChanged(sessionKey());
 });
 
@@ -1002,6 +1005,9 @@ store.onEvents((events) => {
     if (event.type === MOVED && data !== undefined) {
       observeMove(data);
       continue;
+    }
+    if (event.type === LEFT && data !== undefined) {
+      walkOut(data, event.tick);
     }
     if (holding() && event.type === "campsverso.action.rejected.v1" && data?.action === "move" && data.avatar_id === avatarId()) {
       continue; // segurando a seta, o kernel recusar um trecho (a cerca, o baú) só para a caminhada
@@ -1021,6 +1027,7 @@ store.onEvents((events) => {
 /** O trajeto que chega pelo evento: a tela o desenha mesmo que ele comece e termine entre duas
  * atualizações (a 144× e a 720×; achado do usuário no mapa d). */
 const MOVED = "campsverso.world.entity.moved.v1";
+const LEFT = "campsverso.avatar.left.v1";
 const TICKET_CREATED = "campsverso.office.ticket.created.v1";
 const SPOKE = "campsverso.avatar.spoke.v1";
 const MEETING_SAID = "campsverso.office.meeting.said.v1"; // a fala na reunião também sai no balão (ADR-0108)
@@ -1041,6 +1048,16 @@ function observeMove(data: Record<string, unknown>): void {
     },
     performance.now(),
   );
+}
+
+/** Quem o kernel tirou do escritório ainda sai andando pela porta, só no desenho. Nas fazendas, e com
+ * "reduzir movimento" no aparelho, some na hora. */
+function walkOut(data: Record<string, unknown>, tick: number | undefined): void {
+  const state = store.state;
+  if (state === undefined || typeof data.avatar_id !== "string" || !inOffice(state) || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    return;
+  }
+  map.leave?.(state, data.avatar_id, data.position as Tile | undefined, tick ?? state.tick);
 }
 
 // ---------------------------------------------------------------- jogar (ADR-0051)

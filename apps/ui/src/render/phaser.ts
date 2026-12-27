@@ -4,7 +4,7 @@
  * ele não conhece vira um quadrado de cor estável. O Phaser só desenha: os cliques ficam com a
  * página (main.ts), que pergunta `tileAt`.
  */
-import type { ObserverState } from "@campsverso/contracts";
+import type { ObserverState, Position } from "@campsverso/contracts";
 import Phaser from "phaser";
 
 import { lightLevels } from "../art/light.ts";
@@ -58,6 +58,7 @@ import { overHead } from "../progress.ts";
 import { clockText } from "../simclock.ts";
 import { glyphIndex, glyphRect, textWidth } from "../art/textbox.ts";
 import { tileAt, type TileGrid } from "../tiled.ts";
+import { doorOf, Exits, type ExitPose } from "../walkout.ts";
 import { computerLook, workshopFrame, workshopState } from "../workshop.ts";
 import { tileUnder, type CameraMode, type WorldRenderer } from "./renderer.ts";
 
@@ -365,6 +366,18 @@ class AvatarView {
     });
   }
 
+  /** A opacidade do desenho: quem sai some na porta. */
+  fade(alpha: number): void {
+    for (const object of [this.body, this.initial, this.sprite]) {
+      object.setAlpha(alpha);
+    }
+  }
+
+  /** Sem nada sobre a cabeça: quem está saindo não fala, nem mostra o nome no mouse. */
+  hush(): void {
+    this.head.hide();
+  }
+
   /** A caixa do que vai sobre a cabeça, quando há, para o `declutter`. */
   label(id: string): Label | undefined {
     return this.head.label(id);
@@ -430,7 +443,12 @@ class WorldScene extends Phaser.Scene {
   headOf(id: string): string | undefined {
     return this.avatars.get(id)?.label(id)?.text;
   }
-  private readonly seen = new Map<string, Point>(); // onde cada avatar aparece agora, em tiles
+  private readonly seen = new Map<string, Point>(); // onde cada avatar apareceu por último, em tiles
+  /** Onde aparece quem está na tela neste quadro, com quem ainda sai: as portas e a lanterna. */
+  private readonly here = new Map<string, Point>();
+  /** Quem o kernel já tirou da sala e ainda anda até a porta, só no desenho. */
+  readonly exits = new Exits();
+  leaving: readonly ExitPose[] = [];
   /** O que fazem os que estão sentados, pelo tile à frente do assento: a mesa em uso. */
   private readonly using = new Map<string, string[]>();
   /** Quem está ao lado de cada tile, fazendo alguma ação: o dono da mesa, para o monitor dela
@@ -613,7 +631,7 @@ class WorldScene extends Phaser.Scene {
     const width = grid.width * TILE;
     const height = grid.height * TILE;
     const holder = lights.lantern?.avatar;
-    const at = holder === undefined || !this.avatars.has(holder) ? undefined : this.seen.get(holder);
+    const at = holder === undefined ? undefined : this.here.get(holder);
     const lantern =
       mode === "dark" && at !== undefined
         ? { x: Math.round(at.x * TILE + TILE / 2), y: Math.round(at.y * TILE + TILE / 2 - (lights.lantern?.lift ?? 8)) }
@@ -1046,7 +1064,11 @@ class WorldScene extends Phaser.Scene {
 
   private drawThings(entities: ObserverState["entities"], time: number, frame: Frame, night: boolean): void {
     const seen = new Set<string>();
-    const people = [...this.seen.values()]; // onde cada avatar aparece: as portas abrem com eles
+    const people = [...this.here.values()]; // onde cada avatar aparece: as portas abrem com eles
+    const door = this.exits.doorOpen ? doorOf(frame.state) : undefined;
+    if (door !== undefined) {
+      people.push(door); // a de entrada só fecha depois da última pessoa que sai
+    }
     for (const [id, entity] of Object.entries(entities)) {
       if (entity?.position === undefined || entity.kind === "avatar") {
         continue;
@@ -1116,6 +1138,7 @@ class WorldScene extends Phaser.Scene {
     this.using.clear();
     this.users.clear();
     this.doing = [];
+    this.here.clear();
     for (const [id, entity] of Object.entries(state.entities)) {
       if (entity?.kind !== "avatar") {
         continue;
@@ -1128,11 +1151,9 @@ class WorldScene extends Phaser.Scene {
       }
       seen.add(id);
       this.seen.set(id, at);
-      let view = this.avatars.get(id);
-      if (view === undefined) {
-        view = new AvatarView(this, id);
-        this.avatars.set(id, view);
-      }
+      this.here.set(id, at);
+      const view = this.viewOf(id);
+      view.fade(1); // pode ter voltado no meio da saída
       const art = this.art.avatars?.[id] ?? this.art.avatars?.["*"];
       const said = this.balloons.current(id, performance.now());
       const seat = seatAt(this.art, state.entities, at);
@@ -1152,6 +1173,17 @@ class WorldScene extends Phaser.Scene {
       }
       view.show(this, lookOf(this.art, "avatar", entity.attributes), art, frame, id, at, time, this.bedOf(state, id), said, seat, kit, pointer, this.speaking === id ? this.turnSheet() : undefined);
     }
+    // Quem sai usa o mesmo boneco de quando estava na sala: nunca há dois.
+    this.leaving = this.exits.step(state, tick);
+    for (const { id, at, alpha } of this.leaving) {
+      seen.add(id);
+      this.here.set(id, at);
+      const view = this.viewOf(id);
+      const art = this.art.avatars?.[id] ?? this.art.avatars?.["*"];
+      view.show(this, lookOf(this.art, "avatar", state.entities[id]?.attributes ?? {}), art, frame, id, at, time, undefined, undefined, seatAt(this.art, state.entities, at), kit);
+      view.fade(alpha);
+      view.hush();
+    }
     for (const [id, view] of this.avatars) {
       if (!seen.has(id)) {
         view.destroy();
@@ -1163,6 +1195,15 @@ class WorldScene extends Phaser.Scene {
     for (const [id, placement] of declutter(labels)) {
       this.avatars.get(id)?.place(placement);
     }
+  }
+
+  private viewOf(id: string): AvatarView {
+    let view = this.avatars.get(id);
+    if (view === undefined) {
+      view = new AvatarView(this, id);
+      this.avatars.set(id, view);
+    }
+    return view;
   }
 
   /** A câmera: o mapa inteiro com zoom, ou seguindo o avatar, dentro dos limites do mapa. */
@@ -1266,6 +1307,23 @@ export class PhaserRenderer implements WorldRenderer {
   speak(avatarId: string, text: string): void {
     this.scene.balloons.hear(avatarId, text, performance.now());
   }
+
+  leave(state: ObserverState, avatarId: string, position: Position | undefined, tick: number): void {
+    const from = this.motion.drawn(avatarId) ?? position;
+    this.motion.forget(avatarId);
+    if (from !== undefined) {
+      this.scene.exits.add(state, avatarId, from, tick);
+    }
+  }
+
+  forgetExits(): void {
+    this.scene.exits.clear();
+  }
+
+  exits(): { people: readonly ExitPose[]; doorOpen: boolean } {
+    return { people: this.scene.leaving, doorOpen: this.scene.exits.doorOpen };
+  }
+
   private readonly game: Phaser.Game;
   private size = { width: 32, height: 18 };
   private grid = { width: 32, height: 18 };

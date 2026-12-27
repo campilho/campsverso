@@ -1309,3 +1309,146 @@ test("Bia, Ana e Camps veem uma, duas e três abas, com cartão e alçada do ger
     await camps.context().close();
   }
 });
+
+/** O que a tela diz de quem ainda sai pela porta, só no desenho (walkout.ts). */
+interface Exits {
+  readonly people: readonly { readonly id: string; readonly at: { readonly x: number; readonly y: number }; readonly alpha: number; readonly walking: boolean }[];
+  readonly doorOpen: boolean;
+}
+
+const exitsOf = (page: Page): Promise<Exits> => page.evaluate(() => (window as unknown as { campsverso: { exits(): Exits } }).campsverso.exits());
+
+const SEATED = {
+  mei: { name: "Mei", x: 2, y: 5 },
+  tiago: { name: "Tiago", x: 6, y: 5 },
+  kenji: { name: "Kenji", x: 6, y: 9 },
+  livia: { name: "Lívia", x: 10, y: 9 },
+} as const;
+
+/** O demo com quatro devs sentados, a 1×: o demo de verdade tem três e corre a 72×. Só o welcome vem do
+ * gateway; o resto o teste manda, com o tick no ritmo do relógio. */
+async function fourSeated(page: Page): Promise<{ leave(ids: readonly string[]): void; enter(id: string): void; drop(): void }> {
+  let tick = 0;
+  let since = 0;
+  let seq = 0;
+  let gone: readonly string[] = [];
+  let send: (message: unknown) => void = () => undefined;
+  let close: () => void = () => undefined;
+  await page.routeWebSocket(/\/ws/, (ws) => {
+    const server = ws.connectToServer();
+    send = (message) => { ws.send(JSON.stringify(message)); };
+    close = () => { void ws.close(); };
+    server.onMessage((message) => {
+      const said = JSON.parse(String(message)) as { type: string; state?: Record<string, unknown> & { tick: number; entities: Record<string, Record<string, unknown> | undefined> } };
+      if (said.type !== "campsverso.realtime.welcome.v1" || said.state === undefined) {
+        return;
+      }
+      const { state } = said;
+      const kept = Object.fromEntries(Object.entries(state.entities).filter(([, entity]) => entity?.kind !== "avatar"));
+      const devs = Object.entries(SEATED).map(([id, { name, x, y }]): [string, Record<string, unknown>] => [
+        id,
+        { kind: "avatar", display_name: name, attributes: { papel: "dev" }, ...(gone.includes(id) ? {} : { position: { x, y } }) },
+      ]);
+      Object.assign(state, { entities: { ...kept, ...Object.fromEntries(devs) }, motion: {}, actions: {}, clock: { mode: "continuous", scale: 1, paused: false }, pulse: { tick: state.tick, alive: true } });
+      tick = state.tick;
+      since = Date.now();
+      send(said);
+    });
+  });
+  const update = (kind: string, ids: readonly string[], position: (id: string) => unknown): void => {
+    const now = tick + Math.floor((Date.now() - since) / 250);
+    send({
+      type: "campsverso.realtime.update.v1",
+      patch: { tick: now, entities: Object.fromEntries(ids.map((id) => [id, { position: position(id) }])) },
+      events: ids.map((id) => ({ id: `saida-${String(++seq)}`, type: `campsverso.avatar.${kind}.v1`, tick: now, seq, data: { avatar_id: id, reason: "expediente" } })),
+    });
+  };
+  return {
+    leave: (ids) => { gone = ids; update("left", ids, () => null); },
+    enter: (id) => { update("entered", [id], () => ({ x: 13, y: 15 })); },
+    drop: () => { close(); },
+  };
+}
+
+test("quem vai embora sai andando pela porta, um a cada 2 segundos, e a barra o diz fora na hora", async ({ page }) => {
+  test.setTimeout(120_000);
+  const world = await fourSeated(page);
+  await signIn(page, "bia", "/");
+  await expect(page.locator(".retro-card.dev")).toHaveCount(4, { timeout: 45_000 });
+  await dismissHelp(page);
+  await page.getByRole("button", { name: "Mapa inteiro" }).click();
+  expect(await exitsOf(page)).toEqual({ people: [], doorOpen: false }); // abrir a tela não refaz saída nenhuma
+
+  // Quadro a quadro, dentro da página: quando cada um se levanta, por onde passa e quando some.
+  const filmed = page.evaluate(async () => {
+    const read = (): Exits => (window as unknown as { campsverso: { exits(): Exits } }).campsverso.exits();
+    const rose: { id: string; ms: number }[] = [];
+    const last: Record<string, { x: number; y: number }> = {};
+    const order: string[] = [];
+    let before: string[] = [];
+    let biggest = 0;
+    let closed = 0;
+    let opened = false;
+    const began = performance.now();
+    while (performance.now() - began < 40_000) {
+      await new Promise((done) => requestAnimationFrame(done));
+      const { people, doorOpen } = read();
+      for (const { id, at, walking } of people) {
+        const was = last[id];
+        biggest = Math.max(biggest, was === undefined ? 0 : Math.hypot(at.x - was.x, at.y - was.y));
+        last[id] = at;
+        if (walking && !rose.some((one) => one.id === id)) {
+          rose.push({ id, ms: performance.now() });
+        }
+      }
+      order.push(...before.filter((id) => !people.some((one) => one.id === id)));
+      closed += opened && !doorOpen && people.length > 0 ? 1 : 0;
+      opened ||= doorOpen;
+      before = people.map(({ id }) => id);
+      if (rose.length > 0 && people.length === 0) {
+        return { rose, last, order, biggest, closed, opened, doorOpen };
+      }
+    }
+    throw new Error("a saída não acabou");
+  });
+  world.leave(["livia", "mei", "kenji", "tiago"]);
+  await expect(page.locator(".retro-card.dev", { hasText: "fora" })).toHaveCount(4, { timeout: 1_500 });
+  expect((await exitsOf(page)).people).toHaveLength(4); // a barra já diz fora, e os quatro ainda estão na sala
+  await page.waitForTimeout(1_500);
+  await page.screenshot({ path: "test-results/telas/pessoas-saida.png" });
+  const film = await filmed;
+
+  expect(film.rose.map(({ id }) => id)).toEqual(["livia", "kenji", "tiago", "mei"]); // do mais perto ao mais longe
+  expect(film.order).toEqual(["livia", "kenji", "tiago", "mei"]);
+  film.rose.slice(1).forEach(({ ms }, i) => {
+    expect(Math.abs(ms - (film.rose[i]?.ms ?? 0) - 2_000)).toBeLessThan(400);
+  });
+  expect(Object.values(film.last)).toEqual(Array.from({ length: 4 }, () => ({ x: 13, y: 13 }))); // todos pela porta
+  expect(film.biggest).toBeLessThan(2); // ninguém salta, nem numa máquina que perde quadros
+  expect(film).toMatchObject({ opened: true, closed: 0, doorOpen: false }); // aberta até o último, e fechada depois
+});
+
+test("a volta no meio da saída, a reconexão e o reduzir movimento: ninguém sai duas vezes", async ({ page }) => {
+  test.setTimeout(120_000);
+  const world = await fourSeated(page);
+  await signIn(page, "bia", "/");
+  await expect(page.locator(".retro-card.dev")).toHaveCount(4, { timeout: 45_000 });
+  const drawn = (id: string): Promise<unknown> => page.evaluate((who) => (window as unknown as { campsverso: { drawn(id: string): unknown } }).campsverso.drawn(who), id);
+  world.leave(["livia", "mei", "kenji", "tiago"]);
+  await expect.poll(async () => (await exitsOf(page)).people.length).toBe(4);
+  world.enter("livia");
+  await expect.poll(async () => (await exitsOf(page)).people.map(({ id }) => id).sort()).toEqual(["kenji", "mei", "tiago"]);
+  expect(await drawn("livia")).toEqual({ x: 13, y: 15 }); // onde o kernel diz, e só ali
+
+  world.drop(); // a queda e o welcome novo, com os quatro já fora
+  await expect.poll(async () => (await exitsOf(page)).people.length, { timeout: 15_000 }).toBe(0);
+  await expect(page.locator(".retro-card.dev", { hasText: "fora" })).toHaveCount(4, { timeout: 15_000 });
+  expect((await exitsOf(page)).people).toEqual([]);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  world.enter("tiago");
+  await expect.poll(() => drawn("tiago")).toEqual({ x: 13, y: 15 });
+  world.leave(["tiago"]);
+  await expect.poll(() => drawn("tiago")).toBeUndefined();
+  expect((await exitsOf(page)).people).toEqual([]);
+});

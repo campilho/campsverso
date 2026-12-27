@@ -316,7 +316,8 @@ export class MotionClock {
     return point;
   }
 
-  private forget(id: string): void {
+  /** A entidade saiu do mundo: se voltar, aparece onde o kernel a puser, sem andar até lá. */
+  forget(id: string): void {
     this.walkers.delete(id);
     this.drawnAt.delete(id);
   }
