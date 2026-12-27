@@ -6,8 +6,8 @@ Cada critério é o "feito quando" de um marco do [plano macro](planos/v0.5-macr
 
 **Hoje:** dos 11 critérios, 5 estão ok e 6 estão em parte. Em 26/dez, o usuário tirou duas provas da versão: a instalação numa máquina limpa e o sono no meio de uma sessão ([ADR-0116](decisoes/0116-o-que-sai-da-v0-5-e-o-mundo-mais-novo.md)).
 
-- **Os testes automáticos** (o `make check`, no push de 26/dez): 2.332 testes em Python, 340 da tela e 3 dos contratos; 16 contratos de arquitetura mantidos; 166 tipos de contrato (138 eventos e 28 comandos), com 211 exemplos válidos e 49 inválidos recusados nos dois validadores. *Repetir no código final.*
-- **O `make ui-e2e`:** 38 de 38, no Mac e no Linux. *Repetir no código final, já com a tela 6.*
+- **Os testes automáticos** (o `make check` do código de 26/dez à noite, já com a tela 6): 2.350 testes em Python (1 pulado), 448 da tela e 3 dos contratos; 16 contratos de arquitetura mantidos; 166 tipos de contrato (138 eventos e 28 comandos), com 211 exemplos válidos e 49 inválidos recusados nos dois validadores. *Repetir no código final.*
+- **O `make ui-e2e`:** 48 de 48, no Mac e no Linux, já com a tela 6. *Repetir no código final.*
 - **Os soaks:** *faltam.* Os últimos são os da v0.4.
 - **Os dias com modelo** rodaram no escritório vivo, em tempo real, nos mundos 04, 05 e 06.
 

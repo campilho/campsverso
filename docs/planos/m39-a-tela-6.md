@@ -1,6 +1,6 @@
 # A tela 6: a barra, o quadro, a conversa e o celular
 
-**Estado:** as cinco partes feitas em 25/dez/2026, no ramo `tela-6`. Entra no `main` depois do exame (ADR-0115, decisão 6). O desenho é o [briefing-tela-6.md](../design/briefing-tela-6.md), já decidido com o usuário: a proposta A, "Fazendo" e "Entregue" antes de "A fazer", e as teclas F e C.
+**Estado:** as cinco partes feitas em 25/dez/2026, no ramo `tela-6`. Entrou no `main` em 26/dez, na noite do exame (ADR-0115, decisão 6), a pedido do usuário, para estar no ar antes da semana sem reinício. Ele a viu antes no mundo de demonstração. O desenho é o [briefing-tela-6.md](../design/briefing-tela-6.md), já decidido com o usuário: a proposta A, "Fazendo" e "Entregue" antes de "A fazer", e as teclas F e C.
 
 **Em uma frase:** a mesma tela, com as pessoas que se leem de longe, um quadro sem duas fileiras de abas e uma conversa com espaço.
 

@@ -4,7 +4,7 @@
 
 *Emenda de 25/dez (ADR-0114, [a nova meta](m39-a-nova-meta.md)): o exame passa a ser os ajustes da ficha, um projeto de até 5 pedidos e US$ 10, em 4/jan. O Camps Research Studio abre a v0.6: as partes 4, 5 e 8 deste plano, no que falam dele, ficam para lá. O calendário e o custo que valem são os da nova meta (§5 e §6).*
 
-*O exame foi em 26/dez e chegou ao N3 ([relatório](../arena/m39-o-exame.md)). Faltam a tela 6, a janela das versões e a parte do fechamento.*
+*O exame foi em 26/dez e chegou ao N3 ([relatório](../arena/m39-o-exame.md)). A tela 6 entrou no `main` na mesma noite ([plano](m39-a-tela-6.md)). Faltam a janela das versões e a parte do fechamento.*
 
 **Proposto e aprovado pelo usuário em 20/dez/2026,** com as nove decisões como recomendadas (ADR-0109). Parte do plano macro da v0.5 (§10, ADR-0101) e da emenda de 19/dez.
 
