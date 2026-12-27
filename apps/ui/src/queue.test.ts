@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { weatherText } from "./panels/hud.ts";
 import { approach, menuFor, proposal, tileMenu } from "./play.ts";
-import { ActionQueue, pendingTargets, readyFor, replacedText } from "./queue.ts";
+import { ActionQueue, keptText, KEPT_TEXT, pendingTargets, readyFor, replacedText } from "./queue.ts";
 
 const AFFORDANCES: Affordance[] = [
   { action: "water", label: "Regar", on: ["plot"], target: true },
@@ -171,6 +171,43 @@ describe("a fila de ações (ADR-0068)", () => {
     // A falha da própria proposta em voo, essa sim, esvazia.
     const failed = { type: "campsverso.action.failed.v1", data: { avatar_id: "camps", action: "accept_ticket", reason: "cancelled" } } as unknown as EnvelopeV1;
     expect(queue.settle(failed, "camps")).toBe("A fila foi esvaziada.");
+  });
+
+  const write = { label: 'Escrever o pedido "Teste"', proposal: { avatar_id: "camps", action: "write_ticket", params: { title: "Teste" } }, near: "plot-001" };
+  const settled = (kind: string, action: string, reason?: string): EnvelopeV1 =>
+    ({ type: `campsverso.action.${kind}.v1`, data: { avatar_id: "camps", action, ...(reason === undefined ? {} : { reason }) } }) as unknown as EnvelopeV1;
+
+  it("a TV que a própria fila ligou também dá lugar ao pedido (27/dez)", () => {
+    const tv = state({ actions: { camps: { action_id: "a-1", action: "tv", params: {}, end_tick: 900 } } });
+    const queue = new ActionQueue();
+    queue.push({ label: "Ver TV", proposal: { avatar_id: "camps", action: "tv", params: {} } });
+    expect(queue.next(state(), "camps")?.action).toBe("tv");
+    queue.push(write);
+    expect(queue.next(state(), "camps")).toBeUndefined(); // a TV ainda não foi aceita
+    expect(queue.next(tv, "camps")).toEqual({ avatar_id: "camps", action: "move", params: { near: "plot-001" } });
+    expect(queue.next(tv, "camps")).toBeUndefined(); // andar está em voo: uma proposta só
+    expect(queue.settle(settled("failed", "tv", "cancelled"), "camps")).toBeUndefined();
+    queue.settle(settled("completed", "move"), "camps");
+    expect(queue.next(state(), "camps")?.action).toBe("write_ticket");
+  });
+
+  it("a TV que a fila ligou não dá lugar ao que não é do quadro", () => {
+    const tv = state({ actions: { camps: { action_id: "a-1", action: "tv", params: {}, end_tick: 900 } } });
+    const queue = new ActionQueue();
+    queue.push({ label: "Ver TV", proposal: { avatar_id: "camps", action: "tv", params: {} } });
+    queue.next(state(), "camps");
+    queue.push(deposit);
+    expect(queue.next(tv, "camps")).toBeUndefined();
+  });
+
+  it("o pedido que sai da fila, ou falha no quadro, avisa que o texto está guardado (27/dez)", () => {
+    expect(keptText([deposit, write])).toBe(KEPT_TEXT);
+    expect(keptText([deposit])).toBeUndefined();
+    const queue = new ActionQueue();
+    queue.push(write);
+    queue.next(state(), "camps");
+    expect(queue.settle(settled("rejected", "move"), "camps")).toBe(`A fila foi esvaziada. ${KEPT_TEXT}`);
+    expect(queue.settle(settled("failed", "write_ticket", "cancelled"), "camps")).toBe(KEPT_TEXT); // no meio da escrita
   });
 
   it("o clique que troca a fila avisa quantos passos saíram", () => {

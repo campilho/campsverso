@@ -57,6 +57,15 @@ export function replacedText(count: number): string {
   return `a fila de ${String(count)} ${count === 1 ? "passo" : "passos"} foi trocada`;
 }
 
+/** O pedido que saiu da fila sem chegar ao quadro: o texto continua na prancheta, e quem o escreveu
+ * precisa saber (27/dez: um clique no mapa tirou da fila o pedido que esperava, e pareceu perdido). */
+export const KEPT_TEXT = "O pedido não foi ao quadro. O texto está guardado: abra \"Escrever pedido\" e mande de novo.";
+
+/** O aviso para os passos que saíram da fila, se um deles era escrever um pedido. */
+export function keptText(steps: readonly Step[]): string | undefined {
+  return steps.some((step) => step.proposal.action === "write_ticket") ? KEPT_TEXT : undefined;
+}
+
 export class ActionQueue {
   private steps: Step[] = [];
   private inFlight = false;
@@ -89,7 +98,7 @@ export class ActionQueue {
   /** A próxima proposta a mandar, ou nada: com uma em voo, a fila vazia ou o avatar ocupado. */
   next(state: ObserverState, avatarId: string): Proposal | undefined {
     const step = this.steps[0];
-    if (this.inFlight || step === undefined || !readyFor(step, state, avatarId)) {
+    if (step === undefined || (this.inFlight && !this.resting(state, avatarId)) || !readyFor(step, state, avatarId)) {
       return undefined;
     }
     this.inFlight = true;
@@ -106,6 +115,13 @@ export class ActionQueue {
     return step.proposal;
   }
 
+  /** A proposta em voo é o lazer que o kernel já aceitou: ele só termina daqui a minutos, e quem
+   * decide se o próximo passo o interrompe é o `readyFor`. Sem isto, a TV ligada por um clique
+   * prendia atrás dela o pedido para o quadro (27/dez). */
+  private resting(state: ObserverState, avatarId: string): boolean {
+    return this.flying !== undefined && LEISURE.includes(this.flying) && state.actions[avatarId]?.action === this.flying;
+  }
+
   /** Os fatos do avatar que destravam a fila; devolve a mensagem quando uma recusa a esvaziou. */
   settle(event: EnvelopeV1, avatarId: string): string | undefined {
     const data = event.data as Record<string, unknown>;
@@ -119,10 +135,14 @@ export class ActionQueue {
     const was = this.inFlight;
     this.inFlight = false;
     this.flying = undefined;
-    if (BROKEN.has(event.type) && was && this.clear()) {
-      return "A fila foi esvaziada.";
+    if (!BROKEN.has(event.type)) {
+      return undefined;
     }
-    return undefined;
+    // O pedido que falhou no quadro já saiu da fila; o que ainda esperava nela sai agora.
+    const kept = data.action === "write_ticket" ? KEPT_TEXT : was ? keptText(this.steps) : undefined;
+    const cleared = was && this.clear() ? "A fila foi esvaziada." : undefined;
+    const parts = [cleared, kept].filter((part) => part !== undefined);
+    return parts.length === 0 ? undefined : parts.join(" ");
   }
 }
 

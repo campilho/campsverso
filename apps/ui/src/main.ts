@@ -49,7 +49,7 @@ import { IdleWatch } from "./idle.ts";
 import { listenLongPress, type Press } from "./longpress.ts";
 import { busyText, progressOf } from "./progress.ts";
 import { Leaving } from "./leaving.ts";
-import { ActionQueue, interruptible, pendingTargets, replacedText, type Step } from "./queue.ts";
+import { ActionQueue, interruptible, keptText, pendingTargets, replacedText, type Step } from "./queue.ts";
 import { MapCanvas } from "./render/canvas.ts";
 import { PhaserRenderer } from "./render/phaser.ts";
 import type { WorldRenderer } from "./render/renderer.ts";
@@ -216,6 +216,7 @@ Object.assign(window, {
     drawn: (id: string) => map.motion.drawn(id),
     motionTrace: (id: string) => map.motion.trace(id),
     said: (id: string) => saidBy.get(id) ?? [],
+    doing: (id: string) => store.state?.actions[id]?.action, // a ação dele agora
     sight: (x: number, y: number) => map.sight?.(x, y),
     look: (id: string) => map.workshopLook?.(id),
     head: (id: string) => map.headOf?.(id),
@@ -1217,10 +1218,10 @@ function seatFor(state: ObserverState, thing: string): Tile | undefined {
 function act(step: Step, queued: boolean): void {
   if (!queued) {
     // Sem o shift, o passo novo troca a fila: quem joga é avisado de quantos passos saíram.
-    const replaced = queue.list.length;
+    const replaced = queue.list;
     queue.clear();
-    if (replaced > 0) {
-      say(replacedText(replaced));
+    if (replaced.length > 0) {
+      say([replacedText(replaced.length), keptText(replaced)].filter((part) => part !== undefined).join(". "));
     }
     if (step.proposal.action === "move") {
       connection.send(PROPOSE, { ...step.proposal });
@@ -1228,6 +1229,15 @@ function act(step: Step, queued: boolean): void {
     }
   }
   queue.push(step);
+}
+
+/** Esvazia a fila sem alarde, a não ser que um pedido escrito saia junto. */
+function dropQueue(): void {
+  const kept = keptText(queue.list);
+  queue.clear();
+  if (kept !== undefined) {
+    say(kept);
+  }
 }
 
 function walkStep(state: ObserverState, tile: Tile): Step {
@@ -1521,7 +1531,7 @@ function holding(): boolean {
 }
 
 function sendMove(target: Tile): void {
-  queue.clear();
+  dropQueue();
   connection.send(PROPOSE, { avatar_id: avatarId(), action: "move", params: { target: { x: target.x, y: target.y } } });
 }
 
@@ -1666,8 +1676,9 @@ document.addEventListener("keydown", (event) => {
       say("Você ficou com o gerente.");
       return;
     }
+    const kept = keptText(queue.list);
     if (queue.clear()) {
-      say("A fila foi esvaziada.");
+      say(["A fila foi esvaziada.", kept].filter((part) => part !== undefined).join(" "));
     }
     return;
   }
@@ -1724,7 +1735,7 @@ function frame(now: number): void {
         connection.send(PROPOSE, { ...next });
       }
     } else if (queue.list.length > 0) {
-      queue.clear(); // sem o controle, a fila não vale
+      dropQueue(); // sem o controle, a fila não vale
     }
     renderQueue();
     if (!queueBox.hidden || !notice.hidden) {

@@ -440,13 +440,30 @@ test("arquivar: o pedido a fazer sai do quadro, que fica com as quatro ripas (AD
   if (await understood.isVisible()) {
     await understood.click();
   }
-  await page.getByRole("button", { name: "72×", exact: true }).click();
+  // O gerente vê TV, ligada pelo clique, a 1×: são dez minutos de relógio, e o pedido não pode esperar
+  // por eles (27/dez: a fila da tela ficava presa na TV, e o pedido parecia perdido).
+  await page.getByRole("button", { name: "1×", exact: true }).click();
+  let sofa = { x: 0, y: 0 };
+  await expect
+    .poll(async () => {
+      const before = sofa;
+      sofa = await tile(page, 16, 4);
+      return Math.abs(before.x - sofa.x) + Math.abs(before.y - sofa.y);
+    })
+    .toBeLessThan(1);
+  await page.mouse.click(sofa.x, sofa.y, { button: "right" });
+  await page.getByRole("menu", { name: "Sofá" }).getByRole("menuitem", { name: /Ver TV/ }).click();
+  const doing = (): Promise<string | undefined> =>
+    page.evaluate(() => (window as unknown as { campsverso: { doing(id: string): string | undefined } }).campsverso.doing("gerente"));
+  await expect.poll(doing, { timeout: 30_000 }).toBe("tv");
   // O Tiago refaz o pedido 2, devolvido no teste de antes: o pedido novo espera em "A fazer".
   await page.getByRole("button", { name: "Escrever pedido" }).click();
   const clipboard = page.getByRole("dialog", { name: "Novo pedido" });
   await clipboard.getByRole("textbox", { name: "Título" }).fill("Um pedido que ninguém vai fazer");
   await clipboard.getByRole("textbox", { name: "O que fazer" }).fill("Escrito para ser arquivado.");
   await clipboard.getByRole("button", { name: "Pôr no quadro" }).click();
+  await expect.poll(doing, { timeout: 30_000 }).toBe("write_ticket"); // largou a TV e está no quadro
+  await page.getByRole("button", { name: "72×", exact: true }).click();
   await expect(board.getByRole("heading", { name: /^A fazer, [1-9]/ })).toBeVisible({ timeout: 30_000 });
   await board.getByRole("button", { name: /^Pedido 3: Um pedido que ninguém vai fazer/ }).click();
   const card = page.getByRole("dialog", { name: "Pedido #3" });
