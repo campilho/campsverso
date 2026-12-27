@@ -103,6 +103,7 @@ def _with_meetings(data: Mapping[str, Any], name: str) -> dict[str, Any]:
     return {**cast(Mapping[str, Any], data[name]), "meetings": data["meetings"]}
 
 
+ARRIVAL = 2  # a quantos passos da porta fica quem acabou de chegar
 RETRY_MINUTES = 5  # quanto o dev espera para tentar de novo o pedido que o kernel recusou
 # Os estados do projeto em que os pedidos dele saem do quadro (o M35, ADR-0106).
 PROJECT_WORKING = ("planejando", "em_andamento", "homologado")
@@ -134,9 +135,13 @@ def ready(view: View, item: Mapping[str, Any], me: str) -> bool:
 
 
 def already_in(view: View) -> bool:
-    """O avatar já está sala adentro, longe da porta por onde se chega."""
-    doors = [d["position"] for d in entities(view, DOOR) if d.get("position") is not None]
-    return bool(doors) and not any(adjacent(position(view), d) for d in doors)
+    """O avatar já está sala adentro, longe da porta. Quem chega aparece do lado de fora dela, a
+    dois passos, do outro lado da parede."""
+    here = position(view)
+    doors = [xy(d) for d in entities(view, DOOR) if d.get("position") is not None]
+    if here is None or not doors:
+        return False
+    return all(max(abs(here["x"] - x), abs(here["y"] - y)) > ARRIVAL for x, y in doors)
 
 
 def heard_from_others(view: View) -> list[Mapping[str, Any]]:

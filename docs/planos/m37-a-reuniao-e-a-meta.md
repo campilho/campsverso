@@ -211,6 +211,19 @@ Estimativas, pela tabela de preços do `config/env/local.yaml`:
 13. **O teto do marco em US$ 10, e o de cada reunião em US$ 0,50.** *Recomendo.*
 14. **O registro numa ADR-0108.**
 
+## Como ficou (rascunho do fechamento, 26/dez)
+
+Duas aberturas de verdade no escritório vivo, em 24 e 26/dez. O "pronto quando" do começo:
+
+- **o texto livre e a reunião:** nos dois projetos, com os quatro devs;
+- **as perguntas:** nenhuma no primeiro e duas no segundo, cada uma com opções e uma recomendada, sobre um caso que a página não dizia;
+- **a especificação:** saiu nas duas, com as respostas dentro. As duas respostas foram dadas na tela; pelo telefone, só nos testes;
+- **o plano que cobre as histórias, e o mural:** nos dois;
+- **toda reunião acaba:** o teste de propriedade; no escritório vivo, as duas acabaram em poucos minutos;
+- **a reunião de rota e o repasse da manhã:** só nos testes. A regra da rota ficou mais estreita desde o M38: contam só as voltas sozinhas (o CI vermelho e o achado grave do revisor), duas no perfil de executar e mais uma no de planejar. As devoluções do gerente não contam. O "uma tarefa que voltou duas vezes" do começo deste plano é a regra antiga.
+
+**Falta:** o fechamento, com o código da tag.
+
 ## Fontes
 
 Consultadas em 20/dez/2026:
