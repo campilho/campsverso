@@ -39,7 +39,7 @@ export class Store {
   everOpen = false;
   private readonly now: () => number;
   private readonly listeners = new Set<() => void>();
-  private readonly eventListeners = new Set<(events: readonly EnvelopeV1[]) => void>();
+  private readonly eventListeners = new Set<(events: readonly EnvelopeV1[], before: ObserverState) => void>();
   private readonly welcomeListeners = new Set<(events: readonly EnvelopeV1[]) => void>();
 
   constructor(now: () => number = Date.now) {
@@ -50,8 +50,9 @@ export class Store {
     this.listeners.add(listener);
   }
 
-  /** Os eventos novos de cada update, na ordem (os do welcome são histórico e não entram). */
-  onEvents(listener: (events: readonly EnvelopeV1[]) => void): void {
+  /** Os eventos novos de cada update, na ordem (os do welcome são histórico e não entram), com o
+   * estado de antes dele: quem saiu da sala pode já não estar no de agora. */
+  onEvents(listener: (events: readonly EnvelopeV1[], before: ObserverState) => void): void {
     this.eventListeners.add(listener);
   }
 
@@ -112,11 +113,12 @@ export class Store {
     if (this.state === undefined) {
       return; // sem welcome não há sobre o que aplicar; o próximo welcome traz tudo
     }
+    const before = this.state;
     this.state = applyMergePatch(this.state, message.patch) as unknown as ObserverState;
     if (message.events.length > 0) {
       this.timeline = [...this.timeline, ...message.events].slice(-TIMELINE_LIMIT);
       for (const listener of this.eventListeners) {
-        listener(message.events);
+        listener(message.events, before);
       }
     }
     this.changed();

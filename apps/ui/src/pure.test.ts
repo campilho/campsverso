@@ -77,6 +77,25 @@ describe("merge patch (RFC 7386)", () => {
     expect(store.timeline).toHaveLength(1000);
   });
 
+  it("quem escuta os eventos recebe também o estado de antes: o dev que saiu já não está no de agora", () => {
+    const store = new Store();
+    const tiago = { kind: "avatar", display_name: "Tiago", attributes: {}, position: { x: 6, y: 5 } };
+    store.applyWelcome({
+      type: "campsverso.realtime.welcome.v1",
+      worldid: "w",
+      view: "player",
+      avatar_id: "camps",
+      commands: [],
+      state: { ...state(), entities: { tiago } },
+      events: [],
+    });
+    const heard: unknown[] = [];
+    store.onEvents((_, before) => heard.push(before.entities.tiago, store.state?.entities.tiago));
+    const left = event("campsverso.avatar.left.v1", "world", { avatar_id: "tiago", reason: "end_of_day" });
+    store.applyUpdate({ type: "campsverso.realtime.update.v1", patch: { entities: { tiago: null } }, events: [left] });
+    expect(heard).toEqual([tiago, undefined]);
+  });
+
   it("a chegada passa todos os eventos a quem guarda à parte, além do limite da linha do tempo (o passo 7b)", () => {
     const store = new Store();
     const heard: number[] = [];
