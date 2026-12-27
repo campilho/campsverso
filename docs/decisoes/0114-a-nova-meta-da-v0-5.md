@@ -1,6 +1,7 @@
 # ADR-0114 — A nova meta da v0.5: os ajustes da ficha como exame, e o Research Studio na v0.6
 
 **Status:** aceita · **Data:** 2026-12-25 · **Marco:** M39
+**Emendada por:** ADR-0119 (a janela das versões vai para a v0.6)
 **Emenda:** ADR-0101 (a decisão 11, o exame), ADR-0109 (as decisões 5 e 7 e os adendos de 23 e 25/dez) e ADR-0110 (o desenho antes do plano, e as funções do mundo 06)
 **Complementa:** `docs/planos/m39-a-nova-meta.md`; ADR-0106 (o projeto)
 

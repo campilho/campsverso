@@ -78,6 +78,12 @@ Os dois primeiros achados do CodeQL (12/dez), no gateway e no protótipo do escr
 
 **A primeira triagem completa, em 13/dez/2026,** já com o robô (o PR #14): nenhum aviso aberto nas três fontes. A OSV não achou nenhum nos 56 componentes consultados nem nos pacotes das duas travas; os nove avisos do Dependabot estão todos consertados; o CodeQL não tem alerta aberto. O grafo de dependências do GitHub, alimentado pela submissão, tem 400 pacotes do npm, 139 do PyPI e as actions.
 
+**O aviso aceito em 27/dez/2026** (ADR-0119), a rever até 31/jan/2027:
+
+| Aviso | Componente | Por que espera |
+|---|---|---|
+| GHSA-rfgr-cjwv-66j6 (moderado: uma faixa de versões maliciosa pode travar a leitura) | `semver` 7.8.5, só do desenvolvimento | não roda no escritório; a 7.8.6 conserta, e entra na janela que abre a v0.6 |
+
 O Python não tinha nenhum aviso em 7/dez/2026.
 
 ## Os modelos e os serviços (classe D)

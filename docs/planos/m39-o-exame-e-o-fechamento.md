@@ -4,7 +4,9 @@
 
 *Emenda de 25/dez (ADR-0114, [a nova meta](m39-a-nova-meta.md)): o exame passa a ser os ajustes da ficha, um projeto de até 5 pedidos e US$ 10, em 4/jan. O Camps Research Studio abre a v0.6: as partes 4, 5 e 8 deste plano, no que falam dele, ficam para lá. O calendário e o custo que valem são os da nova meta (§5 e §6).*
 
-*O exame foi em 26/dez e chegou ao N3 ([relatório](../arena/m39-o-exame.md)). A tela 6 entrou no `main` na mesma noite ([plano](m39-a-tela-6.md)). Faltam a janela das versões e a parte do fechamento.*
+*O exame foi em 26/dez e chegou ao N3 ([relatório](../arena/m39-o-exame.md)). A tela 6 entrou no `main` na mesma noite ([plano](m39-a-tela-6.md)). Falta a parte do fechamento.*
+
+*Emenda de 27/dez ([ADR-0119](../decisoes/0119-o-fechamento-enxuto-da-v0-5.md)): a janela das versões (§3, §5 e o passo 9) vai para a v0.6; o iPad sai da prova do M33; a semana sem reinício não se repete e leva [um pedido pequeno](m39-pedido-dos-bonecos.md); os cinco marcos fecham num lote só; e a tag sai a partir da semana de 5/jan.*
 
 **Proposto e aprovado pelo usuário em 20/dez/2026,** com as nove decisões como recomendadas (ADR-0109). Parte do plano macro da v0.5 (§10, ADR-0101) e da emenda de 19/dez.
 
@@ -124,10 +126,10 @@ Pelo telefone, o proprietário responde o que o dono de um produto responderia, 
 
 | A prova | Como |
 |---|---|
-| **M33:** o iPad, o iPhone, duas pessoas e um convidado | o usuário, com o roteiro do plano do M33 |
+| **M33:** o iPhone, dois logins e o convidado | o usuário, com o roteiro do plano do M33; *o iPad saiu em 27/dez (ADR-0119)* |
 | **M32:** o sono | *saiu da v0.5 em 26/dez (ADR-0116)* |
 | **M32:** o pedido grande | dentro do exame |
-| **M32:** a semana útil sem ninguém no terminal | os dias do exame, lidos pelo `make medida` |
+| **M32:** a semana útil sem ninguém no terminal | *de 28/dez a 4/jan, lida pelo `make medida`; não se repete (ADR-0119)* |
 | **M31:** a instalação por outra pessoa, numa máquina limpa | *foi para a v0.6 em 26/dez (ADR-0116)* |
 
 ## 7. A ordem

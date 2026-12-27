@@ -147,4 +147,5 @@ componentes:
 # A triagem: cada aviso aceito, com o motivo e a data de rever (o texto em
 # docs/arquitetura/dependencias-externas.md). O `make dependencias ESTRITO=1` falha com um aviso alto
 # ou crítico que não esteja aqui.
-triagem: []  # os nove avisos de 7/dez, consertados na janela de 12/dez; nenhum aberto em 13/dez (o texto)
+triagem:  # os nove avisos de 7/dez foram consertados na janela de 12/dez (o texto)
+  - {id: GHSA-rfgr-cjwv-66j6, componente: semver, decisao: "aceito até a janela que abre a v0.6 (ADR-0119): moderado, só do desenvolvimento, e a 7.8.6 conserta", rever_em: "2027-01-31"}

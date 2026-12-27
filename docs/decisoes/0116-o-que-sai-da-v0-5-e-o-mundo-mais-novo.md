@@ -1,6 +1,7 @@
 # ADR-0116 — Duas provas saem da v0.5, a instalação por um agente abre na v0.6, e o mundo padrão é o mais novo
 
 **Status:** aceita · **Data:** 2026-12-26 · **Marco:** M39
+**Emendada por:** ADR-0119 (a data da tag)
 **Emenda:** ADR-0102 (a decisão 10), ADR-0103 (a prova do sono) e ADR-0109 (a decisão 9)
 
 ## Contexto

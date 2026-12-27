@@ -126,6 +126,7 @@ A troca das funções é no arquivo do mundo 06 e vale na próxima subida, sem m
 | *emenda de 26/dez:* 26/dez, à noite | a tela 6 no `main`, antes da semana sem reinício, e não mais de 5 a 8/jan | nós |
 | *emenda de 26/dez:* 28/dez a 4/jan | a prova do M32, sem reinício à mão: quatro dias de expediente, o feriado de 1º/jan e a segunda seguinte, que dá o quinto | o escritório |
 | *a partir de 15/jan (ADR-0116)* | a tag `v0.5.0`, sem esperar a instalação por outra pessoa, que foi para a v0.6 | nós e você |
+| *emenda de 27/dez (ADR-0119):* a partir de 5/jan | os testes longos, os fechamentos num lote só e a tag, sem a janela das versões, que abre a v0.6 | nós e você |
 
 ## 6. O custo
 
@@ -133,7 +134,8 @@ A troca das funções é no arquivo do mundo 06 e vale na próxima subida, sem m
 |---|---:|
 | O exame | US$ 10 |
 | Gravar de novo a fita da manhã do escritório: *não foi preciso* (a regra ficou no aceite do pedido do plano) | US$ 0 |
-| A janela das versões, depois do exame | US$ 5 |
+| A janela das versões, depois do exame: *foi para a v0.6 (ADR-0119)* | US$ 0 |
+| *O pedido dos bonecos (ADR-0119)* | US$ 5 |
 
 São uns US$ 15, no lugar dos US$ 85 que faltavam no plano de hoje. Cada passo pago continua pedindo o seu ok na hora.
 
