@@ -991,7 +991,7 @@ store.onWelcome((events) => {
   ficha.sessionChanged(sessionKey());
 });
 
-store.onEvents((events) => {
+store.onEvents((events, before) => {
   talkLog.add(events);
   for (const event of events) {
     const data = event.data as Record<string, unknown> | undefined;
@@ -1007,7 +1007,7 @@ store.onEvents((events) => {
       continue;
     }
     if (event.type === LEFT && data !== undefined) {
-      walkOut(data, event.tick);
+      walkOut(data, event.tick, before);
     }
     if (holding() && event.type === "campsverso.action.rejected.v1" && data?.action === "move" && data.avatar_id === avatarId()) {
       continue; // segurando a seta, o kernel recusar um trecho (a cerca, o baú) só para a caminhada
@@ -1052,12 +1052,17 @@ function observeMove(data: Record<string, unknown>): void {
 
 /** Quem o kernel tirou do escritório ainda sai andando pela porta, só no desenho. Nas fazendas, e com
  * "reduzir movimento" no aparelho, some na hora. */
-function walkOut(data: Record<string, unknown>, tick: number | undefined): void {
+function walkOut(data: Record<string, unknown>, tick: number | undefined, before: ObserverState): void {
   const state = store.state;
-  if (state === undefined || typeof data.avatar_id !== "string" || !inOffice(state) || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const id = data.avatar_id;
+  if (state === undefined || typeof id !== "string" || !inOffice(state)) {
     return;
   }
-  map.leave?.(state, data.avatar_id, data.position as Tile | undefined, tick ?? state.tick);
+  const from = map.motion.drawn(id) ?? (data.position as Tile | undefined);
+  map.motion.forget(id); // o estado já pode não ter a pessoa: se voltar, não anda de onde estava
+  if (from !== undefined && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    map.leave?.(state, id, from, tick ?? state.tick, before.entities[id] ?? state.entities[id]);
+  }
 }
 
 // ---------------------------------------------------------------- jogar (ADR-0051)

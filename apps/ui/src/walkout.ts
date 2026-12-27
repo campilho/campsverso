@@ -22,6 +22,8 @@ const DOOR = "door";
 const OUTSIDE = "corridor";
 const SIDES = [[0, 1], [1, 0], [0, -1], [-1, 0]] as const;
 
+type Entity = ObserverState["entities"][string];
+
 /** Alguém que ainda aparece na tela a caminho da porta. */
 export interface ExitPose {
   readonly id: string;
@@ -30,11 +32,13 @@ export interface ExitPose {
   readonly alpha: number;
   /** Já saiu do lugar; antes disso, espera a vez onde estava, até sentado. */
   readonly walking: boolean;
+  /** Como a pessoa era antes de sair (o nome, os atributos): o estado já pode não a ter. */
+  readonly entity: Entity | undefined;
 }
 
 interface Leaver {
   readonly id: string;
-  readonly name: string;
+  readonly entity: Entity | undefined;
   readonly from: Point;
   readonly path: readonly Position[];
   /** Quanto do primeiro trecho já estava andado, quando a saída o pega no meio de um tile. */
@@ -52,10 +56,14 @@ export function doorOf(state: ObserverState): Position | undefined {
 const keyOf = (x: number, y: number): string => `${String(x)},${String(y)}`;
 
 /** O caminho mais curto até a porta, tile a tile, sem passar por parede nem móvel (o chão embaixo
- * dos móveis não deixa passar); no empate, segue reto. Nada quando não há caminho. */
+ * dos móveis não deixa passar); no empate, segue reto. Nada quando não há caminho, nem de dentro de
+ * uma parede ou de um móvel. */
 export function pathToDoor(state: ObserverState, from: Position, door: Position): Position[] | undefined {
   if (state.session?.map?.rows === undefined || state.session.map.legend === undefined) {
     return undefined; // sem o mapa, não se sabe do que desviar
+  }
+  if (!passable(state, from.x, from.y)) {
+    return undefined;
   }
   const steps = new Map([[keyOf(door.x, door.y), 0]]);
   const open: Position[] = [door];
@@ -65,8 +73,7 @@ export function pathToDoor(state: ObserverState, from: Position, door: Position)
     }
     for (const [dx, dy] of SIDES) {
       const next = { x: at.x + dx, y: at.y + dy };
-      const start = next.x === from.x && next.y === from.y;
-      if (!steps.has(keyOf(next.x, next.y)) && (start || passable(state, next.x, next.y))) {
+      if (!steps.has(keyOf(next.x, next.y)) && passable(state, next.x, next.y)) {
         steps.set(keyOf(next.x, next.y), (steps.get(keyOf(at.x, at.y)) ?? 0) + 1);
         open.push(next);
       }
@@ -97,8 +104,12 @@ function lengthOf(leaver: Leaver): number {
   return leaver.path.length - 1 - leaver.ahead;
 }
 
+function nameOf(leaver: Leaver): string {
+  return leaver.entity?.display_name ?? leaver.id;
+}
+
 function compare(a: Leaver, b: Leaver): number {
-  return lengthOf(a) - lengthOf(b) || a.name.localeCompare(b.name, "pt-BR") || (a.id < b.id ? -1 : 1);
+  return lengthOf(a) - lengthOf(b) || nameOf(a).localeCompare(nameOf(b), "pt-BR") || (a.id < b.id ? -1 : 1);
 }
 
 /** A fila da porta, de uma tela. */
@@ -114,9 +125,10 @@ export class Exits {
     return this.reached;
   }
 
-  /** O kernel tirou `id` da sala no `tick`; `from` é onde a tela o mostrava. Sem porta ou sem
-   * caminho, ele some como antes. */
-  add(state: ObserverState, id: string, from: Point, tick: number): void {
+  /** O kernel tirou `id` da sala no `tick`; `from` é onde a tela o mostrava, e
+   * `entity`, a pessoa de antes da saída: um dev some do estado inteiro, e o gerente só perde a
+   * posição. Sem porta ou sem caminho, ele some como antes. */
+  add(state: ObserverState, id: string, from: Point, tick: number, entity: Entity | undefined): void {
     const near = { x: Math.round(from.x), y: Math.round(from.y) };
     const map = state.session?.map;
     const door = doorOf(state);
@@ -138,19 +150,20 @@ export class Exits {
       ahead = forward ? off : 1 - off;
     }
     const since = tick * tickSeconds(state.session);
-    if (this.leavers.size === 0 || since - this.began > LIMIT_S) {
+    if (this.leavers.size === 0 || since - this.began >= LIMIT_S) {
       this.leavers.clear(); // uma saída que a aba escondida não chegou a desenhar
       this.reached = false;
       this.began = since;
     }
-    this.leavers.set(id, { id, name: state.entities[id]?.display_name ?? id, from, path, ahead });
+    this.leavers.set(id, { id, entity, from, path, ahead });
   }
 
-  /** Quem ainda desenhar no tick mostrado. Quem voltou à sala deixa a fila: ali vale o kernel. */
+  /** Quem ainda desenhar no tick mostrado. Quem voltou à sala, com posição, deixa a fila: ali
+   * vale o kernel. Quem não está mais no estado continua nela. */
   step(state: ObserverState, tick: number): ExitPose[] {
     const now = (this.now = Math.max(this.now, tick * tickSeconds(state.session)));
     for (const id of this.leavers.keys()) {
-      if (state.entities[id] === undefined || state.entities[id].position !== undefined || now - this.began >= LIMIT_S) {
+      if (state.entities[id]?.position !== undefined || now - this.began >= LIMIT_S) {
         this.leavers.delete(id);
       }
     }
@@ -168,18 +181,18 @@ export class Exits {
     const pace = state.session?.screen_tiles_per_second ?? TILES_PER_SECOND;
     const poses: ExitPose[] = [];
     for (const leaver of this.leavers.values()) {
-      const { id, from, path, ahead, start } = leaver;
+      const { id, entity, from, path, ahead, start } = leaver;
       if (start === undefined) {
-        poses.push({ id, at: from, alpha: 1, walking: false });
+        poses.push({ id, at: from, alpha: 1, walking: false, entity });
         continue;
       }
       const fading = now - start - lengthOf(leaver) / pace;
+      this.reached ||= fading >= 0; // antes de tirar da fila: um quadro atrasado pode pular o meio segundo
       if (fading >= FADE_S) {
         this.leavers.delete(id);
         continue;
       }
-      this.reached ||= fading >= 0;
-      poses.push({ id, at: pointAt(path, ahead + (now - start) * pace), alpha: 1 - Math.max(0, fading) / FADE_S, walking: true });
+      poses.push({ id, at: pointAt(path, ahead + (now - start) * pace), alpha: 1 - Math.max(0, fading) / FADE_S, walking: true, entity });
     }
     this.reached &&= this.leavers.size > 0;
     return poses;

@@ -1,9 +1,9 @@
 /** O que a tela espera de quem desenha o mundo: o canvas de depuração ou o Phaser (ADR-0053). */
-import type { ObserverState, Position } from "@campsverso/contracts";
+import type { ObserverState } from "@campsverso/contracts";
 
 import type { ArtManifest, ServiceState } from "../art/manifest.ts";
 import type { Sight } from "../fog.ts";
-import type { MotionClock } from "../motion.ts";
+import type { MotionClock, Point } from "../motion.ts";
 import type { TileGrid } from "../tiled.ts";
 import type { ExitPose } from "../walkout.ts";
 
@@ -20,9 +20,9 @@ export interface WorldRenderer {
   draw(state: ObserverState, tick: number): void;
   /** Um avatar falou (ADR-0078): o balão sobre a cabeça dele; o canvas de depuração não desenha. */
   speak?(avatarId: string, text: string): void;
-  /** O kernel tirou alguém da sala: o desenho dele ainda sai andando pela porta (walkout.ts); o
-   * canvas de depuração o apaga na hora. */
-  leave?(state: ObserverState, avatarId: string, position: Position | undefined, tick: number): void;
+  /** O kernel tirou alguém da sala: o desenho dele, com a aparência de antes (`entity`), ainda sai
+   * andando de `from` até a porta (walkout.ts); o canvas de depuração o apaga na hora. */
+  leave?(state: ObserverState, avatarId: string, from: Point, tick: number, entity: ObserverState["entities"][string] | undefined): void;
   /** A tela abriu ou reconectou: quem estava saindo some, sem refazer a saída. */
   forgetExits?(): void;
   /** Quem ainda sai no último quadro e se a porta está aberta para eles; para os testes. */

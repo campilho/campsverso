@@ -1325,8 +1325,16 @@ const SEATED = {
   livia: { name: "Lívia", x: 10, y: 9 },
 } as const;
 
+const dev = (id: string, position: { readonly x: number; readonly y: number }): Record<string, unknown> => ({
+  kind: "avatar",
+  display_name: SEATED[id as keyof typeof SEATED].name,
+  attributes: { papel: "dev" },
+  position,
+});
+
 /** O demo com quatro devs sentados, a 1×: o demo de verdade tem três e corre a 72×. Só o welcome vem do
- * gateway; o resto o teste manda, com o tick no ritmo do relógio. */
+ * gateway; o resto o teste manda, com o tick no ritmo do relógio. O dev que sai some do estado inteiro (`null`),
+ * como na visão do jogador (`player_state`, no gateway), e volta inteiro. */
 async function fourSeated(page: Page): Promise<{ leave(ids: readonly string[]): void; enter(id: string): void; drop(): void }> {
   let tick = 0;
   let since = 0;
@@ -1345,29 +1353,33 @@ async function fourSeated(page: Page): Promise<{ leave(ids: readonly string[]): 
       }
       const { state } = said;
       const kept = Object.fromEntries(Object.entries(state.entities).filter(([, entity]) => entity?.kind !== "avatar"));
-      const devs = Object.entries(SEATED).map(([id, { name, x, y }]): [string, Record<string, unknown>] => [
-        id,
-        { kind: "avatar", display_name: name, attributes: { papel: "dev" }, ...(gone.includes(id) ? {} : { position: { x, y } }) },
-      ]);
+      const devs = Object.entries(SEATED).flatMap(([id, { x, y }]) => (gone.includes(id) ? [] : [[id, dev(id, { x, y })] as const]));
       Object.assign(state, { entities: { ...kept, ...Object.fromEntries(devs) }, motion: {}, actions: {}, clock: { mode: "continuous", scale: 1, paused: false }, pulse: { tick: state.tick, alive: true } });
       tick = state.tick;
       since = Date.now();
       send(said);
     });
   });
-  const update = (kind: string, ids: readonly string[], position: (id: string) => unknown): void => {
+  const update = (kind: string, ids: readonly string[], entity: (id: string) => unknown): void => {
     const now = tick + Math.floor((Date.now() - since) / 250);
     send({
       type: "campsverso.realtime.update.v1",
-      patch: { tick: now, entities: Object.fromEntries(ids.map((id) => [id, { position: position(id) }])) },
+      patch: { tick: now, entities: Object.fromEntries(ids.map((id) => [id, entity(id)])) },
       events: ids.map((id) => ({ id: `saida-${String(++seq)}`, type: `campsverso.avatar.${kind}.v1`, tick: now, seq, data: { avatar_id: id, reason: "expediente" } })),
     });
   };
   return {
     leave: (ids) => { gone = ids; update("left", ids, () => null); },
-    enter: (id) => { update("entered", [id], () => ({ x: 13, y: 15 })); },
+    enter: (id) => { update("entered", [id], (who) => dev(who, { x: 13, y: 15 })); },
     drop: () => { close(); },
   };
+}
+
+/** A barra diz todos fora. São três cartões: ela só mostra quem está fora se for do elenco do mundo, e
+ * a Mei não é do elenco do demo. */
+async function expectAllOut(page: Page, timeout: number): Promise<void> {
+  await expect(page.locator(".retro-card.dev", { hasText: "fora" })).toHaveCount(3, { timeout });
+  await expect(page.locator(".retro-card.dev")).toHaveCount(3);
 }
 
 test("quem vai embora sai andando pela porta, um a cada 2 segundos, e a barra o diz fora na hora", async ({ page }) => {
@@ -1412,7 +1424,7 @@ test("quem vai embora sai andando pela porta, um a cada 2 segundos, e a barra o 
     throw new Error("a saída não acabou");
   });
   world.leave(["livia", "mei", "kenji", "tiago"]);
-  await expect(page.locator(".retro-card.dev", { hasText: "fora" })).toHaveCount(4, { timeout: 1_500 });
+  await expectAllOut(page, 1_500);
   expect((await exitsOf(page)).people).toHaveLength(4); // a barra já diz fora, e os quatro ainda estão na sala
   await page.waitForTimeout(1_500);
   await page.screenshot({ path: "test-results/telas/pessoas-saida.png" });
@@ -1442,7 +1454,7 @@ test("a volta no meio da saída, a reconexão e o reduzir movimento: ninguém sa
 
   world.drop(); // a queda e o welcome novo, com os quatro já fora
   await expect.poll(async () => (await exitsOf(page)).people.length, { timeout: 15_000 }).toBe(0);
-  await expect(page.locator(".retro-card.dev", { hasText: "fora" })).toHaveCount(4, { timeout: 15_000 });
+  await expectAllOut(page, 15_000);
   expect((await exitsOf(page)).people).toEqual([]);
 
   await page.emulateMedia({ reducedMotion: "reduce" });

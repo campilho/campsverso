@@ -27,8 +27,8 @@ function thingsOf(raw: string): RawThing[] {
   return map.layers.flatMap((layer) => layer.objects ?? []);
 }
 
-/** O estado do escritório sobre um mapa, com as pessoas de `people` já fora da sala. */
-function office(raw: string, people: Record<string, string> = {}): ObserverState {
+/** O estado do escritório sobre um mapa. Quem já saiu não está nele, como o servidor manda. */
+function office(raw: string): ObserverState {
   const grid = parseTiledMap(JSON.parse(raw));
   const kinds = [...new Set(grid.types)];
   const letter = (kind: string): string => String.fromCharCode(97 + kinds.indexOf(kind));
@@ -41,10 +41,7 @@ function office(raw: string, people: Record<string, string> = {}): ObserverState
     phase: "dia",
     clock: { mode: "continuous", scale: 1, paused: false },
     weather: {},
-    entities: {
-      ...Object.fromEntries(things),
-      ...Object.fromEntries(Object.entries(people).map(([id, name]) => [id, { kind: "avatar", display_name: name, attributes: {} }])),
-    },
+    entities: Object.fromEntries(things),
     containers: {},
     motion: {},
     actions: {},
@@ -55,6 +52,9 @@ function office(raw: string, people: Record<string, string> = {}): ObserverState
     session: { cartridge_version: "0.1.0", tick_ms: 250, screen_tiles_per_second: 4, map: { id: "sala", width: grid.width, height: grid.height, rows, legend } },
   } as unknown as ObserverState;
 }
+
+/** A pessoa como era antes de sair: a fila guarda o nome e a aparência dela. */
+const person = (name: string, attributes: Record<string, string> = {}): ObserverState["entities"][string] => ({ kind: "avatar", display_name: name, attributes });
 
 /** O estado com alguém de volta à sala. */
 function back(state: ObserverState, id: string, position: Position): ObserverState {
@@ -89,14 +89,14 @@ const NAMES = { tiago: "Tiago", rafael: "Rafael", livia: "Lívia", mei: "Mei" };
 function everyone(state: ObserverState): Exits {
   const exits = new Exits();
   for (const [id, at] of Object.entries(DESKS)) {
-    exits.add(state, id, at, 0);
+    exits.add(state, id, at, 0, person(NAMES[id as keyof typeof NAMES]));
   }
   return exits;
 }
 
 describe("a ordem e os tempos", () => {
   it("sai primeiro quem está mais perto da porta, um a cada 2 segundos, e os outros esperam no lugar", () => {
-    const state = office(fos, NAMES);
+    const state = office(fos);
     const frames = film(everyone(state), state, 20);
     const order = rises(frames);
     expect(order.map(([id]) => id)).toEqual(["livia", "rafael", "tiago", "mei"]);
@@ -107,28 +107,28 @@ describe("a ordem e os tempos", () => {
   });
 
   it("no empate, vale a ordem alfabética do nome, com os acentos no lugar", () => {
-    const state = office(fos, { a: "Zeca", b: "Érica", c: "Fábio" });
+    const state = office(fos);
     const exits = new Exits();
-    for (const id of ["a", "b", "c"]) {
-      exits.add(state, id, { x: 13, y: 7 }, 0);
+    for (const [id, name] of Object.entries({ a: "Zeca", b: "Érica", c: "Fábio" })) {
+      exits.add(state, id, { x: 13, y: 7 }, 0, person(name));
     }
     expect(rises(film(exits, state, 10)).map(([id]) => id)).toEqual(["b", "c", "a"]);
   });
 
   it("quem é tirado depois entra na fila pela distância e guarda os 2 segundos", () => {
-    const state = office(fos, NAMES);
+    const state = office(fos);
     const exits = new Exits();
-    exits.add(state, "tiago", DESKS.tiago, 0);
-    exits.add(state, "mei", DESKS.mei, 0);
+    exits.add(state, "tiago", DESKS.tiago, 0, person("Tiago"));
+    exits.add(state, "mei", DESKS.mei, 0, person("Mei"));
     const start = film(exits, state, 1);
-    exits.add(state, "livia", DESKS.livia, 1 * TICKS);
+    exits.add(state, "livia", DESKS.livia, 1 * TICKS, person("Lívia"));
     const order = rises([...start, ...film(exits, state, 12, 1)]);
     expect(order.map(([id]) => id)).toEqual(["tiago", "livia", "mei"]);
     order.forEach(([, at], i) => { expect(at).toBeCloseTo(i * 2, 1); });
   });
 
   it("anda a 4 tiles por segundo, some em meio segundo na porta, e ela só fecha depois do último", () => {
-    const state = office(fos, NAMES);
+    const state = office(fos);
     const door = doorOf(state);
     const frames = film(everyone(state), state, 20);
     const livia = frames.flatMap(({ at, poses }) => poses.filter(({ id }) => id === "livia").map((pose) => ({ ...pose, when: at })));
@@ -148,19 +148,50 @@ describe("a ordem e os tempos", () => {
   });
 
   it("a saída inteira acaba em 20 segundos: quem ainda está na sala some", () => {
-    const names = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`p${String(i)}`, `Pessoa ${String(i)}`]));
-    const state = office(fos, names);
+    const state = office(fos);
     const exits = new Exits();
-    for (const id of Object.keys(names)) {
-      exits.add(state, id, DESKS.mei, 0);
+    for (let i = 0; i < 12; i++) {
+      exits.add(state, `p${String(i)}`, DESKS.mei, 0, person(`Pessoa ${String(i)}`));
     }
     const frames = film(exits, state, 21);
     expect(frames.find(({ at }) => at > 19.9)?.poses.length).toBeGreaterThan(0);
     expect(frames.filter(({ at }) => at >= 20).every(({ poses, door }) => poses.length === 0 && !door)).toBe(true);
   });
 
+  it("uma saída nova que chega bem aos 20 segundos começa do zero, com o tempo dela", () => {
+    const state = office(fos);
+    const exits = everyone(state); // a aba escondida não desenhou esta
+    exits.add(state, "rafael", DESKS.rafael, 20 * TICKS, person("Rafael"));
+    expect(exits.step(state, 20 * TICKS)).toMatchObject([{ id: "rafael", walking: true }]);
+  });
+
+  it("um quadro atrasado que pula o meio segundo de alguém abre a porta mesmo assim, até o último", () => {
+    const state = office(fos);
+    const exits = everyone(state);
+    exits.step(state, 0);
+    expect(exits.doorOpen).toBe(false);
+    const poses = exits.step(state, 4 * TICKS); // a Lívia chegou e sumiu entre os dois quadros
+    expect(poses.map(({ id }) => id)).not.toContain("livia");
+    expect(exits.doorOpen).toBe(true);
+    exits.step(state, 19 * TICKS);
+    expect(exits.doorOpen).toBe(false);
+  });
+
+  it("quem some do estado inteiro e quem só perde a posição saem os dois, com a aparência de antes", () => {
+    const camps = person("Camps");
+    const world = office(fos);
+    const state = { ...world, entities: { ...world.entities, camps } }; // o gerente continua no estado, sem posição
+    const exits = new Exits();
+    const tiago = person("Tiago", { carregando: "marmita" });
+    exits.add(state, "tiago", DESKS.tiago, 0, tiago);
+    exits.add(state, "camps", DESKS.livia, 0, camps);
+    const frames = film(exits, state, 12);
+    expect(rises(frames).map(([id]) => id)).toEqual(["camps", "tiago"]);
+    expect(frames.flatMap(({ poses }) => poses).every(({ id, entity }) => entity === (id === "tiago" ? tiago : camps))).toBe(true);
+  });
+
   it("os tempos são os do mundo: pausado, para; com a aba escondida até depois do limite, ninguém aparece", () => {
-    const state = office(fos, NAMES);
+    const state = office(fos);
     const exits = everyone(state);
     exits.step(state, 0);
     const paused = exits.step(state, 4);
@@ -194,26 +225,27 @@ describe("o caminho", () => {
   });
 
   it("sem porta, sem caminho ou já do lado de fora, a pessoa some como antes", () => {
-    const state = office(fos, NAMES);
+    const state = office(fos);
     const { porta, ...rest } = state.entities;
     expect(porta?.kind).toBe("door");
     const cases: [ObserverState, Point][] = [
       [{ ...state, entities: rest }, DESKS.tiago],
-      [state, { x: 0, y: 0 }], // dentro da parede
+      [state, { x: 0, y: 0 }], // no canto da parede
+      [state, { x: 12, y: 13 }], // dentro da parede, ao lado da porta
       [state, { x: 15, y: 14 }], // o posto do vigia, no corredor
     ];
     for (const [world, from] of cases) {
       const exits = new Exits();
-      exits.add(world, "tiago", from, 0);
+      exits.add(world, "tiago", from, 0, person("Tiago"));
       expect(exits.step(world, 0)).toEqual([]);
     }
   });
 
   it("quem é tirado no meio de um passo segue de onde aparece, sem pulo", () => {
-    const state = office(fos, NAMES);
+    const state = office(fos);
     for (const x of [7.3, 7.7]) {
       const exits = new Exits();
-      exits.add(state, "tiago", { x, y: 10 }, 0);
+      exits.add(state, "tiago", { x, y: 10 }, 0, person("Tiago"));
       const xs = film(exits, state, 0.5).map(({ poses }) => poses[0]?.at.x ?? 0);
       expect(xs[0]).toBeCloseTo(x);
       xs.forEach((at, i) => { expect(at - (xs[i - 1] ?? at)).toBeGreaterThanOrEqual(0); }); // nunca volta
@@ -223,7 +255,7 @@ describe("o caminho", () => {
 
 describe("a volta e a reconexão", () => {
   it("quem volta no meio da saída deixa a fila, e a tela o mostra onde o kernel diz", () => {
-    const state = office(fos, NAMES);
+    const state = office(fos);
     const motion = new MotionClock();
     motion.at("livia", undefined, DESKS.livia, 0, 0);
     const exits = everyone(state);
@@ -238,13 +270,13 @@ describe("a volta e a reconexão", () => {
   });
 
   it("depois de um welcome, ninguém refaz a saída, e uma saída nova começa do zero, até num tick menor", () => {
-    const state = office(fos, NAMES);
+    const state = office(fos);
     const exits = everyone(state);
     exits.step(state, 1000);
     exits.clear();
     expect(exits.step(state, 8)).toEqual([]);
     exits.clear();
-    exits.add(state, "tiago", DESKS.tiago, 10);
+    exits.add(state, "tiago", DESKS.tiago, 10, person("Tiago"));
     expect(exits.step(state, 10)).toMatchObject([{ id: "tiago", walking: true }]);
   });
 });

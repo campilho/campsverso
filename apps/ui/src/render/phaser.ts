@@ -4,7 +4,7 @@
  * ele não conhece vira um quadrado de cor estável. O Phaser só desenha: os cliques ficam com a
  * página (main.ts), que pergunta `tileAt`.
  */
-import type { ObserverState, Position } from "@campsverso/contracts";
+import type { ObserverState } from "@campsverso/contracts";
 import Phaser from "phaser";
 
 import { lightLevels } from "../art/light.ts";
@@ -1175,12 +1175,13 @@ class WorldScene extends Phaser.Scene {
     }
     // Quem sai usa o mesmo boneco de quando estava na sala: nunca há dois.
     this.leaving = this.exits.step(state, tick);
-    for (const { id, at, alpha } of this.leaving) {
+    for (const { id, at, alpha, entity } of this.leaving) {
       seen.add(id);
       this.here.set(id, at);
       const view = this.viewOf(id);
       const art = this.art.avatars?.[id] ?? this.art.avatars?.["*"];
-      view.show(this, lookOf(this.art, "avatar", state.entities[id]?.attributes ?? {}), art, frame, id, at, time, undefined, undefined, seatAt(this.art, state.entities, at), kit);
+      const past = { state: { ...state, entities: { ...state.entities, [id]: entity } }, tick }; // com o que levava na mão
+      view.show(this, lookOf(this.art, "avatar", entity?.attributes ?? {}), art, past, id, at, time, undefined, undefined, seatAt(this.art, state.entities, at), kit);
       view.fade(alpha);
       view.hush();
     }
@@ -1308,12 +1309,8 @@ export class PhaserRenderer implements WorldRenderer {
     this.scene.balloons.hear(avatarId, text, performance.now());
   }
 
-  leave(state: ObserverState, avatarId: string, position: Position | undefined, tick: number): void {
-    const from = this.motion.drawn(avatarId) ?? position;
-    this.motion.forget(avatarId);
-    if (from !== undefined) {
-      this.scene.exits.add(state, avatarId, from, tick);
-    }
+  leave(state: ObserverState, avatarId: string, from: Point, tick: number, entity: ObserverState["entities"][string] | undefined): void {
+    this.scene.exits.add(state, avatarId, from, tick, entity);
   }
 
   forgetExits(): void {
