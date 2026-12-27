@@ -83,6 +83,8 @@ export interface ProjectContext {
   readonly owner: boolean;
   /** O gerente está sem ninguém, e a pessoa pode assumi-lo: o "Assumir o gerente e aprovar". */
   readonly canAssume?: boolean;
+  /** O convidado só assiste, e não vê o custo do projeto (a tela 6, §6). */
+  readonly guest?: boolean;
 }
 
 type Tab = "geral" | "plano" | "reunioes" | "especificacao";
@@ -726,6 +728,7 @@ export class ProjectDialog {
   // ---------------------------------------------------------------- o plano para aprovar
 
   private planning(project: ProjectView): HTMLElement[] {
+    const costs = this.context?.guest !== true;
     const may = this.may();
     if (project.items.length === 0) {
       const parts: HTMLElement[] = [this.waitingPlan(project)];
@@ -747,8 +750,8 @@ export class ProjectDialog {
             "section",
             { className: "project-card project-numbers" },
             el("div", {}, el("small", {}, "tarefas"), el("b", {}, String(project.items.length))),
-            project.forecast !== undefined && el("div", {}, el("small", {}, "previsto"), el("b", {}, `~${usd(expectedUsd(project.forecast, project.spent))}`)),
-            el("div", {}, el("small", {}, "teto"), el("b", {}, usd(project.budget))),
+            costs && project.forecast !== undefined && el("div", {}, el("small", {}, "previsto"), el("b", {}, `~${usd(expectedUsd(project.forecast, project.spent))}`)),
+            costs && el("div", {}, el("small", {}, "teto"), el("b", {}, usd(project.budget))),
           ),
           project.summary !== undefined && el("section", { className: "project-card" }, el("p", {}, project.summary)),
           ...this.planNotes(project),
@@ -918,6 +921,7 @@ export class ProjectDialog {
   }
 
   private overview(project: ProjectView, state: ObserverState): HTMLElement[] {
+    const costs = this.context?.guest !== true;
     const progress = progressOf(project);
     const tested = project.homologation;
     const card = (name: string, big: string, ...rest: (HTMLElement | string | undefined)[]): HTMLElement =>
@@ -926,7 +930,7 @@ export class ProjectDialog {
       "div",
       { className: "project-stats" },
       card("Tarefas feitas", `${String(progress.done)} de ${String(progress.total)}`, segmentsBar(progress.segments, progressLine(progress)), el("p", {}, progressLine(progress))),
-      card("Gasto", project.spent === undefined ? "sem sinal" : usd(project.spent), spendBar(project.spent ?? 0, project.budget), el("p", {}, `${budgetText(project)} · ${project.offHours ? "anda fora do expediente" : "só no expediente"}`)),
+      costs && card("Gasto", project.spent === undefined ? "sem sinal" : usd(project.spent), spendBar(project.spent ?? 0, project.budget), el("p", {}, `${budgetText(project)} · ${project.offHours ? "anda fora do expediente" : "só no expediente"}`)),
       card("Homologação", tested === undefined ? "ainda não" : tested.result === "passou" ? "passou" : tested.result === "falhou" ? "falhou" : "espera", el("p", {}, tested === undefined ? "nada no ramo ainda" : `a ponta ${tested.head} do ramo ${project.branch}`), tested?.result === "passou" ? el("p", {}, `Para ver: ${HOMOLOGATION_URL}, no Mac do escritório.`) : undefined),
     );
     const now = castOf(state).map((dev) => workerOf(state, dev, project.tickets, project)).filter((w) => w.now !== undefined);

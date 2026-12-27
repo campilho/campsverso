@@ -8354,6 +8354,10 @@ class RealtimeWelcomeV1(BaseModel):
     """
     Os alertas de agora do escritório vivo (ADR-0100): o que falta e o serviço que ficou fora. Só vai quando há algum.
     """
+    login_required: bool | None = None
+    """
+    O gateway pede o login (o M33, ADR-0104): quem está na tela entrou com a senha e pode sair pelo /sair. Falso, ou ausente, é o proprietário local, sem sessão para encerrar, e a tela não mostra quem entrou.
+    """
     idle_release_seconds: Annotated[int | None, Field(ge=60, le=86400)] = None
     """
     Quanto tempo a tela espera sem mouse, teclado ou toque, com o avatar assumido, antes de soltá-lo (o plano do M32, §7; ADR-0103): a tela bloqueada não segura o gerente, e a mente dele volta a telefonar. A tela avisa um minuto antes. Só vai quando o gateway solta por inatividade (no escritório).

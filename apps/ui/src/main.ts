@@ -17,7 +17,12 @@ import "@fontsource/jetbrains-mono/600.css";
 import "@fontsource/patrick-hand/400.css";
 import "./style.css";
 import "./retro/retro.css";
+import "./retro/board.css";
+import "./retro/counter.css";
+import "./retro/talk.css";
 import "./retro/fos.css";
+import "./retro/people.css";
+import "./retro/phone.css";
 
 import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 
@@ -27,14 +32,14 @@ import { seatFacing } from "./art/manifest.ts";
 import { Connection, type View } from "./connection.ts";
 import { button, el } from "./dom.ts";
 import { fogKey } from "./fog.ts";
-import { loadLocale, ofName } from "./locale.ts";
+import { castName, loadLocale, ofName } from "./locale.ts";
 import { pathFrom, stepsAt } from "./motion.ts";
 import { bannerOf } from "./banner.ts";
 import { CreditsDialog, RetroCredits } from "./panels/credits.ts";
 import { CommandsHelp } from "./panels/help.ts";
 import { renderHud } from "./panels/hud.ts";
 import { ActionMenu, selfHint, type MenuExtras } from "./panels/menu.ts";
-import { OfficePanel, ticketsOf, type NewTicket, type System } from "./panels/office.ts";
+import { OfficePanel, summonsOf, ticketsOf, type NewTicket, type System } from "./panels/office.ts";
 import { openHands } from "./hand.ts";
 import { notesOf, ReadNotes } from "./notes.ts";
 import { OperatorPanel } from "./panels/operator.ts";
@@ -43,7 +48,8 @@ import { contentsOf, holdTarget, inControl, menuFor, proposal, refusalText, seat
 import { IdleWatch } from "./idle.ts";
 import { listenLongPress, type Press } from "./longpress.ts";
 import { busyText, progressOf } from "./progress.ts";
-import { ActionQueue, idle, pendingTargets, replacedText, type Step } from "./queue.ts";
+import { Leaving } from "./leaving.ts";
+import { ActionQueue, interruptible, pendingTargets, replacedText, type Step } from "./queue.ts";
 import { MapCanvas } from "./render/canvas.ts";
 import { PhaserRenderer } from "./render/phaser.ts";
 import type { WorldRenderer } from "./render/renderer.ts";
@@ -57,19 +63,24 @@ import { Clipboard, type ClipboardContext } from "./retro/clipboard.ts";
 import { DevScreen } from "./retro/devscreen.ts";
 import { FichaDialog } from "./retro/fichadialog.ts";
 import { RetroTalk } from "./retro/conversation.ts";
+import { FarewellDialog, farewellLines } from "./retro/farewell.ts";
 import { RaisedHands } from "./retro/raised.ts";
 import { FaceCache } from "./retro/faces.ts";
-import { PHONE, RetroFrame } from "./retro/frame.ts";
+import { devCards, guardCard, managerCard, workshopCard } from "./retro/cards.ts";
+import { RetroFrame } from "./retro/frame.ts";
+import { PHONE } from "./retro/layout.ts";
 import { SystemMessages } from "./retro/messages.ts";
 import { Minimap } from "./retro/minimap.ts";
-import { chipsOf, clockView, lightOf, versionLine } from "./retro/model.ts";
+import { clockView, lightOf, versionLine } from "./retro/model.ts";
 import { systemOf } from "./retro/system.ts";
-import { linesOf, peopleOf, TalkLog } from "./retro/talk.ts";
+import { SpeakBox } from "./retro/speak.ts";
+import { hidesTalk, linesOf, peopleOf, SeenTalk, TalkLog, unreadOf, type TalkCounts } from "./retro/talk.ts";
 import { FosDialog, type FosContext } from "./retro/fos.ts";
 import { projectChip } from "./retro/mural.ts";
 import { projectOf, type ProjectView } from "./retro/project.ts";
 import { ProjectDialog, type ProjectContext } from "./retro/projectdialog.ts";
 import { TaskDialog } from "./retro/taskdialog.ts";
+import { seesOperator, whoView, type WhoView } from "./retro/who.ts";
 import { EVERY_RIGHT, machineLine, onMachine } from "./fos/model.ts";
 import { ghostsOf } from "./retro/tickets.ts";
 import { parseTiledMap, tileAt as terrainAt, type TileGrid } from "./tiled.ts";
@@ -186,6 +197,7 @@ const help = new CommandsHelp(world, () => {
     scrolls: larger || (retro.isMounted && retro.isPhone),
     pausable: state !== undefined && playerClock(),
     fos: hasFos(state),
+    talk: state !== undefined && inOffice(state),
   };
 });
 const queue = new ActionQueue();
@@ -222,8 +234,10 @@ const panel =
     ? new OperatorPanel(aside, (command, data) => { connection.send(command, data); }, () => { dirty = true; })
     : undefined;
 
-/** O gerente vai até a porta e, quando chegar, a tela o devolve: ele sai do escritório. */
-let leaving = false;
+/** O gerente está sendo solto, passo a passo. */
+let leaving: Leaving | undefined;
+/** A janela de soltar está aberta para sair do escritório, e não só para soltar. */
+let farewellExits = false;
 /** O plano que espera o assento do gerente, com o "Assumir o gerente e aprovar" (ADR-0112). */
 let approving: { readonly project: string; readonly until: number } | undefined;
 const SEAT_MS = 15_000;
@@ -297,11 +311,76 @@ const office = new OfficePanel(officeAside, {
   },
 });
 
-/** O gerente vai até a porta e, lá, a tela o devolve: o "Soltar o gerente" e o "Sair do escritório". */
-function leaveOffice(): void {
+/** Soltar o gerente, pelo "Soltar", pelo "Sair do escritório" do painel ou pelo "Soltar e sair". Com
+ * um dev convocado, a janela conta antes o que acontece com cada um (a tela 6, §6). O gerente que se
+ * solta sozinho, por falta de uso, não passa por aqui: não há a quem perguntar. */
+function leaveOffice(exits = false): void {
+  const state = store.state;
+  if (state === undefined || leaving !== undefined) {
+    return;
+  }
+  const lines = retro.isMounted ? farewellLines(state, store.timeline) : [];
+  if (lines.length === 0) {
+    startLeaving(false, exits);
+    return;
+  }
+  farewellExits = exits;
+  farewell.open(lines, art?.manifest, exits, retro.farewellAnchor);
+}
+
+function startLeaving(dismissAll: boolean, exits: boolean): void {
   queue.clear();
-  queue.push({ label: "Ir até a porta", proposal: { avatar_id: avatarId(), action: "move", params: { near: "porta" } } });
-  leaving = true;
+  leaving = new Leaving({ dismissAll, exits });
+  if (dismissAll) {
+    say("O gerente dispensa um de cada vez, e depois é solto. O Esc cancela."); // 3 segundos cada
+  }
+  dirty = true;
+}
+
+/** Sair do escritório: com o gerente nesta tela, primeiro solta, e só depois encerra a sessão. */
+function exitOffice(): void {
+  const state = store.state;
+  if (state !== undefined && inControl(state, avatarId(), me())) {
+    leaveOffice(true);
+  } else {
+    location.assign("/sair");
+  }
+}
+
+function stepLeaving(state: ObserverState, now: number): void {
+  const order = leaving?.step({
+    now,
+    mine: inControl(state, avatarId(), me()),
+    free: interruptible(state, avatarId()),
+    summoned: summonsOf(state, store.timeline).filter((dev) => dev.summoned).map((dev) => dev.id),
+  });
+  switch (order?.kind) {
+    case undefined:
+      return;
+    case "dismiss":
+      connection.send(PROPOSE, { avatar_id: avatarId(), action: "dismiss", params: { target: order.dev } });
+      return;
+    case "release":
+      // Ele segue para a porta já com a mente ou o script dele: a tela não espera a caminhada.
+      connection.send(PROPOSE, { avatar_id: avatarId(), action: "move", params: { near: "porta" } });
+      connection.send(RELEASE, { avatar_id: avatarId() });
+      return;
+    case "exit":
+      leaving = undefined;
+      location.assign("/sair");
+      return;
+    case "done":
+      leaving = undefined;
+      dirty = true;
+  }
+}
+
+/** Quem entrou, para a barra de cima: só com o login no gateway. */
+function whoNow(state: ObserverState): WhoView | undefined {
+  const { person, login_required } = store.welcome ?? {};
+  return person === undefined || login_required !== true
+    ? undefined
+    : whoView({ login: person.login, role: person.role, mine: inControl(state, avatarId(), me()), leaving: leaving?.exits === true });
 }
 
 // A tela retrô do escritório (docs/design/briefing-tela.md): a moldura entra no primeiro estado do
@@ -332,6 +411,7 @@ function openAbout(): void {
 const devScreen = new DevScreen(document.body);
 // Os rostos pequenos (a conversa, a ficha quadrada e a ficha aberta), desenhados uma vez por avatar.
 const faces = new FaceCache(() => { dirty = true; });
+const farewell = new FarewellDialog(document.body, faces, { release: (dismissAll) => { startLeaving(dismissAll, farewellExits); } });
 const clipboard = new Clipboard(
   document.body,
   {
@@ -436,6 +516,7 @@ function projectContext(state: ObserverState): ProjectContext {
     manager: run === null && store.status === "open" && inControl(state, avatarId(), me()),
     owner: role === undefined || role === "owner" || role === "operator",
     canAssume: run === null && store.status === "open" && mayAssume() && seat(state).kind === "free",
+    guest: role === "guest",
   };
 }
 
@@ -456,11 +537,78 @@ function clipboardContext(state: ObserverState): ClipboardContext {
 const system = new SystemMessages(document.body, () => { connection.retryNow(); }, () => { window.location.reload(); });
 
 // A conversa (§3.5), no lugar do cartão "Falar": a primeira menção vira o `to`; sem ela, o dev.
-const talk = new RetroTalk(faces, (text, to) => {
+function speech(text: string, to: string | undefined): void {
   const state = store.state;
   const target = to ?? (state === undefined ? undefined : devOf(state));
   connection.send(PROPOSE, { avatar_id: avatarId(), action: "say", params: { text, ...(target === undefined ? {} : { to: target }) } });
+}
+const talk = new RetroTalk(faces, {
+  send: speech,
+  close: () => { retro.openTalk(false); },
+  lines: () => {
+    raised.fold();
+    dirty = true;
+  },
 });
+// O que a pessoa já leu da conversa, por mundo, no navegador; e o que o quadrado da barra conta.
+let talkSeen: SeenTalk | undefined;
+let talkReading = false;
+let talkCounts: TalkCounts = { hands: 0, waiting: false, notes: 0, speeches: 0 };
+function seenTalk(): SeenTalk | undefined {
+  const worldid = store.welcome?.worldid;
+  if (worldid !== undefined && talkSeen === undefined) {
+    talkSeen = new SeenTalk(worldid);
+  }
+  return talkSeen;
+}
+
+// A caixa do Falar, sobre a cabeça do gerente (briefing-tela-6.md, §4).
+const speakBox = new SpeakBox(faces, speech);
+world.append(speakBox.element);
+/** O desenho do avatar a partir do meio do tile, em tiles: o alto da cabeça e a sola dos pés. */
+const HEAD_UP = 1.02;
+const FEET_DOWN = 0.5;
+/** No celular, quanto a câmera sobe com a caixa aberta, em pixels da sala: a caixa e o gerente cabem. */
+const SPEAK_LIFT = 48;
+
+function speakInput(state: ObserverState): { people: ReturnType<typeof peopleOf>; to: ReturnType<typeof peopleOf>[number] | undefined } {
+  const people = peopleOf(state, avatarId());
+  const dev = devOf(state);
+  return { people, to: people.find((person) => person.id === dev) };
+}
+
+/** O "Falar" e a tecla F. No celular, a página volta à sala, que é o que o teclado deixa à vista. */
+function openSpeak(): void {
+  const state = store.state;
+  if (state === undefined || run !== null || !inControl(state, avatarId(), me())) {
+    return;
+  }
+  if (retro.isPhone) {
+    window.scrollTo({ top: 0 });
+    map.recenter?.();
+  }
+  speakBox.open(speakInput(state));
+  followSpeak(state);
+}
+
+/** A cada quadro, a caixa acompanha o gerente na tela; sem ele, ela fecha. */
+function followSpeak(state: ObserverState): void {
+  map.setLift?.(speakBox.isOpen && retro.isPhone ? SPEAK_LIFT : 0);
+  if (!speakBox.isOpen) {
+    return;
+  }
+  const tile = map.motion.drawn(avatarId()) ?? state.entities[avatarId()]?.position;
+  const at = tile === undefined ? undefined : map.clientOf?.(tile.x, tile.y);
+  const next = tile === undefined ? undefined : map.clientOf?.(tile.x + 1, tile.y);
+  if (tile === undefined || at === undefined || next === undefined || store.status !== "open" || !inControl(state, avatarId(), me())) {
+    speakBox.close();
+    return;
+  }
+  const box = world.getBoundingClientRect();
+  const size = next.x - at.x;
+  const y = at.y - box.top;
+  speakBox.follow(tile, { x: at.x - box.left, head: y - HEAD_UP * size, feet: y + FEET_DOWN * size }, { width: box.width, height: box.height });
+}
 
 // A fila das mãos levantadas (o M29), no alto da conversa: o gerente responde de onde estiver, sem
 // andar até o dev; o kernel confere a opção e o texto.
@@ -474,6 +622,7 @@ const raised = new RaisedHands(
     readNotes()?.add(id); // o "Lido" do recado do telefone: só desta tela
     dirty = true;
   },
+  () => { retro.openTalk(false); },
 );
 // Os recados lidos, por mundo, no armazenamento do navegador (o M29, o passo 5).
 let notesRead: ReadNotes | undefined;
@@ -507,6 +656,7 @@ const retro = new RetroFrame(view, debug, {
     }
   },
   release: () => { leaveOffice(); },
+  exit: () => { exitOffice(); },
   take: () => { take(); },
   write: () => {
     if (store.state !== undefined) {
@@ -532,6 +682,23 @@ const retro = new RetroFrame(view, debug, {
     if (store.state !== undefined) {
       devScreen.open(devId, store.state, shownTick);
     }
+  },
+  answer: (handId) => {
+    retro.openTalk(true);
+    raised.show(handId);
+  },
+  speak: () => { openSpeak(); },
+  talked: (open) => {
+    if (open) {
+      raised.unfold();
+      talk.element.focus({ preventScroll: true }); // no painel, e não num campo: o C o fecha de novo
+    }
+    dirty = true;
+  },
+  arranged: (arrangement) => {
+    board.arrange(arrangement);
+    speakBox.close();
+    dirty = true;
   },
   ficha: (id, name) => { ficha.open(id, name, store.welcome?.person?.role, sessionKey()); },
   about: () => { openAbout(); },
@@ -567,11 +734,10 @@ function renderVersion(banner: ReturnType<typeof bannerOf>): void {
   }
 }
 
-// O celular (§4): a câmera segue o gerente em 1x, num recorte de 5:4 do monitor, com o minimapa no
-// canto; "sala" põe a sala inteira, com zoom. No computador e no tablet, a sala de 20 colunas cabe
+// O celular (§5): a câmera segue o gerente em 1x, num recorte de 5:4 do monitor, e o minimapa do canto
+// é o botão que mostra a sala inteira, com zoom. No computador e no iPad, a sala de 20 colunas cabe
 // inteira, e a maior rola no zoom de sempre (ADR-0107).
 const minimap = new Minimap();
-let talkCount = 0;
 
 function fitScreen(): void {
   if (!retro.isMounted) {
@@ -627,27 +793,37 @@ function renderRetro(state: ObserverState): void {
   );
   retro.render({
     state,
-    timeline: store.timeline,
     light: lightOf(store.status, state.pulse?.alive !== false, banner),
     clock: clockView(state, shown, shownTick),
-    live: store.status === "open" ? "ao vivo" : store.status === "connecting" ? "conectando…" : "sem conexão",
-    chips: chipsOf(state, avatarId(), shownTick, store.timeline),
+    counter: {
+      devs: devCards(state, store.timeline, shownTick, mine),
+      manager: managerCard(state, avatarId(), seat(state), { assume: mayAssume(), take: mayTake(), connected: store.status === "open" }),
+      guard: guardCard(state),
+      workshop: workshopCard(state, shownTick),
+      connected: store.status === "open",
+      talk: talkCounts,
+    },
     mine,
-    seat: seat(state),
-    mayAssume: mayAssume(),
-    mayTake: mayTake(),
     connected: store.status === "open",
     hint: mine ? "Sua vez: clique esquerdo anda; clique direito abre o menu; shift enfileira." : "Assuma o gerente para jogar.",
     clockButtons: () => (clockable ? clockButtons(state) : []),
     clockKey: JSON.stringify([clockable, state.clock.paused, state.clock.scale]),
-    counts: { tickets: ticketsOf(state).length, talk: talkCount },
     camera: map.cameraMode?.() ?? "seguir",
     scrolls: map.scrolls?.() === true,
     fos: hasFos(state)
       ? { state: state.fos?.alive === true ? state.fos.state : "parado", line: machineLine(state.fos), waiting: state.fos?.waiting ?? 0 }
       : undefined,
     project: shownProject === undefined ? undefined : projectChip(shownProject),
+    who: whoNow(state),
+    switchable: seesOperator(store.welcome?.person?.role),
   });
+  if (farewell.isOpen) {
+    if (mine) {
+      farewell.update(farewellLines(state, store.timeline), art?.manifest, farewellExits);
+    } else {
+      farewell.close(); // outra pessoa tomou o gerente, ou ele se soltou por falta de uso
+    }
+  }
   if (fakeFos === undefined) {
     map.setService?.("fos", state.fos === undefined ? undefined : { state: state.fos.alive ? state.fos.state : "parado", waiting: state.fos.waiting ?? 0 });
   }
@@ -1107,7 +1283,7 @@ function hoverScreen(dev: string | undefined, tile: Tile | undefined, state: Obs
   screenHover.style.width = `${String(tilePx * 1.24)}px`;
   screenHover.style.height = `${String(tilePx * 0.95)}px`;
   screenHover.hidden = false;
-  const name = state?.entities[dev]?.display_name ?? dev.charAt(0).toUpperCase() + dev.slice(1);
+  const name = state?.entities[dev]?.display_name ?? castName(dev);
   map.element.title = `Ver a tela ${ofName(dev, name)}`;
   map.element.classList.add("over-screen");
 }
@@ -1443,6 +1619,9 @@ document.addEventListener("keydown", (event) => {
   }
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   if (key === " ") {
+    if (event.target instanceof Element && event.target.closest("button, summary") !== null) {
+      return; // o Espaço é do botão com o foco
+    }
     event.preventDefault();
     map.recenter?.();
     return;
@@ -1459,7 +1638,34 @@ document.addEventListener("keydown", (event) => {
     togglePause(store.state);
     return;
   }
+  if (key === "c" && retro.isMounted) {
+    retro.openTalk(!retro.isTalkOpen);
+    return;
+  }
+  if (key === "f" && retro.isMounted) {
+    event.preventDefault();
+    openSpeak();
+    return;
+  }
   if (key === "Escape") {
+    // Uma coisa por vez: o menu (que já fechou, no ouvinte dele), a caixa, a conversa e a fila.
+    if (event.defaultPrevented) {
+      return;
+    }
+    if (speakBox.isOpen) {
+      speakBox.close();
+      return;
+    }
+    if (retro.isTalkOpen) {
+      retro.openTalk(false);
+      return;
+    }
+    if (leaving?.released === false) {
+      leaving = undefined;
+      dirty = true;
+      say("Você ficou com o gerente.");
+      return;
+    }
     if (queue.clear()) {
       say("A fila foi esvaziada.");
     }
@@ -1496,6 +1702,7 @@ function frame(now: number): void {
     map.draw(state, tick);
     renderControl(state);
     renderRetro(state);
+    followSpeak(state);
     if (hold !== undefined) {
       steerHold(state, now);
     } else if (paced && !holding() && state.actions[avatarId()] === undefined) {
@@ -1531,11 +1738,8 @@ function frame(now: number): void {
       renderHud(hud, state, tick, avatarId(), store.status, portrait.element, (item) => icons.url(item), store.welcome?.build);
       lastClock = shownClock;
     }
-    if (leaving && queue.list.length === 0 && idle(state, avatarId())) {
-      leaving = false;
-      if (inControl(state, avatarId(), me())) {
-        connection.send(RELEASE, { avatar_id: avatarId() }); // na porta: sai do escritório
-      }
+    if (store.status === "open") {
+      stepLeaving(state, now);
     }
     if (panelDue) {
       officeAside.hidden = !inOffice(state);
@@ -1544,7 +1748,7 @@ function frame(now: number): void {
       }
       if (retro.isMounted) {
         shownProject = projectOf(state);
-        board.render({ state, tickets: ticketsOf(state), ghosts: ghostsOf(queue.list, state, avatarId()), project: shownProject, timeline: store.timeline, tick: shownTick });
+        board.render({ state, tickets: ticketsOf(state), ghosts: ghostsOf(queue.list, state, avatarId()), project: shownProject, timeline: store.timeline, tick: shownTick, manager: inControl(state, avatarId(), me()), guest: store.welcome?.person?.role === "guest" });
         clipboard.update(clipboardContext(state));
         if (project.isOpen) {
           project.update(projectContext(state));
@@ -1554,12 +1758,29 @@ function frame(now: number): void {
         }
         devScreen.update(state, shownTick);
         const lines = linesOf(talkLog, state, avatarId(), state.session?.labels ?? []);
-        talkCount = lines.filter((line) => line.kind === "speech").length;
         const manager = run === null && store.status === "open" && inControl(state, avatarId(), me());
-        talk.render({ manager, lines, people: peopleOf(state, avatarId()) });
         const notes = notesOf(talkLog.events, state, readNotes()?.set ?? new Set<string>());
-        raised.render({ state, hands: openHands(state), manager, notes });
-        talk.fitRaised(!raised.element.hidden);
+        const hands = openHands(state);
+        raised.render({ state, hands, manager, notes, tick: shownTick });
+        const quiet = hidesTalk(raised.openHand?.question, hands.length + notes.length);
+        const seen = seenTalk();
+        if (seen?.id === undefined) {
+          seen?.see(lines); // a primeira visita a este mundo: nada do que já foi dito é novo
+        }
+        const unread = unreadOf(lines, seen?.id ?? "");
+        const reading = retro.isTalkOpen && !quiet;
+        if (reading && !talkReading) {
+          talk.opened(unread.first);
+        }
+        talkReading = reading;
+        if (reading) {
+          seen?.see(lines);
+        }
+        talkCounts = { hands: hands.length, waiting: manager, notes: notes.length, speeches: reading ? 0 : unread.count };
+        talk.render({ manager, lines, people: peopleOf(state, avatarId()), quiet, unread: unread.count });
+        if (speakBox.isOpen) {
+          speakBox.update(speakInput(state));
+        }
       }
       panel?.render(state, avatarId(), store.welcome?.commands ?? [], store.timeline, store.lastReply);
       dirty = false;
@@ -1582,6 +1803,10 @@ void loadArt().then((loaded) => {
   art = loaded;
   void loadLocale(loaded.layers).then(() => {
     lastClock = ""; // os nomes chegaram: o HUD se redesenha no próximo quadro
+    // E o que já se desenhou sem eles ("O Lívia pergunta") se refaz.
+    faces.setArt(loaded.manifest);
+    board.setArt(loaded.manifest);
+    retro.setArt(loaded.manifest);
   });
   map.setArt(loaded.manifest);
   retro.setArt(loaded.manifest);

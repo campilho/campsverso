@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { bannerOf, type Banner, type Notice } from "./banner.ts";
 import { articleOf, choicesOf, ofName, setLocale, theName } from "./locale.ts";
-import { parkedLine, summonsOf, type TicketView } from "./panels/office.ts";
+import { parkedLine, summonsOf, type PullRequestView, type TicketView } from "./panels/office.ts";
 import type { Step } from "./queue.ts";
 import { chipsOf, clockView, lightOf, robotLine, summonShort, versionLine } from "./retro/model.ts";
 import { overHead } from "./progress.ts";
@@ -28,6 +28,7 @@ import {
   EMPTY_DRAFT,
   badgeOfPullRequest,
   boardSummary,
+  cardOf,
   counterOf,
   ghostsOf,
   nextNumber,
@@ -35,11 +36,12 @@ import {
   parseDraft,
   pinOf,
   remainingOf,
-  squareOf,
   stateLabel,
-  tabsOf,
+  stripSummary,
+  stripsOf,
   whoLine,
   writtenOf,
+  type BoardCard,
 } from "./retro/tickets.ts";
 
 function state(overrides: Partial<ObserverState> = {}): ObserverState {
@@ -79,9 +81,9 @@ describe("a luz da barra de cima", () => {
 
 describe("o relógio da barra de baixo", () => {
   it("diz a hora, a data com a fase e o ritmo só quando não é 1×", () => {
-    expect(clockView(state(), "09:00:12")).toEqual({ hour: "09:00", day: "16/11 · manhã", date: "16/11", period: "manhã", pace: undefined });
+    expect(clockView(state(), "09:00:12")).toEqual({ hour: "09:00", day: "16/11 · manhã" });
     const fast = state({ day: 3, phase: "tarde", clock: { mode: "continuous", scale: 72, paused: false } });
-    expect(clockView(fast, "15:30:00")).toEqual({ hour: "15:30", day: "16/11 · tarde", date: "16/11", period: "tarde", pace: "72×" });
+    expect(clockView(fast, "15:30:00")).toEqual({ hour: "15:30", day: "16/11 · tarde" });
   });
 });
 
@@ -251,29 +253,38 @@ describe("o quadro de cortiça (§3.4)", () => {
     ticket(5, "a_fazer"),
   ];
 
-  it("conta os pedidos de cada aba, as quatro da parede; o arquivado não tem aba (6/dez), e o travado conta em Fazendo (o M32)", () => {
-    expect(tabsOf(tickets).map((t) => [t.label, t.count])).toEqual([
-      ["A fazer", 2],
-      ["Fazendo", 1],
-      ["Entregue", 1],
-      ["Aceito", 1],
+  it("põe os pedidos nas quatro ripas, primeiro o que anda; o travado conta em Fazendo, e o arquivado não tem ripa", () => {
+    const strips = stripsOf([...tickets, ticket(6, "arquivado"), ticket(7, "travado"), ticket(8, "fazendo"), ticket(9, "aceito")]);
+    expect(strips.map((s) => [s.label, s.tickets.map((t) => t.number)])).toEqual([
+      ["Fazendo", [3, 8, 7]], // o travado por último
+      ["Entregue", [2]],
+      ["A fazer", [4, 5]],
+      ["Aceito", [9, 1]], // o mais novo em cima
     ]);
-    expect(tabsOf([...tickets, ticket(6, "arquivado")]).map((t) => t.label)).toEqual(["A fazer", "Fazendo", "Entregue", "Aceito"]);
-    const parked = tabsOf([...tickets, ticket(7, "travado")]).find((t) => t.id === "fazendo");
-    expect(parked).toEqual({ id: "fazendo", label: "Fazendo", count: 2, stuck: 1 });
-    expect(squareOf(ticket(7, "travado", { comment: "Siga." }))).toMatchObject({ parked: true, returned: false, label: "Pedido 7: Pedido 7, travado" });
+    expect(strips.map((s) => s.name)).toEqual(["Fazendo, 3 pedidos, 1 travado", "Entregue, 1 pedido", "A fazer, 2 pedidos", "Aceito, 2 pedidos"]);
+    expect(strips.map((s) => [s.stuck, s.note])).toEqual([[1, "1 travado"], [0, ""], [0, ""], [0, ""]]);
+    // Sem pedido, a ripa diz o que isso quer dizer.
+    expect(stripsOf([]).map((s) => [s.name, s.note])).toEqual([
+      ["Fazendo, 0 pedidos", "ninguém com pedido na mão"],
+      ["Entregue, 0 pedidos", "nada à espera"],
+      ["A fazer, 0 pedidos", "nada na fila"],
+      ["Aceito, 0 pedidos", "nada aceito ainda"],
+    ]);
     expect(stateLabel("travado")).toBe("TRAVADO");
     expect(parkedLine({ why: "estacionar", reason: "Depende de rede." })).toBe("Travado: o dev estacionou. Depende de rede.");
     expect(parkedLine({ why: "pausa", reason: "O gerente pausou o pedido." })).toBe("Travado: o gerente pausou.");
     expect(parkedLine({ why: "novo", reason: "" })).toBe("Travado: novo.");
-    expect(tabsOf([]).every((t) => t.count === 0)).toBe(true);
   });
 
-  it("diz no cabeçalho os pedidos e os PRs abertos", () => {
-    expect(boardSummary(tickets)).toBe("5 pedidos · 1 PR aberto");
+  it("no celular, o cabeçalho conta cada ripa", () => {
+    expect(stripSummary(stripsOf([]))).toBe("0 fazendo · 0 entregues · 0 a fazer · 0 aceitos");
+    const some = [ticket(1, "aceito"), ticket(2, "aceito"), ticket(3, "fazendo"), ticket(4, "travado"), ticket(5, "entregue")];
+    expect(stripSummary(stripsOf(some))).toBe("2 fazendo · 1 entregue · 0 a fazer · 2 aceitos");
+  });
+
+  it("diz no cabeçalho quantos pedidos há, sem os arquivados", () => {
+    expect(boardSummary([...tickets, ticket(6, "arquivado")])).toBe("5 pedidos");
     expect(boardSummary([ticket(1, "a_fazer")])).toBe("1 pedido");
-    expect(boardSummary([...tickets, ticket(6, "arquivado")])).toBe("5 pedidos · 1 PR aberto"); // sem os arquivados
-    expect(boardSummary([ticket(1, "entregue", { pr: open }), ticket(2, "entregue", { pr: open })])).toBe("2 pedidos · 2 PR abertos");
   });
 
   it("anda entre as abas pelas setas, dando a volta, e Home e End vão às pontas", () => {
@@ -326,7 +337,7 @@ describe("o quadro de cortiça (§3.4)", () => {
   });
 });
 
-describe("a ficha quadrada e a ficha aberta (briefing-tela-2.md, §7; ADR-0092)", () => {
+describe("a ficha da cortiça (briefing-tela-6.md, §3) e a ficha aberta", () => {
   const base: TicketView = {
     id: "pedido-017",
     number: 17,
@@ -354,47 +365,64 @@ describe("a ficha quadrada e a ficha aberta (briefing-tela-2.md, §7; ADR-0092)"
   };
   const open = { number: 11, url: "https://github.com/campilho/campsverso/pull/11", state: "aberto", ci: "success" };
 
-  it("mostra o número e o título, a faixa do dev e, embaixo, só os ícones de cada estado", () => {
-    expect(squareOf(base)).toEqual({
+  const now = state({ tick: 100_000, entities: { tiago: { kind: "avatar", display_name: "Tiago", attributes: { papel: "dev" } }, kenji: { kind: "avatar", display_name: "Kenji", attributes: { papel: "dev" } } } });
+  const cardFor = (extra: Partial<TicketView>, all: readonly TicketView[] = [], manager = true): BoardCard => cardOf({ ...base, ...extra }, { state: now, tick: now.tick, all, manager });
+  const back = (minutes: number): number => now.tick - minutes * 30 - 5; // ticks de 2 s
+
+  it("diz em cima o que o pedido é: o número, o tamanho, o título e de quem é", () => {
+    expect(cardFor({})).toEqual({
+      id: "pedido-017",
       number: "#17",
+      size: "M",
       dev: undefined,
+      who: "quem estiver livre",
+      waits: "",
       title: "Um relatório da semana no quadro",
+      stub: undefined, // sem nada a dizer, o canhoto não existe
       label: "Pedido 17: Um relatório da semana no quadro",
-      owner: undefined,
-      seal: undefined,
-      sealTitle: undefined,
-      returned: false,
-      parked: false,
     });
-    // Fazendo, com o rosto do dono.
-    expect(squareOf({ ...base, state: "fazendo", owner: "tiago" }).owner).toBe("tiago");
-    // A faixa (ADR-0093, decisão 11): o dev do "para quem" ou, sem ele, quem pegou; livre, nenhum.
-    expect(squareOf({ ...base, state: "fazendo", owner: "tiago" }).dev).toBe("tiago");
-    const kenji = squareOf({ ...base, assignee: "kenji" }, (id) => (id === "kenji" ? "Kenji" : id));
-    expect([kenji.dev, kenji.label]).toEqual(["kenji", "Pedido 17: Um relatório da semana no quadro, para Kenji"]);
-    expect(squareOf({ ...base, assignee: "kenji", group: "grupo-017" }).label).toBe("Pedido 17: Um relatório da semana no quadro, para todos");
-    // Entregue, com o PR: o selo do CI e o texto do PR no `title`.
-    const delivered = squareOf({ ...base, state: "entregue", owner: "tiago", pr: open });
-    expect([delivered.seal, delivered.sealTitle]).toEqual(["ci_verde", "PR #11 · aberto · CI verde"]);
-    // Devolvido: "devolvido" até ser aceito, também no nome que o leitor de tela diz.
-    const back = squareOf({ ...base, comment: "Falta o caso vazio." });
-    expect(back.returned).toBe(true);
-    expect(back.label).toBe("Pedido 17: Um relatório da semana no quadro, devolvido");
-    expect(squareOf({ ...base, state: "aceito", comment: "Falta o caso vazio." }).returned).toBe(false);
-    // O motivo do arquivamento não é uma devolução (a emenda da ADR-0093 de 28/nov).
-    expect(squareOf({ ...base, state: "arquivado", comment: "O outro dev venceu." }).returned).toBe(false);
+    // A cor e o rosto (ADR-0093, decisão 11): o dev do "para quem" na fila; quem pegou, depois.
+    const queued = cardFor({ assignee: "kenji" });
+    expect([queued.dev, queued.who, queued.label]).toEqual(["kenji", "para o Kenji", "Pedido 17: Um relatório da semana no quadro, para Kenji"]);
+    const taken = cardFor({ state: "fazendo", assignee: "kenji", owner: "tiago" });
+    expect([taken.dev, taken.who]).toEqual(["tiago", "Tiago"]);
+    expect(cardFor({ assignee: "kenji", group: "grupo-017" }).label).toBe("Pedido 17: Um relatório da semana no quadro, para todos");
   });
 
-  it("diz no alto da ficha em que pé está o CI, e há quantos minutos ele roda (ADR-0112)", () => {
-    const pr = { number: 11, url: "", state: "aberto", ci: "pending", since: 1000 };
-    const now = state({ tick: 1000 + 8 * 30 + 5 }); // ticks de 2 s
-    const running = squareOf({ ...base, pr }, undefined, now, now.tick);
-    expect(running.ci).toEqual({ text: "CI há 8 min", tone: "pending" });
-    expect(running.sealTitle).toBe("PR #11 · aberto · CI rodando há 8 min");
-    expect(running.label).toContain("CI rodando há 8 min");
-    expect(squareOf({ ...base, pr: { ...pr, since: undefined } }, undefined, now, now.tick).ci?.text).toBe("CI rodando");
-    expect(squareOf({ ...base, pr: { ...pr, ci: "failure" } }, undefined, now, now.tick).ci).toEqual({ text: "CI vermelho", tone: "failure" });
-    expect(squareOf({ ...base, pr: { ...pr, state: "mesclado" } }, undefined, now, now.tick).ci).toBeUndefined();
+  it("diz na fila o que o pedido ainda espera, até ser aceito", () => {
+    const all = [{ ...base, id: "pedido-010", number: 10, state: "fazendo" }, { ...base, id: "pedido-011", number: 11, state: "a_fazer" }];
+    expect(cardFor({ depends: [10, 11] }, all)).toMatchObject({ who: "livre", waits: "espera o #10 e o #11", label: "Pedido 17: Um relatório da semana no quadro, espera o #10 e o #11" });
+    expect(cardFor({ depends: [10] }, [{ ...base, number: 10, state: "aceito" }]).waits).toBe("");
+    expect(cardFor({ state: "fazendo", depends: [10] }, all).waits).toBe("");
+  });
+
+  it("diz no canhoto como ele está: o tempo, o travado e o devolvido", () => {
+    const doing = cardFor({ state: "fazendo", owner: "tiago", since: back(26) });
+    expect(doing.stub).toEqual({ icon: undefined, text: "começou há 26 min", stamp: undefined, title: "" });
+    expect(doing.label).toBe("Pedido 17: Um relatório da semana no quadro, com Tiago, começou há 26 min");
+    expect(cardFor({ state: "fazendo", owner: "tiago" }).stub).toBeUndefined(); // um pedido de antes, sem a hora
+    const parked = cardFor({ state: "travado", owner: "tiago", comment: "Siga.", since: back(26) });
+    expect(parked.stub).toMatchObject({ text: "estacionado", stamp: "travado" });
+    expect(parked.label).toBe("Pedido 17: Um relatório da semana no quadro, com Tiago, travado");
+    expect(cardFor({ comment: "Falta o caso vazio." }).stub).toEqual({ icon: undefined, text: "", stamp: "devolvido", title: "" });
+    // O comentário do aceito e o motivo do arquivamento não são uma devolução (28/nov).
+    expect(cardFor({ state: "aceito", comment: "Falta o caso vazio.", pr: open }).stub).toBeUndefined();
+    expect(cardFor({ state: "arquivado", comment: "O outro dev venceu." }).stub).toBeUndefined();
+  });
+
+  it("junta o CI e o PR numa coisa só, com o que falta (ADR-0112)", () => {
+    const delivered = (pr: Partial<PullRequestView>, extra: Partial<TicketView> = {}, manager = true): BoardCard["stub"] => cardFor({ state: "entregue", owner: "tiago", pr: { ...open, ...pr }, ...extra }, [], manager).stub;
+    expect(delivered({ ci: "pending", since: back(8) })).toEqual({ icon: "clock", text: "CI há 8 min", stamp: undefined, title: "PR #11 · aberto · CI rodando há 8 min" });
+    expect(delivered({ ci: "pending" })?.text).toBe("CI rodando"); // um PR de antes, sem a hora
+    expect(delivered({ ci: "failure" })).toMatchObject({ icon: "cross", text: "CI vermelho" });
+    expect(delivered({})).toMatchObject({ icon: "check", text: "CI verde · falta mesclar" }); // o solto
+    // No projeto, o que falta vem das travas, e o aceite só é "seu" para quem está no gerente.
+    const gates = { reviewed: true, grave: 0, accepted: false, escalated: false, plan: false } as TicketView["gates"];
+    expect(delivered({}, { gates })?.text).toBe("CI verde · falta o seu aceite");
+    expect(delivered({}, { gates }, false)?.text).toBe("CI verde · falta o aceite");
+    expect(cardFor({ state: "entregue", owner: "tiago" }).stub?.text).toBe("falta o seu aceite"); // sem PR
+    // O CI caiu, e o pedido voltou a quem fez.
+    expect(cardFor({ state: "fazendo", owner: "tiago", since: back(5), comment: "O CI caiu.", pr: { ...open, ci: "failure" } }).stub).toMatchObject({ icon: "cross", text: "CI vermelho", stamp: "devolvido" });
   });
 
   it("conta o que falta da devolução, sempre à vista, até 1.000", () => {

@@ -11,11 +11,10 @@ import type { Bubbles } from "../art/manifest.ts";
 import { drawBox, tint, wrapText } from "../art/textbox.ts";
 import type { Label, Placement } from "../declutter.ts";
 import type { Progress } from "../progress.ts";
-import { handCanvas } from "./handicon.ts";
 
 const FONT = "ui-monospace, monospace";
-/** A textura da mãozinha levantada (o M29). */
-const HAND_KEY = "mao-levantada";
+/** O quadro da mão levantada na folha dos ícones (a tela 6). */
+const HAND_FRAME = "mao";
 const NO_WRAP = 1000;
 /** O quanto o triângulo da vez empurra a fala para cima. */
 const TURN_HEIGHT = 13;
@@ -63,13 +62,10 @@ export class BubbleKit {
     return at === undefined ? undefined : at[1] * this.art.icons.columns + at[0];
   }
 
-  /** A textura da mãozinha levantada (o M29), feita na primeira vez. */
-  handKey(): string {
-    const { textures } = this.scene;
-    if (!textures.exists(HAND_KEY)) {
-      textures.addCanvas(HAND_KEY, handCanvas())?.setFilter(Phaser.Textures.FilterMode.NEAREST);
-    }
-    return HAND_KEY;
+  /** O quadro da mão levantada (o M29); sem ela na folha, o primeiro ícone. */
+  handFrame(): number {
+    const at = this.art.icons.frames[HAND_FRAME];
+    return at === undefined ? 0 : at[1] * this.art.icons.columns + at[0];
   }
 
   /** Monta uma caixa (a etiqueta ou a fala) numa textura nova; devolve a chave e o bico. */
@@ -247,11 +243,7 @@ export class HeadView {
       const [dx, dy] = input.atDesk ? (action.at_desk ?? [0, 0]) : [0, 0];
       const [w, h] = [action.rect[2], action.rect[3]];
       bubble.group.setPosition(clampX(view, x + dx, w / 2 + 2), top - 1 + dy);
-      if (hand) {
-        bubble.icon.setTexture(kit.handKey());
-      } else {
-        bubble.icon.setTexture(kit.art.icons.sheet, icon);
-      }
+      bubble.icon.setTexture(kit.art.icons.sheet, hand ? kit.handFrame() : icon);
       // O fio do progresso é da ação; com a mão, o dev só espera a resposta.
       const fraction = hand ? undefined : progress?.fraction;
       if (fraction !== undefined) {

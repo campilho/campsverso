@@ -1,0 +1,210 @@
+/* Quem entrou, na barra de cima, e a janela de soltar o gerente (docs/design/briefing-tela-6.md, §6). */
+
+.role-icon .line {
+  fill: var(--contorno);
+}
+
+.role-icon.owner .fill,
+.role-icon .gold {
+  fill: var(--amarelo);
+}
+
+.role-icon.operator .fill {
+  fill: var(--cinzaCl, #c9ced4);
+}
+
+.role-icon.operator .mark {
+  fill: #4a4d57;
+}
+
+.role-icon.operator .extra,
+.role-icon.player .fill,
+.role-icon.guest .mark {
+  fill: #5a76a6;
+}
+
+.role-icon.player .mark {
+  fill: var(--cremeCl);
+}
+
+.role-icon.player .extra {
+  fill: var(--vermCl);
+}
+
+.role-icon.guest .fill {
+  fill: var(--branco);
+}
+
+.retro-who {
+  position: relative;
+  flex: none;
+}
+
+.retro-who[hidden],
+.who-panel[hidden],
+.retro-views[hidden] {
+  display: none;
+}
+
+/* Sem a troca de visão, quem entrou vai para o fim da barra. */
+.retro-views[hidden] + .retro-who {
+  margin-left: auto;
+}
+
+.retro-top-clock:not(:empty) + .retro-views[hidden] + .retro-who {
+  margin-left: 0;
+}
+
+.who-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px 0 8px;
+  border: 2px solid var(--contorno);
+  border-radius: 6px;
+  background: var(--cremeCl);
+  color: var(--escuro);
+  font: 600 14px var(--texto);
+  cursor: pointer;
+}
+
+.who-toggle .role-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.who-login {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.who-arrow {
+  border: 5px solid transparent;
+  border-top: 6px solid currentcolor;
+  border-bottom: 0;
+}
+
+.who-panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 8px);
+  right: 0;
+  box-sizing: border-box;
+  width: 328px;
+  max-width: calc(100vw - 16px);
+  padding: 14px 17px 17px 14px;
+  border: 3px solid var(--contorno);
+  border-radius: 12px;
+  background: var(--creme);
+  box-shadow: inset 3px 3px 0 var(--cremeCl), inset -4px -4px 0 var(--begeSomb);
+  font: 14px/20px var(--texto);
+  color: var(--escuro);
+}
+
+.who-panel p {
+  margin: 0;
+}
+
+.who-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.who-head p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.who-head .role-icon {
+  width: 40px;
+  height: 40px;
+}
+
+.who-role {
+  display: inline-block;
+  padding: 0 8px;
+  border: 2px solid var(--contorno);
+  border-radius: 4px;
+  background: var(--amarelo);
+  font-weight: 600;
+}
+
+.who-panel .who-may {
+  margin: 10px 0 8px;
+  font-size: 13px;
+  line-height: 17px;
+  color: var(--grafite);
+}
+
+.who-exit {
+  width: 100%;
+}
+
+/* Sem escurecer a sala: a janela sai de cima do cartão do gerente. */
+.farewell::backdrop {
+  background: transparent;
+}
+
+.farewell-window {
+  box-sizing: border-box;
+  width: 430px;
+  max-width: 100%;
+  padding: 16px 19px 19px;
+  border: 3px solid var(--contorno);
+  border-radius: 12px;
+  background: var(--creme);
+  box-shadow: inset 3px 3px 0 var(--cremeCl), inset -4px -4px 0 var(--begeSomb);
+  font: 14px/18px var(--texto);
+  color: var(--escuro);
+}
+
+.farewell-window h2 {
+  margin: 0 0 10px;
+  font: 500 18px var(--pixel);
+}
+
+.farewell-window p {
+  margin: 0;
+}
+
+.farewell-window ul {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.farewell-window li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.farewell-face {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 4px;
+  image-rendering: pixelated;
+}
+
+.farewell-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.farewell-buttons .stay {
+  margin-left: auto;
+}
+
+@media (max-width: 759px) {
+  .farewell-buttons .retro-button {
+    min-height: 44px;
+  }
+}

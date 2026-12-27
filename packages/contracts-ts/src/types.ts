@@ -7940,6 +7940,10 @@ export interface RealtimeWelcomeV1 {
    */
   alerts?: RealtimeAlert[];
   /**
+   * O gateway pede o login (o M33, ADR-0104): quem está na tela entrou com a senha e pode sair pelo /sair. Falso, ou ausente, é o proprietário local, sem sessão para encerrar, e a tela não mostra quem entrou.
+   */
+  login_required?: boolean;
+  /**
    * Quanto tempo a tela espera sem mouse, teclado ou toque, com o avatar assumido, antes de soltá-lo (o plano do M32, §7; ADR-0103): a tela bloqueada não segura o gerente, e a mente dele volta a telefonar. A tela avisa um minuto antes. Só vai quando o gateway solta por inatividade (no escritório).
    */
   idle_release_seconds?: number;

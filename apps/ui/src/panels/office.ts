@@ -10,7 +10,7 @@
 import type { EnvelopeV1, ObserverState } from "@campsverso/contracts";
 
 import { button, el } from "../dom.ts";
-import { articleOf, choicesOf, theName } from "../locale.ts";
+import { articleOf, castName, choicesOf, theName } from "../locale.ts";
 import { clockText, tickSeconds } from "../simclock.ts";
 import { DeliveryDialog } from "./delivery.ts";
 
@@ -28,7 +28,7 @@ const SUMMONED = "campsverso.office.staff.summoned.v1";
 const DISMISSED = "campsverso.office.staff.dismissed.v1";
 
 function title(id: string): string {
-  return id === "" ? "o dev" : id.charAt(0).toUpperCase() + id.slice(1);
+  return id === "" ? "o dev" : castName(id);
 }
 
 /** Os devs, com a convocação de cada um. A tela do jogador não traz quem está fora da sala: a
@@ -105,6 +105,8 @@ export interface TicketView {
   readonly size: string;
   readonly state: string;
   readonly owner: string | undefined;
+  /** O tick em que o dono pegou o pedido (a tela 6); num pedido de antes, nada. */
+  readonly since?: number | undefined;
   /** Quem escreveu o pedido (o gerente). */
   readonly author: string | undefined;
   readonly comment: string | undefined;
@@ -326,6 +328,7 @@ export function ticketsOf(state: ObserverState): TicketView[] {
       size: text(a.tamanho),
       state: text(a.estado),
       owner: typeof a.dono === "string" ? a.dono : undefined,
+      since: typeof a.fazendo_desde === "number" ? a.fazendo_desde : undefined,
       author: typeof a.autor === "string" ? a.autor : undefined,
       comment: typeof a.comentario === "string" ? a.comentario : undefined,
       patch: typeof a.patch === "string" && a.patch !== "" ? a.patch : undefined,

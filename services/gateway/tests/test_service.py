@@ -56,6 +56,7 @@ class Rig:
         screen: Mapping[str, str] | None = None,
         release_after: float | None = None,
         idle_release_seconds: int | None = None,
+        login_required: bool = False,
     ) -> None:
         self.pipeline = pipeline
         self.release_after = release_after
@@ -64,6 +65,7 @@ class Rig:
         self.player_clock = player_clock
         self.build = build
         self.screen = screen
+        self.login_required = login_required
         self.gateway = self.new_gateway()
         self.realtime = MemoryRealtime()
 
@@ -85,6 +87,7 @@ class Rig:
             screen=self.screen,
             release_after=self.release_after,
             idle_release_seconds=self.idle_release_seconds,
+            login_required=self.login_required,
         )
 
     async def connect(
@@ -153,15 +156,17 @@ def _types(message: Mapping[str, Any]) -> set[str]:
     return {str(e["type"]).removeprefix("campsverso.") for e in message["events"]}
 
 
-async def test_a_placa_vem_na_sessao_so_quando_o_supervisor_diz_a_versao(rig: Rig) -> None:
-    """ADR-0083: o commit e a data que o gateway roda, para a placa; sem supervisor, nada."""
+async def test_a_sessao_traz_a_placa_a_tela_e_o_login_do_gateway(rig: Rig) -> None:
+    """ADR-0083: o commit e a data que o gateway roda, para a placa; sem supervisor, nada. E se há
+    login: sem ele, quem está na tela não tem de onde sair (a tela 6)."""
     await rig.pipeline.run_until(30)
     rig.gateway.flush()
     _, welcome = await rig.connect("player")
     assert {"build", "screen"}.isdisjoint(welcome)
+    assert welcome["login_required"] is False
     build = {"commit": "a" * 40, "date": "2026-11-20T23:30:00-03:00"}
     screen = {"frame": "office", "panel": "board"}  # a tela do cartucho (ADR-0109)
-    other = Rig(rig.pipeline, build=build, screen=screen)
+    other = Rig(rig.pipeline, build=build, screen=screen, login_required=True)
     await other.gateway.start()
     serving = asyncio.create_task(other.realtime.serve(other.gateway.handle))
     try:
@@ -170,6 +175,7 @@ async def test_a_placa_vem_na_sessao_so_quando_o_supervisor_diz_a_versao(rig: Ri
         _, welcome = await other.connect("operator")
         assert welcome["build"] == build
         assert welcome["screen"] == screen
+        assert welcome["login_required"] is True
     finally:
         await other.realtime.stop()
         await other.gateway.stop()

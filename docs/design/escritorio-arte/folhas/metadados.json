@@ -1601,7 +1601,7 @@
         16
       ],
       "colunas": 8,
-      "linhas": 4,
+      "linhas": 5,
       "pegada": null,
       "ancora": [
         8,
@@ -1640,7 +1640,10 @@
         "mesclado",
         "atualizando",
         "acender",
-        "apagar"
+        "apagar",
+        null,
+        null,
+        "mao"
       ],
       "icones": {
         "trabalhar": [
@@ -1770,6 +1773,10 @@
         "apagar": [
           7,
           3
+        ],
+        "mao": [
+          2,
+          4
         ]
       },
       "acoes": {
@@ -1879,9 +1886,12 @@
         ],
         "apagar": [
           "light_off"
+        ],
+        "mao": [
+          "raise_hand"
         ]
       },
-      "nota": "um ícone por quadro, para o miolo do balão de ação; as 14 primeiras são do escritório e as 11 seguintes, da fazenda"
+      "nota": "um ícone por quadro, para o miolo do balão de ação; as 14 primeiras são do escritório e as 11 seguintes, da fazenda; na quinta linha, as casas 0 e 1 ficam vazias para os ícones dos chips (fora e vigiar), que o office_art.py cola, e a mão levantada vem na casa 2"
     },
     "fonte": {
       "arquivo": "fonte.png",

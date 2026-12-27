@@ -95,7 +95,8 @@ export class ActionMenu {
     this.dot.hidden = true;
     host.append(this.root, this.dot);
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && this.isOpen) {
+        event.preventDefault(); // o Esc fecha uma coisa por vez: a fila do avatar fica
         this.close();
       }
     });

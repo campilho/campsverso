@@ -12,7 +12,7 @@ import type { ObserverState } from "@campsverso/contracts";
 
 import type { ArtManifest } from "../art/manifest.ts";
 import { el } from "../dom.ts";
-import { choiceName, choicesOf, ofName, theName } from "../locale.ts";
+import { castName, choiceName, choicesOf, ofName, theName } from "../locale.ts";
 import { pullRequestLine, ticketsOf } from "../panels/office.ts";
 import { faceCell, faceSheet } from "../panels/portrait.ts";
 import { clockText, tickSeconds } from "../simclock.ts";
@@ -61,7 +61,7 @@ export function screenView(state: ObserverState, devId: string, tick: number): S
   if (session === undefined) {
     return undefined;
   }
-  const name = state.entities[devId]?.display_name ?? devId.charAt(0).toUpperCase() + devId.slice(1);
+  const name = state.entities[devId]?.display_name ?? castName(devId);
   const ticket = ticketsOf(state).find((t) => t.id === session.ticket_id);
   const title = ticket === undefined ? session.ticket_id : `Pedido ${String(ticket.number)} · ${ticket.title}`;
   const hands = [handsName(session.harness, (id) => choiceName("hands", id))];
@@ -195,7 +195,7 @@ const BOOT = "Campsverso OS 0.4 (oficina-1) tty1";
 
 /** O terminal de um dev agora: a entrada, os passos como comandos, o fim e a barra. */
 export function terminalOf(state: ObserverState, devId: string, tick: number): TerminalView {
-  const name = state.entities[devId]?.display_name ?? devId.charAt(0).toUpperCase() + devId.slice(1);
+  const name = state.entities[devId]?.display_name ?? castName(devId);
   const heading = `Tela ${ofName(devId, name)}`;
   const plate = plateOf(state, devId);
   const login = [

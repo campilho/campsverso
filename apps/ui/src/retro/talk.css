@@ -1,0 +1,356 @@
+/* A conversa (docs/design/briefing-tela-6.md, §4): o painel que cobre a coluna da direita, o quadro ou a
+   gaveta do operador, e a caixa do Falar sobre a cabeça do gerente. No iPad em pé, o painel sobe do pé,
+   sobre o quadro e parte da sala; no celular, ele cobre tudo, menos a barra de cima (phone.css). */
+
+/* O painel fechado espera fora da janela: sem isto, a página ganharia uma rolagem de lado. */
+body.retro #app {
+  overflow-x: clip;
+}
+
+.retro-talk {
+  position: absolute;
+  inset: 0;
+  z-index: 11; /* acima da gaveta do operador */
+  min-height: 0;
+  transform: translateX(calc(100% + 24px));
+  visibility: hidden;
+  transition:
+    transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+    visibility 0s linear 0.35s;
+}
+
+.retro-talk.open {
+  transform: none;
+  visibility: visible;
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (min-width: 760px) and (max-width: 1179px) {
+  .retro-talk {
+    position: fixed;
+    inset: auto 8px 206px; /* a barra do pé, com as margens dela */
+    height: min(605px, calc(100dvh - 258px));
+    transform: translateY(calc(100% + 214px));
+  }
+}
+
+.retro-talk:focus {
+  outline: none; /* o foco chega ao abrir; o contorno fica para o que se usa */
+}
+
+.retro-talk .retro-talk-head {
+  align-items: center;
+  padding: 0;
+  border: 0;
+}
+
+.retro-talk .retro-talk-close {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.retro-talk-close .retro-key,
+.speak-keys .retro-key {
+  min-width: 0;
+  height: 16px;
+  padding: 0 4px;
+  border-width: 1px;
+  border-radius: 3px;
+  box-shadow: none;
+  font-size: 10px;
+}
+
+.retro-talk .retro-face-small {
+  width: 32px;
+  height: 32px;
+}
+
+.retro-talk .retro-talk-head .retro-face-small,
+.retro-talk .retro-raised-head .retro-face-small {
+  width: 28px;
+  height: 28px;
+}
+
+/* ---- as mãos: a lista ocupa o que a pergunta pede, e a pergunta rola por dentro ---- */
+
+.retro-talk .retro-talk-raised {
+  flex: 0 1 auto;
+}
+
+.retro-talk .retro-raised,
+.retro-talk .retro-raised-list {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+.retro-talk .retro-raised-list {
+  overflow-y: auto;
+}
+
+.retro-talk .retro-raised {
+  overflow: visible;
+}
+
+.retro-talk .retro-raised-card {
+  flex: none;
+  padding-block: 5px 7px;
+}
+
+.retro-talk .retro-raised-card.long {
+  flex: 0 1 auto;
+  min-height: 210px; /* a linha, três linhas da pergunta, os botões e o campo */
+}
+
+.retro-talk .retro-raised-card.long > :not(.retro-raised-question) {
+  flex: none;
+}
+
+.retro-talk .retro-raised-card.long > .retro-raised-question {
+  flex: 0 1 auto;
+  min-height: 60px;
+}
+
+/* As falas, ao lado de uma pergunta curta: o que sobra, e nunca menos que duas. */
+.retro-talk .retro-talk-raised + .retro-talk-log {
+  flex: 1 1 0;
+  min-height: 120px;
+}
+
+/* Uma pergunta longa: as falas e o campo ficam atrás do botão. */
+.retro-talk.quiet .retro-talk-log,
+.retro-talk.quiet .retro-talk-write {
+  display: none;
+}
+
+.retro-talk.quiet .retro-talk-more {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.retro-talk.quiet .retro-talk-more span {
+  margin-left: auto;
+  font-weight: 500;
+}
+
+/* ---- o registro: os fatos alinhados à esquerda, com a hora ---- */
+
+.retro-talk .retro-sys {
+  align-self: stretch;
+  display: flex;
+  gap: 9px;
+  text-align: left;
+  font-size: 13px;
+}
+
+.retro-talk .retro-sys time {
+  flex: none;
+  font: 12px/1.5 var(--mono);
+}
+
+.retro-talk .retro-say-meta {
+  font-size: 11px;
+}
+
+.retro-talk-new {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #a32a2a;
+  font: 700 11px/1 var(--pixel);
+}
+
+.retro-talk-new::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 2px;
+  background: #d94a4a;
+}
+
+/* ---- a caixa do Falar ---- */
+
+.retro-speak {
+  position: absolute;
+  z-index: 8; /* acima dos botões da câmera */
+  box-sizing: border-box;
+  width: 360px;
+  max-width: calc(100% - 16px);
+  display: block;
+  padding: 8px 10px;
+  border: 3px solid var(--contorno);
+  border-radius: 10px;
+  background: var(--branco);
+  box-shadow: 3px 4px 0 rgb(0 0 0 / 35%);
+  color: var(--escuro);
+}
+
+.retro-speak[hidden] {
+  display: none;
+}
+
+.retro-speak .retro-talk-field {
+  display: block;
+  width: 100%;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+}
+
+.retro-speak .retro-talk-field:focus-visible {
+  outline: none; /* o cursor no texto e a caixa inteira já dizem onde se escreve */
+}
+
+.speak-foot {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 2px dashed var(--begeSomb);
+  color: var(--grafite);
+  font: 500 12px/16px var(--texto);
+}
+
+.speak-foot .retro-talk-at {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  font-size: 13px;
+}
+
+.speak-to {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.speak-keys {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* No toque, os botões no lugar das teclas. */
+.speak-close,
+.speak-send {
+  display: none;
+}
+
+.speak-send {
+  background: var(--amarelo);
+}
+
+@media (pointer: coarse), (max-width: 759px) {
+  .speak-keys,
+  .retro-talk-close .retro-key {
+    display: none;
+  }
+
+  .speak-close,
+  .speak-send {
+    display: inline-flex;
+  }
+
+  .speak-foot .retro-talk-at {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+.speak-count {
+  margin-right: 4px;
+  font-family: var(--mono);
+}
+
+/* Quem está na sala, numa fila de rostos dentro da caixa. */
+.retro-speak .retro-suggest {
+  position: static;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: auto;
+  margin-top: 7px;
+  padding: 7px 0 0;
+  border: 0;
+  border-top: 2px dashed var(--begeSomb);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.retro-speak .retro-suggest[hidden],
+.retro-speak .retro-suggest-title,
+.retro-speak .retro-suggest-tag {
+  display: none;
+}
+
+.retro-speak .retro-suggest-item {
+  height: 26px;
+  gap: 5px;
+  padding: 0 6px 0 2px;
+  border: 2px solid var(--begeSomb);
+}
+
+.retro-speak .retro-suggest-item[aria-selected="true"] {
+  border-color: var(--contorno);
+}
+
+.retro-speak .retro-suggest-item b {
+  font-size: 12px;
+}
+
+.retro-speak .retro-face-small {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 3px;
+}
+
+.speak-arrow {
+  position: absolute;
+  left: var(--seta, 50%);
+  bottom: -10px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  box-sizing: border-box;
+  border: solid var(--contorno);
+  border-width: 0 3px 3px 0;
+  background: var(--branco);
+  transform: rotate(45deg);
+}
+
+.retro-speak.below .speak-arrow {
+  top: -10px;
+  bottom: auto;
+  border-width: 3px 0 0 3px;
+}
+
+/* No iPad deitado e no celular, o dedo rola a lista inteira: uma pergunta que rola dentro dela prenderia
+   o toque. */
+@media (min-width: 1180px) and (max-width: 1279px), (max-width: 759px) {
+  .retro-talk .retro-raised-card.long,
+  .retro-talk .retro-raised-card.long > .retro-raised-question {
+    flex: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .retro-talk,
+  .retro-talk.open {
+    transition: none;
+  }
+}

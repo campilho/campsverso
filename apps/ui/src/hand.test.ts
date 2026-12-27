@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { answerParams, handOf, handTitle, openHands, type HandView } from "./hand.ts";
 import { setLocale } from "./locale.ts";
-import { HAND_COLORS, HAND_ICON } from "./render/handicon.ts";
 
 function hand(id: string, attributes: Record<string, unknown>): unknown {
   return {
@@ -108,15 +107,5 @@ describe("a resposta", () => {
     expect(answerParams(mine, undefined, "   ")).toBeUndefined();
     expect(answerParams(mine, 3, "")).toBeUndefined(); // só há duas opções
     expect(answerParams({ ...mine, options: [] }, 1, "")).toBeUndefined();
-  });
-});
-
-describe("a mãozinha desenhada", () => {
-  it("tem 16 x 16, só com as cores da paleta", () => {
-    expect(HAND_ICON).toHaveLength(16);
-    for (const row of HAND_ICON) {
-      expect(row).toHaveLength(16);
-      expect(row.replace(/[.]/g, "").split("").every((cell) => HAND_COLORS[cell] !== undefined)).toBe(true);
-    }
   });
 });

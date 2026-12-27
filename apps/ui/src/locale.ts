@@ -62,6 +62,12 @@ export function choicesOf(kind: string): (readonly [string, string])[] {
   return Object.entries(choices[kind] ?? {});
 }
 
+/** O nome de quem não está na visão (fora da sala, a tela do jogador não o traz): o do elenco, com o
+ * acento; sem ele, o id com a inicial maiúscula. */
+export function castName(id: string): string {
+  return choices.assignee?.[id] ?? id.charAt(0).toUpperCase() + id.slice(1);
+}
+
 /** O nome de uma opção; sem ele, o próprio id. */
 export function choiceName(kind: string, id: string): string {
   return choices[kind]?.[id] ?? id;

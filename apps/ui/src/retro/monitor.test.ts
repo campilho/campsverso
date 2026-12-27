@@ -2,7 +2,7 @@
  * de 7 segmentos e a escala da sala por tamanho de janela, pela tabela do briefing. */
 import { describe, expect, it } from "vitest";
 
-import { roomLayout, shrinkSteps, type Shrink } from "./layout.ts";
+import { roomLayout } from "./layout.ts";
 import { clockCells, clockLabel, digitCells, SEVENSEG_CELLS } from "./sevenseg.ts";
 
 describe("o relógio de 7 segmentos", () => {
@@ -26,11 +26,11 @@ describe("o relógio de 7 segmentos", () => {
 });
 
 describe("a escala da sala no monitor maior", () => {
-  // A tabela do §6: a janela, a escala, o monitor e a coluna da direita.
+  // A tabela do briefing-tela-6.md, §1: a janela, a escala, o monitor e a coluna da direita.
   it.each([
-    [1288, 720, 1.09, 742, 522],
-    [1456, 816, 1.28, 861, 570],
-    [1728, 980, 1.6, 1066, 638],
+    [1180, 820, 1, 684, 472],
+    [1288, 720, 1.03, 702, 562],
+    [1456, 816, 1.21, 822, 610],
   ])("em %i x %i, a sala em %fx", (width, height, scale, monitor, right) => {
     const layout = roomLayout(width, height);
     expect(layout.scale).toBeCloseTo(scale, 2);
@@ -38,24 +38,34 @@ describe("a escala da sala no monitor maior", () => {
     expect(Math.abs(layout.right - right)).toBeLessThan(1.5);
   });
 
-  it("numa janela larga e baixa, manda a altura; numa estreita, a coluna da direita fica com 400 px", () => {
-    expect(roomLayout(2400, 816).scale).toBeCloseTo(roomLayout(1456, 816).scale, 5);
+  it("numa janela larga e baixa, manda a altura; numa estreita, a coluna da direita fica com 472 px", () => {
+    expect(roomLayout(1790, 816).scale).toBeCloseTo(roomLayout(1456, 816).scale, 5);
     const narrow = roomLayout(1180, 1200);
-    expect(narrow.right).toBeCloseTo(400, 5);
+    expect(narrow.right).toBeCloseTo(472, 5);
+  });
+
+  // No iPad em pé, a sala fica em 1x, e mostra o que a largura da janela deixa.
+  it.each([
+    [768, 1024, 708],
+    [820, 1180, 760],
+    [1100, 800, 1024],
+  ])("em %i x %i, a sala em 1x com %i px à vista", (width, height, view) => {
+    expect(roomLayout(width, height, 1024)).toMatchObject({ scale: 1, view, monitor: width - 16 });
+    expect(roomLayout(width, height).view).toBe(640); // a sala de 20 colunas cabe inteira
   });
 
   // A sala do FOS 9000 tem 32 colunas (ADR-0107): o zoom fica o mesmo, e a tela mostra as que cabem.
   it.each([
     [1288, 720, 20],
     [1456, 816, 20],
-    [1728, 980, 21],
+    [1920, 1080, 23],
     [2400, 816, 32],
   ])("em %i x %i, a sala de 32 colunas mostra %i delas no zoom de sempre", (width, height, columns) => {
     const layout = roomLayout(width, height, 1024);
     expect(layout.scale).toBe(roomLayout(width, height).scale);
     expect(layout.view / 32).toBe(columns);
-    // As colunas a mais saem da sobra do quadro, e nunca do quadro: com 403 px, ele cortava as abas.
-    expect(layout.right).toBeGreaterThanOrEqual(Math.min(540, roomLayout(width, height).right));
+    // As colunas a mais saem da sobra do quadro, e nunca do quadro: sem 600 px, não cabem duas fichas.
+    expect(layout.right).toBeGreaterThanOrEqual(Math.min(600, roomLayout(width, height).right));
   });
 
   it("a sala de 20 colunas fica como era", () => {
@@ -65,32 +75,5 @@ describe("a escala da sala no monitor maior", () => {
 
   it("numa janela muito baixa, a sala não encolhe além de 0,75x", () => {
     expect(roomLayout(1440, 400).scale).toBe(0.75);
-  });
-});
-
-describe("a linha das pessoas no painel do monitor maior", () => {
-  // As larguras medidas no demo com os três devs, o gerente e os dois robôs (29/nov): a linha
-  // inteira, cada degrau e o espaço a 1440 e a 1180 px.
-  const needs: Readonly<Record<string, number>> = { "": 1093, compact: 524, "compact,tiny": 501, "compact,tiny,mini": 290 };
-  const over = (room: number) => (steps: readonly Shrink[]): boolean => (needs[steps.join(",")] ?? 0) > room;
-
-  it("encolhe só o que precisa para caber", () => {
-    expect(shrinkSteps(over(1200))).toEqual([]);
-    expect(shrinkSteps(over(530))).toEqual(["compact"]);
-    expect(shrinkSteps(over(501))).toEqual(["compact", "tiny"]);
-    expect(shrinkSteps(over(290))).toEqual(["compact", "tiny", "mini"]);
-  });
-
-  it("com o terceiro robô (3/dez), os robôs viram um rosto só, com o +N", () => {
-    // Medido no demo com o telefone: a 1.456 px, a linha tem 387 px, e os rostos dos robôs cabem; a
-    // 1.288 px, ela tem 267, os rostos pedem 291, e um rosto só cabe.
-    const three: Readonly<Record<string, number>> = { "": 1255, compact: 692, "compact,tiny": 423, "compact,tiny,mini": 291, "compact,tiny,mini,bench": 267 };
-    const over3 = (room: number) => (steps: readonly Shrink[]): boolean => (three[steps.join(",")] ?? 0) > room;
-    expect(shrinkSteps(over3(387))).toEqual(["compact", "tiny", "mini"]);
-    expect(shrinkSteps(over3(267))).toEqual(["compact", "tiny", "mini", "bench"]);
-  });
-
-  it("se nada couber, fica no menor, e a linha rola de lado", () => {
-    expect(shrinkSteps(over(200))).toEqual(["compact", "tiny", "mini", "bench"]);
   });
 });

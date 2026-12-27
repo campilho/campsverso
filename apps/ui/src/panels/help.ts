@@ -21,6 +21,8 @@ export interface CommandsContext {
   readonly pausable: boolean;
   /** O mundo tem o acervo do FOS 9000 (ADR-0107). */
   readonly fos?: boolean;
+  /** O escritório: a caixa do Falar e a conversa (briefing-tela-6.md, §8). */
+  readonly talk?: boolean;
 }
 
 export type Gesture = "clique" | "direito" | "arrastar";
@@ -55,8 +57,11 @@ export function commandsFor(context: CommandsContext): { readonly mouse: readonl
   const keys: KeyCommand[] = [
     { keys: ["setas"], text: "anda enquanto segura; soltar para. W A S D também" },
     { keys: ["E"], text: "abre o menu do seu avatar" },
-    { keys: ["Esc"], text: "esvazia a fila e fecha o que estiver aberto" },
   ];
+  if (context.talk === true) {
+    keys.push({ keys: ["F"], text: "fala com quem está na sala" }, { keys: ["C"], text: "abre e fecha a conversa" });
+  }
+  keys.push({ keys: ["Esc"], text: "fecha o que estiver aberto, uma coisa por vez, e esvazia a fila" });
   if (context.scrolls) {
     keys.push({ keys: ["espaço"], text: "volta a seguir o avatar" });
   }
@@ -208,7 +213,7 @@ export class CommandsHelp {
       el(
         "div",
         { className: "retro-commands-foot" },
-        el("span", {}, "Aparece sozinha na primeira vez que você assume; depois, pelo ", el("b", {}, "?"), " do monitor."),
+        el("span", {}, "Aparece sozinha na primeira vez que você assume; depois, pela tecla ", el("b", {}, "?"), "."),
         done,
       ),
     );

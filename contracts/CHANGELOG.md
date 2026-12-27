@@ -4,6 +4,10 @@ Toda mudança em `contracts/` entra aqui (contratos §9). Dentro de uma versão 
 
 ## Depois da v0.4.0
 
+### A tela 6
+
+- O `realtime/welcome.v1` ganha `login_required`, opcional: se o gateway pede o login. Sem ele, a tela recebia o proprietário local e não sabia que não há sessão para encerrar; agora ela só mostra quem entrou, e o "Sair", quando há login.
+
 ### O pedido fica com quem faz (ADR-0113)
 
 - A descrição do `assignee` do `office.ticket.returned.v2` muda: sem o campo, o pedido volta a quem fez. O formato não muda.
