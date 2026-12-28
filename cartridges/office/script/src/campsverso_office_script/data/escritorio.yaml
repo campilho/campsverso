@@ -43,6 +43,7 @@ vigia:
   chair: [11, 14]
   wait_seconds: 120
   look_seconds: 30 # olha a sala em cada ponto, uma vez, e de novo até a vez do próximo
+  light_wait_seconds: 25 # espera a sala esvaziar na tela antes de apagar a luz na ronda
   # A luz (ADR-0088): o que ele responde a quem pede, antes de ir ao interruptor.
   lines:
     light_on: "Já vou acender a luz."

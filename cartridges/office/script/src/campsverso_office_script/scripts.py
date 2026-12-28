@@ -650,10 +650,12 @@ class GuardScript:
     relógio, e a 720x ele chegava ao primeiro com a ronda acabada e voltava ao posto (5/dez).
 
     A luz (ADR-0088): quem fala com ele sobre a luz (com a menção, ou dizendo "vigia") ouve a
-    resposta, e ele vai ao interruptor acender ou apagar. Na ronda, apaga a sala vazia."""
+    resposta, e ele vai ao interruptor acender ou apagar. Na ronda, espera a sala esvaziar antes de
+    apagar a luz."""
 
     config: Mapping[str, Any]
     wanted: bool | None = None  # a luz que pediram, até ele chegar ao interruptor
+    waiting_light: tuple[int, int] | None = None  # a ronda (dia, hora) em que já esperou a luz
     round_of: tuple[int, int] | None = None  # a ronda em curso: o dia e a hora em que começou
     next_point: int = 0  # o ponto da ronda para onde ele vai, ou em que está
     looked: bool = False  # se já olhou a sala nesse ponto
@@ -725,9 +727,11 @@ class GuardScript:
                 missing = lines.get("no_switch", "Aqui não tem interruptor.")
                 return say(missing, speaker, "responder")
             self.wanted = asked
+            self.waiting_light = None
             line = lines.get("light_on" if asked else "light_off", "Já vou.")
             return say(line, speaker, "responder sobre a luz")
         if switch is None:
+            self.waiting_light = None
             return None
         lit = bool(attrs(switch).get("acesa"))
         others = [
@@ -736,10 +740,18 @@ class GuardScript:
             if e["entity_id"] != mine and e.get("position") is not None
         ]
         on_round = now % 60 < int(self.config["round_minutes"])
-        if self.wanted is None and lit and not others and on_round:
-            self.wanted = False  # na ronda, a sala vazia não fica acesa
         if self.wanted is None:
-            return None
+            if lit and not others and on_round:
+                hour = (day_of(view), now // 60)
+                wait_seconds = int(self.config.get("light_wait_seconds", 25))
+                if wait_seconds > 0 and self.waiting_light != hour:
+                    self.waiting_light = hour
+                    return wait(wait_seconds, "esperar todos saírem")
+                self.waiting_light = None
+                self.wanted = False  # na ronda, a sala vazia não fica acesa
+            else:
+                self.waiting_light = None
+                return None
         if lit == self.wanted:
             self.wanted = None
             return None

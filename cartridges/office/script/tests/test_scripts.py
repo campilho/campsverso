@@ -476,6 +476,8 @@ def test_o_vigia_so_atende_a_luz_quando_falam_com_ele() -> None:
 def test_na_ronda_o_vigia_apaga_a_sala_vazia_e_com_gente_deixa_acesa() -> None:
     guard = staff("vigia")
     assert isinstance(guard, GuardScript)
+    waiting = guard.decide(_night((9, 12), "23:00", lit=True))
+    assert (waiting["action"], waiting["params"]) == ("wait", {"seconds": 25})
     empty = guard.decide(_night((9, 12), "23:00", lit=True))
     assert (empty["action"], empty["params"]) == ("light_off", {})  # ao lado do interruptor
     guard = staff("vigia")
@@ -490,6 +492,56 @@ def test_na_ronda_o_vigia_apaga_a_sala_vazia_e_com_gente_deixa_acesa() -> None:
         }
     )
     assert guard.decide(busy)["action"] != "light_off"
+
+
+def test_na_ronda_o_vigia_espera_uma_vez_so_antes_de_ir_ao_interruptor() -> None:
+    guard = staff("vigia")
+    assert isinstance(guard, GuardScript)
+    waiting = guard.decide(_night((15, 10), "18:00", lit=True))
+    assert (waiting["action"], waiting["params"]) == ("wait", {"seconds": 25})
+    going = guard.decide(_night((15, 10), "18:00", lit=True))
+    assert (going["action"], going["params"]) == ("move", {"near": "interruptor"})
+    midway = guard.decide(_night((12, 12), "18:00", lit=True))  # no caminho: não espera de novo
+    assert (midway["action"], midway["params"]) == ("move", {"near": "interruptor"})
+    switching = guard.decide(_night((10, 12), "18:00", lit=True))
+    assert (switching["action"], switching["params"]) == ("light_off", {})
+
+
+def test_se_alguem_entrar_durante_a_espera_o_vigia_deixa_a_luz_acesa() -> None:
+    guard = staff("vigia")
+    assert isinstance(guard, GuardScript)
+    waiting = guard.decide(_night((9, 12), "18:00", lit=True))
+    assert (waiting["action"], waiting["params"]) == ("wait", {"seconds": 25})
+    arrived = _night((9, 12), "18:00", lit=True)
+    arrived["entities"].append(
+        {
+            "entity_id": "gerente",
+            "kind": "avatar",
+            "position": {"x": 9, "y": 15},
+            "attributes": {"papel": "gerente"},
+        }
+    )
+    stay = guard.decide(arrived)
+    assert stay["action"] != "light_off"
+    assert stay["intent"] == "olhar a sala"
+    # Se a pessoa sair de novo na mesma hora, o vigia espera outra vez antes de apagar.
+    again = guard.decide(_night((9, 12), "18:01", lit=True))
+    assert (again["action"], again["params"]) == ("wait", {"seconds": 25})
+
+
+def test_o_pedido_falado_para_apagar_a_luz_nao_espera() -> None:
+    guard = staff("vigia")
+    assert isinstance(guard, GuardScript)
+    asked = [{"avatar_id": "gerente", "listener_id": "vigia", "text": "@Vigia apaga a luz."}]
+    reply = guard.decide(_night((15, 10), "18:00", lit=True, heard=asked))
+    assert (reply["action"], reply["params"]) == (
+        "say",
+        {"text": "Já vou apagar a luz.", "to": "gerente"},
+    )
+    going = guard.decide(_night((15, 10), "18:00", lit=True))
+    assert (going["action"], going["params"]) == ("move", {"near": "interruptor"})
+    switching = guard.decide(_night((10, 12), "18:00", lit=True))
+    assert (switching["action"], switching["params"]) == ("light_off", {})
 
 
 def test_o_gerente_script_escreve_o_que_venceu_e_devolve_um_de_cada_tres() -> None:
