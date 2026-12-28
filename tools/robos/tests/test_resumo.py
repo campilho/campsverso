@@ -239,10 +239,12 @@ def test_full_day_summary(tmp_path: Path, capsys: pytest.CaptureFixture[str]) ->
 
     assert len(out) <= resumo.MAX_CHARS
     # Pedidos: uma linha só por pedido, com quem fez e o caminho do dia
-    assert (
-        "Pedidos: #1 livia: criado, pego, entregue, com PR aberto, mesclado; "
-        "#2 kenji: pego, devolvido 1x; #3 tiago: pego, arquivado." in out
-    )
+    lines = out.splitlines()
+    assert lines[0] == "Resumo do dia:"
+    assert lines[1] == "Pedidos:"
+    assert "#1 livia: criado, pego, entregue, com PR aberto, mesclado" in lines
+    assert "#2 kenji: pego, devolvido 1x" in lines
+    assert "#3 tiago: pego, arquivado" in lines
     assert out.count("#1 livia") == 1
     assert out.count("#2 kenji") == 1
     assert out.count("#3 tiago") == 1
@@ -450,8 +452,7 @@ def test_ticket_returned_and_delivered_again(tmp_path: Path) -> None:
     out = resumo.summarize_file(day_file)
 
     assert (
-        "Pedidos: #19 tiago: pego 2x, entregue 2x, devolvido 1x, "
-        "com PR aberto, mesclado." in out
+        "#19 tiago: pego 2x, entregue 2x, devolvido 1x, com PR aberto, mesclado" in out.splitlines()
     )
     assert out.count("#19") == 1
 
@@ -507,8 +508,8 @@ def test_ticket_passed_through_two_devs(tmp_path: Path) -> None:
     out = resumo.summarize_file(day_file)
 
     assert (
-        "Pedidos: #2 tiago, kenji: pego 2x, entregue 2x, devolvido 1x, "
-        "com PR aberto, mesclado." in out
+        "#2 tiago, kenji: pego 2x, entregue 2x, devolvido 1x, com PR aberto, mesclado"
+        in out.splitlines()
     )
     assert out.count("#2") == 1
 
@@ -520,3 +521,110 @@ def test_the_project_cap_has_its_name(tmp_path: Path, capsys: pytest.CaptureFixt
     day_file.write_text(json.dumps(event) + "\n", encoding="utf-8")
     assert resumo.main([str(day_file)]) == 0
     assert "teto do projeto projeto-x" in capsys.readouterr().out
+
+
+def test_each_ticket_on_its_own_line(tmp_path: Path) -> None:
+    events = [
+        _envelope(
+            "campsverso.office.ticket.taken.v1",
+            {"ticket_id": "pedido-001", "number": 1, "by": "livia"},
+            1,
+        ),
+        _envelope(
+            "campsverso.office.ticket.taken.v1",
+            {"ticket_id": "pedido-002", "number": 2, "by": "kenji"},
+            2,
+        ),
+    ]
+    day_file = tmp_path / "dia.jsonl"
+    day_file.write_text("\n".join(json.dumps(e) for e in events) + "\n", encoding="utf-8")
+
+    lines = resumo.summarize_file(day_file).splitlines()
+
+    assert "Pedidos:" in lines
+    assert "#1 livia: pego" in lines
+    assert "#2 kenji: pego" in lines
+    assert not any(";" in line for line in lines if line.startswith("#"))
+
+
+def test_last_step_is_the_last_that_happened(tmp_path: Path) -> None:
+    events = [
+        _envelope(
+            "campsverso.office.ticket.taken.v1",
+            {"ticket_id": "pedido-001", "number": 1, "by": "tiago"},
+            1,
+        ),
+        _envelope(
+            "campsverso.office.ticket.delivered.v1",
+            {"ticket_id": "pedido-001", "number": 1, "by": "tiago", "worked_seconds": 60},
+            2,
+        ),
+        _envelope(
+            "campsverso.office.ticket.returned.v2",
+            {"ticket_id": "pedido-001", "number": 1, "by": "gerente", "comment": "Falta"},
+            3,
+        ),
+        _envelope(
+            "campsverso.office.ticket.taken.v1",
+            {"ticket_id": "pedido-002", "number": 2, "by": "tiago"},
+            4,
+        ),
+        _envelope(
+            "campsverso.office.ticket.delivered.v1",
+            {"ticket_id": "pedido-002", "number": 2, "by": "tiago", "worked_seconds": 60},
+            5,
+        ),
+        _envelope(
+            "campsverso.office.ticket.returned.v2",
+            {"ticket_id": "pedido-002", "number": 2, "by": "gerente", "comment": "Outro"},
+            6,
+        ),
+        _envelope(
+            "campsverso.office.ticket.taken.v1",
+            {"ticket_id": "pedido-002", "number": 2, "by": "tiago"},
+            7,
+        ),
+        _envelope(
+            "campsverso.office.ticket.delivered.v1",
+            {"ticket_id": "pedido-002", "number": 2, "by": "tiago", "worked_seconds": 90},
+            8,
+        ),
+    ]
+    day_file = tmp_path / "dia.jsonl"
+    day_file.write_text("\n".join(json.dumps(e) for e in events) + "\n", encoding="utf-8")
+
+    lines = resumo.summarize_file(day_file).splitlines()
+
+    assert "#1 tiago: pego, entregue, devolvido 1x" in lines
+    assert "#2 tiago: pego 2x, devolvido 1x, entregue 2x" in lines
+    assert next(line for line in lines if line.startswith("#1")).endswith("devolvido 1x")
+    assert next(line for line in lines if line.startswith("#2")).endswith("entregue 2x")
+
+
+def test_long_ticket_does_not_block_shorter_ones() -> None:
+    events: list[dict[str, object]] = []
+    seq = 1
+    for i in range(12):
+        events.append(
+            _envelope(
+                "campsverso.office.ticket.taken.v1",
+                {"ticket_id": "pedido-001", "number": 1, "by": f"dev-{i:02d}"},
+                seq,
+            )
+        )
+        seq += 1
+    events.append(
+        _envelope(
+            "campsverso.office.ticket.taken.v1",
+            {"ticket_id": "pedido-002", "number": 2, "by": "tiago"},
+            seq,
+        )
+    )
+
+    text = resumo.render(resumo.collect(events), max_chars=200)
+
+    assert len(text) <= 200
+    lines = text.splitlines()
+    assert "#1 dev-00" not in "\n".join(lines)
+    assert "#2 tiago: pego" in lines
+    assert "1 pedido ficou de fora." in lines
