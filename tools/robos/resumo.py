@@ -30,25 +30,42 @@ _LLM_COMPLETED = "campsverso.llm.call.completed.v1"
 _LIMIT_REACHED = "campsverso.office.limit.reached.v1"
 _BUDGET_EXCEEDED = tuple(f"campsverso.ops.budget.exceeded.v{n}" for n in (1, 2, 3))
 
-_TICKET_CATEGORIES: tuple[tuple[str, str], ...] = (
-    ("created", "criados"),
-    ("taken", "pegos"),
-    ("delivered", "entregues"),
-    ("pr_opened", "com PR aberto"),
-    ("pr_merged", "mesclados"),
-    ("returned", "devolvidos"),
-    ("archived", "arquivados"),
+# Cada passo do caminho do pedido no dia, na ordem em que aparece na linha.
+# `devolvido` mostra sempre o número (`1x`); os outros passos só quando passa de 1.
+_TICKET_STEPS: tuple[tuple[str, str, bool], ...] = (
+    ("created", "criado", False),
+    ("taken", "pego", False),
+    ("delivered", "entregue", False),
+    ("returned", "devolvido", True),
+    ("pr_opened", "com PR aberto", False),
+    ("pr_merged", "mesclado", False),
+    ("archived", "arquivado", False),
 )
+
+_FINISHED_STEPS = ("pr_merged", "archived")
+
+
+@dataclass
+class TicketStory:
+    """O caminho de um pedido no dia: os passos e quem trabalhou nele."""
+
+    counts: Counter[str] = field(default_factory=Counter[str])
+    devs: list[str] = field(default_factory=list[str])
+
+    def add(self, category: str, dev: str | None) -> None:
+        self.counts[category] += 1
+        if dev is not None and dev not in self.devs:
+            self.devs.append(dev)
+
+    def finished(self) -> bool:
+        return any(self.counts[step] > 0 for step in _FINISHED_STEPS)
 
 
 @dataclass
 class DaySummary:
     """Os fatos agregados de um dia do escritório."""
 
-    tickets: dict[str, list[tuple[int, str | None]]] = field(
-        default_factory=lambda: {key: [] for key, _ in _TICKET_CATEGORIES}
-    )
-    ticket_devs: dict[int, str] = field(default_factory=dict[int, str])
+    tickets: dict[int, TicketStory] = field(default_factory=dict[int, TicketStory])
     hands_raised: int = 0
     hands_room_mind: int = 0
     hands_room_camps: int = 0
@@ -118,14 +135,8 @@ def _record_ticket(
     number = _as_int(data.get("number"))
     if number is None:
         return
-    dev: str | None = None
-    if dev_from_by:
-        dev = _as_str(data.get("by"))
-        if dev is not None:
-            day.ticket_devs[number] = dev
-    elif category != "created":
-        dev = day.ticket_devs.get(number)
-    day.tickets[category].append((number, dev))
+    dev = _as_str(data.get("by")) if dev_from_by else None
+    day.tickets.setdefault(number, TicketStory()).add(category, dev)
 
 
 def _record_hand_answered(day: DaySummary, data: Mapping[str, object]) -> None:
@@ -213,34 +224,50 @@ def collect(events: Iterable[Mapping[str, object]]) -> DaySummary:
     return day
 
 
-def _format_tickets(day: DaySummary, *, compact: bool = False) -> str:
-    parts: list[str] = []
-    for key, label in _TICKET_CATEGORIES:
-        entries = day.tickets[key]
-        if not entries:
+def _ticket_text(number: int, story: TicketStory) -> str:
+    steps: list[str] = []
+    for key, label, always_count in _TICKET_STEPS:
+        count = story.counts[key]
+        if count == 0:
             continue
-        resolved = sorted(
-            {
-                (
-                    number,
-                    dev
-                    if dev is not None
-                    else (None if key == "created" else day.ticket_devs.get(number)),
-                )
-                for number, dev in entries
-            },
-            key=lambda item: (item[0], item[1] or ""),
-        )
-        if compact:
-            parts.append(f"{len(resolved)} {label}")
-        else:
-            formatted = ", ".join(
-                f"#{number} ({dev})" if dev else f"#{number}" for number, dev in resolved
-            )
-            parts.append(f"{label} {formatted}")
-    if not parts:
+        steps.append(f"{label} {count}x" if always_count or count > 1 else label)
+    who = f" {', '.join(story.devs)}" if story.devs else ""
+    return f"#{number}{who}: {', '.join(steps)}"
+
+
+def _ticket_line(items: Sequence[str], total: int) -> str:
+    rest = total - len(items)
+    body = "; ".join(items) if items else "nenhum coube"
+    if rest == 0 and not items:
         return "Pedidos: nenhum movimento."
-    return f"Pedidos: {'; '.join(parts)}."
+    if rest == 0:
+        return f"Pedidos: {body}."
+    plural = "1 pedido ficou" if rest == 1 else f"{rest} pedidos ficaram"
+    return f"Pedidos: {body}; {plural} de fora."
+
+
+def _format_tickets(day: DaySummary, *, budget: int) -> tuple[str, int]:
+    """Formata uma linha por pedido; quando não cabe, prioriza os que não terminaram."""
+    total = len(day.tickets)
+    entries = [
+        (number, _ticket_text(number, story), story.finished())
+        for number, story in day.tickets.items()
+    ]
+    by_number = sorted(entries, key=lambda item: item[0])
+    complete = _ticket_line([text for _, text, _ in by_number], total)
+    if len(complete) <= budget or total == 0:
+        return complete, 0
+
+    # Os que ainda não terminaram vêm primeiro; depois os terminados.
+    priority = sorted(entries, key=lambda item: (item[2], item[0]))
+    items: list[str] = []
+    for _, text, _ in priority:
+        candidate = [*items, text]
+        if len(_ticket_line(candidate, total)) <= budget:
+            items = candidate
+        else:
+            break
+    return _ticket_line(items, total), total - len(items)
 
 
 def _format_hands(day: DaySummary) -> str:
@@ -311,24 +338,26 @@ def _format_limits(day: DaySummary, *, compact: bool = False) -> str:
 def render(day: DaySummary, *, max_chars: int = MAX_CHARS) -> str:
     """Formata o resumo do dia em português, respeitando o limite de caracteres."""
     attempts = (
-        (False, None, False),
-        (True, None, False),
-        (True, 5, False),
-        (True, 0, False),
-        (True, 0, True),
+        (None, False),
+        (5, False),
+        (0, False),
+        (0, True),
     )
+    header = "Resumo do dia:"
     text = ""
-    for compact_tickets, max_devs, compact_limits in attempts:
-        lines = [
-            "Resumo do dia:",
-            _format_tickets(day, compact=compact_tickets),
+    for max_devs, compact_limits in attempts:
+        tail = [
             _format_hands(day),
             _format_spend(day, max_devs=max_devs),
             _format_limits(day, compact=compact_limits),
         ]
-        text = "\n".join(lines)
-        if len(text) <= max_chars:
+        budget = max_chars - len(header) - sum(len(line) for line in tail) - 4
+        tickets_line, rest = _format_tickets(day, budget=budget)
+        text = "\n".join([header, tickets_line, *tail])
+        if rest == 0 and len(text) <= max_chars:
             return text
+    if len(text) <= max_chars:
+        return text
     if max_chars <= 1:
         return text[:max_chars]
     return text[: max_chars - 1].rstrip() + "…"
