@@ -30,25 +30,44 @@ _LLM_COMPLETED = "campsverso.llm.call.completed.v1"
 _LIMIT_REACHED = "campsverso.office.limit.reached.v1"
 _BUDGET_EXCEEDED = tuple(f"campsverso.ops.budget.exceeded.v{n}" for n in (1, 2, 3))
 
-_TICKET_CATEGORIES: tuple[tuple[str, str], ...] = (
-    ("created", "criados"),
-    ("taken", "pegos"),
-    ("delivered", "entregues"),
-    ("pr_opened", "com PR aberto"),
-    ("pr_merged", "mesclados"),
-    ("returned", "devolvidos"),
-    ("archived", "arquivados"),
+# Cada passo do caminho do pedido no dia, na ordem em que aparece na linha.
+# `devolvido` mostra sempre o número (`1x`); os outros passos só quando passa de 1.
+_TICKET_STEPS: tuple[tuple[str, str, bool], ...] = (
+    ("created", "criado", False),
+    ("taken", "pego", False),
+    ("delivered", "entregue", False),
+    ("returned", "devolvido", True),
+    ("pr_opened", "com PR aberto", False),
+    ("pr_merged", "mesclado", False),
+    ("archived", "arquivado", False),
 )
+
+_FINISHED_STEPS = ("pr_merged", "archived")
+
+
+@dataclass
+class TicketStory:
+    """O caminho de um pedido no dia: os passos e quem trabalhou nele."""
+
+    counts: Counter[str] = field(default_factory=Counter[str])
+    last_seen: dict[str, int] = field(default_factory=dict[str, int])
+    devs: list[str] = field(default_factory=list[str])
+
+    def add(self, category: str, dev: str | None, *, order: int) -> None:
+        self.counts[category] += 1
+        self.last_seen[category] = order
+        if dev is not None and dev not in self.devs:
+            self.devs.append(dev)
+
+    def finished(self) -> bool:
+        return any(self.counts[step] > 0 for step in _FINISHED_STEPS)
 
 
 @dataclass
 class DaySummary:
     """Os fatos agregados de um dia do escritório."""
 
-    tickets: dict[str, list[tuple[int, str | None]]] = field(
-        default_factory=lambda: {key: [] for key, _ in _TICKET_CATEGORIES}
-    )
-    ticket_devs: dict[int, str] = field(default_factory=dict[int, str])
+    tickets: dict[int, TicketStory] = field(default_factory=dict[int, TicketStory])
     hands_raised: int = 0
     hands_room_mind: int = 0
     hands_room_camps: int = 0
@@ -113,19 +132,14 @@ def _record_ticket(
     category: str,
     data: Mapping[str, object],
     *,
+    order: int,
     dev_from_by: bool = False,
 ) -> None:
     number = _as_int(data.get("number"))
     if number is None:
         return
-    dev: str | None = None
-    if dev_from_by:
-        dev = _as_str(data.get("by"))
-        if dev is not None:
-            day.ticket_devs[number] = dev
-    elif category != "created":
-        dev = day.ticket_devs.get(number)
-    day.tickets[category].append((number, dev))
+    dev = _as_str(data.get("by")) if dev_from_by else None
+    day.tickets.setdefault(number, TicketStory()).add(category, dev, order=order)
 
 
 def _record_hand_answered(day: DaySummary, data: Mapping[str, object]) -> None:
@@ -174,6 +188,7 @@ def _record_budget(day: DaySummary, data: Mapping[str, object]) -> None:
 def collect(events: Iterable[Mapping[str, object]]) -> DaySummary:
     """Agrega os fatos relevantes de um dia; tipos desconhecidos são ignorados."""
     day = DaySummary()
+    order = 0
     for envelope in events:
         kind = _as_str(envelope.get("type"))
         raw_data = envelope.get("data")
@@ -182,19 +197,26 @@ def collect(events: Iterable[Mapping[str, object]]) -> DaySummary:
         data = cast(Mapping[str, object], raw_data)
 
         if kind == _TICKET_CREATED:
-            _record_ticket(day, "created", data)
+            order += 1
+            _record_ticket(day, "created", data, order=order)
         elif kind == _TICKET_TAKEN:
-            _record_ticket(day, "taken", data, dev_from_by=True)
+            order += 1
+            _record_ticket(day, "taken", data, order=order, dev_from_by=True)
         elif kind == _TICKET_DELIVERED:
-            _record_ticket(day, "delivered", data, dev_from_by=True)
+            order += 1
+            _record_ticket(day, "delivered", data, order=order, dev_from_by=True)
         elif kind == _TICKET_PR_OPENED:
-            _record_ticket(day, "pr_opened", data)
+            order += 1
+            _record_ticket(day, "pr_opened", data, order=order)
         elif kind == _TICKET_PR_MERGED:
-            _record_ticket(day, "pr_merged", data)
+            order += 1
+            _record_ticket(day, "pr_merged", data, order=order)
         elif kind in _TICKET_RETURNED:
-            _record_ticket(day, "returned", data)
+            order += 1
+            _record_ticket(day, "returned", data, order=order)
         elif kind == _TICKET_ARCHIVED:
-            _record_ticket(day, "archived", data)
+            order += 1
+            _record_ticket(day, "archived", data, order=order)
         elif kind == _HAND_RAISED:
             day.hands_raised += 1
         elif kind == _HAND_ANSWERED:
@@ -213,34 +235,60 @@ def collect(events: Iterable[Mapping[str, object]]) -> DaySummary:
     return day
 
 
-def _format_tickets(day: DaySummary, *, compact: bool = False) -> str:
-    parts: list[str] = []
-    for key, label in _TICKET_CATEGORIES:
-        entries = day.tickets[key]
-        if not entries:
+def _ticket_text(number: int, story: TicketStory) -> str:
+    present: list[tuple[str, str]] = []
+    for key, label, always_count in _TICKET_STEPS:
+        count = story.counts[key]
+        if count == 0:
             continue
-        resolved = sorted(
-            {
-                (
-                    number,
-                    dev
-                    if dev is not None
-                    else (None if key == "created" else day.ticket_devs.get(number)),
-                )
-                for number, dev in entries
-            },
-            key=lambda item: (item[0], item[1] or ""),
-        )
-        if compact:
-            parts.append(f"{len(resolved)} {label}")
-        else:
-            formatted = ", ".join(
-                f"#{number} ({dev})" if dev else f"#{number}" for number, dev in resolved
-            )
-            parts.append(f"{label} {formatted}")
-    if not parts:
+        present.append((key, f"{label} {count}x" if always_count or count > 1 else label))
+    if present:
+        # O último passo da linha é o último que aconteceu no dia.
+        last_key = max(present, key=lambda item: story.last_seen[item[0]])[0]
+        ordered = [text for key, text in present if key != last_key]
+        ordered.extend(text for key, text in present if key == last_key)
+    else:
+        ordered = []
+    who = f" {', '.join(story.devs)}" if story.devs else ""
+    return f"#{number}{who}: {', '.join(ordered)}"
+
+
+def _ticket_block(items: Sequence[str], total: int) -> str:
+    if total == 0:
         return "Pedidos: nenhum movimento."
-    return f"Pedidos: {'; '.join(parts)}."
+    lines = ["Pedidos:"]
+    lines.extend(items if items else ["nenhum coube"])
+    rest = total - len(items)
+    if rest == 1:
+        lines.append("1 pedido ficou de fora.")
+    elif rest > 1:
+        lines.append(f"{rest} pedidos ficaram de fora.")
+    return "\n".join(lines)
+
+
+def _format_tickets(day: DaySummary, *, budget: int) -> tuple[str, int]:
+    """Formata uma linha por pedido; quando não cabe, prioriza os que não terminaram."""
+    total = len(day.tickets)
+    entries = [
+        (number, _ticket_text(number, story), story.finished())
+        for number, story in day.tickets.items()
+    ]
+    by_number = sorted(entries, key=lambda item: item[0])
+    complete = _ticket_block([text for _, text, _ in by_number], total)
+    if len(complete) <= budget or total == 0:
+        return complete, 0
+
+    # Os que ainda não terminaram vêm primeiro; depois os terminados.
+    priority = sorted(entries, key=lambda item: (item[2], item[0]))
+    items: list[str] = []
+    for _, text, _ in priority:
+        candidate = [*items, text]
+        if len(_ticket_block(candidate, total)) <= budget:
+            items = candidate
+        else:
+            # Um pedido comprido não impede os seguintes, que podem caber.
+            continue
+    return _ticket_block(items, total), total - len(items)
 
 
 def _format_hands(day: DaySummary) -> str:
@@ -311,24 +359,26 @@ def _format_limits(day: DaySummary, *, compact: bool = False) -> str:
 def render(day: DaySummary, *, max_chars: int = MAX_CHARS) -> str:
     """Formata o resumo do dia em português, respeitando o limite de caracteres."""
     attempts = (
-        (False, None, False),
-        (True, None, False),
-        (True, 5, False),
-        (True, 0, False),
-        (True, 0, True),
+        (None, False),
+        (5, False),
+        (0, False),
+        (0, True),
     )
+    header = "Resumo do dia:"
     text = ""
-    for compact_tickets, max_devs, compact_limits in attempts:
-        lines = [
-            "Resumo do dia:",
-            _format_tickets(day, compact=compact_tickets),
+    for max_devs, compact_limits in attempts:
+        tail = [
             _format_hands(day),
             _format_spend(day, max_devs=max_devs),
             _format_limits(day, compact=compact_limits),
         ]
-        text = "\n".join(lines)
-        if len(text) <= max_chars:
+        budget = max_chars - len(header) - sum(len(line) for line in tail) - 4
+        tickets_line, rest = _format_tickets(day, budget=budget)
+        text = "\n".join([header, tickets_line, *tail])
+        if rest == 0 and len(text) <= max_chars:
             return text
+    if len(text) <= max_chars:
+        return text
     if max_chars <= 1:
         return text[:max_chars]
     return text[: max_chars - 1].rstrip() + "…"

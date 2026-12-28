@@ -1,5 +1,6 @@
 import gzip
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -237,14 +238,16 @@ def test_full_day_summary(tmp_path: Path, capsys: pytest.CaptureFixture[str]) ->
     out = capsys.readouterr().out
 
     assert len(out) <= resumo.MAX_CHARS
-    # Pedidos
-    assert "criados #1" in out
-    assert "pegos #1 (livia), #2 (kenji), #3 (tiago)" in out
-    assert "entregues #1 (livia)" in out
-    assert "com PR aberto #1 (livia)" in out
-    assert "mesclados #1 (livia)" in out
-    assert "devolvidos #2 (kenji)" in out
-    assert "arquivados #3 (tiago)" in out
+    # Pedidos: uma linha só por pedido, com quem fez e o caminho do dia
+    lines = out.splitlines()
+    assert lines[0] == "Resumo do dia:"
+    assert lines[1] == "Pedidos:"
+    assert "#1 livia: criado, pego, entregue, com PR aberto, mesclado" in lines
+    assert "#2 kenji: pego, devolvido 1x" in lines
+    assert "#3 tiago: pego, arquivado" in lines
+    assert out.count("#1 livia") == 1
+    assert out.count("#2 kenji") == 1
+    assert out.count("#3 tiago") == 1
     # Mãos
     assert "4 levantadas" in out
     assert "1 (mente do gerente)" in out
@@ -344,6 +347,16 @@ def test_respects_1000_char_limit(tmp_path: Path, capsys: pytest.CaptureFixture[
             )
         )
         seq += 1
+        if number <= 10:
+            # Os dez primeiros terminaram; os demais ainda não.
+            events.append(
+                _envelope(
+                    "campsverso.office.ticket.pr_merged.v1",
+                    {"ticket_id": f"pedido-{number:03d}", "number": number, "pull_request": number},
+                    seq,
+                )
+            )
+            seq += 1
         events.append(
             _envelope(
                 "campsverso.llm.call.completed.v1",
@@ -376,6 +389,130 @@ def test_respects_1000_char_limit(tmp_path: Path, capsys: pytest.CaptureFixture[
     assert "Gasto:" in out
     assert "Travas:" in out
 
+    # Mostra primeiro os que não terminaram e diz quantos ficaram de fora.
+    shown = set(re.findall(r"#(\d+) dev-", out))
+    assert 0 < len(shown) < 79
+    assert "11" in shown
+    assert "1" not in shown
+    missing = 79 - len(shown)
+    if missing == 1:
+        assert "1 pedido ficou de fora." in out
+    else:
+        assert f"{missing} pedidos ficaram de fora." in out
+
+
+def test_ticket_returned_and_delivered_again(tmp_path: Path) -> None:
+    events = [
+        _envelope(
+            "campsverso.office.ticket.taken.v1",
+            {"ticket_id": "pedido-019", "number": 19, "by": "tiago"},
+            1,
+        ),
+        _envelope(
+            "campsverso.office.ticket.delivered.v1",
+            {"ticket_id": "pedido-019", "number": 19, "by": "tiago", "worked_seconds": 60},
+            2,
+        ),
+        _envelope(
+            "campsverso.office.ticket.returned.v2",
+            {"ticket_id": "pedido-019", "number": 19, "by": "gerente", "comment": "Falta teste"},
+            3,
+        ),
+        _envelope(
+            "campsverso.office.ticket.taken.v1",
+            {"ticket_id": "pedido-019", "number": 19, "by": "tiago"},
+            4,
+        ),
+        _envelope(
+            "campsverso.office.ticket.delivered.v1",
+            {"ticket_id": "pedido-019", "number": 19, "by": "tiago", "worked_seconds": 90},
+            5,
+        ),
+        _envelope(
+            "campsverso.office.ticket.pr_opened.v1",
+            {
+                "ticket_id": "pedido-019",
+                "number": 19,
+                "pull_request": 34,
+                "url": "https://github.com/campilho/campsverso/pull/34",
+                "branch": "dev/pedido-19",
+                "head": "b" * 40,
+            },
+            6,
+        ),
+        _envelope(
+            "campsverso.office.ticket.pr_merged.v1",
+            {"ticket_id": "pedido-019", "number": 19, "pull_request": 34},
+            7,
+        ),
+    ]
+    day_file = tmp_path / "dia.jsonl"
+    day_file.write_text("\n".join(json.dumps(e) for e in events) + "\n", encoding="utf-8")
+
+    out = resumo.summarize_file(day_file)
+
+    assert (
+        "#19 tiago: pego 2x, entregue 2x, devolvido 1x, com PR aberto, mesclado" in out.splitlines()
+    )
+    assert out.count("#19") == 1
+
+
+def test_ticket_passed_through_two_devs(tmp_path: Path) -> None:
+    events = [
+        _envelope(
+            "campsverso.office.ticket.taken.v1",
+            {"ticket_id": "pedido-002", "number": 2, "by": "tiago"},
+            1,
+        ),
+        _envelope(
+            "campsverso.office.ticket.delivered.v1",
+            {"ticket_id": "pedido-002", "number": 2, "by": "tiago", "worked_seconds": 60},
+            2,
+        ),
+        _envelope(
+            "campsverso.office.ticket.returned.v2",
+            {"ticket_id": "pedido-002", "number": 2, "by": "gerente", "comment": "Outro dev"},
+            3,
+        ),
+        _envelope(
+            "campsverso.office.ticket.taken.v1",
+            {"ticket_id": "pedido-002", "number": 2, "by": "kenji"},
+            4,
+        ),
+        _envelope(
+            "campsverso.office.ticket.delivered.v1",
+            {"ticket_id": "pedido-002", "number": 2, "by": "kenji", "worked_seconds": 90},
+            5,
+        ),
+        _envelope(
+            "campsverso.office.ticket.pr_opened.v1",
+            {
+                "ticket_id": "pedido-002",
+                "number": 2,
+                "pull_request": 35,
+                "url": "https://github.com/campilho/campsverso/pull/35",
+                "branch": "dev/pedido-2",
+                "head": "c" * 40,
+            },
+            6,
+        ),
+        _envelope(
+            "campsverso.office.ticket.pr_merged.v1",
+            {"ticket_id": "pedido-002", "number": 2, "pull_request": 35},
+            7,
+        ),
+    ]
+    day_file = tmp_path / "dia.jsonl"
+    day_file.write_text("\n".join(json.dumps(e) for e in events) + "\n", encoding="utf-8")
+
+    out = resumo.summarize_file(day_file)
+
+    assert (
+        "#2 tiago, kenji: pego 2x, entregue 2x, devolvido 1x, com PR aberto, mesclado"
+        in out.splitlines()
+    )
+    assert out.count("#2") == 1
+
 
 def test_the_project_cap_has_its_name(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     hit = {"scope": "project", "project_id": "projeto-x", "spent_usd": 2.1, "limit_usd": 2.0}
@@ -384,3 +521,110 @@ def test_the_project_cap_has_its_name(tmp_path: Path, capsys: pytest.CaptureFixt
     day_file.write_text(json.dumps(event) + "\n", encoding="utf-8")
     assert resumo.main([str(day_file)]) == 0
     assert "teto do projeto projeto-x" in capsys.readouterr().out
+
+
+def test_each_ticket_on_its_own_line(tmp_path: Path) -> None:
+    events = [
+        _envelope(
+            "campsverso.office.ticket.taken.v1",
+            {"ticket_id": "pedido-001", "number": 1, "by": "livia"},
+            1,
+        ),
+        _envelope(
+            "campsverso.office.ticket.taken.v1",
+            {"ticket_id": "pedido-002", "number": 2, "by": "kenji"},
+            2,
+        ),
+    ]
+    day_file = tmp_path / "dia.jsonl"
+    day_file.write_text("\n".join(json.dumps(e) for e in events) + "\n", encoding="utf-8")
+
+    lines = resumo.summarize_file(day_file).splitlines()
+
+    assert "Pedidos:" in lines
+    assert "#1 livia: pego" in lines
+    assert "#2 kenji: pego" in lines
+    assert not any(";" in line for line in lines if line.startswith("#"))
+
+
+def test_last_step_is_the_last_that_happened(tmp_path: Path) -> None:
+    events = [
+        _envelope(
+            "campsverso.office.ticket.taken.v1",
+            {"ticket_id": "pedido-001", "number": 1, "by": "tiago"},
+            1,
+        ),
+        _envelope(
+            "campsverso.office.ticket.delivered.v1",
+            {"ticket_id": "pedido-001", "number": 1, "by": "tiago", "worked_seconds": 60},
+            2,
+        ),
+        _envelope(
+            "campsverso.office.ticket.returned.v2",
+            {"ticket_id": "pedido-001", "number": 1, "by": "gerente", "comment": "Falta"},
+            3,
+        ),
+        _envelope(
+            "campsverso.office.ticket.taken.v1",
+            {"ticket_id": "pedido-002", "number": 2, "by": "tiago"},
+            4,
+        ),
+        _envelope(
+            "campsverso.office.ticket.delivered.v1",
+            {"ticket_id": "pedido-002", "number": 2, "by": "tiago", "worked_seconds": 60},
+            5,
+        ),
+        _envelope(
+            "campsverso.office.ticket.returned.v2",
+            {"ticket_id": "pedido-002", "number": 2, "by": "gerente", "comment": "Outro"},
+            6,
+        ),
+        _envelope(
+            "campsverso.office.ticket.taken.v1",
+            {"ticket_id": "pedido-002", "number": 2, "by": "tiago"},
+            7,
+        ),
+        _envelope(
+            "campsverso.office.ticket.delivered.v1",
+            {"ticket_id": "pedido-002", "number": 2, "by": "tiago", "worked_seconds": 90},
+            8,
+        ),
+    ]
+    day_file = tmp_path / "dia.jsonl"
+    day_file.write_text("\n".join(json.dumps(e) for e in events) + "\n", encoding="utf-8")
+
+    lines = resumo.summarize_file(day_file).splitlines()
+
+    assert "#1 tiago: pego, entregue, devolvido 1x" in lines
+    assert "#2 tiago: pego 2x, devolvido 1x, entregue 2x" in lines
+    assert next(line for line in lines if line.startswith("#1")).endswith("devolvido 1x")
+    assert next(line for line in lines if line.startswith("#2")).endswith("entregue 2x")
+
+
+def test_long_ticket_does_not_block_shorter_ones() -> None:
+    events: list[dict[str, object]] = []
+    seq = 1
+    for i in range(12):
+        events.append(
+            _envelope(
+                "campsverso.office.ticket.taken.v1",
+                {"ticket_id": "pedido-001", "number": 1, "by": f"dev-{i:02d}"},
+                seq,
+            )
+        )
+        seq += 1
+    events.append(
+        _envelope(
+            "campsverso.office.ticket.taken.v1",
+            {"ticket_id": "pedido-002", "number": 2, "by": "tiago"},
+            seq,
+        )
+    )
+
+    text = resumo.render(resumo.collect(events), max_chars=200)
+
+    assert len(text) <= 200
+    lines = text.splitlines()
+    assert "#1 dev-00" not in "\n".join(lines)
+    assert "#2 tiago: pego" in lines
+    assert "1 pedido ficou de fora." in lines
