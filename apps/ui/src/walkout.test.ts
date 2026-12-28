@@ -241,6 +241,19 @@ describe("o caminho", () => {
     }
   });
 
+  it("com o tile da porta bloqueado, a pessoa some, em vez de acabar em cima do obstáculo", () => {
+    const state = office(fos);
+    const door = doorOf(state) ?? { x: -1, y: -1 };
+    const map = state.session?.map;
+    const wall = map?.rows?.[0]?.[0] ?? ""; // o canto da sala é parede
+    const rows = map?.rows?.map((row, y) => (y === door.y ? row.slice(0, door.x) + wall + row.slice(door.x + 1) : row));
+    const blocked = { ...state, session: { ...state.session, map: { ...map, rows } } } as ObserverState;
+    expect(passable(state, door.x, door.y)).toBe(true);
+    expect(passable(blocked, door.x, door.y)).toBe(false);
+    expect(pathToDoor(blocked, DESKS.tiago, door)).toBeUndefined();
+    expect(everyone(blocked).step(blocked, 0)).toEqual([]);
+  });
+
   it("quem é tirado no meio de um passo segue de onde aparece, sem pulo", () => {
     const state = office(fos);
     for (const x of [7.3, 7.7]) {
