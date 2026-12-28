@@ -1335,7 +1335,7 @@ const dev = (id: string, position: { readonly x: number; readonly y: number }): 
 /** O demo com quatro devs sentados, a 1×: o demo de verdade tem três e corre a 72×. Só o welcome vem do
  * gateway; o resto o teste manda, com o tick no ritmo do relógio. O dev que sai some do estado inteiro (`null`),
  * como na visão do jogador (`player_state`, no gateway), e volta inteiro. */
-async function fourSeated(page: Page): Promise<{ leave(ids: readonly string[]): void; enter(id: string): void; drop(): void }> {
+async function fourSeated(page: Page): Promise<{ leave(ids: readonly string[]): void; enter(id: string): void; flash(id: string): void; drop(): void }> {
   let tick = 0;
   let since = 0;
   let seq = 0;
@@ -1371,6 +1371,11 @@ async function fourSeated(page: Page): Promise<{ leave(ids: readonly string[]): 
   return {
     leave: (ids) => { gone = ids; update("left", ids, () => null); },
     enter: (id) => { update("entered", [id], (who) => dev(who, { x: 13, y: 15 })); },
+    // Entra e sai no mesmo quadro: duas mensagens seguidas, e a tela não chega a desenhá-lo.
+    flash: (id) => {
+      update("entered", [id], (who) => dev(who, SEATED[who as keyof typeof SEATED]));
+      update("left", [id], () => null);
+    },
     drop: () => { close(); },
   };
 }
@@ -1463,4 +1468,45 @@ test("a volta no meio da saída, a reconexão e o reduzir movimento: ninguém sa
   world.leave(["tiago"]);
   await expect.poll(() => drawn("tiago")).toBeUndefined();
   expect((await exitsOf(page)).people).toEqual([]);
+});
+
+test("quem sai antes de a tela o desenhar também anda até a porta, de onde estava", async ({ page }) => {
+  test.setTimeout(120_000);
+  const world = await fourSeated(page);
+  await page.addInitScript(() => {
+    // Segura os quadros quando o teste pede, como uma aba escondida: as mensagens chegam sem desenho.
+    const held: FrameRequestCallback[] = [];
+    const real = window.requestAnimationFrame.bind(window);
+    const hold = { on: false, release: () => { hold.on = false; held.splice(0).forEach((frame) => real(frame)); } };
+    Object.assign(window, { hold });
+    window.requestAnimationFrame = (frame) => (hold.on ? held.push(frame) : real(frame));
+  });
+  await signIn(page, "bia", "/");
+  await expect(page.locator(".retro-card.dev")).toHaveCount(4, { timeout: 45_000 });
+  world.leave(["mei"]);
+  await expect.poll(async () => (await exitsOf(page)).people.length).toBe(1);
+  await expect.poll(async () => (await exitsOf(page)).people.length, { timeout: 15_000 }).toBe(0); // já saiu, sem desenho
+
+  await page.evaluate(() => { (window as unknown as { hold: { on: boolean } }).hold.on = true; });
+  world.flash("mei");
+  await page.waitForTimeout(500); // as duas mensagens chegam com os quadros parados
+  await page.evaluate(() => { (window as unknown as { hold: { release(): void } }).hold.release(); });
+  await expect.poll(async () => (await exitsOf(page)).people.map(({ id }) => id), { intervals: [50] }).toEqual(["mei"]);
+  const { x, y } = (await exitsOf(page)).people[0]?.at ?? { x: -1, y: -1 };
+  expect(Math.hypot(x - SEATED.mei.x, y - SEATED.mei.y)).toBeLessThan(6); // parte da mesa, e não da porta
+});
+
+test("ligar o reduzir movimento no meio da saída: todos somem na hora, e a porta fecha", async ({ page }) => {
+  test.setTimeout(120_000);
+  const world = await fourSeated(page);
+  await signIn(page, "bia", "/");
+  await expect(page.locator(".retro-card.dev")).toHaveCount(4, { timeout: 45_000 });
+  world.leave(["livia", "mei", "kenji", "tiago"]);
+  await expect.poll(async () => (await exitsOf(page)).doorOpen, { timeout: 15_000, intervals: [50] }).toBe(true);
+  expect((await exitsOf(page)).people.length).toBeGreaterThan(1); // uns andando e outros na fila
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(() => exitsOf(page), { timeout: 1_000, intervals: [50] }).toEqual({ people: [], doorOpen: false });
+  await page.emulateMedia({ reducedMotion: "no-preference" }); // desligar não traz ninguém de volta
+  await page.waitForTimeout(300);
+  expect(await exitsOf(page)).toEqual({ people: [], doorOpen: false });
 });

@@ -23,7 +23,8 @@ export interface WorldRenderer {
   /** O kernel tirou alguém da sala: o desenho dele, com a aparência de antes (`entity`), ainda sai
    * andando de `from` até a porta (walkout.ts); o canvas de depuração o apaga na hora. */
   leave?(state: ObserverState, avatarId: string, from: Point, tick: number, entity: ObserverState["entities"][string] | undefined): void;
-  /** A tela abriu ou reconectou: quem estava saindo some, sem refazer a saída. */
+  /** A tela abriu ou reconectou, ou a pessoa ligou o "reduzir movimento": quem estava saindo some, sem
+   * refazer a saída. */
   forgetExits?(): void;
   /** Quem ainda sai no último quadro e se a porta está aberta para eles; para os testes. */
   exits?(): { readonly people: readonly ExitPose[]; readonly doorOpen: boolean };

@@ -57,12 +57,12 @@ const keyOf = (x: number, y: number): string => `${String(x)},${String(y)}`;
 
 /** O caminho mais curto até a porta, tile a tile, sem passar por parede nem móvel (o chão embaixo
  * dos móveis não deixa passar); no empate, segue reto. Nada quando não há caminho, nem de dentro de
- * uma parede ou de um móvel. */
+ * uma parede ou de um móvel, nem até uma porta bloqueada. */
 export function pathToDoor(state: ObserverState, from: Position, door: Position): Position[] | undefined {
   if (state.session?.map?.rows === undefined || state.session.map.legend === undefined) {
     return undefined; // sem o mapa, não se sabe do que desviar
   }
-  if (!passable(state, from.x, from.y)) {
+  if (!passable(state, from.x, from.y) || !passable(state, door.x, door.y)) {
     return undefined;
   }
   const steps = new Map([[keyOf(door.x, door.y), 0]]);
@@ -198,7 +198,8 @@ export class Exits {
     return poses;
   }
 
-  /** Um welcome: a tela abriu ou reconectou, e ninguém refaz a saída. */
+  /** Todos somem, e a porta fecha: num welcome (a tela abriu ou reconectou, e ninguém refaz a saída) ou
+   * quando a pessoa liga o "reduzir movimento". */
   clear(): void {
     this.leavers.clear();
     this.reached = false;

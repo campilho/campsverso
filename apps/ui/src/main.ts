@@ -1051,6 +1051,13 @@ function observeMove(data: Record<string, unknown>): void {
   );
 }
 
+const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
+lessMotion.addEventListener("change", () => {
+  if (lessMotion.matches) {
+    map.forgetExits?.(); // ligado no meio da saída: quem ainda está nela some na hora
+  }
+});
+
 /** Quem o kernel tirou do escritório ainda sai andando pela porta, só no desenho. Nas fazendas, e com
  * "reduzir movimento" no aparelho, some na hora. */
 function walkOut(data: Record<string, unknown>, tick: number | undefined, before: ObserverState): void {
@@ -1059,9 +1066,10 @@ function walkOut(data: Record<string, unknown>, tick: number | undefined, before
   if (state === undefined || typeof id !== "string" || !inOffice(state)) {
     return;
   }
-  const from = map.motion.drawn(id) ?? (data.position as Tile | undefined);
+  // Quem sai antes de a tela o desenhar parte de onde o kernel o tirou; sem isso no evento, de onde estava.
+  const from = map.motion.drawn(id) ?? (data.position as Tile | undefined) ?? before.entities[id]?.position;
   map.motion.forget(id); // o estado já pode não ter a pessoa: se voltar, não anda de onde estava
-  if (from !== undefined && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (from !== undefined && !lessMotion.matches) {
     map.leave?.(state, id, from, tick ?? state.tick, before.entities[id] ?? state.entities[id]);
   }
 }
