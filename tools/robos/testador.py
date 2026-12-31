@@ -116,13 +116,45 @@ def _pyright_config() -> tuple[list[str], list[str]]:
     return list(section["include"]), list(section["exclude"])
 
 
+def _segment_matches(part: str, pattern: str) -> bool:
+    regex = "".join(
+        "[^/]*" if ch == "*" else "[^/]" if ch == "?" else re.escape(ch) for ch in pattern
+    )
+    return re.fullmatch(regex, part) is not None
+
+
 def _matches(relative: str, pattern: str) -> bool:
     """Casa um caminho relativo com um item do include/exclude do pyright."""
-    pattern = pattern.rstrip("/")
-    parts = relative.split("/")
-    if pattern.startswith("**/"):
-        return pattern[3:] in parts
-    return relative == pattern or relative.startswith(pattern + "/")
+    pattern = pattern.replace("\\", "/").rstrip("/")
+    while pattern.startswith("./"):
+        pattern = pattern[2:]
+    rel_parts = [p for p in relative.replace("\\", "/").split("/") if p]
+    if pattern == ".":
+        return bool(rel_parts)
+    if not pattern or not rel_parts:
+        return False
+    pat_parts = [p for p in pattern.split("/") if p]
+    memo: dict[tuple[int, int], bool] = {}
+
+    def match(pi: int, ri: int) -> bool:
+        if pi == len(pat_parts):
+            return True
+        key = (pi, ri)
+        if key in memo:
+            return memo[key]
+        seg = pat_parts[pi]
+        if seg == "**":
+            ok = match(pi + 1, ri) or (ri < len(rel_parts) and match(pi, ri + 1))
+        else:
+            ok = (
+                ri < len(rel_parts)
+                and _segment_matches(rel_parts[ri], seg)
+                and match(pi + 1, ri + 1)
+            )
+        memo[key] = ok
+        return ok
+
+    return match(0, 0)
 
 
 def pyright_files(paths: Sequence[str]) -> list[str]:
@@ -148,7 +180,10 @@ def pyright_files(paths: Sequence[str]) -> list[str]:
     return covered
 
 
-def _pyright(files: Sequence[str]) -> tuple[int, str]:
+type _PyrightResult = tuple[int, str] | tuple[int, str, str]
+
+
+def _pyright(files: Sequence[str]) -> tuple[int, str, str]:
     proc = subprocess.run(
         [
             sys.executable,
@@ -164,25 +199,39 @@ def _pyright(files: Sequence[str]) -> tuple[int, str]:
         check=False,
         cwd=_REPO_ROOT,
     )
-    return proc.returncode, proc.stdout + proc.stderr
+    return proc.returncode, proc.stdout, proc.stderr
+
+
+def _unreadable_pyright(code: int, stderr: str) -> str:
+    head = " ".join(stderr.split())
+    if len(head) > 120:
+        head = head[:119] + "…"
+    if head:
+        return f"pyright: não consegui rodar (código {code}): {head}"
+    return f"pyright: não consegui rodar (código {code})"
 
 
 def pyright_summary(
     paths: Sequence[str],
-    runner: Callable[[Sequence[str]], tuple[int, str]] = _pyright,
+    runner: Callable[[Sequence[str]], _PyrightResult] = _pyright,
 ) -> str:
     """Roda o pyright estrito nos .py cobertos pela configuração; devolve uma linha."""
     files = pyright_files(paths)
     if not files:
         return "pyright: nenhum arquivo coberto"
-    code, output = runner(files)
+    raw = runner(files)
+    if len(raw) == 3:
+        code, stdout, stderr = raw
+    else:
+        code, stdout = raw
+        stderr = ""
     try:
-        report = json.loads(output)
+        report = json.loads(stdout)
     except ValueError:
-        return f"pyright: não consegui rodar (código {code})"
+        return _unreadable_pyright(code, stderr)
     diagnostics = report.get("generalDiagnostics") if isinstance(report, dict) else None
     if not isinstance(diagnostics, list):
-        return f"pyright: não consegui rodar (código {code})"
+        return _unreadable_pyright(code, stderr)
     errors = [d for d in diagnostics if d.get("severity") == "error"]
     if errors:
         first = errors[0]
