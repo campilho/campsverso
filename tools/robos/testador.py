@@ -125,10 +125,9 @@ def _segment_matches(part: str, pattern: str) -> bool:
 
 def _matches(relative: str, pattern: str) -> bool:
     """Casa um caminho relativo com um item do include/exclude do pyright."""
-    pattern = pattern.replace("\\", "/")
+    pattern = pattern.replace("\\", "/").rstrip("/")
     while pattern.startswith("./"):
         pattern = pattern[2:]
-    pattern = pattern.rstrip("/")
     rel_parts = [p for p in relative.replace("\\", "/").split("/") if p]
     if pattern == ".":
         return bool(rel_parts)
