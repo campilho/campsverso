@@ -17,12 +17,40 @@ _MAX_FILES = 8
 _MAX_NOTES = 15
 _RULE_SECTIONS = ("Princípios inegociáveis", "Convenções")
 # A `.oficina` é a parte do espaço fora do diff: o pedido, as notas e a casa das mãos (ADR-0089).
-# As saídas dos testes do navegador (fora do git) também ficam de fora: não são arquivos do projeto.
+# Saídas de compilação e de testes também ficam de fora.
 _SKIP_DIRS = {
     ".git", "node_modules", "__pycache__", ".venv", "venv", ".oficina",
-    "test-results", "playwright-report",
+    "test-results", "playwright-report", "dist", ".hypothesis",
 }  # fmt: skip
 _FORBIDDEN_DIRS = {"data", "privado"}
+_CODE_SUFFIXES = {
+    ".cjs",
+    ".css",
+    ".cts",
+    ".html",
+    ".js",
+    ".jsx",
+    ".mjs",
+    ".mts",
+    ".py",
+    ".pyi",
+    ".sh",
+    ".ts",
+    ".tsx",
+}
+_IMAGE_SUFFIXES = {
+    ".avif",
+    ".bmp",
+    ".gif",
+    ".ico",
+    ".jpeg",
+    ".jpg",
+    ".png",
+    ".svg",
+    ".tif",
+    ".tiff",
+    ".webp",
+}
 _STOPWORDS = {
     "para", "com", "uma", "que", "dos", "das", "nos", "nas", "pelo", "pela", "como", "mais",
     "sem", "nem", "ele", "ela", "seu", "sua", "vem", "traz", "pedido", "teste", "aceite",
@@ -89,10 +117,29 @@ def _fold(text: str) -> str:
     )
 
 
-def find_files(root: Path, words: Sequence[str]) -> list[str]:
-    """Arquivos do repositório cujo caminho tem palavras do pedido, os melhores primeiro."""
+def _mentioned_paths(request: str) -> set[str]:
+    """Citações de caminhos relativos à raiz, com ou sem crases."""
+    paths = [
+        token
+        for token in re.findall(r"[\w./-]+", request)
+        if "/" in token or "." in token.rstrip(".")
+    ]
+    paths.extend(re.findall(r"`([^`\n]+)`", request))
+    return {path.strip().removeprefix("./").rstrip("./") for path in paths}
+
+
+def _file_type_priority(filename: str) -> int:
+    suffix = Path(filename).suffix.lower()
+    if suffix in _CODE_SUFFIXES:
+        return 0
+    return 2 if suffix in _IMAGE_SUFFIXES else 1
+
+
+def find_files(root: Path, words: Sequence[str], *, request: str = "") -> list[str]:
+    """Ordena os arquivos pelas citações, pelas palavras do pedido e pelo tipo."""
+    mentioned_paths = _mentioned_paths(request)
     folded_words = [_fold(word) for word in words]
-    scored: list[tuple[int, str]] = []
+    scored: list[tuple[int, int, int, int, str]] = []
     for dirpath, dirnames, filenames in os.walk(root):
         # Poda antes de descer: nem entra em node_modules, .venv, data/ etc.
         here = Path(dirpath).relative_to(root)
@@ -104,21 +151,26 @@ def find_files(root: Path, words: Sequence[str]) -> list[str]:
         dirnames[:] = [
             d for d in dirnames if d not in _SKIP_DIRS and _allowed((here / d).as_posix())
         ]
+        mentioned_dir = any(path.as_posix() in mentioned_paths for path in (here, *here.parents))
+        folded_dir = _fold(here.as_posix())
+        dir_score = sum(word in folded_dir for word in folded_words)
         for filename in filenames:
             name = (here / filename).as_posix()
             if not _allowed(name):
                 continue
-            folded_name = _fold(name)
-            score = sum(1 for word in folded_words if word in folded_name)
-            if score:
-                scored.append((score, name))
-    scored.sort(key=lambda item: (-item[0], item[1]))
-    return [name for _, name in scored[:_MAX_FILES]]
+            path_score = 2 if name in mentioned_paths else int(mentioned_dir)
+            folded_filename = _fold(filename)
+            file_score = sum(word in folded_filename for word in folded_words)
+            if path_score or file_score or dir_score:
+                file_type = _file_type_priority(filename)
+                scored.append((-path_score, -file_score, -dir_score, file_type, name))
+    scored.sort()
+    return [entry[-1] for entry in scored[:_MAX_FILES]]
 
 
 def relevant_notes(notes: str, words: Sequence[str]) -> list[str]:
     """Linhas das notas que falam de alguma palavra do pedido (sem segredos)."""
-    out = []
+    out: list[str] = []
     for line in notes.splitlines():
         low = line.lower()
         if line.strip() and _line_allowed(line) and any(word in low for word in words):
@@ -130,7 +182,7 @@ def build(request: str, notes: str, claude_md: str, root: Path) -> str:
     """Monta o briefing. O pedido entra como veio; o resto é cortado para caber."""
     words = keywords(request)
     request_lines = request.strip().splitlines()
-    files = find_files(root, words)
+    files = find_files(root, words, request=request)
     notes_lines = relevant_notes(notes, words)
     rule_lines = rules(claude_md)
 
